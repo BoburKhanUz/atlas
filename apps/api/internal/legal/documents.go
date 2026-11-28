@@ -6,10 +6,10 @@ import (
 )
 
 // documents.json is the body of GET /api/v1/legal: the privacy policy and
-// the terms of use with their version. Until the cutover (B7) the texts are
-// owned by the Next.js app (apps/web/src/lib/legal); this copy is written
-// by apps/web/scripts/legal-bundle.ts, and a test there fails when it is
-// stale.
+// the terms of use with their version. The texts are owned by the website
+// (apps/web/src/lib/legal, shown at /privacy and /terms); this copy is
+// written by apps/web/scripts/legal-bundle.ts, and a test there fails when
+// it is stale.
 //
 //go:embed documents.json
 var documents []byte

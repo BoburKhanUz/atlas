@@ -78,7 +78,7 @@ func nullableString(s *string) string {
 
 // Hash is the request's hash for its Idempotency-Key: the Next.js
 // jsonRequestHash of the message, the conversation, the weather and the
-// event, to the byte (a retry may reach either server until the cutover).
+// event, to the byte (so a retry that crossed the cutover was recognised).
 func (r Request) Hash() string {
 	h := sha256.New()
 	h.Write([]byte("json-v1\n"))

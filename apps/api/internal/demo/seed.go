@@ -2,8 +2,6 @@ package demo
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -19,6 +17,7 @@ import (
 	"lookly/internal/session"
 	"lookly/internal/storage"
 	"lookly/internal/store"
+	"lookly/internal/wardrobe"
 )
 
 // The analysis an item records: given by hand, by this tool, so there is
@@ -302,31 +301,24 @@ func (s *Seeder) item(ctx context.Context, userID string, photos *Photos, item I
 	if err != nil {
 		return err
 	}
-	base, err := storage.NewBase(userID)
+	picture, err := wardrobe.NewPicture(userID, original, variants)
 	if err != nil {
 		return err
 	}
-	master, display, thumbnail := base+"."+variants.Ext, base+"_display.webp", base+"_thumb.webp"
 	defer func() {
 		if err == nil {
 			return
 		}
 		removeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
 		defer cancel()
-		if removeErr := s.images.Delete(removeCtx, master, display, thumbnail); removeErr != nil {
+		if removeErr := picture.Remove(removeCtx, s.images); removeErr != nil {
 			s.log.Warn("demo seed: files of a failed item not removed; the sweep removes them", "userId", userID, "err", removeErr.Error())
 		}
 	}()
-	for _, object := range []struct {
-		key  string
-		data []byte
-	}{{master, variants.Master}, {display, variants.Display}, {thumbnail, variants.Thumbnail}} {
-		if err = s.images.Put(ctx, object.key, object.data); err != nil {
-			return fmt.Errorf("store the picture: %w", err)
-		}
+	if err = picture.Put(ctx, s.images); err != nil {
+		return err
 	}
 
-	digest := sha256.Sum256(original)
 	txCtx, cancel := context.WithTimeout(ctx, itemTimeout)
 	defer cancel()
 	err = pgx.BeginTxFunc(txCtx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
@@ -342,11 +334,7 @@ func (s *Seeder) item(ctx context.Context, userID string, photos *Photos, item I
 		if err != nil {
 			return err
 		}
-		return q.InsertWardrobeImage(txCtx, store.InsertWardrobeImageParams{
-			ID: platform.NewID(), ItemID: row.ID, StorageKey: master, DisplayKey: &display, ThumbnailKey: &thumbnail,
-			Width: ptr(int32(variants.Width)), Height: ptr(int32(variants.Height)), MimeType: &variants.MIMEType,
-			Bytes: ptr(int32(len(original))), Sha256: ptr(hex.EncodeToString(digest[:])),
-		})
+		return q.InsertWardrobeImage(txCtx, picture.Row(row.ID))
 	})
 	if err != nil {
 		return fmt.Errorf("write the item: %w", err)

@@ -1,33 +1,33 @@
 # AI provider architecture (Phase 4.0; vision 4.1; stylist 4.2)
 
-ATLAS calls AI only from the backend. The mobile app and the web client call the ATLAS API; provider credentials exist only in the server's environment.
+Lookly calls AI only from the backend. The mobile app calls the Lookly API; provider credentials exist only in the server's environment.
+
+This design was first built in the Next.js server (`apps/web/src/lib/ai/`, Phases 4.0–5.0) and ported to Go in stage B6; since B7.6 the Go packages below are the only implementation (the TypeScript code is in git history at e57764f). Where a section below names a TypeScript function or file (`generateText`, `AiProviderError`, `providers/*.ts`, `*.test.ts`), it describes the rule as it was specified there; the Go code keeps it (golden request bodies: `apps/api/testdata/golden/ai-providers.json`; configuration vectors: `ai-config.json`).
 
 ```
-Flutter / web ─▶ ATLAS API (route handlers)
+Flutter ─▶ Lookly API (apps/api/internal/httpapi)
                     │
                     ▼
-        AI application layer            apps/web/src/lib/ai/
-        ├─ stylist-service.ts           stylist turn: quota, structured answer, grounding (4.2)
-        │   ├─ stylist.ts               versioned prompt, schema, validation, W-reference resolution
-        │   └─ stylist-context.ts       bounded context: ≤ 40 items, candidates, weather, colour profile, history
-        ├─ outfit-engine.ts             deterministic outfit engine (4.4; outfit-config.ts holds every constant)
-        ├─ outfit-intelligence.ts       optional AI rerank + explanation of engine candidates (4.4)
-        ├─ vision-service.ts            clothing analysis (real provider or mock; 4.1)
-        │   ├─ garment-analysis.ts      versioned prompt, strict schema, validation
-        │   └─ color-check.ts           pixel cross-check of the primary colour
-        └─ color-service.ts             selfie colour profile (deterministic, in-process; color-analysis-v2, 4.3)
+        AI application layer            apps/api/internal/
+        ├─ stylist/                     stylist turn: context, prompt, answer validation, W-reference resolution
+        ├─ engine/                      deterministic outfit engine (outfit-engine-v2; tables.json holds every constant)
+        ├─ outfits/ (Ranker)            optional AI rerank + explanation of engine candidates
+        ├─ vision/                      garment analysis (real provider or mock): prompt, schema, check of the colour
+        ├─ color/                       selfie colour profile (deterministic, in-process; color-analysis-v2)
+        ├─ quota/                       daily limits per user and feature (AiUsage)
+        └─ ai/rollout.go                feature switches, percentage, allowlist
                     │
                     ▼
-        client.ts  ── timeout · one safe retry · telemetry (ai.call)
+        ai.Client (client.go) ── timeout · one safe retry (retry.go) · telemetry (ai.call)
                     │
                     ▼
-        Provider layer                  apps/web/src/lib/ai/providers/
-        ├─ gemini.ts   REST generateContent  (candidate)
-        ├─ openai.ts   REST chat/completions (candidate)
-        └─ mock.ts     deterministic, development and tests
+        Provider layer                  apps/api/internal/ai/
+        ├─ gemini.go   REST generateContent
+        ├─ openai.go   REST chat/completions
+        └─ mock.go     deterministic, development and tests
 ```
 
-The application layer never imports an adapter. It calls `generateText` or `analyzeImage` in `client.ts` with a feature name; `providers/index.ts` builds the configured provider for that feature through the provider registry.
+The application layer never builds an adapter. It calls `Client.GenerateText` or `Client.AnalyzeImage` (`internal/ai/client.go`) with a feature name; `ai.NewClient` builds, at start, the provider the configuration names for each role and never substitutes another.
 
 ## Provider registry and routes (multi-provider P0, P1)
 
@@ -78,7 +78,7 @@ Both adapters use the platform `fetch`, with no SDK dependency. Neither is the s
 
 ## Configuration
 
-Configuration is read and validated at startup by `assertServerConfig`. All variables are listed in `.env.example`.
+Configuration is read and validated at startup by `internal/config/ai.go` (`lookly serve` and `lookly worker` refuse to start on any refusal). The variables are listed in `.env.example`.
 
 | Variable | Rule |
 |---|---|
@@ -95,7 +95,7 @@ Configuration is read and validated at startup by `assertServerConfig`. All vari
 | `AI_VISION_GEMINI_THINKING_LEVEL` | `none`, `minimal`, `low` (default), `medium`, `high`; `none` sends no thinking config |
 | `AI_VISION_DETAIL` | OpenAI image `detail`: `low`, `high` (default), `auto` |
 | `AI_VISION_PRICE_INPUT_USD_PER_MTOK`, `AI_VISION_PRICE_OUTPUT_USD_PER_MTOK` | Optional, as for the LLM |
-| `AI_ALLOW_MOCK_IN_PRODUCTION` | `1` acknowledges mock AI (any role) in a production build |
+| `AI_ALLOW_MOCK_IN_PRODUCTION` | `1` acknowledges mock AI (any role) on a deployed server (`LOOKLY_ENV` `production` or `staging`) |
 | `AI_STYLIST_PROVIDER` + `AI_STYLIST_MODEL` | Optional route for stylist chat. Both or neither (a lone one refuses to start). Unset: `AI_LLM_*`. Uses `AI_LLM_TIMEOUT_MS`. |
 | `AI_OUTFIT_PROVIDER` + `AI_OUTFIT_MODEL` | Optional route for the outfit explanation, same rules |
 | `AI_APPROVED_PROVIDERS` | Optional comma-separated real providers allowed for any role, in every environment. Unset: `gemini, openai`. Unknown or `mock` entries refuse to start. |
@@ -104,7 +104,7 @@ Configuration is read and validated at startup by `assertServerConfig`. All vari
 | `AI_ROLLOUT_ALLOWLIST` | PHASE 5.0: comma-separated allowlist digests (`lookly ai-digest`), never raw ids; skips only the percentage |
 | `LLM_PROVIDER` | Removed. Setting it fails at startup instead of being silently ignored. |
 
-**Production fails closed.** For each role (stylist, outfit, vision) it refuses a missing provider, the mock, or a real provider without its key or model, or not in `AI_APPROVED_PROVIDERS`. `AI_LLM_PROVIDER` is required unless both the stylist and the outfit routes are set; a set `AI_LLM_PROVIDER` is always validated. `AI_LLM_PRICE_*` prices a route only on the legacy provider and model; a route on another provider or model has no cost estimate (`costUsd` absent) rather than a wrong one. With real providers for both roles, a production build starts without any flag. `AI_ALLOW_MOCK_IN_PRODUCTION=1` is only for local Docker and the e2e suite, which run production builds with the mock; a real deployment must not set it.
+**Production fails closed.** For each role (stylist, outfit, vision) it refuses a missing provider, the mock, or a real provider without its key or model, or not in `AI_APPROVED_PROVIDERS`. `AI_LLM_PROVIDER` is required unless both the stylist and the outfit routes are set; a set `AI_LLM_PROVIDER` is always validated. `AI_LLM_PRICE_*` prices a route only on the legacy provider and model; a route on another provider or model has no cost estimate (`costUsd` absent) rather than a wrong one. With real providers for both roles, a deployed server starts without any flag. `AI_ALLOW_MOCK_IN_PRODUCTION=1` is only for local Docker and the e2e suite, which run with the mock; a real deployment must not set it.
 
 ## Telemetry
 
@@ -116,7 +116,7 @@ The line never contains prompts, user messages, wardrobe data, images, provider 
 
 ## Quota foundation
 
-`src/lib/ai/quota.ts` and the `AiUsage` table (migration `20261007000000_ai_usage`) hold per-user, per-feature, per-day counters. The day is Uzbekistan time (UTC+5).
+`apps/api/internal/quota` (`quota.go`, queries in `internal/store/queries/aiusage.sql`) and the `AiUsage` table (first made by the Prisma migration `20261007000000_ai_usage`, now part of `apps/api/migrations/00001_baseline.sql`) hold per-user, per-feature, per-day counters. The day is the calendar day in Uzbekistan (UTC+5) on the database clock.
 
 | Feature | Daily limit |
 |---|---|
@@ -125,10 +125,10 @@ The line never contains prompts, user messages, wardrobe data, images, provider 
 | `color_analysis` | 10 |
 | `outfit_explanation` | 30 |
 
-- `consumeAiQuota` increments with a single `INSERT … ON CONFLICT … WHERE count < limit`, so concurrent requests cannot exceed the limit. `refundAiQuota` gives one call back.
+- `Service.Charge` increments with a single `INSERT … ON CONFLICT … WHERE count < limit`, so concurrent requests cannot exceed the limit. `Refund` gives one call back to the day it was taken from, never below zero.
 - The rows cascade with the account.
-- Rollback: `docs/database/rollback/down-ai-usage.sql`.
-- **`clothing_analysis` is enforced since Phase 4.1** for real vision providers only (the mock never consumes quota): `POST /api/v1/wardrobe/items` answers 429 `AI_QUOTA_EXCEEDED` with `Retry-After` = seconds until the next Uzbekistan day. See [`vision-evaluation.md`](vision-evaluation.md) for when a call is charged or refunded. **`stylist_chat` is enforced since Phase 4.2** the same way (real providers only): `POST /api/v1/stylist/chat` answers 429 `AI_QUOTA_EXCEEDED`; see [`stylist-evaluation.md`](stylist-evaluation.md). `color_analysis` is not enforced: colour analysis is deterministic and in-process (no provider call), so it uses no AI quota (Phase 4.3, [`color-profile.md`](color-profile.md)). **`outfit_explanation` is used since Phase 4.4** (real providers only), but it never answers 429: when the limit is reached the outfits are returned with the deterministic order and explanations (`fallback: true`). See [`outfit-engine.md`](outfit-engine.md).
+- `docs/database/rollback/down-ai-usage.sql` is a historical down-script for the removed Prisma migration; it does not apply to the Go migrations.
+- **`clothing_analysis` is enforced since Phase 4.1** for real vision providers only (the mock never consumes quota): `POST /api/v1/wardrobe/items` answers 429 `AI_QUOTA_EXCEEDED` with `Retry-After` = seconds until the next Uzbekistan day. See [`vision-evaluation.md`](vision-evaluation.md) for when a call is charged or refunded. **`stylist_chat` is enforced since Phase 4.2** the same way (real providers only): `POST /api/v1/stylist/chat` answers 429 `AI_QUOTA_EXCEEDED`; see [`stylist-evaluation.md`](stylist-evaluation.md). `color_analysis` is deterministic and in-process (no provider call); the Next.js server did not count it (Phase 4.3), and the Go server counts each analysis against its limit of 10 a day (B6; 429 `AI_QUOTA_EXCEEDED` past it; [`color-profile.md`](color-profile.md)). **`outfit_explanation` is used since Phase 4.4** (real providers only), but it never answers 429: when the limit is reached the outfits are returned with the deterministic order and explanations (`fallback: true`). See [`outfit-engine.md`](outfit-engine.md).
 
 ## Behaviour kept from before Phase 4.0
 
@@ -139,5 +139,7 @@ The line never contains prompts, user messages, wardrobe data, images, provider 
 - Phase 4.0 left the OpenAPI contract unchanged. Phase 4.1 changed it: `Detection.mock` is a boolean (false for a real provider) and `createWardrobeItem` can answer `NOT_A_GARMENT` 422, `AI_QUOTA_EXCEEDED` 429 and `AI_UNAVAILABLE` 503.
 
 ## Tests never call a real provider (Phase 4.5)
+
+In Go, a test gives the AI settings itself and points the adapters at a scripted local server through `ai.Addresses` (for example `internal/httpapi/stylist_integration_test.go`, `internal/ai/client_test.go`); the suites still run with `env -u GEMINI_API_KEY -u OPENAI_API_KEY` (`CLAUDE.md`). The TypeScript suites did it this way, until B7.6:
 
 `tests/setup.ts` (unit and regression, via `tests/ai-test-env.ts`) and `vitest.integration.config.ts` pin `AI_LLM_PROVIDER` and `AI_VISION_PROVIDER` to `mock` and remove `GEMINI_API_KEY`, `OPENAI_API_KEY` and the model variables, whatever the developer's shell holds. The unit/regression setup also wraps `fetch` so that requests to the provider hosts are refused, as a second line of defence. Before Phase 4.5 a shell with real provider variables made the test suites build real providers. Provider behaviour is tested with injected scripted providers and a scripted `fetch` (`tests/unit/ai/fake-fetch.ts`). `tests/unit/ai/test-isolation.test.ts` guards this.

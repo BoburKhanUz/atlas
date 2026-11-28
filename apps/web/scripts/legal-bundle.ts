@@ -2,7 +2,8 @@
  * Writes the legal texts as the Go service embeds them: the body of
  * GET /api/v1/legal, exactly as this server answers it.
  *
- * The texts are owned here (src/lib/legal) until the cutover (stage B7).
+ * The texts are owned here (src/lib/legal: the website shows them at /privacy
+ * and /terms) and the Go server embeds this copy.
  * tests/unit/legal-bundle-copy.test.ts fails when the copy is stale, so a
  * change to the texts or their version is followed by:
  *

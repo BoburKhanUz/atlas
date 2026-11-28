@@ -4,7 +4,7 @@ Status: implemented; a deterministic styling heuristic. **Not** a medical or sci
 
 ## Privacy model
 
-- The selfie is analysed **in-process on the server**. No external AI provider, no network call, no SDK, no AI quota.
+- The selfie is analysed **in-process on the server**. No external AI provider, no network call, no SDK. Each analysis counts against a daily limit (`color_analysis`, 10 a day per user: `apps/api/internal/quota`); the Next.js server, until B7.6, counted none.
 - The bytes are decoded into memory, measured on a ≤ 320 px canvas and dropped. Nothing of the image is ever stored, logged or sent anywhere:
   - no file, URL or storage key;
   - no EXIF/GPS;
@@ -55,7 +55,7 @@ Confidences are null on profiles from before 4.3.
 
 ## Algorithm
 
-All thresholds are named constants in `apps/web/src/lib/ai/color-analysis.ts`.
+All thresholds are named constants in `apps/api/internal/color/analysis.go` (ported from `apps/web/src/lib/ai/color-analysis.ts`, removed in B7.6; git history at e57764f). The canvas is made by `imaging.Processor.Canvas` (`apps/api/internal/imaging`).
 
 1. **Decode check:**
    - format JPEG/PNG/WebP, HEIC refused;

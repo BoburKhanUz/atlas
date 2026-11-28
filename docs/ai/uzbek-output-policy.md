@@ -22,10 +22,10 @@ Related:
 5. Prose and structured fields are evaluated **separately**. The policy check only ever receives prose.
 
 **Sources of user-facing wording.** The repository has **two**, and they disagree for many ids (see the terminology review below):
-- `apps/web/src/lib/ai/catalog.ts`: the web UI, and the labels the stylist itself inserts for `[W…]` references (`src/lib/ai/stylist.ts`).
+- The server's catalog, `apps/api/internal/catalog/catalog.json` (the source of the API ids since B7.6), and the item names the stylist itself inserts for `[W…]` references (`DisplayName` in `apps/api/internal/stylist/answer.go`, from `internal/engine/explain.go`). Until B7.6 this was `apps/web/src/lib/ai/catalog.ts`, which the web UI also showed; the line numbers of `catalog.ts` in the terminology review below refer to that file (git history at e57764f).
 - The Flutter client: `wardrobe_labels.dart`, `options.dart` and `outfit_labels.dart` under `apps/mobile/lib/features/`.
 
-The evaluator uses both, copied read-only into `scripts/ai-eval/client-labels.ts`. A test checks that copy against the Dart files. The evaluator invents no translation.
+The evaluator uses both: the server's catalog read from `catalog.json` (`scripts/ai-eval/catalog.ts`), and the Flutter labels copied read-only into `scripts/ai-eval/client-labels.ts`. A test checks that copy against the Dart files. The evaluator invents no translation.
 
 ## How the evaluator applies it (rubric v3.1)
 

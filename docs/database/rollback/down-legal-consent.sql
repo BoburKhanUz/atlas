@@ -1,3 +1,4 @@
+-- HISTORICAL, DO NOT RUN: a down-script for the removed Prisma migrations (git history at e57764f), not for the Go migrations (apps/api/migrations, lookly migrate).
 -- Reverse 20261017000000_legal_consent (legal consent records). Run it after
 -- down-password-reset.sql and before down-color-profile-v2.sql when rolling
 -- back further:

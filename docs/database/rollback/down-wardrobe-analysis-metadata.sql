@@ -1,3 +1,4 @@
+-- HISTORICAL, DO NOT RUN: a down-script for the removed Prisma migrations (git history at e57764f), not for the Go migrations (apps/api/migrations, lookly migrate).
 -- Reverse 20261008000000_wardrobe_analysis_metadata (analysis provider/model
 -- metadata). Run it FIRST, before down-ai-usage.sql, when rolling back further:
 --   psql --single-transaction -v ON_ERROR_STOP=1 -f down-wardrobe-analysis-metadata.sql "$DATABASE_URL"

@@ -1,3 +1,4 @@
+-- HISTORICAL, DO NOT RUN: a down-script for the removed Prisma migrations (git history at e57764f), not for the Go migrations (apps/api/migrations, lookly migrate).
 -- Reverse migration 20261006000300_session_families so the Phase 2 build can
 -- run again (rollback paths R-B / R-C in docs/database/cutover.md).
 --

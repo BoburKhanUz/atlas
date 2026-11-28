@@ -213,7 +213,7 @@ func preferencesRow(p *profile.Preferences) *preferencesRowBody {
 	}
 }
 
-// jsonText is a list as the row stores it until the cutover, and as
+// jsonText is a list as the row stores it (JSON text), and as
 // JSON.stringify writes it: the values are catalog ids, which need no
 // escaping.
 func jsonText(list []string) string {

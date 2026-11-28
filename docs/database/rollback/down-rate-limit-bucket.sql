@@ -1,3 +1,4 @@
+-- HISTORICAL, DO NOT RUN: a down-script for the removed Prisma migrations (git history at e57764f), not for the Go migrations (apps/api/migrations, lookly migrate).
 -- Reverse 20261125000000_rate_limit_bucket (counters of the Go API's rate
 -- limiter). Run it FIRST, before down-password-reset.sql, when rolling back
 -- further:

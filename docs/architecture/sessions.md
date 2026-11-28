@@ -1,15 +1,18 @@
 # Sessions
 
-Server code: `src/server/session/protocol.ts` (protocol), `classify.ts` (pure
-decision table), `successor-crypto.ts`, `maintenance.ts`; route glue in
-`src/lib/session.ts`. Database: `SessionFamily`, `Session`, `SystemMarker`,
-function `atlas_now()` (migration `20261006000300_session_families`).
+Server code (Go, `apps/api`): `internal/session` (`service.go` protocol,
+`classify.go` pure decision table, `successor.go` successor encryption),
+`internal/auth` (tokens and passwords), `internal/httpapi` (routes, cookies and the
+gate), queries in `internal/store/queries/sessions.sql`; the cleanup is
+`internal/maintenance`. Database: `SessionFamily`, `Session`, `SystemMarker`,
+function `atlas_now()` (in `migrations/00001_baseline.sql`; first made by the Prisma
+migration `20261006000300_session_families`).
 
-The Go backend runs the same protocol on the same tables (stage B2):
-`apps/api/internal/session` (`service.go`, `classify.go`, `successor.go`) and
-`apps/api/internal/auth`, with queries in `apps/api/internal/store/queries/sessions.sql`.
-Golden vectors recorded from the TypeScript code keep the two equal
-(`docs/architecture/backend.md`, *Tokens, passwords and session encryption*).
+The protocol was first built in the Next.js server (`apps/web/src/server/session/`,
+removed in B7.6; git history at e57764f). Go ran the same protocol on the same tables
+from stage B2, held to the TypeScript code by golden vectors recorded from it
+(`docs/architecture/backend.md`, *Tokens, passwords and session encryption*), and has
+been the only implementation since B7.6.
 
 ## Model
 
@@ -21,17 +24,18 @@ Golden vectors recorded from the TypeScript code keep the two equal
   `revokedAt` / `revokeReason` (`logout`, `reuse`, `expired`, `migrated`,
   `anomaly`, `password_reset`) end the whole family. A password reset revokes
   every live family of the account in the same transaction as the new
-  password (`src/server/password-reset.ts`; families locked in id order).
+  password (`internal/accounts/reset.go`; families locked in id order by
+  `session.LockUserFamilies`).
 - **Session** = one refresh token (stored as SHA-256 only). Every refresh
   rotates: the presented row gets `revokedAt = rotatedAt = t`,
   `replacedById = successor`, and `successorTokenEnc` (the successor token,
   AES-256-GCM with `SESSION_ENC_KEY`, bound to both row ids). A successor
   expires at `min(t + 30 days, family limit)`.
 - **Access token**: HS256 JWT with `sid`, valid `min(15 min, family limit)`.
-  The Next.js API does not check it against the database per request: a
-  revoked family keeps API access there for at most 15 minutes. The Go
-  backend checks the session on every request, so a revocation takes effect
-  at once (a rotated session's token stays good until it expires).
+  The server checks the session on every request, so a revocation takes effect
+  at once (a rotated session's token stays good until it expires). The Next.js
+  API, until B7.6, did not: a revoked family kept API access there for at most
+  15 minutes.
 
 ## Refresh protocol
 
@@ -46,10 +50,10 @@ deadlock each other.
 whose foreign key takes a share of the user's row while the refresh holds its
 family. So a transaction that changes all of a user's sessions must take the
 families (in id order) before it locks the user's row, or the two can
-deadlock. The Go backend does (password reset and account deletion:
+deadlock. The server does (password reset and account deletion:
 `session.LockUserFamilies`, then the row `FOR NO KEY UPDATE` or its
-deletion). The Next.js password reset locks the user's row first; a deadlock
-there is detected by PostgreSQL and answered `SESSION_BUSY`.
+deletion). The Next.js password reset, until B7.6, locked the user's row first;
+a deadlock there was detected by PostgreSQL and answered `SESSION_BUSY`.
 
 | Condition (under the family lock) | Result |
 |---|---|
@@ -91,9 +95,14 @@ logout because a refresh failed.
 
 ## Client recovery
 
-Machine-readable contract: `docs/api/client-recovery-vectors.json` (also the
-reference for the Flutter app). Web implementation: `src/lib/session-recovery.ts`
-used by `src/lib/api-client.ts`; page loads: `src/proxy.ts`.
+Machine-readable contract: `docs/api/client-recovery-vectors.json`. Mobile
+implementation: `apps/mobile/lib/core/session/recovery.dart`, checked against every
+vector by `apps/mobile/test/core/session/recovery_vectors_test.dart`; the server's side
+of each vector by `TestTheServerGivesTheRefreshAnswersOfTheRecoveryVectors`
+(`apps/api/internal/httpapi/auth_integration_test.go`). The website keeps no session
+since B7.6 (ADR 0012); its implementation (`src/lib/session-recovery.ts`, the page-load
+retry in `src/proxy.ts`) is in git history at e57764f, and the rules below that name
+cookies or pages describe it.
 
 - One recovery episode per tab after a 401; at most 3 refresh calls.
 - `SESSION_RACE`: wait 300–800 ms and retry the request without refreshing;
@@ -104,9 +113,10 @@ used by `src/lib/api-client.ts`; page loads: `src/proxy.ts`.
   45 s of the first attempt; then "network error", cookies kept, 30 s cool-down.
 - Terminal codes: `/login?next=…&expired=1`. The client never calls logout
   because a refresh failed.
-- Page loads (proxy): `SESSION_RACE`/`SESSION_BUSY` → one automatic retry of the
-  same URL (5 s `atlas_retry` cookie), a second one → `/login?next=…` with the
-  session cookies kept (the login page renews them if still valid).
+- Page loads (the removed web pages' proxy, until B7.6): `SESSION_RACE`/`SESSION_BUSY`
+  → one automatic retry of the same URL (5 s `atlas_retry` cookie), a second one →
+  `/login?next=…` with the session cookies kept (the login page renewed them if still
+  valid).
 
 ## Keys
 
@@ -130,15 +140,20 @@ server in B7.6 (git history at e57764f).
 
 ## Tests
 
-- `tests/unit/session-classify.test.ts` — every boundary (60 000 / 60 001 ms,
-  absolute limit, legacy rules).
-- `tests/integration/session-protocol.itest.ts` — real PostgreSQL with a test
-  clock: rotation, grace, reuse, forced lock contention (two Prisma clients),
+Go (`apps/api`):
+
+- `internal/session/session_test.go` — the decision table and the successor
+  encryption against the cases recorded from the TypeScript code (every boundary:
+  60 000 / 60 001 ms, absolute limit, legacy rules).
+- `internal/session/protocol_integration_test.go` — real PostgreSQL with a settable
+  clock: rotation, grace, reuse, concurrent refreshes and lock contention (two pools),
   key rotation, legacy rows, revocation stamping, real-clock smoke.
-- `tests/integration/session-http.itest.ts` — routes and proxy, web and mobile.
-- `tests/integration/session-maintenance.itest.ts`, preflight checks in
-  `migration-chain.itest.ts`.
-- `tests/integration/legacy-transition.itest.ts` — legacy lifetime: migrated
-  chains of different ages, refresh, replay, expiry boundary, logout, new
-  logins, rollback and roll forward; RB-07 in `phase2-rollback.itest.ts` with
-  the real Phase 2 build.
+- `internal/httpapi/auth_integration_test.go` — the routes, web and mobile modes,
+  cookies, the gate, and the recovery vectors' server side.
+- `internal/maintenance/maintenance_integration_test.go` — the cleanup, including its
+  races with a refresh and a revocation.
+
+The TypeScript suites (`tests/unit/session-classify.test.ts`,
+`tests/integration/session-*.itest.ts`, `legacy-transition.itest.ts`,
+`phase2-rollback.itest.ts`) went with the Next.js server in B7.6 (git history at
+e57764f).

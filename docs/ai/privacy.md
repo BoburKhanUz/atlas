@@ -1,5 +1,7 @@
 # AI privacy review (Phase 4.5)
 
+> **History.** This review was made of the Next.js server (commit `516d2d1` plus the Phase 4.5 fixes); the TypeScript files and tests it names were removed in B7.6 (git history at e57764f). The Go server builds what providers receive in `apps/api/internal/vision` (garment instruction version `v2`), `internal/stylist` (prompt `v2`) and `internal/engine/ranking.go` with `internal/outfits/ranking.go` (outfit ranking), and prepares images in `internal/imaging` (`PrepareVision`). This review has not been repeated against the Go code.
+
 Status: **engineering review, not a legal opinion.** The items marked **REQUIRES LEGAL REVIEW** need the data owner and counsel before real user data is sent to any provider. Reviewed against commit `516d2d1` plus the Phase 4.5 fixes listed at the end.
 
 The user-facing privacy policy and terms (`apps/web/src/lib/legal/documents.ts`, shown at `/privacy`, `/terms` and in the mobile app) describe these data flows. A change to what a provider receives changes those texts too, with a new `LEGAL_VERSION`; such a change needs new consent, so the server's `legal.MinConsentVersion` is raised with it (`apps/api/internal/legal/legal.go`): every account then accepts the new texts before using the app again.

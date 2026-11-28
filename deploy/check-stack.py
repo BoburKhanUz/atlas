@@ -20,6 +20,7 @@ its one upload is one paid clothing analysis (owner approval, CLAUDE.md rule 4).
 
 import json
 import os
+import re
 import urllib.parse
 import subprocess
 import sys
@@ -60,11 +61,16 @@ def expect(cond, what):
     print(f"ok  {what}")
 
 
-def headers_of(name, hdrs, *, frame_csp=True):
+def headers_of(name, hdrs, *, page=False):
     expect(hdrs.get("x-content-type-options") == "nosniff", f"{name}: X-Content-Type-Options nosniff")
     expect(hdrs.get("x-frame-options") == "DENY", f"{name}: X-Frame-Options DENY")
-    if frame_csp:
-        expect(hdrs.get("content-security-policy") == "frame-ancestors 'none'", f"{name}: CSP frame-ancestors 'none'")
+    csp = hdrs.get("content-security-policy", "")
+    if page:
+        # The website's policy (apps/web/src/proxy.ts): no framing, scripts only under a fresh nonce.
+        expect("frame-ancestors 'none'" in csp and re.search(r"script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'", csp) is not None,
+               f"{name}: CSP no framing, nonce-bound scripts")
+    else:
+        expect(csp == "frame-ancestors 'none'", f"{name}: CSP frame-ancestors 'none'")
     expect("x-powered-by" not in hdrs, f"{name}: no X-Powered-By")
     expect(hdrs.get("strict-transport-security", "").startswith("max-age="), f"{name}: Strict-Transport-Security (Caddy)")
 
@@ -120,7 +126,7 @@ def main(argv):
     for path in ("/", "/privacy", "/terms"):
         status, hdrs, body = request(base, "GET", path)
         expect(status == 200 and "text/html" in hdrs.get("content-type", ""), f"GET {path}: 200 HTML")
-        headers_of(f"GET {path}", hdrs)
+        headers_of(f"GET {path}", hdrs, page=True)
         expect("x-request-id" not in hdrs, f"GET {path}: answered by the website, not Go")
     expect(b"Lookly" in request(base, "GET", "/")[2], "GET /: the landing page")
     status, hdrs, _ = request(base, "GET", "/reset-password?token=check")

@@ -1,6 +1,6 @@
 # 0002. Switch from the Next.js API to Go in one cutover
 
-- Status: accepted
+- Status: accepted; carried out in B7 (the Next.js API removed in B7.6). The rehearsed step on staging waits for the VPS (stage D1, owner decision 2026-11-28)
 - Date: 2026-11-25
 - Decided by: the engineer (within the owner-approved plan)
 

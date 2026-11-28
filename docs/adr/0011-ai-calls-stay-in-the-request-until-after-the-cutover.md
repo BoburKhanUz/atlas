@@ -1,6 +1,6 @@
 # 0011. AI calls stay in the request until after the cutover
 
-- Status: accepted
+- Status: accepted; the move to background jobs is stage B12 (docs/plan/README.md)
 - Date: 2026-11-27
 - Decided by: the engineer (within the owner-approved plan, stage B6)
 

@@ -23,8 +23,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },
-      // No page may be framed (clickjacking).
-      { source: "/(.*)", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'none'" }] },
+      // The pages' Content-Security-Policy (no framing, nonce-bound scripts)
+      // is set per request in src/proxy.ts.
       // The reset link carries a one-time token: never send it on as a referrer.
       { source: "/reset-password", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
     ];

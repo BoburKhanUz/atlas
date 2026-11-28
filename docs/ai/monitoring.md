@@ -179,15 +179,15 @@ Our own crash monitoring, no third party: the mobile app (`lib/core/logging/cras
 |---|---|
 | `platform`, `appVersion`, `osVersion` | `android` / `ios` / `web`, the build (`0.1.0+1`; web: the package version), the device OS |
 | `kind`, `fatal` | `flutter`, `dart`, `android_java`, `android_native`, `android_anr`, `web_error`, `web_rejection`, `react`; uncaught = fatal (every `android_*` report) |
-| `errorType`, `message`, `stack` | scrubbed on the device and again on the server (`src/lib/error-scrub.ts`): no e-mail address, Bearer value, JWT, URL query or long opaque value |
+| `errorType`, `message`, `stack` | scrubbed on the device and again on the server (`apps/api/internal/clienterrors`, a port of the web's rules in `apps/web/src/lib/error-scrub.ts`): no e-mail address, Bearer value, JWT, URL query or long opaque value |
 | `route`, `occurredAt` | the screen with ids replaced by `:id` (none for `android_*`); the device clock (for `android_*` the time of the crash) |
 
 No user id or request id ties a report to an account. Limits: each distinct error once per app run or page load, at most 20 per run (10 per page) in batches of 10, and at a start up to 10 Android crashes of earlier runs; the server accepts 30 requests per IP and 300 in total per 10 minutes.
 
 ```bash
-deploy/compose.sh logs --since 24h web | grep '"msg":"client error"'        # all reports of the last day
-deploy/compose.sh logs --since 24h web | grep '"msg":"client error"' | grep -o '"errorType":"[^"]*"' | sort | uniq -c | sort -rn
-deploy/compose.sh logs --since 24h web | grep '"msg":"client error"' | grep '"kind":"android_'   # crashes outside Dart
+deploy/compose.sh logs --since 24h api | grep '"msg":"client error"'        # all reports of the last day
+deploy/compose.sh logs --since 24h api | grep '"msg":"client error"' | grep -o '"errorType":"[^"]*"' | sort | uniq -c | sort -rn
+deploy/compose.sh logs --since 24h api | grep '"msg":"client error"' | grep '"kind":"android_'   # crashes outside Dart
 ```
 
 Watch for a new `errorType` after a release, or one `appVersion` producing most reports. INITIAL rule (to calibrate with real traffic): more than 20 reports of one `errorType` in an hour is worth a look the same day.

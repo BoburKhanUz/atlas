@@ -15,7 +15,7 @@ SELECT "dataJson" FROM "WeatherCache" WHERE "cacheKey" = $1 AND "expiresAt" > at
 `
 
 // The weather cache (internal/weather): one row a cell (the coordinates
-// rounded to two decimals), shared with the Next.js API until the cutover.
+// rounded to two decimals), in the Next.js API's row format.
 // Expired rows are removed by the cleanup (maintenance.sql).
 func (q *Queries) FreshWeather(ctx context.Context, cacheKey string) (string, error) {
 	row := q.db.QueryRow(ctx, freshWeather, cacheKey)

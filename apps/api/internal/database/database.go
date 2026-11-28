@@ -1,5 +1,5 @@
-// Package database opens the PostgreSQL connection pool. Until the cutover
-// (B7) Prisma owns the schema (ADR 0007): this service runs no migrations.
+// Package database opens the PostgreSQL connection pool. The schema is
+// made by `lookly migrate` (the migrations package, ADR 0007), not here.
 package database
 
 import (

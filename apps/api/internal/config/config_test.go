@@ -115,8 +115,13 @@ func TestSessionSettings(t *testing.T) {
 	if c, err := config.Load(env(with(map[string]string{"LOOKLY_ENV": "test", "COOKIE_SECURE": "1"}))); err != nil || !c.CookieSecure {
 		t.Errorf("COOKIE_SECURE=1 in test: %v", err)
 	}
-	if c, err := config.Load(env(with(map[string]string{"LOOKLY_ENV": "staging", "COOKIE_SECURE": "0"}))); err != nil || c.CookieSecure {
-		t.Errorf("COOKIE_SECURE=0 in staging: %v", err)
+	// Staging is deployed behind HTTPS like production: plain-http cookies are
+	// refused there too (B7.9); plain-http runs use test or development.
+	if _, err := config.Load(env(with(map[string]string{"LOOKLY_ENV": "staging", "COOKIE_SECURE": "0"}))); err == nil || !strings.Contains(err.Error(), "COOKIE_SECURE") {
+		t.Errorf("COOKIE_SECURE=0 in staging was accepted: %v", err)
+	}
+	if c, err := config.Load(env(with(map[string]string{"LOOKLY_ENV": "staging", "COOKIE_SECURE": "1"}))); err != nil || !c.CookieSecure {
+		t.Errorf("COOKIE_SECURE=1 in staging: %v", err)
 	}
 	// A secret of exactly 32 characters, counted as characters.
 	if _, err := config.Load(env(with(map[string]string{"JWT_SECRET": strings.Repeat("ў", 32)}))); err != nil {

@@ -1,8 +1,7 @@
 -- Idempotency keys (internal/idempotency): one row per user, route and
 -- Idempotency-Key for 24 hours, so that a retried request creates its
--- resource once. The rows are the Next.js API's
--- (apps/web/src/server/idempotency.ts); both servers read and write them
--- until the cutover.
+-- resource once. The rows are in the format the Next.js API wrote
+-- (until B7.6).
 
 -- name: DeleteExpiredIdempotencyKeysOfUser :exec
 -- A reused key that has expired starts fresh.

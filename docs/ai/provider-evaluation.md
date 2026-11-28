@@ -137,7 +137,7 @@ The recommendation stays `NO FINAL PROVIDER SELECTED` unless both providers are 
 - The top-level `live` is run 1, so the default output (`--runs` absent) has the same shape as before.
 - Offline sections are deterministic and computed once.
 
-Tests (no credentials; scripted providers and a fake key value): `tests/unit/ai/bakeoff-vision.test.ts`.
+Tests (no credentials; scripted providers and a fake key value): `tests/eval-go/bakeoff-vision.evalgo.ts` (through the Go server; `tests/unit/ai/bakeoff-vision.test.ts` until B7.4).
 
 ### Dataset
 
@@ -204,6 +204,8 @@ All three schemas (garment, stylist, outfit) use `type`, `properties`, `required
 Live acceptance is **NOT TESTED**.
 
 ## Security
+
+The tests named in this section are the Next.js server's, removed in B7.6 (git history at e57764f), except `tests/setup.ts` and `tests/ai-test-env.ts`, which still guard the website's and the harness's unit suites. The Go server's own tests of these rules are in `apps/api/internal/stylist`, `internal/engine`, `internal/vision` and the AI integration tests of `internal/httpapi`; they point the adapters at scripted local servers ([`provider-architecture.md`](provider-architecture.md), last section).
 
 - **Test isolation:** tests can never call a live provider.
   - `tests/setup.ts` applies `tests/ai-test-env.ts`: the mock is pinned, keys and models are removed, and a fetch guard refuses `generativelanguage.googleapis.com` and `api.openai.com`.

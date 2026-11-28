@@ -15,8 +15,8 @@ Related: [`provider-architecture.md`](provider-architecture.md) (configuration),
 - Values: `true`, `false`, `1` or `0` (any case). A blank value counts as missing.
 - **Malformed values refuse to start** in every environment (`AI_STYLIST_ENABLED must be true, false, 1 or 0`), so a typo can never turn AI on.
 - **Production fails closed:** a missing switch is off.
-- Development and test default to on, so the Phase 4 behaviour and the mock flows are unchanged. The e2e suite runs a production build, so it sets every switch explicitly (`playwright.config.ts`).
-- The switches only narrow access. They never relax the existing production rules: a mock still needs `AI_ALLOW_MOCK_IN_PRODUCTION=1`, and a real provider still needs its key and model. Both are enforced by `parseAiConfig` before any request.
+- Development and test default to on, so the Phase 4 behaviour and the mock flows are unchanged.
+- The switches only narrow access. They never relax the existing production rules: a mock still needs `AI_ALLOW_MOCK_IN_PRODUCTION=1`, and a real provider still needs its key and model. Both are enforced at startup by `internal/config/ai.go`, before any request.
 
 When a feature is off, or the user is outside the rollout:
 
@@ -64,18 +64,18 @@ lookly ai-digest <userId> [<userId> …]      # or: deploy/compose.sh run --rm -
 
 ## Decision order
 
-`decideAiEligibility(feature, userId)` in `apps/web/src/lib/ai/rollout.ts`:
+`ai.Eligible(feature, userID, rollout)` in `apps/api/internal/ai/rollout.go` (ported from `decideAiEligibility` in `apps/web/src/lib/ai/rollout.ts`, removed in B7.6; git history at e57764f):
 
-1. **AI configured, production fail-closed.** Enforced at startup by `parseAiConfig`. A misconfigured server does not start, so there is nothing to decide.
+1. **AI configured, production fail-closed.** Enforced at startup by `internal/config/ai.go`. A misconfigured server does not start, so there is nothing to decide.
 2. **Feature switch off** → not eligible (`feature_disabled`).
 3. **User on the allowlist** → eligible (`allowlisted`).
 4. **Bucket < percentage** → eligible (`rollout_selected`).
 5. **Otherwise** → not eligible (`rollout_not_selected`). The non-AI path is used.
 
 The module decides eligibility only. It calls no provider, database or quota, and it reads no prompt. Every service checks eligibility **before** any provider work, mock included:
-- `runStylistTurn`;
-- `analyzeGarment`;
-- `rerankAndExplain`.
+- the stylist turn (`internal/stylist/chat.go`);
+- the garment analysis (`vision.Analyzer`, `internal/vision/analyzer.go`);
+- the outfit ranking (`outfits.Ranker`, `internal/outfits/ranking.go`).
 
 An eligible request then follows the unchanged Phase 4 path: quota, provider, validation, correction, monitoring.
 
@@ -102,7 +102,17 @@ These steps need explicit approval of a later phase. They are not part of Phase 
 
 ## Tests
 
+Go (`apps/api`):
+
 | Test | What it covers |
+|---|---|
+| `internal/config/ai_test.go` (golden vectors `testdata/golden/ai-config.json`) | the switches, percentage and allowlist as the configuration reads them, refusals included |
+| `internal/ai/monitoring_test.go` (`TestRolloutBucketsAndDigestsAreThoseOfTheNextJSServer`, golden `testdata/golden/ai-monitoring.json`) | buckets and digests equal to the TypeScript ones |
+| `internal/httpapi/stylist_integration_test.go`, `analysis_integration_test.go`, `ranking_integration_test.go` | each feature through its route with the rollout leaving the user out: no provider call, nothing counted, the `disabled` event |
+
+The TypeScript suites, removed in B7.6 (git history at e57764f):
+
+| Test | What it covered |
 |---|---|
 | `tests/unit/ai/rollout.test.ts` | switches (enabled, disabled, missing, malformed, production, development, test); percentages 0/1/10/50/99/100 and invalid values; allowlist parsing with no echo; determinism over 100 evaluations; distribution; monotonicity; decision order; no id in the decision |
 | `tests/regression/ai-rollout.test.ts` | stylist, vision and outfit through their routes: off or 0 % gives no provider call, no quota and nothing stored; no mock substitute; allowlisted at 0 % is served; allowlist with the switch off is refused; allowlist with exhausted quota gets 429 or `quota_exceeded`; percentage by bucket; outfit off is identical to the deterministic reference; telemetry carries no user id, digest or allowlist |

@@ -4,9 +4,9 @@
 // reasons and a plain explanation. It is pure: no database, no network, no
 // clock, no randomness; the same input gives the same output.
 //
-// Until the cutover (B7) the Next.js app owns the engine
-// (apps/web/src/lib/ai/outfit-engine.ts). The rules here are that code
-// ported, held to it by golden vectors (testdata/golden/engine.json,
+// The Next.js app owned the engine until B7.6
+// (apps/web/src/lib/ai/outfit-engine.ts, git history at e57764f). The
+// rules here are that code ported, held to it by golden vectors (testdata/golden/engine.json,
 // apps/web/scripts/golden-engine.ts) to the bit; the tables (weights,
 // thresholds, limits, word lists, texts) are a copy written by
 // apps/web/scripts/engine-copy.ts, and a test there fails when it is stale.

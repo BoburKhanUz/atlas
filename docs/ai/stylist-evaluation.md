@@ -4,7 +4,7 @@ Status: **implemented behind configuration, not evaluated.** Gemini and OpenAI a
 
 ## Request flow
 
-`POST /api/v1/stylist/chat` (route: `apps/web/src/app/api/v1/stylist/chat/route.ts`):
+`POST /api/v1/stylist/chat` (Go: `apps/api/internal/httpapi/server_stylist.go`, service `apps/api/internal/stylist`; the Go server's flow is in `docs/architecture/backend.md`, *AI*). The steps below were written for the Next.js route (`apps/web/src/app/api/v1/stylist/chat/route.ts`, removed in B7.6; git history at e57764f), and the TypeScript file and test names in this document are that implementation's:
 
 1. Auth; request validation: `message` trimmed, 1–2000 characters; `event` (occasion) trimmed, ≤ 60 characters, blank = none.
 2. **Ownership:** a `conversationId` must belong to the caller. Unknown and foreign ids both answer 404 `NOT_FOUND` (indistinguishable) and never create a replacement conversation. No id = a new conversation, created only when the turn succeeds.

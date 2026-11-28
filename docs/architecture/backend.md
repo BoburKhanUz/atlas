@@ -1,8 +1,10 @@
 # Go backend (`apps/api`)
 
-The Go service replaces the Next.js API with the same contract (`docs/api/openapi.json`)
-on the same PostgreSQL database (ADR 0001, ADR 0002). Until the cutover (B7) nothing
-routes traffic to it; each stage adds endpoints behind tests. Rules for working in it:
+The Go service replaced the Next.js API with the same contract (`docs/api/openapi.json`)
+on the same PostgreSQL database (ADR 0001, ADR 0002). Since the cutover (B7.6) it is the
+only backend: Caddy sends `/api` and `/api/*` to it (`deploy/Caddyfile`); the Next.js
+API is in git history at e57764f. Comparisons with "the Next.js API" below describe the
+behaviour Go was held to while both existed. Rules for working in it:
 `.claude/skills/lookly-go-backend/SKILL.md`. Stage plan: `docs/plan/README.md`.
 
 ## Request path
@@ -38,11 +40,11 @@ client ─► Wrap (middleware) ─► routed (404 for unknown routes) ─► ga
 - **Errors** (`internal/apierr`): the 31 contract codes with their status and Uzbek
   message in one table. Services return `*apierr.Error`; anything else becomes 500
   `INTERNAL`, logged with its cause and the request id, and never sent to the client.
-  The generator's own decode errors match the Next.js API, which parses then validates
+  The generator's own decode errors match the Next.js API, which parsed then validated
   with zod:
   - a parameter or header of the wrong form, or a JSON value of the wrong type, is
     `VALIDATION_ERROR` naming the field;
-  - an empty body is `VALIDATION_ERROR` (Node reads it as `{}`);
+  - an empty body is `VALIDATION_ERROR` (Node read it as `{}`);
   - malformed JSON is `BAD_REQUEST`, and a body over the limit is `PAYLOAD_TOO_LARGE`.
 
   From B2 on, request bodies are judged by the gate's body rules before the generated
@@ -52,12 +54,12 @@ client ─► Wrap (middleware) ─► routed (404 for unknown routes) ─► ga
   it; this is logged as a warning, not as an internal error.
 - **Caching headers**: only health and answers with tokens in the body (mobile mode)
   say `Cache-Control: no-store`. Nothing else sets a caching header, as the Next.js API
-  sets none. The reason is a browser behaviour the e2e suite found in Go mode: Chromium
+  set none. The reason is a browser behaviour the e2e suite found in Go mode: Chromium
   keeps a `no-store` answer pending for as long as the page has not read its body, and
   the web client does not read every body (a successful refresh, a sign-out).
 - Not everything reaches the router: net/http answers some malformed requests itself
   (a bad `Content-Length`: plain 400; headers over 16 KB: 431), and ServeMux redirects
-  unclean paths (`//api/health`: 307). The Next.js server has similar edges.
+  unclean paths (`//api/health`: 307). The Next.js server had similar edges.
 - **Time limit**: every request's context ends after 30 s (`RequestTimeout`), which
   cancels its database calls and its wait for a pooled connection, so a stalled database
   cannot hold requests until their clients give up. The session transaction and the
@@ -88,12 +90,12 @@ before listening. Values that hold credentials are never printed.
 | Variable | Default | Rule |
 |---|---|---|
 | `LOOKLY_ENV` | none (required) | `production`, `staging`, `development` or `test` |
-| `DATABASE_URL` | none (required) | `postgres://` or `postgresql://` URL with host and database (shared with the Next.js server); in production `sslmode` must be set to `disable`, `require`, `verify-ca` or `verify-full` (the driver's default, `prefer`, falls back to plain text silently) |
+| `DATABASE_URL` | none (required) | `postgres://` or `postgresql://` URL with host and database; in production `sslmode` must be set to `disable`, `require`, `verify-ca` or `verify-full` (the driver's default, `prefer`, falls back to plain text silently) |
 | `LOOKLY_HTTP_ADDR` | `:8080` | `host:port` or `:port` |
 | `LOOKLY_DB_MAX_CONNS` | `10` | 1–100 |
 | `LOOKLY_LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`; `debug` is refused in production |
 | `LOOKLY_SHUTDOWN_GRACE` | `20s` | 1 s – 2 min |
-| `JWT_SECRET` | none (required) | at least 32 characters; not one of the known shipped defaults; no white space at its ends (it is used exactly as given, as the Next.js server uses it) |
+| `JWT_SECRET` | none (required) | at least 32 characters; not one of the known shipped defaults; no white space at its ends (it is used exactly as given, as the Next.js server used it) |
 | `MEDIA_SIGNING_SECRET` | none (required) | signs the image links; the rules of `JWT_SECRET`, and not equal to it |
 | `MEDIA_URL_TTL_SECONDS` | `3600` | lifetime of an image link: whole number, 60 – 86 400 |
 | `SESSION_ENC_KEY` | none (required) | standard base64 of exactly 32 bytes (`openssl rand -base64 32`); neither the text nor the bytes of `JWT_SECRET` or `MEDIA_SIGNING_SECRET` |
@@ -110,19 +112,19 @@ before listening. Values that hold credentials are never printed.
 | `SMTP_SECURE` | on for port 465, off otherwise | `1`/`true` (TLS from the first byte) or `0`/`false` (STARTTLS, required unless the host is `localhost`, `127.0.0.1` or `::1`) |
 | `SMTP_USER`, `SMTP_PASSWORD` | none | both or neither; the password is used as given and never printed |
 | `MAIL_OUTBOX_DIR` | `./storage/mail-outbox` | for `outbox`: where messages are written as files |
-| `AI_*`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | as in the Next.js server | the AI providers, models, timeouts, prices, the rollout switches, percentage and allowlist: the Next.js server's variables, read by its rules (`internal/config/ai.go`; the variables are listed in `docs/ai/provider-architecture.md` and `docs/ai/rollout.md`; golden vectors `testdata/golden/ai-config.json`). `NODE_ENV=production` there is `production` or `staging` here: no provider may be left unset, and a mock needs `AI_ALLOW_MOCK_IN_PRODUCTION=1`. Keys are never printed or logged. Every role is served by the provider it names (the garment analysis since B6.4, the outfit ranking since B6.5, the stylist since B6.6) |
+| `AI_*`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | as the Next.js server had them | the AI providers, models, timeouts, prices, the rollout switches, percentage and allowlist: the variables the Next.js server read, by its rules (`internal/config/ai.go`; the variables are listed in `docs/ai/provider-architecture.md` and `docs/ai/rollout.md`; golden vectors `testdata/golden/ai-config.json`). Where the Next.js server checked `NODE_ENV=production`, Go checks `LOOKLY_ENV` `production` or `staging`: no provider may be left unset, and a mock needs `AI_ALLOW_MOCK_IN_PRODUCTION=1`. Keys are never printed or logged. Every role is served by the provider it names (the garment analysis since B6.4, the outfit ranking since B6.5, the stylist since B6.6) |
 | `WEATHER_PROVIDER` | `open-meteo` | who is asked for the weather: `open-meteo` (the Open-Meteo forecast service) or `mock` (the same demo weather everywhere, labelled as such). `mock` is refused in production and staging; any other value stops the server |
 | `STORAGE_DRIVER` | `local` | `local` or `r2`; never guessed: an `R2_*` setting without it stops the server |
-| `STORAGE_LOCAL_DIR` | none (required for `local`) | absolute path of the directory the images are in (the one the Next.js server writes to); `lookly serve` and `lookly worker` also require that it exists |
+| `STORAGE_LOCAL_DIR` | none (required for `local`) | absolute path of the directory the images are in; `lookly serve` and `lookly worker` also require that it exists |
 | `R2_ENDPOINT` | none (required for `r2`) | the account's S3 endpoint, an origin: `https://<account id>.r2.cloudflarestorage.com`; plain http only for a test server on the same machine, never in production or staging |
 | `R2_BUCKET` | none (required for `r2`) | 3–63 lower-case letters, digits and hyphens |
 | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | none (required for `r2`) | an R2 API token's S3 credentials; the secret is used as given (no white space around it) and never printed |
 | `R2_REGION` | `auto` | the region requests are signed for |
 | `STORAGE_SWEEP_MAX_REMOVALS` | none | how many orphaned image files one storage sweep removes at most: whole number, 1 – 1 000 000. Unset, a run removes at most as many orphans as it found old files with an image row, never more than 1000, and always up to 50. A sweep that finds more removes nothing and fails; set it for a run only after checking that the worker's database is the right one |
 
-The session variables are shared with the Next.js server and follow its rules, with two
-differences: Go refuses a value out of range or malformed, where the Next.js server
-silently used the default or the nearest limit; and Go refuses `COOKIE_SECURE=0` in
+The session variables are the ones the Next.js server read (until B7.6) and follow
+its rules, with two differences: Go refuses a value out of range or malformed, where the
+Next.js server silently used the default or the nearest limit; and Go refuses `COOKIE_SECURE=0` in
 production. `serve` and `worker` validate the whole configuration (`migrate` and
 `migrate river` only the database's settings), so
 both need the secrets, `STORAGE_LOCAL_DIR` and valid mail settings; `health` reads only
@@ -130,20 +132,20 @@ both need the secrets, `STORAGE_LOCAL_DIR` and valid mail settings; `health` rea
 without `TRUST_PROXY=1` the server logs a warning at start: client addresses are then
 unknown, so sign-in is limited per account only and registration shares one limit.
 
-The mail variables are the Next.js server's (`apps/web/src/server/mail-config.ts`), with
-these differences: the outbox is refused in production and staging without exception
+The mail variables are the ones the Next.js server read (`apps/web/src/server/mail-config.ts`,
+removed in B7.6; git history at e57764f), with these differences: the outbox is refused in production and staging without exception
 (`MAIL_ALLOW_OUTBOX_IN_PRODUCTION` is not read), `MAIL_FROM` must also parse as an RFC
 5322 address, `PUBLIC_BASE_URL` must be `https` in production and staging and is
 required for SMTP in staging too, and `STORAGE_LOCAL_DIR` has no default (a wrong guess
 would purge nothing without anyone noticing).
 
-The media variables are the Next.js server's (`apps/web/src/lib/config.ts`), with these
-differences: Go refuses a lifetime out of range or malformed (Next.js used the default
-for a malformed one and had no limits), a secret with white space at its ends, and the
+The media variables are the ones the Next.js server read (`apps/web/src/lib/config.ts`,
+removed in B7.6; git history at e57764f), with these differences: Go refuses a lifetime
+out of range or malformed (Next.js used the default for a malformed one and had no limits), a secret with white space at its ends, and the
 same secret for `JWT_SECRET` and `MEDIA_SIGNING_SECRET` (whoever learns one would hold
 both).
 
-Later stages add their settings (AI) to the same check.
+The AI settings (above) are part of the same check.
 
 The PostgreSQL driver (pgx) also reads `PG*` variables (`PGPASSWORD`, `PGSSLMODE`, …),
 `~/.pgpass` and the service file for anything the URL leaves out. The URL is required to
@@ -199,8 +201,8 @@ and the rate limiter.
 - **Registration** checks the limit, then creates the user, the profile, the preferences
   and the consent record in one transaction, then starts a session. Two registrations of
   one email at once give one `201` and `CONFLICT` for the rest, never a partial account
-  (tested with four at once). Ids and times are written by Go until B7: ids as Prisma
-  shaped them, times from the database clock in UTC.
+  (tested with four at once). Ids and times are written by Go: ids in the shape of
+  Prisma's cuid (`platform.NewID`), times from the database clock in UTC.
 - **Sign-in** counts the attempt, looks the user up, and compares the password. Every
   failed attempt costs one comparison at the current cost and one at the cost of the old
   server's hashes: the account's own hash is one of the two and a decoy the other, and
@@ -223,10 +225,10 @@ and the rate limiter.
 ## Account operations (B3)
 
 Behaviour and decisions: `docs/plan/B3.md`. Request bodies are judged as the Next.js
-schemas judge them (`testdata/golden/account-validation.json`).
+schemas judged them (`testdata/golden/account-validation.json`).
 
 - **Legal texts** (`GET /legal`, public): an embedded JSON copy of the texts the web app
-  owns until the cutover (`internal/legal/documents.json`, written by
+  owns (`apps/web/src/lib/legal`; the copy is `internal/legal/documents.json`, written by
   `apps/web/scripts/legal-bundle.ts`). A test in each app fails when the copy is stale
   or is not the version consent is taken for.
 - **Consent** (`POST /legal/consent`, served although the consent is out of date): one
@@ -236,7 +238,7 @@ schemas judge them (`testdata/golden/account-validation.json`).
   with their lists as lists; the change applies name, profile fields and preferences in
   one transaction (`null` clears a field, an absent member keeps it; a section that is
   present moves its row's `updatedAt` and creates the row for an account that has none).
-  Style and colour lists stay JSON text until B7; stored text that is not a JSON list of
+  Style and colour lists are stored as JSON text (as Prisma made the columns); stored text that is not a JSON list of
   strings is a 500 with the cause logged, never an empty list.
 - **Password reset** (`internal/accounts/reset.go`, `resetmail.go`):
   - the request looks the address up and queues one job either way, carrying the user's
@@ -277,7 +279,7 @@ library only.
   go only over TLS or to this machine, and a server that offers no sign-in gets no
   message when credentials are configured. 10 s to connect, 30 s for the delivery.
 - **Outbox** (development and tests): one JSON file per message, in the format the
-  Next.js server writes (`from`, `to`, `subject`, `text`, `html`, `createdAt`; file mode
+  Next.js server wrote (`from`, `to`, `subject`, `text`, `html`, `createdAt`; file mode
   0600, directory 0700). The e2e specs read the links from there.
 - The recipient must be one bare ASCII address and the subject one line. Errors never
   show the message, and the recipient's address is replaced in them (a server's refusal
@@ -303,12 +305,13 @@ Job rows hold user ids, never addresses or tokens. River keeps finished jobs for
 ## Storage
 
 `internal/storage` defines `Store` (put, get, delete, delete an owner's images, list)
-and the local driver over `STORAGE_LOCAL_DIR`, laid out as the Next.js server lays it
+and the local driver over `STORAGE_LOCAL_DIR`, laid out as the Next.js server laid it
 out: `users/<owner>/<uuid>.<jpg|png|webp>` (master), `_display.webp`, `_thumb.webp`.
 Every key is checked against the pattern of the keys we make before a path is built
 from it. A file is written under a temporary name and renamed into place, so a reader
-never sees half of one; files are `0644` in `0755` directories because until the
-cutover both servers, in their own containers, share the volume. `DeleteOwner` removes
+never sees half of one; files are `0644` in `0755` directories, as the Next.js server
+wrote them while both servers, in their own containers, shared the volume (until B7.6);
+now `lookly serve` and `lookly worker`, in their own containers, share it. `DeleteOwner` removes
 `users/<id>` (ids of the users' form only; a link in place of the directory is removed,
 not followed).
 
@@ -329,9 +332,9 @@ the correction body (`WardrobePatchBody`) by the Next.js schemas' golden cases.
 
 - **List**: newest first, then by id; `cursor` is the id of the last item of the page
   before, and must be an item of the caller's (anything else is an empty last page).
-- **Correct**: the item's row is locked, the patch is compared with it by the Next.js
-  rules (`apps/web/src/lib/wardrobe/corrections.ts`; golden vectors in
-  `testdata/golden/wardrobe.json`), and the changed columns, `wasCorrected`, the
+- **Correct**: the item's row is locked, the patch is compared with it by the rules
+  ported from the Next.js server (`apps/web/src/lib/wardrobe/corrections.ts`, removed in
+  B7.6; git history at e57764f; golden vectors in `testdata/golden/wardrobe.json`), and the changed columns, `wasCorrected`, the
   appended `correctionLog` and `updatedAt` are written in one statement. A subcategory
   that does not belong to the category the item ends up with is `VALIDATION_ERROR`.
 - **Delete**: the item's rows first (its image rows and outfit entries go by cascade),
@@ -354,8 +357,9 @@ the correction body (`WardrobePatchBody`) by the Next.js schemas' golden cases.
 
 ## Media links
 
-`internal/media` signs and checks the image links exactly as the Next.js server does
-(`apps/web/src/lib/storage/media.ts`; golden vectors in `testdata/golden/media.json`):
+`internal/media` signs and checks the image links exactly as the Next.js server did
+(`apps/web/src/lib/storage/media.ts`, removed in B7.6; git history at e57764f; golden
+vectors in `testdata/golden/media.json`):
 `/api/v1/media/<key>?exp=<unix seconds>&sig=<HMAC-SHA256 of key, newline, exp, unpadded
 base64url>`, absolute with `PUBLIC_BASE_URL`. A link opens through its expiry second.
 `GET /api/v1/media/<key>` is served by hand (`internal/httpapi/server_media.go`): the
@@ -375,8 +379,8 @@ outfit generation). A place leaves the server, and is known to the cache, only a
 cell: both coordinates rounded to two decimals (about a kilometre), written as
 JavaScript's `toFixed(2)` writes them (`weather.CellOf`).
 
-- **Cache**: the `WeatherCache` table, one row a cell, 30 minutes, shared with the
-  Next.js API until the cutover (the same key and row format). A row that is not a
+- **Cache**: the `WeatherCache` table, one row a cell, 30 minutes, in the key and row
+  format the Next.js API used (the two shared the table until B7.6). A row that is not a
   complete, sensible weather counts as no row and is replaced. Expired rows are removed
   by the cleanup.
 - **Provider** (`WEATHER_PROVIDER`): Open-Meteo (`weather.OpenMeteo`: 5 s, no redirect
@@ -402,10 +406,10 @@ JavaScript's `toFixed(2)` writes them (`weather.CellOf`).
 `internal/engine` is the outfit engine: a pure function (no database, clock or
 randomness) from a wardrobe, the weather, an occasion, the user's preferences, colour
 profile and recent feedback to scored outfits with their reasons. It is the TypeScript
-engine (`apps/web/src/lib/ai/outfit-engine.ts`, `outfit-engine-v2`) ported rule by
-rule: its tables are a JSON copy generated from the TypeScript modules
-(`internal/engine/tables.json`; a test in the web app fails when the copy is stale), and
-163 golden cases (`testdata/golden/engine.json`) must give the same outfits in the same
+engine (`apps/web/src/lib/ai/outfit-engine.ts`, `outfit-engine-v2`; removed in B7.6, git
+history at e57764f) ported rule by rule: its tables were generated from the TypeScript
+modules (`apps/web/scripts/engine-copy.ts`) and `internal/engine/tables.json` is now
+their only copy, and 163 golden cases (`testdata/golden/engine.json`) must give the same outfits in the same
 order with every field equal, the unrounded scores to the bit. JavaScript's arithmetic
 is reproduced where it differs from Go's (`internal/engine/jsnum.go`,
 `platform.RoundHalfUp`).
@@ -417,10 +421,10 @@ is reproduced where it differs from Go's (`internal/engine/jsnum.go`,
   wardrobe, the preferences, the stored colour profile and the feedback of the last 30
   days; the weather is the client's snapshot, else the weather of the place (through
   the cache), else none; the engine; the deterministic explanation
-  (`engine.Explanation`). Nothing is stored. Until the AI ranking of stage B6 the
-  answer is always `fallback: true`. Stored lists that are not lists count as empty
+  (`engine.Explanation`). Nothing is stored. The AI ranking (*AI*, below) may then
+  reorder the candidates; `fallback` says whether it did. Stored lists that are not lists count as empty
   here and are logged: one bad row does not stop the outfits.
-- **Save** (`POST /api/v1/outfits`) judges in the Next.js route's order: roles nobody
+- **Save** (`POST /api/v1/outfits`) judges in the order of the Next.js route it replaced: roles nobody
   has, an item twice, items that are not the user's (`FORBIDDEN`), a role its item's
   kind may not have, the composition (`engine.ValidateComposition`). The items are
   locked against removal until the outfit is stored; each item's row is a millisecond
@@ -429,7 +433,7 @@ is reproduced where it differs from Go's (`internal/engine/jsnum.go`,
   **delete** (items and feedback go by cascade) and **feedback** (the feedback row and
   the change of `isSaved` it implies, in one transaction). An outfit of another user is
   `NOT_FOUND`.
-- **Answers** are the Next.js routes', member by member, including the members of the
+- **Answers** are those of the Next.js routes it replaced, member by member, including the members of the
   database row that the contract allows but does not list (`userId`, `reasonsJson`, the
   weather as stored text after a write): the web tests read them. Cutting them is a
   contract change for a later stage.
@@ -439,8 +443,8 @@ is reproduced where it differs from Go's (`internal/engine/jsnum.go`,
 ## Tokens, passwords and session encryption
 
 `internal/auth` and `internal/session` hold the pure parts of sign-in, ported from the
-TypeScript code with exact parity: both servers must accept each other's sessions until
-the cutover (`docs/plan/B2.md`).
+TypeScript code with exact parity, so that the two servers accepted each other's sessions
+until the cutover (B7.6; `docs/plan/B2.md`).
 
 - **Golden vectors** (`apps/api/testdata/golden/auth.json`) are inputs and outputs
   recorded from the real TypeScript functions by `apps/web/scripts/golden-auth.ts`
@@ -481,7 +485,7 @@ the cutover (`docs/plan/B2.md`).
   - A session or family deleted while the request waited (account deletion, the
     cleanup) is `INVALID_TOKEN`. A replay whose ciphertext is gone or does not match is
     `SESSION_RACE`, and nothing is revoked.
-  - Ids are generated in Go until B7 (`platform.NewID`: `c` and 24 characters of
+  - Ids are generated in Go (`platform.NewID`: `c` and 24 characters of
     `[a-z0-9]`, the shape of Prisma's cuid). Stored client details (user agent 200,
     device name 100) are cut as the Next.js API cut them and cleaned of bytes
     PostgreSQL refuses.
@@ -517,8 +521,7 @@ memory.
 
 ## AI
 
-Stage B6, under way: the parts below exist; the features that use them arrive slice
-by slice (`docs/plan/B6.md`).
+Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
 
 - **Providers** (`internal/ai`): `Client` gives a feature its text or vision provider
   from the settings (Gemini, OpenAI or the mock), with one retry, a deadline per call
@@ -536,7 +539,7 @@ by slice (`docs/plan/B6.md`).
 - **Rollout** (`ai.Eligible`): a feature's switch, then the allowlist (SHA-256 digests
   of user ids, never the ids), then the user's stable bucket (0 to 99) against the
   percentage. The buckets and digests are the Next.js server's
-  (`testdata/golden/ai-monitoring.json`), so a user keeps their place across the
+  (`testdata/golden/ai-monitoring.json`), so a user kept their place across the
   cutover.
 - **Garment analysis** (`vision.Analyzer`, in the upload, after the files are stored):
   the development mock for a user the rollout leaves out or when the vision provider is
@@ -626,7 +629,7 @@ by slice (`docs/plan/B6.md`).
   distroless (no shell or curl), so this is its Docker `HEALTHCHECK`.
 - `GET /api/health` pings the database within 2 s: 200 `{status: ok, database: ok,
   version}` or 503 `{status: degraded, database: unreachable, version}`, `Cache-Control:
-  no-store`. This is the Next.js behaviour.
+  no-store`. This was the Next.js behaviour.
 - The version is stamped at build time (`-ldflags -X lookly/internal/app.version=…`,
   the image's `--build-arg VERSION`); `dev` otherwise. `deploy/compose.sh` passes the
   checked-out commit (`LOOKLY_VERSION`); a plain `docker compose` build is `dev`.
@@ -640,8 +643,8 @@ The stack and its runbook: `docker-compose.yml`, `deploy/`, `docs/deploy/staging
   shows where it came from; no table of the application is changed by the recording).
 - `lookly worker` has no health check of its own: if River loses the database, it logs
   errors but keeps running. Compose restarts it when it exits; watch its log
-  (`deploy/compose.sh logs worker`) until a log monitor exists (B7.8 brings the AI
-  monitor; a probe for the worker is not planned yet).
+  (`deploy/compose.sh logs worker`) (`lookly ai-monitor`, B7.8, reads the AI events
+  only; a probe for the worker is not planned yet).
 - Deploy order: `lookly migrate` before `serve` and `worker`. The worker needs the
   storage volume mounted at `STORAGE_LOCAL_DIR` (read-write), the mail settings and
   `PUBLIC_BASE_URL`; the server needs the same mail settings (it answers 503 on a reset
@@ -650,7 +653,8 @@ The stack and its runbook: `docker-compose.yml`, `deploy/`, `docs/deploy/staging
   child tables have their indexes since the migration `20261126000000_wardrobe_child_indexes`
   (`WardrobeImage.wardrobeItemId`, `OutfitItem.outfitId`, `OutfitItem.wardrobeItemId`); it
   has to be run on every deployed database (owner's go-ahead). `AiConversation.userId`
-  still has none (porting.md): add it before conversations grow (B6).
+  still has none (porting.md): a Go migration adds it with the first stage that lists
+  conversations at scale.
 - The storage sweep compares the storage with the worker's database. Stop the worker
   while a database is restored or replaced: against an older copy, the files uploaded
   since look like orphans. The sweep refuses to remove anything when the database holds
@@ -697,9 +701,9 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
   typed Go generated over the migrations and committed (`scripts/generate.sh`).
   Timestamps are Prisma's `timestamp(3)` without time zone holding UTC: `time.Time` in
   UTC. Nullable columns are pointers. Times that decide security or retention are
-  compared with the database clock `atlas_now()`, as the Node session protocol does.
+  compared with the database clock `atlas_now()`, as the Node session protocol did.
 - **Jobs** (`internal/jobs`, River v0.51.2): tables in the schema `river`, which Prisma
-  does not manage, so it neither shows them as drift nor drops them. `lookly migrate
+  did not manage, so it neither showed them as drift nor dropped them. `lookly migrate
   river` creates them. `lookly worker` runs the queue; it refuses to start without the
   tables or when the database cannot be reached (it says which, and gives the server's
   SQLSTATE, never the user, database or host). Periodic jobs run on the elected leader

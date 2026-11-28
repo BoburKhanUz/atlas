@@ -73,7 +73,7 @@ deploy/compose.sh ps
 curl -fsS "https://<ATLAS_DOMAIN>/api/health"
 ```
 
-Order: PostgreSQL starts; `migrate` makes or continues the schema and exits; the API and the worker start (each refuses to start when a secret, the storage, the mail or the AI configuration is invalid, and `deploy/compose.sh logs api` names the variable); the website starts; Caddy starts once the API and the website are healthy and obtains the certificate. The second command waits for the services that have a health check (the worker has none; older Compose versions refuse to wait for it). Certificate problems (DNS not pointing here, port 80 closed) show in `deploy/compose.sh logs caddy`.
+Order: PostgreSQL starts; `migrate` makes or continues the schema and exits; the API and the worker start (each refuses to start when a secret, the storage, the mail or the AI configuration is invalid, and `deploy/compose.sh logs api` names the variable); the website starts; Caddy starts once the API and the website are healthy and obtains the certificate. The second command waits for the services that have a health check (the worker has none; older Compose versions refuse to wait for it). Certificate problems (DNS not pointing here, port 80 closed) show in `deploy/compose.sh logs caddy`. Caddy's `reverse_proxy` sets no response timeout by default and `deploy/Caddyfile` sets none, which ADR 0011 relies on: the garment analysis, the stylist and the outfit ranking wait for the AI provider inside the request (up to about 60 s), so the proxy's timeouts must stay above 60 s if any are ever added.
 
 ## 4. Check it (from a development machine)
 

@@ -299,7 +299,8 @@ func Primary(images []Image) int {
 }
 
 // itemOf reads a stored row, whose lists, confidences and log are JSON text
-// until the cutover (B7). Only this server and the Next.js API write them,
+// (the schema's columns, ADR 0007). Only this server and, before B7.6, the
+// Next.js API wrote them,
 // from validated values: text of another shape is an error, not an empty
 // value.
 func itemOf(row store.WardrobeItem) (Item, error) {

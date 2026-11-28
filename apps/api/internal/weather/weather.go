@@ -1,5 +1,5 @@
 // Package weather answers what the weather is at a place: from the cache
-// (the "WeatherCache" table, shared with the Next.js API until the cutover)
+// (the "WeatherCache" table, in the Next.js API's row format)
 // or from the weather service, asked with the place rounded to about a
 // kilometre.
 package weather

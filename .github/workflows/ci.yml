@@ -177,6 +177,10 @@ jobs:
       - name: Stop the stack
         if: always()
         run: docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" down -v
+      # deploy/compose.sh: a server runs as staging or production only, and
+      # nothing from the calling shell reaches the containers.
+      - name: The server script's guards
+        run: deploy/compose-test.sh
       - name: Validate the server overlay (deploy/) and its Caddyfile
         run: |
           # Same throwaway values plus a server's settings; nothing is stored.

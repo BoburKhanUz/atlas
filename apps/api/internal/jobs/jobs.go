@@ -1,6 +1,6 @@
 // Package jobs runs background work on River. River's tables live in their
-// own schema (Schema), so Prisma, which owns "public" until the cutover,
-// never sees them (ADR 0007). `lookly migrate river` creates them;
+// own schema (Schema), apart from the application's tables in "public"
+// (ADR 0007). `lookly migrate river` creates them;
 // `lookly worker` runs the queue.
 package jobs
 

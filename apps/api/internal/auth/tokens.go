@@ -2,8 +2,8 @@
 // tokens (JWT), refresh tokens and their hashes, the Authorization header,
 // cookie lifetimes and password hashing. No I/O.
 //
-// Everything stored or signed here is byte-compatible with the Next.js API,
-// so each implementation accepts the other's sessions until the cutover
+// Everything stored or signed here is byte-compatible with the Next.js API
+// it replaced, so sessions it issued kept working across the cutover
 // (docs/plan/B2.md). testdata/golden/auth.json, recorded from the TypeScript
 // code, pins this.
 package auth

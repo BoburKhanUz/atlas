@@ -1,3 +1,4 @@
+-- HISTORICAL, DO NOT RUN: a down-script for the removed Prisma migrations (git history at e57764f), not for the Go migrations (apps/api/migrations, lookly migrate).
 -- Reverse 20261126000000_wardrobe_child_indexes (indexes on the columns an
 -- item's images and an outfit's entries are found by). Run it FIRST, before
 -- down-rate-limit-bucket.sql, when rolling back further:

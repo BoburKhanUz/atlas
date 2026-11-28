@@ -10,9 +10,9 @@
 //	in progress for 5 minutes (a crash)    taken over by the next request
 //	the earlier attempt failed             it released the claim, so a retry runs
 //
-// The rows and the request hash are the Next.js API's
-// (apps/web/src/server/idempotency.ts): a retry may reach either server
-// until the cutover.
+// The rows and the request hash are the Next.js API's (until B7.6,
+// apps/web/src/server/idempotency.ts at e57764f), so a retry that crossed
+// the cutover was recognised.
 package idempotency
 
 import (

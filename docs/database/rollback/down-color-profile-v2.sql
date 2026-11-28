@@ -1,3 +1,4 @@
+-- HISTORICAL, DO NOT RUN: a down-script for the removed Prisma migrations (git history at e57764f), not for the Go migrations (apps/api/migrations, lookly migrate).
 -- Reverse 20261009000000_color_profile_v2 (colour profile version and
 -- confidence columns, one profile per user). Run it FIRST, before
 -- down-wardrobe-analysis-metadata.sql, when rolling back further:

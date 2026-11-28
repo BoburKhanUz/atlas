@@ -3,9 +3,9 @@
 // invalid value stops the server with a message naming the variable. There
 // are no default secrets and no development fallbacks.
 //
-// Variables shared with the Next.js server keep their names (DATABASE_URL,
-// JWT_SECRET, SESSION_ENC_KEY, ...) and its rules, so one environment file
-// serves both until the cutover; Go-only variables use the LOOKLY_ prefix.
+// Variables the Next.js server read keep their names (DATABASE_URL,
+// JWT_SECRET, SESSION_ENC_KEY, ...) and its rules, so the deployments' files
+// stayed valid at the cutover; Go-only variables use the LOOKLY_ prefix.
 // Later stages add their settings (AI, storage drivers) here with the same
 // checks.
 package config
@@ -73,7 +73,7 @@ type Config struct {
 	// StorageDriver is where the images are kept: StorageLocal or StorageR2.
 	StorageDriver string
 	// StorageLocalDir is where the local storage driver keeps images: the
-	// directory the Next.js server writes to until the cutover. It has no
+	// uploads volume (docker-compose.yml) in a deployment. It has no
 	// default here: a wrong guess would purge nothing without anyone noticing.
 	StorageLocalDir string
 	// R2 is the bucket of the R2 driver.
@@ -310,15 +310,16 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 		}
 	}
 
-	// Cookies are Secure wherever the server is deployed. Plain http is for
-	// local and test runs; production never allows it.
-	c.CookieSecure = c.Env == Production || c.Env == Staging
+	// Cookies are Secure wherever the server is deployed (production and
+	// staging, both behind HTTPS). Plain http is for local and test runs.
+	deployedEnv := c.Env == Production || c.Env == Staging
+	c.CookieSecure = deployedEnv
 	if v, ok := value("COOKIE_SECURE"); ok {
 		switch {
 		case v != "0" && v != "1":
 			fail("COOKIE_SECURE", "must be 0 or 1")
-		case v == "0" && c.Env == Production:
-			fail("COOKIE_SECURE", "0 (cookies over plain http) is not allowed in production")
+		case v == "0" && deployedEnv:
+			fail("COOKIE_SECURE", "0 (cookies over plain http) is not allowed in %s", c.Env)
 		default:
 			c.CookieSecure = v == "1"
 		}

@@ -20,4 +20,19 @@ esac
 # The build's version, shown by GET /api/health: the checked-out commit.
 LOOKLY_VERSION="${LOOKLY_VERSION:-$(git rev-parse --short HEAD 2>/dev/null || echo unknown)}"
 export LOOKLY_VERSION
-exec docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file deploy/server.env "$@"
+# Compose lets a variable of the calling shell win over --env-file, so a stray
+# `export LOOKLY_ENV=development` (or COOKIE_SECURE=0, an AI key...) would reach
+# the server. It runs with an empty environment instead: only what docker itself
+# needs, the version, and the demo seed's two credentials (deploy/demo/README.md),
+# which `run -e DEMO_EMAIL -e DEMO_PASSWORD` passes on by name.
+set --  -f docker-compose.yml -f deploy/compose.server.yml --env-file deploy/server.env "$@"
+exec env -i \
+  PATH="$PATH" HOME="${HOME:-/root}" LOOKLY_VERSION="$LOOKLY_VERSION" \
+  ${DOCKER_HOST:+DOCKER_HOST="$DOCKER_HOST"} \
+  ${DOCKER_CONTEXT:+DOCKER_CONTEXT="$DOCKER_CONTEXT"} \
+  ${DOCKER_CONFIG:+DOCKER_CONFIG="$DOCKER_CONFIG"} \
+  ${DOCKER_CERT_PATH:+DOCKER_CERT_PATH="$DOCKER_CERT_PATH"} \
+  ${DOCKER_TLS_VERIFY:+DOCKER_TLS_VERIFY="$DOCKER_TLS_VERIFY"} \
+  ${DEMO_EMAIL:+DEMO_EMAIL="$DEMO_EMAIL"} \
+  ${DEMO_PASSWORD:+DEMO_PASSWORD="$DEMO_PASSWORD"} \
+  docker compose "$@"

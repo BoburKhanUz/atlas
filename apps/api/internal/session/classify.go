@@ -1,7 +1,6 @@
 // Package session is the refresh-token session protocol
-// (docs/architecture/sessions.md), the same one the Next.js API runs on the
-// same tables: sessions written by one implementation are read by the other
-// until the cutover.
+// (docs/architecture/sessions.md), the one the Next.js API ran on the same
+// tables (until B7.6), so the sessions it wrote stayed valid.
 package session
 
 import "time"

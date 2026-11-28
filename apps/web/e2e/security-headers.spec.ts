@@ -10,7 +10,12 @@ test.describe('security headers of the pages', () => {
       const headers = res.headers()
       expect(headers['x-content-type-options'], path).toBe('nosniff')
       expect(headers['x-frame-options'], path).toBe('DENY')
-      expect(headers['content-security-policy'], path).toBe("frame-ancestors 'none'")
+      const csp = headers['content-security-policy'] ?? ''
+      expect(csp, path).toContain("frame-ancestors 'none'")
+      expect(csp, path).toMatch(/script-src 'self' 'nonce-[A-Za-z0-9+/=]+' 'strict-dynamic'/)
+      expect(csp, path).toContain("object-src 'none'")
+      expect(csp, path).toContain("base-uri 'self'")
+      expect(csp, path).not.toContain('unsafe-eval')
       expect(headers['x-powered-by'], path).toBeUndefined()
     }
     for (const path of ['/', '/privacy', '/terms']) {
@@ -23,4 +28,31 @@ test.describe('security headers of the pages', () => {
     expect(res.status()).toBe(200)
     expect(res.headers()['referrer-policy']).toBe('no-referrer')
   })
+
+  test('the nonce is new on every request', async ({ request }) => {
+    const nonce = async () => /'nonce-([^']+)'/.exec((await request.get('/')).headers()['content-security-policy'] ?? '')?.[1]
+    const [a, b] = [await nonce(), await nonce()]
+    expect(a).toBeTruthy()
+    expect(a).not.toBe(b)
+  })
+
+  test('no page breaks its own policy: every script runs under the nonce', async ({ page }) => {
+    await page.addInitScript(() => {
+      const seen: string[] = []
+      ;(window as unknown as { __csp: string[] }).__csp = seen
+      document.addEventListener('securitypolicyviolation', (e) => seen.push(`${e.violatedDirective} ${e.blockedURI}`))
+    })
+    for (const path of ['/', '/privacy', '/terms', '/reset-password?token=e2e', '/no-such-page']) {
+      await page.goto(path)
+      await page.waitForLoadState('networkidle')
+      expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp), path).toEqual([])
+    }
+    // The scripts did run: the reset form checks its fields in the page (no request).
+    await page.goto(`/reset-password?token=${'a'.repeat(43)}`)
+    await page.getByLabel('Yangi parol').fill('qisqa1')
+    await page.getByLabel('Parolni takrorlang').fill('qisqa1')
+    await page.getByRole('button', { name: 'Parolni saqlash' }).click()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Parol kamida 8 belgi bo‘lishi kerak.')
+  })
 })
+

@@ -2,8 +2,6 @@ package wardrobe
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -320,23 +318,17 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		return Created{}, undo, err
 	}
 
-	base, err := storage.NewBase(up.UserID)
+	picture, err := NewPicture(up.UserID, up.File, variants)
 	if err != nil {
 		return Created{}, undo, err
 	}
-	master, display, thumbnail := base+"."+variants.Ext, base+"_display.webp", base+"_thumb.webp"
 	undos = append(undos, func(ctx context.Context, _ error) {
-		if err := u.images.Delete(ctx, master, display, thumbnail); err != nil {
+		if err := picture.Remove(ctx, u.images); err != nil {
 			u.log.Warn("wardrobe: files of a failed upload not removed; the sweep removes them", "userId", up.UserID, "err", err.Error())
 		}
 	})
-	for _, object := range []struct {
-		key  string
-		data []byte
-	}{{master, variants.Master}, {display, variants.Display}, {thumbnail, variants.Thumbnail}} {
-		if err := u.images.Put(ctx, object.key, object.data); err != nil {
-			return Created{}, undo, fmt.Errorf("wardrobe: store the picture: %w", err)
-		}
+	if err := picture.Put(ctx, u.images); err != nil {
+		return Created{}, undo, err
 	}
 
 	// The analysis runs outside the transaction, after the files are
@@ -358,13 +350,6 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 	if analysis.RawConfidences != nil {
 		raw = ptr(confidencesText(analysis.RawConfidences, vision.ConfidenceKeys))
 	}
-	digest := sha256.Sum256(up.File)
-	image := store.InsertWardrobeImageParams{
-		ID: platform.NewID(), StorageKey: master, DisplayKey: &display, ThumbnailKey: &thumbnail,
-		Width: ptr(int32(variants.Width)), Height: ptr(int32(variants.Height)), MimeType: &variants.MIMEType,
-		Bytes: ptr(int32(len(up.File))), Sha256: ptr(hex.EncodeToString(digest[:])),
-	}
-
 	var item Item
 	itemID := platform.NewID()
 	// written: every row was written; only the commit was left to do.
@@ -401,8 +386,7 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		if err != nil {
 			return err
 		}
-		image.ItemID = row.ID
-		if err := q.InsertWardrobeImage(ctx, image); err != nil {
+		if err := q.InsertWardrobeImage(ctx, picture.Row(row.ID)); err != nil {
 			return err
 		}
 		if claim != nil {

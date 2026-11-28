@@ -1,8 +1,7 @@
 // Package quota holds the daily limits of the AI features: how many calls
 // of a feature a user may make in a day. The counters live in PostgreSQL
-// (the "AiUsage" table, one row per user, feature and day), where the
-// Next.js server keeps them too: until the cutover both servers count on
-// the same rows.
+// (the "AiUsage" table, one row per user, feature and day), the rows the
+// Next.js server counted on too (until B7.6).
 //
 // The day is the calendar day in Uzbekistan (UTC+5), on the database's
 // clock. A caller charges before it asks a provider and refunds when the

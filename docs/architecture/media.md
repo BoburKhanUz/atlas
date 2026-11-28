@@ -1,8 +1,12 @@
 # Media (wardrobe images)
 
-Code: `src/lib/storage/provider.ts` (storage + variants), `src/lib/storage/media.ts`
-(signed URLs), `src/app/api/v1/wardrobe/items/route.ts` (upload),
-`src/server/idempotency.ts`, `src/server/media/maintenance.ts` (scripts).
+Code (Go, `apps/api`): `internal/storage` (the local and R2 drivers, key rules),
+`internal/imaging` (decoding, orientation, variants), `internal/media` (signed URLs),
+`internal/wardrobe` (`upload.go` upload, `sweep.go` sweep),
+`internal/idempotency`, and the routes in `internal/httpapi` (`server_upload.go`,
+`server_media.go`). The TypeScript implementation (`apps/web/src/lib/storage/`,
+`src/server/idempotency.ts`, `src/server/media/maintenance.ts`) was removed in B7.6
+(git history at e57764f).
 
 ## Upload contract — `POST /api/v1/wardrobe/items` (multipart)
 
@@ -25,7 +29,8 @@ Code: `src/lib/storage/provider.ts` (storage + variants), `src/lib/storage/media
 
 `WardrobeImage` also records `mimeType`, `bytes` and `sha256` of the upload.
 Images uploaded before variants existed have no `displayKey` and are served
-from the master until `scripts/backfill-display-variants.ts --apply` runs.
+from the master (the TypeScript backfill, `scripts/backfill-display-variants.ts`,
+went in B7.6).
 Deleting an item deletes all variants; deleting an account deletes the owner
 directory. A failed upload removes whatever it wrote.
 

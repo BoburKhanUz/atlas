@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "description": "Session recovery contract for ATLAS clients (web and the future Flutter app). Each vector is the sequence of POST /api/v1/auth/refresh responses a client sees after a request returned 401, and what the client must do. Web reference implementation: apps/web/src/lib/session-recovery.ts. Checked by apps/web/tests/unit/recovery-vectors.test.ts against the OpenAPI document and the web implementation.",
+  "description": "Session recovery contract for Lookly clients. Each vector is the sequence of POST /api/v1/auth/refresh responses a client sees after a request returned 401, and what the client must do. Checked by apps/mobile/test/core/session/recovery_vectors_test.dart against the mobile implementation (apps/mobile/lib/core/session/recovery.dart), and by TestTheServerGivesTheRefreshAnswersOfTheRecoveryVectors in apps/api/internal/httpapi/auth_integration_test.go, which makes the Go server give every refresh answer the vectors name, in both modes. The 'web' column describes the web client of the removed user web pages (ADR 0012); its implementation, apps/web/src/lib/session-recovery.ts, and its test, apps/web/tests/unit/recovery-vectors.test.ts, were removed in B7.6 (git history at e57764f).",
   "rules": {
     "maxRefreshAttemptsPerEpisode": 3,
     "coolDownAfterFailedEpisodeMs": 30000,

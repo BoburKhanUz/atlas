@@ -2,10 +2,12 @@
 
 `POST /api/v1/outfits/generate` builds outfits from the user's own wardrobe in two steps:
 
-1. **`src/lib/ai/outfit-engine.ts`** is deterministic and pure (no I/O, no randomness, no clock). It is the only source of outfits.
-2. **`src/lib/ai/outfit-intelligence.ts`** is optional. A real LLM may reorder the engine's candidates and explain the one it selects. Any problem gives the deterministic order and explanations (`fallback: true`), and the request never fails because of it.
+1. **The engine** (`apps/api/internal/engine`) is deterministic and pure (no I/O, no randomness, no clock). It is the only source of outfits.
+2. **The ranking** (`outfits.Ranker`, `apps/api/internal/outfits/ranking.go`; its context, schema and checks in `internal/engine/ranking.go`) is optional. A real LLM may reorder the engine's candidates and explain the one it selects. Any problem gives the deterministic order and explanations (`fallback: true`), and the request never fails because of it.
 
-Every constant (bands, thresholds, weights, limits) is in **`src/lib/ai/outfit-config.ts`**. `OUTFIT_ENGINE_VERSION = 'outfit-engine-v2'`.
+Every constant (bands, thresholds, weights, limits) is in **`apps/api/internal/engine/tables.json`**. `engine.Version = "outfit-engine-v2"`.
+
+The engine was specified and first built in TypeScript (`apps/web/src/lib/ai/outfit-engine.ts`, `outfit-intelligence.ts`, `outfit-config.ts`; removed in B7.6, git history at e57764f) and ported rule by rule in stage B5, held to it by 163 golden cases (`apps/api/testdata/golden/engine.json`). Constant names below (`SLOT_LIMITS`, `MAX_CANDIDATES`, …) are the TypeScript ones; `tables.json` holds the same values.
 
 ## Pipeline
 
@@ -155,5 +157,5 @@ A composition the user rejected in the last 30 days goes below every other candi
 
 - **Catalog-only context.** The outfit-AI context sends stored attributes only as catalog ids. A free-text value in a legacy or tampered row becomes `null` (or is dropped from the colours) and never reaches the prompt (`tests/regression/ai-prompt-injection.test.ts`).
 - **Uzbek occasion phrases.** The deterministic explanation names the occasion in Uzbek ("ishga", "to‘yga", "uchrashuvga", "sayohatga", "kundalik kiyinishga") instead of quoting the UI label (which is "Casual" for `casual`).
-- **Shared builders.** The request and correction messages are built by `outfitMessages` and `outfitCorrectionMessages`, which the evaluation harness (`scripts/ai-eval/outfit-eval.ts`) also uses.
+- **Shared builders.** The request and correction messages were built by `outfitMessages` and `outfitCorrectionMessages`, which the evaluation harness also used. Since B7.4 the harness runs every outfit case through `lookly eval`, the Go server's own ranking path.
 - **Live ranking quality:** NOT TESTED; see [`provider-evaluation.md`](provider-evaluation.md).

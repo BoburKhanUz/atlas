@@ -1,5 +1,5 @@
 -- The weather cache (internal/weather): one row a cell (the coordinates
--- rounded to two decimals), shared with the Next.js API until the cutover.
+-- rounded to two decimals), in the Next.js API's row format.
 -- Expired rows are removed by the cleanup (maintenance.sql).
 
 -- name: FreshWeather :one

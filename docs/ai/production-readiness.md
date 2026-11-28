@@ -1,5 +1,7 @@
 # AI production-readiness checklist (Phase 4.5; rollout rows PHASE 5.0)
 
+> **History.** This checklist was written against the Next.js server (Phase 4.5, rollout rows Phase 5.0); the TypeScript files and tests it cites were removed in B7.6 (git history at e57764f). The Go server (`apps/api`) has been the only backend since then; its AI layer is described in `docs/architecture/backend.md` (*AI*) and its stage gate in `docs/plan/B6.md`. The rows have not been re-verified one by one against the Go code.
+
 Legend:
 - **PASS:** verified in this phase, with evidence.
 - **FAIL:** verified to be wrong.

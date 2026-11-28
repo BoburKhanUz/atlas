@@ -1,3 +1,4 @@
+-- HISTORICAL, DO NOT RUN: a down-script for the removed Prisma migrations (git history at e57764f), not for the Go migrations (apps/api/migrations, lookly migrate).
 -- Reverse 20261017010000_password_reset (one-time password reset links). Run
 -- it after down-rate-limit-bucket.sql and before down-legal-consent.sql when
 -- rolling back further:

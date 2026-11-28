@@ -20,8 +20,8 @@ var ownerID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 // Local keeps images in a directory, laid out as the Next.js server lays it
 // out (apps/web/src/lib/storage/provider.ts): users/<owner>/<image files>.
 // Files are written readable by others (0644, in 0755 directories) as the
-// Next.js server writes them: until the cutover both servers, in their own
-// containers and users, read the same volume.
+// Next.js server wrote them, when both servers read the same volume (until
+// B7.6); the API and the worker, both one user, read and write it now.
 type Local struct{ root string }
 
 var _ Store = (*Local)(nil)

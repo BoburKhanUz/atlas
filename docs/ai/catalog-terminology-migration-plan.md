@@ -1,5 +1,7 @@
 # Catalog terminology: migration plan (reconstructed)
 
+> **Since B7.6** the TypeScript files named here (`apps/web/src/lib/ai/catalog.ts`, `src/server/schemas/catalog.ts`, `outfit-intelligence.ts`, `stylist.ts`, `catalog-wording.ts`) are gone (git history at e57764f). The catalog's source is `apps/api/internal/catalog/catalog.json`; the drift test `apps/web/tests/unit/catalog-drift.test.ts` now compares it with the mobile app's copies. Paths below are as they were when this file was written.
+
 > **Reconstructed on 2026-11-24.** The original of this file was never committed and was lost with the
 > working environment it lived in. Sections 3, 4 and 5 below are the original text, recovered word for word
 > (original lines 55–110). Sections 1 and 2 hold the original rows that survived and say what is missing.

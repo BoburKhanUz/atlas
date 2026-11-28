@@ -4,7 +4,7 @@ Status: **implemented behind configuration, not evaluated.** Gemini and OpenAI a
 
 ## Pipeline
 
-`POST /api/v1/wardrobe/items` (route: `apps/web/src/app/api/v1/wardrobe/items/route.ts`, service: `apps/web/src/lib/ai/vision-service.ts`):
+`POST /api/v1/wardrobe/items` (Go: `apps/api/internal/httpapi/server_upload.go`, `internal/wardrobe/upload.go`, `internal/vision`, `internal/imaging`; the Go server's flow is in `docs/architecture/backend.md`, *AI*: it uses instruction version `v2` and adds a blur check before the call). The steps below were written for the Next.js route (`apps/web/src/app/api/v1/wardrobe/items/route.ts`, service `apps/web/src/lib/ai/vision-service.ts`, removed in B7.6; git history at e57764f), and the TypeScript file and test names in this document are that implementation's:
 
 1. Auth, upload validation (type, size, dimensions), idempotency claim.
 2. The image is stored privately (master, display, thumbnail), as before.
