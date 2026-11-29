@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:dio/dio.dart';
 
-import '../../app/build_info.dart';
+import '../config/build_info.dart';
 import '../config/environment_config.dart';
 import '../logging/app_log.dart';
 import 'access_token_source.dart';

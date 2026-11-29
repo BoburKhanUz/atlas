@@ -8,7 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
-import 'app/build_info.dart';
+import 'core/config/build_info.dart';
 import 'core/config/environment_config.dart';
 import 'core/logging/android_crashes.dart';
 import 'core/logging/app_log.dart';

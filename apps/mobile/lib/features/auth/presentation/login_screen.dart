@@ -10,8 +10,8 @@ import '../../../core/network/user_messages.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/atlas_button.dart';
+import '../../../core/widgets/form_scaffold.dart';
 import '../../profile/providers.dart' show accountMaybeDeletedProvider;
-import 'auth_form_scaffold.dart';
 import 'auth_messages.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {

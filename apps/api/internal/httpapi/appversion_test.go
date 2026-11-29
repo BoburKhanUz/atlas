@@ -58,6 +58,7 @@ func TestTheGateRefusesAnAppOlderThanTheMinimum(t *testing.T) {
 		{"not a version", "1.2.0", "GET /api/v1/profile", mobile("old"), false},
 		{"the website", "1.2.0", "GET /api/v1/profile", http.Header{"X-Lookly-App-Version": {"0.1.0"}}, false},
 		{"health check", "1.2.0", "GET /api/health", mobile("0.1.0"), false},
+		{"signed image", "1.2.0", "GET /api/v1/media/{key}", mobile("0.1.0"), false},
 		{"contract document", "1.2.0", "GET /api/v1/openapi.json", mobile("0.1.0"), false},
 		{"error reports", "1.2.0", "POST /api/v1/client-errors", mobile("0.1.0"), false},
 		{"session refresh", "1.2.0", "POST /api/v1/auth/refresh", mobile("0.1.0"), false},

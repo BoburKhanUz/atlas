@@ -7,7 +7,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/atlas_button.dart';
-import '../../auth/presentation/auth_form_scaffold.dart';
+import '../../../core/widgets/form_scaffold.dart';
 import '../providers.dart';
 import 'consent_checkbox_field.dart';
 

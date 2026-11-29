@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/features/update/providers.dart';
+import 'package:atlas_mobile/features/update/store_link.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -28,8 +31,9 @@ Future<(SessionHarness, ProviderContainer, List<Uri>)> pumpApp(
   WidgetTester tester, {
   required FakeReply version,
   bool launches = true,
+  bool signedIn = true,
 }) async {
-  final h = SessionHarness(stored: pair(1));
+  final h = SessionHarness(stored: signedIn ? pair(1) : null);
   h.backend.script(_appVersion, [version]);
   final launched = <Uri>[];
   final container = ProviderContainer(
@@ -121,4 +125,46 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets('a small phone at the largest text size: everything fits and the button can be pressed', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final (_, c, launched) = await pumpApp(tester, version: JsonReply(426, _tooOld()));
+    expect(path(c), AtlasRoutes.update);
+    expect(tester.takeException(), isNull); // no overflow
+    final button = find.byKey(const Key('update.store'));
+    await tester.ensureVisible(button);
+    await tester.pump();
+    await tester.tap(button);
+    await settle(tester);
+    expect(launched, [Uri.parse(_playLink)]);
+  });
+
+  test('the Play link names the app id the Android build has', () {
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    final id = RegExp(r'applicationId = "([^"]+)"').firstMatch(gradle)?.group(1);
+    expect(id, androidApplicationId);
+    expect(storeLinkFor(TargetPlatform.android), Uri.parse('https://play.google.com/store/apps/details?id=$id'));
+    expect(storeLinkFor(TargetPlatform.iOS), isNull);
+  });
+
+  testWidgets(
+    'signed out, a minimum raised after start: signing in opens the update screen, not an error under the form',
+    (tester) async {
+      final (h, c, _) = await pumpApp(tester, version: JsonReply(200, {'minimumVersion': null}), signedIn: false);
+      expect(path(c), AtlasRoutes.login);
+      h.backend.script(P.login, [JsonReply(426, _tooOld())]);
+      await tester.enterText(find.byKey(const Key('login.email')), 'a@test.local');
+      await tester.enterText(find.byKey(const Key('login.password')), 'parol-1234');
+      await tester.ensureVisible(find.byKey(const Key('login.submit')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('login.submit')));
+      await settle(tester);
+      expect(h.backend.calls(P.login), 1);
+      expect(path(c), AtlasRoutes.update);
+    },
+  );
 }

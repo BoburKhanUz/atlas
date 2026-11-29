@@ -9,10 +9,10 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/atlas_button.dart';
+import '../../../core/widgets/form_scaffold.dart';
 import '../../legal/data/legal_repository.dart' show LegalBundle;
 import '../../legal/presentation/consent_checkbox_field.dart';
 import '../../legal/providers.dart';
-import 'auth_form_scaffold.dart';
 import 'auth_messages.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {

@@ -8,6 +8,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../config/build_info.dart';
 import '../config/environment_config.dart';
 import 'android_crashes.dart';
 import 'app_log.dart';
@@ -203,7 +204,7 @@ ErrorReportSender httpErrorReportSender(AtlasEnvironmentConfig config, {HttpClie
       connectTimeout: config.timeouts.connect,
       receiveTimeout: config.timeouts.receive,
       sendTimeout: config.timeouts.receive,
-      headers: {'X-Atlas-Client': 'mobile'},
+      headers: {'X-Atlas-Client': 'mobile', 'X-Lookly-App-Version': atlasAppVersion},
       followRedirects: false,
       validateStatus: (status) => status != null && status >= 200 && status < 300,
     ),

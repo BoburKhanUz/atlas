@@ -190,6 +190,9 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 			return
 		}
 
+		// 426 without the Upgrade header RFC 9110 asks for: there is no
+		// protocol to switch to (the app itself must be updated), and
+		// Upgrade is a hop-by-hop header the reverse proxy drops anyway.
 		if g.MinAppVersion != nil && !rule.versionExempt && olderApp(r, *g.MinAppVersion) {
 			WriteError(w, r, apierr.New(apierr.AppUpdateRequired))
 			return

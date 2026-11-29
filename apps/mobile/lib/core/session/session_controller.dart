@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import '../config/environment_config.dart';
 import '../logging/app_log.dart';
 import '../network/access_token_source.dart';
+import '../network/api_client.dart' show RefusalSignal;
 import '../network/api_error_code.dart';
 import '../network/api_failure.dart';
 import '../network/auth_response_x.dart';
@@ -70,7 +71,9 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
     Random? random,
     this.deviceName,
     this.startupWait = const Duration(seconds: 8),
+    RefusalSignal? updateRefusals,
   }) : _config = config,
+       _updateRefusals = updateRefusals, // ignore: prefer_initializing_formals
        _sleep = sleep ?? Future<void>.delayed,
        _now = monotonicNow ?? _stopwatchClock(),
        _clock = clock ?? DateTime.now,
@@ -87,6 +90,7 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   }
 
   final AtlasEnvironmentConfig _config;
+  final RefusalSignal? _updateRefusals;
   final TokenStore _store;
   final DeviceNetwork _network;
   final Future<void> Function(Duration) _sleep;
@@ -527,7 +531,12 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
       );
     }
     if (cause is Error) Error.throwWithStackTrace(cause, e.stackTrace);
-    return ApiErrorMapper.fromDio(e, deviceHasNetwork: await _network.hasNetwork());
+    final failure = ApiErrorMapper.fromDio(e, deviceHasNetwork: await _network.hasNetwork());
+    // Sign-in and registration from an app the server no longer serves:
+    // the update screen, as for any other request (refresh and sign-out
+    // are never refused so).
+    if (failure case ApiHttpFailure(code: ApiErrorCode.appUpdateRequired)) _updateRefusals?.report();
+    return failure;
   }
 
   static DateTime? _serverDate(Headers headers) {

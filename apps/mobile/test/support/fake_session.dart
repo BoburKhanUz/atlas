@@ -315,6 +315,7 @@ class SessionHarness {
       random: Random(7),
       deviceName: 'Test device',
       startupWait: startupWait,
+      updateRefusals: updateRefusals,
     );
     dio = buildAtlasDio(
       config: config,

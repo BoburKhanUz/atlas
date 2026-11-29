@@ -35,6 +35,10 @@ class AtlasLogo extends StatelessWidget {
             SizedBox(width: size * 0.22),
             Text(
               name,
+              // Part of the mark, sized with it: the system text size does
+              // not grow it (its name is read out through the label above),
+              // so it never pushes the mark off a small screen.
+              textScaler: TextScaler.noScaling,
               style: AtlasType.title.copyWith(
                 fontSize: size * 0.68,
                 height: 1,

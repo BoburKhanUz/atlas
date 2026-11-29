@@ -1,8 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/logging/app_log.dart';
 import '../../../core/widgets/atlas_button.dart';
-import '../../auth/presentation/auth_form_scaffold.dart';
+import '../../../core/widgets/form_scaffold.dart';
 import '../providers.dart';
 import '../store_link.dart';
 
@@ -29,8 +30,10 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
     var opened = false;
     try {
       opened = await ref.read(storeLauncherProvider)(link);
-    } on Object {
-      opened = false;
+      if (!opened) AppLog.warn('the store page did not open (no app took the link)');
+    } on Object catch (error) {
+      // Logged by type only: the message may name the device's apps.
+      AppLog.warn('the store page did not open (${error.runtimeType})');
     }
     if (!mounted) return;
     setState(() {

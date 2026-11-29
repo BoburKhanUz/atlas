@@ -1,8 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design/tokens.dart';
-import '../../../core/widgets/atlas_brand.dart';
+import '../design/tokens.dart';
+import 'atlas_brand.dart';
 
 /// Shared layout of the sign-in and registration screens: a brand hero and
 /// the form on a raised card that overlaps it.

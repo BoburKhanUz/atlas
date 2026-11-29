@@ -6,8 +6,8 @@ import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/atlas_button.dart';
+import '../../../core/widgets/form_scaffold.dart';
 import '../providers.dart';
-import 'auth_form_scaffold.dart';
 import 'auth_messages.dart';
 
 /// Requests a password reset link by e-mail. The answer never says whether

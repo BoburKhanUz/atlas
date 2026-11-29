@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:atlas_mobile/app/build_info.dart';
+import 'package:atlas_mobile/core/config/build_info.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

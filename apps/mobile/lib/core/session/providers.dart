@@ -20,6 +20,7 @@ final sessionControllerProvider = Provider<SessionController>((ref) {
     store: ref.watch(tokenStoreProvider),
     network: ref.watch(deviceNetworkProvider),
     reachability: ref.watch(apiReachabilityProvider),
+    updateRefusals: ref.watch(updateRefusalsProvider),
     deviceName: switch (defaultTargetPlatform) {
       TargetPlatform.android => 'Android',
       TargetPlatform.iOS => 'iPhone',
