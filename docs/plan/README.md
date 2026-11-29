@@ -8,6 +8,17 @@ Update the "Started at" and "Status" columns when a stage starts or ends.
 Every stage ends with the stage gate in `.claude/skills/lookly-workflow/SKILL.md`.
 `lookly-code-review` diffs a stage against its "Started at" commit.
 
+## Release path (owner decisions, 2026-11-29)
+
+A competitor is already in the stores, so the first release comes before the remaining
+polish. In this order: W0 (done) → D1 (the owner's VPS; one server, GitHub Actions deploys
+it) → M6 and M7 (device testing, release readiness) → **the first release: Android first,
+free** (no subscription yet) → B11 (subscriptions) in the first update → a buying advisor
+(a photo of a garment in a shop compared with the user's wardrobe, a new stage after B11)
+→ the rest. Moved after the first release: B8/W2 (admin), B9/M8 (sign-up by code and
+SMS), B10/M3 (three languages), B12, M2, M4, M5. iPhone follows Android (TestFlight needs
+a Mac runner and the Apple account).
+
 ## S0 — Foundations
 
 | Goal | Exit criteria | Started at | Status |
@@ -50,7 +61,7 @@ Every stage ends with the stage gate in `.claude/skills/lookly-workflow/SKILL.md
 
 | Stage | Goal | Exit criteria |
 |---|---|---|
-| W0 | Landing page at lookly.uz (owner request 2026-11-28; mockups `apps/web/design/landing-*.png`): what Lookly does, how it works, privacy, store badges ("Tez kunda" until the admin sets the links), FAQ, legal links; desktop and phone widths; the page for asking to delete an account (store requirement) | Page built to the approved mockup; e2e spec; accessibility and phone-width checks; owner approves |
+| W0 | Landing page at lookly.uz (owner request 2026-11-28; mockups `apps/web/design/landing-*.png`): what Lookly does, how it works, privacy, store badges ("Tez kunda" until the admin sets the links), FAQ, legal links; desktop and phone widths; the page for asking to delete an account (store requirement) (spec `W0.md`; started at `4c333c8`, **done** 2026-11-29: owner approved; the account deletion page with `support@lookly.uz`, 7 days) | Page built to the approved mockup; e2e spec; accessibility and phone-width checks; owner approves |
 | W1 (within B7) | The user web pages retired (ADR 0012); what remains (landing, legal, reset link, admin) calls the Go API only | No server module imported by pages; e2e green |
 | W2 | Admin panel UI, with the landing page's settings (store links and their state) | Admin Playwright specs green |
 
