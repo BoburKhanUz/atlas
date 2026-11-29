@@ -8,6 +8,7 @@ import 'package:atlas_mobile/core/widgets/atlas_page.dart';
 import 'package:atlas_mobile/core/widgets/tab_reselect.dart';
 import 'package:atlas_mobile/features/legal/providers.dart';
 import 'package:atlas_mobile/features/onboarding/providers.dart';
+import 'package:atlas_mobile/features/update/providers.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +37,7 @@ Future<(GoRouter, SessionHarness)> pumpSignedIn(WidgetTester tester) async {
           session: ref.watch(sessionControllerProvider),
           consent: ref.watch(consentGateProvider),
           onboarding: ref.watch(onboardingGateProvider),
+          update: ref.watch(appUpdateGateProvider),
           fullScreenRoutes: [_itemRoute],
         );
         ref.onDispose(router.dispose);

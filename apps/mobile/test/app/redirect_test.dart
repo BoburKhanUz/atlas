@@ -166,4 +166,35 @@ void main() {
       AtlasRoutes.login,
     );
   });
+
+  group('the update screen (an app older than the server serves)', () {
+    test('wins over every state, decision and location, and cannot be left', () {
+      for (final s in _allStates) {
+        for (final c in ConsentStatus.values) {
+          for (final o in OnboardingStatus.values) {
+            for (final loc in [..._allLocations, AtlasRoutes.update]) {
+              final target = appRedirect(true, s, c, o, loc) ?? loc;
+              expect(target, AtlasRoutes.update, reason: '$s/$c/$o @ $loc');
+              expect(appRedirect(true, s, c, o, target), isNull);
+            }
+          }
+        }
+      }
+    });
+
+    test('not required: the auth redirect decides, and the update screen itself is left', () {
+      for (final s in _allStates) {
+        for (final c in ConsentStatus.values) {
+          for (final o in OnboardingStatus.values) {
+            for (final loc in _allLocations) {
+              expect(appRedirect(false, s, c, o, loc), authRedirect(s, c, o, loc), reason: '$s/$c/$o @ $loc');
+            }
+            final away = appRedirect(false, s, c, o, AtlasRoutes.update);
+            expect(away, isNot(anyOf(isNull, AtlasRoutes.update)), reason: '$s/$c/$o');
+            expect(appRedirect(false, s, c, o, away!), isNull, reason: '$s/$c/$o: ${AtlasRoutes.update} → $away → …');
+          }
+        }
+      }
+    });
+  });
 }

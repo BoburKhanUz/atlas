@@ -1,0 +1,124 @@
+import 'dart:async';
+
+import 'package:atlas_mobile/app/app.dart';
+import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/session/auth_state.dart';
+import 'package:atlas_mobile/features/update/providers.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/fake_http.dart';
+import '../../support/fake_session.dart';
+
+const _appVersion = '/api/v1/app/version';
+const _playLink = 'https://play.google.com/store/apps/details?id=uz.lookly.app';
+
+Map<String, Object?> _tooOld() => {
+  'error': 'Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang.',
+  'code': 'APP_UPDATE_REQUIRED',
+  'requestId': 'req-426',
+};
+
+/// The real app on a fake backend, signed in as u1, with the real start
+/// check (GET /api/v1/app/version) answered [version]; store links open
+/// through [launched] (true: the store opened).
+Future<(SessionHarness, ProviderContainer, List<Uri>)> pumpApp(
+  WidgetTester tester, {
+  required FakeReply version,
+  bool launches = true,
+}) async {
+  final h = SessionHarness(stored: pair(1));
+  h.backend.script(_appVersion, [version]);
+  final launched = <Uri>[];
+  final container = ProviderContainer(
+    overrides: [
+      ...appOverrides(h, realUpdateCheck: true),
+      storeLauncherProvider.overrideWithValue((uri) async {
+        launched.add(uri);
+        return launches;
+      }),
+    ],
+  );
+  addTearDown(container.dispose);
+  unawaited(h.session.restore());
+  await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AtlasApp()));
+  await settle(tester);
+  return (h, container, launched);
+}
+
+String path(ProviderContainer c) => c.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
+
+Future<void> settle(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
+  }
+}
+
+void main() {
+  testWidgets('below the minimum: the start check opens the update screen; the button opens Google Play', (
+    tester,
+  ) async {
+    final (h, c, launched) = await pumpApp(tester, version: JsonReply(426, _tooOld()));
+    expect(path(c), AtlasRoutes.update);
+    expect(find.text('Yangi versiya chiqdi'), findsOneWidget);
+    expect(h.backend.to(_appVersion).single.header('X-Lookly-App-Version'), '0.1.0+1');
+
+    await tester.tap(find.byKey(const Key('update.store')));
+    await settle(tester);
+    expect(launched, [Uri.parse(_playLink)]);
+    // Still signed in: after the update the user goes on where they were.
+    expect(h.session.state, isA<Authenticated>());
+    expect(h.kv.values, isNotEmpty);
+  });
+
+  testWidgets('at the minimum: the app opens as usual', (tester) async {
+    final (_, c, _) = await pumpApp(tester, version: JsonReply(200, {'minimumVersion': '0.1.0'}));
+    expect(path(c), AtlasRoutes.home);
+    expect(find.text('Yangi versiya chiqdi'), findsNothing);
+  });
+
+  testWidgets('the start check failing (offline) does not block the app', (tester) async {
+    final (_, c, _) = await pumpApp(tester, version: TransportFailure(DioExceptionType.connectionError));
+    expect(path(c), AtlasRoutes.home);
+  });
+
+  testWidgets('a minimum raised while the app is open: the next refused request opens the screen, and back stays', (
+    tester,
+  ) async {
+    final (h, c, _) = await pumpApp(tester, version: JsonReply(200, {'minimumVersion': null}));
+    expect(path(c), AtlasRoutes.home);
+    // The Profile tab reads the profile when it opens.
+    h.backend.script(P.profile, [JsonReply(426, _tooOld())]);
+    c.read(routerProvider).go(AtlasRoutes.profile);
+    await settle(tester);
+    expect(h.backend.calls(P.profile), 1);
+    expect(path(c), AtlasRoutes.update);
+
+    c.read(routerProvider).go(AtlasRoutes.wardrobe);
+    await settle(tester);
+    expect(path(c), AtlasRoutes.update, reason: 'the screen cannot be left');
+  });
+
+  testWidgets('the store does not open: the screen says so', (tester) async {
+    final (_, _, launched) = await pumpApp(tester, version: JsonReply(426, _tooOld()), launches: false);
+    await tester.tap(find.byKey(const Key('update.store')));
+    await settle(tester);
+    expect(launched, hasLength(1));
+    expect(find.byKey(const Key('update.error')), findsOneWidget);
+  });
+
+  testWidgets('iPhone: no App Store link yet, so the screen says where to update and shows no button', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      final (_, c, _) = await pumpApp(tester, version: JsonReply(426, _tooOld()));
+      expect(path(c), AtlasRoutes.update);
+      expect(find.byKey(const Key('update.store')), findsNothing);
+      expect(find.textContaining('App Store'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+}

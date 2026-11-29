@@ -15,6 +15,8 @@ import 'package:atlas_mobile/core/session/token_store.dart';
 import 'package:atlas_mobile/features/legal/consent_gate.dart';
 import 'package:atlas_mobile/features/legal/providers.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
+import 'package:atlas_mobile/features/update/app_update_gate.dart';
+import 'package:atlas_mobile/features/update/providers.dart';
 import 'package:atlas_mobile/features/weather/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -323,7 +325,12 @@ class SessionHarness {
       monotonicNow: () => now,
       session: (dio) => AtlasSessionInterceptor(session, dio),
     );
-    client = AtlasApiClient(dio: dio, network: network, consentRefusals: consentRefusals);
+    client = AtlasApiClient(
+      dio: dio,
+      network: network,
+      consentRefusals: consentRefusals,
+      updateRefusals: updateRefusals,
+    );
   }
 
   final backend = FakeBackend();
@@ -333,7 +340,8 @@ class SessionHarness {
   /// asked yet, so nothing prompts unless a test says so.
   final locator = FakeLocator();
   final reachability = ApiReachability();
-  final consentRefusals = ConsentRefusals();
+  final consentRefusals = RefusalSignal();
+  final updateRefusals = RefusalSignal();
   final FakeNetwork network;
   final Duration startupWait;
   late final TokenStore store;
@@ -383,9 +391,22 @@ class SessionHarness {
 /// [onboarded], user u1 already has the "onboarding completed" marker. The
 /// consent check answers [consentRequired] at once (no request); null asks
 /// the backend (GET /api/v1/auth/me) like the app does.
-List<Override> appOverrides(SessionHarness h, {bool onboarded = true, bool? consentRequired = false}) {
+/// The update check does nothing unless [realUpdateCheck]: then it asks the
+/// backend (GET /api/v1/app/version) like the app does.
+List<Override> appOverrides(
+  SessionHarness h, {
+  bool onboarded = true,
+  bool? consentRequired = false,
+  bool realUpdateCheck = false,
+}) {
   if (onboarded) markOnboarded(h.kv);
   return [
+    if (!realUpdateCheck)
+      appUpdateGateProvider.overrideWith((ref) {
+        final gate = AppUpdateGate(check: () async {}, refusals: h.updateRefusals.stream);
+        ref.onDispose(gate.dispose);
+        return gate;
+      }),
     if (consentRequired != null)
       consentGateProvider.overrideWith((ref) {
         final gate = ConsentGate(
@@ -404,6 +425,7 @@ List<Override> appOverrides(SessionHarness h, {bool onboarded = true, bool? cons
     secureKeyValueStoreProvider.overrideWithValue(h.kv),
     dioProvider.overrideWithValue(h.dio),
     consentRefusalsProvider.overrideWithValue(h.consentRefusals),
+    updateRefusalsProvider.overrideWithValue(h.updateRefusals),
     atlasApiClientProvider.overrideWithValue(h.client),
     deviceLocatorProvider.overrideWithValue(h.locator),
   ];

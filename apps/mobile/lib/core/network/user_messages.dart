@@ -65,6 +65,7 @@ abstract final class UserMessages {
       ApiErrorCode.resetTokenInvalid => 'Havola yaroqsiz yoki muddati tugagan. Parolni tiklashni qaytadan so‘rang.',
       ApiErrorCode.passwordResetUnavailable => 'Parolni tiklash hozircha ishlamayapti. Keyinroq qayta urinib ko‘ring.',
       ApiErrorCode.consentRequired => 'Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling.',
+      ApiErrorCode.appUpdateRequired => 'Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang.',
       ApiErrorCode.unknown => null,
     };
     if (specific != null) return specific;

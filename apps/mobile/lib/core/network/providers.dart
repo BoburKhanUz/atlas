@@ -27,8 +27,15 @@ final apiReachabilityProvider = Provider<ApiReachability>((ref) {
 });
 
 /// CONSENT_REQUIRED answers of any request (the consent gate listens).
-final consentRefusalsProvider = Provider<ConsentRefusals>((ref) {
-  final refusals = ConsentRefusals();
+final consentRefusalsProvider = Provider<RefusalSignal>((ref) {
+  final refusals = RefusalSignal();
+  ref.onDispose(refusals.dispose);
+  return refusals;
+});
+
+/// APP_UPDATE_REQUIRED answers of any request (the update gate listens).
+final updateRefusalsProvider = Provider<RefusalSignal>((ref) {
+  final refusals = RefusalSignal();
   ref.onDispose(refusals.dispose);
   return refusals;
 });
@@ -49,6 +56,7 @@ final atlasApiClientProvider = Provider<AtlasApiClient>(
     dio: ref.watch(dioProvider),
     network: ref.watch(deviceNetworkProvider),
     consentRefusals: ref.watch(consentRefusalsProvider),
+    updateRefusals: ref.watch(updateRefusalsProvider),
   ),
 );
 

@@ -29,6 +29,9 @@ import '../features/profile/presentation/selfie_analysis_screen.dart';
 import '../features/stylist/presentation/chat_screen.dart';
 import '../features/stylist/presentation/stylist_screen.dart';
 import '../features/stylist/providers.dart' show newChatKey;
+import '../features/update/app_update_gate.dart';
+import '../features/update/presentation/update_screen.dart';
+import '../features/update/providers.dart';
 import '../features/wardrobe/presentation/add_item_screen.dart';
 import '../features/wardrobe/presentation/edit_item_screen.dart';
 import '../features/wardrobe/presentation/item_detail_screen.dart';
@@ -67,6 +70,9 @@ abstract final class AtlasRoutes {
 
   /// The changed legal texts to accept before anything else (ConsentGate).
   static const consent = '/consent';
+
+  /// This app is older than the server serves: update it (AppUpdateGate).
+  static const update = '/update';
 
   /// The legal documents: readable signed out too (the register screen links them).
   static const privacy = '/legal/privacy';
@@ -110,6 +116,24 @@ String? authRedirect(AuthState state, ConsentStatus consent, OnboardingStatus on
   };
 }
 
+/// Where the user may be: the update screen when this app is older than the
+/// server serves ([updateRequired]; it wins over everything and cannot be
+/// left), otherwise [authRedirect]. Off, the update screen itself is left
+/// as the splash is.
+String? appRedirect(
+  bool updateRequired,
+  AuthState state,
+  ConsentStatus consent,
+  OnboardingStatus onboarding,
+  String location,
+) {
+  if (updateRequired) return location == AtlasRoutes.update ? null : AtlasRoutes.update;
+  if (location == AtlasRoutes.update) {
+    return authRedirect(state, consent, onboarding, AtlasRoutes.splash) ?? AtlasRoutes.splash;
+  }
+  return authRedirect(state, consent, onboarding, location);
+}
+
 /// The pattern for full-screen flows above the tab shell (add item, item
 /// detail, outfit detail, chat thread, …): a top-level route, so it lives on
 /// the root navigator and covers the bottom bar. Open it with
@@ -129,12 +153,14 @@ GoRouter buildRouter({
   required SessionController session,
   required ConsentGate consent,
   required OnboardingGate onboarding,
+  required AppUpdateGate update,
   String initialLocation = AtlasRoutes.home,
   @visibleForTesting List<RouteBase> fullScreenRoutes = const [],
 }) => GoRouter(
   initialLocation: initialLocation,
-  refreshListenable: Listenable.merge([session, consent, onboarding]),
-  redirect: (context, state) => authRedirect(session.state, consent.status, onboarding.status, state.matchedLocation),
+  refreshListenable: Listenable.merge([session, consent, onboarding, update]),
+  redirect: (context, state) =>
+      appRedirect(update.updateRequired, session.state, consent.status, onboarding.status, state.matchedLocation),
   routes: [
     GoRoute(path: AtlasRoutes.splash, builder: (_, _) => const SplashScreen()),
     GoRoute(path: AtlasRoutes.login, builder: (_, _) => const LoginScreen()),
@@ -142,6 +168,7 @@ GoRouter buildRouter({
     GoRoute(path: AtlasRoutes.forgotPassword, builder: (_, _) => const ForgotPasswordScreen()),
     GoRoute(path: AtlasRoutes.onboarding, builder: (_, _) => const OnboardingScreen()),
     GoRoute(path: AtlasRoutes.consent, builder: (_, _) => const ConsentScreen()),
+    GoRoute(path: AtlasRoutes.update, builder: (_, _) => const UpdateScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.wardrobeAdd, builder: (_, _) => const AddItemScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileEdit, builder: (_, _) => const ProfileEditScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileColor, builder: (_, _) => const ColorProfileScreen()),
@@ -201,6 +228,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     session: ref.watch(sessionControllerProvider),
     consent: ref.watch(consentGateProvider),
     onboarding: ref.watch(onboardingGateProvider),
+    update: ref.watch(appUpdateGateProvider),
   );
   ref.read(crashReporterProvider)?.currentRoute = () => router.routerDelegate.currentConfiguration.uri.path;
   ref.onDispose(router.dispose);

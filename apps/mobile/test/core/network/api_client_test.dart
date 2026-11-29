@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:atlas_api/atlas_api.dart';
+import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/network/auth_response_x.dart';
 import 'package:dio/dio.dart';
@@ -41,6 +42,20 @@ void main() {
       expect(h.sent.single.header('X-Atlas-Client'), 'mobile');
     });
 
+    test('X-Lookly-App-Version names the app version on every request, public and authenticated', () async {
+      final h = Harness([JsonReply(200, wardrobeListJson()), JsonReply(200, healthJson())], token: 'access-1');
+      await h.client.call((api) => api.getWardrobeApi().listWardrobeItems());
+      await h.client.call((api) => api.getServiceApi().getHealth());
+      // The version of pubspec.yaml, written by hand: build_info_test keeps the constant equal to it.
+      expect(h.sent.map((r) => r.header('X-Lookly-App-Version')), everyElement('0.1.0+1'));
+    });
+
+    test('a caller-supplied X-Lookly-App-Version cannot replace the app version', () async {
+      final h = Harness([JsonReply(200, wardrobeListJson())]);
+      await h.client.call((api) => api.getWardrobeApi().listWardrobeItems(headers: {'x-lookly-app-version': '99.0.0'}));
+      expect(h.sent.single.header('X-Lookly-App-Version'), '0.1.0+1');
+    });
+
     test('JSON accept header is set', () async {
       final h = Harness([JsonReply(200, wardrobeListJson())]);
       await h.client.call((api) => api.getWardrobeApi().listWardrobeItems());
@@ -50,6 +65,34 @@ void main() {
     test('redirects are not followed (Authorization must not be forwarded)', () {
       final h = Harness([JsonReply(200, {})]);
       expect(h.dio.options.followRedirects, isFalse);
+    });
+  });
+
+  group('APP_UPDATE_REQUIRED', () {
+    Map<String, Object?> refusal(String code) => {'error': 'x', 'code': code, 'requestId': 'req-1'};
+
+    test('a 426 from any operation is reported (the update gate listens) and thrown as the code', () async {
+      final h = Harness([JsonReply(426, refusal('APP_UPDATE_REQUIRED'))]);
+      var reported = 0;
+      h.updateRefusals.stream.listen((_) => reported++);
+      await expectLater(
+        h.client.call((api) => api.getWardrobeApi().listWardrobeItems()),
+        throwsA(isA<ApiHttpFailure>().having((f) => f.code, 'code', ApiErrorCode.appUpdateRequired)),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(reported, 1);
+      expect(h.sent, hasLength(1)); // never retried
+    });
+
+    test('other refusals are not reported as an update', () async {
+      final h = Harness([JsonReply(403, refusal('CONSENT_REQUIRED')), JsonReply(404, refusal('NOT_FOUND'))]);
+      var reported = 0;
+      h.updateRefusals.stream.listen((_) => reported++);
+      for (var i = 0; i < 2; i++) {
+        await expectLater(h.client.call((api) => api.getWardrobeApi().listWardrobeItems()), throwsA(isA<ApiFailure>()));
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(reported, 0);
     });
   });
 

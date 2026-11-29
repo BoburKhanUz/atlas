@@ -44,7 +44,7 @@ void main() {
         email: 'mobile-consent-${DateTime.now().microsecondsSinceEpoch}@test.local',
         password: 'it-password-123',
       );
-      final refusals = ConsentRefusals();
+      final refusals = RefusalSignal();
       addTearDown(refusals.dispose);
       final client = AtlasApiClient(dio: d.client.dio, network: FakeNetwork(), consentRefusals: refusals);
       final legal = LegalRepository(client);
@@ -77,7 +77,7 @@ void main() {
         password: 'it-password-123',
       );
       await _sql('UPDATE "LegalConsent" SET "version" = \'2020-01-01.1\' WHERE "userId" = \'${d.stored!.user.id}\'');
-      final refusals = ConsentRefusals();
+      final refusals = RefusalSignal();
       addTearDown(refusals.dispose);
       final client = AtlasApiClient(dio: d.client.dio, network: FakeNetwork(), consentRefusals: refusals);
       final legal = LegalRepository(client);

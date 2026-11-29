@@ -32,6 +32,7 @@ enum ApiErrorCode {
   resetTokenInvalid('RESET_TOKEN_INVALID', ApiErrorKind.invalidRequest),
   passwordResetUnavailable('PASSWORD_RESET_UNAVAILABLE', ApiErrorKind.server),
   consentRequired('CONSENT_REQUIRED', ApiErrorKind.consentRequired),
+  appUpdateRequired('APP_UPDATE_REQUIRED', ApiErrorKind.updateRequired),
   unknown('', ApiErrorKind.unknown);
 
   const ApiErrorCode(this.wire, this.kind);
@@ -90,6 +91,10 @@ enum ApiErrorKind {
   /// 403 CONSENT_REQUIRED: the legal texts changed; nothing works until the
   /// user accepts them again (the consent screen).
   consentRequired(retryable: false),
+
+  /// 426 APP_UPDATE_REQUIRED: this app is older than the server serves;
+  /// nothing works until the user updates it (the update screen).
+  updateRequired(retryable: false),
   unknown(retryable: false);
 
   const ApiErrorKind({required this.retryable});

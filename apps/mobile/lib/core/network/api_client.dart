@@ -54,10 +54,12 @@ Dio buildAtlasDio({
   return dio;
 }
 
-/// CONSENT_REQUIRED answers: the legal texts changed and must be accepted
-/// again. Reported whichever call met one, so the app shows the texts
-/// (ConsentGate) instead of an error on some screen.
-class ConsentRefusals {
+/// Refusals that stop the whole app, not one screen: CONSENT_REQUIRED (the
+/// legal texts changed and must be accepted again, ConsentGate) and
+/// APP_UPDATE_REQUIRED (this app is older than the server serves,
+/// AppUpdateGate). Reported whichever call met one, so the app shows the
+/// right screen instead of an error on some screen.
+class RefusalSignal {
   final _controller = StreamController<void>.broadcast();
 
   Stream<void> get stream => _controller.stream;
@@ -70,18 +72,24 @@ class ConsentRefusals {
 /// The generated API ([AtlasApi]) behind one error contract: every call
 /// returns data or throws exactly one [ApiFailure].
 class AtlasApiClient {
-  AtlasApiClient({required this.dio, required DeviceNetwork network, ConsentRefusals? consentRefusals})
-    : _network = network, // ignore: prefer_initializing_formals
-      _consentRefusals = consentRefusals, // ignore: prefer_initializing_formals
-      // `interceptors: const []` — never add the generated auth interceptors:
-      // its ApiKeyAuthInterceptor would send the token as an `atlas_at`
-      // cookie (cookieAuth), which the mobile client must never do.
-      api = AtlasApi(dio: dio, interceptors: const []);
+  AtlasApiClient({
+    required this.dio,
+    required DeviceNetwork network,
+    RefusalSignal? consentRefusals,
+    RefusalSignal? updateRefusals,
+  }) : _network = network, // ignore: prefer_initializing_formals
+       _consentRefusals = consentRefusals, // ignore: prefer_initializing_formals
+       _updateRefusals = updateRefusals, // ignore: prefer_initializing_formals
+       // `interceptors: const []` — never add the generated auth interceptors:
+       // its ApiKeyAuthInterceptor would send the token as an `atlas_at`
+       // cookie (cookieAuth), which the mobile client must never do.
+       api = AtlasApi(dio: dio, interceptors: const []);
 
   final Dio dio;
   final AtlasApi api;
   final DeviceNetwork _network;
-  final ConsentRefusals? _consentRefusals;
+  final RefusalSignal? _consentRefusals;
+  final RefusalSignal? _updateRefusals;
 
   /// Runs one generated operation, e.g.
   /// `client.call((api) => api.getWardrobeApi().listWardrobeItems(limit: 20))`.
@@ -137,7 +145,13 @@ class AtlasApiClient {
     if (cause is Error) Error.throwWithStackTrace(cause, stack);
     final failure = ApiErrorMapper.fromDio(e, deviceHasNetwork: await _network.hasNetwork());
     AppLog.warn('API call failed: ${failure.describe()}');
-    if (failure case ApiHttpFailure(code: ApiErrorCode.consentRequired)) _consentRefusals?.report();
+    switch (failure) {
+      case ApiHttpFailure(code: ApiErrorCode.consentRequired):
+        _consentRefusals?.report();
+      case ApiHttpFailure(code: ApiErrorCode.appUpdateRequired):
+        _updateRefusals?.report();
+      default:
+    }
     return failure;
   }
 }
