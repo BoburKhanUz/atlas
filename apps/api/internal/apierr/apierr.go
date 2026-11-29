@@ -45,6 +45,7 @@ const (
 	ResetTokenInvalid        Code = "RESET_TOKEN_INVALID"
 	PasswordResetUnavailable Code = "PASSWORD_RESET_UNAVAILABLE"
 	ConsentRequired          Code = "CONSENT_REQUIRED"
+	AppUpdateRequired        Code = "APP_UPDATE_REQUIRED"
 )
 
 type entry struct {
@@ -52,8 +53,10 @@ type entry struct {
 	message string
 }
 
-// table: status and default message per code. The messages are the ones the
-// Next.js server sends (parity test until B7).
+// table: status and default message per code. The messages of the codes
+// that existed before the cutover are the ones the Next.js server sent
+// (testdata/golden/error-messages.json records them, and the codes added
+// since).
 var table = map[Code]entry{
 	BadRequest:               {http.StatusBadRequest, "Yaroqsiz so‘rov"},
 	ValidationError:          {http.StatusBadRequest, "Ma’lumotlar noto‘g‘ri"},
@@ -86,11 +89,12 @@ var table = map[Code]entry{
 	ResetTokenInvalid:        {http.StatusBadRequest, "Havola yaroqsiz yoki muddati tugagan. Parolni tiklashni qaytadan so‘rang."},
 	PasswordResetUnavailable: {http.StatusServiceUnavailable, "Parolni tiklash hozircha ishlamayapti. Keyinroq qayta urinib ko‘ring."},
 	ConsentRequired:          {http.StatusForbidden, "Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling."},
+	AppUpdateRequired:        {http.StatusUpgradeRequired, "Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang."},
 }
 
 // order is the contract's order (for Codes).
 var order = []Code{
-	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired,
+	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired,
 }
 
 // Codes returns every code, in the contract's order.

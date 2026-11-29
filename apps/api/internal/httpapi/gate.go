@@ -13,6 +13,7 @@ import (
 
 	"lookly/internal/accounts"
 	"lookly/internal/apierr"
+	"lookly/internal/appversion"
 	"lookly/internal/auth"
 	"lookly/internal/session"
 )
@@ -27,13 +28,15 @@ type Identity struct {
 // Gate is what every request passes before its handler runs, in this order:
 //
 //  1. the cross-site request guard (CrossSiteWrite): 403 FORBIDDEN;
-//  2. for a route that is not public: the access token (Credential) must be
+//  2. unless the route is exempt: a mobile app older than the oldest version
+//     served (MinAppVersion) gets 426 APP_UPDATE_REQUIRED;
+//  3. for a route that is not public: the access token (Credential) must be
 //     ours and unexpired, and its session must still stand: 401 UNAUTHORIZED
 //     (on the account deletion, 404 NOT_FOUND when the session is gone with
 //     its account: goneIsNotFound);
-//  3. unless the route is exempt: the user's consent to the legal texts must
+//  4. unless the route is exempt: the user's consent to the legal texts must
 //     be current: 403 CONSENT_REQUIRED;
-//  4. for a route with a body rule: the body is judged, and the generated
+//  5. for a route with a body rule: the body is judged, and the generated
 //     decoder then reads its canonical form.
 //
 // A route that is not in the table is closed: it needs a session and a
@@ -59,6 +62,13 @@ type Gate struct {
 	// Secure), so a write from an http page of our own host name is refused
 	// as another site's.
 	HTTPSOnly bool
+	// MinAppVersion is the oldest mobile app version served
+	// (LOOKLY_MIN_APP_VERSION); nil serves every version. Only a request
+	// that says it comes from the mobile app and names its version
+	// (AppVersionHeader) is checked: a courtesy that sends an old app to its
+	// update screen, not a security control (any caller can claim any
+	// version).
+	MinAppVersion *appversion.Version
 	// Now is the clock tokens are checked against (time.Now when nil).
 	Now func() time.Time
 }
@@ -105,15 +115,20 @@ type routeRule struct {
 	// Next.js API, which did not check sessions, answered so for as long as
 	// the token lived).
 	goneIsNotFound bool
+	// versionExempt: served to an app older than MinAppVersion. The
+	// session's refresh and sign-out (an old app keeps its session while
+	// it is updated), the health check, the contract, signed images and
+	// error reports.
+	versionExempt bool
 }
 
 // routes are the rules of the routes served, keyed by the router's pattern.
 var routes = map[string]routeRule{
-	"GET /api/health":                   {access: public},
+	"GET /api/health":                   {access: public, versionExempt: true},
 	"POST /api/v1/auth/register":        {access: public, body: RegisterBody},
 	"POST /api/v1/auth/login":           {access: public, body: LoginBody},
-	"POST /api/v1/auth/refresh":         {access: public, body: RefreshBody, mobileBodyOnly: true},
-	"POST /api/v1/auth/logout":          {access: sessionOptional, body: LogoutBody, mobileBodyOnly: true},
+	"POST /api/v1/auth/refresh":         {access: public, body: RefreshBody, mobileBodyOnly: true, versionExempt: true},
+	"POST /api/v1/auth/logout":          {access: sessionOptional, body: LogoutBody, mobileBodyOnly: true, versionExempt: true},
 	"GET /api/v1/auth/me":               {consentExempt: true},
 	"POST /api/v1/auth/password/forgot": {access: public, body: PasswordForgotBody},
 	"POST /api/v1/auth/password/reset":  {access: public, body: PasswordResetBody},
@@ -122,7 +137,7 @@ var routes = map[string]routeRule{
 	"DELETE /api/v1/account":            {consentExempt: true, goneIsNotFound: true},
 	"GET /api/v1/profile":               {},
 	"PATCH /api/v1/profile":             {body: ProfilePatchBody},
-	mediaRoute:                          {access: public}, // the signed link is the credential
+	mediaRoute:                          {access: public, versionExempt: true}, // the signed link is the credential
 
 	"GET /api/v1/wardrobe/items":             {query: WardrobeListQuery},
 	"POST /api/v1/wardrobe/items":            {request: UploadHeaders, bodyLimit: UploadBodyLimit, timeout: UploadTimeout},
@@ -143,8 +158,9 @@ var routes = map[string]routeRule{
 	"POST /api/v1/color-profile/analyze":     {request: FormHeaders, bodyLimit: UploadBodyLimit, timeout: SelfieTimeout},
 	"GET /api/v1/color-profile":              {},
 	"DELETE /api/v1/color-profile":           {},
-	"POST /api/v1/client-errors":             {access: public, body: ClientErrorsBody},
-	"GET /api/v1/openapi.json":               {access: public},
+	"POST /api/v1/client-errors":             {access: public, body: ClientErrorsBody, versionExempt: true},
+	"GET /api/v1/openapi.json":               {access: public, versionExempt: true},
+	"GET /api/v1/app/version":                {access: public},
 }
 
 type identityKey struct{}
@@ -171,6 +187,11 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 		if CrossSiteWrite(r, g.TrustProxy, g.HTTPSOnly) {
 			info.log.Warn("cross-site write rejected", "requestId", info.id, "method", r.Method, "route", info.route)
 			WriteError(w, r, apierr.New(apierr.Forbidden))
+			return
+		}
+
+		if g.MinAppVersion != nil && !rule.versionExempt && olderApp(r, *g.MinAppVersion) {
+			WriteError(w, r, apierr.New(apierr.AppUpdateRequired))
 			return
 		}
 
@@ -267,6 +288,21 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 		r = r.WithContext(ctx)
 		next.ServeHTTP(w, r.WithContext(context.WithValue(ctx, requestKey{}, r)))
 	})
+}
+
+// olderApp: the request comes from the mobile app and names a version
+// older than minimum. A request that names no version, or something that
+// is not one, is served as before.
+func olderApp(r *http.Request, minimum appversion.Version) bool {
+	if ClientType(r) != session.Mobile {
+		return false
+	}
+	value, ok := header(r, AppVersionHeader)
+	if !ok {
+		return false
+	}
+	v, ok := appversion.ParseClient(value)
+	return ok && v.OlderThan(minimum)
 }
 
 // idSegment is the segment of the escaped path that the route's pattern

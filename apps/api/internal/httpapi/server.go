@@ -7,8 +7,11 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/oapi-codegen/nullable"
+
 	"lookly/internal/accounts"
 	"lookly/internal/apierr"
+	"lookly/internal/appversion"
 	"lookly/internal/auth"
 	"lookly/internal/clienterrors"
 	"lookly/internal/color"
@@ -50,6 +53,10 @@ type Services struct {
 	// TrustProxy: the client's address is read from the reverse proxy's
 	// headers (TRUST_PROXY).
 	TrustProxy bool
+	// MinAppVersion is the oldest mobile app version served
+	// (LOOKLY_MIN_APP_VERSION; nil: every version). The gate refuses older
+	// apps; GetAppVersion names it.
+	MinAppVersion *appversion.Version
 }
 
 // Server implements the generated contract interface. Each method decodes
@@ -102,6 +109,24 @@ type healthResponse struct {
 func (r healthResponse) VisitGetHealthResponse(w http.ResponseWriter) error {
 	w.Header().Set("Cache-Control", "no-store")
 	return writeJSON(w, r.status, r.body)
+}
+
+// GetAppVersion: the oldest app version served, or null. The app asks at
+// every start; an older app never gets here (the gate answers it
+// APP_UPDATE_REQUIRED). Never cached: the answer changes with the setting.
+func (s *Server) GetAppVersion(context.Context, contract.GetAppVersionRequestObject) (contract.GetAppVersionResponseObject, error) {
+	body := contract.AppVersionResponse{MinimumVersion: nullable.NewNullNullable[string]()}
+	if s.s.MinAppVersion != nil {
+		body.MinimumVersion = nullable.NewNullableWithValue(s.s.MinAppVersion.String())
+	}
+	return appVersionResponse{body: body}, nil
+}
+
+type appVersionResponse struct{ body contract.AppVersionResponse }
+
+func (r appVersionResponse) VisitGetAppVersionResponse(w http.ResponseWriter) error {
+	w.Header().Set("Cache-Control", "no-store")
+	return writeJSON(w, http.StatusOK, r.body)
 }
 
 // client is what the request says about its sender.

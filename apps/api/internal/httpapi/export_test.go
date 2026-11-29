@@ -38,6 +38,18 @@ func RouteRules() map[string]string {
 	return out
 }
 
+// VersionExemptRoutes are the routes served to an app older than the
+// minimum version.
+func VersionExemptRoutes() []string {
+	var out []string
+	for pattern, rule := range routes {
+		if rule.versionExempt {
+			out = append(out, pattern)
+		}
+	}
+	return out
+}
+
 // ServedRoutes are the patterns the generated router registers, and the
 // media route served by hand.
 func ServedRoutes() []string {

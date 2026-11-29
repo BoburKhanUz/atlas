@@ -1,6 +1,27 @@
 {
   "components": {
     "schemas": {
+      "AppVersionResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "minimumVersion": {
+            "anyOf": [
+              {
+                "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The oldest app version (major.minor.patch) the server still serves; null when every version is served"
+          }
+        },
+        "required": [
+          "minimumVersion"
+        ],
+        "type": "object"
+      },
       "AuthResponse": {
         "anyOf": [
           {
@@ -773,7 +794,8 @@
               "ANALYSIS_UNAVAILABLE",
               "RESET_TOKEN_INVALID",
               "PASSWORD_RESET_UNAVAILABLE",
-              "CONSENT_REQUIRED"
+              "CONSENT_REQUIRED",
+              "APP_UPDATE_REQUIRED"
             ],
             "type": "string"
           },
@@ -3712,7 +3734,7 @@
     }
   },
   "info": {
-    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md.",
+    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) on every request; when the server has a minimum app version, a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md).",
     "title": "ATLAS API",
     "version": "0.2.1"
   },
@@ -3817,6 +3839,19 @@
               "NOT_FOUND"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -3842,6 +3877,55 @@
         "summary": "Delete the account and all its data and images",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/app/version": {
+      "get": {
+        "description": "Mobile clients send `X-Lookly-App-Version` (see the document's description): an app older than the minimum gets 426 APP_UPDATE_REQUIRED here as on every other gated operation.",
+        "operationId": "getAppVersion",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionResponse"
+                }
+              }
+            },
+            "description": "The oldest app version served"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "The oldest mobile app version the server still serves (the app asks at every start)",
+        "tags": [
+          "service"
         ]
       }
     },
@@ -3929,6 +4013,19 @@
             "description": "Error. code: PAYLOAD_TOO_LARGE",
             "x-error-codes": [
               "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "429": {
@@ -4142,6 +4239,19 @@
               "NOT_FOUND"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -4219,6 +4329,19 @@
             "description": "Error. code: PAYLOAD_TOO_LARGE",
             "x-error-codes": [
               "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "429": {
@@ -4326,6 +4449,19 @@
             "description": "Error. code: PAYLOAD_TOO_LARGE",
             "x-error-codes": [
               "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "429": {
@@ -4611,6 +4747,19 @@
               "PAYLOAD_TOO_LARGE"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "429": {
             "content": {
               "application/json": {
@@ -4787,6 +4936,19 @@
               "FORBIDDEN"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -4851,6 +5013,19 @@
             "description": "Error. code: CONSENT_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "500": {
@@ -4998,6 +5173,19 @@
               "SKIN_NOT_VISIBLE"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "429": {
             "content": {
               "application/json": {
@@ -5073,6 +5261,19 @@
               }
             },
             "description": "Legal documents"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
           },
           "500": {
             "content": {
@@ -5170,6 +5371,19 @@
             "description": "Error. code: PAYLOAD_TOO_LARGE",
             "x-error-codes": [
               "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "500": {
@@ -5409,6 +5623,19 @@
               "CONSENT_REQUIRED"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -5511,6 +5738,19 @@
             "description": "Error. code: PAYLOAD_TOO_LARGE",
             "x-error-codes": [
               "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "500": {
@@ -5617,6 +5857,19 @@
             "description": "Error. code: PAYLOAD_TOO_LARGE",
             "x-error-codes": [
               "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "429": {
@@ -5746,6 +5999,19 @@
               "NOT_FOUND"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -5847,6 +6113,19 @@
             "description": "Error. code: NOT_FOUND",
             "x-error-codes": [
               "NOT_FOUND"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "500": {
@@ -5975,6 +6254,19 @@
             "description": "Error. code: PAYLOAD_TOO_LARGE",
             "x-error-codes": [
               "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "500": {
@@ -6107,6 +6399,19 @@
               "PAYLOAD_TOO_LARGE"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -6186,6 +6491,19 @@
             "description": "Error. code: NOT_FOUND",
             "x-error-codes": [
               "NOT_FOUND"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "500": {
@@ -6290,6 +6608,19 @@
             "description": "Error. code: PAYLOAD_TOO_LARGE",
             "x-error-codes": [
               "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "500": {
@@ -6453,6 +6784,19 @@
               "PAYLOAD_TOO_LARGE"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "429": {
             "content": {
               "application/json": {
@@ -6563,6 +6907,19 @@
               "CONSENT_REQUIRED"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -6666,6 +7023,19 @@
             "description": "Error. code: NOT_FOUND",
             "x-error-codes": [
               "NOT_FOUND"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "500": {
@@ -6788,6 +7158,19 @@
             "description": "Error. code: CONSENT_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "500": {
@@ -6993,6 +7376,19 @@
               "NOT_A_GARMENT"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "429": {
             "content": {
               "application/json": {
@@ -7141,6 +7537,19 @@
               "NOT_FOUND"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -7242,6 +7651,19 @@
             "description": "Error. code: NOT_FOUND",
             "x-error-codes": [
               "NOT_FOUND"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "500": {
@@ -7372,6 +7794,19 @@
               "PAYLOAD_TOO_LARGE"
             ]
           },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -7473,6 +7908,19 @@
             "description": "Error. code: CONSENT_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
             ]
           },
           "429": {

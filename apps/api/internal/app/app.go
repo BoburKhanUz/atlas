@@ -167,15 +167,17 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Stylist: stylist.New(stylist.Config{
 			Pool: pool, Keys: keys, Client: models, Quotas: quotas, Monitor: monitor, Route: cfg.AI.Stylist, Rollout: cfg.AI.Rollout, Log: log,
 		}),
-		Colors:       color.NewService(pool, pictures, monitor, quotas, log),
-		Reports:      clienterrors.NewService(limiter, log),
-		Media:        media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
-		Images:       images,
-		CookieSecure: cfg.CookieSecure,
-		TrustProxy:   cfg.TrustProxy,
+		Colors:        color.NewService(pool, pictures, monitor, quotas, log),
+		Reports:       clienterrors.NewService(limiter, log),
+		Media:         media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
+		Images:        images,
+		CookieSecure:  cfg.CookieSecure,
+		TrustProxy:    cfg.TrustProxy,
+		MinAppVersion: cfg.MinAppVersion,
 	})
 	return httpapi.New(server, log, &httpapi.Gate{
 		Tokens: tokens, Sessions: sessions, Consent: consent, Users: users, TrustProxy: cfg.TrustProxy, HTTPSOnly: cfg.CookieSecure,
+		MinAppVersion: cfg.MinAppVersion,
 	}), nil
 }
 

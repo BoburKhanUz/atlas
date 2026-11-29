@@ -24,6 +24,9 @@ const (
 	// bodies, anything else (or nothing) for cookies. It is not a security
 	// boundary: the stored family's client type decides.
 	ClientHeader = "X-Atlas-Client"
+	// AppVersionHeader is the mobile app's version, as pubspec.yaml writes
+	// it (0.1.0+1); the gate compares it with the oldest version served.
+	AppVersionHeader = "X-Lookly-App-Version"
 )
 
 // header is a request header as the Fetch API gives it: every value of the

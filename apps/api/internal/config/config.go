@@ -23,6 +23,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"lookly/internal/appversion"
 )
 
 // Env is the deployment environment. It has no default: a server never runs
@@ -78,6 +80,10 @@ type Config struct {
 	StorageLocalDir string
 	// R2 is the bucket of the R2 driver.
 	R2 R2
+	// MinAppVersion is the oldest mobile app version the server still
+	// serves (LOOKLY_MIN_APP_VERSION, x.y.z); nil when unset: every version.
+	MinAppVersion *appversion.Version
+
 	// SweepMaxRemovals is how many orphaned image files one storage sweep
 	// removes at most; a sweep that finds more removes nothing. Zero: the
 	// sweep's own limit.
@@ -342,6 +348,15 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 	}
 	c.Mail = loadMail(c.Env, c.PublicBaseURL, value, getenv, fail)
 
+	if v, ok := value("LOOKLY_MIN_APP_VERSION"); ok {
+		minimum, err := appversion.ParseMinimum(v)
+		if err != nil {
+			fail("LOOKLY_MIN_APP_VERSION", "%v", err)
+		} else {
+			c.MinAppVersion = &minimum
+		}
+	}
+
 	// The AI providers: the Next.js server's variables, read by its rules.
 	deployed := c.Env == Production || c.Env == Staging
 	if ai, refusal := loadAI(deployed, value); refusal != nil {
@@ -509,6 +524,7 @@ func (c Config) LogValue() slog.Value {
 		slog.String("r2Credentials", setOrNot(c.R2.SecretAccessKey)),
 		slog.Int("sweepMaxRemovals", c.SweepMaxRemovals),
 		slog.String("weatherProvider", c.WeatherProvider),
+		slog.String("minAppVersion", c.minAppVersion()),
 		slog.Any("ai", c.AI),
 	)
 }
@@ -518,10 +534,18 @@ func (c Config) String() string {
 	return fmt.Sprintf("Config{Env:%s HTTPAddr:%s DatabaseURL:[set] DBMaxConns:%d LogLevel:%s ShutdownGrace:%s "+
 		"JWTSecret:[set] SessionEncKey:[set] DecryptOnlyKeys:%d AccessTokenTTL:%s RefreshTokenTTL:%s CookieSecure:%t TrustProxy:%t "+
 		"MediaSigningSecret:[set] MediaURLTTL:%s "+
-		"PublicBaseURL:%s %s StorageDriver:%s StorageLocalDir:%s %s SweepMaxRemovals:%d WeatherProvider:%s %s}",
+		"PublicBaseURL:%s %s StorageDriver:%s StorageLocalDir:%s %s SweepMaxRemovals:%d WeatherProvider:%s MinAppVersion:%s %s}",
 		c.Env, c.HTTPAddr, c.DBMaxConns, c.LogLevel, c.ShutdownGrace,
 		len(c.SessionDecryptKeys), c.AccessTokenTTL, c.RefreshTokenTTL, c.CookieSecure, c.TrustProxy, c.MediaURLTTL,
-		c.PublicBaseURL, c.Mail, c.StorageDriver, c.StorageLocalDir, c.R2, c.SweepMaxRemovals, c.WeatherProvider, c.AI)
+		c.PublicBaseURL, c.Mail, c.StorageDriver, c.StorageLocalDir, c.R2, c.SweepMaxRemovals, c.WeatherProvider, c.minAppVersion(), c.AI)
+}
+
+// minAppVersion is the oldest app version served, or "any".
+func (c Config) minAppVersion() string {
+	if c.MinAppVersion == nil {
+		return "any"
+	}
+	return c.MinAppVersion.String()
 }
 
 // GoString keeps the secrets out of %#v.

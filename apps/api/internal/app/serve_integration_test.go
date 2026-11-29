@@ -430,3 +430,36 @@ func TestServerServesImagesFromTheBucket(t *testing.T) {
 		t.Fatalf("%d %q %s", res.StatusCode, body, res.Header.Get("Content-Type"))
 	}
 }
+
+// The served binary with a minimum app version (LOOKLY_MIN_APP_VERSION):
+// the setting reaches the gate and the version check, so an app below it
+// is sent to its update screen and one at it is served.
+func TestServeRefusesAnAppOlderThanTheMinimumVersion(t *testing.T) {
+	t.Parallel()
+	_, _, addr := startServerAt(t, schemaDB(t), map[string]string{"LOOKLY_MIN_APP_VERSION": "1.2.0"})
+	ask := func(version string) (int, map[string]any) {
+		t.Helper()
+		req, err := http.NewRequest(http.MethodGet, "http://"+addr+"/api/v1/app/version", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("X-Atlas-Client", "mobile")
+		req.Header.Set("X-Lookly-App-Version", version)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		var body map[string]any
+		if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		return res.StatusCode, body
+	}
+	if status, body := ask("1.1.9+30"); status != http.StatusUpgradeRequired || body["code"] != "APP_UPDATE_REQUIRED" {
+		t.Errorf("below the minimum: %d %v", status, body)
+	}
+	if status, body := ask("1.2.0+31"); status != http.StatusOK || body["minimumVersion"] != "1.2.0" {
+		t.Errorf("at the minimum: %d %v", status, body)
+	}
+}

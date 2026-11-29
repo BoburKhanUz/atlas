@@ -45,6 +45,9 @@ x-lookly-env: &lookly-env
   SMTP_USER: ${SMTP_USER:-}
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
   WEATHER_PROVIDER: ${WEATHER_PROVIDER:-open-meteo}
+  # The oldest mobile app version served (x.y.z); unset: every version.
+  # An older app is sent to its "update the app" screen (docs/plan/M7.md).
+  LOOKLY_MIN_APP_VERSION: ${LOOKLY_MIN_APP_VERSION:-}
   # AI (docs/ai/provider-architecture.md); outside development a real
   # provider needs its key and model, and every feature starts switched off.
   AI_LLM_PROVIDER: ${AI_LLM_PROVIDER:-}

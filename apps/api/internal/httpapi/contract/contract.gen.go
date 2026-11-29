@@ -113,6 +113,7 @@ const (
 	AIQUOTAEXCEEDED          ErrorResponseCode = "AI_QUOTA_EXCEEDED"
 	AIUNAVAILABLE            ErrorResponseCode = "AI_UNAVAILABLE"
 	ANALYSISUNAVAILABLE      ErrorResponseCode = "ANALYSIS_UNAVAILABLE"
+	APPUPDATEREQUIRED        ErrorResponseCode = "APP_UPDATE_REQUIRED"
 	BADREQUEST               ErrorResponseCode = "BAD_REQUEST"
 	CLIENTMISMATCH           ErrorResponseCode = "CLIENT_MISMATCH"
 	CONFLICT                 ErrorResponseCode = "CONFLICT"
@@ -151,6 +152,8 @@ func (e ErrorResponseCode) Valid() bool {
 	case AIUNAVAILABLE:
 		return true
 	case ANALYSISUNAVAILABLE:
+		return true
+	case APPUPDATEREQUIRED:
 		return true
 	case BADREQUEST:
 		return true
@@ -1302,6 +1305,12 @@ func (e ListWardrobeItemsParamsCategory) Valid() bool {
 	}
 }
 
+// AppVersionResponse defines model for AppVersionResponse.
+type AppVersionResponse struct {
+	// MinimumVersion The oldest app version (major.minor.patch) the server still serves; null when every version is served
+	MinimumVersion nullable.Nullable[string] `json:"minimumVersion"`
+}
+
 // AuthResponse defines model for AuthResponse.
 type AuthResponse struct {
 	union json.RawMessage
@@ -2428,6 +2437,9 @@ type ServerInterface interface {
 	// DeleteAccount Delete the account and all its data and images
 	// (DELETE /api/v1/account)
 	DeleteAccount(w http.ResponseWriter, r *http.Request)
+	// GetAppVersion The oldest mobile app version the server still serves (the app asks at every start)
+	// (GET /api/v1/app/version)
+	GetAppVersion(w http.ResponseWriter, r *http.Request)
 	// Login Sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/login)
 	Login(w http.ResponseWriter, r *http.Request, params LoginParams)
@@ -2554,6 +2566,20 @@ func (siw *ServerInterfaceWrapper) DeleteAccount(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAppVersion operation middleware
+func (siw *ServerInterfaceWrapper) GetAppVersion(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAppVersion(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3487,6 +3513,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/account", wrapper.DeleteAccount)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/version", wrapper.GetAppVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/login", wrapper.Login)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/me", wrapper.GetMe)
@@ -3635,9 +3662,72 @@ func (response DeleteAccount404JSONResponse) VisitDeleteAccountResponse(w http.R
 	return err
 }
 
+type DeleteAccount426JSONResponse ErrorResponse
+
+func (response DeleteAccount426JSONResponse) VisitDeleteAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteAccount500JSONResponse ErrorResponse
 
 func (response DeleteAccount500JSONResponse) VisitDeleteAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppVersionRequestObject struct {
+}
+
+type GetAppVersionResponseObject interface {
+	VisitGetAppVersionResponse(w http.ResponseWriter) error
+}
+
+type GetAppVersion200JSONResponse AppVersionResponse
+
+func (response GetAppVersion200JSONResponse) VisitGetAppVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppVersion426JSONResponse ErrorResponse
+
+func (response GetAppVersion426JSONResponse) VisitGetAppVersionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppVersion500JSONResponse ErrorResponse
+
+func (response GetAppVersion500JSONResponse) VisitGetAppVersionResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -3720,6 +3810,20 @@ func (response Login413JSONResponse) VisitLoginResponse(w http.ResponseWriter) e
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type Login426JSONResponse ErrorResponse
+
+func (response Login426JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -3914,6 +4018,20 @@ func (response GetMe404JSONResponse) VisitGetMeResponse(w http.ResponseWriter) e
 	return err
 }
 
+type GetMe426JSONResponse ErrorResponse
+
+func (response GetMe426JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetMe500JSONResponse ErrorResponse
 
 func (response GetMe500JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
@@ -3974,6 +4092,20 @@ func (response RequestPasswordReset413JSONResponse) VisitRequestPasswordResetRes
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPasswordReset426JSONResponse ErrorResponse
+
+func (response RequestPasswordReset426JSONResponse) VisitRequestPasswordResetResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4076,6 +4208,20 @@ func (response ResetPassword413JSONResponse) VisitResetPasswordResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPassword426JSONResponse ErrorResponse
+
+func (response ResetPassword426JSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4330,6 +4476,20 @@ func (response Register413JSONResponse) VisitRegisterResponse(w http.ResponseWri
 	return err
 }
 
+type Register426JSONResponse ErrorResponse
+
+func (response Register426JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type Register429ResponseHeaders struct {
 	RetryAfter *string
 }
@@ -4505,6 +4665,20 @@ func (response DeleteColorProfile403JSONResponse) VisitDeleteColorProfileRespons
 	return err
 }
 
+type DeleteColorProfile426JSONResponse ErrorResponse
+
+func (response DeleteColorProfile426JSONResponse) VisitDeleteColorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteColorProfile500JSONResponse ErrorResponse
 
 func (response DeleteColorProfile500JSONResponse) VisitDeleteColorProfileResponse(w http.ResponseWriter) error {
@@ -4572,6 +4746,20 @@ func (response GetColorProfile403JSONResponse) VisitGetColorProfileResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetColorProfile426JSONResponse ErrorResponse
+
+func (response GetColorProfile426JSONResponse) VisitGetColorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4696,6 +4884,20 @@ func (response AnalyzeColorProfile422JSONResponse) VisitAnalyzeColorProfileRespo
 	return err
 }
 
+type AnalyzeColorProfile426JSONResponse ErrorResponse
+
+func (response AnalyzeColorProfile426JSONResponse) VisitAnalyzeColorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AnalyzeColorProfile429ResponseHeaders struct {
 	RetryAfter *string
 }
@@ -4765,6 +4967,20 @@ func (response GetLegalDocuments200JSONResponse) VisitGetLegalDocumentsResponse(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLegalDocuments426JSONResponse ErrorResponse
+
+func (response GetLegalDocuments426JSONResponse) VisitGetLegalDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4857,6 +5073,20 @@ func (response AcceptLegalDocuments413JSONResponse) VisitAcceptLegalDocumentsRes
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptLegalDocuments426JSONResponse ErrorResponse
+
+func (response AcceptLegalDocuments426JSONResponse) VisitAcceptLegalDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -4974,6 +5204,20 @@ func (response ListOutfits403JSONResponse) VisitListOutfitsResponse(w http.Respo
 	return err
 }
 
+type ListOutfits426JSONResponse ErrorResponse
+
+func (response ListOutfits426JSONResponse) VisitListOutfitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListOutfits500JSONResponse ErrorResponse
 
 func (response ListOutfits500JSONResponse) VisitListOutfitsResponse(w http.ResponseWriter) error {
@@ -5066,6 +5310,20 @@ func (response SaveOutfit413JSONResponse) VisitSaveOutfitResponse(w http.Respons
 	return err
 }
 
+type SaveOutfit426JSONResponse ErrorResponse
+
+func (response SaveOutfit426JSONResponse) VisitSaveOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SaveOutfit500JSONResponse ErrorResponse
 
 func (response SaveOutfit500JSONResponse) VisitSaveOutfitResponse(w http.ResponseWriter) error {
@@ -5154,6 +5412,20 @@ func (response GenerateOutfits413JSONResponse) VisitGenerateOutfitsResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GenerateOutfits426JSONResponse ErrorResponse
+
+func (response GenerateOutfits426JSONResponse) VisitGenerateOutfitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5274,6 +5546,20 @@ func (response DeleteOutfit404JSONResponse) VisitDeleteOutfitResponse(w http.Res
 	return err
 }
 
+type DeleteOutfit426JSONResponse ErrorResponse
+
+func (response DeleteOutfit426JSONResponse) VisitDeleteOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteOutfit500JSONResponse ErrorResponse
 
 func (response DeleteOutfit500JSONResponse) VisitDeleteOutfitResponse(w http.ResponseWriter) error {
@@ -5362,6 +5648,20 @@ func (response GetOutfit404JSONResponse) VisitGetOutfitResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOutfit426JSONResponse ErrorResponse
+
+func (response GetOutfit426JSONResponse) VisitGetOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5473,6 +5773,20 @@ func (response UpdateOutfit413JSONResponse) VisitUpdateOutfitResponse(w http.Res
 	return err
 }
 
+type UpdateOutfit426JSONResponse ErrorResponse
+
+func (response UpdateOutfit426JSONResponse) VisitUpdateOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateOutfit500JSONResponse ErrorResponse
 
 func (response UpdateOutfit500JSONResponse) VisitUpdateOutfitResponse(w http.ResponseWriter) error {
@@ -5580,6 +5894,20 @@ func (response SendOutfitFeedback413JSONResponse) VisitSendOutfitFeedbackRespons
 	return err
 }
 
+type SendOutfitFeedback426JSONResponse ErrorResponse
+
+func (response SendOutfitFeedback426JSONResponse) VisitSendOutfitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SendOutfitFeedback500JSONResponse ErrorResponse
 
 func (response SendOutfitFeedback500JSONResponse) VisitSendOutfitFeedbackResponse(w http.ResponseWriter) error {
@@ -5653,6 +5981,20 @@ func (response GetProfile404JSONResponse) VisitGetProfileResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProfile426JSONResponse ErrorResponse
+
+func (response GetProfile426JSONResponse) VisitGetProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5745,6 +6087,20 @@ func (response UpdateProfile413JSONResponse) VisitUpdateProfileResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProfile426JSONResponse ErrorResponse
+
+func (response UpdateProfile426JSONResponse) VisitUpdateProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -5890,6 +6246,20 @@ func (response StylistChat413JSONResponse) VisitStylistChatResponse(w http.Respo
 	return err
 }
 
+type StylistChat426JSONResponse ErrorResponse
+
+func (response StylistChat426JSONResponse) VisitStylistChatResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StylistChat429ResponseHeaders struct {
 	RetryAfter *string
 }
@@ -6001,6 +6371,20 @@ func (response ListConversations403JSONResponse) VisitListConversationsResponse(
 	return err
 }
 
+type ListConversations426JSONResponse ErrorResponse
+
+func (response ListConversations426JSONResponse) VisitListConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListConversations500JSONResponse ErrorResponse
 
 func (response ListConversations500JSONResponse) VisitListConversationsResponse(w http.ResponseWriter) error {
@@ -6093,6 +6477,20 @@ func (response GetConversation404JSONResponse) VisitGetConversationResponse(w ht
 	return err
 }
 
+type GetConversation426JSONResponse ErrorResponse
+
+func (response GetConversation426JSONResponse) VisitGetConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetConversation500JSONResponse ErrorResponse
 
 func (response GetConversation500JSONResponse) VisitGetConversationResponse(w http.ResponseWriter) error {
@@ -6167,6 +6565,20 @@ func (response ListWardrobeItems403JSONResponse) VisitListWardrobeItemsResponse(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWardrobeItems426JSONResponse ErrorResponse
+
+func (response ListWardrobeItems426JSONResponse) VisitListWardrobeItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6340,6 +6752,20 @@ func (response CreateWardrobeItem422JSONResponse) VisitCreateWardrobeItemRespons
 	return err
 }
 
+type CreateWardrobeItem426JSONResponse ErrorResponse
+
+func (response CreateWardrobeItem426JSONResponse) VisitCreateWardrobeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type CreateWardrobeItem429ResponseHeaders struct {
 	RetryAfter *string
 }
@@ -6480,6 +6906,20 @@ func (response DeleteWardrobeItem404JSONResponse) VisitDeleteWardrobeItemRespons
 	return err
 }
 
+type DeleteWardrobeItem426JSONResponse ErrorResponse
+
+func (response DeleteWardrobeItem426JSONResponse) VisitDeleteWardrobeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteWardrobeItem500JSONResponse ErrorResponse
 
 func (response DeleteWardrobeItem500JSONResponse) VisitDeleteWardrobeItemResponse(w http.ResponseWriter) error {
@@ -6568,6 +7008,20 @@ func (response GetWardrobeItem404JSONResponse) VisitGetWardrobeItemResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWardrobeItem426JSONResponse ErrorResponse
+
+func (response GetWardrobeItem426JSONResponse) VisitGetWardrobeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6679,6 +7133,20 @@ func (response UpdateWardrobeItem413JSONResponse) VisitUpdateWardrobeItemRespons
 	return err
 }
 
+type UpdateWardrobeItem426JSONResponse ErrorResponse
+
+func (response UpdateWardrobeItem426JSONResponse) VisitUpdateWardrobeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type UpdateWardrobeItem500JSONResponse ErrorResponse
 
 func (response UpdateWardrobeItem500JSONResponse) VisitUpdateWardrobeItemResponse(w http.ResponseWriter) error {
@@ -6757,6 +7225,20 @@ func (response GetCurrentWeather403JSONResponse) VisitGetCurrentWeatherResponse(
 	return err
 }
 
+type GetCurrentWeather426JSONResponse ErrorResponse
+
+func (response GetCurrentWeather426JSONResponse) VisitGetCurrentWeatherResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCurrentWeather429ResponseHeaders struct {
 	RetryAfter *string
 }
@@ -6803,6 +7285,9 @@ type StrictServerInterface interface {
 	// DeleteAccount Delete the account and all its data and images
 	// (DELETE /api/v1/account)
 	DeleteAccount(ctx context.Context, request DeleteAccountRequestObject) (DeleteAccountResponseObject, error)
+	// GetAppVersion The oldest mobile app version the server still serves (the app asks at every start)
+	// (GET /api/v1/app/version)
+	GetAppVersion(ctx context.Context, request GetAppVersionRequestObject) (GetAppVersionResponseObject, error)
 	// Login Sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/login)
 	Login(ctx context.Context, request LoginRequestObject) (LoginResponseObject, error)
@@ -6981,6 +7466,30 @@ func (sh *strictHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteAccountResponseObject); ok {
 		if err := validResponse.VisitDeleteAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAppVersion operation middleware
+func (sh *strictHandler) GetAppVersion(w http.ResponseWriter, r *http.Request) {
+	var request GetAppVersionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAppVersion(ctx, request.(GetAppVersionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAppVersion")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppVersionResponseObject); ok {
+		if err := validResponse.VisitGetAppVersionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

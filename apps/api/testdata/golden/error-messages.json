@@ -1,10 +1,11 @@
 {
  "generatedBy": "the DEFAULT_MESSAGES table of apps/web/src/server/http.ts at e57764f (the last commit with the Next.js server), read as TestMessagesMatchTheNodeServer read it",
- "note": "The Uzbek error messages the clients have shown since before the cutover; a deliberate change of one updates this record and says why.",
+ "note": "The Uzbek error messages the clients have shown since before the cutover; a deliberate change of one updates this record and says why. Codes added after the cutover are recorded here when they are added: APP_UPDATE_REQUIRED (M7, docs/plan/M7.md).",
  "messages": {
   "AI_QUOTA_EXCEEDED": "Bugungi AI limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.",
   "AI_UNAVAILABLE": "AI xizmati hozir ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.",
   "ANALYSIS_UNAVAILABLE": "Rang tahlili hozir bajarilmadi. Birozdan so‘ng qayta urinib ko‘ring.",
+  "APP_UPDATE_REQUIRED": "Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang.",
   "BAD_REQUEST": "Yaroqsiz so‘rov",
   "CLIENT_MISMATCH": "Bu sessiya boshqa ilova turi uchun. Qayta kiring.",
   "CONFLICT": "Ziddiyat",

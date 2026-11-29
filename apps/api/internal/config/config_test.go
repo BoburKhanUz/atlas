@@ -425,3 +425,26 @@ func TestLoadDatabaseReadsTheDatabaseSettingsOnly(t *testing.T) {
 		}
 	}
 }
+
+func TestTheOldestAppVersionServed(t *testing.T) {
+	t.Parallel()
+	c, err := config.Load(env(valid()))
+	if err != nil || c.MinAppVersion != nil {
+		t.Fatalf("unset: %v, %v; want every version served", c.MinAppVersion, err)
+	}
+	c, err = config.Load(env(with(map[string]string{"LOOKLY_MIN_APP_VERSION": "1.2.0"})))
+	if err != nil || c.MinAppVersion == nil || c.MinAppVersion.String() != "1.2.0" {
+		t.Fatalf("1.2.0: %v, %v", c.MinAppVersion, err)
+	}
+	// Empty is unset, as for every variable (Compose passes "" for one not set).
+	c, err = config.Load(env(with(map[string]string{"LOOKLY_MIN_APP_VERSION": ""})))
+	if err != nil || c.MinAppVersion != nil {
+		t.Fatalf("empty: %v, %v; want every version served", c.MinAppVersion, err)
+	}
+	for _, bad := range []string{"1.2", "1.2.0+3", "v1.2.0", "latest", "10000.0.0"} {
+		_, err := config.Load(env(with(map[string]string{"LOOKLY_MIN_APP_VERSION": bad})))
+		if err == nil || !strings.Contains(err.Error(), "LOOKLY_MIN_APP_VERSION") {
+			t.Errorf("%q: %v, want refused", bad, err)
+		}
+	}
+}
