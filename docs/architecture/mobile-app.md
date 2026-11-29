@@ -63,7 +63,8 @@ The folders marked with a phase are created in that phase, not as empty placehol
 ## Routing: `go_router` 18
 
 - **Tab shell:** `StatefulShellRoute.indexedStack` with five branches: Home, Wardrobe, Outfits, Stylist, Profile. Each tab keeps its own navigation stack and scroll position, and re-tapping the active tab returns to its root.
-- **Guard (3.3/3.4, implemented):** one pure function, `authRedirect(AuthState, ConsentStatus, OnboardingStatus, location)` in `lib/app/router.dart`, with the router listening to `SessionController`, `ConsentGate` and `OnboardingGate`.
+- **Guard (3.3/3.4, M7, implemented):** pure functions in `lib/app/router.dart`, with the router listening to `SessionController`, `ConsentGate`, `OnboardingGate` and `AppUpdateGate`.
+  - `appRedirect` first: an app the server no longer serves (`AppUpdateGate`) → `/update`, from everywhere and for good; otherwise `authRedirect(AuthState, ConsentStatus, OnboardingStatus, location)` decides (and `/update` itself is left as the splash is).
   - `AuthRestoring` → `/splash`.
   - `Unauthenticated`, `SessionExpired` and `Authenticating` → `/login` (or `/register`).
   - `Authenticated`, `Refreshing` and `LoggingOut` → first the consent decision:
@@ -82,9 +83,15 @@ The folders marked with a phase are created in that phase, not as empty placehol
 ## Changed legal texts (re-consent)
 
 - **Who sees it (`ConsentGate`, `lib/features/legal/consent_gate.dart`):** asked once per signed-in user with `GET /api/v1/auth/me` (`consentRequired`). After an explicit sign-in the splash waits for the answer (at most 6 s); a session restored on a cold start goes straight in and the check runs in the background (and any `CONSENT_REQUIRED` refusal turns the gate on), so opening the app never waits on the network.
-  - A failed check or a 6 s timeout lets the user in: the server refuses every other request with `CONSENT_REQUIRED` until the texts are accepted, and `AtlasApiClient` reports any such answer (`ConsentRefusals`), which turns the gate on wherever the user is.
+  - A failed check or a 6 s timeout lets the user in: the server refuses every other request with `CONSENT_REQUIRED` until the texts are accepted, and `AtlasApiClient` reports any such answer (`RefusalSignal`, `consentRefusalsProvider`), which turns the gate on wherever the user is.
 - **The screen (`/consent`):** the documents, the two boxes (18+, the texts), "Qabul qilaman" (`POST /api/v1/legal/consent` with the version the links showed), "Chiqish", and "Rozi emasman — hisobni o‘chirish" (account deletion, which the server allows without the consent).
 - **When:** the backend raises `legal.MinConsentVersion` (`apps/api/internal/legal/legal.go`) for a change that needs new consent.
+
+## An app older than the server serves (M7, implemented)
+
+- **The version:** every request carries `X-Lookly-App-Version` (`atlasAppVersion` in `lib/app/build_info.dart`, kept equal to `pubspec.yaml` by a test). The server has a minimum (`LOOKLY_MIN_APP_VERSION`); a mobile request from an older app is answered `426 APP_UPDATE_REQUIRED`, except the session's refresh and sign-out (so the user stays signed in through the update), health, the contract, signed images and error reports (docs/plan/M7.md).
+- **Who sees it (`AppUpdateGate`, `lib/features/update/app_update_gate.dart`):** asked once at start (`GET /api/v1/app/version`); any `APP_UPDATE_REQUIRED` answer of any request (`RefusalSignal`, `updateRefusalsProvider`) turns it on, for good. A failed start check never blocks.
+- **The screen (`/update`):** "Yangi versiya chiqdi" and a button that opens Lookly's Google Play page (`url_launcher`); a launch that fails says so. On iOS there is no App Store link yet, so the screen names the App Store without a button (an iOS release gate).
 
 ## Onboarding (3.4, implemented)
 

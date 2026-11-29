@@ -117,6 +117,10 @@ deploy/compose.sh up -d --wait api web caddy
 
 `migrate` runs again before the API and the worker restart; each gets 25 s to finish what it is doing, and requests fail for the seconds the API restarts. Rate limits and the job queue are in PostgreSQL, so nothing is lost on a restart. The worker has no health check: Compose restarts it when it exits, and its log shows failing jobs (`deploy/compose.sh logs worker`).
 
+### Sending old apps to the update screen
+
+`LOOKLY_MIN_APP_VERSION` in `deploy/server.env` is the oldest app version the server still serves (`x.y.z`, such as `1.2.0`; empty: every version). Raise it only after the newer version is live in the stores, then `deploy/compose.sh up -d --wait api web caddy`. An older app then shows "Yangi versiya chiqdi" with its store link; the user stays signed in (docs/plan/M7.md). On production this is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8). Check it with `curl -s https://<domain>/api/v1/app/version`.
+
 ## 7. Backups and restore
 
 ```bash
