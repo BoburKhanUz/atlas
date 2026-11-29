@@ -189,6 +189,7 @@ export async function LandingPage() {
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <li><Link href="/privacy" className="hover:text-primary">{t('footer.privacy')}</Link></li>
             <li><Link href="/terms" className="hover:text-primary">{t('footer.terms')}</Link></li>
+            <li><Link href="/delete-account" className="hover:text-primary">{t('footer.deleteAccount')}</Link></li>
           </ul>
           <p className="text-sm text-muted-foreground">{t('footer.copyright', { year: new Date().getFullYear() })}</p>
         </div>

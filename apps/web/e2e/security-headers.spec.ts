@@ -4,7 +4,7 @@ import { expect, test } from './fixtures'
 // API's are the Go server's (apps/api).
 test.describe('security headers of the pages', () => {
   test('nosniff, no framing, referrer policy, no x-powered-by', async ({ request }) => {
-    for (const path of ['/', '/privacy', '/terms', '/reset-password']) {
+    for (const path of ['/', '/privacy', '/terms', '/delete-account', '/reset-password']) {
       const res = await request.get(path, { maxRedirects: 0 })
       expect(res.status(), path).toBe(200)
       const headers = res.headers()

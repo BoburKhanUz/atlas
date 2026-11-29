@@ -99,7 +99,31 @@
       "tagline": "Shaxsiy AI stilist",
       "privacy": "Maxfiylik siyosati",
       "terms": "Foydalanish shartlari",
-      "copyright": "© {year} Lookly"
+      "copyright": "© {year} Lookly",
+      "deleteAccount": "Hisobni o‘chirish"
+    }
+  },
+  "deleteAccount": {
+    "title": "Hisobni o‘chirish",
+    "intro": "Lookly hisobingizni va unga bog‘liq barcha ma’lumotlarni istalgan vaqtda o‘chirishingiz mumkin: ilovaning o‘zida yoki, ilovaga kira olmasangiz, bizga email yozib.",
+    "inApp": {
+      "title": "Ilovada",
+      "step1": "Lookly ilovasini oching va hisobingizga kiring.",
+      "step2": "Pastdagi “Profil” bo‘limiga o‘ting.",
+      "step3": "“Hisobni o‘chirish” tugmasini bosing.",
+      "step4": "Tasdiqlash uchun “O‘CHIRISH” deb yozing va “Hisobni butunlay o‘chirish” tugmasini bosing."
+    },
+    "what": {
+      "title": "Nimalar o‘chiriladi",
+      "body": "Hisobingiz darhol va butunlay o‘chiriladi: profil, afzalliklar, garderob va uning rasmlari, obrazlar, stilist suhbatlari va rang profili. Barcha qurilmalardagi sessiyalar yakunlanadi. Bu amalni qaytarib bo‘lmaydi.",
+      "backups": "Zaxira nusxalarda qancha saqlanishi maxfiylik siyosatida yozilgan:",
+      "privacyLink": "Maxfiylik siyosati"
+    },
+    "byEmail": {
+      "title": "Ilovasiz",
+      "body": "Ilovaga kira olmasangiz, hisobingiz ochilgan email manzilidan quyidagi manzilga “Hisobni o‘chirish” mavzusida yozing. So‘rovingizni {days} kun ichida bajaramiz va javob yozamiz.",
+      "subject": "Hisobni o‘chirish",
+      "note": "Hisob sizniki ekanini bilish uchun so‘rov hisob ochilgan email manzilidan kelishi kerak. Parolingizni hech qachon yozmang: biz uni so‘ramaymiz."
     }
   }
 }
