@@ -9,6 +9,7 @@ import 'package:atlas_mobile/core/network/connectivity.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/session/session_interceptor.dart';
+import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/features/weather/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,8 +80,8 @@ void main() {
   testWidgets('starts on Home with five tabs in the agreed order', (tester) async {
     final router = await pumpApp(tester);
     expect(location(router), AtlasRoutes.home);
-    final bar = tester.widget<NavigationBar>(find.byType(NavigationBar));
-    expect(bar.destinations.length, 5);
+    final bar = tester.widget<LooklyTabBar>(find.byType(LooklyTabBar));
+    expect(bar.items.length, 5);
     expect(atlasTabs.map((t) => t.label), ['Bosh sahifa', 'Garderob', 'Obrazlar', 'Stilist', 'Profil']);
     expect(bar.selectedIndex, 0);
     expect(find.byKey(const Key('home.greeting')), findsOneWidget);
@@ -96,7 +97,7 @@ void main() {
       'Bosh sahifa': (AtlasRoutes.home, 'Bugun nima kiyamiz?'),
     };
     for (final MapEntry(key: tab, value: (route, text)) in expected.entries) {
-      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(tab)));
+      await tester.tap(find.descendant(of: find.byType(LooklyTabBar), matching: find.text(tab)));
       await tester.pumpAndSettle();
       expect(location(router), route, reason: tab);
       expect(find.text(text), findsOneWidget, reason: tab);
@@ -105,9 +106,9 @@ void main() {
 
   testWidgets('tabs keep their state (indexed stack): visited tabs stay mounted', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Garderob')));
+    await tester.tap(find.descendant(of: find.byType(LooklyTabBar), matching: find.text('Garderob')));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text('Bosh sahifa')));
+    await tester.tap(find.descendant(of: find.byType(LooklyTabBar), matching: find.text('Bosh sahifa')));
     await tester.pumpAndSettle();
     // The wardrobe screen is still in the tree (offstage), not rebuilt from scratch.
     expect(find.text('Garderob bo‘sh', skipOffstage: false), findsOneWidget);

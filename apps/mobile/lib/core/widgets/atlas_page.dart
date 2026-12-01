@@ -113,10 +113,23 @@ class _AtlasPageState extends State<AtlasPage> {
         // The body fills the rest of the viewport and handles its own
         // scrolling (state views are scrollable for pull-to-refresh).
         if (body != null) SliverFillRemaining(child: body),
+        // Room for the floating tab bar, which the page scrolls under.
+        SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom)),
       ],
     );
+    // Inside the tab shell the floating tab bar covers the bottom of the
+    // page: it shows as extra bottom padding (Scaffold.extendBody), which a
+    // floating button does not take into account by itself.
+    final media = MediaQuery.of(context);
+    final underBar = (media.padding.bottom - media.viewPadding.bottom).clamp(0.0, double.infinity);
+    final fab = widget.floatingActionButton;
     return Scaffold(
-      floatingActionButton: widget.floatingActionButton,
+      floatingActionButton: fab == null || underBar == 0
+          ? fab
+          : Padding(
+              padding: EdgeInsets.only(bottom: underBar),
+              child: fab,
+            ),
       body: onRefresh == null ? scrollView : RefreshIndicator(onRefresh: onRefresh, child: scrollView),
     );
   }

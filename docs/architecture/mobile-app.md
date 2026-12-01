@@ -62,7 +62,7 @@ The folders marked with a phase are created in that phase, not as empty placehol
 
 ## Routing: `go_router` 18
 
-- **Tab shell:** `StatefulShellRoute.indexedStack` with five branches: Home, Wardrobe, Outfits, Stylist, Profile. Each tab keeps its own navigation stack and scroll position, and re-tapping the active tab returns to its root.
+- **Tab shell:** `StatefulShellRoute.indexedStack` with five branches: Home, Wardrobe, Outfits, Stylist, Profile. Since M5 the bar is `LooklyTabBar` (`lib/core/widgets`): a frosted-glass capsule floating above the bottom edge (`Scaffold.extendBody`), the current tab a violet pill; pages scroll under it (`AtlasPage` leaves room at the bottom and lifts its floating button above it); with high contrast the glass is opaque. Each tab keeps its own navigation stack and scroll position, and re-tapping the active tab returns to its root.
 - **Guard (3.3/3.4, M7, implemented):** pure functions in `lib/app/router.dart`, with the router listening to `SessionController`, `ConsentGate`, `OnboardingGate` and `AppUpdateGate`.
   - `appRedirect` first: an app the server no longer serves (`AppUpdateGate`) → `/update`, from everywhere and for good; then, for a signed-out user on an install that has not shown them (`IntroGate`), the intro slides `/intro` (the splash while the marker is read); otherwise `authRedirect(AuthState, ConsentStatus, OnboardingStatus, location)` decides (and `/update` and `/intro`, when not due, are left as the splash is).
   - `AuthRestoring` → `/splash`.

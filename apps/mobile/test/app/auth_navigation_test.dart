@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
+import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/features/auth/presentation/splash_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +39,7 @@ void main() {
       final router = await pumpWithSession(tester, h);
       expect(location(router), AtlasRoutes.login);
       expect(find.byKey(const Key('login.submit')), findsOneWidget);
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(LooklyTabBar), findsNothing);
     });
 
     testWidgets('splash while the session is restored, then Home', (tester) async {
@@ -79,7 +80,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.backend.calls(P.login), 1);
       expect(location(router), AtlasRoutes.home);
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(LooklyTabBar), findsOneWidget);
     });
 
     testWidgets('wrong password: message on the sign-in screen, still signed out', (tester) async {

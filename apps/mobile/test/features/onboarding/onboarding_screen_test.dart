@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
 import 'package:atlas_mobile/features/onboarding/data/options.dart';
 import 'package:atlas_mobile/features/onboarding/presentation/onboarding_screen.dart';
@@ -48,7 +49,7 @@ void main() {
     final (router, h) = await pumpOnboarding(tester);
     expect(location(router), AtlasRoutes.onboarding);
     expect(find.byType(OnboardingScreen), findsOneWidget);
-    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(LooklyTabBar), findsNothing);
 
     await tapKey(tester, 'onboarding.next'); // welcome → style
     await tapKey(tester, 'style.like.5'); // minimal
@@ -75,7 +76,7 @@ void main() {
       },
     ]);
     expect(location(router), AtlasRoutes.home);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(LooklyTabBar), findsOneWidget);
     expect(h.kv.values[OnboardingMarkerStore.keyFor('u1')], 'completed');
   });
 

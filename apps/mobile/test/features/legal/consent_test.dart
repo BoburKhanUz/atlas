@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
+import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/features/legal/consent_gate.dart';
 import 'package:atlas_mobile/features/legal/presentation/consent_screen.dart';
 import 'package:atlas_mobile/features/legal/presentation/legal_document_screen.dart';
@@ -159,7 +160,7 @@ void main() {
     expect(path(c), AtlasRoutes.home);
     // Home already loaded the wardrobe; the stylist tab asks the server next.
     h.backend.script(P.conversations, [JsonReply(403, errorBody('CONSENT_REQUIRED'))]);
-    await tap(tester, find.descendant(of: find.byType(NavigationBar), matching: find.text('Stilist')));
+    await tap(tester, find.descendant(of: find.byType(LooklyTabBar), matching: find.text('Stilist')));
     expect(path(c), AtlasRoutes.consent);
   });
 }

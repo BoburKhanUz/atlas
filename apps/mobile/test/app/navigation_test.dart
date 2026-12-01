@@ -5,6 +5,7 @@ import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/widgets/atlas_page.dart';
+import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/core/widgets/tab_reselect.dart';
 import 'package:atlas_mobile/features/intro/providers.dart';
 import 'package:atlas_mobile/features/legal/providers.dart';
@@ -57,7 +58,7 @@ Future<(GoRouter, SessionHarness)> pumpSignedIn(WidgetTester tester) async {
 String location(GoRouter r) => r.routerDelegate.currentConfiguration.uri.toString();
 
 Future<void> tapTab(WidgetTester tester, String label) async {
-  await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(label)));
+  await tester.tap(find.descendant(of: find.byType(LooklyTabBar), matching: find.text(label)));
   await tester.pumpAndSettle();
 }
 
@@ -123,11 +124,11 @@ void main() {
       await tapTab(tester, 'Garderob');
       unawaited(router.push('/item/7'));
       await tester.pumpAndSettle();
-      expect(find.byType(NavigationBar), findsNothing);
+      expect(find.byType(LooklyTabBar), findsNothing);
       expect(find.text('Item 7'), findsOneWidget);
       router.pop();
       await tester.pumpAndSettle();
-      expect(find.byType(NavigationBar), findsOneWidget);
+      expect(find.byType(LooklyTabBar), findsOneWidget);
       expect(location(router), AtlasRoutes.wardrobe);
     });
 
