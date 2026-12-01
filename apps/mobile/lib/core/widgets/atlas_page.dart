@@ -84,8 +84,14 @@ class _AtlasPageState extends State<AtlasPage> {
       controller: _scroll,
       slivers: [
         if (widget.header case final header?) ...[
-          // Keeps the status bar readable over scrolled content.
-          const SliverAppBar(pinned: true, toolbarHeight: 0),
+          // Keeps the status bar readable over scrolled content; over a
+          // backdrop it takes the backdrop's top colour, so no band shows.
+          SliverAppBar(
+            pinned: true,
+            toolbarHeight: 0,
+            backgroundColor: widget.backdrop?.colors.first,
+            surfaceTintColor: widget.backdrop == null ? null : Colors.transparent,
+          ),
           SliverToBoxAdapter(
             child: Semantics(header: true, label: title, child: header),
           ),

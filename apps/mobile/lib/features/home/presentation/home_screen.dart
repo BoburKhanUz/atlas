@@ -84,7 +84,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           sliver: SliverList.list(
             children: [
               _TodayCard(onOpen: _openSuggestions),
-              const SizedBox(height: AtlasSpacing.sm),
+              const SizedBox(height: AtlasCards.gap),
               if (weatherKnown)
                 // Side by side as in the mockup while each tile keeps its words
                 // whole; on a narrow phone or with large text, one under the other.
@@ -95,7 +95,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Expanded(child: _WeatherTile(inRow: true)),
-                              SizedBox(width: AtlasSpacing.md),
+                              SizedBox(width: AtlasCards.gap),
                               Expanded(child: _WardrobeTile()),
                             ],
                           ),
@@ -104,19 +104,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             _WeatherTile(),
-                            SizedBox(height: AtlasSpacing.md),
+                            SizedBox(height: AtlasCards.gap),
                             _WardrobeTile(),
                           ],
                         ),
                 )
               else ...[
                 const WeatherCard(),
-                const SizedBox(height: AtlasSpacing.sm),
+                const SizedBox(height: AtlasCards.gap),
                 const _WardrobeTile(),
               ],
-              const SizedBox(height: AtlasSpacing.sm),
+              const SizedBox(height: AtlasCards.gap),
               _Occasions(onPick: (o) => _openSuggestions(occasion: o, generate: true)),
-              const SizedBox(height: AtlasSpacing.sm),
+              const SizedBox(height: AtlasCards.gap),
               const _StylistCard(),
             ],
           ),
@@ -156,13 +156,13 @@ String uzbekDate(DateTime d) => '${_weekdays[d.weekday - 1]}, ${d.day}-${_months
 /// A card of the Home grid: frosted white over the violet haze, the
 /// mockup's 28 px corners and a soft violet shadow.
 class _Tile extends StatelessWidget {
-  const _Tile({required this.child, this.onTap, this.padding = const EdgeInsets.all(14), super.key});
+  const _Tile({required this.child, this.onTap, this.padding = const EdgeInsets.all(AtlasCards.padding), super.key});
 
   final Widget child;
   final VoidCallback? onTap;
   final EdgeInsets padding;
 
-  static const radius = BorderRadius.all(Radius.circular(28));
+  static const radius = AtlasCards.shape;
 
   @override
   Widget build(BuildContext context) {
@@ -197,7 +197,7 @@ class _Header extends ConsumerWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, AtlasSpacing.sm),
       child: _Tile(
-        padding: const EdgeInsets.fromLTRB(20, AtlasSpacing.sm, AtlasSpacing.sm, AtlasSpacing.sm),
+        padding: const EdgeInsets.fromLTRB(AtlasCards.padding, AtlasSpacing.sm, AtlasSpacing.sm, AtlasSpacing.sm),
         child: Row(
           children: [
             Expanded(
@@ -338,15 +338,28 @@ class _TodayCard extends ConsumerWidget {
       key: const Key('home.today'),
       decoration: const BoxDecoration(
         gradient: _gradient,
-        borderRadius: BorderRadius.all(Radius.circular(32)),
+        borderRadius: AtlasCards.shape,
         boxShadow: AtlasShadows.glow,
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          const Positioned(top: 18, right: 22, child: _Sparkles()),
+          // A soft light in the top corner (the mockup's sheen).
+          const Positioned(
+            top: -80,
+            right: -60,
+            width: 220,
+            height: 220,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(colors: [AtlasColors.sheen, AtlasColors.sheenClear]),
+              ),
+            ),
+          ),
+          const Positioned(top: 14, right: 16, child: _Sparkles()),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            padding: const EdgeInsets.all(AtlasCards.padding),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -373,7 +386,7 @@ class _TodayCard extends ConsumerWidget {
                   style: text.headlineMedium?.copyWith(
                     color: AtlasColors.onAccent,
                     fontWeight: FontWeight.w800,
-                    fontSize: 26,
+                    fontSize: 24,
                     height: 1.15,
                   ),
                 ),
@@ -430,12 +443,20 @@ class _Platform extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // As tall as the card's width allows (about 190 on a 390 pt iPhone), so
+    // the clothes keep their size on a narrow phone, within 150–210 (a
+    // tablet does not get a giant stage).
+    return LayoutBuilder(
+      builder: (context, box) => SizedBox(height: (box.maxWidth / 1.65).clamp(150.0, 210.0), child: _stage()),
+    );
+  }
+
+  Widget _stage() {
     return Container(
-      height: 150,
       decoration: BoxDecoration(
         color: AtlasColors.cutout,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: AtlasColors.surface.withValues(alpha: 0.7), width: 3),
+        borderRadius: BorderRadius.circular(AtlasCards.inner),
+        border: Border.all(color: AtlasColors.surface.withValues(alpha: 0.6), width: 2),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -452,20 +473,18 @@ class _Platform extends StatelessWidget {
               decoration: ShapeDecoration(
                 color: AtlasColors.cutout,
                 shape: OvalBorder(side: BorderSide(color: AtlasColors.hairline, width: 1.5)),
-                shadows: [BoxShadow(color: Color(0x141F1147), blurRadius: 10, offset: Offset(0, 4))],
+                shadows: AtlasShadows.podium,
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(AtlasSpacing.xs, AtlasSpacing.xs, AtlasSpacing.xs, 22),
+            padding: const EdgeInsets.fromLTRB(AtlasSpacing.xxs, AtlasSpacing.sm, AtlasSpacing.xxs, 22),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final (i, child) in children.indexed) ...[
-                  if (i > 0) const SizedBox(width: AtlasSpacing.xxs),
-                  Expanded(
-                    child: ClipRRect(borderRadius: BorderRadius.circular(AtlasRadii.lg), child: child),
-                  ),
+                  if (i > 0) const SizedBox(width: 2),
+                  Expanded(child: child),
                 ],
               ],
             ),
@@ -528,8 +547,8 @@ class _WeatherTile extends ConsumerWidget {
               Image.asset(
                 'assets/weather/$icon.webp',
                 key: Key('home.weather.icon.$icon'),
-                width: 50,
-                height: 50,
+                width: 56,
+                height: 56,
                 excludeFromSemantics: true,
               ),
               const SizedBox(width: AtlasSpacing.xs),
@@ -620,42 +639,29 @@ class _WardrobeTile extends ConsumerWidget {
           ),
           const SizedBox(height: AtlasSpacing.xs),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        count == null ? '…' : (overview!.more ? '$count+' : '$count'),
-                        style: text.displaySmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: AtlasColors.accent,
-                          fontSize: 40,
-                          letterSpacing: -1,
-                        ),
-                      ),
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    count == null ? '…' : (overview!.more ? '$count+' : '$count'),
+                    style: text.displaySmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: AtlasColors.accent,
+                      fontSize: 36,
+                      letterSpacing: -1,
                     ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text('ta kiyim', style: text.bodyMedium),
-                    ),
-                  ],
-                ),
-              ),
-              if (thumbs.isNotEmpty)
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: _Stack(images: thumbs),
                   ),
                 ),
+              ),
+              const SizedBox(width: AtlasSpacing.xxs),
+              Flexible(child: Text('ta kiyim', style: text.bodySmall, maxLines: 1)),
             ],
           ),
+          if (thumbs.isNotEmpty) _Thumbnails(images: thumbs),
           if (failed) ...[
             const SizedBox(height: AtlasSpacing.xs),
             Text('Garderob yuklanmadi.', style: text.bodySmall?.copyWith(color: AtlasColors.error)),
@@ -680,50 +686,41 @@ class _WardrobeTile extends ConsumerWidget {
   }
 }
 
-/// Up to three thumbnails fanned out like cards, the newest in front
-/// (scaled down by its parent when the tile is narrow).
-class _Stack extends StatelessWidget {
-  const _Stack({required this.images});
+/// The newest clothes side by side, each whole in its own square.
+class _Thumbnails extends StatelessWidget {
+  const _Thumbnails({required this.images});
   final List<SignedImageRef> images;
-
-  static const _size = 62.0;
-  static const _step = 16.0;
-  static const _tilt = [0.0, 0.08, 0.16];
 
   @override
   Widget build(BuildContext context) {
-    final n = images.length;
     return ExcludeSemantics(
-      child: SizedBox(
-        width: _size + _step * (n - 1) + 8,
-        height: _size * 1.2 + 10,
-        child: Stack(
-          alignment: Alignment.centerLeft,
-          children: [
-            // The newest in front on the left; older ones behind it, to the
-            // right and turned a little more each.
-            for (var i = n - 1; i >= 0; i--)
-              Positioned(
-                left: 4 + _step * i,
-                top: 5,
-                child: Transform.rotate(
-                  angle: _tilt[i],
-                  child: Container(
-                    width: _size,
-                    height: _size * 1.2,
-                    decoration: BoxDecoration(
-                      color: AtlasColors.cutout,
-                      borderRadius: BorderRadius.circular(AtlasRadii.lg),
-                      border: Border.all(color: AtlasColors.surface, width: 2),
-                      boxShadow: AtlasShadows.thumbnail,
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: SignedImage(image: images[i], fit: BoxFit.contain),
-                  ),
-                ),
+      child: Row(
+        children: [
+          for (var i = 0; i < WardrobeOverview.newestShown; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            Expanded(
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: i < images.length
+                    ? DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AtlasColors.cutout,
+                          borderRadius: BorderRadius.circular(AtlasRadii.md),
+                          border: Border.all(color: AtlasColors.hairline),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(AtlasRadii.md - 1),
+                          child: Padding(
+                            padding: const EdgeInsets.all(3),
+                            child: SignedImage(image: images[i], fit: BoxFit.contain),
+                          ),
+                        ),
+                      )
+                    : const SizedBox.shrink(),
               ),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -748,38 +745,50 @@ class _Occasions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final chosen = ref.watch(generateControllerProvider.select((s) => s.occasion));
+    final labelStyle = text.labelSmall?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w700);
+    // Every chip as wide as the widest label needs: one size for all.
+    final scaler = MediaQuery.textScalerOf(context);
+    final widest = [
+      for (final o in outfitOccasions)
+        (TextPainter(
+          text: TextSpan(text: OutfitLabels.occasion(o), style: labelStyle),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout()).width,
+    ].reduce((a, b) => a > b ? a : b);
+    final chipWidth = widest + 2 * AtlasSpacing.xs + 1;
     return _Tile(
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: AtlasCards.padding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14),
+            padding: const EdgeInsets.symmetric(horizontal: AtlasCards.padding),
             child: Text('Qayerga borasiz?', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           ),
           const SizedBox(height: AtlasSpacing.xs),
           SizedBox(
             height: 60 + MediaQuery.textScalerOf(context).scale(16),
             child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
+              padding: const EdgeInsets.symmetric(horizontal: AtlasCards.padding),
               scrollDirection: Axis.horizontal,
               itemCount: outfitOccasions.length,
               separatorBuilder: (_, _) => const SizedBox(width: 6),
               itemBuilder: (context, i) {
                 final o = outfitOccasions[i];
                 final selected = o == chosen;
-                // As wide as its label ("Uchrashuv" is never cut), at least 60.
-                return ConstrainedBox(
-                  constraints: const BoxConstraints(minWidth: 60),
+                return SizedBox(
+                  width: chipWidth,
                   child: Material(
                     color: selected ? AtlasColors.accentSoft : AtlasColors.lilac.withValues(alpha: 0.7),
                     shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(AtlasCards.inner),
                       side: BorderSide(color: selected ? AtlasColors.accentBright : AtlasColors.surface, width: 1.5),
                     ),
                     child: InkWell(
                       key: Key('home.occasion.$o'),
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(AtlasCards.inner),
                       onTap: () => onPick(o),
                       child: Semantics(
                         selected: selected,
@@ -789,16 +798,12 @@ class _Occasions extends ConsumerWidget {
                             children: [
                               Image.asset(
                                 'assets/occasion/${_icons[o] ?? 'other'}.webp',
-                                width: 30,
-                                height: 30,
+                                width: 32,
+                                height: 32,
                                 excludeFromSemantics: true,
                               ),
                               const SizedBox(height: 4),
-                              Text(
-                                OutfitLabels.occasion(o),
-                                style: text.labelSmall?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w700),
-                                maxLines: 1,
-                              ),
+                              Text(OutfitLabels.occasion(o), style: labelStyle, maxLines: 1),
                             ],
                           ),
                         ),
@@ -836,7 +841,7 @@ class _StylistCard extends StatelessWidget {
           borderRadius: _Tile.radius,
           onTap: () => context.push(AtlasRoutes.stylistNew),
           child: Padding(
-            padding: const EdgeInsets.all(AtlasSpacing.md),
+            padding: const EdgeInsets.all(AtlasCards.padding),
             child: Row(
               children: [
                 const StylistAvatar(size: 52),

@@ -30,7 +30,7 @@ class LooklyTabBar extends StatelessWidget {
   /// Height of the capsule; with [margin] it is what the pages leave free
   /// at their bottom (the bar floats over them).
   static const height = 68.0;
-  static const margin = EdgeInsets.fromLTRB(AtlasSpacing.md, 0, AtlasSpacing.md, AtlasSpacing.sm);
+  static const margin = EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.sm);
 
   @override
   Widget build(BuildContext context) {

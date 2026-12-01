@@ -55,8 +55,9 @@ abstract final class AtlasColors {
   /// The light violet wash of the stylist card (Home mockup).
   static const lilac = Color(0xFFF4EEFF);
 
-  /// The bright highlight of the stylist's sparkle avatar.
-  static const orchid = Color(0xFFC084FC);
+  /// The soft light in a corner of the violet card, and its clear edge.
+  static const sheen = Color(0x29FFFFFF);
+  static const sheenClear = Color(0x00FFFFFF);
 
   /// The plain background a cut-out garment photo is placed on (must equal
   /// BACKGROUND in android/…/SubjectCutout.kt): a surface of this colour
@@ -82,10 +83,16 @@ abstract final class AtlasColors {
 /// Soft shadows for raised surfaces (cards that hold the main action).
 abstract final class AtlasShadows {
   /// Home's bento tiles: a soft violet shadow (the 2027 mockups).
-  static const tile = [BoxShadow(color: Color(0x145B21B6), blurRadius: 24, offset: Offset(0, 8))];
+  static const tile = [
+    BoxShadow(color: Color(0x105B21B6), blurRadius: 24, offset: Offset(0, 8)),
+    BoxShadow(color: Color(0x0A1F1147), blurRadius: 3, offset: Offset(0, 1)),
+  ];
 
   /// The violet "today's outfit" card.
-  static const glow = [BoxShadow(color: Color(0x335B21B6), blurRadius: 30, offset: Offset(0, 12))];
+  static const glow = [BoxShadow(color: Color(0x2E5B21B6), blurRadius: 28, offset: Offset(0, 12))];
+
+  /// The podium under today's clothes.
+  static const podium = [BoxShadow(color: Color(0x141F1147), blurRadius: 10, offset: Offset(0, 4))];
 
   /// A small raised round (the avatars).
   static const lift = [BoxShadow(color: Color(0x295B21B6), blurRadius: 12, offset: Offset(0, 4))];
@@ -117,6 +124,16 @@ abstract final class AtlasSpacing {
 }
 
 /// Corner radii: rounded but restrained.
+/// Home's card system (M5): every card has the same corner, inner padding
+/// and gap; what sits inside a card uses [inner].
+abstract final class AtlasCards {
+  static const double radius = 24;
+  static const double inner = 16;
+  static const double padding = 16;
+  static const double gap = 12;
+  static const shape = BorderRadius.all(Radius.circular(radius));
+}
+
 abstract final class AtlasRadii {
   static const double sm = 8;
   static const double md = 12;
