@@ -50,3 +50,6 @@ app.*.map.json
 # Environment configs with real hosts are created by the release pipeline.
 /config/staging.json
 /config/production.json
+
+# Golden-test failure output (flutter test writes it next to the test).
+test/failures/
