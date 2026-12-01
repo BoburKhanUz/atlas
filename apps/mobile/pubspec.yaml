@@ -37,6 +37,8 @@ flutter:
     - assets/fonts/Manrope-OFL.txt
     # The Lookly mark (generated: bun run brand:write in apps/web).
     - assets/brand/
+    # The owner's illustrations without text (apps/mobile/design/README.md).
+    - assets/illustrations/
   fonts:
     - family: Manrope
       fonts:

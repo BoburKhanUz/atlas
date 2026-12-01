@@ -437,9 +437,9 @@ func TestServerServesImagesFromTheBucket(t *testing.T) {
 func TestServeRefusesAnAppOlderThanTheMinimumVersion(t *testing.T) {
 	t.Parallel()
 	_, _, addr := startServerAt(t, schemaDB(t), map[string]string{"LOOKLY_MIN_APP_VERSION": "1.2.0"})
-	ask := func(version string) (int, map[string]any) {
+	ask := func(path, version string) (int, map[string]any) {
 		t.Helper()
-		req, err := http.NewRequest(http.MethodGet, "http://"+addr+"/api/v1/app/version", nil)
+		req, err := http.NewRequest(http.MethodGet, "http://"+addr+path, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -456,10 +456,14 @@ func TestServeRefusesAnAppOlderThanTheMinimumVersion(t *testing.T) {
 		}
 		return res.StatusCode, body
 	}
-	if status, body := ask("1.1.9+30"); status != http.StatusUpgradeRequired || body["code"] != "APP_UPDATE_REQUIRED" {
+	if status, body := ask("/api/v1/legal", "1.1.9+30"); status != http.StatusUpgradeRequired || body["code"] != "APP_UPDATE_REQUIRED" {
 		t.Errorf("below the minimum: %d %v", status, body)
 	}
-	if status, body := ask("1.2.0+31"); status != http.StatusOK || body["minimumVersion"] != "1.2.0" {
+	if status, body := ask("/api/v1/legal", "1.2.0+31"); status != http.StatusOK {
 		t.Errorf("at the minimum: %d %v", status, body)
+	}
+	// The version check answers the old app too: its update screen shows the version it needs.
+	if status, body := ask("/api/v1/app/version", "1.1.9+30"); status != http.StatusOK || body["minimumVersion"] != "1.2.0" {
+		t.Errorf("the version check below the minimum: %d %v", status, body)
 	}
 }

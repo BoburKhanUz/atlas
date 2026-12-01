@@ -90,8 +90,8 @@ The folders marked with a phase are created in that phase, not as empty placehol
 ## An app older than the server serves (M7, implemented)
 
 - **The version:** every request carries `X-Lookly-App-Version` (`atlasAppVersion` in `lib/core/config/build_info.dart`, kept equal to `pubspec.yaml` by a test). The server has a minimum (`LOOKLY_MIN_APP_VERSION`); a mobile request from an older app is answered `426 APP_UPDATE_REQUIRED`, except the session's refresh and sign-out (so the user stays signed in through the update), health, the contract, signed images and error reports (docs/plan/M7.md).
-- **Who sees it (`AppUpdateGate`, `lib/features/update/app_update_gate.dart`):** asked once at start (`GET /api/v1/app/version`); any `APP_UPDATE_REQUIRED` answer of any request (`RefusalSignal`, `updateRefusalsProvider`) turns it on, for good. A failed start check never blocks.
-- **The screen (`/update`):** "Yangi versiya chiqdi" and a button that opens Lookly's Google Play page (`url_launcher`); a launch that fails says so. On iOS there is no App Store link yet, so the screen names the App Store without a button (an iOS release gate).
+- **Who sees it (`AppUpdateGate`, `lib/features/update/app_update_gate.dart`):** at start it asks `GET /api/v1/app/version` (which answers every app) and compares the minimum with this app's version by the server's rule (`lib/core/config/app_version.dart`); any `APP_UPDATE_REQUIRED` answer of any request (`RefusalSignal`, `updateRefusalsProvider`) turns it on too, and it asks again for the version to show. On, it stays on. A failed check never blocks.
+- **The screen (`/update`, M5 to the owner's mockup):** the illustration, "Yangi versiya chiqdi", "Yangilash" (opens Lookly's Google Play page with `url_launcher`; a launch that fails says so) and "Versiya <this> → <needed>". On iOS there is no App Store link yet, so the screen names the App Store without a button (an iOS release gate). Full-screen pages built around an illustration share `IllustratedPage` (`lib/core/widgets`).
 
 ## Onboarding (3.4, implemented)
 

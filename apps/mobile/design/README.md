@@ -21,4 +21,9 @@ where the picture differs.
 | `m8-email-code.jpg`, `m8-phone-sign-in.jpg`, `m8-sms-code-error.jpg`, `m8-password-change.jpg`, `m8-password-reset-code.jpg` | M8 | brought by the owner 2026-11-27 | Codes and passwords. The password checklist shows the server's rules as they are (today: at least 8 characters); "letter and digit" is a new rule only if the owner decides it. The country code selector stays at +998 unless the owner decides to send SMS abroad. |
 | `m5-intro-1-illustration.png`, `m5-intro-2-illustration.png`, `m5-intro-3-illustration.png` | M5 | brought by the owner 2026-11-27 | The slides' illustrations without text, 1448×1086 each; the app draws "+18°" and the question in the chat bubble itself, in the user's language. The sneakers of slide 2 carry a light curved shape on the side; the owner judged it a plain design element, not a brand's mark (2026-11-28), and the picture is used as it is. |
 | `m8-register.jpg`, `m8-register-short.jpg` | M8 | brought by the owner 2026-11-28 | Sign-up with the optional birth date and the single consent box ("if I am under 18, my parent or guardian agrees"). Two variants kept by the owner's choice: with a "repeat the password" field and without it (recommended: without); the owner picks one when M8 is built. The password checklist sits under the first password field and shows the rules of 2026-11-28: at least 8 characters, a letter and a digit. |
-| `m7-update-illustration.png` | M7 | brought by the owner 2026-11-28 | The update screen's illustration without text, 1448×1086. |
+| `m7-update-illustration.png` | M7 | brought by the owner 2026-11-28 | The update screen's illustration without text, 1448×1086. In the app since M5.1 (`assets/illustrations/update.webp`). |
+
+The app's copies of the illustrations (`apps/mobile/assets/illustrations/*.webp`) are these
+pictures resized to 1170 px wide (a phone at 3×) and saved as WebP at quality 82
+(Pillow, `Image.LANCZOS`, `method=6`): 19–36 KB each. Their background is near-white
+(#FEFEFE), so the screens that show them are white.

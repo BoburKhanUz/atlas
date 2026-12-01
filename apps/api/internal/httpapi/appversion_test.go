@@ -48,7 +48,8 @@ func TestTheGateRefusesAnAppOlderThanTheMinimum(t *testing.T) {
 	}{
 		{"below the minimum", "1.2.0", "GET /api/v1/profile", mobile("1.1.9+40"), true},
 		{"below, on a public route", "1.2.0", "POST /api/v1/auth/login", mobile("0.1.0+1"), true},
-		{"below, on the version check", "1.2.0", "GET /api/v1/app/version", mobile("1.1.0"), true},
+		{"below, on a gated public route", "1.2.0", "GET /api/v1/legal", mobile("1.1.0"), true},
+		{"below, on the version check (it tells the old app what it needs)", "1.2.0", "GET /api/v1/app/version", mobile("1.1.0"), false},
 		{"below, mobile written in capitals", "1.2.0", "GET /api/v1/profile", http.Header{"X-Atlas-Client": {"MOBILE"}, "X-Lookly-App-Version": {"1.0.0"}}, true},
 		{"at the minimum", "1.2.0", "GET /api/v1/profile", mobile("1.2.0+41"), false},
 		{"at the minimum, no build number", "1.2.0", "GET /api/v1/profile", mobile("1.2.0"), false},
@@ -110,7 +111,9 @@ func TestTheVersionCheckNamesTheMinimum(t *testing.T) {
 	} {
 		s := httpapi.NewServer(httpapi.Services{MinAppVersion: c.min})
 		h := httpapi.New(s, slog.New(slog.NewJSONHandler(io.Discard, nil)), &httpapi.Gate{MinAppVersion: c.min})
-		w := do(h, http.MethodGet, "/api/v1/app/version", nil, http.Header{"X-Atlas-Client": {"mobile"}, "X-Lookly-App-Version": {"1.2.0+7"}})
+		// An app below the minimum gets the answer too: the update screen
+		// shows the version it needs.
+		w := do(h, http.MethodGet, "/api/v1/app/version", nil, http.Header{"X-Atlas-Client": {"mobile"}, "X-Lookly-App-Version": {"1.0.0+7"}})
 		if w.Code != http.StatusOK || strings.TrimSpace(w.Body.String()) != c.want {
 			t.Errorf("minimum %v: %d %s, want 200 %s", c.min, w.Code, w.Body, c.want)
 		}
@@ -140,7 +143,7 @@ func TestTheContractDocumentsTheVersionRefusalWhereTheGateChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	exempt := httpapi.VersionExemptRoutes()
-	if len(exempt) != 6 {
+	if len(exempt) != 7 {
 		t.Errorf("exempt routes %v", exempt)
 	}
 	for _, pattern := range httpapi.ServedRoutes() {

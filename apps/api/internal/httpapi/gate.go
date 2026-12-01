@@ -117,7 +117,8 @@ type routeRule struct {
 	goneIsNotFound bool
 	// versionExempt: served to an app older than MinAppVersion. The
 	// session's refresh and sign-out (an old app keeps its session while
-	// it is updated), the health check, the contract, signed images and
+	// it is updated), the version check (the update screen shows the
+	// version needed), the health check, the contract, signed images and
 	// error reports.
 	versionExempt bool
 }
@@ -160,7 +161,7 @@ var routes = map[string]routeRule{
 	"DELETE /api/v1/color-profile":           {},
 	"POST /api/v1/client-errors":             {access: public, body: ClientErrorsBody, versionExempt: true},
 	"GET /api/v1/openapi.json":               {access: public, versionExempt: true},
-	"GET /api/v1/app/version":                {access: public},
+	"GET /api/v1/app/version":                {access: public, versionExempt: true}, // tells an old app what it needs
 }
 
 type identityKey struct{}

@@ -3711,20 +3711,6 @@ func (response GetAppVersion200JSONResponse) VisitGetAppVersionResponse(w http.R
 	return err
 }
 
-type GetAppVersion426JSONResponse ErrorResponse
-
-func (response GetAppVersion426JSONResponse) VisitGetAppVersionResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(426)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
 type GetAppVersion500JSONResponse ErrorResponse
 
 func (response GetAppVersion500JSONResponse) VisitGetAppVersionResponse(w http.ResponseWriter) error {

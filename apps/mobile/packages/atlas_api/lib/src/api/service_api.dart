@@ -23,7 +23,7 @@ class ServiceApi {
   const ServiceApi(this._dio, this._serializers);
 
   /// The oldest mobile app version the server still serves (the app asks at every start)
-  /// Mobile clients send &#x60;X-Lookly-App-Version&#x60; (see the document&#39;s description): an app older than the minimum gets 426 APP_UPDATE_REQUIRED here as on every other gated operation.
+  /// Answers every app, one older than the minimum included (its update screen shows the version needed): the route is exempt from the version check. Every other gated operation answers such an app 426 APP_UPDATE_REQUIRED.
   ///
   /// Parameters:
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation

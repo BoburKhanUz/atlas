@@ -112,8 +112,9 @@ func (r healthResponse) VisitGetHealthResponse(w http.ResponseWriter) error {
 }
 
 // GetAppVersion: the oldest app version served, or null. The app asks at
-// every start; an older app never gets here (the gate answers it
-// APP_UPDATE_REQUIRED). Never cached: the answer changes with the setting.
+// every start; an older app gets the answer too (the route is exempt from
+// the version check), and its update screen shows the version needed.
+// Never cached: the answer changes with the setting.
 func (s *Server) GetAppVersion(context.Context, contract.GetAppVersionRequestObject) (contract.GetAppVersionResponseObject, error) {
 	body := contract.AppVersionResponse{MinimumVersion: nullable.NewNullNullable[string]()}
 	if s.s.MinAppVersion != nil {

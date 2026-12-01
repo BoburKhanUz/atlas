@@ -29,12 +29,13 @@ Map<String, Object?> _tooOld() => {
 /// through [launched] (true: the store opened).
 Future<(SessionHarness, ProviderContainer, List<Uri>)> pumpApp(
   WidgetTester tester, {
-  required FakeReply version,
+  FakeReply? version,
+  List<FakeReply>? versions,
   bool launches = true,
   bool signedIn = true,
 }) async {
   final h = SessionHarness(stored: signedIn ? pair(1) : null);
-  h.backend.script(_appVersion, [version]);
+  h.backend.script(_appVersion, versions ?? [version!]);
   final launched = <Uri>[];
   final container = ProviderContainer(
     overrides: [
@@ -62,12 +63,19 @@ Future<void> settle(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('below the minimum: the start check opens the update screen; the button opens Google Play', (
+  testWidgets('below the minimum: the start check opens the update screen as designed; the button opens Google Play', (
     tester,
   ) async {
-    final (h, c, launched) = await pumpApp(tester, version: JsonReply(426, _tooOld()));
+    final (h, c, launched) = await pumpApp(tester, version: JsonReply(200, {'minimumVersion': '1.2.0'}));
     expect(path(c), AtlasRoutes.update);
     expect(find.text('Yangi versiya chiqdi'), findsOneWidget);
+    expect(
+      find.text('Lookly’dan foydalanishda davom etish uchun ilovani yangilang. Bu bir daqiqa vaqt oladi.'),
+      findsOneWidget,
+    );
+    expect(find.text('Versiya 0.1.0 → 1.2.0'), findsOneWidget);
+    expect(find.byKey(const Key('update.illustration')), findsOneWidget);
+    expect(find.text('Yangilash'), findsOneWidget);
     expect(h.backend.to(_appVersion).single.header('X-Lookly-App-Version'), '0.1.0+1');
 
     await tester.tap(find.byKey(const Key('update.store')));
@@ -92,7 +100,13 @@ void main() {
   testWidgets('a minimum raised while the app is open: the next refused request opens the screen, and back stays', (
     tester,
   ) async {
-    final (h, c, _) = await pumpApp(tester, version: JsonReply(200, {'minimumVersion': null}));
+    final (h, c, _) = await pumpApp(
+      tester,
+      versions: [
+        JsonReply(200, {'minimumVersion': null}),
+        JsonReply(200, {'minimumVersion': '1.3.0'}),
+      ],
+    );
     expect(path(c), AtlasRoutes.home);
     // The Profile tab reads the profile when it opens.
     h.backend.script(P.profile, [JsonReply(426, _tooOld())]);
@@ -100,6 +114,8 @@ void main() {
     await settle(tester);
     expect(h.backend.calls(P.profile), 1);
     expect(path(c), AtlasRoutes.update);
+    // The gate asked again for the version to show.
+    expect(find.text('Versiya 0.1.0 → 1.3.0'), findsOneWidget);
 
     c.read(routerProvider).go(AtlasRoutes.wardrobe);
     await settle(tester);
@@ -107,7 +123,11 @@ void main() {
   });
 
   testWidgets('the store does not open: the screen says so', (tester) async {
-    final (_, _, launched) = await pumpApp(tester, version: JsonReply(426, _tooOld()), launches: false);
+    final (_, _, launched) = await pumpApp(
+      tester,
+      version: JsonReply(200, {'minimumVersion': '1.2.0'}),
+      launches: false,
+    );
     await tester.tap(find.byKey(const Key('update.store')));
     await settle(tester);
     expect(launched, hasLength(1));
@@ -117,10 +137,11 @@ void main() {
   testWidgets('iPhone: no App Store link yet, so the screen says where to update and shows no button', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
-      final (_, c, _) = await pumpApp(tester, version: JsonReply(426, _tooOld()));
+      final (_, c, _) = await pumpApp(tester, version: JsonReply(200, {'minimumVersion': '1.2.0'}));
       expect(path(c), AtlasRoutes.update);
       expect(find.byKey(const Key('update.store')), findsNothing);
       expect(find.textContaining('App Store'), findsOneWidget);
+      expect(find.text('Versiya 0.1.0 → 1.2.0'), findsOneWidget);
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }
@@ -132,7 +153,7 @@ void main() {
     tester.platformDispatcher.textScaleFactorTestValue = 1.6;
     addTearDown(tester.view.reset);
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    final (_, c, launched) = await pumpApp(tester, version: JsonReply(426, _tooOld()));
+    final (_, c, launched) = await pumpApp(tester, version: JsonReply(200, {'minimumVersion': '1.2.0'}));
     expect(path(c), AtlasRoutes.update);
     expect(tester.takeException(), isNull); // no overflow
     final button = find.byKey(const Key('update.store'));
@@ -167,4 +188,21 @@ void main() {
       expect(path(c), AtlasRoutes.update);
     },
   );
+
+  testWidgets('refused while the version check cannot answer: the screen shows only this app\'s version', (
+    tester,
+  ) async {
+    final (h, c, _) = await pumpApp(
+      tester,
+      versions: [
+        JsonReply(200, {'minimumVersion': null}),
+        TransportFailure(DioExceptionType.connectionError),
+      ],
+    );
+    h.backend.script(P.profile, [JsonReply(426, _tooOld())]);
+    c.read(routerProvider).go(AtlasRoutes.profile);
+    await settle(tester);
+    expect(path(c), AtlasRoutes.update);
+    expect(find.text('Versiya 0.1.0'), findsOneWidget);
+  });
 }

@@ -7,9 +7,7 @@ import 'app_update_gate.dart';
 final appUpdateGateProvider = Provider<AppUpdateGate>((ref) {
   final client = ref.watch(atlasApiClientProvider);
   final gate = AppUpdateGate(
-    // The answer itself is not needed: an app below the minimum is refused
-    // (426), which the client reports to the gate.
-    check: () => client.call((api) => api.getServiceApi().getAppVersion()),
+    check: () async => (await client.call((api) => api.getServiceApi().getAppVersion())).minimumVersion,
     refusals: ref.watch(updateRefusalsProvider).stream,
   );
   ref.onDispose(gate.dispose);

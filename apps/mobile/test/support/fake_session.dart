@@ -404,7 +404,7 @@ List<Override> appOverrides(
   return [
     if (!realUpdateCheck)
       appUpdateGateProvider.overrideWith((ref) {
-        final gate = AppUpdateGate(check: () async {}, refusals: h.updateRefusals.stream);
+        final gate = AppUpdateGate(check: () async => null, refusals: h.updateRefusals.stream);
         ref.onDispose(gate.dispose);
         return gate;
       }),

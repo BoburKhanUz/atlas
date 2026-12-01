@@ -1,21 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/tokens.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/widgets/atlas_button.dart';
 import '../../../core/widgets/form_scaffold.dart';
+import '../../../core/widgets/illustrated_page.dart';
 import '../providers.dart';
 import '../store_link.dart';
 
 /// This app is older than the server serves (AppUpdateGate): the only way
-/// on is the store. The user stays signed in, so after the update the app
-/// opens where they were.
+/// on is the store. Built to the owner's mockup (apps/mobile/design/
+/// m7-update-required.jpg). The user stays signed in, so after the update
+/// the app opens where they were.
 class UpdateScreen extends ConsumerStatefulWidget {
   const UpdateScreen({super.key});
 
   @override
   ConsumerState<UpdateScreen> createState() => _UpdateScreenState();
 }
+
+/// "Versiya 0.1.0 → 1.2.0", or only this app's version while the one needed
+/// is unknown.
+String? _versionLine(String? current, String? minimum) => switch ((current, minimum)) {
+  (null, _) => null,
+  (final c?, null) => 'Versiya $c',
+  (final c?, final m?) => 'Versiya $c → $m',
+};
 
 class _UpdateScreenState extends ConsumerState<UpdateScreen> {
   bool _busy = false;
@@ -44,23 +55,39 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final gate = ref.watch(appUpdateGateProvider);
     final link = storeLinkFor(Theme.of(context).platform);
-    return AuthFormScaffold(
-      compactHero: true,
-      title: 'Yangi versiya chiqdi',
-      subtitle: link != null
-          ? 'Lookly’ning bu versiyasi endi ishlamaydi. Davom etish uchun ilovani Google Play’da yangilang.'
-          : 'Lookly’ning bu versiyasi endi ishlamaydi. Davom etish uchun ilovani App Store’da yangilang.',
-      children: [
-        if (_error != null) AuthNotice(key: const Key('update.error'), message: _error!),
-        if (link != null)
-          AtlasButton(
-            key: const Key('update.store'),
-            label: 'Google Play’da yangilash',
-            loading: _busy,
-            onPressed: () => _open(link),
-          ),
-      ],
+    return ListenableBuilder(
+      // The version needed can arrive after the screen opens.
+      listenable: gate,
+      builder: (context, _) => IllustratedPage(
+        illustration: 'assets/illustrations/update.webp',
+        illustrationKey: const Key('update.illustration'),
+        pinBottom: false,
+        title: 'Yangi versiya chiqdi',
+        message: link != null
+            ? 'Lookly’dan foydalanishda davom etish uchun ilovani yangilang. Bu bir daqiqa vaqt oladi.'
+            : 'Lookly’dan foydalanishda davom etish uchun ilovani App Store’da yangilang.',
+        bottom: [
+          if (_error != null) AuthNotice(key: const Key('update.error'), message: _error!),
+          if (link != null)
+            AtlasButton(
+              key: const Key('update.store'),
+              label: 'Yangilash',
+              loading: _busy,
+              onPressed: () => _open(link),
+            ),
+          if (_versionLine(gate.currentVersion, gate.minimumVersion) case final version?) ...[
+            const SizedBox(height: AtlasSpacing.md),
+            Text(
+              version,
+              key: const Key('update.version'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

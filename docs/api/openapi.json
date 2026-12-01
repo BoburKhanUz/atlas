@@ -3734,7 +3734,7 @@
     }
   },
   "info": {
-    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) on every request; when the server has a minimum app version, a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md).",
+    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) on every request; when the server has a minimum app version, a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md).",
     "title": "ATLAS API",
     "version": "0.2.1"
   },
@@ -3882,7 +3882,7 @@
     },
     "/api/v1/app/version": {
       "get": {
-        "description": "Mobile clients send `X-Lookly-App-Version` (see the document's description): an app older than the minimum gets 426 APP_UPDATE_REQUIRED here as on every other gated operation.",
+        "description": "Answers every app, one older than the minimum included (its update screen shows the version needed): the route is exempt from the version check. Every other gated operation answers such an app 426 APP_UPDATE_REQUIRED.",
         "operationId": "getAppVersion",
         "responses": {
           "200": {
@@ -3894,19 +3894,6 @@
               }
             },
             "description": "The oldest app version served"
-          },
-          "426": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            },
-            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
-            "x-error-codes": [
-              "APP_UPDATE_REQUIRED"
-            ]
           },
           "500": {
             "content": {
