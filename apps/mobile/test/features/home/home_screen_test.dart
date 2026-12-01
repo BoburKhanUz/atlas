@@ -1,15 +1,20 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:atlas_api/atlas_api.dart' show WardrobeItem, standardSerializers;
 import 'package:atlas_mobile/app/router.dart';
-import 'package:atlas_mobile/features/outfits/presentation/outfit_images.dart';
+import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:atlas_mobile/features/stylist/presentation/chat_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
+import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/widgets.dart' show Key, Size;
+import 'package:flutter/widgets.dart' show Key, Scrollable, Size;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_http.dart';
+import '../../support/fake_session.dart';
 import '../outfits/outfit_fixtures.dart';
+import '../wardrobe/wardrobe_fixtures.dart';
 import 'home_harness.dart';
 
 void main() {
@@ -29,6 +34,11 @@ void main() {
       await settle(tester);
       c.read(routerProvider).go(AtlasRoutes.home);
       await settle(tester);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home.today')),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(h.backend.calls(homeGenerate), 1);
 
       await tap(tester, find.byKey(const Key('home.outfits')));
@@ -109,6 +119,151 @@ void main() {
     await pumpHome(tester);
     await tap(tester, find.byKey(const Key('home.stylist')));
     expect(find.byType(ChatScreen), findsOneWidget);
+  });
+
+  group('today\'s outfit and the user\'s own requests', () {
+    Map<String, Object?> forWork() => generateJson(
+      occasion: 'work',
+      outfits: [
+        candidateJson('w1', itemIds: const ['top9', 'bottom9', 'shoes9']),
+      ],
+    );
+
+    testWidgets(
+      'an occasion tapped while today\'s outfit is still being made is sent, and its answer is the one shown',
+      (tester) async {
+        final gate = Gate();
+        final (h, c) = await pumpHome(
+          tester,
+          before: (h) {
+            var call = 0;
+            h.backend.handlers[homeGenerate] = (_) async {
+              if (++call == 1) {
+                await gate.future; // today's outfit, held
+                return JsonReply(200, generateJson());
+              }
+              return JsonReply(200, forWork());
+            };
+          },
+        );
+        expect(h.backend.calls(homeGenerate), 1);
+        await tap(tester, find.byKey(const Key('home.occasion.work')));
+        expect(h.backend.calls(homeGenerate), 2, reason: 'the tap is not swallowed by the automatic request');
+        expect((jsonDecode(h.backend.to(homeGenerate).last.bodyText) as Map)['occasion'], 'work');
+        gate.open(); // the automatic answer arrives last
+        await settle(tester);
+        final s = c.read(generateControllerProvider);
+        expect(s.occasion, 'work');
+        expect(s.result?.outfits.single.tempId, 'w1', reason: 'the automatic answer does not replace the user\'s');
+      },
+    );
+
+    testWidgets('Home keeps showing today\'s outfit after outfits for an occasion', (tester) async {
+      final (h, c) = await pumpHome(
+        tester,
+        before: (h) => h.backend.script(homeGenerate, [JsonReply(200, generateJson()), JsonReply(200, forWork())]),
+      );
+      await tap(tester, find.byKey(const Key('home.occasion.work')));
+      expect(c.read(generateControllerProvider).result?.outfits.single.tempId, 'w1');
+      c.read(routerProvider).go(AtlasRoutes.home);
+      await settle(tester);
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('home.today')),
+        -200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      final images = tester.widgetList<GeneratedItemImage>(
+        find.descendant(of: find.byKey(const Key('home.today')), matching: find.byType(GeneratedItemImage)),
+      );
+      expect([for (final i in images) i.itemId], ['top1', 'bottom1', 'shoes1']);
+    });
+
+    testWidgets('an occasion chosen earlier is not sent with today\'s outfit', (tester) async {
+      final (h, c) = await pumpHome(tester, items: 0);
+      c.read(generateControllerProvider.notifier).chooseOccasion('wedding');
+      h.backend.script(P.wardrobe, [JsonReply(200, homeItems(3))]);
+      unawaited(c.read(wardrobeListProvider.notifier).refresh());
+      await settle(tester);
+      expect(h.backend.calls(homeGenerate), 1);
+      expect((jsonDecode(h.backend.to(homeGenerate).single.bodyText) as Map)['occasion'], isNull);
+      expect(c.read(generateControllerProvider).occasion, 'wedding', reason: 'the user\'s choice stays');
+    });
+
+    testWidgets('with the device location already allowed, today\'s outfit waits for it and carries the place', (
+      tester,
+    ) async {
+      final gps = Gate(); // a slow GPS fix, as on a real phone
+      final (h, _) = await pumpHome(tester, deviceLocation: true, before: (h) => h.locator.hold = gps.future);
+      expect(h.backend.calls(homeGenerate), 0, reason: 'waits for the place');
+      gps.open();
+      await settle(tester);
+      expect(h.backend.calls(homeGenerate), 1);
+      final body = jsonDecode(h.backend.to(homeGenerate).single.bodyText) as Map;
+      expect(body['weather'] ?? body['lat'], isNotNull, reason: 'the weather (or the place) is known by then');
+      expect(h.locator.requests, 0);
+    });
+
+    testWidgets('the automatic request fails: the card says so, and a wardrobe reload does not ask again', (
+      tester,
+    ) async {
+      final (h, c) = await pumpHome(tester, generate: JsonReply(500, errorBody('INTERNAL_ERROR')));
+      expect(find.byKey(const Key('home.today.failed')), findsOneWidget);
+      unawaited(c.read(wardrobeListProvider.notifier).refresh());
+      await settle(tester);
+      expect(h.backend.calls(homeGenerate), 1);
+    });
+
+    testWidgets('too few clothes for an outfit: asked again only when the wardrobe grows', (tester) async {
+      final (h, c) = await pumpHome(tester, items: 1, generate: JsonReply(200, emptyWardrobeJson()));
+      expect(h.backend.calls(homeGenerate), 1);
+      unawaited(c.read(wardrobeListProvider.notifier).refresh());
+      await settle(tester);
+      expect(h.backend.calls(homeGenerate), 1, reason: 'the same clothes: nothing new to ask');
+      c
+          .read(wardrobeListProvider.notifier)
+          .insert(standardSerializers.deserializeWith(WardrobeItem.serializer, itemJson('new'))!);
+      await settle(tester);
+      expect(h.backend.calls(homeGenerate), 2);
+    });
+
+    testWidgets('while today\'s outfit is being made the card says so to screen readers', (tester) async {
+      final gate = Gate();
+      final semantics = tester.ensureSemantics();
+      await pumpHome(tester, before: (h) => h.backend.gates[homeGenerate] = gate);
+      expect(find.bySemanticsLabel('Bugungi obraz tayyorlanmoqda'), findsOneWidget);
+      gate.open();
+      await settle(tester);
+      expect(find.bySemanticsLabel('Bugungi obraz tayyorlanmoqda'), findsNothing);
+      semantics.dispose();
+    });
+  });
+
+  testWidgets('a wardrobe filter on the Wardrobe tab does not change what Home knows', (tester) async {
+    final (h, c) = await pumpHome(
+      tester,
+      wardrobe: [
+        JsonReply(200, homeItems(3)),
+        JsonReply(200, homeItems(0)), // shoes: none
+      ],
+    );
+    unawaited(c.read(wardrobeListProvider.notifier).setCategory('shoes'));
+    await settle(tester);
+    expect(find.text('Obrazni ko‘rish'), findsOneWidget);
+    expect(find.text('Kiyim qo‘shish'), findsNothing);
+    await reveal(tester, find.byKey(const Key('home.wardrobe')));
+    expect(find.descendant(of: find.byKey(const Key('home.wardrobe')), matching: find.text('3')), findsOneWidget);
+  });
+
+  testWidgets('the wardrobe could not be loaded: the tile says so and tries again on a tap', (tester) async {
+    final (h, _) = await pumpHome(
+      tester,
+      wardrobe: [JsonReply(500, errorBody('INTERNAL_ERROR')), JsonReply(200, homeItems(2))],
+    );
+    await reveal(tester, find.byKey(const Key('home.wardrobe.retry')));
+    await tester.tap(find.byKey(const Key('home.wardrobe.retry')));
+    await settle(tester);
+    expect(find.descendant(of: find.byKey(const Key('home.wardrobe')), matching: find.text('2')), findsOneWidget);
+    expect(h.backend.calls(P.wardrobe), 2);
   });
 
   testWidgets('a small phone at the largest text size: no overflow', (tester) async {

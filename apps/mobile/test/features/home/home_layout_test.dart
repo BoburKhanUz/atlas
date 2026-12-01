@@ -1,5 +1,5 @@
-import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/widgets.dart' show Key, RichText, Size;
+import 'package:flutter/rendering.dart' show RenderBox, RenderParagraph;
+import 'package:flutter/widgets.dart' show FittedBox, Key, Padding, RichText, Size;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_fonts.dart';
@@ -36,4 +36,21 @@ void main() {
       }
     });
   }
+
+  testWidgets('390×844 at text 1.0: the tab labels are drawn at full size (none shrunk to fit its pill)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpHome(tester);
+    for (final label in ['Bosh sahifa', 'Garderob', 'Obrazlar', 'Stilist', 'Profil']) {
+      final box = find.ancestor(of: find.text(label), matching: find.byType(FittedBox)).first;
+      final fitted = tester.getSize(box);
+      final natural = tester
+          .renderObject<RenderBox>(find.ancestor(of: find.text(label), matching: find.byType(Padding)).first)
+          .size;
+      expect(fitted.width, greaterThanOrEqualTo(natural.width - 0.5), reason: label);
+    }
+  });
 }

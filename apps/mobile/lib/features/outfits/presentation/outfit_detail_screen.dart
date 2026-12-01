@@ -7,7 +7,6 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../../wardrobe/presentation/wardrobe_labels.dart';
-import '../data/generated_outfits.dart';
 import '../providers.dart';
 import 'outfit_detail_controller.dart';
 import 'outfit_images.dart';

@@ -52,6 +52,12 @@ abstract final class AtlasColors {
   /// Muted text on [ink].
   static const onInkMuted = Color(0xFFD8CFF0);
 
+  /// The light violet wash of the stylist card (Home mockup).
+  static const lilac = Color(0xFFF4EEFF);
+
+  /// The bright highlight of the stylist's sparkle avatar.
+  static const orchid = Color(0xFFC084FC);
+
   /// Hero cards: from [ink] to [accent].
   static const heroGradient = LinearGradient(
     begin: Alignment.topLeft,
@@ -62,6 +68,21 @@ abstract final class AtlasColors {
 
 /// Soft shadows for raised surfaces (cards that hold the main action).
 abstract final class AtlasShadows {
+  /// Home's bento tiles: a soft violet shadow (the 2027 mockups).
+  static const tile = [BoxShadow(color: Color(0x145B21B6), blurRadius: 24, offset: Offset(0, 8))];
+
+  /// The violet "today's outfit" card.
+  static const glow = [BoxShadow(color: Color(0x335B21B6), blurRadius: 30, offset: Offset(0, 12))];
+
+  /// A small raised round (the avatars).
+  static const lift = [BoxShadow(color: Color(0x295B21B6), blurRadius: 12, offset: Offset(0, 4))];
+
+  /// The floating tab bar.
+  static const floating = [BoxShadow(color: Color(0x1F5B21B6), blurRadius: 30, offset: Offset(0, 10))];
+
+  /// A clothing thumbnail lying on another.
+  static const thumbnail = [BoxShadow(color: Color(0x1A1F1147), blurRadius: 8, offset: Offset(0, 3))];
+
   static const card = [
     BoxShadow(color: Color(0x141F1147), blurRadius: 24, offset: Offset(0, 8)),
     BoxShadow(color: Color(0x0A1F1147), blurRadius: 4, offset: Offset(0, 1)),

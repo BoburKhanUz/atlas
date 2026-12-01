@@ -1,3 +1,4 @@
+import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,24 +9,22 @@ import '../../../core/design/typography.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/signed_image.dart';
-import '../../outfits/data/generated_outfits.dart' show NullableText;
+import '../../../core/widgets/skeleton.dart';
+import '../../../core/widgets/stylist_avatar.dart';
 import '../../outfits/data/outfits_repository.dart' show outfitOccasions;
-import '../../outfits/presentation/generate_controller.dart' show GeneratePhase;
-import '../../outfits/presentation/outfit_images.dart';
 import '../../outfits/presentation/outfit_labels.dart';
 import '../../outfits/providers.dart';
-import '../../wardrobe/presentation/wardrobe_list_controller.dart' show ListStatus;
 import '../../wardrobe/providers.dart';
 import '../../weather/presentation/weather_card.dart';
-import '../../weather/presentation/weather_controller.dart' show LocationSource, WeatherStatus;
 import '../../weather/providers.dart';
+import '../domain/weather_tip.dart';
 
 /// Today, built to the owner's mockup (apps/mobile/design/m5-home.png): a
 /// greeting, today's outfit, the weather and the wardrobe side by side,
 /// quick occasions and the stylist.
 ///
 /// Today's outfit is asked for once per run of the app, when there are
-/// clothes, without a location prompt (the weather already known is used).
+/// clothes, without a location prompt ([GenerateController.requestTodaysOutfit]).
 /// Weather is refreshed when Home opens or the app resumes and it is older
 /// than 30 minutes, also without a prompt (a stored city, or a permission
 /// already granted).
@@ -44,10 +43,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     super.initState();
     _lifecycle = AppLifecycleListener(onResume: _refreshIfStale);
     WidgetsBinding.instance.addPostFrameCallback((_) => _refreshIfStale());
-    // Today's outfit, once the wardrobe is known to have clothes.
-    ref.listenManual(wardrobeListProvider, (_, s) {
-      if (s.status != ListStatus.loading && s.failure == null && s.items.isNotEmpty) {
-        ref.read(generateControllerProvider.notifier).suggestToday();
+    // Today's outfit, once the wardrobe is known to have clothes (the
+    // controller decides whether to ask).
+    ref.listenManual(wardrobeListProvider.select((s) => s.overview?.count), (_, count) {
+      if (count != null && count > 0) {
+        ref.read(generateControllerProvider.notifier).requestTodaysOutfit(wardrobeCount: count);
       }
     }, fireImmediately: true);
   }
@@ -165,11 +165,7 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: AtlasColors.surface,
-        borderRadius: radius,
-        boxShadow: [BoxShadow(color: Color(0x145B21B6), blurRadius: 24, offset: Offset(0, 8))],
-      ),
+      decoration: const BoxDecoration(color: AtlasColors.surface, borderRadius: radius, boxShadow: AtlasShadows.tile),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -228,7 +224,7 @@ class _Header extends ConsumerWidget {
                     shape: BoxShape.circle,
                     color: AtlasColors.accentSoft,
                     border: Border.all(color: AtlasColors.surface, width: 3),
-                    boxShadow: const [BoxShadow(color: Color(0x1F5B21B6), blurRadius: 12, offset: Offset(0, 4))],
+                    boxShadow: AtlasShadows.lift,
                   ),
                   child: first == null
                       ? const Icon(Icons.person_outline_rounded, color: AtlasColors.accentStrong)
@@ -265,14 +261,23 @@ class _TodayCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
-    final wardrobe = ref.watch(wardrobeListProvider);
-    final empty = wardrobe.status != ListStatus.loading && wardrobe.failure == null && wardrobe.items.isEmpty;
+    final count = ref.watch(wardrobeListProvider.select((s) => s.overview?.count));
+    final empty = count == 0;
     final generate = ref.watch(generateControllerProvider);
-    final first = generate.result?.outfits.firstOrNull;
-    final busy = !empty && generate.phase == GeneratePhase.generating;
+    final first = generate.today?.outfits.firstOrNull;
+    // Making today's outfit: the automatic request, or the user's own
+    // without an occasion, before any outfit is here.
+    final busy =
+        !empty &&
+        first == null &&
+        generate.phase == GeneratePhase.generating &&
+        (generate.automatic || generate.occasion == null);
+    final failed = !empty && first == null && generate.phase == GeneratePhase.failed && generate.automatic;
     final String line;
     if (empty) {
       line = 'Kiyimlaringizni qo‘shing — obrazlar shulardan tuziladi.';
+    } else if (failed) {
+      line = 'Bugungi obraz tayyorlanmadi. Obrazlar bo‘limida qayta urinib ko‘ring.';
     } else if (first == null && !busy) {
       line = 'Garderobingizdagi kiyimlardan ob-havo va vaziyatga mos obrazlar.';
     } else {
@@ -283,7 +288,7 @@ class _TodayCard extends ConsumerWidget {
       decoration: const BoxDecoration(
         gradient: _gradient,
         borderRadius: BorderRadius.all(Radius.circular(32)),
-        boxShadow: [BoxShadow(color: Color(0x335B21B6), blurRadius: 30, offset: Offset(0, 12))],
+        boxShadow: AtlasShadows.glow,
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -318,20 +323,36 @@ class _TodayCard extends ConsumerWidget {
                 ),
                 if (line.isNotEmpty) ...[
                   const SizedBox(height: AtlasSpacing.xs),
-                  Text(line, style: text.bodyLarge?.copyWith(color: AtlasColors.onInkMuted)),
-                ],
-                if (first != null || busy) ...[
-                  const SizedBox(height: AtlasSpacing.md),
-                  _Platform(
-                    children: [
-                      if (first != null)
-                        for (final item in first.items.take(4))
-                          GeneratedItemImage(itemId: item.id, imageUrl: item.imageUrl.text)
-                      else
-                        for (var i = 0; i < 3; i++) const SizedBox.shrink(),
-                    ],
+                  Text(
+                    line,
+                    key: failed ? const Key('home.today.failed') : null,
+                    style: text.bodyLarge?.copyWith(color: AtlasColors.onInkMuted),
                   ),
                 ],
+                if (first != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AtlasSpacing.md),
+                    child: _Platform(
+                      children: [
+                        for (final item in first.items.take(4))
+                          GeneratedItemImage(itemId: item.id, imageUrl: item.imageUrl.text),
+                      ],
+                    ),
+                  )
+                else if (busy)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AtlasSpacing.md),
+                    child: Semantics(
+                      container: true,
+                      liveRegion: true,
+                      label: 'Bugungi obraz tayyorlanmoqda',
+                      child: ExcludeSemantics(
+                        child: _Platform(
+                          children: [for (var i = 0; i < 3; i++) const Skeleton(height: double.infinity)],
+                        ),
+                      ),
+                    ),
+                  ),
                 const SizedBox(height: AtlasSpacing.md),
                 Center(
                   child: FilledButton(
@@ -503,17 +524,6 @@ class _WeatherTile extends ConsumerWidget {
   }
 }
 
-/// One short clothing tip for the weather (no AI; the outfits use the full
-/// weather).
-String weatherTip(num temperature, num rainChance) {
-  if (rainChance >= 50) return 'Soyabon oling';
-  if (temperature < 0) return 'Issiq kiyining';
-  if (temperature < 10) return 'Palto mos keladi';
-  if (temperature < 18) return 'Kurtka mos keladi';
-  if (temperature < 25) return 'Yengil qatlamlar';
-  return 'Yengil kiyim';
-}
-
 /// The wardrobe's count and its newest clothes.
 class _WardrobeTile extends ConsumerWidget {
   const _WardrobeTile();
@@ -522,9 +532,13 @@ class _WardrobeTile extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final s = ref.watch(wardrobeListProvider);
-    final loaded = s.status != ListStatus.loading && s.failure == null && s.category == 'all';
-    final count = s.items.length;
-    final thumbs = [for (final item in s.items.take(3)) ?thumbnailOf(item)];
+    final overview = s.overview;
+    // Not known: still loading, or the first load failed (the tile says so
+    // and offers to try again), or the Wardrobe tab showed one category
+    // before the whole wardrobe was ever loaded.
+    final failed = overview == null && s.failure != null;
+    final count = overview?.count;
+    final thumbs = [for (final item in overview?.newest ?? const <WardrobeItem>[]) ?thumbnailOf(item)];
     return _Tile(
       key: const Key('home.wardrobe'),
       onTap: () => context.go(AtlasRoutes.wardrobe),
@@ -543,7 +557,7 @@ class _WardrobeTile extends ConsumerWidget {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        loaded ? (s.hasMore ? '$count+' : '$count') : '…',
+                        count == null ? '…' : (overview!.more ? '$count+' : '$count'),
                         style: text.displaySmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.accent),
                       ),
                     ),
@@ -558,7 +572,16 @@ class _WardrobeTile extends ConsumerWidget {
               if (thumbs.isNotEmpty) _Stack(images: thumbs),
             ],
           ),
-          if (loaded && count == 0) ...[
+          if (failed) ...[
+            const SizedBox(height: AtlasSpacing.xs),
+            Text('Garderob yuklanmadi.', style: text.bodySmall?.copyWith(color: AtlasColors.error)),
+            TextButton(
+              key: const Key('home.wardrobe.retry'),
+              onPressed: () => ref.read(wardrobeListProvider.notifier).refresh(),
+              child: const Text('Qayta urinish'),
+            ),
+          ],
+          if (count == 0) ...[
             const SizedBox(height: AtlasSpacing.xs),
             TextButton.icon(
               key: const Key('home.addItem'),
@@ -599,7 +622,7 @@ class _Stack extends StatelessWidget {
                     color: AtlasColors.background,
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(color: AtlasColors.surface, width: 2),
-                    boxShadow: const [BoxShadow(color: Color(0x1A1F1147), blurRadius: 8, offset: Offset(0, 3))],
+                    boxShadow: AtlasShadows.thumbnail,
                   ),
                   clipBehavior: Clip.antiAlias,
                   child: SignedImage(image: image),
@@ -699,9 +722,9 @@ class _StylistCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return DecoratedBox(
       decoration: const BoxDecoration(
-        gradient: LinearGradient(colors: [Color(0xFFF4EEFF), AtlasColors.surface]),
+        gradient: LinearGradient(colors: [AtlasColors.lilac, AtlasColors.surface]),
         borderRadius: _Tile.radius,
-        boxShadow: [BoxShadow(color: Color(0x145B21B6), blurRadius: 24, offset: Offset(0, 8))],
+        boxShadow: AtlasShadows.tile,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -738,33 +761,6 @@ class _StylistCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The stylist's face: a white sparkle on a violet circle, as on the intro
-/// slide.
-class StylistAvatar extends StatelessWidget {
-  const StylistAvatar({super.key, this.size = 48});
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return ExcludeSemantics(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: const BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFC084FC), AtlasColors.accentBright, AtlasColors.accent],
-          ),
-          boxShadow: [BoxShadow(color: Color(0x335B21B6), blurRadius: 12, offset: Offset(0, 4))],
-        ),
-        child: Icon(Icons.auto_awesome, color: AtlasColors.onAccent, size: size * 0.5),
       ),
     );
   }

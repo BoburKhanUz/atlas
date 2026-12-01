@@ -41,12 +41,16 @@ class LooklyTabBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: opaque ? AtlasColors.surface : AtlasColors.surface.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(AtlasRadii.pill),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.8)),
+        border: Border.all(color: AtlasColors.surface.withValues(alpha: 0.8)),
       ),
       child: Row(
         children: [
-          for (var i = 0; i < items.length; i++)
+          // Each tab as wide as its label needs (bold, as when selected), and
+          // the room left shared out in the same proportion: so "Bosh sahifa"
+          // is not shrunk to fit a fifth of the bar.
+          for (final (i, width) in _labelWidths(context).indexed)
             Expanded(
+              flex: width.ceil(),
               child: _TabButton(tab: items[i], selected: i == selectedIndex, onTap: () => onSelected(i)),
             ),
         ],
@@ -57,7 +61,7 @@ class LooklyTabBar extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
-          boxShadow: const [BoxShadow(color: Color(0x1F5B21B6), blurRadius: 30, offset: Offset(0, 10))],
+          boxShadow: AtlasShadows.floating,
         ),
         child: ClipRRect(
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
@@ -65,6 +69,24 @@ class LooklyTabBar extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+extension on LooklyTabBar {
+  /// The width each label needs with its padding, at the current text size.
+  List<double> _labelWidths(BuildContext context) {
+    final style = _TabButton.labelStyle(context, selected: true);
+    final scaler = MediaQuery.textScalerOf(context);
+    return [
+      for (final tab in items)
+        (TextPainter(
+              text: TextSpan(text: tab.label, style: style),
+              textDirection: TextDirection.ltr,
+              textScaler: scaler,
+              maxLines: 1,
+            )..layout()).width +
+            2 * _TabButton.labelPadding,
+    ];
   }
 }
 
@@ -81,6 +103,12 @@ class _TabButton extends StatelessWidget {
   final LooklyTab tab;
   final bool selected;
   final VoidCallback onTap;
+
+  /// Room between the label and the pill's rounded ends.
+  static const labelPadding = 9.0;
+
+  static TextStyle? labelStyle(BuildContext context, {required bool selected}) =>
+      Theme.of(context).textTheme.labelSmall?.copyWith(fontWeight: selected ? FontWeight.w700 : FontWeight.w600);
 
   @override
   Widget build(BuildContext context) {
@@ -109,13 +137,11 @@ class _TabButton extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Padding(
-                  // Room between the label and the pill's rounded ends.
-                  padding: const EdgeInsets.symmetric(horizontal: 9),
+                  padding: const EdgeInsets.symmetric(horizontal: labelPadding),
                   child: Text(
                     tab.label,
                     maxLines: 1,
-                    style: Theme.of(context).textTheme.labelSmall
-                        ?.copyWith(color: color, fontWeight: selected ? FontWeight.w700 : FontWeight.w600),
+                    style: labelStyle(context, selected: selected)?.copyWith(color: color),
                   ),
                 ),
               ),

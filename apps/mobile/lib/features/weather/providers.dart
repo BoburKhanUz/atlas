@@ -7,6 +7,8 @@ import 'data/device_locator.dart';
 import 'data/weather_repository.dart';
 import 'presentation/weather_controller.dart';
 
+export 'presentation/weather_controller.dart' show LocationSource, WeatherStatus;
+
 final deviceLocatorProvider = Provider<DeviceLocator>((ref) => PlatformDeviceLocator());
 
 final cityStoreProvider = Provider<CityStore>((ref) => CityStore(ref.watch(secureKeyValueStoreProvider)));

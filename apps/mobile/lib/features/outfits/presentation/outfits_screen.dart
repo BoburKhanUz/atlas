@@ -15,7 +15,6 @@ import '../../weather/presentation/weather_card.dart';
 import '../data/outfits_repository.dart';
 import '../providers.dart';
 import 'candidate_card.dart';
-import 'generate_controller.dart';
 import 'outfit_images.dart';
 import 'outfit_labels.dart';
 import 'outfit_list_controller.dart';

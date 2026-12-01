@@ -12,7 +12,6 @@ import '../data/generated_outfits.dart';
 import '../data/outfits_repository.dart';
 import '../providers.dart';
 import 'generate_controller.dart';
-import 'outfit_images.dart';
 import 'outfit_labels.dart';
 
 /// One generated suggestion: items, score, reasons, "Nega?", like/dislike

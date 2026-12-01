@@ -98,7 +98,9 @@ class GenerateState {
     this.phase = GeneratePhase.idle,
     this.occasion,
     this.result,
+    this.today,
     this.failure,
+    this.automatic = false,
     this.candidates = const {},
   });
 
@@ -107,7 +109,14 @@ class GenerateState {
   /// The chosen occasion (kept across failures); null = any.
   final String? occasion;
   final GeneratedOutfits? result;
+
+  /// Today's outfit on Home: the latest result asked for without an
+  /// occasion (automatically, or by the user).
+  final GeneratedOutfits? today;
   final ApiFailure? failure;
+
+  /// The running or last request was Home's automatic one (no user asked).
+  final bool automatic;
 
   /// By `tempId`.
   final Map<String, CandidateState> candidates;
@@ -118,13 +127,17 @@ class GenerateState {
     GeneratePhase? phase,
     String? Function()? occasion,
     GeneratedOutfits? Function()? result,
+    GeneratedOutfits? Function()? today,
     ApiFailure? Function()? failure,
+    bool? automatic,
     Map<String, CandidateState>? candidates,
   }) => GenerateState(
     phase: phase ?? this.phase,
     occasion: occasion == null ? this.occasion : occasion(),
     result: result == null ? this.result : result(),
+    today: today == null ? this.today : today(),
     failure: failure == null ? this.failure : failure(),
+    automatic: automatic ?? this.automatic,
     candidates: candidates ?? this.candidates,
   );
 }
@@ -135,40 +148,60 @@ class GenerateState {
 class GenerateController extends Notifier<GenerateState> {
   OutfitsRepository get _repo => ref.read(outfitsRepositoryProvider);
 
+  /// The latest request; an older one's answer is dropped (a user's request
+  /// replaces Home's automatic one that is still running).
+  int _request = 0;
+
+  /// The wardrobe size when today's outfit was last asked for automatically
+  /// (null: not yet in this run of the app).
+  int? _todayAskedAt;
+
   @override
   GenerateState build() {
     ref.watch(authStateProvider.select((s) => s.user?.id));
+    _request++;
+    _todayAskedAt = null;
     return const GenerateState();
   }
 
+  bool get _userRequestRunning => state.phase == GeneratePhase.generating && !state.automatic;
+
   void chooseOccasion(String? occasion) {
-    if (state.phase == GeneratePhase.generating) return;
+    if (_userRequestRunning) return;
     state = state.copyWith(occasion: () => occasion);
   }
 
   /// Generate (also "Boshqa variant": always a new seed). A user's request
-  /// may ask for the location (the system prompt at most once per session);
-  /// an automatic one ([interactive] false: today's outfit on Home) uses only
-  /// the weather already known.
+  /// may ask for the location (the system prompt at most once per session)
+  /// and replaces an automatic one still running; an automatic one
+  /// ([interactive] false: today's outfit on Home) has no occasion and uses
+  /// only what is already known about the weather.
   Future<void> generate({bool interactive = true}) async {
-    if (state.phase == GeneratePhase.generating) return;
-    state = state.copyWith(phase: GeneratePhase.generating, failure: () => null);
+    if (_userRequestRunning || (!interactive && state.phase == GeneratePhase.generating)) return;
+    final request = ++_request;
+    state = state.copyWith(phase: GeneratePhase.generating, failure: () => null, automatic: !interactive);
     final weather = ref.read(weatherControllerProvider.notifier);
     if (interactive && weather.freshWeather == null) await weather.locate();
-    if (!ref.mounted) return;
+    if (!ref.mounted || request != _request) return;
     final current = weather.freshWeather;
+    final occasion = interactive ? state.occasion : null;
     try {
       final result = await _repo.generate(
-        occasion: state.occasion,
+        occasion: occasion,
         weather: current == null ? null : fieldsOfCurrent(current),
         location: weather.location, // sent only when there is no weather object
         seed: ref.read(outfitSeedProvider)(),
       );
-      if (!ref.mounted) return;
-      state = state.copyWith(phase: GeneratePhase.ready, result: () => result, candidates: const {});
+      if (!ref.mounted || request != _request) return;
+      state = state.copyWith(
+        phase: GeneratePhase.ready,
+        result: () => result,
+        today: occasion == null ? () => result : null,
+        candidates: const {},
+      );
     } catch (error, stack) {
       final f = failureOf(error, stack);
-      if (!ref.mounted) return;
+      if (!ref.mounted || request != _request) return;
       AppLog.info('outfits not generated: ${f.describe()}');
       if (f is SessionEndedFailure) {
         state = const GenerateState(); // sign-in follows
@@ -178,10 +211,27 @@ class GenerateController extends Notifier<GenerateState> {
     }
   }
 
-  /// Today's outfit on Home: asked for once, when nothing was suggested
-  /// yet in this run of the app; without a location prompt.
-  Future<void> suggestToday() async {
-    if (state.phase != GeneratePhase.idle || state.result != null) return;
+  /// Today's outfit on Home, asked for without the user: once per run of
+  /// the app, when the wardrobe has [wardrobeCount] clothes. Asked again
+  /// only when no outfit could be made from fewer clothes than there are
+  /// now (such an answer costs no AI call). It waits for the weather Home
+  /// is loading, never asks for the location, and gives way to the user's
+  /// own requests.
+  Future<void> requestTodaysOutfit({required int wardrobeCount}) async {
+    if (wardrobeCount == 0 || state.phase == GeneratePhase.generating) return;
+    final asked = _todayAskedAt;
+    if (asked != null) {
+      final nothingMade = state.today != null && state.today!.outfits.isEmpty;
+      if (!nothingMade || wardrobeCount <= asked) return;
+    } else if (state.today != null) {
+      return; // the user already asked for one
+    }
+    _todayAskedAt = wardrobeCount;
+    final request = _request;
+    // Joins Home's own weather refresh (never a prompt; it keeps its errors).
+    await ref.read(weatherControllerProvider.notifier).refreshIfStale();
+    // The user asked meanwhile, or signed out.
+    if (!ref.mounted || request != _request || state.phase == GeneratePhase.generating) return;
     await generate(interactive: false);
   }
 

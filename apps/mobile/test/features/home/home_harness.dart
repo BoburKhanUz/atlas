@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/features/weather/data/device_locator.dart';
 import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,7 +16,7 @@ import '../outfits/outfit_fixtures.dart';
 const homeGenerate = '/api/v1/outfits/generate';
 const homeWeather = '/api/v1/weather/current';
 
-Map<String, Object?> _items(int n) => {
+Map<String, Object?> homeItems(int n) => {
   'items': [for (var i = 1; i <= n; i++) wardrobeItemJson()..['id'] = 'item-$i'],
   'nextCursor': null,
 };
@@ -25,16 +26,21 @@ Future<(SessionHarness, ProviderContainer)> pumpHome(
   WidgetTester tester, {
   int items = 3,
   String? city,
+  bool deviceLocation = false,
   FakeReply? generate,
+  List<FakeReply>? wardrobe,
+  void Function(SessionHarness h)? before,
 }) async {
   final h = SessionHarness(stored: pair(1));
-  h.backend.script(P.wardrobe, [JsonReply(200, _items(items))]);
+  if (deviceLocation) h.locator.current = LocationAccess.granted;
+  h.backend.script(P.wardrobe, wardrobe ?? [JsonReply(200, homeItems(items))]);
   h.backend.script(homeGenerate, [generate ?? JsonReply(200, generateJson())]);
   h.backend.script(homeWeather, [JsonReply(200, weatherJson(temperature: 8))]);
   for (final id in ['a', 'top1', 'bottom1', 'shoes1']) {
     h.backend.script('/api/v1/media/users/u1/${id}_thumb.webp', [BytesReply(200, fixtureBytes('plain_landscape.jpg'))]);
   }
   if (city != null) h.kv.values['atlas.weather.city.u1'] = city;
+  before?.call(h);
   final c = ProviderContainer(overrides: appOverrides(h));
   addTearDown(c.dispose);
   unawaited(h.session.restore());

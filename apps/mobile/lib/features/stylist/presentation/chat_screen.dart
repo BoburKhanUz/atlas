@@ -6,6 +6,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
+import '../../../core/widgets/stylist_avatar.dart';
 import '../../outfits/data/outfits_repository.dart' show outfitOccasions;
 import '../../outfits/presentation/outfit_labels.dart';
 import '../../weather/providers.dart';
@@ -195,14 +196,7 @@ class _Messages extends StatelessWidget {
         key: const Key('chat.empty'),
         padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xl, AtlasSpacing.screen, AtlasSpacing.md),
         children: [
-          Center(
-            child: Container(
-              width: 72,
-              height: 72,
-              decoration: const BoxDecoration(gradient: AtlasColors.heroGradient, shape: BoxShape.circle),
-              child: const Icon(Icons.auto_awesome_rounded, color: AtlasColors.onAccent, size: 32),
-            ),
-          ),
+          const Center(child: StylistAvatar(size: 72)),
           const SizedBox(height: AtlasSpacing.md),
           Text('Nima haqida gaplashamiz?', textAlign: TextAlign.center, style: text.headlineSmall),
           const SizedBox(height: AtlasSpacing.xs),
