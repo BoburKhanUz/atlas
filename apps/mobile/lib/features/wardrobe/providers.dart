@@ -12,6 +12,9 @@ import 'presentation/add_item_controller.dart';
 import 'presentation/edit_item_controller.dart';
 import 'presentation/wardrobe_list_controller.dart';
 
+// Home shows the newest clothes' thumbnails too.
+export 'presentation/item_thumbnail.dart' show thumbnailOf;
+
 final wardrobeRepositoryProvider = Provider<WardrobeRepository>(
   (ref) => WardrobeRepository(ref.watch(atlasApiClientProvider)),
 );

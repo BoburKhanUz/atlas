@@ -109,7 +109,8 @@ class _TabButton extends StatelessWidget {
               FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  // Room between the label and the pill's rounded ends.
+                  padding: const EdgeInsets.symmetric(horizontal: 9),
                   child: Text(
                     tab.label,
                     maxLines: 1,

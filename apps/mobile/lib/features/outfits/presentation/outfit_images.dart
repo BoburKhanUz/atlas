@@ -9,7 +9,6 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/time/refresh_throttle.dart';
 import '../../../core/widgets/signed_image.dart';
-import '../../wardrobe/presentation/wardrobe_screen.dart' show thumbnailOf;
 import '../../wardrobe/providers.dart';
 
 /// Thumbnail reference of a stored image (`ImageObject`).

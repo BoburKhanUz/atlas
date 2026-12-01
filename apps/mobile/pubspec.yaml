@@ -39,6 +39,8 @@ flutter:
     - assets/brand/
     # The owner's illustrations without text (apps/mobile/design/README.md).
     - assets/illustrations/
+    - assets/weather/
+    - assets/occasion/
   fonts:
     - family: Manrope
       fonts:

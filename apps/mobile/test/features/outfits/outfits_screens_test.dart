@@ -125,7 +125,9 @@ void main() {
     expect(uzbekDate(DateTime(2026, 1, 4)), 'Yakshanba, 4-yanvar');
   });
 
-  testWidgets('Home: wardrobe count; an occasion opens suggestions for it and asks for outfits once', (tester) async {
+  testWidgets('Home: wardrobe count; an occasion opens suggestions for it and asks for outfits for it once', (
+    tester,
+  ) async {
     final app = OutfitsApp(tester);
     app.h.locator.current = LocationAccess.granted;
     app.h.backend.script(P.wardrobe, [
@@ -137,11 +139,16 @@ void main() {
       200,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(find.text('2 ta kiyim'), findsOneWidget);
-    await app.tap(find.byKey(const Key('home.occasion.work')));
-    expect(app.router.routerDelegate.currentConfiguration.uri.path, AtlasRoutes.outfits);
+    final tile = find.byKey(const Key('home.wardrobe'));
+    expect(find.descendant(of: tile, matching: find.text('2')), findsOneWidget);
+    expect(find.descendant(of: tile, matching: find.text('ta kiyim')), findsOneWidget);
+    // Today's outfit was asked for once on opening Home (no occasion, M5).
     expect(app.h.backend.calls(P.generate), 1);
-    expect((jsonDecode(app.h.backend.to(P.generate).single.bodyText) as Map<String, Object?>)['occasion'], 'work');
+    expect((jsonDecode(app.h.backend.to(P.generate).single.bodyText) as Map<String, Object?>)['occasion'], isNull);
+    await app.reveal(find.byKey(const Key('home.occasion.work')));
+    expect(app.router.routerDelegate.currentConfiguration.uri.path, AtlasRoutes.outfits);
+    expect(app.h.backend.calls(P.generate), 2, reason: 'one request for the occasion');
+    expect((jsonDecode(app.h.backend.to(P.generate).last.bodyText) as Map<String, Object?>)['occasion'], 'work');
   });
 
   testWidgets('Home: no prompt on open; "Ob-havoni ko‘rish" asks once and shows the weather', (tester) async {
@@ -363,9 +370,9 @@ void main() {
           ? TransportFailure(DioExceptionType.connectionError)
           : JsonReply(200, listJson([summaryJson('o1', name: 'Juma ofis')]));
       await app.start();
-      // Home leads with today's card; the weather is below it.
+      // Home leads with today's card; the weather tile is below it (M5).
       await tester.scrollUntilVisible(
-        find.byKey(const Key('weather.card')),
+        find.byKey(const Key('home.weather')),
         200,
         scrollable: find.byType(Scrollable).first,
       );

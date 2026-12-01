@@ -146,12 +146,15 @@ class GenerateController extends Notifier<GenerateState> {
     state = state.copyWith(occasion: () => occasion);
   }
 
-  /// Generate (also "Boshqa variant": always a new seed).
-  Future<void> generate() async {
+  /// Generate (also "Boshqa variant": always a new seed). A user's request
+  /// may ask for the location (the system prompt at most once per session);
+  /// an automatic one ([interactive] false: today's outfit on Home) uses only
+  /// the weather already known.
+  Future<void> generate({bool interactive = true}) async {
     if (state.phase == GeneratePhase.generating) return;
     state = state.copyWith(phase: GeneratePhase.generating, failure: () => null);
     final weather = ref.read(weatherControllerProvider.notifier);
-    if (weather.freshWeather == null) await weather.locate();
+    if (interactive && weather.freshWeather == null) await weather.locate();
     if (!ref.mounted) return;
     final current = weather.freshWeather;
     try {
@@ -173,6 +176,13 @@ class GenerateController extends Notifier<GenerateState> {
       }
       state = state.copyWith(phase: GeneratePhase.failed, failure: () => f);
     }
+  }
+
+  /// Today's outfit on Home: asked for once, when nothing was suggested
+  /// yet in this run of the app; without a location prompt.
+  Future<void> suggestToday() async {
+    if (state.phase != GeneratePhase.idle || state.result != null) return;
+    await generate(interactive: false);
   }
 
   OutfitGenerateResponseOutfitsInner? _find(String tempId) =>

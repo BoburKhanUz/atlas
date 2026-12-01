@@ -16,19 +16,6 @@ import '../providers.dart';
 import 'wardrobe_labels.dart';
 import 'wardrobe_list_controller.dart';
 
-/// Thumbnail reference of an item (the 400 px rendition when there is one).
-SignedImageRef? thumbnailOf(WardrobeItem item) {
-  final image = item.primaryImage ?? item.images.firstOrNull;
-  if (image == null) return null;
-  final thumb = image.thumbnailUrl;
-  return SignedImageRef(
-    imageId: image.id,
-    url: thumb ?? image.url,
-    expiresAt: image.urlExpiresAt,
-    variant: thumb != null ? ImageVariant.thumbnail : ImageVariant.display,
-  );
-}
-
 class WardrobeScreen extends ConsumerWidget {
   const WardrobeScreen({super.key});
 
