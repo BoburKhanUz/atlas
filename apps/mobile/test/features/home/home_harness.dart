@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/features/home/providers.dart';
 import 'package:atlas_mobile/features/weather/data/device_locator.dart';
 import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +31,7 @@ Future<(SessionHarness, ProviderContainer)> pumpHome(
   FakeReply? generate,
   List<FakeReply>? wardrobe,
   void Function(SessionHarness h)? before,
+  DateTime Function()? clock,
 }) async {
   final h = SessionHarness(stored: pair(1));
   if (deviceLocation) h.locator.current = LocationAccess.granted;
@@ -41,7 +43,9 @@ Future<(SessionHarness, ProviderContainer)> pumpHome(
   }
   if (city != null) h.kv.values['atlas.weather.city.u1'] = city;
   before?.call(h);
-  final c = ProviderContainer(overrides: appOverrides(h));
+  final c = ProviderContainer(
+    overrides: [...appOverrides(h), if (clock != null) homeClockProvider.overrideWithValue(clock)],
+  );
   addTearDown(c.dispose);
   unawaited(h.session.restore());
   await tester.pumpWidget(UncontrolledProviderScope(container: c, child: const AtlasApp()));

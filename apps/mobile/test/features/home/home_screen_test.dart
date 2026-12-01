@@ -8,9 +8,8 @@ import 'package:atlas_mobile/features/stylist/presentation/chat_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/widgets.dart' show Key, ListView, Scrollable, Size;
+import 'package:flutter/widgets.dart' show Key, RichText, Scrollable, Size, Wrap;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart' show InkWell;
 
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
@@ -99,24 +98,26 @@ void main() {
     for (final o in ['work', 'date', 'wedding', 'travel', 'casual']) {
       expect(find.byKey(Key('home.occasion.$o')), findsOneWidget, reason: o);
     }
-    // Every label of all six is whole in its chip (the chips share one width,
-    // the widest label's), at the normal size and at the 1.6 text cap.
-    final row = find.descendant(
-      of: find.ancestor(of: find.byKey(const Key('home.occasion.work')), matching: find.byType(ListView)),
-      matching: find.byType(Scrollable),
-    );
+    // All six chips are on screen at once (a grid, no sideways scroll): of one
+    // width, inside their card, each label whole — at the normal size and
+    // at the 1.6 text cap.
     for (final scale in [1.0, 1.6]) {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       await tester.pump();
-      await tester.drag(row, const Offset(2000, 0)); // back to the first chip
-      await tester.pump();
+      final card = tester.getRect(
+        find.ancestor(of: find.byKey(const Key('home.occasion.work')), matching: find.byType(Wrap)),
+      );
       final widths = <double>{};
-      for (final label in ['Ish', 'To‘y', 'Uchrashuv', 'Sayohat', 'Kundalik', 'Boshqa']) {
-        await tester.scrollUntilVisible(find.text(label), 60, scrollable: row);
-        final p = tester.renderObject<RenderParagraph>(find.text(label));
-        expect(p.didExceedMaxLines, isFalse, reason: '$label at $scale');
-        final chip = find.ancestor(of: find.text(label), matching: find.byType(InkWell)).first;
-        widths.add(tester.getSize(chip).width);
+      for (final o in ['work', 'wedding', 'date', 'travel', 'casual', 'other']) {
+        final chip = find.byKey(Key('home.occasion.$o'));
+        await reveal(tester, chip);
+        final r = tester.getRect(chip);
+        expect(r.left >= card.left - 0.5 && r.right <= card.right + 0.5, isTrue, reason: '$o inside at $scale');
+        widths.add(r.width.roundToDouble());
+        final p = tester.renderObject<RenderParagraph>(
+          find.descendant(of: chip, matching: find.byType(RichText)).first,
+        );
+        expect(p.didExceedMaxLines, isFalse, reason: '$o at $scale');
       }
       expect(widths, hasLength(1), reason: 'one size for every chip at $scale');
     }

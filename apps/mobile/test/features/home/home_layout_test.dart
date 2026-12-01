@@ -55,28 +55,46 @@ void main() {
     }
   });
 
-  testWidgets('iPhone 390×844 with its safe areas: the tab bar floats above the home indicator with room at the sides, '
-      'and the last card scrolls clear of it', (tester) async {
-    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
-    tester.view.devicePixelRatio = 3;
-    tester.view.padding = const FakeViewPadding(top: 47 * 3, bottom: 34 * 3);
-    tester.view.viewPadding = const FakeViewPadding(top: 47 * 3, bottom: 34 * 3);
-    addTearDown(tester.view.reset);
-    await pumpHome(tester, city: 'tashkent');
-    final bar = tester.getRect(find.byType(LooklyTabBar));
-    final capsule = tester.getRect(
-      find.descendant(of: find.byType(LooklyTabBar), matching: find.byType(ClipRRect)).first,
-    );
-    expect(capsule.bottom, lessThanOrEqualTo(844 - 34), reason: 'above the home indicator');
-    expect(capsule.left, greaterThanOrEqualTo(16));
-    expect(390 - capsule.right, greaterThanOrEqualTo(16));
-    expect(bar.bottom, 844);
-    // The greeting starts below the status bar.
-    expect(tester.getRect(find.byKey(const Key('home.date'))).top, greaterThanOrEqualTo(47));
-    // Scrolled to the end, the stylist card ends above the floating bar.
-    await tester.drag(find.byType(Scrollable).first, const Offset(0, -4000));
-    await settle(tester);
-    final last = tester.getRect(find.byKey(const Key('home.stylist')));
-    expect(last.bottom, lessThanOrEqualTo(capsule.top), reason: 'not hidden under the tab bar');
-  });
+  for (final (w, h, top, bottom, scale) in [
+    (390.0, 844.0, 47.0, 34.0, 1.0), // iPhone 14: status bar, home indicator
+    (390.0, 844.0, 47.0, 34.0, 1.6),
+    (320.0, 568.0, 20.0, 0.0, 1.0), // a small phone without a home indicator
+    (320.0, 568.0, 20.0, 0.0, 1.6),
+  ]) {
+    testWidgets('$w×$h (safe areas $top/$bottom) at text $scale: the tab bar floats above the home indicator with '
+        'room at the sides, the date starts below the status bar, the occasion labels are whole, and the last card '
+        'scrolls clear of the bar', (tester) async {
+      tester.view.physicalSize = Size(w * 3, h * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+      tester.view.viewPadding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpHome(tester, city: 'tashkent');
+      final capsule = tester.getRect(
+        find.descendant(of: find.byType(LooklyTabBar), matching: find.byType(ClipRRect)).first,
+      );
+      expect(capsule.bottom, lessThanOrEqualTo(h - bottom), reason: 'above the home indicator');
+      expect(capsule.left, greaterThanOrEqualTo(16));
+      expect(w - capsule.right, greaterThanOrEqualTo(16));
+      expect(tester.getRect(find.byKey(const Key('home.date'))).top, greaterThanOrEqualTo(top));
+      // Every occasion label whole in its chip, measured with the real font.
+      for (final o in ['work', 'wedding', 'date', 'travel', 'casual', 'other']) {
+        final chip = find.byKey(Key('home.occasion.$o'));
+        await tester.scrollUntilVisible(chip, 120, scrollable: find.byType(Scrollable).first);
+        final p = tester.renderObject<RenderParagraph>(
+          find.descendant(of: chip, matching: find.byType(RichText)).first,
+        );
+        expect(p.didExceedMaxLines, isFalse, reason: o);
+        expect(p.size.width, greaterThanOrEqualTo(p.getMaxIntrinsicWidth(double.infinity) - 0.5), reason: o);
+        expect(tester.getRect(chip).right, lessThanOrEqualTo(w), reason: '$o on screen');
+      }
+      // Scrolled to the very end, the stylist card ends a card gap above the bar.
+      await tester.drag(find.byType(Scrollable).first, const Offset(0, -6000));
+      await settle(tester);
+      final last = tester.getRect(find.byKey(const Key('home.stylist')));
+      expect(capsule.top - last.bottom, greaterThanOrEqualTo(12), reason: 'not covered by the tab bar');
+    });
+  }
 }
