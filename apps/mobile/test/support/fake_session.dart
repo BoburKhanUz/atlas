@@ -12,6 +12,8 @@ import 'package:atlas_mobile/core/session/session_controller.dart';
 import 'package:atlas_mobile/core/session/session_interceptor.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/core/session/token_store.dart';
+import 'package:atlas_mobile/features/intro/intro_gate.dart';
+import 'package:atlas_mobile/features/intro/providers.dart';
 import 'package:atlas_mobile/features/legal/consent_gate.dart';
 import 'package:atlas_mobile/features/legal/providers.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
@@ -393,15 +395,26 @@ class SessionHarness {
 /// consent check answers [consentRequired] at once (no request); null asks
 /// the backend (GET /api/v1/auth/me) like the app does.
 /// The update check does nothing unless [realUpdateCheck]: then it asks the
-/// backend (GET /api/v1/app/version) like the app does.
+/// backend (GET /api/v1/app/version) like the app does. The intro slides
+/// count as seen unless [showIntro].
 List<Override> appOverrides(
   SessionHarness h, {
   bool onboarded = true,
   bool? consentRequired = false,
   bool realUpdateCheck = false,
+  bool showIntro = false,
 }) {
   if (onboarded) markOnboarded(h.kv);
+
   return [
+    // The intro slides count as seen, in a store of their own: h.kv holds
+    // only what the app under test writes.
+    if (!showIntro)
+      introGateProvider.overrideWith((ref) {
+        final gate = IntroGate(store: MemorySecureStore()..values[IntroGate.storageKey] = 'seen', session: h.session);
+        ref.onDispose(gate.dispose);
+        return gate;
+      }),
     if (!realUpdateCheck)
       appUpdateGateProvider.overrideWith((ref) {
         final gate = AppUpdateGate(check: () async => null, refusals: h.updateRefusals.stream);

@@ -6,6 +6,7 @@ import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/widgets/atlas_page.dart';
 import 'package:atlas_mobile/core/widgets/tab_reselect.dart';
+import 'package:atlas_mobile/features/intro/providers.dart';
 import 'package:atlas_mobile/features/legal/providers.dart';
 import 'package:atlas_mobile/features/onboarding/providers.dart';
 import 'package:atlas_mobile/features/update/providers.dart';
@@ -38,6 +39,7 @@ Future<(GoRouter, SessionHarness)> pumpSignedIn(WidgetTester tester) async {
           consent: ref.watch(consentGateProvider),
           onboarding: ref.watch(onboardingGateProvider),
           update: ref.watch(appUpdateGateProvider),
+          intro: ref.watch(introGateProvider),
           fullScreenRoutes: [_itemRoute],
         );
         ref.onDispose(router.dispose);

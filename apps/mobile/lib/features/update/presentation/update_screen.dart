@@ -63,7 +63,6 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
       builder: (context, _) => IllustratedPage(
         illustration: 'assets/illustrations/update.webp',
         illustrationKey: const Key('update.illustration'),
-        pinBottom: false,
         title: 'Yangi versiya chiqdi',
         message: link != null
             ? 'Lookly’dan foydalanishda davom etish uchun ilovani yangilang. Bu bir daqiqa vaqt oladi.'

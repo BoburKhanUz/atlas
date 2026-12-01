@@ -64,7 +64,7 @@ The folders marked with a phase are created in that phase, not as empty placehol
 
 - **Tab shell:** `StatefulShellRoute.indexedStack` with five branches: Home, Wardrobe, Outfits, Stylist, Profile. Each tab keeps its own navigation stack and scroll position, and re-tapping the active tab returns to its root.
 - **Guard (3.3/3.4, M7, implemented):** pure functions in `lib/app/router.dart`, with the router listening to `SessionController`, `ConsentGate`, `OnboardingGate` and `AppUpdateGate`.
-  - `appRedirect` first: an app the server no longer serves (`AppUpdateGate`) → `/update`, from everywhere and for good; otherwise `authRedirect(AuthState, ConsentStatus, OnboardingStatus, location)` decides (and `/update` itself is left as the splash is).
+  - `appRedirect` first: an app the server no longer serves (`AppUpdateGate`) → `/update`, from everywhere and for good; then, for a signed-out user on an install that has not shown them (`IntroGate`), the intro slides `/intro` (the splash while the marker is read); otherwise `authRedirect(AuthState, ConsentStatus, OnboardingStatus, location)` decides (and `/update` and `/intro`, when not due, are left as the splash is).
   - `AuthRestoring` → `/splash`.
   - `Unauthenticated`, `SessionExpired` and `Authenticating` → `/login` (or `/register`).
   - `Authenticated`, `Refreshing` and `LoggingOut` → first the consent decision:
@@ -92,6 +92,11 @@ The folders marked with a phase are created in that phase, not as empty placehol
 - **The version:** every request carries `X-Lookly-App-Version` (`atlasAppVersion` in `lib/core/config/build_info.dart`, kept equal to `pubspec.yaml` by a test). The server has a minimum (`LOOKLY_MIN_APP_VERSION`); a mobile request from an older app is answered `426 APP_UPDATE_REQUIRED`, except the session's refresh and sign-out (so the user stays signed in through the update), health, the contract, signed images and error reports (docs/plan/M7.md).
 - **Who sees it (`AppUpdateGate`, `lib/features/update/app_update_gate.dart`):** at start it asks `GET /api/v1/app/version` (which answers every app) and compares the minimum with this app's version by the server's rule (`lib/core/config/app_version.dart`); any `APP_UPDATE_REQUIRED` answer of any request (`RefusalSignal`, `updateRefusalsProvider`) turns it on too, and it asks again for the version to show. On, it stays on. A failed check never blocks.
 - **The screen (`/update`, M5 to the owner's mockup):** the illustration, "Yangi versiya chiqdi", "Yangilash" (opens Lookly's Google Play page with `url_launcher`; a launch that fails says so) and "Versiya <this> → <needed>". On iOS there is no App Store link yet, so the screen names the App Store without a button (an iOS release gate). Full-screen pages built around an illustration share `IllustratedPage` (`lib/core/widgets`).
+
+## Intro slides (M5, implemented)
+
+- **Who sees them (`IntroGate`, `lib/features/intro/intro_gate.dart`):** a signed-out user on an install whose marker (`atlas.intro.v1` in the secure key-value store, not backed up) is not `seen`. Finishing or skipping writes it; so does any signed-in session (an installed app updated to this version is not new). A reinstall shows them again.
+- **The screen (`/intro`, to the owner's mockups `m5-intro-*`):** three slides (photo, daily outfit, stylist), "O‘tkazib yuborish" on the first two, dots, "Keyingisi" / "Boshlash". The pictures run the full width; "+18°" and the question in the chat bubble are drawn by the app over the pictures (`IllustrationLabel`), so they can follow the language later.
 
 ## Onboarding (3.4, implemented)
 

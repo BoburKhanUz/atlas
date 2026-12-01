@@ -1,6 +1,7 @@
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
+import 'package:atlas_mobile/features/intro/intro_gate.dart';
 import 'package:atlas_mobile/features/legal/consent_gate.dart';
 import 'package:atlas_mobile/features/onboarding/onboarding_gate.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -173,9 +174,9 @@ void main() {
         for (final c in ConsentStatus.values) {
           for (final o in OnboardingStatus.values) {
             for (final loc in [..._allLocations, AtlasRoutes.update]) {
-              final target = appRedirect(true, s, c, o, loc) ?? loc;
+              final target = appRedirect(true, IntroStatus.seen, s, c, o, loc) ?? loc;
               expect(target, AtlasRoutes.update, reason: '$s/$c/$o @ $loc');
-              expect(appRedirect(true, s, c, o, target), isNull);
+              expect(appRedirect(true, IntroStatus.seen, s, c, o, target), isNull);
             }
           }
         }
@@ -187,11 +188,54 @@ void main() {
         for (final c in ConsentStatus.values) {
           for (final o in OnboardingStatus.values) {
             for (final loc in _allLocations) {
-              expect(appRedirect(false, s, c, o, loc), authRedirect(s, c, o, loc), reason: '$s/$c/$o @ $loc');
+              expect(
+                appRedirect(false, IntroStatus.seen, s, c, o, loc),
+                authRedirect(s, c, o, loc),
+                reason: '$s/$c/$o @ $loc',
+              );
             }
-            final away = appRedirect(false, s, c, o, AtlasRoutes.update);
+            final away = appRedirect(false, IntroStatus.seen, s, c, o, AtlasRoutes.update);
             expect(away, isNot(anyOf(isNull, AtlasRoutes.update)), reason: '$s/$c/$o');
-            expect(appRedirect(false, s, c, o, away!), isNull, reason: '$s/$c/$o: ${AtlasRoutes.update} → $away → …');
+            expect(
+              appRedirect(false, IntroStatus.seen, s, c, o, away!),
+              isNull,
+              reason: '$s/$c/$o: ${AtlasRoutes.update} → $away → …',
+            );
+          }
+        }
+      }
+    });
+  });
+
+  group('the intro slides (first launch)', () {
+    test('signed out and not seen: the slides, from every location; signing in is never interrupted', () {
+      for (final c in ConsentStatus.values) {
+        for (final o in OnboardingStatus.values) {
+          for (final loc in [..._allLocations, AtlasRoutes.intro]) {
+            const s = Unauthenticated();
+            expect(appRedirect(false, IntroStatus.required, s, c, o, loc) ?? loc, AtlasRoutes.intro, reason: loc);
+            expect(appRedirect(false, IntroStatus.checking, s, c, o, loc) ?? loc, AtlasRoutes.splash, reason: loc);
+            for (final other in [const Authenticating(), const AuthRestoring(), ..._signedIn]) {
+              // Only a signed-out user is sent to the slides: the target is the one without them.
+              expect(
+                appRedirect(false, IntroStatus.required, other, c, o, loc) ?? loc,
+                appRedirect(false, IntroStatus.seen, other, c, o, loc) ?? loc,
+                reason: '$other @ $loc',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('seen: the slides are left as the splash is; the update screen still wins', () {
+      for (final s in _allStates) {
+        for (final c in ConsentStatus.values) {
+          for (final o in OnboardingStatus.values) {
+            final away = appRedirect(false, IntroStatus.seen, s, c, o, AtlasRoutes.intro);
+            expect(away, isNot(anyOf(isNull, AtlasRoutes.intro)), reason: '$s/$c/$o');
+            expect(appRedirect(false, IntroStatus.seen, s, c, o, away!), isNull);
+            expect(appRedirect(true, IntroStatus.required, s, c, o, AtlasRoutes.intro), AtlasRoutes.update);
           }
         }
       }

@@ -5,13 +5,159 @@ import 'package:material_ui/material_ui.dart';
 import '../design/tokens.dart';
 import '../design/typography.dart';
 
-/// A full-screen page built around one of the owner's illustrations
-/// (apps/mobile/design: the update screen, the intro slides): the picture,
-/// a large centred title, a line under it, and the actions at the bottom.
-///
-/// The illustrations' own background is near-white, so the page is white.
-/// On a short screen or with large text the picture shrinks first, and the
-/// page scrolls before anything is clipped.
+/// Text the app draws over an illustration where the owner's picture has
+/// an empty place for it ("+18°" in a weather pill, a question in a chat
+/// bubble), so it follows the app's language. [area] is the place as
+/// fractions of the picture (left, top, width, height).
+@immutable
+class IllustrationLabel {
+  const IllustrationLabel(this.text, this.area);
+
+  final String text;
+  final Rect area;
+}
+
+/// One of the owner's illustrations (4:3, assets/illustrations) with its
+/// labels, scaled together. Decorative: screen readers skip it.
+class Illustration extends StatelessWidget {
+  const Illustration({super.key, required this.asset, this.labels = const []});
+
+  final String asset;
+  final List<IllustrationLabel> labels;
+
+  static const aspectRatio = 1448 / 1086;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: AspectRatio(
+        aspectRatio: aspectRatio,
+        child: LayoutBuilder(
+          builder: (context, box) => Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(asset, fit: BoxFit.contain),
+              for (final label in labels)
+                Positioned(
+                  left: label.area.left * box.maxWidth,
+                  top: label.area.top * box.maxHeight,
+                  width: label.area.width * box.maxWidth,
+                  height: label.area.height * box.maxHeight,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      label.text,
+                      // Part of the picture: it scales with it, not with the text size.
+                      textScaler: TextScaler.noScaling,
+                      maxLines: 1,
+                      style: AtlasType.title.copyWith(
+                        color: AtlasColors.ink,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 64,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The picture, a large centred title and the line under it: the middle
+/// of a page built around an illustration (the update screen, each intro
+/// slide). On a short screen or with large text the picture shrinks first.
+class IllustrationBlock extends StatelessWidget {
+  const IllustrationBlock({
+    super.key,
+    required this.illustration,
+    required this.title,
+    required this.message,
+    required this.pictureHeight,
+    this.illustrationKey,
+    this.labels = const [],
+    this.textInset = 0,
+  });
+
+  final String illustration;
+  final Key? illustrationKey;
+  final List<IllustrationLabel> labels;
+  final String title;
+  final String message;
+  final double pictureHeight;
+
+  /// Side margin of the title and the line, for a block whose picture runs
+  /// the full width of the screen (the intro slides).
+  final double textInset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SizedBox(
+          height: pictureHeight,
+          child: Center(
+            child: Illustration(key: illustrationKey, asset: illustration, labels: labels),
+          ),
+        ),
+        const SizedBox(height: AtlasSpacing.lg),
+        Padding(
+          padding: EdgeInsets.symmetric(horizontal: textInset),
+          child: _texts(context),
+        ),
+      ],
+    );
+  }
+
+  Widget _texts(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: (text.headlineMedium ?? AtlasType.headline).copyWith(
+              color: AtlasColors.ink,
+              fontWeight: FontWeight.w800,
+              fontSize: 30,
+              height: 1.15,
+              letterSpacing: -0.5,
+            ),
+          ),
+        ),
+        const SizedBox(height: AtlasSpacing.sm),
+        Text(
+          message,
+          textAlign: TextAlign.center,
+          style: (text.bodyLarge ?? AtlasType.body).copyWith(
+            color: AtlasColors.textSecondary,
+            fontSize: 17,
+            height: 1.45,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The picture's height on a screen of [size]: at most 40% of the height,
+  /// and no wider than the screen allows (4:3 pictures).
+  static double pictureHeightFor(Size size) =>
+      math.min(size.height * 0.4, (size.width - 2 * AtlasSpacing.screen) / Illustration.aspectRatio);
+}
+
+/// A full-screen page built around one illustration (the update screen):
+/// the block in the middle and the actions under it. The illustrations'
+/// own background is near-white, so the page is white. The page scrolls
+/// before anything is clipped.
 class IllustratedPage extends StatelessWidget {
   const IllustratedPage({
     super.key,
@@ -19,98 +165,49 @@ class IllustratedPage extends StatelessWidget {
     required this.title,
     required this.message,
     this.illustrationKey,
-    this.top,
     this.bottom = const [],
-    this.pinBottom = true,
   });
 
-  /// Asset path of the illustration (assets/illustrations/…).
   final String illustration;
   final Key? illustrationKey;
   final String title;
   final String message;
 
-  /// Shown above the picture, at the end of the row (e.g. "skip").
-  final Widget? top;
-
-  /// The actions under the text, in order.
+  /// The actions right under the text, in order.
   final List<Widget> bottom;
-
-  /// The actions at the foot of the screen (the intro slides); false keeps
-  /// them right under the text, the page centred (the update screen).
-  final bool pinBottom;
 
   static const background = Colors.white;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     return Scaffold(
       backgroundColor: background,
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) {
-            // The picture takes at most 40% of the height (4:3 pictures).
-            final pictureHeight = math.min(
-              constraints.maxHeight * 0.4,
-              (constraints.maxWidth - 2 * AtlasSpacing.screen) * 0.75,
-            );
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      SizedBox(
-                        height: 48,
-                        child: Align(alignment: Alignment.centerRight, child: top),
-                      ),
-                      const Spacer(),
-                      SizedBox(
-                        height: pictureHeight,
-                        child: Image.asset(
-                          illustration,
-                          key: illustrationKey,
-                          fit: BoxFit.contain,
-                          excludeFromSemantics: true,
-                        ),
-                      ),
-                      const SizedBox(height: AtlasSpacing.lg),
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          title,
-                          textAlign: TextAlign.center,
-                          style: (text.headlineMedium ?? AtlasType.headline).copyWith(
-                            color: AtlasColors.ink,
-                            fontWeight: FontWeight.w800,
-                            fontSize: 30,
-                            height: 1.15,
-                            letterSpacing: -0.5,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: AtlasSpacing.sm),
-                      Text(
-                        message,
-                        textAlign: TextAlign.center,
-                        style: (text.bodyLarge ?? AtlasType.body).copyWith(
-                          color: AtlasColors.textSecondary,
-                          fontSize: 17,
-                          height: 1.45,
-                        ),
-                      ),
-                      if (pinBottom) const Spacer(flex: 2) else const SizedBox(height: AtlasSpacing.xl),
-                      ...bottom,
-                      if (pinBottom) const SizedBox(height: AtlasSpacing.md) else const Spacer(flex: 2),
-                    ],
-                  ),
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Spacer(),
+                    IllustrationBlock(
+                      illustration: illustration,
+                      illustrationKey: illustrationKey,
+                      title: title,
+                      message: message,
+                      pictureHeight: IllustrationBlock.pictureHeightFor(constraints.biggest),
+                    ),
+                    const SizedBox(height: AtlasSpacing.xl),
+                    ...bottom,
+                    const Spacer(flex: 2),
+                  ],
                 ),
               ),
-            );
-          },
+            ),
+          ),
         ),
       ),
     );
