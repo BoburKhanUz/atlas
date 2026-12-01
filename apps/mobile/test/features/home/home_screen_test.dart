@@ -69,7 +69,7 @@ void main() {
     final (_, _) = await pumpHome(tester, city: 'tashkent');
     final tile = find.byKey(const Key('home.weather'));
     expect(tile, findsOneWidget);
-    expect(find.descendant(of: tile, matching: find.text('8°')), findsOneWidget);
+    expect(find.descendant(of: tile, matching: find.text('+8°')), findsOneWidget);
     expect(find.descendant(of: tile, matching: find.textContaining('Toshkent')), findsOneWidget);
     expect(find.descendant(of: tile, matching: find.byKey(const Key('home.weather.icon.cloudy'))), findsOneWidget);
     expect(find.descendant(of: tile, matching: find.byKey(const Key('home.weather.tip'))), findsOneWidget);
@@ -102,7 +102,7 @@ void main() {
     for (final scale in [1.0, 1.6]) {
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       await tester.pump();
-      for (final label in ['Ish', 'Uchrashuv', 'To‘y', 'Sayohat']) {
+      for (final label in ['Ish', 'Uchrashuv', 'To‘y', 'Sayohat', 'Kundalik']) {
         final p = tester.renderObject<RenderParagraph>(find.text(label));
         expect(p.didExceedMaxLines, isFalse, reason: '$label at $scale');
       }
@@ -211,6 +211,10 @@ void main() {
       unawaited(c.read(wardrobeListProvider.notifier).refresh());
       await settle(tester);
       expect(h.backend.calls(homeGenerate), 1);
+      // Outfits shows no error for a request the user never made.
+      c.read(routerProvider).go(AtlasRoutes.outfits);
+      await settle(tester);
+      expect(find.byKey(const Key('outfits.failure'), skipOffstage: false), findsNothing);
     });
 
     testWidgets('too few clothes for an outfit: asked again only when the wardrobe grows', (tester) async {

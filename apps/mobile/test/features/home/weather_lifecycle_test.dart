@@ -65,7 +65,7 @@ void main() {
     final app = HomeApp(tester);
     await app.start();
     expect(app.weatherCalls, 1, reason: 'Home loads the stored city once');
-    expect(app.temp, '18°');
+    expect(app.temp, '+18°');
 
     app.clock = DateTime.utc(2026, 10, 5, 10, 29); // fetchedAt + 29 min: still fresh
     await app.backgroundAndResume();
@@ -82,7 +82,7 @@ void main() {
     ]);
     await app.backgroundAndResume();
     expect(app.weatherCalls, 2);
-    expect(app.temp, '24°');
+    expect(app.temp, '+24°');
     expect(app.staleShown, isFalse);
 
     // Resuming again right away: the new weather is fresh.
@@ -99,7 +99,7 @@ void main() {
     app.h.backend.script(P.weather, [JsonReply(500, errorBody('INTERNAL'))]);
     await app.backgroundAndResume();
     expect(app.weatherCalls, 2, reason: 'one attempt (5xx on a GET is not an offline retry)');
-    expect(app.temp, '18°', reason: 'the last weather is kept, not cleared');
+    expect(app.temp, '+18°', reason: 'the last weather is kept, not cleared');
     expect(app.staleShown, isTrue);
   });
 

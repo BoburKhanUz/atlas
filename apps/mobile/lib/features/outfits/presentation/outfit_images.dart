@@ -24,10 +24,21 @@ SignedImageRef thumbRefOf(ImageObject image) => SignedImageRef(
 /// wardrobe item id + variant (never the URL). When the server rejects it
 /// (expired, 403), the wardrobe item is reloaded for a fresh URL.
 class GeneratedItemImage extends ConsumerStatefulWidget {
-  const GeneratedItemImage({super.key, required this.itemId, required this.imageUrl, this.semanticLabel});
+  const GeneratedItemImage({
+    super.key,
+    required this.itemId,
+    required this.imageUrl,
+    this.semanticLabel,
+    this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
+  });
   final String itemId;
   final String? imageUrl;
   final String? semanticLabel;
+
+  /// [BoxFit.contain] shows the whole garment (Home's stage).
+  final BoxFit fit;
+  final Alignment alignment;
 
   @override
   ConsumerState<GeneratedItemImage> createState() => _GeneratedItemImageState();
@@ -87,7 +98,13 @@ class _GeneratedItemImageState extends ConsumerState<GeneratedItemImage> {
             );
     }
     if (image == null) return const _NoImage();
-    return SignedImage(image: image, onExpired: _reload, semanticLabel: widget.semanticLabel);
+    return SignedImage(
+      image: image,
+      onExpired: _reload,
+      semanticLabel: widget.semanticLabel,
+      fit: widget.fit,
+      alignment: widget.alignment,
+    );
   }
 }
 

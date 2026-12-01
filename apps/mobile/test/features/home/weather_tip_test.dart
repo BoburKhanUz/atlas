@@ -18,4 +18,13 @@ void main() {
     expect(weatherTip(24.9, 0), 'Yengil qatlamlar');
     expect(weatherTip(25, 0), 'Yengil kiyim');
   });
+
+  test('the temperature as on the mockup: a plus above zero, rounded first', () {
+    expect(signedTemperature(8), '+8°');
+    expect(signedTemperature(0.6), '+1°');
+    expect(signedTemperature(0.4), '0°');
+    expect(signedTemperature(-0.4), '0°');
+    expect(signedTemperature(0), '0°');
+    expect(signedTemperature(-3.6), '-4°');
+  });
 }

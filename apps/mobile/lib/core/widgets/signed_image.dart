@@ -135,11 +135,22 @@ class SignedImageProvider extends ImageProvider<SignedImageKey> {
 /// Without a [semanticLabel] the image is decorative (a thumbnail next to
 /// its own text label): it and its placeholders are left out of semantics.
 class SignedImage extends ConsumerStatefulWidget {
-  const SignedImage({super.key, required this.image, this.onExpired, this.fit = BoxFit.cover, this.semanticLabel});
+  const SignedImage({
+    super.key,
+    required this.image,
+    this.onExpired,
+    this.fit = BoxFit.cover,
+    this.alignment = Alignment.center,
+    this.semanticLabel,
+  });
 
   final SignedImageRef image;
   final VoidCallback? onExpired;
   final BoxFit fit;
+
+  /// Where the image sits in its box when [fit] leaves room (Home's stage:
+  /// the bottom, so clothes stand on the podium).
+  final Alignment alignment;
   final String? semanticLabel;
 
   @override
@@ -186,6 +197,7 @@ class _SignedImageState extends ConsumerState<SignedImage> {
       key: ValueKey(widget.image.url.hashCode),
       image: provider,
       fit: widget.fit,
+      alignment: widget.alignment,
       semanticLabel: widget.semanticLabel,
       gaplessPlayback: true,
       frameBuilder: (context, child, frame, sync) => frame == null && !sync ? const _Placeholder(loading: true) : child,

@@ -17,6 +17,7 @@ class AtlasPage extends StatefulWidget {
     this.onRefresh,
     this.floatingActionButton,
     this.header,
+    this.backdrop,
   }) : assert((slivers == null) != (body == null), 'Provide either slivers or body');
 
   final String title;
@@ -32,6 +33,9 @@ class AtlasPage extends StatefulWidget {
   /// Replaces the large title (Home's greeting); [title] stays the name of
   /// the page for screen readers.
   final Widget? header;
+
+  /// A gradient behind the whole page (Home); otherwise the plain background.
+  final Gradient? backdrop;
 
   @override
   State<AtlasPage> createState() => _AtlasPageState();
@@ -130,7 +134,10 @@ class _AtlasPageState extends State<AtlasPage> {
               padding: EdgeInsets.only(bottom: underBar),
               child: fab,
             ),
-      body: onRefresh == null ? scrollView : RefreshIndicator(onRefresh: onRefresh, child: scrollView),
+      body: DecoratedBox(
+        decoration: BoxDecoration(gradient: widget.backdrop),
+        child: onRefresh == null ? scrollView : RefreshIndicator(onRefresh: onRefresh, child: scrollView),
+      ),
     );
   }
 }

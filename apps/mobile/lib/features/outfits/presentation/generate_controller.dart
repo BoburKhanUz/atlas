@@ -207,7 +207,9 @@ class GenerateController extends Notifier<GenerateState> {
         state = const GenerateState(); // sign-in follows
         return;
       }
-      state = state.copyWith(phase: GeneratePhase.failed, failure: () => f);
+      // An automatic request's failure is told on Home's card only: the
+      // Outfits screen shows no error for a request the user never made.
+      state = state.copyWith(phase: interactive ? GeneratePhase.failed : GeneratePhase.idle, failure: () => f);
     }
   }
 

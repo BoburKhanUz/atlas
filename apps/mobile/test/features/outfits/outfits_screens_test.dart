@@ -160,7 +160,7 @@ void main() {
     await app.tap(find.byKey(const Key('weather.locate')));
     expect(app.h.locator.requests, 1);
     expect(find.byKey(const Key('weather.temp')), findsOneWidget);
-    expect(find.text('18°'), findsOneWidget);
+    expect(find.text('+18°'), findsOneWidget, reason: 'Home\'s tile, as on the mockup');
   });
 
   testWidgets('Home: permission denied → explanation + manual city → weather for that city', (tester) async {

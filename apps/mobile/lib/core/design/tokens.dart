@@ -58,6 +58,19 @@ abstract final class AtlasColors {
   /// The bright highlight of the stylist's sparkle avatar.
   static const orchid = Color(0xFFC084FC);
 
+  /// The plain background a cut-out garment photo is placed on (must equal
+  /// BACKGROUND in android/…/SubjectCutout.kt): a surface of this colour
+  /// lets cut-out clothes stand on it without a visible box.
+  static const cutout = Color(0xFFF7F5F1);
+
+  /// Home's backdrop (the 2027 mockup): a violet haze fading to the page.
+  static const homeBackdrop = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFEBE1FF), Color(0xFFF5F0FF), background],
+    stops: [0, 0.45, 1],
+  );
+
   /// Hero cards: from [ink] to [accent].
   static const heroGradient = LinearGradient(
     begin: Alignment.topLeft,
