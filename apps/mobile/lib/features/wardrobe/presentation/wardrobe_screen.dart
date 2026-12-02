@@ -7,6 +7,7 @@ import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/atlas_page.dart';
+import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/state_views.dart';
@@ -16,6 +17,9 @@ import '../providers.dart';
 import 'wardrobe_labels.dart';
 import 'wardrobe_list_controller.dart';
 
+/// The wardrobe in the M5 style (Home's approved look): a header card with
+/// the count, the category filter, the clothes two to a row on cut-out
+/// tiles (each garment whole), and an add button above the tab bar.
 class WardrobeScreen extends ConsumerWidget {
   const WardrobeScreen({super.key});
 
@@ -33,27 +37,33 @@ class WardrobeScreen extends ConsumerWidget {
     void add() => context.push(AtlasRoutes.wardrobeAdd);
 
     final Widget? body = switch (s) {
-      WardrobeListState(status: ListStatus.loading) => const LoadingView(),
-      WardrobeListState(failure: NoNetworkFailure()) => OfflineStateView(onRetry: list.refresh),
-      WardrobeListState(:final failure?) => ErrorStateView(message: failure.userMessage, onRetry: list.refresh),
-      WardrobeListState(items: []) => EmptyStateView(
-        icon: Icons.checkroom_outlined,
-        title: s.category == 'all' ? 'Garderob bo‘sh' : 'Bu toifada kiyim yo‘q',
-        message: 'Kiyimingizni suratga oling — Lookly uni tahlil qilib, garderobingizga qo‘shadi.',
-        actionLabel: 'Kiyim qo‘shish',
-        onAction: add,
+      WardrobeListState(status: ListStatus.loading) => const _LoadingGrid(),
+      // The shared state views fill a box of their own height.
+      WardrobeListState(failure: NoNetworkFailure()) => SizedBox(
+        height: 420,
+        child: OfflineStateView(onRetry: list.refresh),
       ),
+      WardrobeListState(:final failure?) => SizedBox(
+        height: 420,
+        child: ErrorStateView(message: failure.userMessage, onRetry: list.refresh),
+      ),
+      WardrobeListState(items: []) => _Empty(all: s.category == 'all', onAdd: add),
       _ => null,
     };
+    final columns = MediaQuery.sizeOf(context).width >= 600 ? 3 : 2;
+    final rows = (s.items.length / columns).ceil();
 
     return AtlasPage(
       title: 'Garderob',
+      backdrop: AtlasColors.homeBackdrop,
+      header: _Header(state: s),
       onRefresh: list.refresh,
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('wardrobe.add'),
+      floatingActionButton: _VioletPill(
+        tapKey: const Key('wardrobe.add'),
+        label: 'Qo‘shish',
+        semanticLabel: 'Kiyim qo‘shish',
+        icon: Icons.add_a_photo_outlined,
         onPressed: add,
-        icon: const Icon(Icons.add_a_photo_outlined),
-        label: const Text('Qo‘shish'),
       ),
       slivers: [
         if (interrupted != null && !dismissed)
@@ -67,7 +77,10 @@ class WardrobeScreen extends ConsumerWidget {
           child: _CategoryChips(selected: s.category, onSelected: list.setCategory),
         ),
         if (body != null)
-          SliverFillRemaining(hasScrollBody: false, child: SizedBox(height: 420, child: body))
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.sm, AtlasSpacing.screen, 0),
+            sliver: SliverToBoxAdapter(child: body),
+          )
         else ...[
           if (s.refreshFailure case final failure?)
             SliverPadding(
@@ -78,17 +91,30 @@ class WardrobeScreen extends ConsumerWidget {
             ),
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.sm, AtlasSpacing.screen, 0),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 220,
-                mainAxisSpacing: AtlasSpacing.sm,
-                crossAxisSpacing: AtlasSpacing.sm,
-                childAspectRatio: 0.72,
-              ),
-              itemCount: s.items.length,
-              itemBuilder: (context, i) {
-                if (i >= s.items.length - 6) WidgetsBinding.instance.addPostFrameCallback((_) => list.loadMore());
-                return _ItemTile(item: s.items[i], onExpired: list.refreshUrls);
+            // Rows of equal tiles, each as tall as its content (a long name
+            // at a large text size gets a second line, never cut off).
+            sliver: SliverList.builder(
+              itemCount: rows,
+              itemBuilder: (context, row) {
+                if (row >= rows - 3) WidgetsBinding.instance.addPostFrameCallback((_) => list.loadMore());
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AtlasCards.gap),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (var c = 0; c < columns; c++) ...[
+                          if (c > 0) const SizedBox(width: AtlasCards.gap),
+                          Expanded(
+                            child: row * columns + c < s.items.length
+                                ? _ItemTile(item: s.items[row * columns + c], onExpired: list.refreshUrls)
+                                : const SizedBox.shrink(),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
               },
             ),
           ),
@@ -101,6 +127,53 @@ class WardrobeScreen extends ConsumerWidget {
   }
 }
 
+/// "Garderobim" and how many clothes the whole wardrobe has.
+class _Header extends StatelessWidget {
+  const _Header({required this.state});
+  final WardrobeListState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final overview = state.overview;
+    final count = overview == null ? null : '${overview.count}${overview.more ? '+' : ''} ta kiyim';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, AtlasSpacing.sm),
+      child: LooklyCard(
+        padding: const EdgeInsets.fromLTRB(20, AtlasSpacing.sm, 20, AtlasSpacing.sm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // One line: it shrinks rather than breaks at a large text size.
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'Garderobim',
+                maxLines: 1,
+                style: text.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AtlasColors.ink,
+                  fontSize: 26,
+                  height: 1.15,
+                ),
+              ),
+            ),
+            if (count != null)
+              Text(
+                count,
+                key: const Key('wardrobe.count'),
+                style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 15, height: 1.3),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The filter: one pill per category, as wide as its label (never cut), in a
+/// row that scrolls sideways and fades out at its end to show there is more.
 class _CategoryChips extends StatelessWidget {
   const _CategoryChips({required this.selected, required this.onSelected});
   final String selected;
@@ -108,27 +181,85 @@ class _CategoryChips extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen, vertical: AtlasSpacing.xs),
-      child: Row(
-        children: [
-          for (final c in wardrobeCategories)
-            Padding(
-              padding: const EdgeInsets.only(right: AtlasSpacing.xs),
-              child: ChoiceChip(
-                key: Key('wardrobe.category.$c'),
-                label: Text(WardrobeLabels.category(c)),
-                selected: selected == c,
-                onSelected: (_) => onSelected(c),
+    final text = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    // The pill looks compact (as in the mockup); the area that takes the tap
+    // around it is the full 48 pt a finger needs.
+    final pillHeight = 14 + scaler.scale(22);
+    final rowHeight = pillHeight < 48 ? 48.0 : pillHeight;
+    return SizedBox(
+      height: rowHeight,
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (rect) => const LinearGradient(
+          colors: [AtlasColors.ink, AtlasColors.ink, AtlasColors.sheenClear],
+          stops: [0, 0.92, 1],
+        ).createShader(rect),
+        child: ListView.separated(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
+          itemCount: wardrobeCategories.length,
+          separatorBuilder: (_, _) => const SizedBox(width: AtlasSpacing.xxs),
+          itemBuilder: (context, i) {
+            final c = wardrobeCategories[i];
+            final on = selected == c;
+            final pill = DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: on ? AtlasColors.violetCard : null,
+                color: on ? null : AtlasColors.surface.withValues(alpha: 0.86),
+                borderRadius: BorderRadius.circular(AtlasRadii.pill),
+                border: Border.all(color: on ? AtlasColors.accentBright : AtlasColors.surface, width: 1.5),
+                boxShadow: on ? AtlasShadows.lift : AtlasShadows.tile,
               ),
-            ),
-        ],
+              child: SizedBox(
+                height: pillHeight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Center(
+                    widthFactor: 1,
+                    child: Text(
+                      WardrobeLabels.category(c),
+                      maxLines: 1,
+                      style: text.labelLarge?.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: on ? AtlasColors.onAccent : AtlasColors.ink,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+            return Semantics(
+              button: true,
+              selected: on,
+              label: WardrobeLabels.category(c),
+              excludeSemantics: true,
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  key: Key('wardrobe.category.$c'),
+                  customBorder: const StadiumBorder(),
+                  onTap: () => onSelected(c),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs),
+                    child: SizedBox(
+                      height: rowHeight,
+                      child: Center(widthFactor: 1, child: pill),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
 }
 
+/// One garment: its whole photo on the cut-out colour, its name (two lines
+/// at most) and its colours.
 class _ItemTile extends StatelessWidget {
   const _ItemTile({required this.item, required this.onExpired});
   final WardrobeItem item;
@@ -139,78 +270,247 @@ class _ItemTile extends StatelessWidget {
     final thumb = thumbnailOf(item);
     final label = WardrobeLabels.itemName(category: item.category, subcategory: item.subcategory, colors: item.colors);
     final swatches = [for (final c in item.colors.take(3)) ?WardrobeLabels.swatch(c)];
+    final text = Theme.of(context).textTheme;
     return Semantics(
       button: true,
       label: label,
-      child: InkWell(
+      excludeSemantics: true,
+      child: LooklyCard(
         key: Key('wardrobe.item.${item.id}'),
-        borderRadius: AtlasRadii.card,
+        padding: const EdgeInsets.all(AtlasSpacing.xs),
         onTap: () => context.push(AtlasRoutes.wardrobeItem(item.id)),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: ClipRRect(
-                borderRadius: AtlasRadii.card,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    thumb == null
-                        ? const ColoredBox(color: AtlasColors.skeleton, child: Icon(Icons.checkroom_outlined))
-                        : SignedImage(image: thumb, onExpired: onExpired),
-                    if (needsReview(item))
-                      Positioned(
-                        left: AtlasSpacing.xs,
-                        top: AtlasSpacing.xs,
-                        right: AtlasSpacing.xs,
-                        child: Align(
-                          alignment: Alignment.topLeft,
-                          child: Container(
-                            key: Key('wardrobe.review.${item.id}'),
-                            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: AtlasColors.warningSoft,
-                              borderRadius: BorderRadius.circular(AtlasRadii.pill),
-                            ),
-                            child: Text(
-                              'Tekshiring',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AtlasColors.warning),
+            // Wider than tall, as in the mockup: the whole garment fits.
+            AspectRatio(
+              aspectRatio: 1.3,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: AtlasColors.cutout,
+                  borderRadius: BorderRadius.circular(AtlasCards.inner),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AtlasCards.inner),
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (thumb == null)
+                        const Icon(Icons.checkroom_outlined, color: AtlasColors.textSecondary)
+                      else
+                        Padding(
+                          padding: const EdgeInsets.all(AtlasSpacing.xxs),
+                          child: SignedImage(image: thumb, onExpired: onExpired, fit: BoxFit.contain),
+                        ),
+                      if (needsReview(item))
+                        Positioned(
+                          left: AtlasSpacing.xs,
+                          top: AtlasSpacing.xs,
+                          right: AtlasSpacing.xs,
+                          child: Align(
+                            alignment: Alignment.topLeft,
+                            child: Container(
+                              key: Key('wardrobe.review.${item.id}'),
+                              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: AtlasColors.reviewBadge,
+                                borderRadius: BorderRadius.circular(AtlasRadii.pill),
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Tekshiring',
+                                  maxLines: 1,
+                                  style: text.labelSmall?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w700),
+                                ),
+                              ),
                             ),
                           ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(AtlasSpacing.xxs, AtlasSpacing.xs, AtlasSpacing.xxs, AtlasSpacing.xxs),
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AtlasColors.ink,
+                  fontSize: 15,
+                  height: 1.2,
+                ),
+              ),
+            ),
+            if (swatches.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AtlasSpacing.xxs, 2, AtlasSpacing.xxs, AtlasSpacing.xxs),
+                child: Row(
+                  children: [
+                    for (final c in swatches)
+                      Container(
+                        width: 14,
+                        height: 14,
+                        margin: const EdgeInsets.only(right: AtlasSpacing.xxs),
+                        decoration: BoxDecoration(
+                          color: c,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: AtlasColors.hairline),
                         ),
                       ),
                   ],
                 ),
               ),
-            ),
-            const SizedBox(height: AtlasSpacing.xs),
-            Row(
-              children: [
-                for (final c in swatches)
-                  Container(
-                    width: 12,
-                    height: 12,
-                    margin: const EdgeInsets.only(right: AtlasSpacing.xxs),
-                    decoration: BoxDecoration(
-                      color: c,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AtlasColors.hairline),
-                    ),
-                  ),
-                if (swatches.isNotEmpty) const SizedBox(width: AtlasSpacing.xxs),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.labelLarge,
-                  ),
-                ),
-              ],
-            ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// No clothes yet (or none in this category): the approved photo
+/// illustration and the way to add the first one.
+class _Empty extends StatelessWidget {
+  const _Empty({required this.all, required this.onAdd});
+  final bool all;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return LooklyCard(
+      key: const Key('wardrobe.empty'),
+      padding: const EdgeInsets.all(AtlasSpacing.lg),
+      child: Column(
+        children: [
+          Image.asset('assets/illustrations/intro_photo.webp', height: 220, excludeFromSemantics: true),
+          const SizedBox(height: AtlasSpacing.md),
+          Text(
+            all ? 'Garderob bo‘sh' : 'Bu toifada kiyim yo‘q',
+            textAlign: TextAlign.center,
+            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 26),
+          ),
+          const SizedBox(height: AtlasSpacing.xs),
+          Text(
+            'Kiyimingizni suratga oling — Lookly uni tahlil qilib, garderobingizga qo‘shadi.',
+            textAlign: TextAlign.center,
+            style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+          ),
+          const SizedBox(height: AtlasSpacing.lg),
+          _VioletPill(label: 'Kiyim qo‘shish', onPressed: onAdd, expand: true),
+        ],
+      ),
+    );
+  }
+}
+
+/// Loading: the grid's shape in skeletons.
+class _LoadingGrid extends StatelessWidget {
+  const _LoadingGrid();
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Yuklanmoqda',
+      liveRegion: true,
+      child: ExcludeSemantics(
+        child: Column(
+          children: [
+            for (var r = 0; r < 2; r++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AtlasCards.gap),
+                child: Row(
+                  children: [
+                    for (var c = 0; c < 2; c++) ...[
+                      if (c > 0) const SizedBox(width: AtlasCards.gap),
+                      const Expanded(
+                        child: AspectRatio(
+                          aspectRatio: 1 / 1.35,
+                          child: Skeleton(radius: AtlasCards.radius),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The violet gradient pill of the mockups: "Qo‘shish" above the tab bar,
+/// and the full-width "Kiyim qo‘shish" of the empty wardrobe.
+class _VioletPill extends StatelessWidget {
+  const _VioletPill({
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.expand = false,
+    this.tapKey,
+    this.semanticLabel,
+  });
+  final String label;
+  final VoidCallback onPressed;
+  final IconData? icon;
+  final bool expand;
+  final Key? tapKey;
+
+  /// What a screen reader says, when it differs from [label].
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      button: true,
+      label: semanticLabel ?? label,
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: AtlasColors.violetCard,
+          borderRadius: BorderRadius.all(Radius.circular(AtlasRadii.pill)),
+          boxShadow: AtlasShadows.lift,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            key: tapKey,
+            borderRadius: const BorderRadius.all(Radius.circular(AtlasRadii.pill)),
+            onTap: onPressed,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                child: Row(
+                  mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (icon != null) ...[
+                      Icon(icon, color: AtlasColors.onAccent, size: 22),
+                      const SizedBox(width: AtlasSpacing.xs),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        textAlign: TextAlign.center,
+                        style: text.titleMedium?.copyWith(
+                          color: AtlasColors.onAccent,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 16,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -256,9 +556,13 @@ class _InterruptedNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       key: const Key('wardrobe.interrupted'),
-      margin: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.xs),
-      padding: const EdgeInsets.all(AtlasSpacing.sm),
-      decoration: const BoxDecoration(color: AtlasColors.warningSoft, borderRadius: AtlasRadii.field),
+      margin: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.sm),
+      padding: const EdgeInsets.fromLTRB(AtlasCards.padding, AtlasCards.padding, AtlasSpacing.xs, AtlasSpacing.xxs),
+      decoration: BoxDecoration(
+        color: AtlasColors.warningSoft,
+        borderRadius: BorderRadius.circular(AtlasCards.inner),
+        border: Border.all(color: AtlasColors.surface, width: 1.5),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

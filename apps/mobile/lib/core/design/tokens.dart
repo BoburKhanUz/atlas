@@ -55,6 +55,18 @@ abstract final class AtlasColors {
   /// The light violet wash of the stylist card (Home mockup).
   static const lilac = Color(0xFFF4EEFF);
 
+  /// The violet of Home's "today" card, also for selected pills and the
+  /// add button.
+  static const violetCard = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [accent, accentBright],
+  );
+
+  /// The "Tekshiring" badge on a garment whose analysis needs a look
+  /// (the Wardrobe mockup's amber; ink text on it).
+  static const reviewBadge = Color(0xFFFCD47A);
+
   /// The soft light in a corner of the violet card, and its clear edge.
   static const sheen = Color(0x29FFFFFF);
   static const sheenClear = Color(0x00FFFFFF);

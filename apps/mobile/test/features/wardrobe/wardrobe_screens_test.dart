@@ -8,6 +8,7 @@ import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/item_detail_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/wardrobe_messages.dart';
+import 'package:atlas_mobile/features/wardrobe/presentation/wardrobe_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +26,16 @@ void main() {
     await app.start();
     expect(find.byKey(const Key('wardrobe.item.a')), findsOneWidget);
     expect(find.byKey(const Key('wardrobe.item.b')), findsOneWidget);
-    await app.tap(find.byKey(const Key('wardrobe.category.shoes')));
+    // The category row scrolls sideways: bring "Poyabzal" into view first.
+    final row = find
+        .ancestor(of: find.byKey(const Key('wardrobe.category.all')), matching: find.byType(Scrollable))
+        .first;
+    await tester.drag(row, const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('wardrobe.category.shoes')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
+    await tester.pump();
     expect(app.h.backend.to(P.wardrobe).last.uri.queryParameters['category'], 'shoes');
   });
 
@@ -33,7 +43,9 @@ void main() {
     final app = App(tester);
     await app.start(wardrobe: (r) => JsonReply(200, pageJson(const [])));
     expect(find.text('Garderob bo‘sh'), findsOneWidget);
-    await app.tap(find.text('Kiyim qo‘shish'));
+    // The empty card is tall: bring its button to the middle (clear of the
+    // floating tab bar) before tapping it.
+    await app.reveal(find.text('Kiyim qo‘shish'), screen: WardrobeScreen);
     expect(find.byType(AddItemScreen), findsOneWidget);
   });
 

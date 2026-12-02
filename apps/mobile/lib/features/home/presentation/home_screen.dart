@@ -10,6 +10,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/atlas_page.dart';
+import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/stylist_avatar.dart';
@@ -182,38 +183,6 @@ const _months = [
 /// "Dushanba, 19-oktabr".
 String uzbekDate(DateTime d) => '${_weekdays[d.weekday - 1]}, ${d.day}-${_months[d.month - 1]}';
 
-/// A card of the Home grid: frosted white over the violet haze, the
-/// mockup's 28 px corners and a soft violet shadow.
-class _Tile extends StatelessWidget {
-  const _Tile({required this.child, this.onTap, this.padding = const EdgeInsets.all(AtlasCards.padding), super.key});
-
-  final Widget child;
-  final VoidCallback? onTap;
-  final EdgeInsets padding;
-
-  static const radius = AtlasCards.shape;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AtlasColors.surface.withValues(alpha: 0.86),
-        borderRadius: radius,
-        border: Border.all(color: AtlasColors.surface, width: 1.5),
-        boxShadow: AtlasShadows.tile,
-      ),
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: Padding(padding: padding, child: child),
-        ),
-      ),
-    );
-  }
-}
-
 class _Header extends ConsumerWidget {
   const _Header({required this.now});
   final DateTime now;
@@ -225,7 +194,7 @@ class _Header extends ConsumerWidget {
     final first = name == null || name.isEmpty ? null : name.split(RegExp(r'\s+')).first;
     return Padding(
       padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, AtlasSpacing.sm),
-      child: _Tile(
+      child: LooklyCard(
         padding: const EdgeInsets.fromLTRB(AtlasCards.padding, AtlasSpacing.sm, AtlasSpacing.sm, AtlasSpacing.sm),
         child: Row(
           children: [
@@ -554,7 +523,7 @@ class _WeatherTile extends ConsumerWidget {
     final icon = _icons.contains(w.condition) ? w.condition : 'cloudy';
     final place = s.source == LocationSource.city ? (s.city?.name ?? 'Shahar') : 'Joylashuvingiz';
     final busy = s.status == WeatherStatus.locating || s.status == WeatherStatus.loading;
-    return _Tile(
+    return LooklyCard(
       key: const Key('home.weather'),
       // The full card (a city, my location, a retry) in a sheet.
       onTap: () => showModalBottomSheet<void>(
@@ -657,7 +626,7 @@ class _WardrobeTile extends ConsumerWidget {
     final failed = overview == null && s.failure != null;
     final count = overview?.count;
     final thumbs = [for (final item in overview?.newest ?? const <WardrobeItem>[]) ?thumbnailOf(item)];
-    return _Tile(
+    return LooklyCard(
       key: const Key('home.wardrobe'),
       onTap: () => context.go(AtlasRoutes.wardrobe),
       child: Column(
@@ -829,7 +798,7 @@ class _Occasions extends ConsumerWidget {
       );
     }
 
-    return _Tile(
+    return LooklyCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -863,14 +832,14 @@ class _StylistCard extends StatelessWidget {
     return DecoratedBox(
       decoration: const BoxDecoration(
         gradient: LinearGradient(colors: [AtlasColors.lilac, AtlasColors.surface]),
-        borderRadius: _Tile.radius,
+        borderRadius: AtlasCards.shape,
         boxShadow: AtlasShadows.tile,
       ),
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
           key: const Key('home.stylist'),
-          borderRadius: _Tile.radius,
+          borderRadius: AtlasCards.shape,
           onTap: () => context.push(AtlasRoutes.stylistNew),
           child: Padding(
             padding: const EdgeInsets.all(AtlasCards.padding),
