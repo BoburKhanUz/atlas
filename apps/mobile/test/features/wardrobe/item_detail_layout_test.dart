@@ -79,8 +79,14 @@ void main() {
       // Each row of attributes whole, and the "To‘g‘ri" / "Tuzatish" of
       // the two to check at least 48 pt tall.
       for (final field in ['category', 'material', 'pattern', 'fit', 'formality']) {
-        final row = find.byKey(Key('review.$field'), skipOffstage: false);
+        // (Found on screen: a row scrolled out of view would check nothing.)
+        final row = find.byKey(Key('review.$field'));
         await tester.scrollUntilVisible(row, 120, scrollable: page);
+        expect(
+          find.descendant(of: row, matching: find.byType(RichText)),
+          findsWidgets,
+          reason: field,
+        );
         expectWhole(tester, row, field);
       }
       for (final field in ['material', 'fit']) {

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../data/analysis_review.dart';
 import '../data/item_edit.dart';
 import 'wardrobe_labels.dart';
@@ -72,12 +73,12 @@ class ReviewBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: AtlasColors.warningSoft,
         borderRadius: BorderRadius.circular(AtlasCards.inner),
-        border: Border.all(color: AtlasColors.reviewBadge.withValues(alpha: 0.6)),
+        border: Border.all(color: AtlasColors.reviewBadge.withValues(alpha: 0.25)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline_rounded, color: AtlasColors.warning, size: 22),
+          const LucideIcon(LucideGlyph.info, color: AtlasColors.warning, size: 22),
           const SizedBox(width: AtlasSpacing.xs),
           Expanded(
             child: Text(
@@ -106,6 +107,7 @@ class AttributeReviewList extends StatelessWidget {
     required this.onAcknowledge,
     required this.onEdit,
     this.showBanner = true,
+    this.hideEmpty = false,
   });
 
   final WardrobeItem item;
@@ -114,13 +116,20 @@ class AttributeReviewList extends StatelessWidget {
   final VoidCallback? onEdit;
   final bool showBanner;
 
+  /// Leave out attributes with no value ("—") unless one needs checking
+  /// (the item page; the add screen shows them all, to be filled in).
+  final bool hideEmpty;
+
   @override
   Widget build(BuildContext context) {
     final draft = ItemDraft.of(item);
     final levels = confidenceLevels(item.confidences);
     final corrected = correctedAttributes(item);
     final toReview = attributesToReview(item, acknowledged: acknowledged);
-    final rows = ItemAttribute.values;
+    final rows = [
+      for (final a in ItemAttribute.values)
+        if (!hideEmpty || toReview.contains(a) || attributeValue(draft, a) != '—') a,
+    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -184,64 +193,107 @@ class _Row extends StatelessWidget {
     final tag = corrected
         ? const _Tag(label: 'Siz tuzatgansiz')
         : (needsReview || level == null || level == ConfidenceLevel.high ? null : ConfidenceChip(level: level!));
+    final valueStyle = text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 15);
+    final nameBlock = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            if (needsReview) ...[
+              Semantics(
+                label: ConfidenceChip.label(level ?? ConfidenceLevel.low),
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(color: AtlasColors.reviewDot, shape: BoxShape.circle),
+                ),
+              ),
+              const SizedBox(width: AtlasSpacing.xs),
+            ],
+            Flexible(
+              child: Text(name, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+            ),
+          ],
+        ),
+        if (needsReview)
+          // Under the name's text (past the dot); each word's own padding
+          // is xs, so the first starts where the name does.
+          Padding(
+            padding: const EdgeInsets.only(left: 8),
+            child: Wrap(
+              children: [
+                _Action(label: 'To‘g‘ri', onTap: onAcknowledge),
+                if (onEdit != null) _Action(label: 'Tuzatish', onTap: onEdit!),
+              ],
+            ),
+          ),
+      ],
+    );
+    final valueBlock = Wrap(
+      spacing: AtlasSpacing.xs,
+      runSpacing: AtlasSpacing.xxs,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        Text(value, style: valueStyle),
+        ?tag,
+      ],
+    );
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.sm),
+      // A row to check ends with its 48 pt actions: they are its bottom room.
+      padding: EdgeInsets.only(top: AtlasSpacing.xs, bottom: needsReview ? 0 : AtlasSpacing.xs),
       decoration: BoxDecoration(
         border: last ? null : const Border(bottom: BorderSide(color: AtlasColors.hairline)),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Name and value side by side, each half; when the value's longest
+          // word or its tag would not fit in half (a narrow phone, large
+          // text), the value goes under the name.
+          final half = (box.maxWidth - AtlasSpacing.sm) / 2;
+          if (half < _needs(context, valueStyle, tag != null)) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    if (needsReview) ...[
-                      Semantics(
-                        label: ConfidenceChip.label(level ?? ConfidenceLevel.low),
-                        child: Container(
-                          width: 8,
-                          height: 8,
-                          decoration: const BoxDecoration(color: AtlasColors.reviewDot, shape: BoxShape.circle),
-                        ),
-                      ),
-                      const SizedBox(width: AtlasSpacing.xs),
-                    ],
-                    Flexible(
-                      child: Text(name, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
-                    ),
-                  ],
-                ),
-                if (needsReview)
-                  Wrap(
-                    children: [
-                      _Action(label: 'To‘g‘ri', onTap: onAcknowledge),
-                      if (onEdit != null) _Action(label: 'Tuzatish', onTap: onEdit!),
-                    ],
-                  ),
+                nameBlock,
+                const SizedBox(height: AtlasSpacing.xxs),
+                valueBlock,
               ],
-            ),
-          ),
-          const SizedBox(width: AtlasSpacing.sm),
-          Expanded(
-            child: Wrap(
-              spacing: AtlasSpacing.xs,
-              runSpacing: AtlasSpacing.xxs,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  value,
-                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 15),
-                ),
-                ?tag,
-              ],
-            ),
-          ),
-        ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: nameBlock),
+              const SizedBox(width: AtlasSpacing.sm),
+              Expanded(child: valueBlock),
+            ],
+          );
+        },
       ),
     );
+  }
+
+  /// The width the value column needs: its longest word, and the tag on
+  /// one line ("Siz tuzatgansiz", a confidence), at the current text size.
+  double _needs(BuildContext context, TextStyle? valueStyle, bool tagged) {
+    final scaler = MediaQuery.textScalerOf(context);
+    double width(String s, TextStyle? style) {
+      final p = TextPainter(
+        text: TextSpan(text: s, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final w = p.width;
+      p.dispose();
+      return w;
+    }
+
+    final word = value.split(RegExp(r'[\s,]+')).map((w) => width(w, valueStyle)).fold(0.0, (a, b) => a > b ? a : b);
+    if (!tagged) return word;
+    final tagLabel = corrected ? 'Siz tuzatgansiz' : ConfidenceChip.label(level!);
+    final tagWidth = width(tagLabel, Theme.of(context).textTheme.labelSmall) + 2 * AtlasSpacing.xs;
+    return word > tagWidth ? word : tagWidth;
   }
 }
 

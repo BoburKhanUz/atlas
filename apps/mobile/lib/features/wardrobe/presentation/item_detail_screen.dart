@@ -60,7 +60,11 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   final _acknowledged = <ItemAttribute>{};
 
   Future<void> _delete() async {
-    final confirmed = await showDialog<bool>(context: context, builder: (_) => const _DeleteDialog());
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierColor: AtlasColors.ink.withValues(alpha: 0.4),
+      builder: (_) => const _DeleteDialog(),
+    );
     if (confirmed != true || !mounted) return;
     setState(() => _deleting = true);
     final messenger = ScaffoldMessenger.of(context);
@@ -92,7 +96,8 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         item: value,
         acknowledged: _acknowledged,
         onAcknowledge: (a) => setState(() => _acknowledged.add(a)),
-        onEdit: () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
+        // While the item is being deleted, it is no longer edited.
+        onEdit: _deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
         onExpired: _refreshImage,
       ),
       AsyncError(error: NoNetworkFailure()) => OfflineStateView(
@@ -120,7 +125,14 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(AtlasSpacing.xs, AtlasSpacing.xxs, AtlasSpacing.xs, 0),
+                // The buttons' circles line up with the content (a 44 pt circle in
+                // each 48 pt target).
+                padding: const EdgeInsets.fromLTRB(
+                  AtlasSpacing.screen - 2,
+                  AtlasSpacing.xxs,
+                  AtlasSpacing.screen - 2,
+                  0,
+                ),
                 child: Row(
                   children: [
                     RoundIconButton(
@@ -137,6 +149,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                         label: 'Tuzatish',
                         onPressed: _deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
                       ),
+                      const SizedBox(width: AtlasSpacing.xs),
                       RoundIconButton(
                         key: const Key('item.delete'),
                         glyph: LucideGlyph.trash,
@@ -149,7 +162,19 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                   ],
                 ),
               ),
-              Expanded(child: body),
+              // Content scrolled up fades out under the buttons, never cut hard.
+              Expanded(
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (rect) => LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: const [AtlasColors.sheenClear, AtlasColors.ink],
+                    stops: [0, rect.height == 0 ? 0 : (AtlasSpacing.md / rect.height).clamp(0, 1)],
+                  ).createShader(rect),
+                  child: body,
+                ),
+              ),
             ],
           ),
         ),
@@ -169,7 +194,7 @@ class _Details extends StatelessWidget {
   final WardrobeItem item;
   final Set<ItemAttribute> acknowledged;
   final void Function(ItemAttribute) onAcknowledge;
-  final VoidCallback onEdit;
+  final VoidCallback? onEdit;
   final VoidCallback onExpired;
 
   @override
@@ -180,7 +205,7 @@ class _Details extends StatelessWidget {
     final toReview = attributesToReview(item, acknowledged: acknowledged);
     final bottom = MediaQuery.paddingOf(context).bottom;
     return ListView(
-      padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, AtlasSpacing.xl + bottom),
+      padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, AtlasSpacing.xl + bottom),
       children: [
         if (image != null)
           // The whole garment on the cut-out colour, in a wide card.
@@ -191,7 +216,7 @@ class _Details extends StatelessWidget {
               child: ColoredBox(
                 color: AtlasColors.cutout,
                 child: AspectRatio(
-                  aspectRatio: 1.5,
+                  aspectRatio: 1.7,
                   child: Padding(
                     padding: const EdgeInsets.all(AtlasSpacing.sm),
                     child: SignedImage(
@@ -235,6 +260,7 @@ class _Details extends StatelessWidget {
           onAcknowledge: onAcknowledge,
           onEdit: onEdit,
           showBanner: false,
+          hideEmpty: true,
         ),
         if (item.wasCorrected) ...[
           const SizedBox(height: AtlasSpacing.lg),
