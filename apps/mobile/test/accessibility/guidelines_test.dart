@@ -178,7 +178,7 @@ void main() {
     await app.tap(find.byKey(const Key('outfits.generate')));
     await app.reveal('candidate.t1');
     expect(find.byType(SignedImage), findsWidgets);
-    expect(images, findsNothing, reason: 'candidate thumbnails: the item name is the text below');
+    expect(images, findsNothing, reason: 'candidate thumbnails: the tile is read as the item name and role');
     await app.reveal('outfits.tabs');
     await app.tap(find.descendant(of: find.byKey(const Key('outfits.tabs')), matching: find.text('Saqlangan')));
     expect(find.byType(SignedImage), findsWidgets);

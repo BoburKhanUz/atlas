@@ -206,7 +206,8 @@ void main() {
     expect(find.byKey(const Key('candidate.t1')), findsOneWidget);
     expect(find.text('Ob-havoga mos'), findsWidgets);
     expect(find.text('weather'), findsNothing); // internal reason codes are never shown
-    expect(find.text('Poyabzal'), findsWidgets); // layering role label
+    // Each tile is read as "name, layering role" (the mockup shows no text).
+    expect(find.bySemanticsLabel(RegExp(r', poyabzal$')), findsWidgets);
     await app.reveal(find.byKey(const Key('candidate.t1.why')));
     expect(find.byKey(const Key('candidate.t1.explanation')), findsOneWidget);
     await app.reveal(find.byKey(const Key('candidate.t1.like')));

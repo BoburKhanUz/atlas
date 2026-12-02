@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:atlas_api/atlas_api.dart' show OutfitSummary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -5,13 +7,17 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/format/uzbek_date.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/widgets/atlas_button.dart';
-import '../../../core/widgets/atlas_card.dart';
 import '../../../core/widgets/atlas_page.dart';
+import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_header_card.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lookly_pill_row.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../../weather/presentation/weather_card.dart';
+import '../../weather/presentation/weather_strip.dart';
+import '../../weather/presentation/weather_visuals.dart';
 import '../data/outfits_repository.dart';
 import '../providers.dart';
 import 'candidate_card.dart';
@@ -19,6 +25,8 @@ import 'outfit_images.dart';
 import 'outfit_labels.dart';
 import 'outfit_list_controller.dart';
 
+/// Obrazlar (the M5 mockups): suggestions for today, the saved outfits and
+/// the recent ones, switched by a glass segmented control.
 class OutfitsScreen extends ConsumerWidget {
   const OutfitsScreen({super.key});
 
@@ -27,6 +35,8 @@ class OutfitsScreen extends ConsumerWidget {
     final tab = ref.watch(outfitsTabProvider);
     return AtlasPage(
       title: 'Obrazlar',
+      backdrop: AtlasColors.homeBackdrop,
+      header: const LooklyHeaderCard(title: 'Obrazlar'),
       onRefresh: switch (tab) {
         OutfitsTab.suggest => null,
         OutfitsTab.saved => () => ref.read(outfitListProvider(true).notifier).refresh(),
@@ -34,18 +44,12 @@ class OutfitsScreen extends ConsumerWidget {
       },
       slivers: [
         SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
+          padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xxs, AtlasSpacing.screen, 0),
           sliver: SliverToBoxAdapter(
-            child: SegmentedButton<OutfitsTab>(
+            child: _TabSwitch(
               key: const Key('outfits.tabs'),
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: OutfitsTab.suggest, label: Text('Tavsiya')),
-                ButtonSegment(value: OutfitsTab.saved, label: Text('Saqlangan')),
-                ButtonSegment(value: OutfitsTab.recent, label: Text('So‘nggi')),
-              ],
-              selected: {tab},
-              onSelectionChanged: (s) => ref.read(outfitsTabProvider.notifier).show(s.single),
+              selected: tab,
+              onSelected: ref.read(outfitsTabProvider.notifier).show,
             ),
           ),
         ),
@@ -61,6 +65,94 @@ class OutfitsScreen extends ConsumerWidget {
   }
 }
 
+const _tabLabels = {OutfitsTab.suggest: 'Tavsiya', OutfitsTab.saved: 'Saqlangan', OutfitsTab.recent: 'So‘nggi'};
+
+/// Three equal segments on a frosted pill; the chosen one violet. Each
+/// segment is a 48 pt (or taller, with large text) tab a screen reader
+/// reads as selected or not.
+class _TabSwitch extends StatelessWidget {
+  const _TabSwitch({super.key, required this.selected, required this.onSelected});
+  final OutfitsTab selected;
+  final ValueChanged<OutfitsTab> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final height = math.max(48.0, 18 + MediaQuery.textScalerOf(context).scale(22));
+    const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
+    final tabs = OutfitsTab.values;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AtlasColors.surface.withValues(alpha: 0.86),
+        borderRadius: radius,
+        border: Border.all(color: AtlasColors.surface, width: 1.5),
+        boxShadow: AtlasShadows.tile,
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(3),
+        child: SizedBox(
+          height: height,
+          child: Row(
+            children: [
+              for (final (i, t) in tabs.indexed) ...[
+                // A hairline between two segments that are both unselected.
+                if (i > 0)
+                  Container(
+                    width: 1,
+                    height: height * 0.5,
+                    color: t == selected || tabs[i - 1] == selected ? AtlasColors.sheenClear : AtlasColors.hairline,
+                  ),
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: t == selected,
+                    label: _tabLabels[t],
+                    onTap: () => onSelected(t),
+                    excludeSemantics: true,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: t == selected ? AtlasColors.violetCard : null,
+                        borderRadius: radius,
+                        boxShadow: t == selected ? AtlasShadows.lift : null,
+                      ),
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          key: Key('outfits.tab.${t.name}'),
+                          borderRadius: radius,
+                          onTap: () => onSelected(t),
+                          child: Center(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
+                              // One word: shrinks rather than breaks or cuts.
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  _tabLabels[t]!,
+                                  maxLines: 1,
+                                  style: text.titleMedium?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 16,
+                                    color: t == selected ? AtlasColors.onAccent : AtlasColors.ink,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Suggestions extends ConsumerWidget {
   const _Suggestions();
 
@@ -72,44 +164,52 @@ class _Suggestions extends ConsumerWidget {
     final generating = s.phase == GeneratePhase.generating;
     final result = s.result;
     final used = result?.weatherUsed;
+    const occasions = [null, ...outfitOccasions];
 
-    return SliverPadding(
+    Widget padded(Widget child) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
-      sliver: SliverList.list(
-        children: [
-          const WeatherCard(),
-          const SizedBox(height: AtlasSpacing.md),
-          Text('Qayerga?', style: text.titleSmall),
-          const SizedBox(height: AtlasSpacing.xs),
-          Wrap(
-            spacing: AtlasSpacing.xs,
-            runSpacing: AtlasSpacing.xs,
-            children: [
-              ChoiceChip(
-                key: const Key('outfits.occasion.any'),
-                label: const Text('Farqi yo‘q'),
-                selected: s.occasion == null,
-                onSelected: generating ? null : (_) => c.chooseOccasion(null),
-              ),
-              for (final o in outfitOccasions)
-                ChoiceChip(
-                  key: Key('outfits.occasion.$o'),
-                  label: Text(OutfitLabels.occasion(o)),
-                  selected: s.occasion == o,
-                  onSelected: generating ? null : (_) => c.chooseOccasion(o),
-                ),
-            ],
+      child: child,
+    );
+
+    return SliverList.list(
+      children: [
+        padded(const WeatherStrip()),
+        const SizedBox(height: AtlasSpacing.lg),
+        padded(
+          Semantics(
+            header: true,
+            child: Text(
+              'Qayerga?',
+              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 24),
+            ),
           ),
-          const SizedBox(height: AtlasSpacing.md),
-          AtlasButton(
-            key: const Key('outfits.generate'),
+        ),
+        const SizedBox(height: AtlasSpacing.xs),
+        LooklyPillRow(
+          pills: [
+            for (final o in occasions)
+              LooklyPill(
+                key: Key('outfits.occasion.${o ?? 'any'}'),
+                label: o == null ? 'Farqi yo‘q' : OutfitLabels.occasion(o),
+                selected: s.occasion == o,
+              ),
+          ],
+          onSelected: generating ? null : (i) => c.chooseOccasion(occasions[i]),
+        ),
+        const SizedBox(height: AtlasSpacing.md),
+        padded(
+          LooklyPillButton(
+            tapKey: const Key('outfits.generate'),
             label: result == null ? 'Obraz tanlash' : 'Boshqa variant',
-            icon: result == null ? Icons.auto_awesome_rounded : Icons.refresh_rounded,
+            icon: result == null ? Icons.auto_awesome_rounded : Icons.autorenew_rounded,
             loading: generating,
+            expand: true,
             onPressed: c.generate,
           ),
-          if (s.phase == GeneratePhase.failed) ...[
-            const SizedBox(height: AtlasSpacing.sm),
+        ),
+        if (s.phase == GeneratePhase.failed) ...[
+          const SizedBox(height: AtlasSpacing.sm),
+          padded(
             Text(
               s.failure is NoNetworkFailure
                   ? 'Internet aloqasi yo‘q. Ulanib, qayta urinib ko‘ring.'
@@ -117,46 +217,61 @@ class _Suggestions extends ConsumerWidget {
               key: const Key('outfits.failure'),
               style: text.bodyMedium?.copyWith(color: AtlasColors.error),
             ),
-          ],
-          if (generating && result == null)
-            const SizedBox(height: 420, child: LoadingView(items: 2, semanticLabel: 'Obrazlar tanlanmoqda')),
-          if (result != null) ...[
-            const SizedBox(height: AtlasSpacing.md),
-            if (used != null)
-              Text(
-                'Ob-havo: ${OutfitLabels.temperature(used.temperature)} · ${OutfitLabels.condition(used.condition)}',
-                key: const Key('outfits.weatherUsed'),
-                style: text.bodySmall,
-              )
-            else
-              Text('Ob-havo hisobga olinmadi', key: const Key('outfits.noWeather'), style: text.bodySmall),
-            const SizedBox(height: AtlasSpacing.sm),
-            if (result.outfits.isEmpty)
-              AtlasCard(
+          ),
+        ],
+        if (generating && result == null)
+          padded(const SizedBox(height: 420, child: LoadingView(items: 2, semanticLabel: 'Obrazlar tanlanmoqda'))),
+        if (result != null) ...[
+          const SizedBox(height: AtlasSpacing.sm),
+          padded(
+            used != null
+                ? Text(
+                    'Ob-havo: ${signedTemperature(used.temperature)} · ${OutfitLabels.condition(used.condition)}',
+                    key: const Key('outfits.weatherUsed'),
+                    style: text.bodySmall,
+                  )
+                : Text('Ob-havo hisobga olinmadi', key: const Key('outfits.noWeather'), style: text.bodySmall),
+          ),
+          const SizedBox(height: AtlasSpacing.sm),
+          if (result.outfits.isEmpty)
+            padded(
+              LooklyCard(
                 key: const Key('outfits.empty'),
+                opaque: true,
+                padding: const EdgeInsets.all(AtlasSpacing.lg),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(result.message ?? 'Hozircha mos obraz topilmadi.', style: text.bodyMedium),
-                    const SizedBox(height: AtlasSpacing.sm),
-                    AtlasButton(
-                      key: const Key('outfits.addItem'),
+                    Text(
+                      result.message ?? 'Hozircha mos obraz topilmadi.',
+                      textAlign: TextAlign.center,
+                      style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                    ),
+                    const SizedBox(height: AtlasSpacing.md),
+                    LooklyPillButton(
+                      tapKey: const Key('outfits.addItem'),
                       label: 'Kiyim qo‘shish',
                       icon: Icons.add_a_photo_outlined,
-                      variant: AtlasButtonVariant.secondary,
+                      expand: true,
                       onPressed: () => context.push(AtlasRoutes.wardrobeAdd),
                     ),
                   ],
                 ),
-              )
-            else
-              for (final (i, o) in result.outfits.indexed) ...[
-                CandidateCard(key: ValueKey(o.tempId), candidate: o, index: i + 1),
-                const SizedBox(height: AtlasSpacing.md),
-              ],
-          ],
+              ),
+            )
+          else
+            for (final (i, o) in result.outfits.indexed) ...[
+              padded(
+                CandidateCard(
+                  key: ValueKey(o.tempId),
+                  candidate: o,
+                  index: i + 1,
+                  cold: used != null && used.temperature < 12,
+                ),
+              ),
+              const SizedBox(height: AtlasCards.gap),
+            ],
         ],
-      ),
+      ],
     );
   }
 }
@@ -170,24 +285,24 @@ class _OutfitList extends ConsumerWidget {
     final provider = outfitListProvider(savedOnly);
     final s = ref.watch(provider);
     final c = ref.read(provider.notifier);
-    if (s.status == OutfitListStatus.loading) return const SliverFillRemaining(child: LoadingView());
-    if (s.status == OutfitListStatus.failed) {
-      return SliverFillRemaining(
-        child: s.failure is NoNetworkFailure
-            ? OfflineStateView(onRetry: c.refresh)
-            : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
-      );
+    Widget boxed(Widget child) => SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
+      sliver: SliverToBoxAdapter(child: child),
+    );
+    if (s.status == OutfitListStatus.loading) {
+      return boxed(const SizedBox(height: 420, child: LoadingView()));
     }
-    if (s.outfits.isEmpty) {
-      return SliverFillRemaining(
-        child: EmptyStateView(
-          key: Key(savedOnly ? 'outfits.saved.empty' : 'outfits.recent.empty'),
-          icon: savedOnly ? Icons.bookmark_outline : Icons.history_rounded,
-          title: savedOnly ? 'Saqlangan obrazlar yo‘q' : 'Hali obraz yo‘q',
-          message: 'Tavsiya bo‘limida obraz tanlang va yoqqanini saqlang.',
+    if (s.status == OutfitListStatus.failed) {
+      return boxed(
+        SizedBox(
+          height: 420,
+          child: s.failure is NoNetworkFailure
+              ? OfflineStateView(onRetry: c.refresh)
+              : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
         ),
       );
     }
+    if (s.outfits.isEmpty) return boxed(_Empty(savedOnly: savedOnly));
     return SliverPadding(
       padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
       sliver: SliverMainAxisGroup(
@@ -198,7 +313,7 @@ class _OutfitList extends ConsumerWidget {
             ),
           SliverList.separated(
             itemCount: s.outfits.length,
-            separatorBuilder: (_, _) => const SizedBox(height: AtlasSpacing.sm),
+            separatorBuilder: (_, _) => const SizedBox(height: AtlasCards.gap),
             itemBuilder: (context, i) => _OutfitRow(outfit: s.outfits[i], onExpired: c.refreshImages),
           ),
         ],
@@ -207,6 +322,41 @@ class _OutfitList extends ConsumerWidget {
   }
 }
 
+/// Nothing saved (or made) yet: the approved outfit illustration and a hint.
+class _Empty extends StatelessWidget {
+  const _Empty({required this.savedOnly});
+  final bool savedOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return LooklyCard(
+      key: Key(savedOnly ? 'outfits.saved.empty' : 'outfits.recent.empty'),
+      opaque: true,
+      padding: const EdgeInsets.all(AtlasSpacing.lg),
+      child: Column(
+        children: [
+          Image.asset('assets/illustrations/intro_outfit.webp', height: 220, excludeFromSemantics: true),
+          const SizedBox(height: AtlasSpacing.md),
+          Text(
+            savedOnly ? 'Saqlangan obrazlar yo‘q' : 'Hali obraz yo‘q',
+            textAlign: TextAlign.center,
+            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 26),
+          ),
+          const SizedBox(height: AtlasSpacing.xs),
+          Text(
+            'Tavsiya bo‘limida obraz tanlang va yoqqanini saqlang.',
+            textAlign: TextAlign.center,
+            style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A saved (or recent) outfit: its clothes in a 2×2 collage, then the title,
+/// the day it was made and the weather it was made for.
 class _OutfitRow extends StatelessWidget {
   const _OutfitRow({required this.outfit, required this.onExpired});
   final OutfitSummary outfit;
@@ -215,41 +365,156 @@ class _OutfitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final weather = OutfitLabels.snapshot(outfit.weatherSnapshot);
     final title =
-        outfit.name ?? (outfit.occasion == null ? 'Obraz' : '${OutfitLabels.occasion(outfit.occasion!)} uchun obraz');
-    return AtlasCard(
+        outfit.name ??
+        switch (outfit.occasion) {
+          null => 'Obraz',
+          'casual' => 'Kundalik obraz',
+          final o => '${OutfitLabels.occasion(o)} uchun obraz',
+        };
+    final weather = _weatherOf(outfit);
+    final date = uzbekDayMonth(outfit.createdAt.toLocal());
+    final items = outfit.items.take(4).toList();
+    return LooklyCard(
       key: Key('outfit.list.${outfit.id}'),
+      padding: const EdgeInsets.all(AtlasSpacing.sm),
       onTap: () => context.push(AtlasRoutes.outfitDetail(outfit.id)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(title, style: text.titleMedium, maxLines: 2, overflow: TextOverflow.ellipsis),
-              ),
-              if (outfit.isSaved)
-                const Icon(Icons.bookmark_rounded, color: AtlasColors.accent, semanticLabel: 'Saqlangan'),
-            ],
-          ),
-          Text([?weather, if (outfit.score != null) 'Moslik ${outfit.score}%'].join(' · '), style: text.bodySmall),
-          const SizedBox(height: AtlasSpacing.sm),
-          SizedBox(
-            height: 64,
-            child: Row(
-              children: [
-                for (final item in outfit.items.take(4)) ...[
-                  ClipRRect(
-                    borderRadius: AtlasRadii.field,
-                    child: SizedBox.square(
-                      dimension: 64,
-                      child: StoredItemImage(image: item.image, onExpired: onExpired),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Two tiles across, a little over a third of the card; a bit
+          // wider than tall, as in the mockup.
+          final tile = ((box.maxWidth * 0.42 - AtlasSpacing.xs) / 2).clamp(44.0, 68.0);
+          final collageWidth = tile * 2 + AtlasSpacing.xs;
+          // With large text on a narrow phone the words get the full width:
+          // the four tiles in a row, the text below.
+          final stacked = box.maxWidth - collageWidth - 2 * AtlasSpacing.sm - 1 < 150;
+          final rowTile = stacked ? (box.maxWidth - 3 * AtlasSpacing.xs) / 4 : tile;
+          final collage = Semantics(
+            label: items.map((i) => OutfitLabels.role(i.role)).join(', '),
+            excludeSemantics: true,
+            child: SizedBox(
+              width: stacked ? box.maxWidth : collageWidth,
+              child: Wrap(
+                spacing: AtlasSpacing.xs,
+                runSpacing: AtlasSpacing.xs,
+                children: [
+                  for (final item in items)
+                    ClipRRect(
+                      borderRadius: AtlasRadii.field,
+                      child: ColoredBox(
+                        color: AtlasColors.cutout,
+                        child: SizedBox(
+                          width: rowTile,
+                          height: rowTile * 0.92,
+                          child: Padding(
+                            padding: const EdgeInsets.all(4),
+                            child: StoredItemImage(image: item.image, onExpired: onExpired, fit: BoxFit.contain),
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: AtlasSpacing.xs),
                 ],
+              ),
+            ),
+          );
+          final details = Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                style: text.titleLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AtlasColors.ink,
+                  fontSize: 19,
+                  height: 1.2,
+                ),
+              ),
+              const SizedBox(height: AtlasSpacing.xxs),
+              Text(date, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+              if (weather != null) ...[
+                const SizedBox(height: AtlasSpacing.sm),
+                _WeatherTag(icon: weather.$1, label: weather.$2),
               ],
+            ],
+          );
+          if (stacked) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                collage,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    AtlasSpacing.xxs,
+                    AtlasSpacing.sm,
+                    AtlasSpacing.xxs,
+                    AtlasSpacing.xxs,
+                  ),
+                  child: details,
+                ),
+              ],
+            );
+          }
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                collage,
+                Container(
+                  width: 1,
+                  margin: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xs),
+                  color: AtlasColors.hairline,
+                ),
+                Expanded(child: details),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// The icon and "+8° · Bulutli" of the weather the outfit was made for.
+  static (IconData, String)? _weatherOf(OutfitSummary o) {
+    final map = o.weatherSnapshot.isMap ? o.weatherSnapshot.asMap : const <Object?, Object?>{};
+    final t = map['temperature'];
+    final c = map['condition'];
+    final parts = [if (t is num) signedTemperature(t), if (c is String) OutfitLabels.shortCondition(c)];
+    if (parts.isEmpty) return null;
+    final icon = switch (c) {
+      'clear' => Icons.wb_sunny_outlined,
+      'rain' => Icons.umbrella_outlined,
+      'thunderstorm' => Icons.thunderstorm_outlined,
+      'snow' => Icons.ac_unit_rounded,
+      'fog' => Icons.foggy,
+      _ => Icons.cloud_outlined,
+    };
+    return (icon, parts.join(' · '));
+  }
+}
+
+class _WeatherTag extends StatelessWidget {
+  const _WeatherTag({required this.icon, required this.label});
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 6),
+      decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(AtlasRadii.pill)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: AtlasColors.accent),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(color: AtlasColors.accentStrong, fontWeight: FontWeight.w700),
             ),
           ),
         ],

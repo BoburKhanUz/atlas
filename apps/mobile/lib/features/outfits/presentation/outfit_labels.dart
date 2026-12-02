@@ -39,6 +39,10 @@ abstract final class OutfitLabels {
   static String role(String? v) => v == null ? '' : _roles[v] ?? v;
   static String condition(String v) => _conditions[v] ?? v;
 
+  /// A condition in a small tag ("+12° · Ochiq"): "Ochiq osmon" without
+  /// "osmon"; the others as [condition].
+  static String shortCondition(String v) => v == 'clear' ? 'Ochiq' : condition(v);
+
   static String temperature(num t) => '${t.round()}°';
 
   /// "18° · Bulutli" from a stored `weatherSnapshot` (only known keys; `{}`

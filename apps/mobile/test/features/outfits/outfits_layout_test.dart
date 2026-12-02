@@ -1,0 +1,195 @@
+import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/features/outfits/providers.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/semantics.dart' show SemanticsAction;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/app_fonts.dart';
+import '../../support/fake_http.dart';
+import '../../support/fake_session.dart';
+import '../../support/jpeg_fixtures.dart';
+import '../home/home_harness.dart';
+import 'outfit_fixtures.dart';
+
+/// The Outfits tab (the owner's three mockups), measured with the app's real
+/// font on a regular and a small phone, at the normal and a large text size.
+void main() {
+  setUpAll(loadAppFonts);
+
+  Map<String, Object?> fourPiece(String id, num score) =>
+      candidateJson(id, itemIds: const ['a', 'top1', 'bottom1', 'shoes1'], score: score, explanation: 'Bugun salqin.');
+
+  void serve(SessionHarness h, {bool savedEmpty = false}) {
+    h.backend.handlers[P.generate] = (r) => JsonReply(
+      200,
+      generateJson(weatherUsed: weatherUsedJson(temperature: 8), outfits: [fourPiece('t1', 86), fourPiece('t2', 82)]),
+    );
+    h.backend.handlers[P.outfits] = (r) => JsonReply(
+      200,
+      listJson(
+        savedEmpty
+            ? const []
+            : [
+                summaryJson(
+                  'o1',
+                  occasion: 'casual',
+                  createdAt: DateTime.utc(2026, 11, 25, 10),
+                  items: const [('a', 'top'), ('top1', 'top'), ('bottom1', 'bottom'), ('shoes1', 'shoes')],
+                  weatherSnapshot: const {'temperature': 12, 'condition': 'clear'},
+                ),
+              ],
+      ),
+    );
+    for (final id in ['a', 'top1', 'bottom1', 'shoes1']) {
+      h.backend.handlers['/api/v1/media/users/u1/${id}_thumb.webp'] = (r) =>
+          BytesReply(200, fixtureBytes('plain_landscape.jpg'));
+    }
+  }
+
+  Future<void> sized(WidgetTester tester, double w, double h, double top, double bottom, double scale) async {
+    tester.view.physicalSize = Size(w * 3, h * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+    tester.view.viewPadding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  Finder page() => find
+      .ancestor(of: find.byKey(const Key('outfits.tabs'), skipOffstage: false), matching: find.byType(Scrollable))
+      .first;
+
+  void expectWhole(WidgetTester tester, Finder within, String where) {
+    for (final e in find.descendant(of: within, matching: find.byType(RichText)).evaluate()) {
+      final p = e.renderObject! as RenderParagraph;
+      expect(
+        p.size.width,
+        greaterThanOrEqualTo(p.getMinIntrinsicWidth(double.infinity) - 0.5),
+        reason: '"${p.text.toPlainText()}" in $where: no word split',
+      );
+    }
+  }
+
+  for (final (w, h, top, bottom, scale) in [
+    (390.0, 844.0, 47.0, 34.0, 1.0),
+    (390.0, 844.0, 47.0, 34.0, 1.6),
+    (320.0, 568.0, 20.0, 0.0, 1.0),
+    (320.0, 568.0, 20.0, 0.0, 1.6),
+  ]) {
+    testWidgets('$w×$h at text $scale: suggestions and the saved list lay out whole, taps ≥ 48 pt', (tester) async {
+      await sized(tester, w, h, top, bottom, scale);
+      final (_, c) = await pumpHome(tester, deviceLocation: true, before: serve);
+      c.read(routerProvider).go(AtlasRoutes.outfits);
+      await settle(tester);
+
+      // The three tabs: each at least 48 pt tall, the labels on one line.
+      for (final t in OutfitsTab.values) {
+        final tab = find.byKey(Key('outfits.tab.${t.name}'));
+        expect(tester.getSize(tab).height, greaterThanOrEqualTo(48), reason: t.name);
+      }
+      // The weather in one compact card.
+      expect(find.byKey(const Key('weather.strip')), findsOneWidget);
+      expect(find.text('+8°'), findsOneWidget);
+
+      await tap(tester, find.byKey(const Key('outfits.generate')));
+      await tester.scrollUntilVisible(find.byKey(const Key('candidate.t1.save')), 200, scrollable: page());
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      final like = tester.getRect(find.byKey(const Key('candidate.t1.like')));
+      final save = tester.getRect(find.byKey(const Key('candidate.t1.save')));
+      for (final r in [like, save]) {
+        expect(r.height, greaterThanOrEqualTo(48));
+      }
+      // On a regular phone at the normal size the mockup's single row of
+      // three; otherwise saving gets its own row, never a cut label.
+      final oneRow = w >= 390 && scale == 1.0;
+      expect(save.top == like.top, oneRow);
+      expectWhole(tester, find.byKey(const Key('candidate.t1')), 'the first suggestion');
+      for (final label in ['Yoqdi', 'Yoqmadi', 'Saqlash']) {
+        expect(tester.renderObject<RenderParagraph>(find.text(label).first).didExceedMaxLines, isFalse, reason: label);
+      }
+
+      // The saved list.
+      await tester.drag(page(), const Offset(0, 8000));
+      await settle(tester);
+      await tap(tester, find.byKey(const Key('outfits.tab.saved')));
+      final row = find.byKey(const Key('outfit.list.o1'));
+      expect(row, findsOneWidget);
+      expect(tester.takeException(), isNull);
+      expect(find.descendant(of: row, matching: find.text('Kundalik obraz')), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('25-noyabr')), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('+12° · Ochiq')), findsOneWidget);
+      expectWhole(tester, row, 'the saved outfit');
+    });
+  }
+
+  testWidgets('tabs are read as tabs with their state and switch by a screen reader tap', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (_, c) = await pumpHome(tester, before: serve);
+    c.read(routerProvider).go(AtlasRoutes.outfits);
+    await settle(tester);
+    expect(
+      tester.getSemantics(find.byKey(const Key('outfits.tab.suggest'))),
+      isSemantics(label: 'Tavsiya', isButton: true, isSelected: true, hasTapAction: true),
+    );
+    tester.semantics.performAction(find.semantics.byLabel('Saqlangan'), SemanticsAction.tap);
+    await settle(tester);
+    expect(c.read(outfitsTabProvider), OutfitsTab.saved);
+    expect(
+      tester.getSemantics(find.byKey(const Key('outfits.tab.saved'))),
+      isSemantics(label: 'Saqlangan', isButton: true, isSelected: true, hasTapAction: true),
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('known weather: the compact card opens the full one (city, location) in a sheet', (tester) async {
+    final (_, c) = await pumpHome(tester, deviceLocation: true, before: serve);
+    c.read(routerProvider).go(AtlasRoutes.outfits);
+    await settle(tester);
+    expect(find.byKey(const Key('weather.strip.icon.cloudy')), findsOneWidget);
+    expect(find.text('Joylashuvingiz · Bulutli'), findsOneWidget);
+    expect(find.byKey(const Key('weather.card')), findsNothing);
+    await tap(tester, find.byKey(const Key('weather.strip')));
+    expect(find.byKey(const Key('weather.card')), findsOneWidget);
+    expect(find.byKey(const Key('weather.city')), findsOneWidget);
+  });
+
+  testWidgets('unknown weather: the full card, so the location can be allowed or a city picked', (tester) async {
+    final (_, c) = await pumpHome(tester, before: serve);
+    c.read(routerProvider).go(AtlasRoutes.outfits);
+    await settle(tester);
+    expect(find.byKey(const Key('weather.strip')), findsNothing);
+    expect(find.byKey(const Key('weather.card')), findsOneWidget);
+    expect(find.byKey(const Key('weather.locate')), findsOneWidget);
+  });
+
+  testWidgets('a cold day: "Ob-havoga mos" carries a snowflake; tiles read as name and role', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (_, c) = await pumpHome(tester, deviceLocation: true, before: serve);
+    c.read(routerProvider).go(AtlasRoutes.outfits);
+    await settle(tester);
+    await tap(tester, find.byKey(const Key('outfits.generate')));
+    final card = find.byKey(const Key('candidate.t1'));
+    await tester.scrollUntilVisible(card, 200, scrollable: page());
+    final weatherReason = find.ancestor(of: find.text('Ob-havoga mos').first, matching: find.byType(Row)).first;
+    expect(find.descendant(of: weatherReason, matching: find.byIcon(Icons.ac_unit_rounded)), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r', poyabzal$')), findsWidgets);
+    // The card is read from its number and score down.
+    expect(find.semantics.byLabel(RegExp(r'^1-variant, moslik 86 foiz\n')), findsOne);
+    semantics.dispose();
+  });
+
+  testWidgets('nothing saved: the approved illustration and the hint', (tester) async {
+    final (_, c) = await pumpHome(tester, before: (h) => serve(h, savedEmpty: true));
+    c.read(routerProvider).go(AtlasRoutes.outfits);
+    await settle(tester);
+    await tap(tester, find.byKey(const Key('outfits.tab.saved')));
+    final empty = find.byKey(const Key('outfits.saved.empty'));
+    expect(empty, findsOneWidget);
+    expect(find.descendant(of: empty, matching: find.text('Saqlangan obrazlar yo‘q')), findsOneWidget);
+    final image = tester.widget<Image>(find.descendant(of: empty, matching: find.byType(Image)));
+    expect((image.image as AssetImage).assetName, 'assets/illustrations/intro_outfit.webp');
+  });
+}

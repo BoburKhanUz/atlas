@@ -39,7 +39,7 @@ class LooklyPillButton extends StatelessWidget {
     return painter.width + 2 * _densePad + 18 + _denseGap + 1;
   }
 
-  static const _densePad = AtlasSpacing.xs;
+  static const _densePad = 6.0;
   static const _denseGap = 6.0;
 
   final String label;

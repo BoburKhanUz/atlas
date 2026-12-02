@@ -120,15 +120,24 @@ class _NoImage extends StatelessWidget {
 
 /// A stored image (lists, detail) with the owner's reload on expiry.
 class StoredItemImage extends StatelessWidget {
-  const StoredItemImage({super.key, required this.image, required this.onExpired, this.semanticLabel});
+  const StoredItemImage({
+    super.key,
+    required this.image,
+    required this.onExpired,
+    this.semanticLabel,
+    this.fit = BoxFit.cover,
+  });
   final ImageObject? image;
   final VoidCallback onExpired;
   final String? semanticLabel;
+
+  /// [BoxFit.contain] shows the whole cut-out garment (the saved list).
+  final BoxFit fit;
 
   @override
   Widget build(BuildContext context) {
     final image = this.image;
     if (image == null) return const _NoImage();
-    return SignedImage(image: thumbRefOf(image), onExpired: onExpired, semanticLabel: semanticLabel);
+    return SignedImage(image: thumbRefOf(image), onExpired: onExpired, semanticLabel: semanticLabel, fit: fit);
   }
 }
