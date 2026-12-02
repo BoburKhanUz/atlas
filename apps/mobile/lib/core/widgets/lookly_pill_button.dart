@@ -1,0 +1,132 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../design/tokens.dart';
+
+/// The pill buttons of the M5 mockups: violet gradient ([filled], the main
+/// action: "Qo‘shish", "Boshqa variant", "Saqlash") or white with a violet
+/// outline ("Yoqdi", "Yoqmadi"). Always one semantics node that keeps its
+/// tap; [semanticLabel] when the spoken label differs from [label].
+class LooklyPillButton extends StatelessWidget {
+  const LooklyPillButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+    this.filled = true,
+    this.selected = false,
+    this.expand = false,
+    this.loading = false,
+    this.iconOnly = false,
+    this.dense = false,
+    this.tapKey,
+    this.semanticLabel,
+  });
+
+  /// Tighter padding, icon and text, for three pills side by side
+  /// ("Yoqdi", "Yoqmadi", "Saqlash"); [denseWidth] is the room one needs.
+  final bool dense;
+
+  /// The width a dense pill with [label] and an icon needs at the current
+  /// text size (to decide whether three fit in a row).
+  static double denseWidth(BuildContext context, String label) {
+    final style = Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 15);
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    return painter.width + 2 * _densePad + 18 + _denseGap + 1;
+  }
+
+  static const _densePad = AtlasSpacing.xs;
+  static const _denseGap = 6.0;
+
+  final String label;
+
+  /// Null: disabled.
+  final VoidCallback? onPressed;
+  final IconData? icon;
+  final bool filled;
+
+  /// An outline pill that is on (a given like): soft violet.
+  final bool selected;
+  final bool expand;
+
+  /// A spinner in place of the icon; taps are ignored.
+  final bool loading;
+
+  /// Just the icon, in a 56 pt circle (the label is still read aloud).
+  final bool iconOnly;
+  final Key? tapKey;
+  final String? semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final enabled = onPressed != null && !loading;
+    final fg = filled ? AtlasColors.onAccent : (selected ? AtlasColors.accentStrong : AtlasColors.accent);
+    const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
+    final iconWidget = loading
+        ? SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
+        : (icon == null ? null : Icon(icon, color: fg, size: iconOnly ? 24 : (dense ? 18 : 22)));
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      selected: !filled && selected,
+      label: semanticLabel ?? label,
+      onTap: enabled ? onPressed : null,
+      excludeSemantics: true,
+      child: Opacity(
+        opacity: onPressed == null && !loading ? 0.5 : 1,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: filled ? AtlasColors.violetCard : null,
+            color: filled ? null : (selected ? AtlasColors.accentSoft : AtlasColors.surface),
+            borderRadius: radius,
+            border: filled ? null : Border.all(color: AtlasColors.accentBright, width: 1.5),
+            boxShadow: filled ? AtlasShadows.lift : null,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              key: tapKey,
+              borderRadius: radius,
+              onTap: enabled ? onPressed : null,
+              child: iconOnly && iconWidget != null
+                  ? SizedBox.square(dimension: 56, child: Center(child: iconWidget))
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(horizontal: dense ? _densePad : 20, vertical: 10),
+                        child: Row(
+                          mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            if (iconWidget != null) ...[
+                              iconWidget,
+                              SizedBox(width: dense ? _denseGap : AtlasSpacing.xs),
+                            ],
+                            Flexible(
+                              child: Text(
+                                label,
+                                textAlign: TextAlign.center,
+                                maxLines: dense ? 1 : 2,
+                                style: text.titleMedium?.copyWith(
+                                  color: fg,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: dense ? 15 : 16,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

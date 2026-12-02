@@ -8,6 +8,9 @@ import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_header_card.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lookly_pill_row.dart';
 import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/state_views.dart';
@@ -57,12 +60,16 @@ class WardrobeScreen extends ConsumerWidget {
     return AtlasPage(
       title: 'Garderob',
       backdrop: AtlasColors.homeBackdrop,
-      header: _Header(state: s),
+      header: LooklyHeaderCard(
+        title: 'Garderobim',
+        subtitle: s.overview == null ? null : '${s.overview!.count}${s.overview!.more ? '+' : ''} ta kiyim',
+        subtitleKey: const Key('wardrobe.count'),
+      ),
       onRefresh: list.refresh,
       // On a narrow phone or with large text, only the camera icon in a round
       // button, so it never covers a row of clothes (screen readers still hear
       // "Kiyim qo‘shish").
-      floatingActionButton: _VioletPill(
+      floatingActionButton: LooklyPillButton(
         tapKey: const Key('wardrobe.add'),
         label: 'Qo‘shish',
         semanticLabel: 'Kiyim qo‘shish',
@@ -79,7 +86,17 @@ class WardrobeScreen extends ConsumerWidget {
             ),
           ),
         SliverToBoxAdapter(
-          child: _CategoryChips(selected: s.category, onSelected: list.setCategory),
+          child: LooklyPillRow(
+            pills: [
+              for (final c in wardrobeCategories)
+                LooklyPill(
+                  key: Key('wardrobe.category.$c'),
+                  label: WardrobeLabels.category(c),
+                  selected: s.category == c,
+                ),
+            ],
+            onSelected: (i) => list.setCategory(wardrobeCategories[i]),
+          ),
         ),
         if (body != null)
           SliverPadding(
@@ -128,140 +145,6 @@ class WardrobeScreen extends ConsumerWidget {
           ),
         ],
       ],
-    );
-  }
-}
-
-/// "Garderobim" and how many clothes the whole wardrobe has.
-class _Header extends StatelessWidget {
-  const _Header({required this.state});
-  final WardrobeListState state;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final overview = state.overview;
-    final count = overview == null ? null : '${overview.count}${overview.more ? '+' : ''} ta kiyim';
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, AtlasSpacing.sm),
-      child: LooklyCard(
-        padding: const EdgeInsets.fromLTRB(20, AtlasSpacing.sm, 20, AtlasSpacing.sm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // One line: it shrinks rather than breaks at a large text size.
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                'Garderobim',
-                maxLines: 1,
-                style: text.headlineMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: AtlasColors.ink,
-                  fontSize: 26,
-                  height: 1.15,
-                ),
-              ),
-            ),
-            if (count != null)
-              Text(
-                count,
-                key: const Key('wardrobe.count'),
-                style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 15, height: 1.3),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The filter: one pill per category, as wide as its label (never cut), in a
-/// row that scrolls sideways and fades out at its end to show there is more.
-class _CategoryChips extends StatelessWidget {
-  const _CategoryChips({required this.selected, required this.onSelected});
-  final String selected;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final scaler = MediaQuery.textScalerOf(context);
-    // The pill looks compact (as in the mockup); the area that takes the tap
-    // around it is the full 48 pt a finger needs.
-    final pillHeight = 14 + scaler.scale(22);
-    final rowHeight = pillHeight < 48 ? 48.0 : pillHeight;
-    return SizedBox(
-      height: rowHeight,
-      child: ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (rect) => const LinearGradient(
-          colors: [AtlasColors.ink, AtlasColors.ink, AtlasColors.sheenClear],
-          stops: [0, 0.92, 1],
-        ).createShader(rect),
-        child: ListView.separated(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
-          itemCount: wardrobeCategories.length,
-          separatorBuilder: (_, _) => const SizedBox(width: AtlasSpacing.xxs),
-          itemBuilder: (context, i) {
-            final c = wardrobeCategories[i];
-            final on = selected == c;
-            final pill = DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: on ? AtlasColors.violetCard : null,
-                color: on ? null : AtlasColors.surface.withValues(alpha: 0.86),
-                borderRadius: BorderRadius.circular(AtlasRadii.pill),
-                border: Border.all(color: on ? AtlasColors.accentBright : AtlasColors.surface, width: 1.5),
-                boxShadow: on ? AtlasShadows.lift : AtlasShadows.tile,
-              ),
-              child: SizedBox(
-                height: pillHeight,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Center(
-                    widthFactor: 1,
-                    child: Text(
-                      WardrobeLabels.category(c),
-                      maxLines: 1,
-                      style: text.labelLarge?.copyWith(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: on ? AtlasColors.onAccent : AtlasColors.ink,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            );
-            // One node per pill that keeps the tap (excludeSemantics drops the
-            // InkWell's own action, so it is given here).
-            return Semantics(
-              button: true,
-              selected: on,
-              label: WardrobeLabels.category(c),
-              onTap: () => onSelected(c),
-              excludeSemantics: true,
-              child: Material(
-                type: MaterialType.transparency,
-                child: InkWell(
-                  key: Key('wardrobe.category.$c'),
-                  customBorder: const StadiumBorder(),
-                  onTap: () => onSelected(c),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs),
-                    child: SizedBox(
-                      height: rowHeight,
-                      child: Center(widthFactor: 1, child: pill),
-                    ),
-                  ),
-                ),
-              ),
-            );
-          },
-        ),
-      ),
     );
   }
 }
@@ -413,7 +296,7 @@ class _Empty extends StatelessWidget {
             style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
           ),
           const SizedBox(height: AtlasSpacing.lg),
-          _VioletPill(label: 'Kiyim qo‘shish', onPressed: onAdd, expand: true),
+          LooklyPillButton(label: 'Kiyim qo‘shish', onPressed: onAdd, expand: true),
         ],
       ),
     );
@@ -451,86 +334,6 @@ class _LoadingGrid extends StatelessWidget {
                 ),
               ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-/// The violet gradient pill of the mockups: "Qo‘shish" above the tab bar,
-/// and the full-width "Kiyim qo‘shish" of the empty wardrobe.
-class _VioletPill extends StatelessWidget {
-  const _VioletPill({
-    required this.label,
-    required this.onPressed,
-    this.icon,
-    this.expand = false,
-    this.tapKey,
-    this.semanticLabel,
-    this.iconOnly = false,
-  });
-  final String label;
-  final VoidCallback onPressed;
-  final IconData? icon;
-  final bool expand;
-  final Key? tapKey;
-
-  /// What a screen reader says, when it differs from [label].
-  final String? semanticLabel;
-
-  /// Just the icon, in a 56 pt circle (the label is still read aloud).
-  final bool iconOnly;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Semantics(
-      button: true,
-      label: semanticLabel ?? label,
-      onTap: onPressed,
-      excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: AtlasColors.violetCard,
-          borderRadius: BorderRadius.all(Radius.circular(AtlasRadii.pill)),
-          boxShadow: AtlasShadows.lift,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            key: tapKey,
-            borderRadius: const BorderRadius.all(Radius.circular(AtlasRadii.pill)),
-            onTap: onPressed,
-            child: iconOnly && icon != null
-                ? SizedBox.square(dimension: 56, child: Icon(icon, color: AtlasColors.onAccent, size: 24))
-                : ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                      child: Row(
-                        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          if (icon != null) ...[
-                            Icon(icon, color: AtlasColors.onAccent, size: 22),
-                            const SizedBox(width: AtlasSpacing.xs),
-                          ],
-                          Flexible(
-                            child: Text(
-                              label,
-                              textAlign: TextAlign.center,
-                              style: text.titleMedium?.copyWith(
-                                color: AtlasColors.onAccent,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-          ),
         ),
       ),
     );

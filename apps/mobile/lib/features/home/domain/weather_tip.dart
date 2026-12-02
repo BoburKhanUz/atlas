@@ -9,9 +9,3 @@ String weatherTip(num temperature, num rainChance) {
   if (temperature < 25) return 'Yengil qatlamlar';
   return 'Yengil kiyim';
 }
-
-/// "+8°" as on the mockup's weather tile: a plus above zero.
-String signedTemperature(num temperature) {
-  final t = temperature.round();
-  return t > 0 ? '+$t°' : '$t°';
-}

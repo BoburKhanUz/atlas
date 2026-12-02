@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
+import '../../../core/format/uzbek_date.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -22,6 +23,8 @@ import '../../weather/presentation/weather_card.dart';
 import '../../weather/providers.dart';
 import '../domain/weather_tip.dart';
 import '../providers.dart';
+
+export '../../../core/format/uzbek_date.dart' show uzbekDate;
 
 /// Today, built to the owner's mockup (apps/mobile/design/m5-home.png): a
 /// greeting, today's outfit, the weather and the wardrobe side by side,
@@ -163,25 +166,6 @@ String greetingFor(int hour) => switch (hour) {
   >= 18 && < 23 => 'Xayrli kech',
   _ => 'Xayrli tun',
 };
-
-const _weekdays = ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba', 'Yakshanba'];
-const _months = [
-  'yanvar',
-  'fevral',
-  'mart',
-  'aprel',
-  'may',
-  'iyun',
-  'iyul',
-  'avgust',
-  'sentabr',
-  'oktabr',
-  'noyabr',
-  'dekabr',
-];
-
-/// "Dushanba, 19-oktabr".
-String uzbekDate(DateTime d) => '${_weekdays[d.weekday - 1]}, ${d.day}-${_months[d.month - 1]}';
 
 class _Header extends ConsumerWidget {
   const _Header({required this.now});
@@ -506,15 +490,13 @@ class _WeatherTile extends ConsumerWidget {
   /// Beside the wardrobe tile: as tall as it, the tip at the bottom.
   final bool inRow;
 
-  static const _icons = {'clear', 'partly_cloudy', 'cloudy', 'rain', 'thunderstorm', 'snow', 'fog'};
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final s = ref.watch(weatherControllerProvider);
     final c = ref.read(weatherControllerProvider.notifier);
     final w = s.weather!;
-    final icon = _icons.contains(w.condition) ? w.condition : 'cloudy';
+    final icon = weatherIconCondition(w.condition);
     final place = s.source == LocationSource.city ? (s.city?.name ?? 'Shahar') : 'Joylashuvingiz';
     final busy = s.status == WeatherStatus.locating || s.status == WeatherStatus.loading;
     return LooklyCard(
@@ -540,7 +522,7 @@ class _WeatherTile extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Image.asset(
-                'assets/weather/$icon.webp',
+                weatherIconAsset(w.condition),
                 key: Key('home.weather.icon.$icon'),
                 width: 68,
                 height: 68,

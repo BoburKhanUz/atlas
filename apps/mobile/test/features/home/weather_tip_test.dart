@@ -1,4 +1,5 @@
 import 'package:atlas_mobile/features/home/domain/weather_tip.dart';
+import 'package:atlas_mobile/features/weather/presentation/weather_visuals.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
