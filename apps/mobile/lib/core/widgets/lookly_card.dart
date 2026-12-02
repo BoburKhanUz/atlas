@@ -12,9 +12,14 @@ class LooklyCard extends StatelessWidget {
     this.onTap,
     this.padding = const EdgeInsets.all(AtlasCards.padding),
     this.radius = AtlasCards.shape,
+    this.opaque = false,
   });
 
   final Widget child;
+
+  /// Solid white instead of frosted: behind an illustration whose own
+  /// background is white, so no pale box shows around it.
+  final bool opaque;
   final VoidCallback? onTap;
   final EdgeInsets padding;
   final BorderRadius radius;
@@ -23,7 +28,7 @@ class LooklyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AtlasColors.surface.withValues(alpha: 0.86),
+        color: opaque ? AtlasColors.surface : AtlasColors.surface.withValues(alpha: 0.86),
         borderRadius: radius,
         border: Border.all(color: AtlasColors.surface, width: 1.5),
         boxShadow: AtlasShadows.tile,

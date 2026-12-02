@@ -11,6 +11,7 @@ import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/session/session_interceptor.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/features/weather/providers.dart';
+import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -102,6 +103,24 @@ void main() {
       expect(location(router), route, reason: tab);
       expect(find.text(text), findsOneWidget, reason: tab);
     }
+  });
+
+  testWidgets('for screen readers each tab is a button with its name, selected state and a tap that opens it', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final router = await pumpApp(tester);
+    final garderob = find.descendant(of: find.byType(LooklyTabBar), matching: find.text('Garderob'));
+    expect(
+      tester.getSemantics(garderob),
+      isSemantics(label: 'Garderob', isButton: true, isSelected: false, hasTapAction: true),
+    );
+    // The screen reader's own tap (not a touch) opens the tab.
+    tester.semantics.performAction(find.semantics.byLabel('Garderob'), SemanticsAction.tap);
+    await tester.pumpAndSettle();
+    expect(location(router), AtlasRoutes.wardrobe);
+    expect(tester.getSemantics(garderob), isSemantics(label: 'Garderob', isSelected: true));
+    semantics.dispose();
   });
 
   testWidgets('tabs keep their state (indexed stack): visited tabs stay mounted', (tester) async {

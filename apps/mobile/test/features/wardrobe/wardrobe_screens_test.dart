@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:atlas_mobile/core/time/refresh_throttle.dart';
+import 'package:atlas_mobile/core/widgets/state_views.dart';
 import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
@@ -37,6 +38,98 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 20)));
     await tester.pump();
     expect(app.h.backend.to(P.wardrobe).last.uri.queryParameters['category'], 'shoes');
+  });
+
+  group('the M5 Wardrobe screen', () {
+    testWidgets('the header counts the whole wardrobe, with "+" while more pages are not loaded', (tester) async {
+      final app = App(tester);
+      await app.start(
+        wardrobe: (r) => r.uri.queryParameters['cursor'] == null
+            ? JsonReply(200, pageJson(['a', 'b'], next: 'c2'))
+            : JsonReply(500, errorBody('INTERNAL_ERROR')),
+      );
+      expect(tester.widget<Text>(find.byKey(const Key('wardrobe.count'))).data, '2+ ta kiyim');
+      await app.reveal(find.byKey(const Key('wardrobe.loadMoreRetry')), screen: WardrobeScreen);
+    });
+
+    testWidgets('a failed first load shows the error with a retry', (tester) async {
+      final app = App(tester);
+      var calls = 0;
+      await app.start(
+        wardrobe: (r) => ++calls == 1 ? JsonReply(500, errorBody('INTERNAL_ERROR')) : JsonReply(200, pageJson(['a'])),
+      );
+      expect(find.byType(ErrorStateView), findsOneWidget);
+      await app.tap(find.text('Qayta urinish'));
+      expect(find.byKey(const Key('wardrobe.item.a')), findsOneWidget);
+    });
+
+    testWidgets('a category with no clothes says so, and its pill is the selected one for screen readers', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final app = App(tester);
+      await app.start(
+        wardrobe: (r) =>
+            JsonReply(200, pageJson(r.uri.queryParameters['category'] == 'outerwear' ? const [] : ['a', 'b'])),
+      );
+      expect(
+        tester.getSemantics(find.byKey(const Key('wardrobe.category.all'))),
+        isSemantics(label: 'Hammasi', isButton: true, isSelected: true, hasTapAction: true),
+      );
+      await app.tap(find.byKey(const Key('wardrobe.category.outerwear')));
+      expect(find.text('Bu toifada kiyim yo‘q'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byKey(const Key('wardrobe.category.outerwear'))),
+        isSemantics(label: 'Ustki kiyim', isSelected: true, hasTapAction: true),
+      );
+      // "Hammasi" may have scrolled out of the row's view by now.
+      expect(
+        tester.getSemantics(find.byKey(const Key('wardrobe.category.all'), skipOffstage: false)),
+        isSemantics(label: 'Hammasi', isSelected: false),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('each garment is one button for screen readers that opens it, and says when it needs a look', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final app = App(tester);
+      await app.start(
+        wardrobe: (r) => JsonReply(200, {
+          'items': [
+            itemJson('a', confidences: {'category': 0.3}),
+            itemJson('b'),
+          ],
+          'nextCursor': null,
+        }),
+      );
+      final a = tester.getSemantics(find.byKey(const Key('wardrobe.item.a')));
+      expect(a, isSemantics(isButton: true, hasTapAction: true));
+      expect(a.label, endsWith(', tekshiring'));
+      expect(tester.getSemantics(find.byKey(const Key('wardrobe.item.b'))).label, isNot(contains('tekshiring')));
+      expect(
+        tester.getSemantics(find.byKey(const Key('wardrobe.add'))),
+        isSemantics(label: 'Kiyim qo‘shish', isButton: true, hasTapAction: true),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('two garments to a row on a phone, three on a tablet', (tester) async {
+      for (final (width, perRow) in [(390.0, 2), (800.0, 3)]) {
+        tester.view.physicalSize = Size(width, 900);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final app = App(tester);
+        await app.start(wardrobe: (r) => JsonReply(200, pageJson(['a', 'b'])));
+        final a = tester.getRect(find.byKey(const Key('wardrobe.item.a')));
+        final b = tester.getRect(find.byKey(const Key('wardrobe.item.b')));
+        expect(b.top, a.top, reason: 'one row at $width');
+        // Each tile takes its share of the row between the 20 pt margins and 12 pt gaps.
+        expect(a.width, closeTo((width - 40 - 12 * (perRow - 1)) / perRow, 1), reason: '$perRow per row at $width');
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
   });
 
   testWidgets('empty wardrobe: explanation and an add action', (tester) async {

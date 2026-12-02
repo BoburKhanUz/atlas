@@ -117,6 +117,7 @@ class _TabButton extends StatelessWidget {
       button: true,
       selected: selected,
       label: tab.label,
+      onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,

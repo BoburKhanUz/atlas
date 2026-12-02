@@ -257,12 +257,6 @@ class _TodayCard extends ConsumerWidget {
   const _TodayCard({required this.onOpen});
   final void Function({String? occasion, bool generate}) onOpen;
 
-  static const _gradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [AtlasColors.accent, AtlasColors.accentBright],
-  );
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
@@ -335,7 +329,7 @@ class _TodayCard extends ConsumerWidget {
     return Container(
       key: const Key('home.today'),
       decoration: const BoxDecoration(
-        gradient: _gradient,
+        gradient: AtlasColors.violetCard,
         borderRadius: AtlasCards.shape,
         boxShadow: AtlasShadows.glow,
       ),
@@ -869,7 +863,7 @@ class _StylistCard extends StatelessWidget {
                 Container(
                   width: 40,
                   height: 40,
-                  decoration: const BoxDecoration(gradient: _TodayCard._gradient, shape: BoxShape.circle),
+                  decoration: const BoxDecoration(gradient: AtlasColors.violetCard, shape: BoxShape.circle),
                   child: const Icon(Icons.arrow_forward_rounded, color: AtlasColors.onAccent, size: 20),
                 ),
               ],

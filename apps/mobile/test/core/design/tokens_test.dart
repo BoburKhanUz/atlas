@@ -50,6 +50,12 @@ void main() {
       'muted text on ink (hero cards)': (AtlasColors.onInkMuted, AtlasColors.ink, 4.5),
       'primary text on sand (photo backdrop)': (AtlasColors.textPrimary, AtlasColors.sand, 7),
       'white on the light end of the hero gradient': (AtlasColors.onAccent, AtlasColors.accent, 4.5),
+      'white on the bright end of the violet pills (selected filter, add button)': (
+        AtlasColors.onAccent,
+        AtlasColors.accentBright,
+        4.5,
+      ),
+      'ink on the amber "Tekshiring" badge': (AtlasColors.ink, AtlasColors.reviewBadge, 4.5),
     };
     cases.forEach((name, c) {
       test('$name ≥ ${c.$3}:1', () {

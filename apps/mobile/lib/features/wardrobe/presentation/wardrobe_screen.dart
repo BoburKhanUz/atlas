@@ -35,9 +35,11 @@ class WardrobeScreen extends ConsumerWidget {
       if (previous?.value == null && next.value != null) list.refresh();
     });
     void add() => context.push(AtlasRoutes.wardrobeAdd);
+    // Two garments to a row on a phone, three on a tablet.
+    final columns = MediaQuery.sizeOf(context).width >= 600 ? 3 : 2;
 
     final Widget? body = switch (s) {
-      WardrobeListState(status: ListStatus.loading) => const _LoadingGrid(),
+      WardrobeListState(status: ListStatus.loading) => _LoadingGrid(columns: columns),
       // The shared state views fill a box of their own height.
       WardrobeListState(failure: NoNetworkFailure()) => SizedBox(
         height: 420,
@@ -50,7 +52,6 @@ class WardrobeScreen extends ConsumerWidget {
       WardrobeListState(items: []) => _Empty(all: s.category == 'all', onAdd: add),
       _ => null,
     };
-    final columns = MediaQuery.sizeOf(context).width >= 600 ? 3 : 2;
     final rows = (s.items.length / columns).ceil();
 
     return AtlasPage(
@@ -58,11 +59,15 @@ class WardrobeScreen extends ConsumerWidget {
       backdrop: AtlasColors.homeBackdrop,
       header: _Header(state: s),
       onRefresh: list.refresh,
+      // On a narrow phone or with large text, only the camera icon in a round
+      // button, so it never covers a row of clothes (screen readers still hear
+      // "Kiyim qo‘shish").
       floatingActionButton: _VioletPill(
         tapKey: const Key('wardrobe.add'),
         label: 'Qo‘shish',
         semanticLabel: 'Kiyim qo‘shish',
         icon: Icons.add_a_photo_outlined,
+        iconOnly: MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(10) > 13,
         onPressed: add,
       ),
       slivers: [
@@ -230,10 +235,13 @@ class _CategoryChips extends StatelessWidget {
                 ),
               ),
             );
+            // One node per pill that keeps the tap (excludeSemantics drops the
+            // InkWell's own action, so it is given here).
             return Semantics(
               button: true,
               selected: on,
               label: WardrobeLabels.category(c),
+              onTap: () => onSelected(c),
               excludeSemantics: true,
               child: Material(
                 type: MaterialType.transparency,
@@ -271,14 +279,17 @@ class _ItemTile extends StatelessWidget {
     final label = WardrobeLabels.itemName(category: item.category, subcategory: item.subcategory, colors: item.colors);
     final swatches = [for (final c in item.colors.take(3)) ?WardrobeLabels.swatch(c)];
     final text = Theme.of(context).textTheme;
+    void open() => context.push(AtlasRoutes.wardrobeItem(item.id));
     return Semantics(
       button: true,
-      label: label,
+      // The badge is read too: "…, tekshiring".
+      label: needsReview(item) ? '$label, tekshiring' : label,
+      onTap: open,
       excludeSemantics: true,
       child: LooklyCard(
         key: Key('wardrobe.item.${item.id}'),
         padding: const EdgeInsets.all(AtlasSpacing.xs),
-        onTap: () => context.push(AtlasRoutes.wardrobeItem(item.id)),
+        onTap: open,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -384,6 +395,7 @@ class _Empty extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return LooklyCard(
       key: const Key('wardrobe.empty'),
+      opaque: true,
       padding: const EdgeInsets.all(AtlasSpacing.lg),
       child: Column(
         children: [
@@ -410,7 +422,8 @@ class _Empty extends StatelessWidget {
 
 /// Loading: the grid's shape in skeletons.
 class _LoadingGrid extends StatelessWidget {
-  const _LoadingGrid();
+  const _LoadingGrid({required this.columns});
+  final int columns;
 
   @override
   Widget build(BuildContext context) {
@@ -425,11 +438,11 @@ class _LoadingGrid extends StatelessWidget {
                 padding: const EdgeInsets.only(bottom: AtlasCards.gap),
                 child: Row(
                   children: [
-                    for (var c = 0; c < 2; c++) ...[
+                    for (var c = 0; c < columns; c++) ...[
                       if (c > 0) const SizedBox(width: AtlasCards.gap),
                       const Expanded(
                         child: AspectRatio(
-                          aspectRatio: 1 / 1.35,
+                          aspectRatio: 0.9, // about a real tile's shape: nothing jumps on load
                           child: Skeleton(radius: AtlasCards.radius),
                         ),
                       ),
@@ -454,6 +467,7 @@ class _VioletPill extends StatelessWidget {
     this.expand = false,
     this.tapKey,
     this.semanticLabel,
+    this.iconOnly = false,
   });
   final String label;
   final VoidCallback onPressed;
@@ -464,12 +478,16 @@ class _VioletPill extends StatelessWidget {
   /// What a screen reader says, when it differs from [label].
   final String? semanticLabel;
 
+  /// Just the icon, in a 56 pt circle (the label is still read aloud).
+  final bool iconOnly;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return Semantics(
       button: true,
       label: semanticLabel ?? label,
+      onTap: onPressed,
       excludeSemantics: true,
       child: DecoratedBox(
         decoration: const BoxDecoration(
@@ -483,33 +501,35 @@ class _VioletPill extends StatelessWidget {
             key: tapKey,
             borderRadius: const BorderRadius.all(Radius.circular(AtlasRadii.pill)),
             onTap: onPressed,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                child: Row(
-                  mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    if (icon != null) ...[
-                      Icon(icon, color: AtlasColors.onAccent, size: 22),
-                      const SizedBox(width: AtlasSpacing.xs),
-                    ],
-                    Flexible(
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        style: text.titleMedium?.copyWith(
-                          color: AtlasColors.onAccent,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 16,
-                        ),
+            child: iconOnly && icon != null
+                ? SizedBox.square(dimension: 56, child: Icon(icon, color: AtlasColors.onAccent, size: 24))
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                      child: Row(
+                        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (icon != null) ...[
+                            Icon(icon, color: AtlasColors.onAccent, size: 22),
+                            const SizedBox(width: AtlasSpacing.xs),
+                          ],
+                          Flexible(
+                            child: Text(
+                              label,
+                              textAlign: TextAlign.center,
+                              style: text.titleMedium?.copyWith(
+                                color: AtlasColors.onAccent,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ],
-                ),
-              ),
-            ),
+                  ),
           ),
         ),
       ),

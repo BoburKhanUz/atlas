@@ -61,6 +61,14 @@ void main() {
         expect(p.didExceedMaxLines, isFalse, reason: key);
         expect(p.size.width, greaterThanOrEqualTo(p.getMaxIntrinsicWidth(double.infinity) - 0.5), reason: key);
       }
+      // The add button: "Qo‘shish" with its icon on a regular phone; on a
+      // narrow one or with large text only the icon (read aloud as
+      // "Kiyim qo‘shish"), so it never covers a row of clothes.
+      final add = find.byKey(const Key('wardrobe.add'));
+      final labelled = w >= 360 && scale <= 1.3;
+      expect(find.descendant(of: add, matching: find.text('Qo‘shish')), labelled ? findsOneWidget : findsNothing);
+      expect(find.bySemanticsLabel('Kiyim qo‘shish'), findsOneWidget);
+      if (!labelled) expect(tester.getSize(add).width, lessThanOrEqualTo(56));
       // The garment names: no word broken.
       expectWhole(tester, find.byKey(const Key('wardrobe.item.item-1')), 'the first tile');
 
@@ -69,12 +77,12 @@ void main() {
       await tester.drag(page, const Offset(0, -8000));
       await settle(tester);
       final last = tester.getRect(find.byKey(const Key('wardrobe.item.item-7')));
-      final add = tester.getRect(find.byKey(const Key('wardrobe.add')));
+      final addRect = tester.getRect(add);
       final bar = tester.getRect(
         find.descendant(of: find.byType(LooklyTabBar), matching: find.byType(ClipRRect)).first,
       );
-      expect(last.bottom, lessThanOrEqualTo(add.top), reason: 'not under the add button');
-      expect(add.bottom, lessThanOrEqualTo(bar.top), reason: 'the add button above the tab bar');
+      expect(last.bottom, lessThanOrEqualTo(addRect.top), reason: 'not under the add button');
+      expect(addRect.bottom, lessThanOrEqualTo(bar.top), reason: 'the add button above the tab bar');
       expect(bar.bottom, lessThanOrEqualTo(h - bottom), reason: 'above the home indicator');
     });
   }
