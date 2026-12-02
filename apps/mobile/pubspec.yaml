@@ -35,6 +35,8 @@ flutter:
   # Brand typeface (SIL Open Font License, assets/fonts/Manrope-OFL.txt).
   assets:
     - assets/fonts/Manrope-OFL.txt
+    # The tab bar's Lucide icons (ISC; lib/core/widgets/lucide_icon.dart).
+    - assets/licenses/lucide.txt
     # The Lookly mark (generated: bun run brand:write in apps/web).
     - assets/brand/
     # The owner's illustrations without text (apps/mobile/design/README.md).

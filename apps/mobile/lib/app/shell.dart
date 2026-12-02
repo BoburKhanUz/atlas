@@ -2,16 +2,19 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/widgets/lookly_tab_bar.dart';
+import '../core/widgets/lucide_icon.dart';
 import '../core/widgets/network_banner.dart';
 import '../core/widgets/tab_reselect.dart';
 
 /// Order matches the router branches.
 const atlasTabs = <LooklyTab>[
-  LooklyTab(label: 'Bosh sahifa', icon: Icons.home_outlined, selectedIcon: Icons.home_rounded),
-  LooklyTab(label: 'Garderob', icon: Icons.checkroom_outlined, selectedIcon: Icons.checkroom_rounded),
-  LooklyTab(label: 'Obrazlar', icon: Icons.layers_outlined, selectedIcon: Icons.layers_rounded),
-  LooklyTab(label: 'Stilist', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome),
-  LooklyTab(label: 'Profil', icon: Icons.person_outline_rounded, selectedIcon: Icons.person_rounded),
+  // Lucide icons chosen by the owner (2026-12-02): house, shirt (Lucide has no
+  // hanger), layers, sparkles, user-round.
+  LooklyTab(label: 'Bosh sahifa', icon: LucideGlyph.house),
+  LooklyTab(label: 'Garderob', icon: LucideGlyph.shirt),
+  LooklyTab(label: 'Obrazlar', icon: LucideGlyph.layers),
+  LooklyTab(label: 'Stilist', icon: LucideGlyph.sparkles),
+  LooklyTab(label: 'Profil', icon: LucideGlyph.userRound),
 ];
 
 /// The floating tab bar ([LooklyTabBar]) around the tab branches; the pages

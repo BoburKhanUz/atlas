@@ -49,6 +49,10 @@ abstract final class AtlasColors {
   /// Deep brand tone for hero cards (white text on it, see tokens_test).
   static const ink = Color(0xFF1F1147);
 
+  /// The icons and labels of the tabs that are not open (grey-violet, the
+  /// owner's tab bar, 2026-12-02; ≥ 4.5:1 on the glass and the haze).
+  static const tabInactive = Color(0xFF655C80);
+
   /// Muted text on [ink].
   static const onInkMuted = Color(0xFFD8CFF0);
 

@@ -1,0 +1,220 @@
+import 'package:material_ui/material_ui.dart';
+
+/// A Lucide icon (https://lucide.dev, ISC licence: Copyright (c) Lucide Icons
+/// and Contributors; the licence text is in `assets/licenses/lucide.txt`).
+/// The path data is copied unchanged from the official SVGs (24×24 box,
+/// stroke 2, round caps and joins), so no icon package or font is needed.
+@immutable
+class LucideGlyph {
+  const LucideGlyph._(this.name, this.paths, [this.circles = const []]);
+
+  /// The Lucide name, as on lucide.dev.
+  final String name;
+
+  /// The `d` attribute of each `<path>`.
+  final List<String> paths;
+
+  /// Each `<circle>` as (cx, cy, r).
+  final List<(double, double, double)> circles;
+
+  static const house = LucideGlyph._('house', [
+    'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8',
+    'M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  ]);
+
+  static const shirt = LucideGlyph._('shirt', [
+    'M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8'
+        'a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23',
+  ]);
+
+  static const layers = LucideGlyph._('layers', [
+    'M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z',
+    'M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12',
+    'M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17',
+  ]);
+
+  static const sparkles = LucideGlyph._(
+    'sparkles',
+    [
+      'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051'
+          'a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051'
+          'a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z',
+      'M20 2v4',
+      'M22 4h-4',
+    ],
+    [(4, 20, 2)],
+  );
+
+  static const userRound = LucideGlyph._('user-round', ['M20 21a8 8 0 0 0-16 0'], [(12, 8, 5)]);
+
+  /// The whole drawing in the 24×24 box (cached: the data never changes).
+  Path get outline => _outlines.putIfAbsent(name, () {
+    final p = Path();
+    for (final d in paths) {
+      p.addPath(svgPath(d), Offset.zero);
+    }
+    for (final (x, y, r) in circles) {
+      p.addOval(Rect.fromCircle(center: Offset(x, y), radius: r));
+    }
+    return p;
+  });
+
+  static final _outlines = <String, Path>{};
+
+  @override
+  String toString() => 'LucideGlyph($name)';
+}
+
+/// Draws a [LucideGlyph] as Lucide does: a [size] square, strokes scaled
+/// from 2 in the 24 box, round caps and joins. Decorative (the label next
+/// to it is what screen readers read).
+class LucideIcon extends StatelessWidget {
+  const LucideIcon(this.glyph, {super.key, this.size = 24, required this.color});
+
+  final LucideGlyph glyph;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: CustomPaint(size: Size.square(size), painter: _LucidePainter(glyph, color)),
+    );
+  }
+}
+
+class _LucidePainter extends CustomPainter {
+  _LucidePainter(this.glyph, this.color);
+  final LucideGlyph glyph;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final scale = size.shortestSide / 24;
+    canvas
+      ..save()
+      ..scale(scale);
+    canvas.drawPath(
+      glyph.outline,
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round
+        ..isAntiAlias = true,
+    );
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LucidePainter old) => old.glyph != glyph || old.color != color;
+}
+
+/// A [Path] from SVG path data (the `d` attribute): M, L, H, V, C, A and Z
+/// (all the Lucide icons used here need), absolute and relative, with SVG's compact number forms
+/// (".5", "1-1", arc flags without spaces). Anything else is a
+/// [FormatException], never a wrong drawing.
+Path svgPath(String d) {
+  final path = Path();
+  final reader = _PathReader(d);
+  var cmd = '';
+  var current = Offset.zero;
+  var start = Offset.zero;
+
+  while (reader.skipSpace()) {
+    if (reader.atCommand) {
+      cmd = reader.command();
+    } else if (cmd.isEmpty) {
+      throw FormatException('SVG path must start with a command', d);
+    } else if (cmd == 'M') {
+      cmd = 'L'; // numbers after a moveto are linetos
+    } else if (cmd == 'm') {
+      cmd = 'l';
+    } else if (cmd == 'Z' || cmd == 'z') {
+      throw FormatException('numbers after Z', d);
+    }
+    final rel = cmd == cmd.toLowerCase();
+    Offset pt(double x, double y) => rel ? current + Offset(x, y) : Offset(x, y);
+    switch (cmd.toUpperCase()) {
+      case 'M':
+        current = pt(reader.number(), reader.number());
+        start = current;
+        path.moveTo(current.dx, current.dy);
+      case 'L':
+        current = pt(reader.number(), reader.number());
+        path.lineTo(current.dx, current.dy);
+      case 'H':
+        final x = reader.number();
+        current = Offset(rel ? current.dx + x : x, current.dy);
+        path.lineTo(current.dx, current.dy);
+      case 'V':
+        final y = reader.number();
+        current = Offset(current.dx, rel ? current.dy + y : y);
+        path.lineTo(current.dx, current.dy);
+      case 'C':
+        final c1 = pt(reader.number(), reader.number());
+        final c2 = pt(reader.number(), reader.number());
+        final end = pt(reader.number(), reader.number());
+        path.cubicTo(c1.dx, c1.dy, c2.dx, c2.dy, end.dx, end.dy);
+        current = end;
+      case 'A':
+        final rx = reader.number().abs();
+        final ry = reader.number().abs();
+        final rotation = reader.number();
+        final largeArc = reader.flag();
+        final sweep = reader.flag();
+        final end = pt(reader.number(), reader.number());
+        // On screen (y down) SVG's positive-angle sweep is clockwise.
+        path.arcToPoint(
+          end,
+          radius: Radius.elliptical(rx, ry),
+          rotation: rotation,
+          largeArc: largeArc,
+          clockwise: sweep,
+        );
+        current = end;
+      case 'Z':
+        path.close();
+        current = start;
+      default:
+        throw FormatException('unsupported SVG path command "$cmd"', d);
+    }
+  }
+  return path;
+}
+
+class _PathReader {
+  _PathReader(this.d);
+  final String d;
+  int i = 0;
+
+  static final _number = RegExp(r'[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?');
+
+  /// Skips spaces and commas; false at the end.
+  bool skipSpace() {
+    while (i < d.length && ' ,\t\n\r'.contains(d[i])) {
+      i++;
+    }
+    return i < d.length;
+  }
+
+  bool get atCommand => RegExp('[A-Za-z]').hasMatch(d[i]);
+
+  String command() => d[i++];
+
+  double number() {
+    skipSpace();
+    final m = _number.matchAsPrefix(d, i);
+    if (m == null) throw FormatException('expected a number', d, i);
+    i = m.end;
+    return double.parse(m[0]!);
+  }
+
+  /// An arc flag: a single "0" or "1", which may touch the next number.
+  bool flag() {
+    skipSpace();
+    if (i >= d.length || (d[i] != '0' && d[i] != '1')) throw FormatException('expected an arc flag', d, i);
+    return d[i++] == '1';
+  }
+}

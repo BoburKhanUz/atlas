@@ -20,6 +20,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const ['Manrope'], await rootBundle.loadString('assets/fonts/Manrope-OFL.txt'));
+    yield LicenseEntryWithLineBreaks(const ['Lucide'], await rootBundle.loadString('assets/licenses/lucide.txt'));
   });
   // Fails fast on a missing or invalid configuration (see config/README.md).
   final config = AtlasEnvironmentConfig.fromEnvironment();

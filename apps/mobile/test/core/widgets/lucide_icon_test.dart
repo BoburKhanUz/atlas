@@ -1,0 +1,139 @@
+import 'package:atlas_mobile/core/design/tokens.dart';
+import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
+import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// The Lucide icons of the tab bar (owner, 2026-12-02) and the small SVG
+/// path reader that draws them. Expected bounds are worked out by hand from
+/// the path data.
+/// The drawn extent of [p], sampled along the curve ([Path.getBounds] also
+/// counts the curves' control points).
+Rect tight(Path p) {
+  var r = Rect.zero;
+  var first = true;
+  for (final m in p.computeMetrics()) {
+    for (var i = 0; i <= 400; i++) {
+      final at = m.getTangentForOffset(m.length * i / 400)!.position;
+      r = first ? Rect.fromPoints(at, at) : r.expandToInclude(Rect.fromPoints(at, at));
+      first = false;
+    }
+  }
+  return r;
+}
+
+void main() {
+  group('svgPath', () {
+    void expectRect(Rect actual, Rect expected) {
+      for (final (a, e) in [
+        (actual.left, expected.left),
+        (actual.top, expected.top),
+        (actual.right, expected.right),
+        (actual.bottom, expected.bottom),
+      ]) {
+        expect(a, moreOrLessEquals(e, epsilon: 0.01), reason: '$actual vs $expected');
+      }
+    }
+
+    test('absolute and relative lines, H/V/h/v and close', () {
+      expectRect(tight(svgPath('M2 2h4v4H2z')), const Rect.fromLTRB(2, 2, 6, 6));
+      expectRect(tight(svgPath('M10 10L14 12V16l-6 0')), const Rect.fromLTRB(8, 10, 14, 16));
+    });
+
+    test('numbers without separators: ".5", "-1.5", "1-1"', () {
+      expectRect(tight(svgPath('M.5-1.5l1 1')), const Rect.fromLTRB(0.5, -1.5, 1.5, -0.5));
+      expectRect(tight(svgPath('M0 0l3-4')), const Rect.fromLTRB(0, -4, 3, 0));
+    });
+
+    test('a repeated command keeps going (implicit lineto after moveto)', () {
+      expectRect(tight(svgPath('M1 1 5 1 5 5')), const Rect.fromLTRB(1, 1, 5, 5));
+      expectRect(tight(svgPath('m1 1 2 0 0 2')), const Rect.fromLTRB(1, 1, 3, 3));
+    });
+
+    test('arcs: sweep 1 is clockwise on screen (y down)', () {
+      // A quarter circle of radius 2 around (5, 10) from its left to its top.
+      expectRect(tight(svgPath('M3 10a2 2 0 0 1 2-2')), const Rect.fromLTRB(3, 8, 5, 10));
+      // The same end points the other way round: around (3, 8), below-right.
+      expectRect(tight(svgPath('M3 10A2 2 0 0 0 5 8')), const Rect.fromLTRB(3, 8, 5, 10));
+      // Flags written without spaces ("0 012 2" = 0, 1, 2, 2).
+      expectRect(tight(svgPath('M0 0a2 2 0 012 2')), const Rect.fromLTRB(0, 0, 2, 2));
+    });
+
+    test('cubic curves, absolute and relative', () {
+      expectRect(tight(svgPath('M0 0C0 4 4 4 4 0')), const Rect.fromLTRB(0, 0, 4, 3));
+      expectRect(tight(svgPath('M6 10c0 1.1.9 2 2 2')), const Rect.fromLTRB(6, 10, 8, 12));
+    });
+
+    test('an unknown command is refused, not drawn wrong', () {
+      expect(() => svgPath('M0 0X1 1'), throwsFormatException);
+      // Commands no icon here uses are refused too, not guessed.
+      expect(() => svgPath('M0 0S1 1 2 2'), throwsFormatException);
+      expect(() => svgPath('M0 0Q1 1 2 2'), throwsFormatException);
+      expect(() => svgPath('1 1'), throwsFormatException);
+    });
+  });
+
+  group('the five tab icons', () {
+    // Each drawing's extent in the 24×24 box, read off the official SVGs.
+    final expected = {
+      // The roof's peak: chord 2.582 under a radius-2 arc, 0.47 above y = 2.47.
+      LucideGlyph.house: const Rect.fromLTRB(3, 2, 21, 21),
+      LucideGlyph.shirt: const Rect.fromLTRB(2.25, 2, 21.75, 22),
+      LucideGlyph.layers: const Rect.fromLTRB(2, 2, 22, 22),
+      LucideGlyph.sparkles: const Rect.fromLTRB(2, 2, 22, 22),
+      LucideGlyph.userRound: const Rect.fromLTRB(4, 3, 20, 21),
+    };
+    for (final MapEntry(key: glyph, value: rect) in expected.entries) {
+      test('${glyph.name} sits where the SVG puts it', () {
+        final bounds = tight(glyph.outline);
+        expect(bounds.left, moreOrLessEquals(rect.left, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.top, moreOrLessEquals(rect.top, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.right, moreOrLessEquals(rect.right, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
+      });
+    }
+  });
+
+  testWidgets('LucideIcon is a 24 pt square, hidden from screen readers', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await tester.pumpWidget(
+      const Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(child: LucideIcon(LucideGlyph.house, color: AtlasColors.accent)),
+      ),
+    );
+    expect(tester.getSize(find.byType(LucideIcon)), const Size(24, 24));
+    expect(find.semantics.byPredicate((n) => n.label.isNotEmpty), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('tab bar: the current tab a lavender pill with a violet icon and label; the rest grey-violet', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: LooklyTabBar(
+            items: const [
+              LooklyTab(label: 'Bosh sahifa', icon: LucideGlyph.house),
+              LooklyTab(label: 'Garderob', icon: LucideGlyph.shirt),
+            ],
+            selectedIndex: 0,
+            onSelected: (_) {},
+          ),
+        ),
+      ),
+    );
+    final icons = tester.widgetList<LucideIcon>(find.byType(LucideIcon)).toList();
+    expect(icons.map((i) => i.glyph), [LucideGlyph.house, LucideGlyph.shirt]);
+    expect(icons.map((i) => i.size), [24, 24]);
+    expect(icons.map((i) => i.color), [AtlasColors.accent, AtlasColors.tabInactive]);
+    expect(tester.widget<Text>(find.text('Bosh sahifa')).style?.color, AtlasColors.accent);
+    expect(tester.widget<Text>(find.text('Garderob')).style?.color, AtlasColors.tabInactive);
+    final pills = tester
+        .widgetList<AnimatedContainer>(find.byType(AnimatedContainer))
+        .map((c) => (c.decoration! as BoxDecoration).color)
+        .toList();
+    expect(pills, [AtlasColors.accentSoft, null]);
+  });
+}

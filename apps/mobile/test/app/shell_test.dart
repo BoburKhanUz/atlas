@@ -10,6 +10,7 @@ import 'package:atlas_mobile/core/network/providers.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/session/session_interceptor.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
+import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/weather/providers.dart';
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -84,8 +85,14 @@ void main() {
     final bar = tester.widget<LooklyTabBar>(find.byType(LooklyTabBar));
     expect(bar.items.length, 5);
     expect(atlasTabs.map((t) => t.label), ['Bosh sahifa', 'Garderob', 'Obrazlar', 'Stilist', 'Profil']);
-    // "Obrazlar" is the stacked layers of the owner's mockups (owner, 2026-12-02).
-    expect((atlasTabs[2].icon, atlasTabs[2].selectedIcon), (Icons.layers_outlined, Icons.layers_rounded));
+    // The Lucide icons the owner chose (2026-12-02); Lucide has no hanger.
+    expect(atlasTabs.map((t) => t.icon), [
+      LucideGlyph.house,
+      LucideGlyph.shirt,
+      LucideGlyph.layers,
+      LucideGlyph.sparkles,
+      LucideGlyph.userRound,
+    ]);
     expect(bar.selectedIndex, 0);
     expect(find.byKey(const Key('home.greeting')), findsOneWidget);
   });

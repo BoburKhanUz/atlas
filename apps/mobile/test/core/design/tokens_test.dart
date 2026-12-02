@@ -56,6 +56,9 @@ void main() {
         4.5,
       ),
       'ink on the amber "Tekshiring" badge': (AtlasColors.ink, AtlasColors.reviewBadge, 4.5),
+      'violet on lavender (the open tab)': (AtlasColors.accent, AtlasColors.accentSoft, 4.5),
+      'grey-violet tabs on the glass': (AtlasColors.tabInactive, AtlasColors.surface, 4.5),
+      'grey-violet tabs on the darkest haze': (AtlasColors.tabInactive, const Color(0xFFEBE1FF), 4.5),
     };
     cases.forEach((name, c) {
       test('$name ≥ ${c.$3}:1', () {

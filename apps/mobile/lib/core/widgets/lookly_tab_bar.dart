@@ -3,20 +3,24 @@ import 'dart:ui' show ImageFilter;
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import 'lucide_icon.dart';
 
 /// One tab of [LooklyTabBar].
 @immutable
 class LooklyTab {
-  const LooklyTab({required this.label, required this.icon, required this.selectedIcon});
+  const LooklyTab({required this.label, required this.icon});
 
   final String label;
-  final IconData icon;
-  final IconData selectedIcon;
+
+  /// A Lucide icon (owner, 2026-12-02), the same open or not; the colour
+  /// and the pill show which tab is open.
+  final LucideGlyph icon;
 }
 
 /// The bottom navigation of the owner's mockups (apps/mobile/design/
 /// m5-home.png): a capsule of frosted glass floating above the bottom edge;
-/// the current tab is a violet pill with its icon and label in white.
+/// the current tab is a lavender pill with its Lucide icon and label in
+/// violet, the others grey-violet (owner, 2026-12-02).
 ///
 /// The glass is a blur of what scrolls behind it ([BackdropFilter]); where
 /// the platform asks for less transparency (high contrast), it is opaque.
@@ -90,13 +94,6 @@ extension on LooklyTabBar {
   }
 }
 
-/// The bright violet of the mockup's current tab.
-const _selectedGradient = LinearGradient(
-  begin: Alignment.topLeft,
-  end: Alignment.bottomRight,
-  colors: [AtlasColors.accentBright, AtlasColors.accent],
-);
-
 class _TabButton extends StatelessWidget {
   const _TabButton({required this.tab, required this.selected, required this.onTap});
 
@@ -112,7 +109,7 @@ class _TabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AtlasColors.onAccent : AtlasColors.textSecondary;
+    final color = selected ? AtlasColors.accent : AtlasColors.tabInactive;
     return Semantics(
       button: true,
       selected: selected,
@@ -126,13 +123,13 @@ class _TabButton extends StatelessWidget {
           duration: AtlasMotion.of(context, AtlasMotion.normal),
           curve: AtlasMotion.curve,
           decoration: BoxDecoration(
-            gradient: selected ? _selectedGradient : null,
+            color: selected ? AtlasColors.accentSoft : null,
             borderRadius: BorderRadius.circular(AtlasRadii.pill),
           ),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(selected ? tab.selectedIcon : tab.icon, color: color, size: 24),
+              LucideIcon(tab.icon, color: color),
               const SizedBox(height: 2),
               // Labels stay one line: they shrink rather than wrap at large text sizes.
               FittedBox(
