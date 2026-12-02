@@ -84,6 +84,8 @@ void main() {
     final bar = tester.widget<LooklyTabBar>(find.byType(LooklyTabBar));
     expect(bar.items.length, 5);
     expect(atlasTabs.map((t) => t.label), ['Bosh sahifa', 'Garderob', 'Obrazlar', 'Stilist', 'Profil']);
+    // "Obrazlar" is the stacked layers of the owner's mockups (owner, 2026-12-02).
+    expect((atlasTabs[2].icon, atlasTabs[2].selectedIcon), (Icons.layers_outlined, Icons.layers_rounded));
     expect(bar.selectedIndex, 0);
     expect(find.byKey(const Key('home.greeting')), findsOneWidget);
   });

@@ -9,7 +9,7 @@ import '../core/widgets/tab_reselect.dart';
 const atlasTabs = <LooklyTab>[
   LooklyTab(label: 'Bosh sahifa', icon: Icons.home_outlined, selectedIcon: Icons.home_rounded),
   LooklyTab(label: 'Garderob', icon: Icons.checkroom_outlined, selectedIcon: Icons.checkroom_rounded),
-  LooklyTab(label: 'Obrazlar', icon: Icons.style_outlined, selectedIcon: Icons.style_rounded),
+  LooklyTab(label: 'Obrazlar', icon: Icons.layers_outlined, selectedIcon: Icons.layers_rounded),
   LooklyTab(label: 'Stilist', icon: Icons.auto_awesome_outlined, selectedIcon: Icons.auto_awesome),
   LooklyTab(label: 'Profil', icon: Icons.person_outline_rounded, selectedIcon: Icons.person_rounded),
 ];
