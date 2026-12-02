@@ -197,7 +197,11 @@ void main() {
     await app.reveal(find.byKey(const Key('outfits.occasion.work')));
     await app.reveal(find.byKey(const Key('outfits.generate')));
     expect((jsonDecode(app.h.backend.to(P.generate).single.bodyText) as Map<String, Object?>)['occasion'], 'work');
-    expect(find.byKey(const Key('outfits.weatherUsed')), findsOneWidget);
+    // The weather it was made for is the weather card's; no extra line
+    // (owner, 2026-12-02), and no "not considered" either.
+    expect(find.byKey(const Key('weather.temp')), findsOneWidget);
+    expect(find.textContaining('Ob-havo:'), findsNothing);
+    expect(find.byKey(const Key('outfits.noWeather')), findsNothing);
     await tester.scrollUntilVisible(
       find.byKey(const Key('candidate.t1')),
       200,

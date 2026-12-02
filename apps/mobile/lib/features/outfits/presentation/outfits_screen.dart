@@ -243,17 +243,13 @@ class _Suggestions extends ConsumerWidget {
         if (generating && result == null)
           padded(const SizedBox(height: 420, child: LoadingView(items: 2, semanticLabel: 'Obrazlar tanlanmoqda'))),
         if (result != null) ...[
-          const SizedBox(height: AtlasSpacing.sm),
-          padded(
-            used != null
-                ? Text(
-                    'Ob-havo: ${signedTemperature(used.temperature)} · ${OutfitLabels.condition(used.condition)}',
-                    key: const Key('outfits.weatherUsed'),
-                    style: text.bodySmall,
-                  )
-                : Text('Ob-havo hisobga olinmadi', key: const Key('outfits.noWeather'), style: text.bodySmall),
-          ),
-          const SizedBox(height: AtlasSpacing.sm),
+          // The weather the outfits were made for is the weather card above
+          // (owner, 2026-12-02: no extra line); only its absence is said.
+          if (used == null) ...[
+            const SizedBox(height: AtlasSpacing.sm),
+            padded(Text('Ob-havo hisobga olinmadi', key: const Key('outfits.noWeather'), style: text.bodySmall)),
+          ],
+          const SizedBox(height: AtlasSpacing.md),
           if (result.outfits.isEmpty)
             padded(
               LooklyCard(
