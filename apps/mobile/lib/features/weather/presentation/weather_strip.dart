@@ -22,67 +22,78 @@ class WeatherStrip extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final place = s.source == LocationSource.city ? (s.city?.name ?? 'Shahar') : 'Joylashuvingiz';
     final busy = s.status == WeatherStatus.locating || s.status == WeatherStatus.loading;
-    return LooklyCard(
-      key: const Key('weather.strip'),
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.xs, AtlasSpacing.md, AtlasSpacing.xs),
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (_) => const SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.lg),
-            child: WeatherCard(),
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          Image.asset(
-            weatherIconAsset(w.condition),
-            key: Key('weather.strip.icon.${weatherIconCondition(w.condition)}'),
-            width: 60,
-            height: 60,
-            excludeFromSemantics: true,
-          ),
-          Container(
-            width: 1,
-            height: 40,
-            margin: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md),
-            color: AtlasColors.hairline,
-          ),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  signedTemperature(w.temperature),
-                  key: const Key('weather.temp'),
-                  style: text.displaySmall?.copyWith(
-                    fontWeight: FontWeight.w800,
-                    color: AtlasColors.ink,
-                    fontSize: 32,
-                    letterSpacing: -1,
-                    height: 1.1,
-                  ),
-                ),
-                Text(
-                  '$place · ${w.conditionLabel}',
-                  style: text.bodyMedium,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (c.isStale || s.status == WeatherStatus.failed)
-                  Text(
-                    'Eskirgan ma’lumot',
-                    key: const Key('weather.stale'),
-                    style: text.bodySmall?.copyWith(color: AtlasColors.warning),
-                  ),
-              ],
+    return Semantics(
+      hint: 'Shahar yoki joylashuvni o‘zgartirish',
+      child: LooklyCard(
+        key: const Key('weather.strip'),
+        padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.xxs, AtlasSpacing.sm, AtlasSpacing.xxs),
+        onTap: () => showModalBottomSheet<void>(
+          context: context,
+          showDragHandle: true,
+          backgroundColor: AtlasColors.surface,
+          isScrollControlled: true,
+          builder: (_) => const SafeArea(
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.lg),
+              child: WeatherCard(),
             ),
           ),
-          if (busy) const SizedBox.square(dimension: 16, child: CircularProgressIndicator(strokeWidth: 2)),
-        ],
+        ),
+        child: Row(
+          children: [
+            Image.asset(
+              weatherIconAsset(w.condition),
+              key: Key('weather.strip.icon.${weatherIconCondition(w.condition)}'),
+              width: 56,
+              height: 56,
+              excludeFromSemantics: true,
+            ),
+            Container(
+              width: 1,
+              height: 40,
+              margin: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md),
+              color: AtlasColors.hairline,
+            ),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    signedTemperature(w.temperature),
+                    key: const Key('weather.temp'),
+                    style: text.displaySmall?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: AtlasColors.ink,
+                      fontSize: 32,
+                      letterSpacing: -1,
+                      height: 1.1,
+                    ),
+                  ),
+                  Text(
+                    '$place · ${w.conditionLabel}',
+                    style: text.bodyMedium,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  if (c.isStale || s.status == WeatherStatus.failed)
+                    Text(
+                      'Eskirgan ma’lumot',
+                      key: const Key('weather.stale'),
+                      style: text.bodySmall?.copyWith(color: AtlasColors.warning),
+                    ),
+                ],
+              ),
+            ),
+            if (busy)
+              const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(strokeWidth: 2, color: AtlasColors.accent),
+              )
+            else
+              // A cue that the card opens: the city and the location live there.
+              const Icon(Icons.chevron_right_rounded, color: AtlasColors.textSecondary),
+          ],
+        ),
       ),
     );
   }

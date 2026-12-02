@@ -88,7 +88,19 @@ void main() {
       for (final t in OutfitsTab.values) {
         final tab = find.byKey(Key('outfits.tab.${t.name}'));
         expect(tester.getSize(tab).height, greaterThanOrEqualTo(48), reason: t.name);
+        final label = tester.renderObject<RenderParagraph>(find.descendant(of: tab, matching: find.byType(RichText)));
+        expect(label.didExceedMaxLines, isFalse, reason: t.name);
+        expect(label.size.width, lessThanOrEqualTo(tester.getSize(tab).width), reason: t.name);
       }
+      // All three in one size, the longest deciding (none shrinks alone).
+      final sizes = {
+        for (final t in OutfitsTab.values)
+          tester
+              .widget<Text>(find.descendant(of: find.byKey(Key('outfits.tab.${t.name}')), matching: find.byType(Text)))
+              .style
+              ?.fontSize,
+      };
+      expect(sizes, hasLength(1));
       // The weather in one compact card.
       expect(find.byKey(const Key('weather.strip')), findsOneWidget);
       expect(find.text('+8°'), findsOneWidget);
@@ -151,6 +163,12 @@ void main() {
     expect(find.byKey(const Key('weather.strip.icon.cloudy')), findsOneWidget);
     expect(find.text('Joylashuvingiz · Bulutli'), findsOneWidget);
     expect(find.byKey(const Key('weather.card')), findsNothing);
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.byKey(const Key('weather.strip'))),
+      isSemantics(hint: 'Shahar yoki joylashuvni o‘zgartirish', hasTapAction: true),
+    );
+    semantics.dispose();
     await tap(tester, find.byKey(const Key('weather.strip')));
     expect(find.byKey(const Key('weather.card')), findsOneWidget);
     expect(find.byKey(const Key('weather.city')), findsOneWidget);

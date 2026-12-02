@@ -71,7 +71,6 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
             semanticLabel: 'Saqlangan obrazni ochish',
             icon: Icons.bookmark_rounded,
             filled: false,
-            selected: true,
             dense: true,
             expand: true,
             onPressed: () => context.push(AtlasRoutes.outfitDetail(c.outfitId!)),
@@ -97,13 +96,7 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              if (c.isSaved) ...[
-                const Icon(Icons.bookmark_rounded, color: AtlasColors.accent, semanticLabel: 'Saqlangan'),
-                const SizedBox(width: AtlasSpacing.xs),
-              ],
-              _ScoreBadge(score: o.score.round(), index: widget.index),
-            ],
+            children: [_ScoreBadge(score: o.score.round(), index: widget.index)],
           ),
           const SizedBox(height: AtlasSpacing.sm),
           _Tiles(candidate: o),
@@ -278,7 +271,7 @@ class _ScoreBadge extends StatelessWidget {
       label: index == null ? 'Moslik $score foiz' : '$index-variant, moslik $score foiz',
       excludeSemantics: true,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
+        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 3),
         decoration: BoxDecoration(
           gradient: AtlasColors.violetCard,
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
@@ -287,7 +280,7 @@ class _ScoreBadge extends StatelessWidget {
         child: Text(
           '$score% mos',
           style: Theme.of(context).textTheme.titleSmall
-              ?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700),
+              ?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700, fontSize: 14),
         ),
       ),
     );
@@ -313,7 +306,7 @@ class _Reason extends StatelessWidget {
             child: Text(
               label,
               style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(color: AtlasColors.accentStrong, fontWeight: FontWeight.w600),
+                  ?.copyWith(color: AtlasColors.accentStrong, fontWeight: FontWeight.w500, fontSize: 14),
             ),
           ),
         ],
@@ -352,7 +345,7 @@ class _WhyLink extends StatelessWidget {
                   child: Text(
                     label,
                     style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w700),
+                        ?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w700, fontSize: 15),
                   ),
                 ),
                 const SizedBox(width: AtlasSpacing.xxs),

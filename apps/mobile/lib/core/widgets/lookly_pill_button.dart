@@ -29,7 +29,7 @@ class LooklyPillButton extends StatelessWidget {
   /// The width a dense pill with [label] and an icon needs at the current
   /// text size (to decide whether three fit in a row).
   static double denseWidth(BuildContext context, String label) {
-    final style = Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 15);
+    final style = Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, fontSize: 15);
     final painter = TextPainter(
       text: TextSpan(text: label, style: style),
       textDirection: TextDirection.ltr,
@@ -114,7 +114,7 @@ class LooklyPillButton extends StatelessWidget {
                                 maxLines: dense ? 1 : 2,
                                 style: text.titleMedium?.copyWith(
                                   color: fg,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: dense ? FontWeight.w700 : FontWeight.w800,
                                   fontSize: dense ? 15 : 16,
                                 ),
                               ),

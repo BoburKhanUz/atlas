@@ -78,62 +78,77 @@ class _TabSwitch extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final height = math.max(48.0, 18 + MediaQuery.textScalerOf(context).scale(22));
+    final scaler = MediaQuery.textScalerOf(context);
+    final height = math.max(48.0, 18 + scaler.scale(22));
     const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
     final tabs = OutfitsTab.values;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AtlasColors.surface.withValues(alpha: 0.86),
-        borderRadius: radius,
-        border: Border.all(color: AtlasColors.surface, width: 1.5),
-        boxShadow: AtlasShadows.tile,
-      ),
-      child: Padding(
-        padding: const EdgeInsets.all(3),
-        child: SizedBox(
-          height: height,
-          child: Row(
-            children: [
-              for (final (i, t) in tabs.indexed) ...[
-                // A hairline between two segments that are both unselected.
-                if (i > 0)
-                  Container(
-                    width: 1,
-                    height: height * 0.5,
-                    color: t == selected || tabs[i - 1] == selected ? AtlasColors.sheenClear : AtlasColors.hairline,
-                  ),
-                Expanded(
-                  child: Semantics(
-                    button: true,
-                    selected: t == selected,
-                    label: _tabLabels[t],
-                    onTap: () => onSelected(t),
-                    excludeSemantics: true,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: t == selected ? AtlasColors.violetCard : null,
-                        borderRadius: radius,
-                        boxShadow: t == selected ? AtlasShadows.lift : null,
+    final base = text.titleMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // One size for all three labels: the longest one decides how far
+        // they shrink (never cut, never one smaller than the others).
+        final segment = (box.maxWidth - 6 - 2) / 3 - 2 * AtlasSpacing.xs;
+        final longest = _tabLabels.values
+            .map(
+              (l) => (TextPainter(
+                text: TextSpan(text: l, style: base),
+                textDirection: TextDirection.ltr,
+                textScaler: scaler,
+                maxLines: 1,
+              )..layout()).width,
+            )
+            .reduce(math.max);
+        final style = base?.copyWith(fontSize: 15 * math.min(1.0, segment / longest));
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            color: AtlasColors.surface.withValues(alpha: 0.86),
+            borderRadius: radius,
+            border: Border.all(color: AtlasColors.surface, width: 1.5),
+            boxShadow: AtlasShadows.tile,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: SizedBox(
+              height: height,
+              child: Row(
+                children: [
+                  for (final (i, t) in tabs.indexed) ...[
+                    // A hairline between two segments that are both unselected.
+                    if (i > 0)
+                      Container(
+                        width: 1,
+                        height: height * 0.5,
+                        color: t == selected || tabs[i - 1] == selected ? AtlasColors.sheenClear : AtlasColors.hairline,
                       ),
-                      child: Material(
-                        type: MaterialType.transparency,
-                        child: InkWell(
-                          key: Key('outfits.tab.${t.name}'),
-                          borderRadius: radius,
-                          onTap: () => onSelected(t),
-                          child: Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
-                              // One word: shrinks rather than breaks or cuts.
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  _tabLabels[t]!,
-                                  maxLines: 1,
-                                  style: text.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 16,
-                                    color: t == selected ? AtlasColors.onAccent : AtlasColors.ink,
+                    Expanded(
+                      child: Semantics(
+                        button: true,
+                        selected: t == selected,
+                        label: _tabLabels[t],
+                        onTap: () => onSelected(t),
+                        excludeSemantics: true,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: t == selected ? AtlasColors.violetCard : null,
+                            borderRadius: radius,
+                            boxShadow: t == selected ? AtlasShadows.lift : null,
+                          ),
+                          child: Material(
+                            type: MaterialType.transparency,
+                            child: InkWell(
+                              key: Key('outfits.tab.${t.name}'),
+                              borderRadius: radius,
+                              onTap: () => onSelected(t),
+                              child: Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
+                                  child: Text(
+                                    _tabLabels[t]!,
+                                    maxLines: 1,
+                                    softWrap: false,
+                                    style: style?.copyWith(
+                                      color: t == selected ? AtlasColors.onAccent : AtlasColors.ink,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -142,13 +157,13 @@ class _TabSwitch extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ),
-                ),
-              ],
-            ],
+                  ],
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -387,7 +402,7 @@ class _OutfitRow extends StatelessWidget {
           final collageWidth = tile * 2 + AtlasSpacing.xs;
           // With large text on a narrow phone the words get the full width:
           // the four tiles in a row, the text below.
-          final stacked = box.maxWidth - collageWidth - 2 * AtlasSpacing.sm - 1 < 150;
+          final stacked = box.maxWidth - collageWidth - 2 * AtlasSpacing.xs - 1 < 150;
           final rowTile = stacked ? (box.maxWidth - 3 * AtlasSpacing.xs) / 4 : tile;
           final collage = Semantics(
             label: items.map((i) => OutfitLabels.role(i.role)).join(', '),
@@ -428,7 +443,7 @@ class _OutfitRow extends StatelessWidget {
                 style: text.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                   color: AtlasColors.ink,
-                  fontSize: 19,
+                  fontSize: 18,
                   height: 1.2,
                 ),
               ),
@@ -464,7 +479,7 @@ class _OutfitRow extends StatelessWidget {
                 collage,
                 Container(
                   width: 1,
-                  margin: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xs),
+                  margin: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs, vertical: AtlasSpacing.xs),
                   color: AtlasColors.hairline,
                 ),
                 Expanded(child: details),
