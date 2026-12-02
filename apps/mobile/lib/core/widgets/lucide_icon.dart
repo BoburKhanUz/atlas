@@ -6,7 +6,7 @@ import 'package:material_ui/material_ui.dart';
 /// stroke 2, round caps and joins), so no icon package or font is needed.
 @immutable
 class LucideGlyph {
-  const LucideGlyph._(this.name, this.paths, [this.circles = const []]);
+  const LucideGlyph._(this.name, this.paths, [this.circles = const [], this.rects = const []]);
 
   /// The Lucide name, as on lucide.dev.
   final String name;
@@ -16,6 +16,9 @@ class LucideGlyph {
 
   /// Each `<circle>` as (cx, cy, r).
   final List<(double, double, double)> circles;
+
+  /// Each `<rect>` as (x, y, width, height, rx).
+  final List<(double, double, double, double, double)> rects;
 
   static const house = LucideGlyph._('house', [
     'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8',
@@ -51,6 +54,35 @@ class LucideGlyph {
 
   static const info = LucideGlyph._('info', ['M12 16v-4', 'M12 8h.01'], [(12, 12, 10)]);
 
+  static const messageCircle = LucideGlyph._('message-circle', [
+    'M2.992 16.342a2 2 0 0 1 .094 1.167l-1.065 3.29a1 1 0 0 0 1.236 1.168l3.413-.998a2 2 0 0 1 1.099.092'
+        ' 10 10 0 1 0-4.777-4.719',
+  ]);
+
+  static const plus = LucideGlyph._('plus', ['M5 12h14', 'M12 5v14']);
+
+  static const arrowRight = LucideGlyph._('arrow-right', ['M5 12h14', 'm12 5 7 7-7 7']);
+
+  static const chevronRight = LucideGlyph._('chevron-right', ['m9 18 6-6-6-6']);
+
+  static const briefcase = LucideGlyph._(
+    'briefcase',
+    ['M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16'],
+    [],
+    [(2, 6, 20, 14, 2)],
+  );
+
+  static const calendar = LucideGlyph._('calendar', ['M8 2v3', 'M16 2v3', 'M3 9h18'], [], [(3, 3, 18, 18, 2)]);
+
+  static const refresh = LucideGlyph._('refresh-cw', [
+    'M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8',
+    'M21 3v5h-5',
+    'M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16',
+    'M8 16H3v5',
+  ]);
+
+  static const search = LucideGlyph._('search', ['m21 21-4.34-4.34'], [(11, 11, 8)]);
+
   static const pencil = LucideGlyph._('pencil', [
     'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32'
         'a2 2 0 0 0 .83-.497z',
@@ -73,6 +105,9 @@ class LucideGlyph {
     }
     for (final (x, y, r) in circles) {
       p.addOval(Rect.fromCircle(center: Offset(x, y), radius: r));
+    }
+    for (final (x, y, w, h, r) in rects) {
+      p.addRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), Radius.circular(r)));
     }
     return p;
   });

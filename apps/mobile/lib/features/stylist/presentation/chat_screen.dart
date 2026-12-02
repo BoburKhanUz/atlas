@@ -2,8 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/widgets/fitted_title.dart';
+import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_pill_row.dart';
+import '../../../core/widgets/lucide_icon.dart';
+import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/stylist_avatar.dart';
@@ -13,6 +19,7 @@ import '../../weather/providers.dart';
 import '../data/stylist_repository.dart';
 import '../providers.dart';
 import 'chat_controller.dart';
+import 'stylist_screen.dart' show clockTime;
 
 /// One conversation with the AI stylist.
 class ChatScreen extends ConsumerStatefulWidget {
@@ -92,72 +99,112 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
     };
 
+    final title = s.title ?? (s.conversationId == null ? 'Yangi suhbat' : 'Suhbat');
     return Scaffold(
-      appBar: AppBar(
-        title: Text(s.title ?? (s.conversationId == null ? 'Yangi suhbat' : 'Suhbat'), maxLines: 1),
-        actions: [
-          if (s.conversationId != null)
-            IconButton(
-              key: const Key('chat.refresh'),
-              tooltip: 'Yangilash',
-              onPressed: s.busy ? null : c.refresh,
-              icon: const Icon(Icons.refresh_rounded),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(child: body),
-            if (s.status == ChatStatus.ready)
-              // Notices + composer never take more than about half the screen
-              // (large text, a long draft): they scroll instead of overflowing.
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.55),
-                child: SingleChildScrollView(
-                  reverse: true,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+      backgroundColor: AtlasColors.background,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+        child: SafeArea(
+          child: Column(
+            children: [
+              // The mockup's header: a frosted card with back, the title and
+              // (for a saved conversation) a refresh.
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xxs, AtlasSpacing.screen, 0),
+                child: LooklyCard(
+                  padding: const EdgeInsets.fromLTRB(
+                    AtlasSpacing.xxs,
+                    AtlasSpacing.xxs,
+                    AtlasSpacing.xs,
+                    AtlasSpacing.xxs,
+                  ),
+                  radius: const BorderRadius.all(Radius.circular(AtlasRadii.pill)),
+                  child: Row(
                     children: [
-                      if (s.startedNewConversation)
-                        const _Notice(
-                          key: Key('chat.newConversation'),
-                          text: 'Oldingi suhbat topilmadi — server yangi suhbat boshladi.',
-                          color: AtlasColors.textSecondary,
-                        ),
-                      if (s.send == SendStatus.unknown) _UnknownBanner(chatKey: widget.chatKey, state: s),
-                      if (s.send == SendStatus.failed)
-                        _Notice(
-                          key: const Key('chat.failed'),
-                          text: '${s.failure?.userMessage ?? 'Xabar yuborilmadi.'} Matningiz saqlanib qoldi.',
-                          color: AtlasColors.error,
-                        ),
-                      if (s.summary case final sum?)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
+                      RoundIconButton(
+                        key: const Key('chat.back'),
+                        glyph: LucideGlyph.chevronLeft,
+                        label: 'Orqaga',
+                        onPressed: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.stylist),
+                      ),
+                      const SizedBox(width: AtlasSpacing.xs),
+                      Expanded(
+                        child: Semantics(
+                          header: true,
                           child: Text(
-                            [
-                              '${sum.wardrobeItemCount} ta kiyim hisobga olindi',
-                              if (sum.weatherProvided) 'ob-havo',
-                              if (sum.eventProvided) 'tadbir',
-                            ].join(' · '),
-                            key: const Key('chat.summary'),
-                            style: text.labelSmall,
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: AtlasColors.ink,
+                              fontSize: 21,
+                            ),
                           ),
                         ),
-                      _Composer(
-                        draft: _draft,
-                        state: s,
-                        event: _event,
-                        onEvent: (e) => setState(() => _event = e),
-                        onSend: _send,
                       ),
+                      if (s.conversationId != null)
+                        RoundIconButton(
+                          key: const Key('chat.refresh'),
+                          glyph: LucideGlyph.refresh,
+                          label: 'Yangilash',
+                          onPressed: s.busy ? null : c.refresh,
+                        ),
                     ],
                   ),
                 ),
               ),
-          ],
+              Expanded(child: body),
+              if (s.status == ChatStatus.ready)
+                // Notices + composer never take more than about half the screen
+                // (large text, a long draft): they scroll instead of overflowing.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.55),
+                  child: SingleChildScrollView(
+                    reverse: true,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (s.startedNewConversation)
+                          const _Notice(
+                            key: Key('chat.newConversation'),
+                            text: 'Oldingi suhbat topilmadi — server yangi suhbat boshladi.',
+                            color: AtlasColors.textSecondary,
+                          ),
+                        if (s.send == SendStatus.unknown) _UnknownBanner(chatKey: widget.chatKey, state: s),
+                        if (s.send == SendStatus.failed)
+                          _Notice(
+                            key: const Key('chat.failed'),
+                            text: '${s.failure?.userMessage ?? 'Xabar yuborilmadi.'} Matningiz saqlanib qoldi.',
+                            color: AtlasColors.error,
+                          ),
+                        if (s.summary case final sum?)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
+                            child: Text(
+                              [
+                                '${sum.wardrobeItemCount} ta kiyim hisobga olindi',
+                                if (sum.weatherProvided) 'ob-havo',
+                                if (sum.eventProvided) 'tadbir',
+                              ].join(' · '),
+                              key: const Key('chat.summary'),
+                              style: text.labelSmall,
+                            ),
+                          ),
+                        _Composer(
+                          draft: _draft,
+                          state: s,
+                          event: _event,
+                          onEvent: (e) => setState(() => _event = e),
+                          onSend: _send,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -172,10 +219,10 @@ class _Messages extends StatelessWidget {
   final ValueChanged<String> onSuggest;
 
   static const suggestions = [
-    'Bugun ishga nima kiyay?',
-    'Qora shimga qaysi rang mos keladi?',
-    'To‘yga garderobimdan obraz tuzib ber',
-    'Qaysi kiyimlarim yetishmayapti?',
+    ('Bugun ishga nima kiyay?', LucideGlyph.briefcase),
+    ('Qora shimga qaysi rang mos keladi?', LucideGlyph.shirt),
+    ('To‘yga garderobimdan obraz tuzib ber', LucideGlyph.calendar),
+    ('Qaysi kiyimlarim yetishmayapti?', LucideGlyph.search),
   ];
 
   @override
@@ -194,37 +241,31 @@ class _Messages extends StatelessWidget {
       final text = Theme.of(context).textTheme;
       return ListView(
         key: const Key('chat.empty'),
-        padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xl, AtlasSpacing.screen, AtlasSpacing.md),
+        padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.lg, AtlasSpacing.screen, AtlasSpacing.md),
         children: [
-          const Center(child: StylistAvatar(size: 72)),
+          const Center(child: StylistAvatar(size: 96)),
           const SizedBox(height: AtlasSpacing.md),
-          Text('Nima haqida gaplashamiz?', textAlign: TextAlign.center, style: text.headlineSmall),
+          FittedTitle(
+            'Nima haqida gaplashamiz?',
+            textAlign: TextAlign.center,
+            style: text.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: AtlasColors.ink,
+              fontSize: 28,
+              height: 1.15,
+            ),
+          ),
           const SizedBox(height: AtlasSpacing.xs),
           Text(
             'Garderobingiz, ob-havo yoki tadbir haqida so‘rang. Stilist javobni kiyimlaringizga qarab beradi.',
             textAlign: TextAlign.center,
-            style: text.bodyMedium,
+            style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
           ),
           const SizedBox(height: AtlasSpacing.lg),
-          for (final (i, q) in suggestions.indexed)
+          for (final (i, (q, glyph)) in suggestions.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: AtlasSpacing.xs),
-              child: OutlinedButton(
-                key: Key('chat.suggestion.$i'),
-                style: OutlinedButton.styleFrom(
-                  alignment: Alignment.centerLeft,
-                  backgroundColor: AtlasColors.surface,
-                  padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),
-                  textStyle: text.bodyLarge,
-                ),
-                onPressed: () => onSuggest(q),
-                child: Row(
-                  children: [
-                    Expanded(child: Text(q)),
-                    const Icon(Icons.north_west_rounded, size: 18, color: AtlasColors.textSecondary),
-                  ],
-                ),
-              ),
+              child: _Suggestion(key: Key('chat.suggestion.$i'), label: q, glyph: glyph, onTap: () => onSuggest(q)),
             ),
         ],
       );
@@ -234,12 +275,58 @@ class _Messages extends StatelessWidget {
     return ListView(
       key: const Key('chat.messages'),
       reverse: true,
-      padding: const EdgeInsets.all(AtlasSpacing.md),
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, AtlasSpacing.md),
       children: items.reversed.toList(),
     );
   }
 }
 
+/// A suggested question: its icon on a lavender tile, the words, a chevron.
+class _Suggestion extends StatelessWidget {
+  const _Suggestion({super.key, required this.label, required this.glyph, required this.onTap});
+  final String label;
+  final LucideGlyph glyph;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: LooklyCard(
+        padding: const EdgeInsets.fromLTRB(AtlasSpacing.sm, AtlasSpacing.xs, AtlasSpacing.xs, AtlasSpacing.xs),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(12)),
+                child: Center(child: LucideIcon(glyph, size: 22, color: AtlasColors.accent)),
+              ),
+              const SizedBox(width: AtlasSpacing.sm),
+              Expanded(
+                child: Text(
+                  label,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 16),
+                ),
+              ),
+              const LucideIcon(LucideGlyph.chevronRight, size: 22, color: AtlasColors.ink),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One message: the user's on the right in violet, the stylist's on the
+/// left in white beside the sparkle; the time under the text.
 class _Bubble extends StatelessWidget {
   const _Bubble({required this.message, this.pending = false});
   final ChatMessage message;
@@ -249,62 +336,131 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final mine = message.fromUser;
     final text = Theme.of(context).textTheme;
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.82),
-        // One semantics node per bubble, at least 48 px high: the text is
-        // selectable (long press), so the bubble is a touch target.
-        child: MergeSemantics(
+    final fg = mine ? AtlasColors.onAccent : AtlasColors.ink;
+    final time = message.createdAt;
+    const big = Radius.circular(22);
+    const small = Radius.circular(6);
+    final bubble = ConstrainedBox(
+      constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * (mine ? 0.78 : 0.72)),
+      // One semantics node per bubble, at least 48 px high: the text is
+      // selectable (long press), so the bubble is a touch target.
+      child: MergeSemantics(
+        child: Opacity(
+          opacity: pending ? 0.6 : 1,
           child: Container(
-            margin: const EdgeInsets.only(bottom: AtlasSpacing.xs),
-            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),
+            padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.sm, AtlasSpacing.md, AtlasSpacing.xs),
             constraints: const BoxConstraints(minHeight: 48),
             decoration: BoxDecoration(
-              color: mine ? AtlasColors.accent.withValues(alpha: pending ? 0.55 : 1) : AtlasColors.surface,
+              gradient: mine ? AtlasColors.violetCard : null,
+              color: mine ? null : AtlasColors.surface.withValues(alpha: 0.92),
               borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(18),
-                topRight: const Radius.circular(18),
-                bottomLeft: Radius.circular(mine ? 18 : 4),
-                bottomRight: Radius.circular(mine ? 4 : 18),
+                topLeft: mine ? big : small,
+                topRight: big,
+                bottomLeft: big,
+                bottomRight: mine ? small : big,
               ),
-              border: mine ? null : Border.all(color: AtlasColors.hairline),
+              border: mine ? null : Border.all(color: AtlasColors.surface, width: 1.5),
+              boxShadow: mine ? AtlasShadows.lift : AtlasShadows.tile,
             ),
-            child: Align(
-              alignment: AlignmentDirectional.centerStart,
-              widthFactor: 1,
-              child: SelectableText(
-                message.content,
-                key: pending ? const Key('chat.pending') : null,
-                style: text.bodyMedium?.copyWith(color: mine ? AtlasColors.onAccent : AtlasColors.textPrimary),
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  widthFactor: 1,
+                  child: SelectableText(
+                    message.content,
+                    key: pending ? const Key('chat.pending') : null,
+                    style: text.bodyLarge?.copyWith(color: fg, height: 1.35, fontSize: 16),
+                  ),
+                ),
+                if (time != null)
+                  Text(
+                    clockTime(time),
+                    style: text.labelSmall?.copyWith(color: mine ? AtlasColors.onAccent : AtlasColors.textSecondary),
+                  ),
+              ],
             ),
           ),
         ),
       ),
     );
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
+      child: Row(
+        mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!mine) ...[const StylistAvatar(size: 36), const SizedBox(width: AtlasSpacing.xs)],
+          Flexible(child: bubble),
+        ],
+      ),
+    );
   }
 }
 
+/// The stylist is answering: the sparkle, three dots, "Stilist yozmoqda…".
 class _Typing extends StatelessWidget {
   const _Typing();
 
   @override
-  Widget build(BuildContext context) => const Align(
-    alignment: Alignment.centerLeft,
-    child: Padding(
-      padding: EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      key: const Key('chat.typing'),
+      padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
       child: Row(
-        key: Key('chat.typing'),
-        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox.square(dimension: 14, child: CircularProgressIndicator(strokeWidth: 2)),
-          SizedBox(width: AtlasSpacing.xs),
-          Text('Stilist yozmoqda…'),
+          const StylistAvatar(size: 36),
+          const SizedBox(width: AtlasSpacing.xs),
+          Semantics(
+            liveRegion: true,
+            label: 'Stilist yozmoqda…',
+            excludeSemantics: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: 14),
+                  decoration: BoxDecoration(
+                    color: AtlasColors.surface.withValues(alpha: 0.92),
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(6),
+                      topRight: Radius.circular(22),
+                      bottomLeft: Radius.circular(22),
+                      bottomRight: Radius.circular(22),
+                    ),
+                    border: Border.all(color: AtlasColors.surface, width: 1.5),
+                    boxShadow: AtlasShadows.tile,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (var i = 0; i < 3; i++) ...[
+                        if (i > 0) const SizedBox(width: 6),
+                        Container(
+                          width: 8,
+                          height: 8,
+                          decoration: BoxDecoration(
+                            color: AtlasColors.accentBright.withValues(alpha: 0.35 + 0.2 * i),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AtlasSpacing.xxs),
+                Text('Stilist yozmoqda…', style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary)),
+              ],
+            ),
+          ),
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _Notice extends StatelessWidget {
@@ -385,81 +541,163 @@ class _Composer extends ConsumerWidget {
     final sending = state.send == SendStatus.sending;
     final weather = ref.watch(weatherControllerProvider.notifier).freshWeather;
     ref.watch(weatherControllerProvider);
+    const events = [null, ...outfitOccasions];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.xs, AtlasSpacing.md, AtlasSpacing.sm),
+      padding: const EdgeInsets.only(top: AtlasSpacing.xs, bottom: AtlasSpacing.sm),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 40,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              children: [
-                for (final o in [null, ...outfitOccasions])
-                  Padding(
-                    padding: const EdgeInsets.only(right: AtlasSpacing.xs),
-                    child: ChoiceChip(
-                      key: Key('chat.event.${o ?? 'none'}'),
-                      label: Text(o == null ? 'Tadbirsiz' : OutfitLabels.occasion(o)),
-                      selected: event == o,
-                      onSelected: sending ? null : (_) => onEvent(o),
+          LooklyPillRow(
+            pills: [
+              for (final o in events)
+                LooklyPill(
+                  key: Key('chat.event.${o ?? 'none'}'),
+                  label: o == null ? 'Tadbirsiz' : OutfitLabels.occasion(o),
+                  selected: event == o,
+                ),
+            ],
+            onSelected: sending ? null : (i) => onEvent(events[i]),
+          ),
+          const SizedBox(height: AtlasSpacing.xs),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
+            child: ValueListenableBuilder<TextEditingValue>(
+              valueListenable: draft,
+              builder: (context, value, _) {
+                final length = value.text.trim().length;
+                final valid = StylistLimits.validMessage(value.text) != null;
+                final canSend = valid && !state.busy;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: LooklyCard(
+                        radius: const BorderRadius.all(Radius.circular(26)),
+                        padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, 2, AtlasSpacing.md, 2),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const LucideIcon(LucideGlyph.pencil, size: 20, color: AtlasColors.textSecondary),
+                            const SizedBox(width: AtlasSpacing.xs),
+                            Expanded(
+                              child: TextField(
+                                key: const Key('chat.input'),
+                                controller: draft,
+                                enabled: !sending,
+                                minLines: 1,
+                                maxLines: 5,
+                                textInputAction: TextInputAction.newline,
+                                style: text.bodyLarge?.copyWith(color: AtlasColors.ink),
+                                decoration: InputDecoration(
+                                  hintText: 'Stilistga yozing…',
+                                  hintStyle: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                                  filled: false,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  disabledBorder: InputBorder.none,
+                                  isDense: true,
+                                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                                  // Shown only near the limit.
+                                  counterText: length >= StylistLimits.maxMessage - 200
+                                      ? '$length / ${StylistLimits.maxMessage}'
+                                      : '',
+                                  counterStyle: length > StylistLimits.maxMessage
+                                      ? text.labelSmall?.copyWith(color: AtlasColors.error)
+                                      : text.labelSmall,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ),
-              ],
+                    const SizedBox(width: AtlasSpacing.xs),
+                    _SendButton(sending: sending, onPressed: canSend ? onSend : null),
+                  ],
+                );
+              },
             ),
           ),
           const SizedBox(height: AtlasSpacing.xs),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: draft,
-            builder: (context, value, _) {
-              final length = value.text.trim().length;
-              final valid = StylistLimits.validMessage(value.text) != null;
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Expanded(
-                    child: TextField(
-                      key: const Key('chat.input'),
-                      controller: draft,
-                      enabled: !sending,
-                      minLines: 1,
-                      maxLines: 5,
-                      textInputAction: TextInputAction.newline,
-                      decoration: InputDecoration(
-                        hintText: 'Stilistga yozing…',
-                        // Shown only near the limit.
-                        counterText: length >= StylistLimits.maxMessage - 200
-                            ? '$length / ${StylistLimits.maxMessage}'
-                            : '',
-                        counterStyle: length > StylistLimits.maxMessage
-                            ? text.labelSmall?.copyWith(color: AtlasColors.error)
-                            : text.labelSmall,
-                      ),
-                    ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 1),
+                  child: LucideIcon(LucideGlyph.info, size: 16, color: AtlasColors.textSecondary),
+                ),
+                const SizedBox(width: AtlasSpacing.xs),
+                Expanded(
+                  child: Text(
+                    [
+                      if (weather != null) 'Hozirgi ob-havo hisobga olinadi.',
+                      'Stilist suhbatda aytgan afzalliklaringizni eslab qolishi mumkin.',
+                    ].join(' '),
+                    key: const Key('chat.disclosure'),
+                    style: text.labelSmall?.copyWith(color: AtlasColors.textSecondary),
                   ),
-                  const SizedBox(width: AtlasSpacing.xs),
-                  IconButton.filled(
-                    key: const Key('chat.send'),
-                    tooltip: 'Yuborish',
-                    onPressed: valid && !state.busy ? onSend : null,
-                    icon: sending
-                        ? const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2))
-                        : const Icon(Icons.send_rounded),
-                  ),
-                ],
-              );
-            },
-          ),
-          Text(
-            [
-              if (weather != null) 'Hozirgi ob-havo hisobga olinadi.',
-              'Stilist suhbatda aytgan afzalliklaringizni eslab qolishi mumkin.',
-            ].join(' '),
-            key: const Key('chat.disclosure'),
-            style: text.labelSmall,
+                ),
+              ],
+            ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The round violet send button (an arrow), 52 pt; a spinner while sending.
+class _SendButton extends StatelessWidget {
+  const _SendButton({required this.sending, required this.onPressed});
+  final bool sending;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onPressed != null;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: 'Yuborish',
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: Tooltip(
+        message: 'Yuborish',
+        excludeFromSemantics: true,
+        child: Opacity(
+          opacity: enabled || sending ? 1 : 0.45,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: AtlasColors.violetCard,
+              shape: BoxShape.circle,
+              boxShadow: enabled ? AtlasShadows.lift : null,
+            ),
+            child: Material(
+              type: MaterialType.transparency,
+              shape: const CircleBorder(),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                key: const Key('chat.send'),
+                onTap: onPressed,
+                child: SizedBox.square(
+                  dimension: 52,
+                  child: Center(
+                    child: sending
+                        ? const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2, color: AtlasColors.onAccent),
+                          )
+                        : const LucideIcon(LucideGlyph.arrowRight, color: AtlasColors.onAccent),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

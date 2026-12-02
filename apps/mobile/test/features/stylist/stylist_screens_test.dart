@@ -151,9 +151,9 @@ void main() {
     await app.openNewChat();
     await app.type('a' * 2001);
     expect(find.text('2001 / 2000'), findsOneWidget);
-    expect(tester.widget<IconButton>(find.byKey(const Key('chat.send'))).onPressed, isNull);
+    expect(tester.widget<InkWell>(find.byKey(const Key('chat.send'))).onTap, isNull);
     await app.type('a' * 2000);
-    expect(tester.widget<IconButton>(find.byKey(const Key('chat.send'))).onPressed, isNotNull);
+    expect(tester.widget<InkWell>(find.byKey(const Key('chat.send'))).onTap, isNotNull);
     expect(app.h.backend.calls(P.chat), 0);
   });
 

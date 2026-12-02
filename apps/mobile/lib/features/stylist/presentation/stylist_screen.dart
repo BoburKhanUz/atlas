@@ -4,16 +4,23 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/format/uzbek_date.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/widgets/atlas_card.dart';
 import '../../../core/widgets/atlas_page.dart';
+import '../../../core/widgets/fitted_title.dart';
+import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_header_card.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
+import '../../../core/widgets/stylist_avatar.dart';
 import '../data/stylist_repository.dart';
 import '../providers.dart';
 import 'conversation_list_controller.dart';
 
-/// The Stylist tab: recent conversations and "New chat".
+/// The Stylist tab (the owner's mockup `design/m5-stylist.png`): what the
+/// stylist does, the recent conversations and "Yangi suhbat".
 class StylistScreen extends ConsumerWidget {
   const StylistScreen({super.key});
 
@@ -21,35 +28,38 @@ class StylistScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(conversationListProvider);
     final c = ref.read(conversationListProvider.notifier);
+    void start() => context.push(AtlasRoutes.stylistNew);
+    Widget boxed(Widget child) => SliverPadding(
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
+      sliver: SliverToBoxAdapter(child: child),
+    );
     return AtlasPage(
       title: 'Stilist',
+      backdrop: AtlasColors.homeBackdrop,
+      header: const LooklyHeaderCard(title: 'Stilist'),
       onRefresh: c.refresh,
-      floatingActionButton: FloatingActionButton.extended(
-        key: const Key('stylist.new'),
-        onPressed: () => context.push(AtlasRoutes.stylistNew),
-        icon: const Icon(Icons.add_comment_outlined),
-        label: const Text('Yangi suhbat'),
-      ),
+      // On a narrow phone or with large text, the plus alone (still read as
+      // "Yangi suhbat"), so it never covers a conversation.
+      floatingActionButton: s.status == ConversationListStatus.ready && s.conversations.isNotEmpty
+          ? _NewChatButton(
+              iconOnly: MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(10) > 13,
+              onPressed: start,
+            )
+          : null,
       slivers: [
         switch (s.status) {
-          ConversationListStatus.loading => const SliverFillRemaining(child: LoadingView()),
-          ConversationListStatus.failed => SliverFillRemaining(
-            child: s.failure is NoNetworkFailure
-                ? OfflineStateView(onRetry: c.refresh)
-                : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
-          ),
-          _ when s.conversations.isEmpty => SliverFillRemaining(
-            child: EmptyStateView(
-              key: const Key('stylist.empty'),
-              icon: Icons.auto_awesome_outlined,
-              title: 'Stilistingiz bilan gaplashing',
-              message: 'Masalan: “Bugun ishga nima kiyay?” yoki “Qora shimga qaysi rang mos?”',
-              actionLabel: 'Suhbat boshlash',
-              onAction: () => context.push(AtlasRoutes.stylistNew),
+          ConversationListStatus.loading => boxed(const SizedBox(height: 420, child: LoadingView())),
+          ConversationListStatus.failed => boxed(
+            SizedBox(
+              height: 420,
+              child: s.failure is NoNetworkFailure
+                  ? OfflineStateView(onRetry: c.refresh)
+                  : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
             ),
           ),
+          _ when s.conversations.isEmpty => boxed(_Empty(onStart: start)),
           _ => SliverPadding(
-            padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, 96),
+            padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
             sliver: SliverMainAxisGroup(
               slivers: [
                 if (s.failure case final failure?)
@@ -58,7 +68,7 @@ class StylistScreen extends ConsumerWidget {
                   ),
                 SliverList.separated(
                   itemCount: s.conversations.length + 1,
-                  separatorBuilder: (_, i) => SizedBox(height: i == 0 ? AtlasSpacing.lg : AtlasSpacing.sm),
+                  separatorBuilder: (_, i) => SizedBox(height: i == 0 ? AtlasSpacing.md : AtlasCards.gap),
                   itemBuilder: (context, i) =>
                       i == 0 ? const _Intro() : _ConversationRow(conversation: s.conversations[i - 1]),
                 ),
@@ -66,42 +76,128 @@ class StylistScreen extends ConsumerWidget {
             ),
           ),
         },
+        const SliverToBoxAdapter(child: SizedBox(height: AtlasSpacing.xl)),
       ],
     );
   }
 }
 
-/// What the stylist does, above the conversations.
+class _NewChatButton extends StatelessWidget {
+  const _NewChatButton({required this.iconOnly, required this.onPressed});
+  final bool iconOnly;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => LooklyPillButton(
+    tapKey: const Key('stylist.new'),
+    label: 'Yangi suhbat',
+    icon: Icons.add_rounded,
+    iconOnly: iconOnly,
+    onPressed: onPressed,
+  );
+}
+
+/// What the stylist does: the violet card with the sparkle avatar.
 class _Intro extends StatelessWidget {
   const _Intro();
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final titleStyle = text.headlineSmall?.copyWith(
+      color: AtlasColors.onAccent,
+      fontWeight: FontWeight.w800,
+      fontSize: 24,
+      height: 1.15,
+    );
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(header: true, child: Text('Shaxsiy stilistingiz', style: titleStyle)),
+        const SizedBox(height: AtlasSpacing.xxs),
+        Text(
+          'Garderobingiz va ob-havoni biladi. Tadbir, ranglar yoki xarid haqida so‘rang.',
+          style: text.bodyMedium?.copyWith(color: AtlasColors.onInkMuted),
+        ),
+      ],
+    );
     return Container(
       padding: const EdgeInsets.all(AtlasSpacing.md),
-      decoration: const BoxDecoration(gradient: AtlasColors.heroGradient, borderRadius: AtlasRadii.card),
-      child: Row(
-        children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(color: AtlasColors.onAccent.withValues(alpha: 0.14), shape: BoxShape.circle),
-            child: const Icon(Icons.auto_awesome_rounded, color: AtlasColors.onAccent),
-          ),
-          const SizedBox(width: AtlasSpacing.md),
-          Expanded(
-            child: Column(
+      decoration: BoxDecoration(
+        gradient: AtlasColors.violetCard,
+        borderRadius: BorderRadius.circular(AtlasCards.radius),
+        boxShadow: AtlasShadows.glow,
+      ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // Beside the avatar while "stilistingiz" fits there; otherwise (a
+          // narrow phone, large text) the avatar above the words.
+          final painter = TextPainter(
+            text: TextSpan(text: 'stilistingiz', style: titleStyle),
+            textDirection: TextDirection.ltr,
+            textScaler: MediaQuery.textScalerOf(context),
+            maxLines: 1,
+          )..layout();
+          final word = painter.width;
+          painter.dispose();
+          const avatar = StylistAvatar(size: 72);
+          if (box.maxWidth - 72 - AtlasSpacing.md < word + 1) {
+            return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Shaxsiy stilistingiz', style: text.titleMedium?.copyWith(color: AtlasColors.onAccent)),
-                const SizedBox(height: 2),
-                Text(
-                  'Garderobingiz va ob-havoni biladi. Tadbir, ranglar yoki xarid haqida so‘rang.',
-                  style: text.bodySmall?.copyWith(color: AtlasColors.onInkMuted),
-                ),
+                avatar,
+                const SizedBox(height: AtlasSpacing.sm),
+                words,
               ],
-            ),
+            );
+          }
+          return Row(
+            children: [
+              avatar,
+              const SizedBox(width: AtlasSpacing.md),
+              Expanded(child: words),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// No conversation yet: the sparkle, a hint and "Suhbat boshlash".
+class _Empty extends StatelessWidget {
+  const _Empty({required this.onStart});
+  final VoidCallback onStart;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return LooklyCard(
+      key: const Key('stylist.empty'),
+      opaque: true,
+      padding: const EdgeInsets.all(AtlasSpacing.lg),
+      child: Column(
+        children: [
+          const StylistAvatar(size: 96),
+          const SizedBox(height: AtlasSpacing.md),
+          FittedTitle(
+            'Stilistingiz bilan gaplashing',
+            textAlign: TextAlign.center,
+            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 26),
+          ),
+          const SizedBox(height: AtlasSpacing.xs),
+          Text(
+            'Masalan: “Bugun ishga nima kiyay?” yoki “Qora shimga qaysi rang mos?”',
+            textAlign: TextAlign.center,
+            style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+          ),
+          const SizedBox(height: AtlasSpacing.lg),
+          LooklyPillButton(
+            tapKey: const Key('stylist.start'),
+            label: 'Suhbat boshlash',
+            icon: Icons.add_rounded,
+            expand: true,
+            onPressed: onStart,
           ),
         ],
       ),
@@ -116,47 +212,82 @@ class _ConversationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return AtlasCard(
+    return LooklyCard(
       key: Key('stylist.conversation.${conversation.id}'),
+      padding: const EdgeInsets.all(AtlasSpacing.sm),
       onTap: () => context.push(AtlasRoutes.stylistChat(conversation.id)),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const CircleAvatar(
-            radius: 22,
-            backgroundColor: AtlasColors.accentSoft,
-            child: Icon(Icons.chat_bubble_outline_rounded, color: AtlasColors.accent, size: 20),
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: AtlasColors.accentSoft,
+              borderRadius: BorderRadius.circular(AtlasCards.inner),
+            ),
+            child: const Center(child: LucideIcon(LucideGlyph.messageCircle, color: AtlasColors.accent)),
           ),
           const SizedBox(width: AtlasSpacing.sm),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  conversation.title ?? 'Suhbat',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleMedium,
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        conversation.title ?? 'Suhbat',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: AtlasColors.ink,
+                          fontSize: 17,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: AtlasSpacing.xs),
+                    Text(
+                      conversationTime(conversation.updatedAt, DateTime.now()),
+                      style: text.labelMedium?.copyWith(color: AtlasColors.textSecondary),
+                    ),
+                  ],
                 ),
-                if (conversation.lastMessage != null)
-                  Text(conversation.lastMessage!, maxLines: 2, overflow: TextOverflow.ellipsis, style: text.bodySmall),
+                if (conversation.lastMessage != null) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    conversation.lastMessage!,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                  ),
+                ],
               ],
             ),
           ),
-          const SizedBox(width: AtlasSpacing.xs),
-          Text(relativeTime(conversation.updatedAt, DateTime.now()), style: text.labelSmall),
         ],
       ),
     );
   }
 }
 
-/// "hozir", "5 daq", "3 soat", "kecha", "12.09".
-String relativeTime(DateTime t, DateTime now) {
-  final d = now.difference(t);
-  if (d.inMinutes < 1) return 'hozir';
-  if (d.inHours < 1) return '${d.inMinutes} daq';
-  if (d.inDays < 1) return '${d.inHours} soat';
-  if (d.inDays < 2) return 'kecha';
+/// When a conversation was last active, on the phone's clock: "14:20"
+/// today, "Kecha" yesterday, else "28-noyabr" (the year when not this one).
+String conversationTime(DateTime t, DateTime now) {
   final l = t.toLocal();
-  return '${l.day.toString().padLeft(2, '0')}.${l.month.toString().padLeft(2, '0')}';
+  final n = now.toLocal();
+  final day = DateTime(l.year, l.month, l.day);
+  final today = DateTime(n.year, n.month, n.day);
+  final days = today.difference(day).inDays;
+  if (days <= 0) return clockTime(l);
+  if (days == 1) return 'Kecha';
+  return l.year == n.year ? uzbekDayMonth(l) : '${uzbekDayMonth(l)}, ${l.year}';
+}
+
+/// "09:05" on the phone's clock.
+String clockTime(DateTime t) {
+  final l = t.toLocal();
+  return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
 }
