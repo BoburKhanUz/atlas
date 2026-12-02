@@ -189,10 +189,11 @@ class _Row extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     // Only what asks for attention is tagged: a high confidence says nothing
-    // new, and a row to review says it with its dot.
+    // new; a low one is a row to check (its dot) until the user confirms it,
+    // and then needs no warning; a medium one keeps its chip.
     final tag = corrected
         ? const _Tag(label: 'Siz tuzatgansiz')
-        : (needsReview || level == null || level == ConfidenceLevel.high ? null : ConfidenceChip(level: level!));
+        : (level == ConfidenceLevel.medium ? const ConfidenceChip(level: ConfidenceLevel.medium) : null);
     final valueStyle = text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 15);
     final nameBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -201,7 +202,7 @@ class _Row extends StatelessWidget {
           children: [
             if (needsReview) ...[
               Semantics(
-                label: ConfidenceChip.label(level ?? ConfidenceLevel.low),
+                label: ConfidenceChip.label(ConfidenceLevel.low),
                 child: Container(
                   width: 8,
                   height: 8,
@@ -291,7 +292,7 @@ class _Row extends StatelessWidget {
 
     final word = value.split(RegExp(r'[\s,]+')).map((w) => width(w, valueStyle)).fold(0.0, (a, b) => a > b ? a : b);
     if (!tagged) return word;
-    final tagLabel = corrected ? 'Siz tuzatgansiz' : ConfidenceChip.label(level!);
+    final tagLabel = corrected ? 'Siz tuzatgansiz' : ConfidenceChip.label(ConfidenceLevel.medium);
     final tagWidth = width(tagLabel, Theme.of(context).textTheme.labelSmall) + 2 * AtlasSpacing.xs;
     return word > tagWidth ? word : tagWidth;
   }

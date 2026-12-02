@@ -109,6 +109,8 @@ void main() {
     final scroll = find.descendant(of: detail, matching: find.byType(Scrollable));
     await app.reveal(inRow('fit', 'To‘g‘ri'), screen: ItemDetailScreen);
     expect(inRow('fit', 'To‘g‘ri'), findsNothing);
+    // Confirmed: no warning takes the dot's place.
+    expect(inRow('fit', 'Past ishonch'), findsNothing);
     app.router.pop();
     await tester.pump(const Duration(seconds: 1));
     await app.settle();

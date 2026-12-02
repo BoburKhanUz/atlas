@@ -139,7 +139,8 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                       key: const Key('item.back'),
                       glyph: LucideGlyph.chevronLeft,
                       label: 'Orqaga',
-                      onPressed: () => Navigator.of(context).maybePop(),
+                      // Opened on its own (nothing below it), back goes to the wardrobe.
+                      onPressed: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.wardrobe),
                     ),
                     const Spacer(),
                     if (item.hasValue) ...[
@@ -363,68 +364,100 @@ class _DeleteDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Dialog(
-      backgroundColor: AtlasColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen, vertical: AtlasSpacing.lg),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.lg, AtlasSpacing.md, AtlasSpacing.md),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'Kiyimni o‘chirasizmi?',
-                textAlign: TextAlign.center,
-                style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 22),
+    // Read as a dialog named by its question, like an AlertDialog.
+    return Semantics(
+      scopesRoute: true,
+      namesRoute: true,
+      explicitChildNodes: true,
+      label: 'Kiyimni o‘chirasizmi?',
+      child: Dialog(
+        backgroundColor: AtlasColors.surface,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen, vertical: AtlasSpacing.lg),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.lg, AtlasSpacing.md, AtlasSpacing.md),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  'Kiyimni o‘chirasizmi?',
+                  textAlign: TextAlign.center,
+                  style: text.headlineSmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AtlasColors.ink,
+                    fontSize: 22,
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: AtlasSpacing.xs),
-            Text(
-              'Kiyim va uning rasmlari butunlay o‘chiriladi. Buni qaytarib bo‘lmaydi.',
-              textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
-            ),
-            const SizedBox(height: AtlasSpacing.md),
-            // Side by side when both labels fit, otherwise one under the other.
-            LayoutBuilder(
-              builder: (context, box) {
-                final cancel = LooklyPillButton(
-                  label: 'Bekor qilish',
-                  filled: false,
-                  expand: true,
-                  onPressed: () => Navigator.pop(context, false),
-                );
-                final delete = _DangerPill(
-                  key: const Key('item.confirmDelete'),
-                  label: 'O‘chirish',
-                  onPressed: () => Navigator.pop(context, true),
-                );
-                final scale = MediaQuery.textScalerOf(context).scale(1);
-                if (box.maxWidth >= 260 * scale) {
-                  return Row(
+              const SizedBox(height: AtlasSpacing.xs),
+              Text(
+                'Kiyim va uning rasmlari butunlay o‘chiriladi. Buni qaytarib bo‘lmaydi.',
+                textAlign: TextAlign.center,
+                style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+              ),
+              const SizedBox(height: AtlasSpacing.md),
+              // Side by side when both labels fit, otherwise one under the other.
+              LayoutBuilder(
+                builder: (context, box) {
+                  final cancel = LooklyPillButton(
+                    label: 'Bekor qilish',
+                    filled: false,
+                    expand: true,
+                    onPressed: () => Navigator.pop(context, false),
+                  );
+                  final delete = _DangerPill(
+                    key: const Key('item.confirmDelete'),
+                    label: 'O‘chirish',
+                    onPressed: () => Navigator.pop(context, true),
+                  );
+                  if ((box.maxWidth - AtlasSpacing.xs) / 2 >= _choiceWidth(context)) {
+                    return Row(
+                      children: [
+                        Expanded(child: cancel),
+                        const SizedBox(width: AtlasSpacing.xs),
+                        Expanded(child: delete),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(child: cancel),
-                      const SizedBox(width: AtlasSpacing.xs),
-                      Expanded(child: delete),
+                      delete,
+                      const SizedBox(height: AtlasSpacing.xs),
+                      cancel,
                     ],
                   );
-                }
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    delete,
-                    const SizedBox(height: AtlasSpacing.xs),
-                    cancel,
-                  ],
-                );
-              },
-            ),
-          ],
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  /// The width each of the two choices needs with its label on one line:
+  /// the wider of "Bekor qilish" (outlined pill, 20 pt sides) and
+  /// "O‘chirish" (16 pt sides), at the current text size.
+  static double _choiceWidth(BuildContext context) {
+    final style = Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 16);
+    double width(String s) {
+      final p = TextPainter(
+        text: TextSpan(text: s, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: MediaQuery.textScalerOf(context),
+        maxLines: 1,
+      )..layout();
+      final w = p.width;
+      p.dispose();
+      return w;
+    }
+
+    final cancel = width('Bekor qilish') + 2 * 20 + 1;
+    final delete = width('O‘chirish') + 2 * AtlasSpacing.md + 1;
+    return cancel > delete ? cancel : delete;
   }
 }
 

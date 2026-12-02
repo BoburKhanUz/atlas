@@ -50,12 +50,17 @@ void main() {
       expectRect(tight(svgPath('m1 1 2 0 0 2')), const Rect.fromLTRB(1, 1, 3, 3));
     });
 
-    test('arcs: sweep 1 is clockwise on screen (y down)', () {
-      // A quarter circle of radius 2 around (5, 10) from its left to its top.
-      expectRect(tight(svgPath('M3 10a2 2 0 0 1 2-2')), const Rect.fromLTRB(3, 8, 5, 10));
-      // The same end points the other way round: around (3, 8), below-right.
-      expectRect(tight(svgPath('M3 10A2 2 0 0 0 5 8')), const Rect.fromLTRB(3, 8, 5, 10));
-      // Flags written without spaces ("0 012 2" = 0, 1, 2, 2).
+    test('arcs: sweep 1 is clockwise on screen (y down), large-arc picks the long way', () {
+      // A half circle of radius 1 from (0, 0) to (2, 0): clockwise on screen
+      // goes over the top (y = -1), anticlockwise under (y = 1).
+      expectRect(tight(svgPath('M0 0A1 1 0 0 1 2 0')), const Rect.fromLTRB(0, -1, 2, 0));
+      expectRect(tight(svgPath('M0 0A1 1 0 0 0 2 0')), const Rect.fromLTRB(0, 0, 2, 1));
+      // Radius 2 between (0, 0) and (2, 0): the short way bulges 0.27, the
+      // long way 3.73 (2 ± √3).
+      expectRect(tight(svgPath('M0 0A2 2 0 0 1 2 0')), const Rect.fromLTRB(0, -0.27, 2, 0));
+      expectRect(tight(svgPath('M0 0A2 2 0 1 1 2 0')), const Rect.fromLTRB(-1, -3.73, 3, 0));
+      // Flags written without spaces ("0 012 2" = 0, 1, 2, 2): a quarter
+      // circle around (2, 0).
       expectRect(tight(svgPath('M0 0a2 2 0 012 2')), const Rect.fromLTRB(0, 0, 2, 2));
     });
 

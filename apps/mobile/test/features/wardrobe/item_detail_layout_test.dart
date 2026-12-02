@@ -19,12 +19,13 @@ import 'wardrobe_fixtures.dart';
 void main() {
   setUpAll(loadAppFonts);
 
-  Future<App> open(WidgetTester tester) async {
+  Future<App> open(WidgetTester tester, {String category = 'shirt'}) async {
     final app = App(tester);
     app.item = (id, r) => r.method == 'GET'
         ? JsonReply(200, {
             'item': itemJson(
               id,
+              category: category,
               expiresAt: DateTime.utc(2099),
               confidences: {'category': 0.92, 'material': 0.2, 'fit': 0.2},
               correctionLog: [
@@ -157,6 +158,64 @@ void main() {
     await app.settle();
     await tester.pump(const Duration(seconds: 2)); // the page's exit transition
     expect(find.byType(ItemDetailScreen), findsNothing);
+    expect(app.location, AtlasRoutes.wardrobe);
+  });
+
+  for (final (w, scale) in [(320.0, 1.6), (390.0, 1.6), (360.0, 1.3)]) {
+    testWidgets('$w pt at text $scale: long values ("Aksessuarlar") are never split', (tester) async {
+      tester.view.physicalSize = Size(w * 3, 800 * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, category: 'accessory');
+      final page = find.descendant(of: find.byType(ItemDetailScreen), matching: find.byType(Scrollable)).first;
+      final row = find.byKey(const Key('review.category'));
+      await tester.scrollUntilVisible(row, 120, scrollable: page);
+      expect(find.descendant(of: row, matching: find.text('Aksessuarlar')), findsOneWidget);
+      expectWhole(tester, row, 'category');
+    });
+  }
+
+  // The delete question's two buttons side by side only when both labels
+  // fit on one line (a narrow phone or larger text stacks them).
+  for (final (w, scale) in [(320.0, 1.0), (340.0, 1.0), (360.0, 1.1), (390.0, 1.0), (390.0, 1.6)]) {
+    testWidgets('$w pt at text $scale: the delete choices keep their labels on one line', (tester) async {
+      tester.view.physicalSize = Size(w * 3, 800 * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester);
+      await tester.tap(find.byKey(const Key('item.delete')));
+      await pumpFor(tester);
+      for (final label in ['Bekor qilish', 'O‘chirish']) {
+        final p = tester.renderObject<RenderParagraph>(find.text(label));
+        expect(p.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(p.size.width + 0.5), reason: label);
+      }
+    });
+  }
+
+  testWidgets('the round buttons answer a tap anywhere in their 48 pt square', (tester) async {
+    final app = await open(tester);
+    final back = tester.getRect(find.byKey(const Key('item.back')));
+    // Just inside the square's left edge, outside the 44 pt circle.
+    await tester.tapAt(back.centerLeft + const Offset(1, 0));
+    await pumpFor(tester);
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.byType(ItemDetailScreen), findsNothing);
+    expect(app.location, AtlasRoutes.wardrobe);
+  });
+
+  testWidgets('opened on its own (no page below), back goes to the wardrobe', (tester) async {
+    final app = App(tester);
+    await app.start();
+    app.router.go(AtlasRoutes.wardrobeItem('a'));
+    await app.settle();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const Key('item.back')));
+    await pumpFor(tester);
+    await tester.pump(const Duration(seconds: 2));
     expect(app.location, AtlasRoutes.wardrobe);
   });
 }
