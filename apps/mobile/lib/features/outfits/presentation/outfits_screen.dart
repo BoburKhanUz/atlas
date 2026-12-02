@@ -340,7 +340,8 @@ class _OutfitList extends ConsumerWidget {
   }
 }
 
-/// Nothing saved (or made) yet: the approved outfit illustration and a hint.
+/// Nothing saved yet: the owner's bookmark-and-rack illustration (the
+/// mockup's); nothing made yet: the approved outfit illustration. Then a hint.
 class _Empty extends StatelessWidget {
   const _Empty({required this.savedOnly});
   final bool savedOnly;
@@ -354,7 +355,11 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.all(AtlasSpacing.lg),
       child: Column(
         children: [
-          Image.asset('assets/illustrations/intro_outfit.webp', height: 220, excludeFromSemantics: true),
+          Image.asset(
+            savedOnly ? 'assets/illustrations/empty_saved.webp' : 'assets/illustrations/intro_outfit.webp',
+            height: 220,
+            excludeFromSemantics: true,
+          ),
           const SizedBox(height: AtlasSpacing.md),
           Text(
             savedOnly ? 'Saqlangan obrazlar yo‘q' : 'Hali obraz yo‘q',

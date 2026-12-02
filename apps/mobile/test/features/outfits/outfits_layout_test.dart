@@ -201,7 +201,7 @@ void main() {
     semantics.dispose();
   });
 
-  testWidgets('nothing saved: the approved illustration and the hint', (tester) async {
+  testWidgets('nothing saved: the bookmark illustration; nothing made: the outfit one', (tester) async {
     final (_, c) = await pumpHome(tester, before: (h) => serve(h, savedEmpty: true));
     c.read(routerProvider).go(AtlasRoutes.outfits);
     await settle(tester);
@@ -210,7 +210,12 @@ void main() {
     expect(empty, findsOneWidget);
     expect(find.descendant(of: empty, matching: find.text('Saqlangan obrazlar yo‘q')), findsOneWidget);
     final image = tester.widget<Image>(find.descendant(of: empty, matching: find.byType(Image)));
-    expect((image.image as AssetImage).assetName, 'assets/illustrations/intro_outfit.webp');
+    expect((image.image as AssetImage).assetName, 'assets/illustrations/empty_saved.webp');
+    await tap(tester, find.byKey(const Key('outfits.tab.recent')));
+    final recent = find.byKey(const Key('outfits.recent.empty'));
+    expect(find.descendant(of: recent, matching: find.text('Hali obraz yo‘q')), findsOneWidget);
+    final outfit = tester.widget<Image>(find.descendant(of: recent, matching: find.byType(Image)));
+    expect((outfit.image as AssetImage).assetName, 'assets/illustrations/intro_outfit.webp');
   });
 
   for (final (w, scale) in [(360.0, 1.3), (375.0, 1.6), (393.0, 1.3), (412.0, 1.6)]) {
