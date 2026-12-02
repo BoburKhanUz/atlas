@@ -1,10 +1,14 @@
 import 'package:atlas_mobile/core/widgets/lookly_card.dart';
+import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/stylist/presentation/stylist_screen.dart' show conversationTime;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/fake_http.dart';
+import '../../support/fake_session.dart';
+import 'stylist_fixtures.dart';
 import 'stylist_screens_test.dart' show StylistApp;
 
 /// The Stylist screens (the owner's mockup `design/m5-stylist.png`) with the
@@ -107,5 +111,68 @@ void main() {
     expect(conversationTime(DateTime(2026, 12, 1, 23, 59), now), 'Kecha');
     expect(conversationTime(DateTime(2026, 11, 28, 12), now), '28-noyabr');
     expect(conversationTime(DateTime(2025, 11, 28, 12), now), '28-noyabr, 2025');
+    // Across a daylight-saving change (a 23-hour day where the phone uses
+    // one), yesterday is still "Kecha": days are counted, not hours.
+    expect(conversationTime(DateTime(2026, 3, 29, 9), DateTime(2026, 3, 30, 10)), 'Kecha');
+    expect(conversationTime(DateTime(2026, 3, 28, 9), DateTime(2026, 3, 30, 10)), '28-mart');
+  });
+
+  testWidgets('"Yangi suhbat" stays reachable when the list fails to load', (tester) async {
+    final app = StylistApp(tester);
+    app.h.backend.handlers[P.conversations] = (_) => JsonReply(500, errorBody('INTERNAL'));
+    await app.start();
+    expect(find.byKey(const Key('stylist.new')), findsOneWidget);
+  });
+
+  testWidgets('at the end of the list, the last conversation ends above "Yangi suhbat"', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.view.padding = const FakeViewPadding(top: 47 * 3, bottom: 34 * 3);
+    addTearDown(tester.view.reset);
+    final app = StylistApp(tester);
+    app.h.backend.handlers[P.conversations] = (_) =>
+        JsonReply(200, conversationsJson([for (var i = 0; i < 9; i++) 'c$i']));
+    await app.start();
+    final page = find
+        .ancestor(of: find.byKey(const Key('stylist.conversation.c0')), matching: find.byType(Scrollable))
+        .first;
+    await tester.drag(page, const Offset(0, -6000));
+    await app.settle();
+    final last = tester.getRect(find.byKey(const Key('stylist.conversation.c8')));
+    final fab = tester.getRect(find.byKey(const Key('stylist.new')));
+    expect(last.bottom, lessThanOrEqualTo(fab.top));
+  });
+
+  for (final scale in [1.0, 1.6]) {
+    testWidgets('320×568 at text $scale with the keyboard open and a long draft: nothing overflows', (tester) async {
+      tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = StylistApp(tester);
+      await app.start();
+      await app.openNewChat();
+      await app.type(List.filled(8, 'Bugun ishga nima kiyay').join('\n'));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 260 * 3);
+      await app.settle();
+      expect(tester.takeException(), isNull);
+      expect(tester.getRect(find.byKey(const Key('chat.send'))).bottom, lessThanOrEqualTo(568 - 260));
+    });
+  }
+
+  testWidgets('a tap on the input card (the pencil) puts the cursor in the input', (tester) async {
+    final app = StylistApp(tester);
+    await app.start();
+    await app.openNewChat();
+    final input = tester.widget<TextField>(find.byKey(const Key('chat.input')));
+    expect(input.focusNode!.hasFocus, isFalse);
+    final pencil = find.ancestor(
+      of: find.byWidgetPredicate((w) => w is LucideIcon && w.glyph == LucideGlyph.pencil),
+      matching: find.byType(LooklyCard),
+    );
+    await tester.tapAt(tester.getTopLeft(pencil) + const Offset(10, 10));
+    await tester.pump();
+    expect(input.focusNode!.hasFocus, isTrue);
   });
 }

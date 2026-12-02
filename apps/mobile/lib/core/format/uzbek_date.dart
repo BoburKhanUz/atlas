@@ -22,3 +22,9 @@ String uzbekDayMonth(DateTime d) => '${d.day}-${_months[d.month - 1]}';
 
 /// "Dushanba, 19-oktabr".
 String uzbekDate(DateTime d) => '${_weekdays[d.weekday - 1]}, ${uzbekDayMonth(d)}';
+
+/// "09:05" on the phone's clock.
+String clockTime(DateTime t) {
+  final l = t.toLocal();
+  return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+}

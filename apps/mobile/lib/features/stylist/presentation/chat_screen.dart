@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/format/uzbek_date.dart' show clockTime;
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_confirm_dialog.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_pill_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
@@ -19,7 +22,6 @@ import '../../weather/providers.dart';
 import '../data/stylist_repository.dart';
 import '../providers.dart';
 import 'chat_controller.dart';
-import 'stylist_screen.dart' show clockTime;
 
 /// One conversation with the AI stylist.
 class ChatScreen extends ConsumerStatefulWidget {
@@ -34,11 +36,13 @@ class ChatScreen extends ConsumerStatefulWidget {
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _draft = TextEditingController();
+  final _focus = FocusNode();
   String? _event;
 
   @override
   void dispose() {
     _draft.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -48,20 +52,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (result == SendResult.needsConfirmation && mounted) {
       final ok = await showDialog<bool>(
         context: context,
-        builder: (context) => AlertDialog(
-          title: const Text('Yana yuborasizmi?'),
-          content: const Text(
-            'Oldingi xabar serverga yetib borgan bo‘lishi mumkin. Aynan shu matnni qayta yuborsangiz, server uni '
-            'ikki marta saqlamaydi; matnni o‘zgartirsangiz, u yangi xabar bo‘ladi. Avval suhbatni yangilab tekshirishingiz mumkin.',
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Bekor qilish')),
-            TextButton(
-              key: const Key('chat.confirmResend'),
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Yana yuborish'),
-            ),
-          ],
+        barrierColor: AtlasColors.ink.withValues(alpha: 0.4),
+        builder: (_) => const LooklyConfirmDialog(
+          title: 'Yana yuborasizmi?',
+          message:
+              'Oldingi xabar serverga yetib borgan bo‘lishi mumkin. Aynan shu matnni qayta yuborsangiz, server uni '
+              'ikki marta saqlamaydi; matnni o‘zgartirsangiz, u yangi xabar bo‘ladi. Avval suhbatni yangilab tekshirishingiz mumkin.',
+          confirmLabel: 'Yana yuborish',
+          confirmKey: Key('chat.confirmResend'),
         ),
       );
       if (ok == true) result = await c.send(_draft.text, event: _event, confirmResend: true);
@@ -154,12 +152,17 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   ),
                 ),
               ),
-              Expanded(child: body),
+              // Content fades out at the edges of its area, never cut hard.
+              Expanded(child: _FadedEdges(child: body)),
               if (s.status == ChatStatus.ready)
                 // Notices + composer never take more than about half the screen
                 // (large text, a long draft): they scroll instead of overflowing.
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.55),
+                  // Measured above the keyboard, so an open keyboard never pushes it
+                  // past the screen.
+                  constraints: BoxConstraints(
+                    maxHeight: (MediaQuery.sizeOf(context).height - MediaQuery.viewInsetsOf(context).bottom) * 0.45,
+                  ),
                   child: SingleChildScrollView(
                     reverse: true,
                     child: Column(
@@ -194,6 +197,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           ),
                         _Composer(
                           draft: _draft,
+                          focus: _focus,
                           state: s,
                           event: _event,
                           onEvent: (e) => setState(() => _event = e),
@@ -256,10 +260,13 @@ class _Messages extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AtlasSpacing.xs),
-          Text(
-            'Garderobingiz, ob-havo yoki tadbir haqida so‘rang. Stilist javobni kiyimlaringizga qarab beradi.',
-            textAlign: TextAlign.center,
-            style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
+            child: Text(
+              'Garderobingiz, ob-havo yoki tadbir haqida so‘rang. Stilist javobni kiyimlaringizga qarab beradi.',
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            ),
           ),
           const SizedBox(height: AtlasSpacing.lg),
           for (final (i, (q, glyph)) in suggestions.indexed)
@@ -272,11 +279,16 @@ class _Messages extends StatelessWidget {
     }
     // Reversed: the newest message sits at the bottom and new ones scroll
     // into view on their own.
-    return ListView(
-      key: const Key('chat.messages'),
-      reverse: true,
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, AtlasSpacing.md),
-      children: items.reversed.toList(),
+    return Align(
+      alignment: Alignment.topCenter,
+      child: ListView(
+        key: const Key('chat.messages'),
+        reverse: true,
+        // Few messages sit under the header, not at the bottom.
+        shrinkWrap: true,
+        padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, AtlasSpacing.md),
+        children: items.reversed.toList(),
+      ),
     );
   }
 }
@@ -346,18 +358,19 @@ class _Bubble extends StatelessWidget {
       // selectable (long press), so the bubble is a touch target.
       child: MergeSemantics(
         child: Opacity(
-          opacity: pending ? 0.6 : 1,
+          opacity: pending ? 0.85 : 1,
           child: Container(
             padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.sm, AtlasSpacing.md, AtlasSpacing.xs),
             constraints: const BoxConstraints(minHeight: 48),
             decoration: BoxDecoration(
               gradient: mine ? AtlasColors.violetCard : null,
               color: mine ? null : AtlasColors.surface.withValues(alpha: 0.92),
-              borderRadius: BorderRadius.only(
-                topLeft: mine ? big : small,
-                topRight: big,
-                bottomLeft: big,
-                bottomRight: mine ? small : big,
+              // The tail corner on the speaker's side (start/end, so RTL too).
+              borderRadius: BorderRadiusDirectional.only(
+                topStart: mine ? big : small,
+                topEnd: big,
+                bottomStart: big,
+                bottomEnd: mine ? small : big,
               ),
               border: mine ? null : Border.all(color: AtlasColors.surface, width: 1.5),
               boxShadow: mine ? AtlasShadows.lift : AtlasShadows.tile,
@@ -375,10 +388,13 @@ class _Bubble extends StatelessWidget {
                     style: text.bodyLarge?.copyWith(color: fg, height: 1.35, fontSize: 16),
                   ),
                 ),
-                if (time != null)
+                if (pending || time != null)
                   Text(
-                    clockTime(time),
-                    style: text.labelSmall?.copyWith(color: mine ? AtlasColors.onAccent : AtlasColors.textSecondary),
+                    pending ? 'Yuborilmoqda…' : clockTime(time!),
+                    style: text.labelSmall?.copyWith(
+                      color: mine ? AtlasColors.onAccent : AtlasColors.textSecondary,
+                      fontWeight: FontWeight.w500,
+                    ),
                   ),
               ],
             ),
@@ -426,11 +442,11 @@ class _Typing extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: 14),
                   decoration: BoxDecoration(
                     color: AtlasColors.surface.withValues(alpha: 0.92),
-                    borderRadius: const BorderRadius.only(
-                      topLeft: Radius.circular(6),
-                      topRight: Radius.circular(22),
-                      bottomLeft: Radius.circular(22),
-                      bottomRight: Radius.circular(22),
+                    borderRadius: const BorderRadiusDirectional.only(
+                      topStart: Radius.circular(6),
+                      topEnd: Radius.circular(22),
+                      bottomStart: Radius.circular(22),
+                      bottomEnd: Radius.circular(22),
                     ),
                     border: Border.all(color: AtlasColors.surface, width: 1.5),
                     boxShadow: AtlasShadows.tile,
@@ -471,10 +487,27 @@ class _Notice extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
-    child: Text(text, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color)),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: LucideIcon(LucideGlyph.info, size: 16, color: color),
+        ),
+        const SizedBox(width: AtlasSpacing.xs),
+        Expanded(
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color, fontWeight: FontWeight.w600),
+          ),
+        ),
+      ],
+    ),
   );
 }
 
+/// The answer did not come: an amber card (as the item page's notice) with
+/// the way to check — refresh the conversation, or the list for a new one.
 class _UnknownBanner extends ConsumerWidget {
   const _UnknownBanner({required this.chatKey, required this.state});
   final String chatKey;
@@ -487,49 +520,89 @@ class _UnknownBanner extends ConsumerWidget {
       key: const Key('chat.unknown'),
       margin: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
       padding: const EdgeInsets.all(AtlasSpacing.sm),
-      decoration: const BoxDecoration(color: AtlasColors.warningSoft, borderRadius: AtlasRadii.field),
+      decoration: BoxDecoration(
+        color: AtlasColors.warningSoft,
+        borderRadius: BorderRadius.circular(AtlasCards.inner),
+        border: Border.all(color: AtlasColors.reviewBadge.withValues(alpha: 0.25)),
+      ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'Javob kelmadi. Xabar serverga yetib bordimi — noma’lum. Matningiz saqlanib qoldi.',
-            style: TextStyle(color: AtlasColors.warning),
-          ),
-          Wrap(
-            spacing: AtlasSpacing.xs,
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (state.conversationId != null)
-                TextButton(
-                  key: const Key('chat.refreshFromServer'),
-                  onPressed: state.busy ? null : c.refresh,
-                  child: const Text('Suhbatni yangilash'),
-                )
-              else
-                TextButton(
-                  key: const Key('chat.openList'),
-                  onPressed: () {
-                    ref.invalidate(conversationListProvider);
-                    context.pop();
-                  },
-                  child: const Text('Suhbatlar ro‘yxati'),
+              const LucideIcon(LucideGlyph.info, size: 20, color: AtlasColors.warning),
+              const SizedBox(width: AtlasSpacing.xs),
+              Expanded(
+                child: Text(
+                  'Javob kelmadi. Xabar serverga yetib bordimi — noma’lum. Matningiz saqlanib qoldi.',
+                  style: Theme.of(context).textTheme.bodyMedium
+                      ?.copyWith(color: AtlasColors.warning, fontWeight: FontWeight.w600),
                 ),
+              ),
             ],
           ),
+          const SizedBox(height: AtlasSpacing.xs),
+          if (state.conversationId != null)
+            LooklyPillButton(
+              tapKey: const Key('chat.refreshFromServer'),
+              label: 'Suhbatni yangilash',
+              filled: false,
+              expand: true,
+              onPressed: state.busy ? null : c.refresh,
+            )
+          else
+            LooklyPillButton(
+              tapKey: const Key('chat.openList'),
+              label: 'Suhbatlar ro‘yxati',
+              filled: false,
+              expand: true,
+              onPressed: () {
+                ref.invalidate(conversationListProvider);
+                context.pop();
+              },
+            ),
         ],
       ),
     );
   }
 }
 
+/// Fades its scrolling child out over 16 pt at the top and the bottom.
+class _FadedEdges extends StatelessWidget {
+  const _FadedEdges({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ShaderMask(
+    blendMode: BlendMode.dstIn,
+    shaderCallback: (rect) {
+      final edge = rect.height <= 0 ? 0.0 : (AtlasSpacing.md / rect.height).clamp(0.0, 0.5);
+      return LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        colors: const [AtlasColors.sheenClear, AtlasColors.ink, AtlasColors.ink, AtlasColors.sheenClear],
+        stops: [0, edge, 1 - edge, 1],
+      ).createShader(rect);
+    },
+    child: child,
+  );
+}
+
 class _Composer extends ConsumerWidget {
   const _Composer({
     required this.draft,
+    required this.focus,
     required this.state,
     required this.event,
     required this.onEvent,
     required this.onSend,
   });
   final TextEditingController draft;
+
+  /// The input's focus: a tap anywhere on its card (the pencil, the
+  /// padding) puts the cursor there.
+  final FocusNode focus;
   final ChatState state;
   final String? event;
   final void Function(String?) onEvent;
@@ -569,47 +642,55 @@ class _Composer extends ConsumerWidget {
                 final valid = StylistLimits.validMessage(value.text) != null;
                 final canSend = valid && !state.busy;
                 return Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
-                      child: LooklyCard(
-                        radius: const BorderRadius.all(Radius.circular(26)),
-                        padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, 2, AtlasSpacing.md, 2),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            const LucideIcon(LucideGlyph.pencil, size: 20, color: AtlasColors.textSecondary),
-                            const SizedBox(width: AtlasSpacing.xs),
-                            Expanded(
-                              child: TextField(
-                                key: const Key('chat.input'),
-                                controller: draft,
-                                enabled: !sending,
-                                minLines: 1,
-                                maxLines: 5,
-                                textInputAction: TextInputAction.newline,
-                                style: text.bodyLarge?.copyWith(color: AtlasColors.ink),
-                                decoration: InputDecoration(
-                                  hintText: 'Stilistga yozing…',
-                                  hintStyle: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
-                                  filled: false,
-                                  border: InputBorder.none,
-                                  enabledBorder: InputBorder.none,
-                                  focusedBorder: InputBorder.none,
-                                  disabledBorder: InputBorder.none,
-                                  isDense: true,
-                                  contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                                  // Shown only near the limit.
-                                  counterText: length >= StylistLimits.maxMessage - 200
-                                      ? '$length / ${StylistLimits.maxMessage}'
-                                      : '',
-                                  counterStyle: length > StylistLimits.maxMessage
-                                      ? text.labelSmall?.copyWith(color: AtlasColors.error)
-                                      : text.labelSmall,
+                      // A tap anywhere on the card puts the cursor in the input
+                      // (screen readers go to the input itself).
+                      child: GestureDetector(
+                        excludeFromSemantics: true,
+                        behavior: HitTestBehavior.opaque,
+                        onTap: sending ? null : focus.requestFocus,
+                        child: LooklyCard(
+                          radius: const BorderRadius.all(Radius.circular(26)),
+                          padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, 2, AtlasSpacing.md, 2),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              const LucideIcon(LucideGlyph.pencil, size: 20, color: AtlasColors.textSecondary),
+                              const SizedBox(width: AtlasSpacing.xs),
+                              Expanded(
+                                child: TextField(
+                                  key: const Key('chat.input'),
+                                  controller: draft,
+                                  focusNode: focus,
+                                  enabled: !sending,
+                                  minLines: 1,
+                                  maxLines: 5,
+                                  textInputAction: TextInputAction.newline,
+                                  style: text.bodyLarge?.copyWith(color: AtlasColors.ink),
+                                  decoration: InputDecoration(
+                                    hintText: 'Stilistga yozing…',
+                                    hintMaxLines: 1,
+                                    hintStyle: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                                    filled: false,
+                                    border: InputBorder.none,
+                                    enabledBorder: InputBorder.none,
+                                    focusedBorder: InputBorder.none,
+                                    disabledBorder: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                                    // Shown only near the limit.
+                                    counterText: length >= StylistLimits.maxMessage - 200
+                                        ? '$length / ${StylistLimits.maxMessage}'
+                                        : '',
+                                    counterStyle: length > StylistLimits.maxMessage
+                                        ? text.labelSmall?.copyWith(color: AtlasColors.error)
+                                        : text.labelSmall,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -638,7 +719,7 @@ class _Composer extends ConsumerWidget {
                       'Stilist suhbatda aytgan afzalliklaringizni eslab qolishi mumkin.',
                     ].join(' '),
                     key: const Key('chat.disclosure'),
-                    style: text.labelSmall?.copyWith(color: AtlasColors.textSecondary),
+                    style: text.labelSmall?.copyWith(color: AtlasColors.textSecondary, fontWeight: FontWeight.w500),
                   ),
                 ),
               ],
@@ -669,7 +750,7 @@ class _SendButton extends StatelessWidget {
         message: 'Yuborish',
         excludeFromSemantics: true,
         child: Opacity(
-          opacity: enabled || sending ? 1 : 0.45,
+          opacity: enabled || sending ? 1 : 0.6,
           child: DecoratedBox(
             decoration: BoxDecoration(
               gradient: AtlasColors.violetCard,

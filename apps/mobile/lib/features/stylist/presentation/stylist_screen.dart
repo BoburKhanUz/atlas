@@ -29,6 +29,10 @@ class StylistScreen extends ConsumerWidget {
     final s = ref.watch(conversationListProvider);
     final c = ref.read(conversationListProvider.notifier);
     void start() => context.push(AtlasRoutes.stylistNew);
+    final empty =
+        s.conversations.isEmpty &&
+        s.status != ConversationListStatus.loading &&
+        s.status != ConversationListStatus.failed;
     Widget boxed(Widget child) => SliverPadding(
       padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
       sliver: SliverToBoxAdapter(child: child),
@@ -40,7 +44,8 @@ class StylistScreen extends ConsumerWidget {
       onRefresh: c.refresh,
       // On a narrow phone or with large text, the plus alone (still read as
       // "Yangi suhbat"), so it never covers a conversation.
-      floatingActionButton: s.status == ConversationListStatus.ready && s.conversations.isNotEmpty
+      // Everywhere but the empty state (whose card has its own button).
+      floatingActionButton: !empty
           ? _NewChatButton(
               iconOnly: MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(10) > 13,
               onPressed: start,
@@ -57,7 +62,7 @@ class StylistScreen extends ConsumerWidget {
                   : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
             ),
           ),
-          _ when s.conversations.isEmpty => boxed(_Empty(onStart: start)),
+          _ when empty => boxed(_Empty(onStart: start)),
           _ => SliverPadding(
             padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
             sliver: SliverMainAxisGroup(
@@ -76,7 +81,8 @@ class StylistScreen extends ConsumerWidget {
             ),
           ),
         },
-        const SliverToBoxAdapter(child: SizedBox(height: AtlasSpacing.xl)),
+        // Room for "Yangi suhbat" under the last conversation.
+        const SliverToBoxAdapter(child: SizedBox(height: 96)),
       ],
     );
   }
@@ -234,7 +240,9 @@ class _ConversationRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  // The time on the title's first line.
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
                   children: [
                     Expanded(
                       child: Text(
@@ -278,16 +286,10 @@ class _ConversationRow extends StatelessWidget {
 String conversationTime(DateTime t, DateTime now) {
   final l = t.toLocal();
   final n = now.toLocal();
-  final day = DateTime(l.year, l.month, l.day);
-  final today = DateTime(n.year, n.month, n.day);
-  final days = today.difference(day).inDays;
+  // Calendar days, counted in UTC so a daylight-saving day of 23 or 25
+  // hours is still one day.
+  final days = DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(l.year, l.month, l.day)).inDays;
   if (days <= 0) return clockTime(l);
   if (days == 1) return 'Kecha';
   return l.year == n.year ? uzbekDayMonth(l) : '${uzbekDayMonth(l)}, ${l.year}';
-}
-
-/// "09:05" on the phone's clock.
-String clockTime(DateTime t) {
-  final l = t.toLocal();
-  return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
 }
