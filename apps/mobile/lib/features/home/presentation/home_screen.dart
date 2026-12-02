@@ -20,6 +20,7 @@ import '../../outfits/presentation/outfit_labels.dart';
 import '../../outfits/providers.dart';
 import '../../wardrobe/providers.dart';
 import '../../weather/presentation/weather_card.dart';
+import '../../weather/presentation/weather_strip.dart' show showWeatherSheet;
 import '../../weather/providers.dart';
 import '../domain/weather_tip.dart';
 import '../providers.dart';
@@ -502,17 +503,7 @@ class _WeatherTile extends ConsumerWidget {
     return LooklyCard(
       key: const Key('home.weather'),
       // The full card (a city, my location, a retry) in a sheet.
-      onTap: () => showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        builder: (_) => const SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.lg),
-            child: WeatherCard(),
-          ),
-        ),
-      ),
+      onTap: () => showWeatherSheet(context),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

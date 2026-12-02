@@ -36,7 +36,9 @@ class LooklyPillButton extends StatelessWidget {
       textScaler: MediaQuery.textScalerOf(context),
       maxLines: 1,
     )..layout();
-    return painter.width + 2 * _densePad + 18 + _denseGap + 1;
+    final width = painter.width;
+    painter.dispose();
+    return width + 2 * _densePad + 18 + _denseGap + 1;
   }
 
   static const _densePad = 6.0;

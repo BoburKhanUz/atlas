@@ -237,6 +237,27 @@ void main() {
     expect(find.byKey(const Key('outfits.saved.empty')), findsOneWidget);
   });
 
+  testWidgets(
+    'Outfits: a save the server refused (4xx: nothing stored) says so and offers "Qayta saqlash", which then saves',
+    (tester) async {
+      final app = OutfitsApp(tester);
+      var refuse = true;
+      app.outfitsReply = (r) => r.method == 'POST'
+          ? (refuse ? JsonReply(400, errorBody('VALIDATION_ERROR')) : JsonReply(201, saveResponseJson('o1')))
+          : JsonReply(200, listJson(const []));
+      await app.start(at: AtlasRoutes.outfits);
+      await app.reveal(find.byKey(const Key('outfits.generate')));
+      await app.reveal(find.byKey(const Key('candidate.t1.save')));
+      final save = find.byKey(const Key('candidate.t1.save'));
+      expect(find.descendant(of: save, matching: find.text('Qayta saqlash')), findsOneWidget);
+      expect(find.byKey(const Key('candidate.t1.status')), findsOneWidget);
+      refuse = false;
+      await app.reveal(save);
+      expect(find.byKey(const Key('candidate.t1.open')), findsOneWidget);
+      expect(find.byKey(const Key('candidate.t1.save')), findsNothing);
+    },
+  );
+
   testWidgets('Outfits: empty wardrobe → the server message and an add-item action', (tester) async {
     final app = OutfitsApp(tester);
     await app.start(at: AtlasRoutes.outfits);

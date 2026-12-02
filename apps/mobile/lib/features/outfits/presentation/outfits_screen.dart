@@ -16,6 +16,7 @@ import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_pill_row.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
+import '../../weather/presentation/weather_card.dart' show weatherIcon;
 import '../../weather/presentation/weather_strip.dart';
 import '../../weather/presentation/weather_visuals.dart';
 import '../data/outfits_repository.dart';
@@ -95,8 +96,13 @@ class _TabSwitch extends StatelessWidget {
                 textDirection: TextDirection.ltr,
                 textScaler: scaler,
                 maxLines: 1,
-              )..layout()).width,
+              )..layout()),
             )
+            .map((p) {
+              final w = p.width;
+              p.dispose();
+              return w;
+            })
             .reduce(math.max);
         final style = base?.copyWith(fontSize: 15 * math.min(1.0, segment / longest));
         return DecoratedBox(
@@ -329,7 +335,8 @@ class _OutfitList extends ConsumerWidget {
           SliverList.separated(
             itemCount: s.outfits.length,
             separatorBuilder: (_, _) => const SizedBox(height: AtlasCards.gap),
-            itemBuilder: (context, i) => _OutfitRow(outfit: s.outfits[i], onExpired: c.refreshImages),
+            itemBuilder: (context, i) =>
+                _OutfitRow(outfit: s.outfits[i], onExpired: c.refreshImages, markSaved: !savedOnly),
           ),
         ],
       ),
@@ -373,9 +380,13 @@ class _Empty extends StatelessWidget {
 /// A saved (or recent) outfit: its clothes in a 2×2 collage, then the title,
 /// the day it was made and the weather it was made for.
 class _OutfitRow extends StatelessWidget {
-  const _OutfitRow({required this.outfit, required this.onExpired});
+  const _OutfitRow({required this.outfit, required this.onExpired, required this.markSaved});
   final OutfitSummary outfit;
   final VoidCallback onExpired;
+
+  /// In "So‘nggi": a bookmark on the outfits that are saved (every one in
+  /// "Saqlangan" is).
+  final bool markSaved;
 
   @override
   Widget build(BuildContext context) {
@@ -402,7 +413,8 @@ class _OutfitRow extends StatelessWidget {
           final collageWidth = tile * 2 + AtlasSpacing.xs;
           // With large text on a narrow phone the words get the full width:
           // the four tiles in a row, the text below.
-          final stacked = box.maxWidth - collageWidth - 2 * AtlasSpacing.xs - 1 < 150;
+          final room = box.maxWidth - collageWidth - 2 * AtlasSpacing.xs - 1;
+          final stacked = room < 150 || room < _needs(context, title, weather?.$2);
           final rowTile = stacked ? (box.maxWidth - 3 * AtlasSpacing.xs) / 4 : tile;
           final collage = Semantics(
             label: items.map((i) => OutfitLabels.role(i.role)).join(', '),
@@ -436,16 +448,28 @@ class _OutfitRow extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                title,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: text.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w800,
-                  color: AtlasColors.ink,
-                  fontSize: 18,
-                  height: 1.2,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleLarge?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AtlasColors.ink,
+                        fontSize: 18,
+                        height: 1.2,
+                      ),
+                    ),
+                  ),
+                  if (markSaved && outfit.isSaved)
+                    const Padding(
+                      padding: EdgeInsets.only(left: AtlasSpacing.xxs),
+                      child: Icon(Icons.bookmark_rounded, color: AtlasColors.accent, semanticLabel: 'Saqlangan'),
+                    ),
+                ],
               ),
               const SizedBox(height: AtlasSpacing.xxs),
               Text(date, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
@@ -491,6 +515,32 @@ class _OutfitRow extends StatelessWidget {
     );
   }
 
+  /// The width the words beside the collage need at the current text size:
+  /// the weather tag on one line and the title's longest word.
+  static double _needs(BuildContext context, String title, String? tag) {
+    final text = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    double width(String s, TextStyle? style) {
+      final p = TextPainter(
+        text: TextSpan(text: s, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final w = p.width;
+      p.dispose();
+      return w;
+    }
+
+    final titleStyle = text.titleLarge?.copyWith(fontWeight: FontWeight.w800, fontSize: 18);
+    final word = title.split(' ').map((w) => width(w, titleStyle)).fold(0.0, math.max);
+    // The tag: its padding, the icon and the gap around the words.
+    final tagWidth = tag == null
+        ? 0.0
+        : width(tag, text.labelLarge?.copyWith(fontWeight: FontWeight.w700)) + 2 * AtlasSpacing.sm + 18 + 6;
+    return math.max(word + 24, tagWidth);
+  }
+
   /// The icon and "+8° · Bulutli" of the weather the outfit was made for.
   static (IconData, String)? _weatherOf(OutfitSummary o) {
     final map = o.weatherSnapshot.isMap ? o.weatherSnapshot.asMap : const <Object?, Object?>{};
@@ -498,15 +548,7 @@ class _OutfitRow extends StatelessWidget {
     final c = map['condition'];
     final parts = [if (t is num) signedTemperature(t), if (c is String) OutfitLabels.shortCondition(c)];
     if (parts.isEmpty) return null;
-    final icon = switch (c) {
-      'clear' => Icons.wb_sunny_outlined,
-      'rain' => Icons.umbrella_outlined,
-      'thunderstorm' => Icons.thunderstorm_outlined,
-      'snow' => Icons.ac_unit_rounded,
-      'fog' => Icons.foggy,
-      _ => Icons.cloud_outlined,
-    };
-    return (icon, parts.join(' · '));
+    return (c is String ? weatherIcon(c) : Icons.thermostat_rounded, parts.join(' · '));
   }
 }
 

@@ -20,7 +20,7 @@ void main() {
   Map<String, Object?> fourPiece(String id, num score) =>
       candidateJson(id, itemIds: const ['a', 'top1', 'bottom1', 'shoes1'], score: score, explanation: 'Bugun salqin.');
 
-  void serve(SessionHarness h, {bool savedEmpty = false}) {
+  void serve(SessionHarness h, {bool savedEmpty = false, String condition = 'clear'}) {
     h.backend.handlers[P.generate] = (r) => JsonReply(
       200,
       generateJson(weatherUsed: weatherUsedJson(temperature: 8), outfits: [fourPiece('t1', 86), fourPiece('t2', 82)]),
@@ -36,7 +36,7 @@ void main() {
                   occasion: 'casual',
                   createdAt: DateTime.utc(2026, 11, 25, 10),
                   items: const [('a', 'top'), ('top1', 'top'), ('bottom1', 'bottom'), ('shoes1', 'shoes')],
-                  weatherSnapshot: const {'temperature': 12, 'condition': 'clear'},
+                  weatherSnapshot: {'temperature': 12, 'condition': condition},
                 ),
               ],
       ),
@@ -171,6 +171,8 @@ void main() {
     semantics.dispose();
     await tap(tester, find.byKey(const Key('weather.strip')));
     expect(find.byKey(const Key('weather.card')), findsOneWidget);
+    // The sheet is as tall as the card, not the whole screen.
+    expect(tester.getSize(find.byType(BottomSheet)).height, lessThan(tester.view.physicalSize.height / 3 * 0.6));
     expect(find.byKey(const Key('weather.city')), findsOneWidget);
   });
 
@@ -209,5 +211,32 @@ void main() {
     expect(find.descendant(of: empty, matching: find.text('Saqlangan obrazlar yo‘q')), findsOneWidget);
     final image = tester.widget<Image>(find.descendant(of: empty, matching: find.byType(Image)));
     expect((image.image as AssetImage).assetName, 'assets/illustrations/intro_outfit.webp');
+  });
+
+  for (final (w, scale) in [(360.0, 1.3), (375.0, 1.6), (393.0, 1.3), (412.0, 1.6)]) {
+    testWidgets('$w pt at text $scale: a long weather word ("Momaqaldiroq") is never split', (tester) async {
+      await sized(tester, w, 800, 20, 0, scale);
+      final (_, c) = await pumpHome(tester, before: (h) => serve(h, condition: 'thunderstorm'));
+      c.read(routerProvider).go(AtlasRoutes.outfits);
+      await settle(tester);
+      await tap(tester, find.byKey(const Key('outfits.tab.saved')));
+      final row = find.byKey(const Key('outfit.list.o1'));
+      expect(find.descendant(of: row, matching: find.text('+12° · Momaqaldiroq')), findsOneWidget);
+      expectWhole(tester, row, 'the saved outfit');
+    });
+  }
+
+  testWidgets('So‘nggi marks the saved outfits; Saqlangan, where all are, does not', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (_, c) = await pumpHome(tester, before: serve);
+    c.read(routerProvider).go(AtlasRoutes.outfits);
+    await settle(tester);
+    final row = find.byKey(const Key('outfit.list.o1'));
+    await tap(tester, find.byKey(const Key('outfits.tab.recent')));
+    expect(find.descendant(of: row, matching: find.byIcon(Icons.bookmark_rounded)), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Saqlangan')), findsWidgets);
+    await tap(tester, find.byKey(const Key('outfits.tab.saved')));
+    expect(find.descendant(of: row, matching: find.byIcon(Icons.bookmark_rounded)), findsNothing);
+    semantics.dispose();
   });
 }

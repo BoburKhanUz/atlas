@@ -27,18 +27,7 @@ class WeatherStrip extends ConsumerWidget {
       child: LooklyCard(
         key: const Key('weather.strip'),
         padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.xxs, AtlasSpacing.sm, AtlasSpacing.xxs),
-        onTap: () => showModalBottomSheet<void>(
-          context: context,
-          showDragHandle: true,
-          backgroundColor: AtlasColors.surface,
-          isScrollControlled: true,
-          builder: (_) => const SafeArea(
-            child: Padding(
-              padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.lg),
-              child: WeatherCard(),
-            ),
-          ),
-        ),
+        onTap: () => showWeatherSheet(context),
         child: Row(
           children: [
             Image.asset(
@@ -98,3 +87,19 @@ class WeatherStrip extends ConsumerWidget {
     );
   }
 }
+
+/// The full [WeatherCard] (a city, my location, a retry) in a bottom sheet
+/// as tall as its content (Home's weather tile and the Outfits weather
+/// card); it scrolls when the content is taller than the screen.
+Future<void> showWeatherSheet(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  backgroundColor: AtlasColors.surface,
+  isScrollControlled: true,
+  builder: (_) => const SafeArea(
+    child: SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.lg),
+      child: WeatherCard(),
+    ),
+  ),
+);
