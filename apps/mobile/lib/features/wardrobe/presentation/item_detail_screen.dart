@@ -10,6 +10,10 @@ import '../../../core/design/tokens.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/time/refresh_throttle.dart';
+import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lucide_icon.dart';
+import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
@@ -18,7 +22,9 @@ import '../providers.dart';
 import 'review_panel.dart';
 import 'wardrobe_labels.dart';
 
-/// Read-only item detail (editing detected attributes is Phase 3.6).
+/// One garment (the owner's mockup `design/m5-item-detail.png`): its photo,
+/// name and tags, what the AI detected (with the attributes to check), the
+/// user's corrections; edit and delete at the top.
 class ItemDetailScreen extends ConsumerStatefulWidget {
   const ItemDetailScreen({super.key, required this.id});
   final String id;
@@ -54,21 +60,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   final _acknowledged = <ItemAttribute>{};
 
   Future<void> _delete() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Kiyimni o‘chirasizmi?'),
-        content: const Text('Kiyim va uning rasmlari butunlay o‘chiriladi. Buni qaytarib bo‘lmaydi.'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Bekor qilish')),
-          TextButton(
-            key: const Key('item.confirmDelete'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('O‘chirish', style: TextStyle(color: AtlasColors.error)),
-          ),
-        ],
-      ),
-    );
+    final confirmed = await showDialog<bool>(context: context, builder: (_) => const _DeleteDialog());
     if (confirmed != true || !mounted) return;
     setState(() => _deleting = true);
     final messenger = ScaffoldMessenger.of(context);
@@ -95,50 +87,73 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final item = ref.watch(wardrobeItemProvider(widget.id));
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Kiyim'),
-        actions: [
-          if (item.hasValue)
-            IconButton(
-              key: const Key('item.edit'),
-              tooltip: 'Tuzatish',
-              onPressed: _deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
-              icon: const Icon(Icons.edit_outlined),
-            ),
-          if (item.hasValue)
-            IconButton(
-              key: const Key('item.delete'),
-              tooltip: 'O‘chirish',
-              onPressed: _deleting ? null : _delete,
-              icon: _deleting
-                  ? const SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.delete_outline_rounded),
-            ),
-        ],
+    final body = switch (item) {
+      AsyncData(:final value) => _Details(
+        item: value,
+        acknowledged: _acknowledged,
+        onAcknowledge: (a) => setState(() => _acknowledged.add(a)),
+        onEdit: () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
+        onExpired: _refreshImage,
       ),
-      body: switch (item) {
-        AsyncData(:final value) => _Details(
-          item: value,
-          acknowledged: _acknowledged,
-          onAcknowledge: (a) => setState(() => _acknowledged.add(a)),
-          onEdit: () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
-          onExpired: _refreshImage,
+      AsyncError(error: NoNetworkFailure()) => OfflineStateView(
+        onRetry: () => ref.invalidate(wardrobeItemProvider(widget.id)),
+      ),
+      AsyncError(error: ApiHttpFailure(code: ApiErrorCode.notFound)) => const EmptyStateView(
+        icon: Icons.search_off_rounded,
+        title: 'Kiyim topilmadi',
+        message: 'U o‘chirilgan bo‘lishi mumkin.',
+      ),
+      AsyncError(:final error) => ErrorStateView(
+        message: error is ApiFailure ? error.userMessage : 'Nimadir xato ketdi. Qayta urinib ko‘ring.',
+        onRetry: () => ref.invalidate(wardrobeItemProvider(widget.id)),
+      ),
+      _ => const LoadingView(),
+    };
+    // The item mockup: no title bar, round frosted buttons over the violet
+    // haze (back on the left; edit and delete on the right once loaded).
+    return Scaffold(
+      backgroundColor: AtlasColors.background,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(AtlasSpacing.xs, AtlasSpacing.xxs, AtlasSpacing.xs, 0),
+                child: Row(
+                  children: [
+                    RoundIconButton(
+                      key: const Key('item.back'),
+                      glyph: LucideGlyph.chevronLeft,
+                      label: 'Orqaga',
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                    const Spacer(),
+                    if (item.hasValue) ...[
+                      RoundIconButton(
+                        key: const Key('item.edit'),
+                        glyph: LucideGlyph.pencil,
+                        label: 'Tuzatish',
+                        onPressed: _deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
+                      ),
+                      RoundIconButton(
+                        key: const Key('item.delete'),
+                        glyph: LucideGlyph.trash,
+                        label: 'O‘chirish',
+                        color: AtlasColors.error,
+                        loading: _deleting,
+                        onPressed: _deleting ? null : _delete,
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Expanded(child: body),
+            ],
+          ),
         ),
-        AsyncError(error: NoNetworkFailure()) => OfflineStateView(
-          onRetry: () => ref.invalidate(wardrobeItemProvider(widget.id)),
-        ),
-        AsyncError(error: ApiHttpFailure(code: ApiErrorCode.notFound)) => const EmptyStateView(
-          icon: Icons.search_off_rounded,
-          title: 'Kiyim topilmadi',
-          message: 'U o‘chirilgan bo‘lishi mumkin.',
-        ),
-        AsyncError(:final error) => ErrorStateView(
-          message: error is ApiFailure ? error.userMessage : 'Nimadir xato ketdi. Qayta urinib ko‘ring.',
-          onRetry: () => ref.invalidate(wardrobeItemProvider(widget.id)),
-        ),
-        _ => const LoadingView(),
-      },
+      ),
     );
   }
 }
@@ -162,28 +177,44 @@ class _Details extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final image = item.primaryImage ?? item.images.firstOrNull;
     final name = WardrobeLabels.itemName(category: item.category, subcategory: item.subcategory, colors: item.colors);
+    final toReview = attributesToReview(item, acknowledged: acknowledged);
+    final bottom = MediaQuery.paddingOf(context).bottom;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, AtlasSpacing.xl),
+      padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, AtlasSpacing.xl + bottom),
       children: [
         if (image != null)
-          ClipRRect(
-            borderRadius: AtlasRadii.card,
-            child: ColoredBox(
-              color: AtlasColors.sand,
-              child: AspectRatio(
-                aspectRatio: 1,
-                child: SignedImage(
-                  image: SignedImageRef(imageId: image.id, url: image.url, expiresAt: image.urlExpiresAt),
-                  onExpired: onExpired,
-                  fit: BoxFit.contain,
-                  semanticLabel: 'Kiyim surati',
+          // The whole garment on the cut-out colour, in a wide card.
+          Container(
+            decoration: const BoxDecoration(borderRadius: AtlasRadii.card, boxShadow: AtlasShadows.tile),
+            child: ClipRRect(
+              borderRadius: AtlasRadii.card,
+              child: ColoredBox(
+                color: AtlasColors.cutout,
+                child: AspectRatio(
+                  aspectRatio: 1.5,
+                  child: Padding(
+                    padding: const EdgeInsets.all(AtlasSpacing.sm),
+                    child: SignedImage(
+                      image: SignedImageRef(imageId: image.id, url: image.url, expiresAt: image.urlExpiresAt),
+                      onExpired: onExpired,
+                      fit: BoxFit.contain,
+                      semanticLabel: 'Kiyim surati',
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        const SizedBox(height: AtlasSpacing.lg),
-        Text(name, key: const Key('item.name'), style: text.headlineMedium),
-        const SizedBox(height: AtlasSpacing.xs),
+        const SizedBox(height: AtlasSpacing.md),
+        Semantics(
+          header: true,
+          child: Text(
+            name,
+            key: const Key('item.name'),
+            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 28),
+          ),
+        ),
+        const SizedBox(height: AtlasSpacing.sm),
         Wrap(
           spacing: AtlasSpacing.xs,
           runSpacing: AtlasSpacing.xs,
@@ -194,25 +225,70 @@ class _Details extends StatelessWidget {
             for (final season in item.season) _Pill(label: WardrobeLabels.season(season)),
           ],
         ),
+        if (toReview.isNotEmpty) ...[const SizedBox(height: AtlasSpacing.md), ReviewBanner(count: toReview.length)],
         const SizedBox(height: AtlasSpacing.lg),
-        Text('Xususiyatlar', style: text.titleLarge),
+        const _SectionTitle('Xususiyatlar'),
         const SizedBox(height: AtlasSpacing.sm),
-        AttributeReviewList(item: item, acknowledged: acknowledged, onAcknowledge: onAcknowledge, onEdit: onEdit),
+        AttributeReviewList(
+          item: item,
+          acknowledged: acknowledged,
+          onAcknowledge: onAcknowledge,
+          onEdit: onEdit,
+          showBanner: false,
+        ),
         if (item.wasCorrected) ...[
-          const SizedBox(height: AtlasSpacing.md),
-          Text('Siz tuzatgan maydonlar', style: text.titleSmall),
-          const SizedBox(height: AtlasSpacing.xs),
-          for (final c in item.correctionLog)
-            Text(
-              '${WardrobeLabels.field(c.field)}: '
-              '${WardrobeLabels.correctionValue(c.field, c.from)} → ${WardrobeLabels.correctionValue(c.field, c.to)}',
-              key: const Key('item.correction'),
-              style: text.bodyMedium,
+          const SizedBox(height: AtlasSpacing.lg),
+          const _SectionTitle('Siz tuzatgan maydonlar'),
+          const SizedBox(height: AtlasSpacing.sm),
+          LooklyCard(
+            opaque: true,
+            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final c in item.correctionLog)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xxs),
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text:
+                                '${WardrobeLabels.field(c.field)}: '
+                                '${WardrobeLabels.correctionValue(c.field, c.from)} → ',
+                          ),
+                          TextSpan(
+                            text: WardrobeLabels.correctionValue(c.field, c.to),
+                            style: const TextStyle(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                          ),
+                        ],
+                      ),
+                      key: const Key('item.correction'),
+                      style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                    ),
+                  ),
+              ],
             ),
+          ),
         ],
       ],
     );
   }
+}
+
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.label);
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    header: true,
+    child: Text(
+      label,
+      style: Theme.of(context).textTheme.titleLarge
+          ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+    ),
+  );
 }
 
 /// A small rounded label under the item name (colour, formality, season).
@@ -247,6 +323,120 @@ class _Pill extends StatelessWidget {
           ],
           Flexible(child: Text(label, style: Theme.of(context).textTheme.labelLarge)),
         ],
+      ),
+    );
+  }
+}
+
+/// "Kiyimni o‘chirasizmi?" (the item mockup): a white rounded card, the
+/// question and its consequence centred, "Bekor qilish" outlined and
+/// "O‘chirish" in soft red. Pops true to delete.
+class _DeleteDialog extends StatelessWidget {
+  const _DeleteDialog();
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Dialog(
+      backgroundColor: AtlasColors.surface,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen, vertical: AtlasSpacing.lg),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.lg, AtlasSpacing.md, AtlasSpacing.md),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(
+                'Kiyimni o‘chirasizmi?',
+                textAlign: TextAlign.center,
+                style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 22),
+              ),
+            ),
+            const SizedBox(height: AtlasSpacing.xs),
+            Text(
+              'Kiyim va uning rasmlari butunlay o‘chiriladi. Buni qaytarib bo‘lmaydi.',
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            ),
+            const SizedBox(height: AtlasSpacing.md),
+            // Side by side when both labels fit, otherwise one under the other.
+            LayoutBuilder(
+              builder: (context, box) {
+                final cancel = LooklyPillButton(
+                  label: 'Bekor qilish',
+                  filled: false,
+                  expand: true,
+                  onPressed: () => Navigator.pop(context, false),
+                );
+                final delete = _DangerPill(
+                  key: const Key('item.confirmDelete'),
+                  label: 'O‘chirish',
+                  onPressed: () => Navigator.pop(context, true),
+                );
+                final scale = MediaQuery.textScalerOf(context).scale(1);
+                if (box.maxWidth >= 260 * scale) {
+                  return Row(
+                    children: [
+                      Expanded(child: cancel),
+                      const SizedBox(width: AtlasSpacing.xs),
+                      Expanded(child: delete),
+                    ],
+                  );
+                }
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    delete,
+                    const SizedBox(height: AtlasSpacing.xs),
+                    cancel,
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The soft red pill of a destructive choice.
+class _DangerPill extends StatelessWidget {
+  const _DangerPill({super.key, required this.label, required this.onPressed});
+  final String label;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onPressed,
+      excludeSemantics: true,
+      child: Material(
+        color: AtlasColors.errorSoft,
+        borderRadius: radius,
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onPressed,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: 10),
+              child: Center(
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w800, fontSize: 16),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

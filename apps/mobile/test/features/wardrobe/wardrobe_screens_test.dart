@@ -223,8 +223,7 @@ void main() {
     await app.tap(find.byKey(const Key('item.delete')));
     await app.tap(find.byKey(const Key('item.confirmDelete')));
     expect(app.h.backend.to('${P.wardrobe}/a').where((r) => r.method == 'DELETE'), hasLength(1));
-    await tester.pageBack();
-    await app.settle();
+    await app.tap(find.byKey(const Key('item.back')));
     await tester.pump(const Duration(seconds: 1)); // route transition done
     expect(find.byType(ItemDetailScreen), findsNothing);
     gate.open();

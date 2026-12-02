@@ -58,7 +58,14 @@ void main() {
     await app.tap(find.byKey(const Key('add.upload')));
     expect(find.byKey(const Key('add.needsCorrection')), findsOneWidget);
     expect(find.byKey(const Key('review.banner')), findsOneWidget);
-    expect(inRow('fit', 'Past ishonch'), findsOneWidget);
+    // The row to check has an amber dot read as its confidence.
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('review.fit')),
+        matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.label == 'Past ishonch'),
+      ),
+      findsOneWidget,
+    );
     // A high confidence is not tagged: only what needs attention is.
     expect(inRow('category', 'Yuqori ishonch'), findsNothing);
     final sent = app.h.backend.sent.length;
@@ -108,6 +115,8 @@ void main() {
     await app.tap(find.byKey(const Key('wardrobe.item.a')));
     await tester.scrollUntilVisible(inRow('fit', 'To‘g‘ri'), 150, scrollable: scroll.first);
     expect(inRow('fit', 'To‘g‘ri'), findsOneWidget, reason: 'shown again on the next visit');
+    // The photo of the second visit is still loading: let it finish.
+    await app.settle();
     expect(app.h.backend.sent.where((r) => r.method == 'PATCH'), isEmpty);
   });
 

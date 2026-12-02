@@ -71,6 +71,10 @@ abstract final class AtlasColors {
   /// (the Wardrobe mockup's amber; ink text on it).
   static const reviewBadge = Color(0xFFFCD47A);
 
+  /// The dot on an attribute the AI was unsure of (the item mockup's amber;
+  /// decorative, its meaning is also spoken).
+  static const reviewDot = Color(0xFFF5A524);
+
   /// The soft light in a corner of the violet card, and its clear edge.
   static const sheen = Color(0x29FFFFFF);
   static const sheenClear = Color(0x00FFFFFF);

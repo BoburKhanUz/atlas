@@ -47,6 +47,22 @@ class LucideGlyph {
 
   static const userRound = LucideGlyph._('user-round', ['M20 21a8 8 0 0 0-16 0'], [(12, 8, 5)]);
 
+  static const chevronLeft = LucideGlyph._('chevron-left', ['m15 18-6-6 6-6']);
+
+  static const pencil = LucideGlyph._('pencil', [
+    'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32'
+        'a2 2 0 0 0 .83-.497z',
+    'm15 5 4 4',
+  ]);
+
+  static const trash = LucideGlyph._('trash', [
+    'M10 11v6',
+    'M14 11v6',
+    'M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6',
+    'M3 6h18',
+    'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
+  ]);
+
   /// The whole drawing in the 24×24 box (cached: the data never changes).
   Path get outline => _outlines.putIfAbsent(name, () {
     final p = Path();

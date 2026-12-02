@@ -2,6 +2,7 @@ import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/widgets/lookly_card.dart';
 import '../data/analysis_review.dart';
 import '../data/item_edit.dart';
 import 'wardrobe_labels.dart';
@@ -58,9 +59,45 @@ class ConfidenceChip extends StatelessWidget {
   }
 }
 
-/// The detected attributes with their confidence. Low-confidence ones that
-/// are not corrected (server) or acknowledged (this session) are
-/// highlighted with "Correct" / "This is correct".
+/// "AI N ta xususiyatda ishonchsiz…": an amber notice with an info icon.
+class ReviewBanner extends StatelessWidget {
+  const ReviewBanner({super.key, required this.count});
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('review.banner'),
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.sm, AtlasSpacing.sm, AtlasSpacing.md, AtlasSpacing.sm),
+      decoration: BoxDecoration(
+        color: AtlasColors.warningSoft,
+        borderRadius: BorderRadius.circular(AtlasCards.inner),
+        border: Border.all(color: AtlasColors.reviewBadge.withValues(alpha: 0.6)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline_rounded, color: AtlasColors.warning, size: 22),
+          const SizedBox(width: AtlasSpacing.xs),
+          Expanded(
+            child: Text(
+              'AI $count ta xususiyatda ishonchsiz. Tekshirib, kerak bo‘lsa tuzating.',
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: AtlasColors.warning, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The detected attributes in one card (the item mockup): the name on the
+/// left, the value in bold on the right half. An attribute the AI was unsure
+/// of and the user has not settled has an amber dot (read as its confidence)
+/// and "To‘g‘ri" / "Tuzatish" under its name; a corrected one says "Siz
+/// tuzatgansiz". [showBanner]: the amber notice above the card (a screen
+/// that places [ReviewBanner] itself passes false).
 class AttributeReviewList extends StatelessWidget {
   const AttributeReviewList({
     super.key,
@@ -68,59 +105,48 @@ class AttributeReviewList extends StatelessWidget {
     required this.acknowledged,
     required this.onAcknowledge,
     required this.onEdit,
+    this.showBanner = true,
   });
 
   final WardrobeItem item;
   final Set<ItemAttribute> acknowledged;
   final void Function(ItemAttribute) onAcknowledge;
   final VoidCallback? onEdit;
+  final bool showBanner;
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
     final draft = ItemDraft.of(item);
     final levels = confidenceLevels(item.confidences);
     final corrected = correctedAttributes(item);
     final toReview = attributesToReview(item, acknowledged: acknowledged);
+    final rows = ItemAttribute.values;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (toReview.isNotEmpty)
-          Container(
-            key: const Key('review.banner'),
-            margin: const EdgeInsets.only(bottom: AtlasSpacing.md),
-            padding: const EdgeInsets.all(AtlasSpacing.sm),
-            decoration: const BoxDecoration(color: AtlasColors.warningSoft, borderRadius: AtlasRadii.field),
-            child: Text(
-              'AI ${toReview.length} ta xususiyatda ishonchsiz. Tekshirib, kerak bo‘lsa tuzating.',
-              style: const TextStyle(color: AtlasColors.warning),
-            ),
-          ),
-        DecoratedBox(
-          decoration: BoxDecoration(
-            color: AtlasColors.surface,
-            borderRadius: AtlasRadii.card,
-            border: Border.all(color: AtlasColors.hairline),
-          ),
-          child: ClipRRect(
-            borderRadius: AtlasRadii.card,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final a in ItemAttribute.values)
-                  _Row(
-                    key: Key('review.${a.field}'),
-                    name: attributeName(a),
-                    value: attributeValue(draft, a),
-                    level: levels[a],
-                    corrected: corrected.contains(a),
-                    needsReview: toReview.contains(a),
-                    onAcknowledge: () => onAcknowledge(a),
-                    onEdit: onEdit,
-                    text: text,
-                  ),
-              ],
-            ),
+        if (showBanner && toReview.isNotEmpty) ...[
+          ReviewBanner(count: toReview.length),
+          const SizedBox(height: AtlasSpacing.md),
+        ],
+        LooklyCard(
+          opaque: true,
+          padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.xxs),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, a) in rows.indexed)
+                _Row(
+                  key: Key('review.${a.field}'),
+                  name: attributeName(a),
+                  value: attributeValue(draft, a),
+                  level: levels[a],
+                  corrected: corrected.contains(a),
+                  needsReview: toReview.contains(a),
+                  last: i == rows.length - 1,
+                  onAcknowledge: () => onAcknowledge(a),
+                  onEdit: onEdit,
+                ),
+            ],
           ),
         ),
       ],
@@ -136,9 +162,9 @@ class _Row extends StatelessWidget {
     required this.level,
     required this.corrected,
     required this.needsReview,
+    required this.last,
     required this.onAcknowledge,
     required this.onEdit,
-    required this.text,
   });
 
   final String name;
@@ -146,52 +172,110 @@ class _Row extends StatelessWidget {
   final ConfidenceLevel? level;
   final bool corrected;
   final bool needsReview;
+  final bool last;
   final VoidCallback onAcknowledge;
   final VoidCallback? onEdit;
-  final TextTheme text;
 
   @override
   Widget build(BuildContext context) {
-    // Only what asks for attention is tagged: a high confidence says nothing new.
+    final text = Theme.of(context).textTheme;
+    // Only what asks for attention is tagged: a high confidence says nothing
+    // new, and a row to review says it with its dot.
     final tag = corrected
         ? const _Tag(label: 'Siz tuzatgansiz')
-        : (level == null || level == ConfidenceLevel.high ? null : ConfidenceChip(level: level!));
+        : (needsReview || level == null || level == ConfidenceLevel.high ? null : ConfidenceChip(level: level!));
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),
+      padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.sm),
       decoration: BoxDecoration(
-        color: needsReview ? AtlasColors.warningSoft : Colors.transparent,
-        border: const Border(bottom: BorderSide(color: AtlasColors.hairline)),
+        border: last ? null : const Border(bottom: BorderSide(color: AtlasColors.hairline)),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(flex: 2, child: Text(name, style: text.bodyMedium)),
-              const SizedBox(width: AtlasSpacing.sm),
-              Expanded(
-                flex: 3,
-                child: Text(value, textAlign: TextAlign.end, style: text.titleMedium),
-              ),
-            ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (needsReview) ...[
+                      Semantics(
+                        label: ConfidenceChip.label(level ?? ConfidenceLevel.low),
+                        child: Container(
+                          width: 8,
+                          height: 8,
+                          decoration: const BoxDecoration(color: AtlasColors.reviewDot, shape: BoxShape.circle),
+                        ),
+                      ),
+                      const SizedBox(width: AtlasSpacing.xs),
+                    ],
+                    Flexible(
+                      child: Text(name, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                    ),
+                  ],
+                ),
+                if (needsReview)
+                  Wrap(
+                    children: [
+                      _Action(label: 'To‘g‘ri', onTap: onAcknowledge),
+                      if (onEdit != null) _Action(label: 'Tuzatish', onTap: onEdit!),
+                    ],
+                  ),
+              ],
+            ),
           ),
-          if (tag != null) ...[
-            const SizedBox(height: AtlasSpacing.xxs),
-            Align(alignment: Alignment.centerRight, child: tag),
-          ],
-          if (needsReview)
-            Align(
-              alignment: Alignment.centerRight,
-              child: Wrap(
-                spacing: AtlasSpacing.xs,
-                children: [
-                  TextButton(onPressed: onAcknowledge, child: const Text('To‘g‘ri')),
-                  if (onEdit != null) TextButton(onPressed: onEdit, child: const Text('Tuzatish')),
-                ],
+          const SizedBox(width: AtlasSpacing.sm),
+          Expanded(
+            child: Wrap(
+              spacing: AtlasSpacing.xs,
+              runSpacing: AtlasSpacing.xxs,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  value,
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 15),
+                ),
+                ?tag,
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "To‘g‘ri" / "Tuzatish": small violet words, each a 48 pt target.
+class _Action extends StatelessWidget {
+  const _Action({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AtlasRadii.pill),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
+            child: Align(
+              widthFactor: 1,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w700),
               ),
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
