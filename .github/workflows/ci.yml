@@ -301,11 +301,15 @@ jobs:
           java-version: "17"
           # Gradle's downloads (plugins, Kotlin, AndroidX) are cached: Maven
           # Central rate-limits runners (HTTP 429 failed this build twice on
-          # 2026-11-25 with no code change).
+          # 2026-11-25 with no code change). The key includes pubspec.lock:
+          # a Flutter plugin brings its own Gradle build (url_launcher's Kotlin
+          # plugin), and a cache that is hit is never saved again, so without
+          # it every run downloaded those again (HTTP 429 on 2026-12-03).
           cache: gradle
           cache-dependency-path: |
             apps/mobile/android/**/*.gradle*
             apps/mobile/android/**/gradle-wrapper.properties
+            apps/mobile/pubspec.lock
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable

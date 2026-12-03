@@ -4,7 +4,7 @@ import '../design/tokens.dart';
 import 'lucide_icon.dart';
 
 /// A row of the settings cards (Profile, About): a Lucide icon on a lavender tile, the
-/// label, a chevron (or a spinner while it works); 56 pt tall.
+/// label, a chevron (or a spinner while it works); at least 60 pt tall.
 class LooklySettingsRow extends StatelessWidget {
   const LooklySettingsRow({
     super.key,

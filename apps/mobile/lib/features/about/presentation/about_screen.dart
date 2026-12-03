@@ -8,10 +8,12 @@ import '../../../core/config/build_info.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/links/link_launcher.dart';
 import '../../../core/widgets/atlas_brand.dart';
+import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_settings_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
+import '../../../core/widgets/skeleton.dart';
 import '../../legal/data/legal_repository.dart' show LegalDocumentKind;
 import '../data/app_support.dart';
 import '../providers.dart';
@@ -83,50 +85,57 @@ class AboutScreen extends ConsumerWidget {
                 ),
               ),
               Expanded(
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(
-                    AtlasSpacing.screen,
-                    AtlasSpacing.lg,
-                    AtlasSpacing.screen,
-                    AtlasSpacing.xl + bottom,
+                child: FadedEdges(
+                  child: ListView(
+                    padding: EdgeInsets.fromLTRB(
+                      AtlasSpacing.screen,
+                      AtlasSpacing.lg,
+                      AtlasSpacing.screen,
+                      AtlasSpacing.xl + bottom,
+                    ),
+                    children: [
+                      const Center(child: _Mark()),
+                      const SizedBox(height: AtlasSpacing.sm),
+                      Text(
+                        // The dot and "Versiya 0.1.0" stay together (no-break
+                        // spaces): a narrow line breaks before the dot.
+                        ['Shaxsiy AI stilist', if (version != null) '·\u00A0Versiya\u00A0$version'].join(' '),
+                        key: const Key('about.version'),
+                        textAlign: TextAlign.center,
+                        style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                      ),
+                      const SizedBox(height: AtlasSpacing.lg),
+                      switch (support) {
+                        AsyncData(:final value) when !value.isEmpty => _HelpCard(support: value, onOpen: open),
+                        // Nothing set yet: no empty "Yordam" card.
+                        AsyncData() => const SizedBox.shrink(),
+                        AsyncError(:final isLoading) => _HelpUnavailable(
+                          retrying: isLoading,
+                          onRetry: () => ref.invalidate(appSupportProvider),
+                        ),
+                        _ => const _HelpLoading(),
+                      },
+                      _Section(
+                        title: 'Huquqiy',
+                        children: [
+                          for (final (i, kind) in const [LegalDocumentKind.terms, LegalDocumentKind.privacy].indexed)
+                            LooklySettingsRow(
+                              key: Key('about.${kind.name}'),
+                              glyph: kind == LegalDocumentKind.privacy ? LucideGlyph.shieldCheck : LucideGlyph.fileText,
+                              label: kind.label,
+                              divider: i > 0,
+                              onTap: () => context.push(AtlasRoutes.legal(kind)),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: AtlasSpacing.lg),
+                      Text(
+                        '© ${DateTime.now().year} Lookly',
+                        textAlign: TextAlign.center,
+                        style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                      ),
+                    ],
                   ),
-                  children: [
-                    const Center(child: _Mark()),
-                    const SizedBox(height: AtlasSpacing.sm),
-                    Text(
-                      ['Shaxsiy AI stilist', if (version != null) 'Versiya $version'].join(' · '),
-                      key: const Key('about.version'),
-                      textAlign: TextAlign.center,
-                      style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
-                    ),
-                    const SizedBox(height: AtlasSpacing.lg),
-                    switch (support) {
-                      AsyncData(:final value) when !value.isEmpty => _HelpCard(support: value, onOpen: open),
-                      // Nothing set yet: no empty "Yordam" card.
-                      AsyncData() => const SizedBox.shrink(),
-                      AsyncError() => _HelpUnavailable(onRetry: () => ref.invalidate(appSupportProvider)),
-                      _ => const _HelpLoading(),
-                    },
-                    _Section(
-                      title: 'Huquqiy',
-                      children: [
-                        for (final (i, kind) in LegalDocumentKind.values.reversed.indexed)
-                          LooklySettingsRow(
-                            key: Key('about.${kind.name}'),
-                            glyph: kind == LegalDocumentKind.privacy ? LucideGlyph.shieldCheck : LucideGlyph.fileText,
-                            label: kind.label,
-                            divider: i > 0,
-                            onTap: () => context.push(AtlasRoutes.legal(kind)),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: AtlasSpacing.lg),
-                    Text(
-                      '© ${DateTime.now().year} Lookly',
-                      textAlign: TextAlign.center,
-                      style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
-                    ),
-                  ],
                 ),
               ),
             ],
@@ -148,8 +157,8 @@ class _Mark extends StatelessWidget {
       excludeSemantics: true,
       child: Column(
         children: [
-          Image.asset('assets/brand/mark.png', width: 96, height: 96, filterQuality: FilterQuality.medium),
-          const SizedBox(height: AtlasSpacing.xs),
+          Image.asset('assets/brand/mark.png', width: 80, height: 80, filterQuality: FilterQuality.medium),
+          const SizedBox(height: AtlasSpacing.xxs),
           // Part of the mark: the system text size does not grow it (its
           // name is read out through the label above).
           Text(
@@ -195,20 +204,40 @@ class _HelpCard extends StatelessWidget {
   }
 }
 
+/// While the contacts load: the "Yordam" card's shape (a title and two
+/// rows), so the page does not jump when they arrive; read out once.
 class _HelpLoading extends StatelessWidget {
   const _HelpLoading();
 
   @override
-  Widget build(BuildContext context) => const Padding(
-    padding: EdgeInsets.only(bottom: AtlasCards.gap),
-    child: LooklyCard(
-      child: SizedBox(
-        height: 56,
-        child: Center(
-          child: SizedBox.square(
-            dimension: 22,
-            child: CircularProgressIndicator(strokeWidth: 2, color: AtlasColors.accent),
-          ),
+  Widget build(BuildContext context) => Padding(
+    key: const Key('about.loading'),
+    padding: const EdgeInsets.only(bottom: AtlasCards.gap),
+    child: Semantics(
+      label: 'Yuklanmoqda',
+      liveRegion: true,
+      child: LooklyCard(
+        padding: const EdgeInsets.fromLTRB(AtlasSpacing.sm, AtlasSpacing.md, AtlasSpacing.sm, AtlasSpacing.xxs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(left: AtlasSpacing.xxs),
+              child: Skeleton(width: 96, height: 20),
+            ),
+            const SizedBox(height: AtlasSpacing.xxs),
+            for (final width in const [190.0, 150.0])
+              SizedBox(
+                height: 60,
+                child: Row(
+                  children: [
+                    const Skeleton(width: 44, height: 44, radius: 12),
+                    const SizedBox(width: AtlasSpacing.sm),
+                    Skeleton(width: width),
+                  ],
+                ),
+              ),
+          ],
         ),
       ),
     ),
@@ -217,7 +246,10 @@ class _HelpLoading extends StatelessWidget {
 
 /// The contacts could not be loaded: say so, with a retry.
 class _HelpUnavailable extends StatelessWidget {
-  const _HelpUnavailable({required this.onRetry});
+  const _HelpUnavailable({required this.retrying, required this.onRetry});
+
+  /// A retry is loading: the row shows it and takes no second tap.
+  final bool retrying;
   final VoidCallback onRetry;
 
   @override
@@ -230,7 +262,8 @@ class _HelpUnavailable extends StatelessWidget {
           key: const Key('about.retry'),
           glyph: LucideGlyph.refresh,
           label: 'Aloqa ma’lumotlarini yuklab bo‘lmadi. Qayta urinish',
-          onTap: onRetry,
+          loading: retrying,
+          onTap: retrying ? null : onRetry,
         ),
       ],
     ),

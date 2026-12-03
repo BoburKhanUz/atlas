@@ -76,7 +76,13 @@ void main() {
     final job = c.read(addItemControllerProvider).job!;
     final hash = sha256Hex(job.image.bytes);
     await add.upload(); // timeout: record kept
-    lines.add((await c.read(pendingUploadStoreProvider).read('u1')).toString());
+    // The kept record prints only its time, never the key, hash or file
+    // name. The time is the real clock, so it is masked before the leak
+    // checks below: "…T03:56:10.327Z" contains "0.3", a confidence value.
+    final pending = (await c.read(pendingUploadStoreProvider).read('u1'))!;
+    final at = pending.createdAt.toIso8601String();
+    expect(pending.toString(), 'PendingUpload($at)');
+    lines.add(pending.toString().replaceAll(at, '<time>'));
     await add.upload(); // replayed
     for (final a in c.read(addItemControllerProvider).toReview.toList()) {
       add.acknowledge(a);

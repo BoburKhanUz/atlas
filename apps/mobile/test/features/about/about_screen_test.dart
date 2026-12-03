@@ -1,4 +1,10 @@
+import 'dart:async';
+
+import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/links/link_launcher.dart';
+import 'package:atlas_mobile/core/widgets/faded_edges.dart';
+import 'package:atlas_mobile/core/widgets/lookly_settings_row.dart';
+import 'package:atlas_mobile/core/widgets/skeleton.dart';
 import 'package:atlas_mobile/features/about/presentation/about_screen.dart';
 import 'package:atlas_mobile/features/legal/presentation/legal_document_screen.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -24,7 +30,7 @@ void main() {
 
   Future<(ProfileApp, List<Uri>)> openAbout(
     WidgetTester tester, {
-    FakeReply Function()? reply,
+    FutureOr<FakeReply> Function()? reply,
     bool launches = true,
   }) async {
     final app = ProfileApp(tester);
@@ -53,7 +59,7 @@ void main() {
   testWidgets('Profile → About: the version, the contacts the server sets, and only those', (tester) async {
     final (app, opened) = await openAbout(tester);
     expect(find.byType(AboutScreen), findsOneWidget);
-    expect(find.text('Shaxsiy AI stilist · Versiya 0.1.0'), findsOneWidget);
+    expect(find.text('Shaxsiy AI stilist ·\u00A0Versiya\u00A00.1.0'), findsOneWidget);
     expect(find.byKey(const Key('about.email')), findsOneWidget);
     expect(find.byKey(const Key('about.faq')), findsOneWidget);
     expect(find.byKey(const Key('about.telegram')), findsNothing, reason: 'no Telegram address set');
@@ -87,6 +93,68 @@ void main() {
     fail = false;
     await app.tap(find.byKey(const Key('about.retry')));
     expect(find.byKey(const Key('about.email')), findsOneWidget);
+  });
+
+  testWidgets('while the contacts load: a card-shaped placeholder, announced once', (tester) async {
+    final pending = Completer<FakeReply>();
+    final semantics = tester.ensureSemantics();
+    final (app, _) = await openAbout(tester, reply: () => pending.future);
+    final loading = find.byKey(const Key('about.loading'));
+    expect(loading, findsOneWidget);
+    expect(find.descendant(of: loading, matching: find.byType(Skeleton)), findsWidgets);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(tester.getSemantics(loading), isSemantics(label: 'Yuklanmoqda', isLiveRegion: true));
+    pending.complete(JsonReply(200, support(email: 'support@lookly.uz')));
+    await app.settle();
+    expect(loading, findsNothing);
+    expect(find.byKey(const Key('about.email')), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a retry shows that it is working and cannot be tapped twice', (tester) async {
+    var calls = 0;
+    final pending = Completer<FakeReply>();
+    final (app, _) = await openAbout(
+      tester,
+      reply: () => ++calls == 1 ? JsonReply(500, errorBody('INTERNAL')) : pending.future,
+    );
+    await app.tap(find.byKey(const Key('about.retry')));
+    final row = tester.widget<LooklySettingsRow>(find.byKey(const Key('about.retry')));
+    expect((row.loading, row.onTap), (true, null));
+    await tester.tap(find.byKey(const Key('about.retry')), warnIfMissed: false);
+    await app.settle();
+    expect(calls, 2, reason: 'one load at a time');
+    pending.complete(JsonReply(200, support(email: 'support@lookly.uz')));
+    await app.settle();
+    expect(find.byKey(const Key('about.email')), findsOneWidget);
+  });
+
+  testWidgets('opened on its own (no page below), back goes to Profile', (tester) async {
+    final app = ProfileApp(tester);
+    app.h.backend.handlers[_support] = (_) => JsonReply(200, support(email: 'support@lookly.uz'));
+    await app.start(at: AtlasRoutes.profileAbout);
+    expect(find.byType(AboutScreen), findsOneWidget);
+    await app.tap(find.byKey(const Key('about.back')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(AboutScreen), findsNothing);
+    expect(app.container.read(routerProvider).routerDelegate.currentConfiguration.uri.path, AtlasRoutes.profile);
+  });
+
+  testWidgets('the page fades out under the header instead of covering its shadow', (tester) async {
+    await openAbout(tester);
+    expect(
+      find.ancestor(of: find.byKey(const Key('about.version')), matching: find.byType(FadedEdges)),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the documents in the mockup\'s order: terms, then privacy', (tester) async {
+    await openAbout(tester);
+    expect(
+      tester.getTopLeft(find.byKey(const Key('about.terms'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('about.privacy'))).dy),
+    );
   });
 
   testWidgets('nothing can open the link: a message instead of silence', (tester) async {
@@ -128,6 +196,13 @@ void main() {
         }
       }
       expect(tester.getSize(find.byKey(const Key('about.back'))), const Size(48, 48));
+      // "Versiya 0.1.0" keeps its dot: no "·" left alone at a line's end.
+      final version = find.byKey(const Key('about.version'));
+      await tester.scrollUntilVisible(version, -120, scrollable: find.byType(Scrollable).first);
+      final p = tester.renderObject<RenderParagraph>(version);
+      final text = p.text.toPlainText();
+      double lineTop(int i) => p.getBoxesForSelection(TextSelection(baseOffset: i, extentOffset: i + 1)).single.top;
+      expect(lineTop(text.indexOf('·')), lineTop(text.indexOf('Versiya')), reason: 'the dot on the version\'s line');
     });
   }
 }

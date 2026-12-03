@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/links/link_launcher.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/widgets/atlas_button.dart';
 import '../../../core/widgets/form_scaffold.dart';
@@ -40,7 +41,7 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
     });
     var opened = false;
     try {
-      opened = await ref.read(storeLauncherProvider)(link);
+      opened = await ref.read(linkLauncherProvider)(link);
       if (!opened) AppLog.warn('the store page did not open (no app took the link)');
     } on Object catch (error) {
       // Logged by type only: the message may name the device's apps.

@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/links/link_launcher.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
-import 'package:atlas_mobile/features/update/providers.dart';
 import 'package:atlas_mobile/features/update/store_link.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -40,7 +40,7 @@ Future<(SessionHarness, ProviderContainer, List<Uri>)> pumpApp(
   final container = ProviderContainer(
     overrides: [
       ...appOverrides(h, realUpdateCheck: true),
-      storeLauncherProvider.overrideWithValue((uri) async {
+      linkLauncherProvider.overrideWithValue((uri) async {
         launched.add(uri);
         return launches;
       }),
