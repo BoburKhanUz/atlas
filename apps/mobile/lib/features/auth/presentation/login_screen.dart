@@ -65,13 +65,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ? 'Hisobingiz o‘chirilgan bo‘lishi mumkin. Kira olmasangiz, u o‘chirilgan.'
         : UserMessages.forSignedOut(reason);
     return AuthFormScaffold(
-      leading: const LooklyMark(size: 88),
+      leading: LooklyMark(size: AuthFormScaffold.compact(context) ? 56 : 88),
       title: 'Xush kelibsiz',
       subtitle: 'Hisobingizga kiring — garderobingiz va obrazlaringiz sizni kutmoqda.',
       notice: _error != null
           ? AuthNotice(message: _error!)
           : notice != null
-          ? AuthNotice(message: notice, error: false)
+          ? AuthNotice(message: notice, tone: AuthNoticeTone.info)
           : null,
       formKey: _form,
       fields: [

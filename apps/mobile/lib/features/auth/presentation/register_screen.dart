@@ -123,7 +123,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               controller: _password,
               enabled: !busy,
               autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.next,
               validator: AuthValidators.newPassword,
             ),
             PasswordRules(controller: _password),

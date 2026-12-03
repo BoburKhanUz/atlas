@@ -6,8 +6,8 @@ import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
-import '../../../core/widgets/atlas_button.dart';
 import '../../../core/widgets/form_scaffold.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../providers.dart';
 import 'consent_checkbox_field.dart';
@@ -90,13 +90,20 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
           ),
         ),
         const SizedBox(height: AtlasSpacing.lg),
-        AtlasButton(key: const Key('consent.accept'), label: 'Qabul qilaman', loading: _busy, onPressed: _accept),
+        LooklyPillButton(
+          key: const Key('consent.accept'),
+          label: 'Qabul qilaman',
+          expand: true,
+          loading: _busy,
+          onPressed: _accept,
+        ),
         const SizedBox(height: AtlasSpacing.sm),
-        AtlasButton(
-          key: const Key('consent.signOut'),
-          label: 'Chiqish',
-          variant: AtlasButtonVariant.ghost,
-          onPressed: _busy ? null : () => ref.read(sessionControllerProvider).logout(),
+        Center(
+          child: AuthTextLink(
+            key: const Key('consent.signOut'),
+            label: 'Chiqish',
+            onPressed: _busy ? null : () => ref.read(sessionControllerProvider).logout(),
+          ),
         ),
         TextButton(
           key: const Key('consent.delete'),

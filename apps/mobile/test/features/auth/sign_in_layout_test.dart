@@ -170,6 +170,13 @@ void main() {
       }
 
       await pumpSignedOut(tester);
+      // The form starts within the first screen: the mark shrinks on a short
+      // screen or at large text.
+      expect(
+        tester.getRect(find.byKey(const Key('login.email'))).bottom,
+        lessThanOrEqualTo(h - bottom),
+        reason: 'the email field visible',
+      );
       await check(LoginScreen, [
         'login.submit',
         'login.forgot',

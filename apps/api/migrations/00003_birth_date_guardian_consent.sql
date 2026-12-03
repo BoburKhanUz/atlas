@@ -12,9 +12,16 @@
 -- Both columns are added without rewriting the tables (a NULL column, and a
 -- constant default).
 
+-- Adding the check locks the User table and reads it (fast: it is small);
+-- the lock timeout makes the migration fail rather than queue every
+-- sign-in behind a long transaction. 'infinity' is a date to PostgreSQL but
+-- not to Go, so the check refuses it too.
+
 -- +goose Up
+SET LOCAL lock_timeout = '5s';
 ALTER TABLE public."User" ADD COLUMN "birthDate" date;
-ALTER TABLE public."User" ADD CONSTRAINT "User_birthDate_check" CHECK ("birthDate" >= DATE '1900-01-01');
+ALTER TABLE public."User" ADD CONSTRAINT "User_birthDate_check"
+    CHECK ("birthDate" >= DATE '1900-01-01' AND isfinite("birthDate"));
 ALTER TABLE public."LegalConsent" ADD COLUMN "guardianConsent" boolean DEFAULT false NOT NULL;
 
 -- +goose Down

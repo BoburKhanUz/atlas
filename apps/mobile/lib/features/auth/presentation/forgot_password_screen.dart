@@ -64,7 +64,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       notice: _sent
           ? const AuthNotice(
               key: Key('forgot.sent'),
-              error: false,
+              tone: AuthNoticeTone.success,
               message:
                   'Agar bu email ro‘yxatdan o‘tgan bo‘lsa, unga havola yuborildi. Havolani oching va 60 daqiqa ichida '
                   'yangi parol o‘rnating, so‘ng shu ilovada yangi parol bilan kiring. Xat kelmasa, «Spam» papkasini tekshiring.',

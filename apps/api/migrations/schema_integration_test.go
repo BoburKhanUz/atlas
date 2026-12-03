@@ -165,7 +165,7 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 	// change) and the consent box that covers a minor's guardian.
 	maps.Copy(want, map[string]string{
 		`column public."User"."birthDate"`:                "date",
-		`constraint public."User"."User_birthDate_check"`: "CHECK ((\"birthDate\" >= '1900-01-01'::date))",
+		`constraint public."User"."User_birthDate_check"`: "CHECK (((\"birthDate\" >= '1900-01-01'::date) AND isfinite(\"birthDate\")))",
 		`column public."LegalConsent"."guardianConsent"`:  "boolean not null default false",
 	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
@@ -236,8 +236,12 @@ func TestTheBirthDateMigrationKeepsTheAccountsAndRollsBack(t *testing.T) {
 	if _, err := pool.Exec(ctx, `UPDATE "User" SET "birthDate" = '1900-01-01' WHERE id = 'u1'`); err != nil {
 		t.Errorf("1900-01-01 refused: %v", err)
 	}
-	if _, err := pool.Exec(ctx, `UPDATE "User" SET "birthDate" = '1899-12-31' WHERE id = 'u1'`); err == nil || !strings.Contains(err.Error(), "User_birthDate_check") {
-		t.Errorf("1899-12-31: err %v, want the check to refuse it", err)
+	// 'infinity' is a date to PostgreSQL but not to Go: a row holding it
+	// would fail every read of that profile.
+	for _, bad := range []string{"1899-12-31", "infinity", "-infinity"} {
+		if _, err := pool.Exec(ctx, `UPDATE "User" SET "birthDate" = $1::date WHERE id = 'u1'`, bad); err == nil || !strings.Contains(err.Error(), "User_birthDate_check") {
+			t.Errorf("%s: err %v, want the check to refuse it", bad, err)
+		}
 	}
 	if _, err := p.DownTo(ctx, 2); err != nil {
 		t.Fatalf("roll back to 00002: %v", err)

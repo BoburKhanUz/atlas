@@ -2,6 +2,7 @@ import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/features/auth/presentation/auth_messages.dart';
 import 'package:atlas_mobile/features/auth/presentation/birth_date_field.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction, SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -148,15 +149,102 @@ void main() {
     expect(value(), '2006-yil 31-yanvar');
     await turn(tester, 'month', 1); // February 2006 has 28 days
     expect(value(), '2006-yil 28-fevral');
-    expect(
-      tester.widget<ListWheelScrollView>(find.byKey(const Key('birthDate.day'))).childDelegate.estimatedChildCount,
-      28,
-    );
+    // The day wheel has 28 days now: one more comes round to the 1st.
+    await turn(tester, 'day', 1);
+    expect(value(), '2006-yil 1-fevral');
+    await turn(tester, 'day', -1);
+    expect(value(), '2006-yil 28-fevral');
 
     await turn(tester, 'year', 20); // 2026
     await turn(tester, 'month', 10); // December 2026: after 3 December
     expect(value(), '2026-yil 3-dekabr');
     await app.tap(find.byKey(const Key('birthDate.done')));
     expect(find.text('2026-yil 3-dekabr'), findsOneWidget);
+  });
+
+  test('"today" is the Tashkent day, whatever the phone\'s zone', () {
+    // Worked out by hand: Tashkent is UTC+5 all year.
+    expect(tashkentToday(DateTime.utc(2026, 12, 3, 18, 59)), DateTime(2026, 12, 3));
+    expect(tashkentToday(DateTime.utc(2026, 12, 3, 19)), DateTime(2026, 12, 4));
+    expect(tashkentToday(DateTime.utc(2026, 12, 31, 19, 30)), DateTime(2027));
+  });
+
+  testWidgets('the picker stops at the Tashkent day, not the phone\'s', (tester) async {
+    // 19:30 UTC: still the 3rd in London, already the 4th in Tashkent.
+    final app = LegalApp(
+      tester,
+      overrides: [birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 19, 30))],
+    );
+    await app.start(AtlasRoutes.register);
+    await app.tap(find.byKey(const Key('register.birthDate')));
+    await turn(tester, 'year', 20); // 2026
+    await turn(tester, 'month', 11); // dekabr
+    await turn(tester, 'day', 9); // 10 → after today
+    expect(tester.widget<Text>(find.byKey(const Key('birthDate.value'))).data, '2026-yil 4-dekabr');
+  });
+
+  testWidgets('day and month wheels loop: before the 1st comes the 31st, before yanvar dekabr', (tester) async {
+    final app = await open(tester);
+    await app.tap(find.byKey(const Key('register.birthDate')));
+    await turn(tester, 'day', -1);
+    await turn(tester, 'month', -1);
+    expect(tester.widget<Text>(find.byKey(const Key('birthDate.value'))).data, '2006-yil 31-dekabr');
+  });
+
+  testWidgets('with a screen reader: each wheel is named and steps up and down; a date can be cleared', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = await open(tester);
+    await app.tap(find.byKey(const Key('register.birthDate')));
+    String value() => tester.widget<Text>(find.byKey(const Key('birthDate.value'))).data!;
+
+    final month = find.semantics.byLabel('Oy');
+    expect(month, findsOne);
+    // Read out as "Oy, yanvar".
+    expect(tester.getSemantics(find.byKey(const Key('birthDate.month'))).value, 'yanvar');
+    tester.semantics.performAction(month, SemanticsAction.increase);
+    await app.settle();
+    expect(value(), '2006-yil 1-fevral');
+    tester.semantics.performAction(find.semantics.byLabel('Yil'), SemanticsAction.decrease);
+    await app.settle();
+    expect(value(), '2005-yil 1-fevral');
+    tester.semantics.performAction(find.semantics.byLabel('Kun'), SemanticsAction.decrease);
+    await app.settle();
+    expect(value(), '2005-yil 28-fevral', reason: 'the day wheel loops');
+
+    await app.tap(find.byKey(const Key('birthDate.done')));
+    expect(find.text('2005-yil 28-fevral'), findsOneWidget);
+    // The cross is not a separate item: the field offers "remove" itself.
+    final field = find.semantics.byLabel('Tug‘ilgan sana (ixtiyoriy)');
+    tester.semantics.performAction(
+      field,
+      SemanticsAction.customAction,
+      args: CustomSemanticsAction.getIdentifier(const CustomSemanticsAction(label: 'Sanani olib tashlash')),
+    );
+    await app.settle();
+    expect(find.text('2005-yil 28-fevral'), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('with a screen reader: the documents open from their links in the consent sentence', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = await open(tester);
+    await tester.ensureVisible(find.byKey(const Key('register.consent')));
+    await app.settle();
+    tester.semantics.performAction(find.semantics.byLabel('Maxfiylik siyosatiga'), SemanticsAction.tap);
+    await app.settle();
+    expect(find.text('Maxfiylik siyosati: asosiy qoida'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('the password keyboard\'s "next" skips the eye; the password ends the typing', (tester) async {
+    await open(tester);
+    final eye = tester.widget<IconButton>(
+      find.ancestor(of: find.byTooltip('Parolni ko‘rsatish'), matching: find.byType(IconButton)).first,
+    );
+    expect(eye.focusNode?.skipTraversal, isTrue);
+    final field = tester.widget<EditableText>(
+      find.descendant(of: find.byKey(const Key('register.password')), matching: find.byType(EditableText)),
+    );
+    expect(field.textInputAction, TextInputAction.done, reason: 'the next field is a picker, not a keyboard');
   });
 }

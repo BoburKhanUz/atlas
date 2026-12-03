@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/features/auth/presentation/forgot_password_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,6 +61,11 @@ void main() {
     expect(sent.header('Authorization'), isNull);
     expect(find.byKey(const Key('forgot.sent')), findsOneWidget);
     expect(find.textContaining('havola yuborildi'), findsOneWidget);
+    // Done, not a warning: the green success tone.
+    final box = tester.widget<Container>(
+      find.descendant(of: find.byKey(const Key('forgot.sent')), matching: find.byType(Container)).first,
+    );
+    expect((box.decoration! as BoxDecoration).color, AtlasColors.successSoft);
 
     await tap(tester, find.byKey(const Key('forgot.toLogin')));
     await tester.pump(const Duration(seconds: 1)); // the page transition

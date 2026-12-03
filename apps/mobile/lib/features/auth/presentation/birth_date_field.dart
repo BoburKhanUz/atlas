@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,8 +11,15 @@ import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 
-/// The phone's clock for the birth date picker (tests use a fixed one).
+/// The clock for the birth date picker (tests use a fixed one).
 final birthDateClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// Today in Tashkent (UTC+5, no daylight saving): the server refuses a birth
+/// date after it, whatever the phone's time zone.
+DateTime tashkentToday(DateTime now) {
+  final t = now.toUtc().add(const Duration(hours: 5));
+  return DateTime(t.year, t.month, t.day);
+}
 
 /// The earliest birth date the server accepts.
 final DateTime earliestBirthDate = DateTime(1900);
@@ -38,7 +47,7 @@ class _BirthDateFieldState extends ConsumerState<BirthDateField> {
   }
 
   Future<void> _pick() async {
-    final today = ref.read(birthDateClockProvider)();
+    final today = tashkentToday(ref.read(birthDateClockProvider)());
     final picked = await showBirthDatePicker(context, initial: _value, today: today);
     if (picked != null && mounted) _set(picked);
   }
@@ -55,6 +64,10 @@ class _BirthDateFieldState extends ConsumerState<BirthDateField> {
       enabled: widget.enabled,
       excludeSemantics: true,
       onTap: widget.enabled ? _pick : null,
+      // The cross is inside the excluded part: its action is offered here.
+      customSemanticsActions: value == null || !widget.enabled
+          ? null
+          : {const CustomSemanticsAction(label: 'Sanani olib tashlash'): () => _set(null)},
       child: InkWell(
         key: const Key('register.birthDate'),
         onTap: widget.enabled ? _pick : null,
@@ -112,6 +125,8 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
   late int _year = widget.initial.year;
   late int _month = widget.initial.month;
   late int _day = widget.initial.day;
+  // Day and month wheels loop (after 31 comes 1, after dekabr yanvar): a
+  // wheel item is a value's index plus any multiple of the count.
   late final _days = FixedExtentScrollController(initialItem: _day - 1);
   late final _months = FixedExtentScrollController(initialItem: _month - 1);
   late final _years = FixedExtentScrollController(initialItem: _year - earliestBirthDate.year);
@@ -126,22 +141,30 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
 
   static int _daysIn(int year, int month) => DateUtils.getDaysInMonth(year, month);
 
-  /// The wheels' date, kept within the month and not after today.
+  int get _dayCount => _daysIn(_year, _month);
+  int get _yearCount => widget.today.year - earliestBirthDate.year + 1;
+
+  /// The wheels' date, not after today.
   DateTime get _date {
-    final d = DateTime(_year, _month, math.min(_day, _daysIn(_year, _month)));
+    final d = DateTime(_year, _month, _day);
     return d.isAfter(widget.today) ? widget.today : d;
   }
 
   void _changed(VoidCallback change) {
+    final before = _dayCount;
     setState(change);
-    // February after the 31st: the day wheel now has fewer days.
-    final last = _daysIn(_year, _month);
-    if (_day > last) {
-      _day = last;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_days.hasClients) _days.jumpToItem(last - 1);
-      });
-    }
+    HapticFeedback.selectionClick();
+    final count = _dayCount;
+    if (count == before) return;
+    // Another month length: the day stays (or becomes the month's last), and
+    // the looping wheel is moved to show it under the new count.
+    if (_day > count) _day = count;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_days.hasClients) return;
+      final item = _days.selectedItem;
+      final target = item - item % count + _day - 1;
+      if (target != item) _days.jumpToItem(target);
+    });
   }
 
   @override
@@ -149,36 +172,60 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
     final extent = math.max(44.0, scaler.scale(20) * 1.9);
-    final years = widget.today.year - earliestBirthDate.year + 1;
     final bottom = MediaQuery.paddingOf(context).bottom;
 
     Widget wheel({
       required Key key,
+      required String name,
       required FixedExtentScrollController controller,
       required int count,
+      required bool loop,
+      required int selected,
       required String Function(int index) label,
       required ValueChanged<int> onSelected,
       required int flex,
-    }) => Expanded(
-      flex: flex,
-      child: ListWheelScrollView.useDelegate(
-        key: key,
-        controller: controller,
-        itemExtent: extent,
-        diameterRatio: 1.6,
-        physics: const FixedExtentScrollPhysics(),
-        onSelectedItemChanged: onSelected,
-        childDelegate: ListWheelChildBuilderDelegate(
-          childCount: count,
-          builder: (context, i) => Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(label(i), style: text.titleMedium?.copyWith(color: AtlasColors.ink)),
+    }) {
+      Widget item(int i) => Center(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label(i), style: text.titleMedium?.copyWith(color: AtlasColors.ink)),
+        ),
+      );
+      void step(int by) => controller.animateToItem(
+        controller.selectedItem + by,
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+      );
+      final canUp = loop || selected < count - 1;
+      final canDown = loop || selected > 0;
+      return Expanded(
+        flex: flex,
+        // Read out as "Oy, mart"; swipe up or down to change it.
+        child: Semantics(
+          container: true,
+          label: name,
+          value: label(selected),
+          increasedValue: canUp ? label((selected + 1) % count) : null,
+          decreasedValue: canDown ? label((selected - 1) % count) : null,
+          onIncrease: canUp ? () => step(1) : null,
+          onDecrease: canDown ? () => step(-1) : null,
+          child: ExcludeSemantics(
+            child: ListWheelScrollView.useDelegate(
+              key: key,
+              controller: controller,
+              itemExtent: extent,
+              diameterRatio: 1.6,
+              overAndUnderCenterOpacity: 0.45,
+              physics: const FixedExtentScrollPhysics(),
+              onSelectedItemChanged: (i) => onSelected(i % count),
+              childDelegate: loop
+                  ? ListWheelChildLoopingListDelegate(children: [for (var i = 0; i < count; i++) item(i)])
+                  : ListWheelChildBuilderDelegate(childCount: count, builder: (context, i) => item(i)),
             ),
           ),
         ),
-      ),
-    );
+      );
+    }
 
     return SingleChildScrollView(
       child: Padding(
@@ -222,24 +269,33 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
                     children: [
                       wheel(
                         key: const Key('birthDate.day'),
+                        name: 'Kun',
                         controller: _days,
-                        count: _daysIn(_year, _month),
+                        count: _dayCount,
+                        loop: true,
+                        selected: _day - 1,
                         label: (i) => '${i + 1}',
                         onSelected: (i) => _changed(() => _day = i + 1),
                         flex: 2,
                       ),
                       wheel(
                         key: const Key('birthDate.month'),
+                        name: 'Oy',
                         controller: _months,
                         count: 12,
+                        loop: true,
+                        selected: _month - 1,
                         label: (i) => uzbekMonthName(i + 1),
                         onSelected: (i) => _changed(() => _month = i + 1),
                         flex: 4,
                       ),
                       wheel(
                         key: const Key('birthDate.year'),
+                        name: 'Yil',
                         controller: _years,
-                        count: years,
+                        count: _yearCount,
+                        loop: false,
+                        selected: _year - earliestBirthDate.year,
                         label: (i) => '${earliestBirthDate.year + i}',
                         onSelected: (i) => _changed(() => _year = earliestBirthDate.year + i),
                         flex: 3,

@@ -138,6 +138,10 @@ class LucideGlyph {
 
   static const x = LucideGlyph._('x', ['M18 6 6 18', 'm6 6 12 12']);
 
+  static const circleAlert = LucideGlyph._('circle-alert', ['M12 8v4', 'M12 16h.01'], [(12, 12, 10)]);
+
+  static const circleCheck = LucideGlyph._('circle-check', ['m9 12 2 2 4-4'], [(12, 12, 10)]);
+
   static const pencil = LucideGlyph._('pencil', [
     'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32'
         'a2 2 0 0 0 .83-.497z',

@@ -41,6 +41,11 @@ class AuthFormScaffold extends StatelessWidget {
   final List<Widget> children;
   final GlobalKey<FormState>? formKey;
 
+  /// A short screen or large text: the mark and the icon tile shrink so the
+  /// form starts within the first screen.
+  static bool compact(BuildContext context) =>
+      MediaQuery.sizeOf(context).height < 700 || MediaQuery.textScalerOf(context).scale(10) > 13;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -113,10 +118,16 @@ class AuthFormScaffold extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: AtlasSpacing.xs),
-                      Text(
-                        subtitle,
-                        textAlign: TextAlign.center,
-                        style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                      // Narrower than the form, so two lines come out balanced.
+                      Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 340),
+                          child: Text(
+                            subtitle,
+                            textAlign: TextAlign.center,
+                            style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: AtlasSpacing.lg),
                       ?notice,
@@ -167,16 +178,21 @@ class AuthIconTile extends StatelessWidget {
   final LucideGlyph glyph;
 
   @override
-  Widget build(BuildContext context) => Container(
-    width: 96,
-    height: 96,
-    decoration: BoxDecoration(
-      gradient: AtlasColors.iconTile,
-      borderRadius: BorderRadius.circular(AtlasCards.radius),
-      boxShadow: AtlasShadows.tile,
-    ),
-    child: Center(child: LucideIcon(glyph, size: 48, color: AtlasColors.accent)),
-  );
+  Widget build(BuildContext context) {
+    final size = AuthFormScaffold.compact(context) ? 64.0 : 96.0;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        gradient: AtlasColors.iconTile,
+        borderRadius: BorderRadius.circular(size / 4),
+        boxShadow: AtlasShadows.tile,
+      ),
+      child: Center(
+        child: LucideIcon(glyph, size: size / 2, color: AtlasColors.accent),
+      ),
+    );
+  }
 }
 
 /// A password field with a show/hide button.
@@ -208,6 +224,14 @@ class PasswordFormField extends StatefulWidget {
 
 class _PasswordFormFieldState extends State<PasswordFormField> {
   bool _visible = false;
+  // The keyboard's "next" goes to the next field, not to the eye.
+  final _eyeFocus = FocusNode(skipTraversal: true);
+
+  @override
+  void dispose() {
+    _eyeFocus.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -224,6 +248,7 @@ class _PasswordFormFieldState extends State<PasswordFormField> {
           .copyWith(
             suffixIcon: IconButton(
               key: const Key('password.visibility'),
+              focusNode: _eyeFocus,
               tooltip: _visible ? 'Parolni yashirish' : 'Parolni ko‘rsatish',
               icon: LucideIcon(
                 _visible ? LucideGlyph.eyeOff : LucideGlyph.eye,
@@ -255,12 +280,13 @@ class AuthSwitchLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final style = Theme.of(context).textTheme.bodyLarge;
     return Wrap(
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(question, style: Theme.of(context).textTheme.bodyMedium),
-        AuthTextLink(key: actionKey, label: action, onPressed: onPressed),
+        Text(question, style: style?.copyWith(color: AtlasColors.textSecondary)),
+        AuthTextLink(key: actionKey, label: action, onPressed: onPressed, tight: true),
       ],
     );
   }
@@ -269,10 +295,13 @@ class AuthSwitchLink extends StatelessWidget {
 /// A violet text link of the sign-in screens ("Parolni unutdingizmi?",
 /// "Kirishga qaytish"): bold, at least 48 pt to tap.
 class AuthTextLink extends StatelessWidget {
-  const AuthTextLink({super.key, required this.label, required this.onPressed});
+  const AuthTextLink({super.key, required this.label, required this.onPressed, this.tight = false});
 
   final String label;
   final VoidCallback? onPressed;
+
+  /// Little side padding: the link follows a question on the same line.
+  final bool tight;
 
   @override
   Widget build(BuildContext context) => TextButton(
@@ -280,41 +309,44 @@ class AuthTextLink extends StatelessWidget {
     style: TextButton.styleFrom(
       foregroundColor: AtlasColors.accent,
       minimumSize: const Size(48, 48),
+      padding: tight ? const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs) : null,
       textStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
     ),
     child: Text(label, textAlign: TextAlign.center),
   );
 }
 
-/// An inline message above the form (session ended, request failed).
+/// How an [AuthNotice] reads: a failure, information (the session ended),
+/// or something done (the reset link was sent).
+enum AuthNoticeTone { error, info, success }
+
+/// An inline message above the form (session ended, request failed, link sent).
 class AuthNotice extends StatelessWidget {
-  const AuthNotice({super.key, required this.message, this.error = true});
+  const AuthNotice({super.key, required this.message, this.tone = AuthNoticeTone.error});
 
   final String message;
-  final bool error;
+  final AuthNoticeTone tone;
 
   @override
   Widget build(BuildContext context) {
+    final (background, foreground, glyph) = switch (tone) {
+      AuthNoticeTone.error => (AtlasColors.errorSoft, AtlasColors.error, LucideGlyph.circleAlert),
+      AuthNoticeTone.info => (AtlasColors.warningSoft, AtlasColors.warning, LucideGlyph.info),
+      AuthNoticeTone.success => (AtlasColors.successSoft, AtlasColors.success, LucideGlyph.circleCheck),
+    };
     return Semantics(
       liveRegion: true,
       child: Container(
         margin: const EdgeInsets.only(bottom: AtlasSpacing.md),
         padding: const EdgeInsets.all(AtlasSpacing.sm),
-        decoration: BoxDecoration(
-          color: error ? AtlasColors.errorSoft : AtlasColors.warningSoft,
-          borderRadius: AtlasRadii.field,
-        ),
+        decoration: BoxDecoration(color: background, borderRadius: AtlasRadii.field),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              error ? Icons.error_outline_rounded : Icons.info_outline_rounded,
-              size: 20,
-              color: error ? AtlasColors.error : AtlasColors.warning,
-            ),
+            LucideIcon(glyph, size: 20, color: foreground),
             const SizedBox(width: AtlasSpacing.xs),
             Expanded(
-              child: Text(message, style: TextStyle(color: error ? AtlasColors.error : AtlasColors.warning)),
+              child: Text(message, style: TextStyle(color: foreground)),
             ),
           ],
         ),

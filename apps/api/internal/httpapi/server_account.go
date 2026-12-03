@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -160,7 +159,9 @@ func isSet(b *bool) bool { return b != nil && *b }
 func parseBirthDate(text string) (time.Time, error) {
 	d, err := time.Parse(time.DateOnly, text)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("a birth date the body rule passed does not parse: %w", err)
+		// Not wrapped: time.Parse's error quotes the input, and a birth date
+		// is never logged.
+		return time.Time{}, errors.New("a birth date the body rule passed does not parse")
 	}
 	return d, nil
 }

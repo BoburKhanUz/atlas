@@ -8,12 +8,14 @@ import '../data/legal_repository.dart' show LegalDocumentKind;
 /// 2026-12-03, from `design/m8-register-short.jpg`): the documents, and a
 /// parent's or guardian's consent for a user under 18. The box's accessible
 /// name; [LegalConsentLabel] draws it with the links.
-const consentSentence = 'Foydalanish shartlari va Maxfiylik siyosati$_consentTail';
-const _consentTail = 'ga roziman. 18 yoshdan kichik bo‘lsam, ota-onam yoki vasiyim rozi.';
+const consentSentence = 'Foydalanish shartlari va Maxfiylik siyosatiga$_consentTail';
+const _consentTail = ' roziman. 18 yoshdan kichik bo‘lsam, ota-onam yoki vasiyim rozi.';
 
 /// A required checkbox of a consent form (registration, changed legal texts):
-/// validation fails until it is ticked. [title] replaces the plain [label]
-/// (which stays the accessible name), e.g. with [LegalConsentLabel].
+/// validation fails until it is ticked. The box carries [label] as its
+/// accessible name; [title] replaces the plain text beside it (e.g.
+/// [LegalConsentLabel], whose links stay separate for a screen reader).
+/// Tapping the text ticks the box too, except on a link.
 class ConsentCheckboxField extends FormField<bool> {
   ConsentCheckboxField({
     super.key,
@@ -25,24 +27,53 @@ class ConsentCheckboxField extends FormField<bool> {
   }) : super(
          initialValue: false,
          validator: (v) => v == true ? null : requiredMessage,
-         builder: (field) => CheckboxListTile(
-           value: field.value ?? false,
-           onChanged: field.widget.enabled
-               ? (v) {
-                   field.didChange(v ?? false);
-                   onChanged?.call(v ?? false);
-                 }
-               : null,
-           title: title ?? Text(label),
-           subtitle: field.errorText == null
-               ? null
-               : Text(field.errorText!, style: const TextStyle(color: AtlasColors.error)),
-           controlAffinity: ListTileControlAffinity.leading,
-           // The box beside the sentence's first line, as in the mockup.
-           titleAlignment: ListTileTitleAlignment.top,
-           contentPadding: EdgeInsets.zero,
-           visualDensity: VisualDensity.compact,
-         ),
+         builder: (field) {
+           final enabled = field.widget.enabled;
+           void toggle(bool v) {
+             field.didChange(v);
+             onChanged?.call(v);
+           }
+
+           final context = field.context;
+           return Column(
+             crossAxisAlignment: CrossAxisAlignment.stretch,
+             children: [
+               Row(
+                 crossAxisAlignment: CrossAxisAlignment.start,
+                 children: [
+                   // 48 pt to tap; the box beside the sentence's first line.
+                   SizedBox.square(
+                     dimension: 48,
+                     child: Checkbox(
+                       value: field.value ?? false,
+                       semanticLabel: label,
+                       onChanged: enabled ? (v) => toggle(v ?? false) : null,
+                     ),
+                   ),
+                   Expanded(
+                     child: GestureDetector(
+                       behavior: HitTestBehavior.opaque,
+                       excludeFromSemantics: true,
+                       onTap: enabled ? () => toggle(!(field.value ?? false)) : null,
+                       child: Padding(
+                         padding: const EdgeInsets.only(top: 12, bottom: AtlasSpacing.xs),
+                         child: DefaultTextStyle.merge(
+                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.ink),
+                           child: title ?? ExcludeSemantics(child: Text(label)),
+                         ),
+                       ),
+                     ),
+                   ),
+                 ],
+               ),
+               if (field.errorText case final error?)
+                 Padding(
+                   padding: const EdgeInsets.only(left: 48, bottom: AtlasSpacing.xs),
+                   child: Text(error, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AtlasColors.error)),
+                 ),
+             ],
+           );
+         },
        );
 }
 
@@ -75,8 +106,8 @@ class _LegalConsentLabelState extends State<LegalConsentLabel> {
   @override
   Widget build(BuildContext context) {
     final style = DefaultTextStyle.of(context).style;
-    TextSpan link(LegalDocumentKind kind) => TextSpan(
-      text: kind.label,
+    TextSpan link(LegalDocumentKind kind, [String ending = '']) => TextSpan(
+      text: '${kind.label}$ending',
       recognizer: _taps[kind],
       style: style.copyWith(
         color: AtlasColors.accent,
@@ -90,7 +121,8 @@ class _LegalConsentLabelState extends State<LegalConsentLabel> {
         children: [
           link(LegalDocumentKind.terms),
           const TextSpan(text: ' va '),
-          link(LegalDocumentKind.privacy),
+          // The whole word is the link, ending included, as in the mockup.
+          link(LegalDocumentKind.privacy, 'ga'),
           const TextSpan(text: _consentTail),
         ],
       ),
