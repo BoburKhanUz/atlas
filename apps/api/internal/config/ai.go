@@ -286,11 +286,13 @@ func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 		}
 		return nil
 	}
-	// The real providers production's hints name.
-	hintProviders := realProviders
+	// The real providers allowed for any role when AI_APPROVED_PROVIDERS is
+	// unset, and the ones the hints name.
+	defaultApproved := []string{AIGemini, AIOpenAI}
 	if production {
-		hintProviders = AIOpenAI
+		defaultApproved = []string{AIOpenAI}
 	}
+	hintProviders := describeIDs(defaultApproved)
 	// routeOverride is a feature's own route: both variables or neither.
 	routeOverride := func(prefix string) (*AIRoute, *aiRefusal) {
 		rawProvider, rawModel := get(prefix+"_PROVIDER"), get(prefix+"_MODEL")
@@ -304,11 +306,11 @@ func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 		if !slices.Contains(aiProviders, provider) {
 			return nil, refuse(prefix+"_PROVIDER", "%s_PROVIDER must be %s", prefix, allProviders)
 		}
-		if !aiModelID.MatchString(rawModel) {
-			return nil, refuse(prefix+"_MODEL", "%s_MODEL is not a valid model id", prefix)
-		}
 		if refusal := notInProduction(provider, prefix+"_PROVIDER"); refusal != nil {
 			return nil, refusal
+		}
+		if !aiModelID.MatchString(rawModel) {
+			return nil, refuse(prefix+"_MODEL", "%s_MODEL is not a valid model id", prefix)
 		}
 		if provider == AIMock {
 			return &AIRoute{Provider: AIMock, Model: "mock", Source: prefix}, nil
@@ -321,10 +323,6 @@ func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 	}
 
 	// The real providers allowed for any role.
-	defaultApproved := []string{AIGemini, AIOpenAI}
-	if production {
-		defaultApproved = []string{AIOpenAI}
-	}
 	approved := defaultApproved
 	if raw := get("AI_APPROVED_PROVIDERS"); raw != "" {
 		approved = nil

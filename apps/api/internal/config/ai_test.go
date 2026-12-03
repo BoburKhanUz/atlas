@@ -133,32 +133,95 @@ func TestProductionIsStagingWithOpenAIOnly(t *testing.T) {
 				vars[name] = value
 			}
 		}
-		got, err := config.Load(env(vars))
 		// Production words its refusals for OpenAI alone: where the Next.js
 		// parser listed the real providers, production names openai.
 		refusal := c.Variable + ": " + strings.ReplaceAll(c.Error, "(gemini or openai)", "(openai)")
-		switch {
-		case !c.OK:
-			// A setting with another provider may be refused for that first.
-			if err == nil || !strings.Contains(err.Error(), refusal) &&
-				!(namesAnotherProvider(c.Env) && strings.Contains(err.Error(), openAIOnlyRefusal)) {
-				t.Errorf("%s: production says %v, want %s", c.Name, err, refusal)
-			}
-		case namesAnotherProvider(c.Env):
-			if err == nil || !strings.Contains(err.Error(), openAIOnlyRefusal) {
-				t.Errorf("%s: names a provider other than openai, production says %v", c.Name, err)
-			}
-		case err != nil:
-			t.Errorf("%s: refused in production: %v", c.Name, err)
-		default:
-			var want map[string]any
+		var want map[string]any
+		if c.OK {
 			if err := json.Unmarshal(c.Config, &want); err != nil {
 				t.Fatal(err)
 			}
 			want["approvedProviders"] = []any{"openai"}
+		}
+		if namesAnotherProvider(c.Env) {
+			// Refused for another provider, naming its variable, unless
+			// refused for an earlier reason, as the Next.js parser was.
+			_, err := config.Load(env(vars))
+			if err == nil || !strings.Contains(err.Error(), refusal) && !refusesAnotherProvider(err, c.Env) {
+				t.Errorf("%s: production says %v, want %s or the refusal of its other provider", c.Name, err, refusal)
+			}
+			// With openai in its place the setting is what the Next.js
+			// parser made of it: the provider rule hides nothing else.
+			vars = withOpenAIForGemini(vars)
+			refusal = strings.NewReplacer("GEMINI_API_KEY", "OPENAI_API_KEY", "=gemini", "=openai").Replace(refusal)
+			swapProvider(want)
+		}
+		got, err := config.Load(env(vars))
+		switch {
+		case !c.OK:
+			if err == nil || !strings.Contains(err.Error(), refusal) {
+				t.Errorf("%s: production says %v, want %s", c.Name, err, refusal)
+			}
+		case err != nil:
+			t.Errorf("%s: refused in production: %v", c.Name, err)
+		default:
 			if have := shape(got.AI); !reflect.DeepEqual(have, want) {
 				haveJSON, _ := json.Marshal(have)
-				t.Errorf("%s in production:\n got %s\nwant %s with approvedProviders [openai]", c.Name, haveJSON, c.Config)
+				wantJSON, _ := json.Marshal(want)
+				t.Errorf("%s in production:\n got %s\nwant %s", c.Name, haveJSON, wantJSON)
+			}
+		}
+	}
+}
+
+// refusesAnotherProvider says whether err is production's refusal of a
+// provider other than OpenAI that vars select, naming its variable.
+func refusesAnotherProvider(err error, vars map[string]string) bool {
+	for name, value := range vars {
+		value = strings.ToLower(value)
+		if strings.HasSuffix(name, "_PROVIDER") && value != "mock" && value != "openai" &&
+			strings.Contains(err.Error(), name+": "+name+"="+value+" "+openAIOnlyRefusal) {
+			return true
+		}
+	}
+	return false
+}
+
+// withOpenAIForGemini is vars with openai wherever gemini is selected or
+// approved, and the Gemini key as the OpenAI key.
+func withOpenAIForGemini(vars map[string]string) map[string]string {
+	swapped := map[string]string{}
+	for name, value := range vars {
+		switch {
+		case name == "GEMINI_API_KEY":
+			swapped["OPENAI_API_KEY"] = value
+		case strings.HasSuffix(name, "_PROVIDER") || name == "AI_APPROVED_PROVIDERS":
+			ids := strings.Split(value, ",")
+			for i, id := range ids {
+				if strings.EqualFold(strings.TrimSpace(id), "gemini") {
+					ids[i] = "openai"
+				}
+			}
+			swapped[name] = strings.Join(ids, ",")
+		default:
+			if _, set := swapped[name]; !set {
+				swapped[name] = value
+			}
+		}
+	}
+	return swapped
+}
+
+// swapProvider puts openai wherever the golden configuration has gemini as
+// a provider.
+func swapProvider(config map[string]any) {
+	for key, value := range config {
+		switch v := value.(type) {
+		case map[string]any:
+			swapProvider(v)
+		case string:
+			if key == "provider" && v == "gemini" {
+				config[key] = "openai"
 			}
 		}
 	}
@@ -218,6 +281,8 @@ func TestProductionRefusesEveryAIProviderButOpenAI(t *testing.T) {
 			"AI_STYLIST_PROVIDER: AI_STYLIST_PROVIDER=gemini" + notOpenAI, "GEMINI_API_KEY: GEMINI_API_KEY must be set when AI_STYLIST_PROVIDER=gemini"},
 		{"gemini for the outfit, no Gemini key", map[string]string{"AI_OUTFIT_PROVIDER": "gemini", "AI_OUTFIT_MODEL": "gemini-test", "GEMINI_API_KEY": "<unset>"},
 			"AI_OUTFIT_PROVIDER: AI_OUTFIT_PROVIDER=gemini" + notOpenAI, "GEMINI_API_KEY: GEMINI_API_KEY must be set when AI_OUTFIT_PROVIDER=gemini"},
+		{"gemini for the stylist, an invalid model id", map[string]string{"AI_STYLIST_PROVIDER": "gemini", "AI_STYLIST_MODEL": "not a model"},
+			"AI_STYLIST_PROVIDER: AI_STYLIST_PROVIDER=gemini" + notOpenAI, "AI_STYLIST_MODEL: AI_STYLIST_MODEL is not a valid model id"},
 		// The hints name only what production takes.
 		{"an empty approved list", map[string]string{"AI_APPROVED_PROVIDERS": " , "},
 			"AI_APPROVED_PROVIDERS: AI_APPROVED_PROVIDERS must list at least one provider (leave it unset for the default: openai)",
