@@ -50,10 +50,15 @@ class ProfileScreen extends ConsumerWidget {
       title: 'Profil',
       backdrop: AtlasColors.homeBackdrop,
       header: const LooklyHeaderCard(title: 'Profil'),
+      // The numbers come from the other tabs' lists: a pull refreshes them
+      // too, so one that failed is tried again.
       onRefresh: () async {
         await Future.wait([
           ref.read(profileProvider.notifier).refresh(),
           ref.read(colorProfileProvider.notifier).refresh(),
+          ref.read(wardrobeListProvider.notifier).refresh(),
+          ref.read(outfitListProvider(true).notifier).refresh(),
+          ref.read(conversationListProvider.notifier).refresh(),
         ]);
       },
       slivers: [
@@ -81,18 +86,26 @@ class ProfileScreen extends ConsumerWidget {
                     message: failure.userMessage,
                     onRetry: ref.read(profileProvider.notifier).refresh,
                   ),
-                _ProfileHeader(name: p.name, email: p.email, since: p.createdAt, onTap: edit),
+                _ProfileHeader(
+                  name: p.name,
+                  email: p.email,
+                  since: p.createdAt,
+                  onTap: auth is LoggingOut ? null : edit,
+                ),
                 const SizedBox(height: AtlasCards.gap),
                 const _Stats(),
                 const SizedBox(height: AtlasCards.gap),
-                _Completion(
-                  steps: [
-                    p.name != null && p.name!.trim().isNotEmpty,
-                    p.preferredStyles.isNotEmpty,
-                    p.favoriteColors.isNotEmpty,
-                    ref.watch(colorProfileProvider.select((c) => c.current is Analysed)),
-                  ],
-                ),
+                // Shown once the colour profile is known, so a complete profile never
+                // flashes "3 / 4" while it loads.
+                if (ref.watch(colorProfileProvider.select((c) => c.current)) case final colour?)
+                  _Completion(
+                    steps: [
+                      p.name != null && p.name!.trim().isNotEmpty,
+                      p.preferredStyles.isNotEmpty,
+                      p.favoriteColors.isNotEmpty,
+                      colour is Analysed,
+                    ],
+                  ),
                 const _ColorProfileCard(),
                 const SizedBox(height: AtlasCards.gap),
                 _Preferences(
@@ -157,7 +170,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: AtlasSpacing.xs),
-                _DeleteAccountRow(onTap: () => context.push(AtlasRoutes.profileDelete)),
+                _DeleteAccountRow(onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profileDelete)),
                 // Room for the floating tab bar under the last row.
                 const SizedBox(height: AtlasSpacing.xl),
               ],
@@ -173,7 +186,7 @@ class _ProfileHeader extends StatelessWidget {
   final String? name;
   final String email;
   final DateTime? since;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -227,12 +240,17 @@ class _ProfileHeader extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 2),
-                      // An address has no spaces to break at: it shrinks to fit instead.
-                      FittedTitle(
-                        email,
+                      // An address has no spaces: it may wrap after "@" and each "." (an
+                      // invisible break there), never shrink or be cut.
+                      Text(
+                        email.replaceAllMapped(RegExp('[@.]'), (m) => '${m[0]}\u200B'),
                         key: const Key('profile.email'),
-                        header: false,
-                        style: text.bodyLarge?.copyWith(color: AtlasColors.onInkMuted),
+                        semanticsLabel: email,
+                        style: text.bodyLarge?.copyWith(
+                          color: AtlasColors.onAccent,
+                          fontWeight: FontWeight.w500,
+                          fontSize: 16,
+                        ),
                       ),
                       if (since != null) ...[
                         const SizedBox(height: AtlasSpacing.xxs),
@@ -292,45 +310,58 @@ class _Stats extends ConsumerWidget {
     return LooklyCard(
       key: const Key('profile.stats'),
       padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.sm, horizontal: AtlasSpacing.xs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      // The columns, with full-height hairlines laid over them (the columns'
+      // own heights may differ when a label takes two lines).
+      child: Stack(
         children: [
-          for (final (i, (glyph, value, label, key)) in cells.indexed)
-            Expanded(
-              // A hairline between the columns.
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  border: i == 0 ? null : const Border(left: BorderSide(color: AtlasColors.hairline)),
-                ),
-                child: Semantics(
-                  key: Key('profile.$key'),
-                  container: true,
-                  label: '$value $label',
-                  excludeSemantics: true,
-                  child: Column(
-                    children: [
-                      LucideIcon(glyph, color: AtlasColors.accent),
-                      const SizedBox(height: AtlasSpacing.xxs),
-                      Text(
-                        value,
-                        style: text.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: AtlasColors.ink,
-                          fontSize: 22,
-                        ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final (glyph, value, label, key) in cells)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs),
+                    child: Semantics(
+                      key: Key('profile.$key'),
+                      container: true,
+                      label: '$value $label',
+                      excludeSemantics: true,
+                      child: Column(
+                        children: [
+                          LucideIcon(glyph, color: AtlasColors.accent),
+                          const SizedBox(height: AtlasSpacing.xxs),
+                          Text(
+                            value,
+                            style: text.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: AtlasColors.ink,
+                              fontSize: 22,
+                            ),
+                          ),
+                          // "saqlangan obraz" shrinks rather than breaking a word.
+                          FittedTitle(
+                            label,
+                            header: false,
+                            textAlign: TextAlign.center,
+                            style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
+                          ),
+                        ],
                       ),
-                      // "saqlangan obraz" shrinks rather than breaking a word.
-                      FittedTitle(
-                        label,
-                        header: false,
-                        textAlign: TextAlign.center,
-                        style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
+            ],
+          ),
+          Positioned.fill(
+            child: Row(
+              children: [
+                for (var i = 0; i < cells.length; i++) ...[
+                  if (i > 0) Container(width: 1, color: AtlasColors.hairline),
+                  const Expanded(child: SizedBox()),
+                ],
+              ],
             ),
+          ),
         ],
       ),
     );
@@ -428,7 +459,7 @@ class _Preferences extends StatelessWidget {
     Widget pill(String label, {required bool liked}) {
       final swatch = swatches[label];
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
           color: liked ? AtlasColors.accentSoft : AtlasColors.surface,
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
@@ -455,6 +486,7 @@ class _Preferences extends StatelessWidget {
                 style: text.labelLarge?.copyWith(
                   color: liked ? AtlasColors.accentStrong : AtlasColors.ink,
                   fontWeight: FontWeight.w600,
+                  fontSize: 13,
                 ),
               ),
             ),
@@ -496,11 +528,7 @@ class _Preferences extends StatelessWidget {
                 ),
               ),
             )
-          : Wrap(
-              spacing: AtlasSpacing.xs,
-              runSpacing: AtlasSpacing.xs,
-              children: [for (final v in values) pill(v, liked: liked)],
-            );
+          : Wrap(spacing: 6, runSpacing: 6, children: [for (final v in values) pill(v, liked: liked)]);
       return Padding(
         padding: const EdgeInsets.only(top: AtlasSpacing.sm),
         child: LayoutBuilder(
@@ -513,7 +541,7 @@ class _Preferences extends StatelessWidget {
               textScaler: MediaQuery.textScalerOf(context),
               maxLines: 1,
             )..layout();
-            final captionWidth = painter.width + 16 + AtlasSpacing.xxs + AtlasSpacing.sm;
+            final captionWidth = painter.width + 16 + AtlasSpacing.xxs + AtlasSpacing.xs;
             painter.dispose();
             if (box.maxWidth - captionWidth < 200) {
               return Column(
@@ -530,7 +558,11 @@ class _Preferences extends StatelessWidget {
               children: [
                 SizedBox(
                   width: captionWidth,
-                  child: Padding(padding: const EdgeInsets.only(top: 6), child: caption),
+                  // In line with the pills' text, or with the 48 pt link.
+                  child: Padding(
+                    padding: EdgeInsets.only(top: values.isEmpty ? 14 : 5),
+                    child: caption,
+                  ),
                 ),
                 Expanded(child: content),
               ],
@@ -609,7 +641,6 @@ class _ColorProfileCard extends ConsumerWidget {
                 if (colors.isNotEmpty) ...[
                   const SizedBox(height: AtlasSpacing.xs),
                   Semantics(
-                    container: true,
                     label: 'Sizga mos ranglar: ${colors.map((c) => c.label).join(', ')}',
                     excludeSemantics: true,
                     child: Wrap(
@@ -624,7 +655,6 @@ class _ColorProfileCard extends ConsumerWidget {
                               color: c.swatch,
                               shape: BoxShape.circle,
                               border: Border.all(color: AtlasColors.surface, width: 2),
-                              boxShadow: AtlasShadows.thumbnail,
                             ),
                           ),
                       ],
@@ -674,30 +704,33 @@ class _SettingsRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(AtlasCards.inner),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 60),
-              child: Row(
-                children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(12)),
-                    child: Center(child: LucideIcon(glyph, size: 22, color: AtlasColors.accent)),
-                  ),
-                  const SizedBox(width: AtlasSpacing.sm),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 17),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(12)),
+                      child: Center(child: LucideIcon(glyph, size: 22, color: AtlasColors.accent)),
                     ),
-                  ),
-                  if (loading)
-                    const SizedBox.square(
-                      dimension: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AtlasColors.accent),
-                    )
-                  else
-                    const LucideIcon(LucideGlyph.chevronRight, color: AtlasColors.ink),
-                ],
+                    const SizedBox(width: AtlasSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 17),
+                      ),
+                    ),
+                    if (loading)
+                      const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AtlasColors.accent),
+                      )
+                    else
+                      const LucideIcon(LucideGlyph.chevronRight, color: AtlasColors.ink),
+                  ],
+                ),
               ),
             ),
           ),
@@ -710,7 +743,9 @@ class _SettingsRow extends StatelessWidget {
 /// "Hisobni o‘chirish": quieter than the rows above, in muted red.
 class _DeleteAccountRow extends StatelessWidget {
   const _DeleteAccountRow({required this.onTap});
-  final VoidCallback onTap;
+
+  /// Null while signing out.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {

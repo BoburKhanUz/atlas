@@ -110,7 +110,10 @@ void main() {
     final app = ProfileApp(tester);
     await app.start();
     expect(find.text('Aziza'), findsOneWidget);
-    expect(find.text('a@test.local'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate((w) => w is Text && w.data?.replaceAll('\u200B', '') == 'a@test.local'),
+      findsOneWidget,
+    );
     // The page's order (M5 mockup): the colour profile, then styles, then colours.
     await tester.scrollUntilVisible(
       find.byKey(const Key('profile.color')),

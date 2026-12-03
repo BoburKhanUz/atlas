@@ -22,6 +22,9 @@ void main() {
     expect(paragraphs, isNotEmpty, reason: '$where is on screen');
     for (final e in paragraphs) {
       final p = e.renderObject! as RenderParagraph;
+      // The email may break at its invisible marks after "@" and "."
+      // (the intrinsic width does not count them as breaks).
+      if (p.text.toPlainText().contains('\u200B')) continue;
       expect(
         p.size.width,
         greaterThanOrEqualTo(p.getMinIntrinsicWidth(double.infinity) - 0.5),
@@ -31,8 +34,9 @@ void main() {
   }
 
   /// A profile with 24 clothes, [saved] saved outfits and 5 conversations.
-  Future<ProfileApp> open(WidgetTester tester, {int saved = 8, bool analysed = true}) async {
+  Future<ProfileApp> open(WidgetTester tester, {int saved = 8, bool analysed = true, String? email}) async {
     final app = ProfileApp(tester);
+    if (email != null) app.h.backend.handlers[P.profile] = (_) => JsonReply(200, profileJson(email: email));
     app.h.backend.handlers[P.wardrobe] = (_) => JsonReply(200, {
       'items': [for (var i = 0; i < 24; i++) wardrobeItemJson()..['id'] = 'w$i'],
       'nextCursor': null,
@@ -115,7 +119,10 @@ void main() {
     expect(find.text('Lookly bilan $month ${local.year} dan beri'), findsOneWidget);
     // analysedJson: recommended olive, mustard, rust; neutral beige, tan.
     await tester.scrollUntilVisible(find.byKey(const Key('profile.color')), 150, scrollable: page());
-    expect(find.bySemanticsLabel('Sizga mos ranglar: Zaytun, Xantal, Zang rang, Bej, Och jigarrang'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('Sizga mos ranglar: Zaytun, Xantal, Zang rang, Bej, Och jigarrang')),
+      findsOneWidget,
+    );
     expect(
       find.descendant(
         of: find.byKey(const Key('profile.color')),
@@ -134,5 +141,40 @@ void main() {
       findsOneWidget,
     );
     expect(find.bySemanticsLabel(RegExp('^Sizga mos ranglar')), findsNothing);
+  });
+
+  for (final scale in [1.0, 1.6]) {
+    testWidgets('320 pt at text $scale: a long email stays readable and whole (it wraps, it is not shrunk)', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320 * 3, 640 * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, email: 'aziza.karimova.tashkent2026@gmail.com');
+      final p = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.byKey(const Key('profile.email')), matching: find.byType(RichText)),
+      );
+      // The whole address, at the card's own size (16) times the user's scale.
+      expect(p.text.toPlainText().replaceAll('\u200B', ''), 'aziza.karimova.tashkent2026@gmail.com');
+      expect(p.text.style?.fontSize ?? (p.text as TextSpan).children?.first.style?.fontSize, 16);
+      expect(p.didExceedMaxLines, isFalse);
+    });
+  }
+
+  testWidgets('pulling to refresh retries a number that failed to load', (tester) async {
+    final app = ProfileApp(tester);
+    var fail = true;
+    app.h.backend.handlers[P.conversations] = (_) =>
+        fail ? JsonReply(500, errorBody('INTERNAL')) : JsonReply(200, conversationsJson(const ['c1', 'c2']));
+    await app.start();
+    expect(find.descendant(of: find.byKey(const Key('profile.stats.chats')), matching: find.text('—')), findsOneWidget);
+    fail = false;
+    await tester.drag(page(), const Offset(0, 400));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.descendant(of: find.byKey(const Key('profile.stats.chats')), matching: find.text('2')), findsOneWidget);
   });
 }

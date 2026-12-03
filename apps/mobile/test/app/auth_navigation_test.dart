@@ -172,7 +172,10 @@ void main() {
       final router = await pumpWithSession(tester, h);
       router.go(AtlasRoutes.profile);
       await tester.pumpAndSettle();
-      expect(find.text('a@test.local'), findsOneWidget);
+      expect(
+        find.byWidgetPredicate((w) => w is Text && w.data?.replaceAll('\u200B', '') == 'a@test.local'),
+        findsOneWidget,
+      );
       // The account section sits below the profile and colour cards.
       await tester.scrollUntilVisible(
         find.byKey(const Key('profile.logout')),

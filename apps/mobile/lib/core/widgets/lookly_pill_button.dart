@@ -113,6 +113,9 @@ class LooklyPillButton extends StatelessWidget {
                               child: Text(
                                 label,
                                 textAlign: TextAlign.center,
+                                // Two lines hug the icon (no gap from a wide
+                                // first line's leftover room).
+                                textWidthBasis: TextWidthBasis.longestLine,
                                 maxLines: dense ? 1 : 2,
                                 style: text.titleMedium?.copyWith(
                                   color: fg,
