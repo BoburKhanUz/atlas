@@ -179,7 +179,6 @@ class _Editor extends StatelessWidget {
         multi(ItemAttribute.colors, WardrobeCatalog.colors, WardrobeLabels.color, EditLimits.maxColors),
         hint: 'Ko‘pi bilan ${EditLimits.maxColors} ta, kamida bitta',
       ),
-      section(ItemAttribute.pattern, single(ItemAttribute.pattern, WardrobeCatalog.patterns, WardrobeLabels.pattern)),
       section(
         ItemAttribute.season,
         multi(ItemAttribute.season, WardrobeCatalog.seasons, WardrobeLabels.season, EditLimits.maxSeasons),
@@ -189,6 +188,7 @@ class _Editor extends StatelessWidget {
         ItemAttribute.material,
         single(ItemAttribute.material, WardrobeCatalog.materials, WardrobeLabels.material),
       ),
+      section(ItemAttribute.pattern, single(ItemAttribute.pattern, WardrobeCatalog.patterns, WardrobeLabels.pattern)),
       section(ItemAttribute.style, single(ItemAttribute.style, WardrobeCatalog.styles, WardrobeLabels.style)),
       section(
         ItemAttribute.sleeveLength,

@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../design/tokens.dart';
 
 /// The pill buttons of the M5 mockups: violet gradient ([filled], the main
-/// action: "Qo‘shish", "Boshqa variant", "Saqlash") or white with a violet
-/// outline ("Yoqdi", "Yoqmadi"). Always one semantics node that keeps its
+/// action: "Qo‘shish", "Boshqa variant", "Saqlash") or white without an
+/// outline ("Yoqdi", "Yoqmadi"; owner, 2026-12-03). Always one semantics node that keeps its
 /// tap; [semanticLabel] when the spoken label differs from [label].
 class LooklyPillButton extends StatelessWidget {
   const LooklyPillButton({
@@ -51,7 +51,7 @@ class LooklyPillButton extends StatelessWidget {
   final IconData? icon;
   final bool filled;
 
-  /// An outline pill that is on (a given like): soft violet.
+  /// A secondary pill that is on (a given like): soft violet.
   final bool selected;
   final bool expand;
 
@@ -86,8 +86,9 @@ class LooklyPillButton extends StatelessWidget {
             gradient: filled ? AtlasColors.violetCard : null,
             color: filled ? null : (selected ? AtlasColors.accentSoft : AtlasColors.surface),
             borderRadius: radius,
-            border: filled ? null : Border.all(color: AtlasColors.accentBright, width: 1.5),
-            boxShadow: filled ? AtlasShadows.lift : null,
+            // The secondary pill has no outline (owner, 2026-12-03): white on
+            // the haze, lifted by a soft shadow.
+            boxShadow: filled ? AtlasShadows.lift : AtlasShadows.tile,
           ),
           child: Material(
             type: MaterialType.transparency,

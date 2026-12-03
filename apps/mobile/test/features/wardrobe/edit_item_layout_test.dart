@@ -20,14 +20,16 @@ import 'wardrobe_fixtures.dart';
 /// Low confidence on fit and gender only.
 const _twoLow = {'category': 0.92, 'color': 0.9, 'fit': 0.15, 'gender': 0.3};
 
-/// Every choice of every attribute for item 'a' (a shirt), by attribute.
+/// Every choice of every attribute for item 'a' (a shirt), in the screen's
+/// order: the mockup's (category, type, colours, season, material, fit,
+/// formality, gender) with pattern, style and sleeve length after material.
 Map<ItemAttribute, List<String>> get _choices => {
   ItemAttribute.category: WardrobeCatalog.categories,
   ItemAttribute.subcategory: WardrobeCatalog.subcategoriesOf('shirt'),
   ItemAttribute.colors: WardrobeCatalog.colors,
-  ItemAttribute.pattern: WardrobeCatalog.patterns,
   ItemAttribute.season: WardrobeCatalog.seasons,
   ItemAttribute.material: WardrobeCatalog.materials,
+  ItemAttribute.pattern: WardrobeCatalog.patterns,
   ItemAttribute.style: WardrobeCatalog.styles,
   ItemAttribute.sleeveLength: WardrobeCatalog.sleeveLengths,
   ItemAttribute.fit: WardrobeCatalog.fits,
@@ -37,7 +39,7 @@ Map<ItemAttribute, List<String>> get _choices => {
 
 /// The app with item 'a' (fit and gender to check); PATCH answers with the
 /// changes applied unless [patch] answers first.
-App _app(WidgetTester tester, {FakeReply? Function(SentRequest)? patch}) {
+App _app(WidgetTester tester, {FakeReply? Function(SentRequest)? patch, Map<String, Object?> confidences = _twoLow}) {
   final app = App(tester);
   app.item = (id, r) {
     if (r.method == 'PATCH') {
@@ -45,10 +47,10 @@ App _app(WidgetTester tester, {FakeReply? Function(SentRequest)? patch}) {
       if (early != null) return early;
       final changes = jsonDecode(r.bodyText) as Map<String, Object?>;
       return JsonReply(200, {
-        'item': {...itemJson(id, confidences: _twoLow), ...changes},
+        'item': {...itemJson(id, confidences: confidences), ...changes},
       });
     }
-    return r.method == 'GET' ? JsonReply(200, {'item': itemJson(id, confidences: _twoLow)}) : null;
+    return r.method == 'GET' ? JsonReply(200, {'item': itemJson(id, confidences: confidences)}) : null;
   };
   return app;
 }
@@ -146,6 +148,15 @@ void main() {
           }
         }
         expectSave(tester);
+        // Changed: "o‘zgartirildi" beside the title, still whole.
+        await tester.ensureVisible(find.byKey(const Key('edit.gender.female')));
+        await tester.tap(find.byKey(const Key('edit.gender.female')));
+        await tester.pump();
+        expect(
+          find.descendant(of: find.byKey(const Key('edit.section.gender')), matching: find.text('o‘zgartirildi')),
+          findsOneWidget,
+        );
+        expectWhole(tester, 'changed');
       });
 
       testWidgets('a failed save: the reason and "Qayta urinish" whole, on screen', (tester) async {
@@ -187,6 +198,28 @@ void main() {
     await app.reveal(find.byKey(const Key('edit.material.linen')), screen: EditItemScreen);
     expect(inSection('material', 'o‘zgartirildi'), findsOneWidget);
     expect(find.text('2 ta xususiyatni tekshiring'), findsOneWidget);
+  });
+
+  testWidgets('the sections in the mockup\'s order, pattern, style and sleeve after material', (tester) async {
+    final app = _app(tester);
+    await app.start();
+    await _openEditor(app);
+    final tops = [
+      for (final a in _choices.keys)
+        tester.getTopLeft(find.byKey(Key('edit.section.${a.field}'), skipOffstage: false)).dy,
+    ];
+    for (var i = 1; i < tops.length; i++) {
+      expect(tops[i], greaterThan(tops[i - 1]), reason: '${_choices.keys.elementAt(i).field} after the one before');
+    }
+  });
+
+  testWidgets('nothing to check: no notice and no "Past ishonch"', (tester) async {
+    final app = _app(tester, confidences: const {'category': 0.92});
+    await app.start();
+    await _openEditor(app);
+    expect(find.byKey(const Key('edit.item')), findsOneWidget);
+    expect(find.textContaining('ta xususiyatni tekshiring'), findsNothing);
+    expect(find.text('Past ishonch', skipOffstage: false), findsNothing);
   });
 
   testWidgets('screen readers: each choice one button with its state; the title a heading; Save a button', (
