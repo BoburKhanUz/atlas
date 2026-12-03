@@ -134,10 +134,15 @@ func TestProductionIsStagingWithOpenAIOnly(t *testing.T) {
 			}
 		}
 		got, err := config.Load(env(vars))
+		// Production words its refusals for OpenAI alone: where the Next.js
+		// parser listed the real providers, production names openai.
+		refusal := c.Variable + ": " + strings.ReplaceAll(c.Error, "(gemini or openai)", "(openai)")
 		switch {
 		case !c.OK:
-			if err == nil {
-				t.Errorf("%s: accepted in production, the Next.js parser refused it: %s", c.Name, c.Error)
+			// A setting with another provider may be refused for that first.
+			if err == nil || !strings.Contains(err.Error(), refusal) &&
+				!(namesAnotherProvider(c.Env) && strings.Contains(err.Error(), openAIOnlyRefusal)) {
+				t.Errorf("%s: production says %v, want %s", c.Name, err, refusal)
 			}
 		case namesAnotherProvider(c.Env):
 			if err == nil || !strings.Contains(err.Error(), openAIOnlyRefusal) {
@@ -185,36 +190,68 @@ func TestProductionRefusesEveryAIProviderButOpenAI(t *testing.T) {
 		}
 		return vars
 	}
-	notOpenAI := " is not allowed in production: production uses openai only (the privacy policy names OpenAI as the only AI provider)"
+	notOpenAI := " " + openAIOnlyRefusal
 	approvedOnly := "AI_APPROVED_PROVIDERS: AI_APPROVED_PROVIDERS may list only openai in production (the privacy policy names OpenAI as the only AI provider)"
 
 	for _, c := range []struct {
 		name    string
 		changes map[string]string
 		want    string
+		// elsewhere is the refusal outside production; "" when the
+		// settings start there.
+		elsewhere string
 	}{
-		{"gemini for text", map[string]string{"AI_LLM_PROVIDER": "gemini", "AI_LLM_MODEL": "gemini-test"}, "AI_LLM_PROVIDER: AI_LLM_PROVIDER=gemini" + notOpenAI},
-		{"Gemini for text, in capitals", map[string]string{"AI_LLM_PROVIDER": "Gemini", "AI_LLM_MODEL": "gemini-test"}, "AI_LLM_PROVIDER: AI_LLM_PROVIDER=gemini" + notOpenAI},
-		{"gemini for photos", map[string]string{"AI_VISION_PROVIDER": "gemini", "AI_VISION_MODEL": "gemini-vision-test"}, "AI_VISION_PROVIDER: AI_VISION_PROVIDER=gemini" + notOpenAI},
-		{"gemini for the stylist", map[string]string{"AI_STYLIST_PROVIDER": "gemini", "AI_STYLIST_MODEL": "gemini-test"}, "AI_STYLIST_PROVIDER: AI_STYLIST_PROVIDER=gemini" + notOpenAI},
-		{"gemini for the outfit", map[string]string{"AI_OUTFIT_PROVIDER": "gemini", "AI_OUTFIT_MODEL": "gemini-test"}, "AI_OUTFIT_PROVIDER: AI_OUTFIT_PROVIDER=gemini" + notOpenAI},
+		{"gemini for text", map[string]string{"AI_LLM_PROVIDER": "gemini", "AI_LLM_MODEL": "gemini-test"}, "AI_LLM_PROVIDER: AI_LLM_PROVIDER=gemini" + notOpenAI, ""},
+		{"Gemini for text, in capitals", map[string]string{"AI_LLM_PROVIDER": "Gemini", "AI_LLM_MODEL": "gemini-test"}, "AI_LLM_PROVIDER: AI_LLM_PROVIDER=gemini" + notOpenAI, ""},
+		{"gemini for photos", map[string]string{"AI_VISION_PROVIDER": "gemini", "AI_VISION_MODEL": "gemini-vision-test"}, "AI_VISION_PROVIDER: AI_VISION_PROVIDER=gemini" + notOpenAI, ""},
+		{"gemini for the stylist", map[string]string{"AI_STYLIST_PROVIDER": "gemini", "AI_STYLIST_MODEL": "gemini-test"}, "AI_STYLIST_PROVIDER: AI_STYLIST_PROVIDER=gemini" + notOpenAI, ""},
+		{"gemini for the outfit", map[string]string{"AI_OUTFIT_PROVIDER": "gemini", "AI_OUTFIT_MODEL": "gemini-test"}, "AI_OUTFIT_PROVIDER: AI_OUTFIT_PROVIDER=gemini" + notOpenAI, ""},
 		{"gemini for both routes, no text provider", map[string]string{"AI_LLM_PROVIDER": "<unset>", "AI_LLM_MODEL": "<unset>",
-			"AI_STYLIST_PROVIDER": "gemini", "AI_STYLIST_MODEL": "gemini-test", "AI_OUTFIT_PROVIDER": "openai", "AI_OUTFIT_MODEL": "gpt-test"}, "AI_STYLIST_PROVIDER: AI_STYLIST_PROVIDER=gemini" + notOpenAI},
-		{"gemini approved beside openai", map[string]string{"AI_APPROVED_PROVIDERS": "gemini,openai"}, approvedOnly},
+			"AI_STYLIST_PROVIDER": "gemini", "AI_STYLIST_MODEL": "gemini-test", "AI_OUTFIT_PROVIDER": "openai", "AI_OUTFIT_MODEL": "gpt-test"}, "AI_STYLIST_PROVIDER: AI_STYLIST_PROVIDER=gemini" + notOpenAI, ""},
+		// Production says why before asking for a key or a model it would
+		// refuse anyway.
+		{"gemini for text, no Gemini key", map[string]string{"AI_LLM_PROVIDER": "gemini", "AI_LLM_MODEL": "gemini-test", "GEMINI_API_KEY": "<unset>"},
+			"AI_LLM_PROVIDER: AI_LLM_PROVIDER=gemini" + notOpenAI, "GEMINI_API_KEY: GEMINI_API_KEY must be set when AI_LLM_PROVIDER=gemini"},
+		{"gemini for photos, no model", map[string]string{"AI_VISION_PROVIDER": "gemini", "AI_VISION_MODEL": "<unset>"},
+			"AI_VISION_PROVIDER: AI_VISION_PROVIDER=gemini" + notOpenAI, "AI_VISION_MODEL: AI_VISION_MODEL must be set when AI_VISION_PROVIDER=gemini"},
+		{"gemini for the stylist, no Gemini key", map[string]string{"AI_STYLIST_PROVIDER": "gemini", "AI_STYLIST_MODEL": "gemini-test", "GEMINI_API_KEY": "<unset>"},
+			"AI_STYLIST_PROVIDER: AI_STYLIST_PROVIDER=gemini" + notOpenAI, "GEMINI_API_KEY: GEMINI_API_KEY must be set when AI_STYLIST_PROVIDER=gemini"},
+		{"gemini for the outfit, no Gemini key", map[string]string{"AI_OUTFIT_PROVIDER": "gemini", "AI_OUTFIT_MODEL": "gemini-test", "GEMINI_API_KEY": "<unset>"},
+			"AI_OUTFIT_PROVIDER: AI_OUTFIT_PROVIDER=gemini" + notOpenAI, "GEMINI_API_KEY: GEMINI_API_KEY must be set when AI_OUTFIT_PROVIDER=gemini"},
+		// The hints name only what production takes.
+		{"an empty approved list", map[string]string{"AI_APPROVED_PROVIDERS": " , "},
+			"AI_APPROVED_PROVIDERS: AI_APPROVED_PROVIDERS must list at least one provider (leave it unset for the default: openai)",
+			"AI_APPROVED_PROVIDERS: AI_APPROVED_PROVIDERS must list at least one provider (leave it unset for the default: gemini, openai)"},
+		{"no text provider", map[string]string{"AI_LLM_PROVIDER": "<unset>"},
+			"AI_LLM_PROVIDER: AI_LLM_PROVIDER must be set in production (openai)",
+			"AI_LLM_PROVIDER: AI_LLM_PROVIDER must be set in production (gemini or openai)"},
+		{"no vision provider", map[string]string{"AI_VISION_PROVIDER": "<unset>"},
+			"AI_VISION_PROVIDER: AI_VISION_PROVIDER must be set in production (openai)",
+			"AI_VISION_PROVIDER: AI_VISION_PROVIDER must be set in production (gemini or openai)"},
+		{"gemini approved beside openai", map[string]string{"AI_APPROVED_PROVIDERS": "gemini,openai"}, approvedOnly, ""},
 		{"gemini approved alone, and selected", map[string]string{"AI_APPROVED_PROVIDERS": "gemini",
-			"AI_LLM_PROVIDER": "gemini", "AI_LLM_MODEL": "gemini-test", "AI_VISION_PROVIDER": "gemini", "AI_VISION_MODEL": "gemini-vision-test"}, approvedOnly},
-		{"gemini approved in capitals", map[string]string{"AI_APPROVED_PROVIDERS": "openai, GEMINI"}, approvedOnly},
+			"AI_LLM_PROVIDER": "gemini", "AI_LLM_MODEL": "gemini-test", "AI_VISION_PROVIDER": "gemini", "AI_VISION_MODEL": "gemini-vision-test"}, approvedOnly, ""},
+		{"gemini approved in capitals", map[string]string{"AI_APPROVED_PROVIDERS": "openai, GEMINI"}, approvedOnly, ""},
 	} {
 		_, err := config.Load(env(plus(c.changes)))
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: %v, want %q", c.name, err, c.want)
 		}
-		// The rule is production's: elsewhere the same settings start.
+		// The rule is production's: elsewhere the general rules decide.
 		for _, other := range []string{"staging", "development", "test"} {
 			changes := plus(c.changes)
 			changes["LOOKLY_ENV"] = other
-			if _, err := config.Load(env(changes)); err != nil {
+			_, err := config.Load(env(changes))
+			// Outside a deployed server an unset provider is the mock.
+			wantElsewhere := c.elsewhere
+			if other != "staging" && strings.Contains(wantElsewhere, "must be set in production") {
+				wantElsewhere = ""
+			}
+			switch {
+			case wantElsewhere == "" && err != nil:
 				t.Errorf("%s in %s: refused: %v", c.name, other, err)
+			case wantElsewhere != "" && (err == nil || !strings.Contains(err.Error(), wantElsewhere)):
+				t.Errorf("%s in %s: %v, want %q", c.name, other, err, wantElsewhere)
 			}
 		}
 	}

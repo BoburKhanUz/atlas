@@ -277,6 +277,20 @@ func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 		}
 		return key, model, nil
 	}
+	// notInProduction refuses, in production, a real provider other than
+	// OpenAI. It runs as soon as the provider is read, before its key and
+	// model are asked for: production would refuse them anyway.
+	notInProduction := func(provider, variable string) *aiRefusal {
+		if production && provider != AIMock && provider != AIOpenAI {
+			return refuse(variable, "%s=%s is not allowed in production: production uses openai only (%s)", variable, provider, openAIOnly)
+		}
+		return nil
+	}
+	// The real providers production's hints name.
+	hintProviders := realProviders
+	if production {
+		hintProviders = AIOpenAI
+	}
 	// routeOverride is a feature's own route: both variables or neither.
 	routeOverride := func(prefix string) (*AIRoute, *aiRefusal) {
 		rawProvider, rawModel := get(prefix+"_PROVIDER"), get(prefix+"_MODEL")
@@ -293,6 +307,9 @@ func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 		if !aiModelID.MatchString(rawModel) {
 			return nil, refuse(prefix+"_MODEL", "%s_MODEL is not a valid model id", prefix)
 		}
+		if refusal := notInProduction(provider, prefix+"_PROVIDER"); refusal != nil {
+			return nil, refusal
+		}
 		if provider == AIMock {
 			return &AIRoute{Provider: AIMock, Model: "mock", Source: prefix}, nil
 		}
@@ -304,10 +321,11 @@ func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 	}
 
 	// The real providers allowed for any role.
-	approved := []string{AIGemini, AIOpenAI}
+	defaultApproved := []string{AIGemini, AIOpenAI}
 	if production {
-		approved = []string{AIOpenAI}
+		defaultApproved = []string{AIOpenAI}
 	}
+	approved := defaultApproved
 	if raw := get("AI_APPROVED_PROVIDERS"); raw != "" {
 		approved = nil
 		for _, id := range strings.Split(raw, ",") {
@@ -317,7 +335,7 @@ func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 		}
 		switch {
 		case len(approved) == 0:
-			return AI{}, refuse("AI_APPROVED_PROVIDERS", "AI_APPROVED_PROVIDERS must list at least one provider (leave it unset for the default: gemini, openai)")
+			return AI{}, refuse("AI_APPROVED_PROVIDERS", "AI_APPROVED_PROVIDERS must list at least one provider (leave it unset for the default: %s)", strings.Join(defaultApproved, ", "))
 		case slices.Contains(approved, AIMock):
 			return AI{}, refuse("AI_APPROVED_PROVIDERS", "AI_APPROVED_PROVIDERS lists real providers only; the mock is governed by AI_ALLOW_MOCK_IN_PRODUCTION")
 		case slices.ContainsFunc(approved, func(id string) bool { return !slices.Contains(aiProviders, id) }):
@@ -328,10 +346,9 @@ func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 		}
 		slices.Sort(approved)
 	}
+	// (In production the list is openai alone, and notInProduction has
+	// refused any other provider already, with the reason.)
 	assertApproved := func(provider, variable string) *aiRefusal {
-		if production && provider != AIMock && provider != AIOpenAI {
-			return refuse(variable, "%s=%s is not allowed in production: production uses openai only (%s)", variable, provider, openAIOnly)
-		}
 		if provider != AIMock && !slices.Contains(approved, provider) {
 			return refuse(variable, "%s=%s is not an approved provider (AI_APPROVED_PROVIDERS)", variable, provider)
 		}
@@ -351,7 +368,7 @@ func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 
 	rawLLM := strings.ToLower(get("AI_LLM_PROVIDER"))
 	if rawLLM == "" && deployed && legacyNeeded {
-		return AI{}, refuse("AI_LLM_PROVIDER", "AI_LLM_PROVIDER must be set in production (%s)", realProviders)
+		return AI{}, refuse("AI_LLM_PROVIDER", "AI_LLM_PROVIDER must be set in production (%s)", hintProviders)
 	}
 	llm := AIRoute{Provider: AIMock, Model: "mock", Source: "AI_LLM"}
 	if rawLLM != "" {
@@ -360,10 +377,13 @@ func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 	if !slices.Contains(aiProviders, llm.Provider) {
 		return AI{}, refuse("AI_LLM_PROVIDER", "AI_LLM_PROVIDER must be %s", allProviders)
 	}
+	if refusal = notInProduction(llm.Provider, "AI_LLM_PROVIDER"); refusal != nil {
+		return AI{}, refusal
+	}
 
 	rawVision := strings.ToLower(get("AI_VISION_PROVIDER"))
 	if rawVision == "" && deployed {
-		return AI{}, refuse("AI_VISION_PROVIDER", "AI_VISION_PROVIDER must be set in production (%s)", realProviders)
+		return AI{}, refuse("AI_VISION_PROVIDER", "AI_VISION_PROVIDER must be set in production (%s)", hintProviders)
 	}
 	vision := AIVision{Provider: AIMock, Model: "mock"}
 	if rawVision != "" {
@@ -371,6 +391,9 @@ func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 	}
 	if !slices.Contains(aiProviders, vision.Provider) {
 		return AI{}, refuse("AI_VISION_PROVIDER", "AI_VISION_PROVIDER must be %s", allProviders)
+	}
+	if refusal = notInProduction(vision.Provider, "AI_VISION_PROVIDER"); refusal != nil {
+		return AI{}, refusal
 	}
 
 	if llm.Provider != AIMock {
