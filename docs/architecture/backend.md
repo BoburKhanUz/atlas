@@ -592,6 +592,17 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   did; nothing is stored. Limits: 30 requests in 10 minutes per address (when the
   address is known), 300 for everyone. `GET /api/v1/openapi.json` serves the contract
   as it is (a copy in `internal/httpapi/contract`, kept by `scripts/generate.sh`).
+- **Support contacts** (`appsettings.Service`, `GET /api/v1/app/support`, no session,
+  `Cache-Control: no-store`): `{email, telegram, faqUrl}` for the app's "Ilova haqida
+  va yordam" screen, read from `AppSetting` (`support.email`, `support.telegram`,
+  `support.faqUrl`) at every request, so the owner's edits in the admin panel (B8)
+  show at once. Each value is checked when it is read: an address (the registration
+  pattern, at most 254 characters), a Telegram username without `@`
+  (`^[A-Za-z0-9_]{5,32}$`; the app opens `https://t.me/<username>`), an absolute
+  https URL with a host and no user or password, printable ASCII, at most 2048
+  characters. A missing row, or a stored value that fails its check, is `null`; the
+  failing key (never the value) is logged at WARN. An app below the minimum version
+  gets `426 APP_UPDATE_REQUIRED` here as on every route not exempt.
 - **Monitoring** (`ai.Monitor`): the events `ai.call`, `ai.request` and `ai.quota`,
   one JSON log line each, the event's name as the message. Every event passes a
   whitelist per event: only known fields of the right kind, and a text only when it is
@@ -689,14 +700,21 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
     in B7.6 with Prisma; in git history at e57764f); it is never edited and has Up only.
   - On a database Prisma made, `lookly migrate` records the baseline as applied (not
     run) and runs the later migrations (B7.3).
+  - The migrations after the baseline have Up and Down; Down is never run in
+    production without a fresh backup and the owner's approval (ADR 0007).
+    `00002_app_setting.sql` adds `AppSetting` (key, value, `updatedAt` timestamptz),
+    the settings the admin panel edits (B8), seeded with `support.email` and
+    `support.faqUrl`.
 - **Schema equality**: `migrations/schema_integration_test.go` applies Prisma's
   migrations (the test data above; `prisma_history_test.go` holds them to
-  `PrismaHistory`) and the Go migrations to two fresh databases and compares their catalogs:
+  `PrismaHistory`) and the Go baseline to two fresh databases and compares their catalogs:
   - tables and columns (type, nullability, default);
   - constraints, indexes, functions, triggers and types;
   - the marker rows.
 
-  Any difference fails CI and names the object.
+  Any difference fails CI and names the object. A second test holds the newest schema
+  to the baseline plus exactly the objects and rows the later migrations declare, so a
+  new migration lists what it adds there.
 - **Queries** (`internal/store`, sqlc v1.31.1): SQL in `internal/store/queries/*.sql`,
   typed Go generated over the migrations and committed (`scripts/generate.sh`).
   Timestamps are Prisma's `timestamp(3)` without time zone holding UTC: `time.Time` in

@@ -6,10 +6,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
+	"slices"
 	"sync"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/pressly/goose/v3"
 
 	"lookly/internal/dbtest"
 	"lookly/migrations"
@@ -58,12 +61,32 @@ func gooseVersions(t *testing.T, pool *pgxpool.Pool) []int64 {
 	return out
 }
 
+// allVersions are the versions goose records once every migration ran: its
+// own 0, then each embedded migration's.
+func allVersions(t *testing.T) []int64 {
+	t.Helper()
+	names, err := fs.Glob(migrations.Files, "*.sql")
+	if err != nil || len(names) == 0 {
+		t.Fatalf("no migrations: %v", err)
+	}
+	out := []int64{0}
+	for _, name := range names {
+		v, err := goose.NumericComponent(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, v)
+	}
+	slices.Sort(out)
+	return out
+}
+
 func TestAnEmptyDatabaseGetsEveryMigration(t *testing.T) {
 	t.Parallel()
 	pool := dbtest.Empty(t)
 	out, err := migrations.Migrate(context.Background(), pool)
-	if err != nil || out.RecordedBaseline || len(out.Applied) == 0 || out.Applied[0] != 1 {
-		t.Fatalf("%+v %v", out, err)
+	if err != nil || out.RecordedBaseline || !slices.Equal(out.Applied, allVersions(t)[1:]) {
+		t.Fatalf("%+v %v, want every migration applied %v", out, err, allVersions(t)[1:])
 	}
 	if diff := dbtest.Diff(dbtest.Catalog(t, goDatabase(t)), dbtest.Catalog(t, pool)); diff != "" {
 		t.Fatalf("not the Go schema:\n%s", diff)
@@ -85,27 +108,24 @@ func TestADatabasePrismaMadeKeepsItsSchemaAndDataAndContinuesInGo(t *testing.T) 
 	if _, err := pool.Exec(ctx, `INSERT INTO "User" ("id","email","passwordHash","updatedAt") VALUES ('u1','kept@example.test','x',now())`); err != nil {
 		t.Fatal(err)
 	}
-	before := dbtest.Catalog(t, pool)
 	out, err := migrations.Migrate(ctx, pool)
 	if err != nil || !out.RecordedBaseline {
 		t.Fatalf("%+v %v", out, err)
 	}
-	for _, v := range out.Applied {
-		if v == 1 {
-			t.Fatal("the baseline was run on a database that has it")
-		}
+	// Every migration after the baseline ran, the baseline itself did not.
+	if want := allVersions(t)[2:]; !slices.Equal(out.Applied, want) {
+		t.Fatalf("applied %v, want %v (the baseline is recorded, not run)", out.Applied, want)
 	}
-	if got := gooseVersions(t, pool); len(got) < 2 || got[0] != 0 || got[1] != 1 {
-		t.Fatalf("versions %v", got)
+	if got := gooseVersions(t, pool); !slices.Equal(got, allVersions(t)) {
+		t.Fatalf("versions %v, want %v", got, allVersions(t))
 	}
-	after := dbtest.Catalog(t, pool)
-	for k := range after {
-		if k == `table public.goose_db_version` || k == `column public.goose_db_version.id` {
-			delete(after, k)
-		}
-	}
-	if diff := dbtest.Diff(before, after); diff != "" && len(out.Applied) == 0 {
-		t.Fatalf("recording the baseline changed the schema:\n%s", diff)
+	// The schema is now the one a fresh Go database gets: the baseline it
+	// had, plus what the later migrations add (and their seed rows; the
+	// user's row is the one extra).
+	want := dbtest.Catalog(t, goDatabase(t))
+	want[`rows public."User"`] = "1"
+	if diff := dbtest.Diff(want, dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("not the Go schema (want = a fresh Go database):\n%s", diff)
 	}
 	var email string
 	if err := pool.QueryRow(ctx, `SELECT "email" FROM "User" WHERE "id" = 'u1'`).Scan(&email); err != nil || email != "kept@example.test" {
@@ -177,8 +197,8 @@ func TestRunsAtTheSameTimeWaitForEachOther(t *testing.T) {
 		if did != 1 {
 			t.Fatalf("%s: %d runs changed the database", name, did)
 		}
-		if got := gooseVersions(t, pool); len(got) != 2 {
-			t.Fatalf("%s: versions %v", name, got)
+		if got := gooseVersions(t, pool); !slices.Equal(got, allVersions(t)) {
+			t.Fatalf("%s: versions %v, want %v", name, got, allVersions(t))
 		}
 	}
 }

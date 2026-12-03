@@ -13,6 +13,7 @@ import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_header_card.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lookly_settings_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
@@ -147,12 +148,18 @@ class ProfileScreen extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
                   child: Column(
                     children: [
-                      for (final (i, kind) in LegalDocumentKind.values.indexed)
-                        _SettingsRow(
+                      LooklySettingsRow(
+                        key: const Key('profile.about'),
+                        glyph: LucideGlyph.info,
+                        label: 'Ilova haqida va yordam',
+                        onTap: () => context.push(AtlasRoutes.profileAbout),
+                      ),
+                      for (final kind in LegalDocumentKind.values)
+                        LooklySettingsRow(
                           key: Key('profile.${kind.name}'),
                           glyph: kind == LegalDocumentKind.privacy ? LucideGlyph.shield : LucideGlyph.fileText,
                           label: kind.label,
-                          divider: i > 0,
+                          divider: true,
                           onTap: () => context.push(AtlasRoutes.legal(kind)),
                         ),
                     ],
@@ -161,7 +168,7 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: AtlasCards.gap),
                 LooklyCard(
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
-                  child: _SettingsRow(
+                  child: LooklySettingsRow(
                     key: const Key('profile.logout'),
                     glyph: LucideGlyph.logOut,
                     label: 'Chiqish',
@@ -667,75 +674,6 @@ class _ColorProfileCard extends ConsumerWidget {
           const LucideIcon(LucideGlyph.chevronRight, color: AtlasColors.ink),
         ],
       ),
-    );
-  }
-}
-
-/// A row of the settings cards: a Lucide icon on a lavender tile, the
-/// label, a chevron (or a spinner while it works); 56 pt tall.
-class _SettingsRow extends StatelessWidget {
-  const _SettingsRow({
-    super.key,
-    required this.glyph,
-    required this.label,
-    required this.onTap,
-    this.divider = false,
-    this.loading = false,
-  });
-  final LucideGlyph glyph;
-  final String label;
-  final VoidCallback? onTap;
-  final bool divider;
-  final bool loading;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        if (divider) const Divider(height: 1, thickness: 1, color: AtlasColors.hairline, indent: 56),
-        Semantics(
-          button: true,
-          label: label,
-          enabled: onTap != null,
-          onTap: onTap,
-          excludeSemantics: true,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(AtlasCards.inner),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 60),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(12)),
-                      child: Center(child: LucideIcon(glyph, size: 22, color: AtlasColors.accent)),
-                    ),
-                    const SizedBox(width: AtlasSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 17),
-                      ),
-                    ),
-                    if (loading)
-                      const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: AtlasColors.accent),
-                      )
-                    else
-                      const LucideIcon(LucideGlyph.chevronRight, color: AtlasColors.ink),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

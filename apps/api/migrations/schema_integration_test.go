@@ -4,6 +4,7 @@ package migrations_test
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 
 	"lookly/internal/contracttest"
 	"lookly/internal/dbtest"
@@ -56,12 +59,36 @@ func goDatabase(t *testing.T) *pgxpool.Pool {
 	return pool
 }
 
-func TestTheGoSchemaEqualsThePrismaSchema(t *testing.T) {
+// provider runs the embedded migrations one version at a time.
+func provider(t *testing.T, pool *pgxpool.Pool) *goose.Provider {
+	t.Helper()
+	db := stdlib.OpenDBFromPool(pool)
+	t.Cleanup(func() { _ = db.Close() })
+	p, err := goose.NewProvider(goose.DialectPostgres, db, migrations.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// upTo is a fresh database with the migrations up to and including version.
+func upTo(t *testing.T, version int64) *pgxpool.Pool {
+	t.Helper()
+	pool := dbtest.Empty(t)
+	if _, err := provider(t, pool).UpTo(context.Background(), version); err != nil {
+		t.Fatalf("migrate up to %d: %v", version, err)
+	}
+	return pool
+}
+
+// The baseline (00001) is the schema Prisma made (ADR 0007); the migrations
+// after it change it on purpose, each checked by a test of its own below.
+func TestTheBaselineEqualsThePrismaSchema(t *testing.T) {
 	t.Parallel()
 	prisma := dbtest.Catalog(t, prismaDatabase(t))
-	golang := dbtest.Catalog(t, goDatabase(t))
+	golang := dbtest.Catalog(t, upTo(t, 1))
 	if diff := dbtest.Diff(prisma, golang); diff != "" {
-		t.Fatalf("the Go migrations differ from the Prisma schema (want = Prisma, got = Go):\n%s", diff)
+		t.Fatalf("the Go baseline differs from the Prisma schema (want = Prisma, got = Go):\n%s", diff)
 	}
 	// The comparison covers what matters, not an empty catalog.
 	for _, want := range []string{
@@ -114,5 +141,62 @@ func TestApplyingTwiceChangesNothing(t *testing.T) {
 	}
 	if diff := dbtest.Diff(before, dbtest.Catalog(t, pool)); diff != "" {
 		t.Fatalf("second apply changed the schema:\n%s", diff)
+	}
+}
+
+// The newest schema is the baseline plus exactly what the migrations after
+// it add: nothing of the baseline changed, nothing unlisted appeared.
+func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
+	t.Parallel()
+	want := dbtest.Catalog(t, upTo(t, 1))
+	// 00002_app_setting: the settings the admin panel edits (B8), seeded
+	// with the support e-mail and the FAQ link.
+	maps.Copy(want, map[string]string{
+		`table public."AppSetting"`:                        "r",
+		`column public."AppSetting".key`:                   "text not null",
+		`column public."AppSetting".value`:                 "text not null",
+		`column public."AppSetting"."updatedAt"`:           "timestamp with time zone not null default now()",
+		`constraint public."AppSetting"."AppSetting_pkey"`: "PRIMARY KEY (key)",
+		`index public."AppSetting_pkey"`:                   `CREATE UNIQUE INDEX "AppSetting_pkey" ON public."AppSetting" USING btree (key)`,
+		`rows public."AppSetting"`:                         "2",
+	})
+	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
+		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
+	}
+}
+
+func TestTheAppSettingMigrationSeedsThePublicSupportContactsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 2)
+	rows, err := pool.Query(ctx, `SELECT key, value, "updatedAt" > now() - interval '1 minute' FROM "AppSetting" ORDER BY key`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for rows.Next() {
+		var key, value string
+		var recent bool
+		if err := rows.Scan(&key, &value, &recent); err != nil {
+			t.Fatal(err)
+		}
+		if !recent {
+			t.Errorf("%s: updatedAt is not the time of the migration", key)
+		}
+		got = append(got, key+"="+value)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	// Both are public on the website already (apps/web/src/lib/contact.ts,
+	// the landing page's FAQ anchor); there is no Telegram address yet.
+	if want := []string{"support.email=support@lookly.uz", "support.faqUrl=https://lookly.uz/#savollar"}; !slices.Equal(got, want) {
+		t.Fatalf("seeded %v, want %v", got, want)
+	}
+	if _, err := provider(t, pool).DownTo(ctx, 1); err != nil {
+		t.Fatalf("roll back to the baseline: %v", err)
+	}
+	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 1)), dbtest.Catalog(t, pool)); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 }

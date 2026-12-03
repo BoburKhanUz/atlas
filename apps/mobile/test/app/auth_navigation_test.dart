@@ -182,6 +182,12 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      // Clear of the floating tab bar (the page scrolls under it), as a
+      // user would scroll it before tapping.
+      await tester.runAsync(
+        () => Scrollable.ensureVisible(tester.element(find.byKey(const Key('profile.logout'))), alignment: 0.5),
+      );
+      await tester.pumpAndSettle();
       await tester.runAsync(() async {
         await tester.tap(find.byKey(const Key('profile.logout')));
         await waitFor(() => h.session.state is Unauthenticated);

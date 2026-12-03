@@ -14,6 +14,7 @@ import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -31,7 +32,7 @@ class ProfileApp {
   late final ProviderContainer container;
   GoRouter get router => container.read(routerProvider);
 
-  Future<void> start({String at = AtlasRoutes.profile}) async {
+  Future<void> start({String at = AtlasRoutes.profile, List<Override> overrides = const []}) async {
     h.backend.handlers.putIfAbsent(
       P.profile,
       () =>
@@ -53,6 +54,7 @@ class ProfileApp {
         ...appOverrides(h),
         photoPickerProvider.overrideWithValue(picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor())),
+        ...overrides,
       ],
     );
     addTearDown(container.dispose);

@@ -467,3 +467,14 @@ func TestServeRefusesAnAppOlderThanTheMinimumVersion(t *testing.T) {
 		t.Errorf("the version check below the minimum: %d %v", status, body)
 	}
 }
+
+// The served binary answers the support contacts from the database, as the
+// migration seeds them (the composition wires the settings service).
+func TestServeAnswersTheSupportContacts(t *testing.T) {
+	t.Parallel()
+	call, _, _ := startServerAt(t, schemaDB(t), nil)
+	status, body := call(http.MethodGet, "/api/v1/app/support", "")
+	if status != http.StatusOK || body["email"] != "support@lookly.uz" || body["faqUrl"] != "https://lookly.uz/#savollar" || body["telegram"] != nil || len(body) != 3 {
+		t.Fatalf("%d %v", status, body)
+	}
+}

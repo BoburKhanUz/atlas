@@ -1,6 +1,56 @@
 {
   "components": {
     "schemas": {
+      "AppSupportResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "format": "email",
+                "maxLength": 254,
+                "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The support e-mail address; null when not set"
+          },
+          "faqUrl": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "pattern": "^https://[!-~]+$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The link to the frequently asked questions, an absolute https URL; null when not set"
+          },
+          "telegram": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9_]{5,32}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The support Telegram username, without \"@\" (the app opens https://t.me/<username>); null when not set"
+          }
+        },
+        "required": [
+          "email",
+          "telegram",
+          "faqUrl"
+        ],
+        "type": "object"
+      },
       "AppVersionResponse": {
         "additionalProperties": false,
         "properties": {
@@ -3877,6 +3927,55 @@
         "summary": "Delete the account and all its data and images",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/app/support": {
+      "get": {
+        "description": "The contacts of the app's \"About and help\" screen; the owner edits them in the admin panel, and the answer changes at once (never cached). A value that is not set, or whose stored form is not valid, is null.",
+        "operationId": "getAppSupport",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppSupportResponse"
+                }
+              }
+            },
+            "description": "The support contacts"
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "The support contacts the app shows (e-mail, Telegram, FAQ link)",
+        "tags": [
+          "service"
         ]
       }
     },

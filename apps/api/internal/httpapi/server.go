@@ -11,6 +11,7 @@ import (
 
 	"lookly/internal/accounts"
 	"lookly/internal/apierr"
+	"lookly/internal/appsettings"
 	"lookly/internal/appversion"
 	"lookly/internal/auth"
 	"lookly/internal/clienterrors"
@@ -43,6 +44,8 @@ type Services struct {
 	Stylist  *stylist.Service
 	Colors   *color.Service
 	Reports  *clienterrors.Service
+	// Support reads the support contacts the owner edits (GetAppSupport).
+	Support *appsettings.Service
 	// Media signs and checks the image links; Images holds the images.
 	Media  *media.Signer
 	Images storage.Store
@@ -126,6 +129,32 @@ func (s *Server) GetAppVersion(context.Context, contract.GetAppVersionRequestObj
 type appVersionResponse struct{ body contract.AppVersionResponse }
 
 func (r appVersionResponse) VisitGetAppVersionResponse(w http.ResponseWriter) error {
+	w.Header().Set("Cache-Control", "no-store")
+	return writeJSON(w, http.StatusOK, r.body)
+}
+
+// GetAppSupport: the support contacts of the app's "About and help" screen,
+// each null when not set (or not valid as stored). Public: the screen is
+// shown signed out too. Never cached: the owner's edits show at once.
+func (s *Server) GetAppSupport(ctx context.Context, _ contract.GetAppSupportRequestObject) (contract.GetAppSupportResponseObject, error) {
+	support, err := s.s.Support.Support(ctx)
+	if err != nil {
+		return nil, err
+	}
+	nullOr := func(v *string) nullable.Nullable[string] {
+		if v == nil {
+			return nullable.NewNullNullable[string]()
+		}
+		return nullable.NewNullableWithValue(*v)
+	}
+	return appSupportResponse{body: contract.AppSupportResponse{
+		Email: nullOr(support.Email), Telegram: nullOr(support.Telegram), FaqUrl: nullOr(support.FAQURL),
+	}}, nil
+}
+
+type appSupportResponse struct{ body contract.AppSupportResponse }
+
+func (r appSupportResponse) VisitGetAppSupportResponse(w http.ResponseWriter) error {
 	w.Header().Set("Cache-Control", "no-store")
 	return writeJSON(w, http.StatusOK, r.body)
 }

@@ -48,6 +48,12 @@ type AiUsage struct {
 	UpdatedAt time.Time
 }
 
+type AppSetting struct {
+	Key       string
+	Value     string
+	UpdatedAt pgtype.Timestamptz
+}
+
 type ColorProfile struct {
 	ID                  string
 	UserId              string

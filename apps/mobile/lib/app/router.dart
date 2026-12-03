@@ -6,6 +6,7 @@ import '../core/logging/crash_reporter.dart';
 import '../core/session/auth_state.dart';
 import '../core/session/providers.dart';
 import '../core/session/session_controller.dart';
+import '../features/about/presentation/about_screen.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/register_screen.dart';
@@ -69,6 +70,7 @@ abstract final class AtlasRoutes {
   static const profileColor = '/profile/color';
   static const profileColorAnalyze = '/profile/color/analyze';
   static const profileDelete = '/profile/delete';
+  static const profileAbout = '/profile/about';
   static String stylistChat(String id) => '/stylist/chat/$id';
 
   /// The changed legal texts to accept before anything else (ConsentGate).
@@ -202,6 +204,7 @@ GoRouter buildRouter({
     atlasFullScreenRoute(path: AtlasRoutes.profileColor, builder: (_, _) => const ColorProfileScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileColorAnalyze, builder: (_, _) => const SelfieAnalysisScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileDelete, builder: (_, _) => const DeleteAccountScreen()),
+    atlasFullScreenRoute(path: AtlasRoutes.profileAbout, builder: (_, _) => const AboutScreen()),
     for (final kind in LegalDocumentKind.values)
       atlasFullScreenRoute(
         path: AtlasRoutes.legal(kind),

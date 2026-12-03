@@ -29,6 +29,7 @@ import (
 
 	"lookly/internal/accounts"
 	"lookly/internal/ai"
+	"lookly/internal/appsettings"
 	"lookly/internal/auth"
 	"lookly/internal/clienterrors"
 	"lookly/internal/color"
@@ -169,6 +170,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		}),
 		Colors:        color.NewService(pool, pictures, monitor, quotas, log),
 		Reports:       clienterrors.NewService(limiter, log),
+		Support:       appsettings.New(pool, log),
 		Media:         media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
 		Images:        images,
 		CookieSecure:  cfg.CookieSecure,

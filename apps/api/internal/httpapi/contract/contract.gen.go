@@ -1305,6 +1305,18 @@ func (e ListWardrobeItemsParamsCategory) Valid() bool {
 	}
 }
 
+// AppSupportResponse defines model for AppSupportResponse.
+type AppSupportResponse struct {
+	// Email The support e-mail address; null when not set
+	Email nullable.Nullable[string] `json:"email"`
+
+	// FaqUrl The link to the frequently asked questions, an absolute https URL; null when not set
+	FaqUrl nullable.Nullable[string] `json:"faqUrl"`
+
+	// Telegram The support Telegram username, without "@" (the app opens https://t.me/<username>); null when not set
+	Telegram nullable.Nullable[string] `json:"telegram"`
+}
+
 // AppVersionResponse defines model for AppVersionResponse.
 type AppVersionResponse struct {
 	// MinimumVersion The oldest app version (major.minor.patch) the server still serves; null when every version is served
@@ -2437,6 +2449,9 @@ type ServerInterface interface {
 	// DeleteAccount Delete the account and all its data and images
 	// (DELETE /api/v1/account)
 	DeleteAccount(w http.ResponseWriter, r *http.Request)
+	// GetAppSupport The support contacts the app shows (e-mail, Telegram, FAQ link)
+	// (GET /api/v1/app/support)
+	GetAppSupport(w http.ResponseWriter, r *http.Request)
 	// GetAppVersion The oldest mobile app version the server still serves (the app asks at every start)
 	// (GET /api/v1/app/version)
 	GetAppVersion(w http.ResponseWriter, r *http.Request)
@@ -2566,6 +2581,20 @@ func (siw *ServerInterfaceWrapper) DeleteAccount(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAppSupport operation middleware
+func (siw *ServerInterfaceWrapper) GetAppSupport(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAppSupport(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3513,6 +3542,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/account", wrapper.DeleteAccount)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/support", wrapper.GetAppSupport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/version", wrapper.GetAppVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/login", wrapper.Login)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/logout", wrapper.Logout)
@@ -3679,6 +3709,55 @@ func (response DeleteAccount426JSONResponse) VisitDeleteAccountResponse(w http.R
 type DeleteAccount500JSONResponse ErrorResponse
 
 func (response DeleteAccount500JSONResponse) VisitDeleteAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppSupportRequestObject struct {
+}
+
+type GetAppSupportResponseObject interface {
+	VisitGetAppSupportResponse(w http.ResponseWriter) error
+}
+
+type GetAppSupport200JSONResponse AppSupportResponse
+
+func (response GetAppSupport200JSONResponse) VisitGetAppSupportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppSupport426JSONResponse ErrorResponse
+
+func (response GetAppSupport426JSONResponse) VisitGetAppSupportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppSupport500JSONResponse ErrorResponse
+
+func (response GetAppSupport500JSONResponse) VisitGetAppSupportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -7271,6 +7350,9 @@ type StrictServerInterface interface {
 	// DeleteAccount Delete the account and all its data and images
 	// (DELETE /api/v1/account)
 	DeleteAccount(ctx context.Context, request DeleteAccountRequestObject) (DeleteAccountResponseObject, error)
+	// GetAppSupport The support contacts the app shows (e-mail, Telegram, FAQ link)
+	// (GET /api/v1/app/support)
+	GetAppSupport(ctx context.Context, request GetAppSupportRequestObject) (GetAppSupportResponseObject, error)
 	// GetAppVersion The oldest mobile app version the server still serves (the app asks at every start)
 	// (GET /api/v1/app/version)
 	GetAppVersion(ctx context.Context, request GetAppVersionRequestObject) (GetAppVersionResponseObject, error)
@@ -7452,6 +7534,30 @@ func (sh *strictHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteAccountResponseObject); ok {
 		if err := validResponse.VisitDeleteAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAppSupport operation middleware
+func (sh *strictHandler) GetAppSupport(w http.ResponseWriter, r *http.Request) {
+	var request GetAppSupportRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAppSupport(ctx, request.(GetAppSupportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAppSupport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppSupportResponseObject); ok {
+		if err := validResponse.VisitGetAppSupportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

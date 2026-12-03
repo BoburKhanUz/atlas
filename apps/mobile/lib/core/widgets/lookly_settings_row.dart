@@ -1,0 +1,73 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../design/tokens.dart';
+import 'lucide_icon.dart';
+
+/// A row of the settings cards (Profile, About): a Lucide icon on a lavender tile, the
+/// label, a chevron (or a spinner while it works); 56 pt tall.
+class LooklySettingsRow extends StatelessWidget {
+  const LooklySettingsRow({
+    super.key,
+    required this.glyph,
+    required this.label,
+    required this.onTap,
+    this.divider = false,
+    this.loading = false,
+  });
+  final LucideGlyph glyph;
+  final String label;
+  final VoidCallback? onTap;
+  final bool divider;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        if (divider) const Divider(height: 1, thickness: 1, color: AtlasColors.hairline, indent: 56),
+        Semantics(
+          button: true,
+          label: label,
+          enabled: onTap != null,
+          onTap: onTap,
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(AtlasCards.inner),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 60),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(12)),
+                      child: Center(child: LucideIcon(glyph, size: 22, color: AtlasColors.accent)),
+                    ),
+                    const SizedBox(width: AtlasSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: Theme.of(context).textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 17),
+                      ),
+                    ),
+                    if (loading)
+                      const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: AtlasColors.accent),
+                      )
+                    else
+                      const LucideIcon(LucideGlyph.chevronRight, color: AtlasColors.ink),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
