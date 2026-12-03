@@ -86,7 +86,7 @@ const PRIVACY: LegalDocument = {
       paragraphs: [
         'Profil, garderob va obrazlaringizni ilovaning o‘zida ko‘rishingiz va tahrirlashingiz mumkin.',
         'Hisobingizni ilovada o‘chirishingiz mumkin: Profil → Hisobni o‘chirish.',
-        'Tug‘ilgan sanani o‘zgartirish yoki o‘chirish hozircha ilovada yo‘q: buning uchun [aloqa email manzili] ga yozing.',
+        'Tug‘ilgan sanani ko‘rish, o‘zgartirish yoki o‘chirish hozircha ilovada yo‘q: buning uchun [aloqa email manzili] ga yozing.',
         'Boshqa so‘rovlar, masalan ma’lumotlaringiz nusxasi uchun [aloqa email manzili] ga yozing.',
       ],
     },
