@@ -9,8 +9,10 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/network/user_messages.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
-import '../../../core/widgets/atlas_button.dart';
 import '../../../core/widgets/form_scaffold.dart';
+import '../../../core/widgets/lookly_mark.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../profile/providers.dart' show accountMaybeDeletedProvider;
 import 'auth_messages.dart';
 
@@ -63,54 +65,54 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ? 'Hisobingiz o‘chirilgan bo‘lishi mumkin. Kira olmasangiz, u o‘chirilgan.'
         : UserMessages.forSignedOut(reason);
     return AuthFormScaffold(
+      leading: const LooklyMark(size: 88),
       title: 'Xush kelibsiz',
       subtitle: 'Hisobingizga kiring — garderobingiz va obrazlaringiz sizni kutmoqda.',
-      children: [
-        if (_error != null)
-          AuthNotice(message: _error!)
-        else if (notice != null)
-          AuthNotice(message: notice, error: false),
-        Form(
-          key: _form,
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  key: const Key('login.email'),
-                  controller: _email,
-                  enabled: !busy,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  autocorrect: false,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline_rounded)),
-                  validator: AuthValidators.email,
-                ),
-                const SizedBox(height: AtlasSpacing.md),
-                PasswordFormField(
-                  key: const Key('login.password'),
-                  controller: _password,
-                  enabled: !busy,
-                  autofillHints: const [AutofillHints.password],
-                  onFieldSubmitted: (_) => _submit(),
-                  validator: AuthValidators.loginPassword,
-                ),
-              ],
-            ),
-          ),
+      notice: _error != null
+          ? AuthNotice(message: _error!)
+          : notice != null
+          ? AuthNotice(message: notice, error: false)
+          : null,
+      formKey: _form,
+      fields: [
+        TextFormField(
+          key: const Key('login.email'),
+          controller: _email,
+          enabled: !busy,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          autocorrect: false,
+          textInputAction: TextInputAction.next,
+          decoration: authFieldDecoration(label: 'Email', glyph: LucideGlyph.mail),
+          validator: AuthValidators.email,
         ),
+        PasswordFormField(
+          key: const Key('login.password'),
+          controller: _password,
+          enabled: !busy,
+          autofillHints: const [AutofillHints.password],
+          onFieldSubmitted: (_) => _submit(),
+          validator: AuthValidators.loginPassword,
+        ),
+      ],
+      children: [
         Align(
           alignment: Alignment.centerRight,
-          child: TextButton(
+          child: AuthTextLink(
             key: const Key('login.forgot'),
+            label: 'Parolni unutdingizmi?',
             onPressed: busy ? null : () => context.push(AtlasRoutes.forgotPassword),
-            child: const Text('Parolni unutdingizmi?'),
           ),
         ),
-        const SizedBox(height: AtlasSpacing.xxs),
-        AtlasButton(key: const Key('login.submit'), label: 'Kirish', loading: busy, onPressed: _submit),
         const SizedBox(height: AtlasSpacing.xs),
+        LooklyPillButton(
+          key: const Key('login.submit'),
+          label: 'Kirish',
+          expand: true,
+          loading: busy,
+          onPressed: _submit,
+        ),
+        const SizedBox(height: AtlasSpacing.sm),
         AuthSwitchLink(
           actionKey: const Key('login.toRegister'),
           question: 'Hisobingiz yo‘qmi?',

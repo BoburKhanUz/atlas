@@ -87,11 +87,12 @@ type IdempotencyKey struct {
 }
 
 type LegalConsent struct {
-	ID           string
-	UserId       string
-	Version      string
-	AgeConfirmed bool
-	AcceptedAt   time.Time
+	ID              string
+	UserId          string
+	Version         string
+	AgeConfirmed    bool
+	AcceptedAt      time.Time
+	GuardianConsent bool
 }
 
 type Outfit struct {
@@ -178,6 +179,7 @@ type User struct {
 	PasswordHash string
 	CreatedAt    time.Time
 	UpdatedAt    time.Time
+	BirthDate    *time.Time
 }
 
 type UserPreferences struct {

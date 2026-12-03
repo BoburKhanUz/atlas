@@ -7,7 +7,54 @@ package store
 
 import (
 	"context"
+	"time"
 )
+
+const profileUserByID = `-- name: ProfileUserByID :one
+
+SELECT "id", "email", "name", "createdAt", "birthDate" FROM "User" WHERE "id" = $1
+`
+
+type ProfileUserByIDRow struct {
+	ID        string
+	Email     string
+	Name      *string
+	CreatedAt time.Time
+	BirthDate *time.Time
+}
+
+// Profile (internal/profile): the user's profile and style preferences.
+// Until B7 the rows keep Prisma's shape: lists as JSON text, ids made by the
+// caller, times from the database clock in UTC.
+// The account as the profile shows it, with the birth date (which no other
+// query reads: it is never logged and never given to an AI provider).
+func (q *Queries) ProfileUserByID(ctx context.Context, id string) (ProfileUserByIDRow, error) {
+	row := q.db.QueryRow(ctx, profileUserByID, id)
+	var i ProfileUserByIDRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.CreatedAt,
+		&i.BirthDate,
+	)
+	return i, err
+}
+
+const setUserBirthDate = `-- name: SetUserBirthDate :exec
+UPDATE "User" SET "birthDate" = $1, "updatedAt" = atlas_now() WHERE "id" = $2
+`
+
+type SetUserBirthDateParams struct {
+	BirthDate *time.Time
+	ID        string
+}
+
+// NULL clears it.
+func (q *Queries) SetUserBirthDate(ctx context.Context, arg SetUserBirthDateParams) error {
+	_, err := q.db.Exec(ctx, setUserBirthDate, arg.BirthDate, arg.ID)
+	return err
+}
 
 const setUserName = `-- name: SetUserName :exec
 UPDATE "User" SET "name" = $1, "updatedAt" = atlas_now() WHERE "id" = $2
@@ -172,13 +219,9 @@ func (q *Queries) UserPreferencesByUser(ctx context.Context, userid string) (Use
 }
 
 const userProfileByUser = `-- name: UserProfileByUser :one
-
 SELECT id, "userId", gender, "ageRange", height, weight, "bodyShape", "skinTone", "skinUndertone", "hairColor", "eyeColor", "clothingSize", "preferredFit", "typicalBudget", "colorProfileId", "createdAt", "updatedAt" FROM "UserProfile" WHERE "userId" = $1
 `
 
-// Profile (internal/profile): the user's profile and style preferences.
-// Until B7 the rows keep Prisma's shape: lists as JSON text, ids made by the
-// caller, times from the database clock in UTC.
 func (q *Queries) UserProfileByUser(ctx context.Context, userid string) (UserProfile, error) {
 	row := q.db.QueryRow(ctx, userProfileByUser, userid)
 	var i UserProfile

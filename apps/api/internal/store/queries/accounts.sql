@@ -9,8 +9,8 @@ SELECT "id", "email", "name", "passwordHash" FROM "User" WHERE "email" = $1;
 SELECT "id", "email", "name", "createdAt" FROM "User" WHERE "id" = $1;
 
 -- name: CreateUser :exec
-INSERT INTO "User" ("id", "email", "name", "passwordHash", "createdAt", "updatedAt")
-VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.narg(name), sqlc.arg(password_hash), atlas_now(), atlas_now());
+INSERT INTO "User" ("id", "email", "name", "passwordHash", "birthDate", "createdAt", "updatedAt")
+VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.narg(name), sqlc.arg(password_hash), sqlc.narg(birth_date), atlas_now(), atlas_now());
 
 -- name: CreateUserProfile :exec
 INSERT INTO "UserProfile" ("id", "userId", "createdAt", "updatedAt")
@@ -21,8 +21,11 @@ INSERT INTO "UserPreferences" ("id", "userId", "preferredStyles", "dislikedStyle
 VALUES (sqlc.arg(id), sqlc.arg(user_id), '[]', '[]', '[]', '[]', 'uz', atlas_now(), atlas_now());
 
 -- name: CreateLegalConsent :exec
-INSERT INTO "LegalConsent" ("id", "userId", "version", "ageConfirmed", "acceptedAt")
-VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(version), sqlc.arg(age_confirmed), atlas_now());
+-- ageConfirmed: the user confirmed being 18 or older (the installed apps'
+-- box); guardianConsent: the box since 2026-12-03, which covers a minor's
+-- parent or guardian. At least one of them is true (the request's rule).
+INSERT INTO "LegalConsent" ("id", "userId", "version", "ageConfirmed", "guardianConsent", "acceptedAt")
+VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(version), sqlc.arg(age_confirmed), sqlc.arg(guardian_consent), atlas_now());
 
 -- name: ReplacePasswordHash :execrows
 -- A stronger hash of the same password, after a successful sign-in. Only if

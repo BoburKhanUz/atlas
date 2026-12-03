@@ -10,7 +10,7 @@ class _$RegisterRequest extends RegisterRequest {
   @override
   final String acceptedLegalVersion;
   @override
-  final bool ageConfirmed;
+  final bool? ageConfirmed;
   @override
   final String? deviceName;
   @override
@@ -19,17 +19,23 @@ class _$RegisterRequest extends RegisterRequest {
   final String? name;
   @override
   final String password;
+  @override
+  final bool? guardianConsent;
+  @override
+  final Date? birthDate;
 
   factory _$RegisterRequest([void Function(RegisterRequestBuilder)? updates]) =>
       (RegisterRequestBuilder()..update(updates))._build();
 
   _$RegisterRequest._({
     required this.acceptedLegalVersion,
-    required this.ageConfirmed,
+    this.ageConfirmed,
     this.deviceName,
     required this.email,
     this.name,
     required this.password,
+    this.guardianConsent,
+    this.birthDate,
   }) : super._();
   @override
   RegisterRequest rebuild(void Function(RegisterRequestBuilder) updates) => (toBuilder()..update(updates)).build();
@@ -46,7 +52,9 @@ class _$RegisterRequest extends RegisterRequest {
         deviceName == other.deviceName &&
         email == other.email &&
         name == other.name &&
-        password == other.password;
+        password == other.password &&
+        guardianConsent == other.guardianConsent &&
+        birthDate == other.birthDate;
   }
 
   @override
@@ -58,6 +66,8 @@ class _$RegisterRequest extends RegisterRequest {
     _$hash = $jc(_$hash, email.hashCode);
     _$hash = $jc(_$hash, name.hashCode);
     _$hash = $jc(_$hash, password.hashCode);
+    _$hash = $jc(_$hash, guardianConsent.hashCode);
+    _$hash = $jc(_$hash, birthDate.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -70,7 +80,9 @@ class _$RegisterRequest extends RegisterRequest {
           ..add('deviceName', deviceName)
           ..add('email', email)
           ..add('name', name)
-          ..add('password', password))
+          ..add('password', password)
+          ..add('guardianConsent', guardianConsent)
+          ..add('birthDate', birthDate))
         .toString();
   }
 }
@@ -102,6 +114,14 @@ class RegisterRequestBuilder implements Builder<RegisterRequest, RegisterRequest
   String? get password => _$this._password;
   set password(String? password) => _$this._password = password;
 
+  bool? _guardianConsent;
+  bool? get guardianConsent => _$this._guardianConsent;
+  set guardianConsent(bool? guardianConsent) => _$this._guardianConsent = guardianConsent;
+
+  Date? _birthDate;
+  Date? get birthDate => _$this._birthDate;
+  set birthDate(Date? birthDate) => _$this._birthDate = birthDate;
+
   RegisterRequestBuilder() {
     RegisterRequest._defaults(this);
   }
@@ -115,6 +135,8 @@ class RegisterRequestBuilder implements Builder<RegisterRequest, RegisterRequest
       _email = $v.email;
       _name = $v.name;
       _password = $v.password;
+      _guardianConsent = $v.guardianConsent;
+      _birthDate = $v.birthDate;
       _$v = null;
     }
     return this;
@@ -142,11 +164,13 @@ class RegisterRequestBuilder implements Builder<RegisterRequest, RegisterRequest
             r'RegisterRequest',
             'acceptedLegalVersion',
           ),
-          ageConfirmed: BuiltValueNullFieldError.checkNotNull(ageConfirmed, r'RegisterRequest', 'ageConfirmed'),
+          ageConfirmed: ageConfirmed,
           deviceName: deviceName,
           email: BuiltValueNullFieldError.checkNotNull(email, r'RegisterRequest', 'email'),
           name: name,
           password: BuiltValueNullFieldError.checkNotNull(password, r'RegisterRequest', 'password'),
+          guardianConsent: guardianConsent,
+          birthDate: birthDate,
         );
     replace(_$result);
     return _$result;

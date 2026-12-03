@@ -84,19 +84,21 @@ abstract final class AtlasColors {
   /// lets cut-out clothes stand on it without a visible box.
   static const cutout = Color(0xFFF7F5F1);
 
+  /// A large icon tile on the violet backdrop (the password reset's key,
+  /// `design/m5-sign-in.png`): [accentSoft] deepening to a tint of
+  /// [accentBright], so it stands out from the haze around it.
+  static const iconTile = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [accentSoft, Color(0xFFDCCBFF)],
+  );
+
   /// Home's backdrop (the 2027 mockup): a violet haze fading to the page.
   static const homeBackdrop = LinearGradient(
     begin: Alignment.topCenter,
     end: Alignment.bottomCenter,
     colors: [Color(0xFFEBE1FF), Color(0xFFF5F0FF), background],
     stops: [0, 0.45, 1],
-  );
-
-  /// Hero cards: from [ink] to [accent].
-  static const heroGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [ink, accent],
   );
 }
 

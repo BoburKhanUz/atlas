@@ -19,6 +19,8 @@ class _$ProfileUser extends ProfileUser {
   final PreferencesRow? preferences;
   @override
   final ProfileRow? profile;
+  @override
+  final Date? birthDate;
 
   factory _$ProfileUser([void Function(ProfileUserBuilder)? updates]) =>
       (ProfileUserBuilder()..update(updates))._build();
@@ -30,6 +32,7 @@ class _$ProfileUser extends ProfileUser {
     this.name,
     this.preferences,
     this.profile,
+    this.birthDate,
   }) : super._();
   @override
   ProfileUser rebuild(void Function(ProfileUserBuilder) updates) => (toBuilder()..update(updates)).build();
@@ -46,7 +49,8 @@ class _$ProfileUser extends ProfileUser {
         id == other.id &&
         name == other.name &&
         preferences == other.preferences &&
-        profile == other.profile;
+        profile == other.profile &&
+        birthDate == other.birthDate;
   }
 
   @override
@@ -58,6 +62,7 @@ class _$ProfileUser extends ProfileUser {
     _$hash = $jc(_$hash, name.hashCode);
     _$hash = $jc(_$hash, preferences.hashCode);
     _$hash = $jc(_$hash, profile.hashCode);
+    _$hash = $jc(_$hash, birthDate.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -70,7 +75,8 @@ class _$ProfileUser extends ProfileUser {
           ..add('id', id)
           ..add('name', name)
           ..add('preferences', preferences)
-          ..add('profile', profile))
+          ..add('profile', profile)
+          ..add('birthDate', birthDate))
         .toString();
   }
 }
@@ -102,6 +108,10 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
   ProfileRowBuilder get profile => _$this._profile ??= ProfileRowBuilder();
   set profile(ProfileRowBuilder? profile) => _$this._profile = profile;
 
+  Date? _birthDate;
+  Date? get birthDate => _$this._birthDate;
+  set birthDate(Date? birthDate) => _$this._birthDate = birthDate;
+
   ProfileUserBuilder() {
     ProfileUser._defaults(this);
   }
@@ -115,6 +125,7 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
       _name = $v.name;
       _preferences = $v.preferences?.toBuilder();
       _profile = $v.profile?.toBuilder();
+      _birthDate = $v.birthDate;
       _$v = null;
     }
     return this;
@@ -145,6 +156,7 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
             name: name,
             preferences: _preferences?.build(),
             profile: _profile?.build(),
+            birthDate: birthDate,
           );
     } catch (_) {
       late String _$failedField;

@@ -199,7 +199,13 @@ counts, quotes are kept, values are percent-decoded), not as `net/http` does.
 and the rate limiter.
 
 - **Registration** checks the limit, then creates the user, the profile, the preferences
-  and the consent record in one transaction, then starts a session. Two registrations of
+  and the consent record in one transaction, then starts a session. The request carries
+  the consent box `guardianConsent: true` (since 2026-12-03: the terms, the privacy
+  policy and, for a minor, a parent's or guardian's consent) or, from app versions
+  released before it, `ageConfirmed: true`; the consent row records each as sent
+  (`guardianConsent` column, migration 00003). An optional `birthDate` (YYYY-MM-DD, a
+  real date from 1900-01-01 to today in Tashkent, no minimum age) is stored on the
+  user's row. Two registrations of
   one email at once give one `201` and `CONFLICT` for the rest, never a partial account
   (tested with four at once). Ids and times are written by Go: ids in the shape of
   Prisma's cuid (`platform.NewID`), times from the database clock in UTC.
@@ -225,7 +231,10 @@ and the rate limiter.
 ## Account operations (B3)
 
 Behaviour and decisions: `docs/plan/B3.md`. Request bodies are judged as the Next.js
-schemas judged them (`testdata/golden/account-validation.json`).
+schemas judged them (`testdata/golden/account-validation.json`), except where the owner
+changed a rule since (the new-password rule, the consent box, the birth date: B9, brought
+forward on 2026-12-03); `internal/httpapi/bodies_owner_test.go` restates, by name, each
+recorded answer those rules change, and adds vectors for the new rules.
 
 - **Legal texts** (`GET /legal`, public): an embedded JSON copy of the texts the web app
   owns (`apps/web/src/lib/legal`; the copy is `internal/legal/documents.json`, written by
@@ -233,9 +242,16 @@ schemas judged them (`testdata/golden/account-validation.json`).
   or is not the version consent is taken for.
 - **Consent** (`POST /legal/consent`, served although the consent is out of date): one
   row per user and version; the user's row is locked while the check and the insert run.
+  The same box as at registration: `guardianConsent: true` or `ageConfirmed: true`,
+  otherwise `VALIDATION_ERROR` on `guardianConsent`.
   The consent check of the gate reads the 20 newest consents of a user.
 - **Profile** (`internal/profile`): the read returns the stored rows and the preferences
-  with their lists as lists; the change applies name, profile fields and preferences in
+  with their lists as lists, and the user's `birthDate` (YYYY-MM-DD or `null`) beside
+  `createdAt`; the change takes `birthDate` (a date by the registration's rule, or `null`
+  to clear it) and answers with it. The birth date is read by one query
+  (`ProfileUserByID`) for the profile only: it is never logged and never given to an AI
+  provider (the AI reads `UserProfile`, never the user's row); deleting the account
+  deletes it with the row; the change applies name, profile fields and preferences in
   one transaction (`null` clears a field, an absent member keeps it; a section that is
   present moves its row's `updatedAt` and creates the row for an account that has none).
   Style and colour lists are stored as JSON text (as Prisma made the columns); stored text that is not a JSON list of
@@ -253,7 +269,8 @@ schemas judged them (`testdata/golden/account-validation.json`).
   - the reset is one session-protocol transaction: the user's session families are
     locked first, then the user's row, then the token's; the new hash is set, the user's
     links are deleted and every live family is revoked (`password_reset`). 20 per hour
-    per client address (shared: 300). A password over 72 bytes is refused.
+    per client address (shared: 300). A password over 72 bytes is refused, and the new
+    password follows the rule below.
 - **Account deletion** (`internal/accounts/delete.go`, served although the consent is out
   of date): one session-protocol transaction that locks the user's session families,
   queues the job that removes the images, and deletes the user's row; the schema's
@@ -493,7 +510,11 @@ until the cutover (B7.6; `docs/plan/B2.md`).
     server time zone, with two pools standing in for two instances: the 24 cases of
     `session-protocol.itest.ts` ported one by one, and the cases the B1 review named.
 - **Passwords**: bcrypt. New hashes use cost 12 and refuse more than 72 bytes (bcrypt
-  would ignore the rest). Hashes from the Next.js server (cost 10) verify, including
+  would ignore the rest). A password being set (registration, reset; the demo seed's
+  account too) needs at least 8 characters counted as UTF-16 units, a letter of any
+  script and a digit 0-9 (`auth.AcceptableNewPassword`, owner decision 2026-11-28; the
+  reset page of the website checks the same rule, `apps/web/src/lib/new-password.ts`).
+  Sign-in never applies it: passwords set before the rule keep working. Hashes from the Next.js server (cost 10) verify, including
   passwords over 72 bytes compared by their first 72 as before, and `NeedsRehash` marks
   them for replacement after a successful sign-in.
 
@@ -704,7 +725,10 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
     production without a fresh backup and the owner's approval (ADR 0007).
     `00002_app_setting.sql` adds `AppSetting` (key, value, `updatedAt` timestamptz),
     the settings the admin panel edits (B8), seeded with `support.email` and
-    `support.faqUrl`.
+    `support.faqUrl`. `00003_birth_date_guardian_consent.sql` (B9, brought forward on
+    2026-12-03) adds `User."birthDate"` (`date`, null; a CHECK holds it to 1900-01-01
+    or later) and `LegalConsent."guardianConsent"` (`boolean`, not null, default false:
+    the consents recorded before it confirmed being 18 or older instead).
 - **Schema equality**: `migrations/schema_integration_test.go` applies Prisma's
   migrations (the test data above; `prisma_history_test.go` holds them to
   `PrismaHistory`) and the Go baseline to two fresh databases and compares their catalogs:

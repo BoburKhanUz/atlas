@@ -22,8 +22,9 @@ interface Document {
 const DOC_ID = 'https://lookly.uz/openapi.json'
 const doc = JSON.parse(readFileSync(path.resolve(__dirname, '../../../docs/api/openapi.json'), 'utf8')) as Document
 const ajv = new Ajv2020({ strict: false, allErrors: false })
-// The two formats the document uses: an RFC 3339 time with a zone, and an address.
+// The formats the document uses: an RFC 3339 time with a zone, a calendar date (the birth date), and an address.
 ajv.addFormat('date-time', /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})$/)
+ajv.addFormat('date', /^\d{4}-\d{2}-\d{2}$/)
 ajv.addFormat('email', /^[^\s@]+@[^\s@]+\.[^\s@]+$/)
 ajv.addSchema({ $id: DOC_ID, components: doc.components })
 

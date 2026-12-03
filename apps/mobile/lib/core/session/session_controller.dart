@@ -3,7 +3,15 @@ import 'dart:io' show HttpDate;
 import 'dart:math';
 
 import 'package:atlas_api/atlas_api.dart'
-    show AtlasApi, AuthApi, AuthResponse, LoginRequest, MobileLogoutRequest, MobileRefreshRequest, RegisterRequest;
+    show
+        AtlasApi,
+        AuthApi,
+        AuthResponse,
+        Date,
+        LoginRequest,
+        MobileLogoutRequest,
+        MobileRefreshRequest,
+        RegisterRequest;
 import 'package:built_value/serializer.dart' show DeserializationError;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -223,14 +231,16 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
 
   /// POST /api/v1/auth/register (mobile mode): 201 with a mobile session,
   /// handled exactly like login. [acceptedLegalVersion] is the `version` of
-  /// the legal documents the user agreed to (GET /api/v1/legal);
-  /// [ageConfirmed] the 18+ confirmation. The server refuses either missing.
+  /// the legal documents the user agreed to (GET /api/v1/legal), with a
+  /// parent's or guardian's consent for a user under 18 (`guardianConsent`,
+  /// always true: the form cannot be sent without it); [birthDate] the
+  /// optional calendar date.
   Future<void> register({
     required String email,
     required String password,
     String? name,
     required String acceptedLegalVersion,
-    required bool ageConfirmed,
+    DateTime? birthDate,
   }) => _signIn(
     () => _auth.register(
       xAtlasClient: 'mobile',
@@ -241,7 +251,8 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
           ..name = name
           ..deviceName = deviceName
           ..acceptedLegalVersion = acceptedLegalVersion
-          ..ageConfirmed = ageConfirmed,
+          ..guardianConsent = true
+          ..birthDate = birthDate == null ? null : Date(birthDate.year, birthDate.month, birthDate.day),
       ),
     ),
   );

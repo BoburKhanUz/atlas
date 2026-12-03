@@ -84,13 +84,13 @@ class LegalRepository {
   Future<bool> consentRequired() async => (await _client.call((api) => api.getAuthApi().getMe())).consentRequired;
 
   /// POST /api/v1/legal/consent: the user accepts [version] (the current
-  /// texts) and confirms being 18 or older.
+  /// texts), with a parent's or guardian's consent if under 18.
   Future<void> accept({required String version}) => _client.callVoid(
     (api) => api.getLegalApi().acceptLegalDocuments(
       legalConsentRequest: LegalConsentRequest(
         (b) => b
           ..acceptedLegalVersion = version
-          ..ageConfirmed = true,
+          ..guardianConsent = true,
       ),
     ),
   );

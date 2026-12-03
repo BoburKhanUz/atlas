@@ -171,13 +171,16 @@ func TestConsentRefusals(t *testing.T) {
 
 	const outdated = "Foydalanish shartlari yangilangan. Ularni qayta ko‘rib chiqing va tasdiqlang."
 	const missing = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering."
+	const guardianRenewed = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
 	for _, c := range []struct {
 		name    string
 		body    any
 		message string
 	}{
 		{"an older version", map[string]any{"acceptedLegalVersion": legal.MinConsentVersion + "x", "ageConfirmed": true}, outdated},
-		{"age not confirmed", map[string]any{"acceptedLegalVersion": legal.Version, "ageConfirmed": false}, "18 yoshdan kattaligingizni tasdiqlang."},
+		// No longer "18 or older": the consent box is asked for (B9, 2026-12-03).
+		{"age not confirmed", map[string]any{"acceptedLegalVersion": legal.Version, "ageConfirmed": false}, guardianRenewed},
+		{"the consent box not ticked", map[string]any{"acceptedLegalVersion": legal.Version, "guardianConsent": false}, guardianRenewed},
 		{"nothing", map[string]any{}, missing},
 		{"no body", nil, missing},
 	} {
@@ -290,10 +293,10 @@ func TestTheProfileAfterRegistration(t *testing.T) {
 		t.Fatalf("body %s", got.raw)
 	}
 	user := object(t, got.body, "user")
-	if !slices.Equal(keys(user), []string{"createdAt", "email", "id", "name", "preferences", "profile"}) {
+	if !slices.Equal(keys(user), []string{"birthDate", "createdAt", "email", "id", "name", "preferences", "profile"}) {
 		t.Errorf("user has %v", keys(user))
 	}
-	if user["id"] != id || user["email"] != m.email || user["name"] != "Aziza" || !isoMillis.MatchString(got.text("user", "createdAt")) {
+	if user["id"] != id || user["email"] != m.email || user["name"] != "Aziza" || !isoMillis.MatchString(got.text("user", "createdAt")) || user["birthDate"] != nil {
 		t.Errorf("user %v", user)
 	}
 
@@ -380,7 +383,7 @@ func TestChangingTheProfile(t *testing.T) {
 	a.is(got, http.StatusOK, "")
 
 	// The answer: the user with the raw rows, and nothing else.
-	if !slices.Equal(keys(got.body), []string{"user"}) || !slices.Equal(keys(object(t, got.body, "user")), []string{"email", "id", "name", "preferences", "profile"}) {
+	if !slices.Equal(keys(got.body), []string{"user"}) || !slices.Equal(keys(object(t, got.body, "user")), []string{"birthDate", "email", "id", "name", "preferences", "profile"}) {
 		t.Fatalf("body %s", got.raw)
 	}
 	if got.text("user", "name") != "Aziza Karimova" || got.text("user", "email") != m.email || got.text("user", "id") != id {
@@ -1136,7 +1139,15 @@ func TestResettingThePassword(t *testing.T) {
 		t.Error("an unknown token did not cost the same hashing as a good one")
 	}
 	a.is(a.do(resetWith(token, "short")), http.StatusBadRequest, "VALIDATION_ERROR")
-	long := a.do(resetWith(token, strings.Repeat("ў", 37))) // 74 bytes
+	// A new password needs a letter and a digit (B9, owner decision 2026-11-28).
+	for _, weak := range []string{"yangiparol", "20261203"} {
+		got := a.do(resetWith(token, weak))
+		a.is(got, http.StatusBadRequest, "VALIDATION_ERROR")
+		if got.text("error") != "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin." {
+			t.Errorf("%q: %s", weak, got.raw)
+		}
+	}
+	long := a.do(resetWith(token, strings.Repeat("ў", 36)+"1")) // 73 bytes
 	a.is(long, http.StatusBadRequest, "VALIDATION_ERROR")
 	if long.text("error") != accounts.MsgPasswordTooLong {
 		t.Errorf("too long: %s", long.raw)
@@ -1151,13 +1162,14 @@ func TestResettingThePassword(t *testing.T) {
 
 	at := time.Now().UTC().Add(time.Minute).Truncate(time.Millisecond)
 	dbtest.SetClock(t, a.pool, at)
-	got := a.do(resetWith(token, strings.Repeat("ў", 36))) // 72 bytes: the longest
+	longest := strings.Repeat("ў", 35) + "12" // 72 bytes: the longest
+	got := a.do(resetWith(token, longest))
 	a.is(got, http.StatusOK, "")
 	if got.body["ok"] != true || len(got.cookies) != 0 {
 		t.Errorf("answer %s, cookies %v", got.raw, got.cookies)
 	}
 	// The new password signs in; the old one does not.
-	if a.loginStatus(m.email, password) != http.StatusUnauthorized || a.loginStatus(m.email, strings.Repeat("ў", 36)) != http.StatusOK {
+	if a.loginStatus(m.email, password) != http.StatusUnauthorized || a.loginStatus(m.email, longest) != http.StatusOK {
 		t.Error("after the reset the old password works, or the new one does not")
 	}
 	hash := query[string](a, `SELECT "passwordHash" FROM "User" WHERE "id" = $1`, id)

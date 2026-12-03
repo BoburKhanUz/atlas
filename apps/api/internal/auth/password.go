@@ -2,8 +2,11 @@ package auth
 
 import (
 	"errors"
+	"unicode"
 
 	"golang.org/x/crypto/bcrypt"
+
+	"lookly/internal/platform"
 )
 
 // PasswordCost is the bcrypt cost of new hashes (owner decision, 2026-11-25).
@@ -21,6 +24,32 @@ const MaxPasswordBytes = 72
 
 // ErrPasswordTooLong is returned when a new password is over MaxPasswordBytes.
 var ErrPasswordTooLong = errors.New("password is longer than 72 bytes")
+
+// MinNewPasswordLength is the shortest password that can be set, in
+// characters as JavaScript counts them (UTF-16 units), as the clients count.
+const MinNewPasswordLength = 8
+
+// AcceptableNewPassword reports whether plain may be set as a new password
+// (owner decision, 2026-11-28): at least MinNewPasswordLength characters,
+// at least one letter of any script and at least one digit 0-9. It applies
+// where a password is set (registration, reset), never at sign-in:
+// passwords set before the rule keep working. The 72-byte limit is
+// HashPassword's.
+func AcceptableNewPassword(plain string) bool {
+	if platform.UTF16Length(plain) < MinNewPasswordLength {
+		return false
+	}
+	letter, digit := false, false
+	for _, r := range plain {
+		switch {
+		case r >= '0' && r <= '9':
+			digit = true
+		case unicode.IsLetter(r):
+			letter = true
+		}
+	}
+	return letter && digit
+}
 
 // HashPassword hashes a new password. The length is counted in bytes of
 // UTF-8, not characters.

@@ -253,6 +253,38 @@ func TestNewPasswords(t *testing.T) {
 	}
 }
 
+// The rule for a password being set (owner decision, 2026-11-28): at least
+// 8 characters as JavaScript counts them, at least one letter (of any
+// script) and at least one digit. Sign-in never applies it.
+func TestTheNewPasswordRule(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		password string
+		ok       bool
+	}{
+		{"parol123", true},
+		{"a1234567", true},
+		{"1234567a", true},
+		{"PAROL-2026", true},
+		{"парол123", true},    // Cyrillic letters
+		{"o‘zbek12", true},    // with the Uzbek apostrophe
+		{"😀😀😀a1", true},       // 3 characters outside the basic plane: 6 units, then 2
+		{"        a1", true},  // spaces count; nothing is trimmed
+		{"parol12", false},    // 7 characters
+		{"😀😀a1", false},       // 6 units
+		{"parolsiz", false},   // no digit
+		{"12345678", false},   // no letter
+		{"!@#$%^&*()", false}, // neither
+		{"٣٣٣٣٣٣٣a", false},   // Arabic-Indic digits are not 0-9
+		{"", false},
+		{strings.Repeat("p", 199) + "1", true}, // the length limits are the body's and the hash's rules
+	} {
+		if got := auth.AcceptableNewPassword(c.password); got != c.ok {
+			t.Errorf("%q: %v, want %v", c.password, got, c.ok)
+		}
+	}
+}
+
 // A mutated token is never accepted without a valid signature, and nothing
 // panics.
 func FuzzVerify(f *testing.F) {

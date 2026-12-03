@@ -50,7 +50,7 @@ func addUser(t *testing.T, pool *pgxpool.Pool, id string) {
 func TestAcceptForAnAccountThatIsGone(t *testing.T) {
 	t.Parallel()
 	pool := database(t)
-	err := legal.NewService(pool).Accept(context.Background(), "nobody", legal.Version, true)
+	err := legal.NewService(pool).Accept(context.Background(), "nobody", legal.Version, legal.Box{AgeConfirmed: true})
 	if !errors.Is(err, legal.ErrNoUser) {
 		t.Fatalf("err %v, want ErrNoUser", err)
 	}
@@ -67,7 +67,7 @@ func TestAcceptRecordsOncePerVersion(t *testing.T) {
 	s := legal.NewService(pool)
 	ctx := context.Background()
 	for range 3 {
-		if err := s.Accept(ctx, "u1", legal.Version, true); err != nil {
+		if err := s.Accept(ctx, "u1", legal.Version, legal.Box{AgeConfirmed: true}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -84,12 +84,15 @@ func TestAcceptRecordsOncePerVersion(t *testing.T) {
 		t.Errorf("u2: required %v, err %v", required, err)
 	}
 	// What is recorded is what was given (the HTTP edge lets only a
-	// confirmed age through).
-	if err := s.Accept(ctx, "u2", legal.Version, false); err != nil {
+	// confirmed age or the guardian's consent through).
+	if err := s.Accept(ctx, "u2", legal.Version, legal.Box{GuardianConsent: true}); err != nil {
 		t.Fatal(err)
 	}
-	if n := count(t, pool, `SELECT count(*) FROM "LegalConsent" WHERE "userId" = 'u2' AND NOT "ageConfirmed"`); n != 1 {
-		t.Errorf("%d unconfirmed consents for u2, want 1", n)
+	if n := count(t, pool, `SELECT count(*) FROM "LegalConsent" WHERE "userId" = 'u2' AND NOT "ageConfirmed" AND "guardianConsent"`); n != 1 {
+		t.Errorf("%d guardian's consents without an age confirmation for u2, want 1", n)
+	}
+	if n := count(t, pool, `SELECT count(*) FROM "LegalConsent" WHERE "userId" = 'u1' AND "guardianConsent"`); n != 0 {
+		t.Errorf("u1's age confirmation was recorded as a guardian's consent (%d)", n)
 	}
 }
 
@@ -117,7 +120,7 @@ func TestTheConsentCheckReadsTheNewestConsents(t *testing.T) {
 	if required, err := s.ConsentRequired(ctx, "u1"); err != nil || !required {
 		t.Fatalf("sixty outdated consents: required %v, err %v", required, err)
 	}
-	if err := s.Accept(ctx, "u1", legal.Version, true); err != nil {
+	if err := s.Accept(ctx, "u1", legal.Version, legal.Box{AgeConfirmed: true}); err != nil {
 		t.Fatal(err)
 	}
 	if required, err := s.ConsentRequired(ctx, "u1"); err != nil || required {

@@ -17,7 +17,7 @@ import (
 
 // wrongType reports whether the member at path of a JSON object body is of
 // another JSON type than the schema expects there (a boolean for
-// ageConfirmed, a string for everything else).
+// ageConfirmed and guardianConsent, a string for everything else).
 func wrongType(body, path string) bool {
 	var object map[string]json.RawMessage
 	if json.Unmarshal([]byte(body), &object) != nil {
@@ -28,7 +28,7 @@ func wrongType(body, path string) bool {
 		return true
 	}
 	first := bytes.TrimSpace(raw)[0]
-	if path == "ageConfirmed" {
+	if path == "ageConfirmed" || path == "guardianConsent" {
 		return first != 't' && first != 'f'
 	}
 	return first != '"'
@@ -136,7 +136,7 @@ func TestRequestBodiesAreJudgedAsTheNextJSAPIJudgesThem(t *testing.T) {
 	}
 	simplifiedCases := judge(t, []goldenSection{
 		{name: "login", rule: httpapi.LoginBody, cases: g.Login},
-		{name: "register", rule: httpapi.RegisterBody, cases: g.Register},
+		{name: "register", rule: httpapi.RegisterBody, cases: withOwnerDecisions(t, "register", g.Register)},
 		{name: "refresh", rule: httpapi.RefreshBody, cases: g.Refresh},
 		{name: "logout", rule: httpapi.LogoutBody, cases: g.Logout},
 	})
@@ -153,8 +153,8 @@ func TestAccountRequestBodiesAreJudgedAsTheNextJSAPIJudgesThem(t *testing.T) {
 	}
 	judge(t, []goldenSection{
 		{name: "forgot", rule: httpapi.PasswordForgotBody, cases: g.Forgot},
-		{name: "reset", rule: httpapi.PasswordResetBody, cases: g.Reset},
-		{name: "consent", rule: httpapi.LegalConsentBody, cases: g.Consent},
+		{name: "reset", rule: httpapi.PasswordResetBody, cases: withOwnerDecisions(t, "reset", g.Reset)},
+		{name: "consent", rule: httpapi.LegalConsentBody, cases: withOwnerDecisions(t, "consent", g.Consent)},
 		{name: "profile", rule: httpapi.ProfilePatchBody, cases: g.Profile, exact: true},
 	})
 }

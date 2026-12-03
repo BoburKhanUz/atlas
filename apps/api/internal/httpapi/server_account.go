@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
+	"time"
 
 	"github.com/oapi-codegen/nullable"
 
@@ -42,7 +44,11 @@ func (s *Server) AcceptLegalDocuments(ctx context.Context, request contract.Acce
 	if !ok {
 		return nil, apierr.New(apierr.Unauthorized)
 	}
-	err := s.s.Legal.Accept(ctx, id.UserID, request.Body.AcceptedLegalVersion, request.Body.AgeConfirmed)
+	box := legal.Box{
+		AgeConfirmed:    isSet(request.Body.AgeConfirmed),
+		GuardianConsent: request.Body.GuardianConsent != nil && bool(*request.Body.GuardianConsent),
+	}
+	err := s.s.Legal.Accept(ctx, id.UserID, request.Body.AcceptedLegalVersion, box)
 	if errors.Is(err, legal.ErrNoUser) {
 		// The account was deleted after the gate let the request in.
 		return nil, apierr.New(apierr.Unauthorized)
@@ -70,6 +76,7 @@ func (s *Server) GetProfile(ctx context.Context, _ contract.GetProfileRequestObj
 	body := profileBody{Profile: profileRow(view.Profile), Preferences: preferencesWithLists(view.Preferences)}
 	body.User.ID, body.User.Email, body.User.Name = view.User.ID, view.User.Email, view.User.Name
 	body.User.CreatedAt = isoMillis(view.User.CreatedAt)
+	body.User.BirthDate = dateText(view.User.BirthDate)
 	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
 	return profileResponse{body}, nil
 }
@@ -83,6 +90,16 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 		return nil, apierr.New(apierr.Unauthorized)
 	}
 	change := profile.Change{Name: request.Body.Name}
+	if request.Body.BirthDate.IsSpecified() {
+		change.BirthDate.Set = true
+		if text, err := request.Body.BirthDate.Get(); err == nil { // an error means null
+			d, err := parseBirthDate(text)
+			if err != nil {
+				return nil, err
+			}
+			change.BirthDate.Value = &d
+		}
+	}
 	if p := request.Body.Profile; p != nil {
 		change.Profile = &profile.ProfileChange{
 			Gender: textField(p.Gender), AgeRange: textField(p.AgeRange),
@@ -114,6 +131,7 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 	}
 	var body profilePatchBody
 	body.User.ID, body.User.Email, body.User.Name = view.User.ID, view.User.Email, view.User.Name
+	body.User.BirthDate = dateText(view.User.BirthDate)
 	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
 	return profilePatchResponse{body}, nil
 }
@@ -133,6 +151,28 @@ func field[In, Out any](n nullable.Nullable[In], to func(In) Out) profile.Field[
 }
 
 func same[T any](v T) T { return v }
+
+// isSet reads an optional boolean: absent is false.
+func isSet(b *bool) bool { return b != nil && *b }
+
+// parseBirthDate reads a birth date the body rule has validated
+// (YYYY-MM-DD) as midnight UTC. A failure here is the server's own fault.
+func parseBirthDate(text string) (time.Time, error) {
+	d, err := time.Parse(time.DateOnly, text)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("a birth date the body rule passed does not parse: %w", err)
+	}
+	return d, nil
+}
+
+// dateText writes a stored date as YYYY-MM-DD, or null.
+func dateText(d *time.Time) *string {
+	if d == nil {
+		return nil
+	}
+	text := d.UTC().Format(time.DateOnly)
+	return &text
+}
 
 func textField[T ~string](n nullable.Nullable[T]) profile.Field[string] {
 	return field(n, func(v T) string { return string(v) })
@@ -252,6 +292,7 @@ type profileBody struct {
 		Email       string              `json:"email"`
 		Name        *string             `json:"name"`
 		CreatedAt   string              `json:"createdAt"`
+		BirthDate   *string             `json:"birthDate"`
 		Profile     *profileRowBody     `json:"profile"`
 		Preferences *preferencesRowBody `json:"preferences"`
 	} `json:"user"`
@@ -264,6 +305,7 @@ type profilePatchBody struct {
 		ID          string              `json:"id"`
 		Email       string              `json:"email"`
 		Name        *string             `json:"name"`
+		BirthDate   *string             `json:"birthDate"`
 		Profile     *profileRowBody     `json:"profile"`
 		Preferences *preferencesRowBody `json:"preferences"`
 	} `json:"user"`

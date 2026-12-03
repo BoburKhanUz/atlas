@@ -146,7 +146,7 @@ void main() {
         password: 'long-enough',
         name: 'Ali',
         acceptedLegalVersion: '2026-10-17',
-        ageConfirmed: true,
+        birthDate: DateTime(1998, 3, 5),
       );
       final r = h.backend.to(P.register).single;
       expect(r.header('X-Atlas-Client'), 'mobile');
@@ -156,7 +156,9 @@ void main() {
         'name': 'Ali',
         'deviceName': 'Test device',
         'acceptedLegalVersion': '2026-10-17',
-        'ageConfirmed': true,
+        'guardianConsent': true,
+        // A calendar date, zero-padded: the contract's format "date".
+        'birthDate': '1998-03-05',
       });
       expect(h.session.state, isA<Authenticated>());
       expect(h.kv.stored?.refreshToken, refresh(1));
@@ -167,28 +169,21 @@ void main() {
       await h.session.restore();
       h.backend.script(P.register, [JsonReply(409, errorBody('CONFLICT'))]);
       await expectLater(
-        h.session.register(
-          email: 'a@test.local',
-          password: 'long-enough',
-          acceptedLegalVersion: 'v',
-          ageConfirmed: true,
-        ),
+        h.session.register(email: 'a@test.local', password: 'long-enough', acceptedLegalVersion: 'v'),
         throwsA(isA<ApiHttpFailure>().having((f) => f.code, 'code', ApiErrorCode.conflict)),
       );
       expect(h.session.state, const Unauthenticated());
     });
 
-    test('the name is omitted when not given', () async {
+    test('the name and the birth date are omitted when not given', () async {
       final h = SessionHarness();
       await h.session.restore();
       h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
-      await h.session.register(
-        email: 'n@test.local',
-        password: 'long-enough',
-        acceptedLegalVersion: 'v',
-        ageConfirmed: true,
-      );
-      expect(bodyOf(h.backend.to(P.register).single).containsKey('name'), isFalse);
+      await h.session.register(email: 'n@test.local', password: 'long-enough', acceptedLegalVersion: 'v');
+      final body = bodyOf(h.backend.to(P.register).single);
+      expect(body.containsKey('name'), isFalse);
+      expect(body.containsKey('birthDate'), isFalse);
+      expect(body.containsKey('ageConfirmed'), isFalse);
     });
   });
 

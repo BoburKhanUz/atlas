@@ -52,7 +52,7 @@ test.describe('security headers of the pages', () => {
     await page.getByLabel('Yangi parol').fill('qisqa1')
     await page.getByLabel('Parolni takrorlang').fill('qisqa1')
     await page.getByRole('button', { name: 'Parolni saqlash' }).click()
-    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Parol kamida 8 belgi bo‘lishi kerak.')
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.')
   })
 })
 

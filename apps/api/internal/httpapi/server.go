@@ -174,12 +174,21 @@ func (s *Server) client(r *http.Request, deviceName *string) accounts.Client {
 // the body and no cookies.
 func (s *Server) Register(ctx context.Context, request contract.RegisterRequestObject) (contract.RegisterResponseObject, error) {
 	c := s.client(requestFrom(ctx), request.Body.DeviceName)
+	var birthDate *time.Time
+	if request.Body.BirthDate != nil {
+		d, err := parseBirthDate(*request.Body.BirthDate)
+		if err != nil {
+			return nil, err
+		}
+		birthDate = &d
+	}
 	user, issued, err := s.s.Accounts.Register(ctx, accounts.RegisterInput{
 		Email:        request.Body.Email,
 		Password:     request.Body.Password,
 		Name:         request.Body.Name,
 		LegalVersion: request.Body.AcceptedLegalVersion,
-		AgeConfirmed: request.Body.AgeConfirmed,
+		Consent:      legal.Box{AgeConfirmed: isSet(request.Body.AgeConfirmed), GuardianConsent: request.Body.GuardianConsent != nil && bool(*request.Body.GuardianConsent)},
+		BirthDate:    birthDate,
 	}, c)
 	if err != nil {
 		return nil, err

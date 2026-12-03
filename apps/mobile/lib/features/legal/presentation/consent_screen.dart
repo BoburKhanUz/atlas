@@ -8,6 +8,7 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/atlas_button.dart';
 import '../../../core/widgets/form_scaffold.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../providers.dart';
 import 'consent_checkbox_field.dart';
 
@@ -63,33 +64,24 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
     // Loaded with the screen, so the links open at once and accepting has the version.
     ref.watch(legalDocumentsProvider);
     return AuthFormScaffold(
-      compactHero: true,
+      leading: const AuthIconTile(LucideGlyph.fileText),
       title: 'Hujjatlar yangilandi',
       subtitle:
           'Maxfiylik siyosati va Foydalanish shartlari o‘zgardi. '
           'Ilovadan foydalanishni davom ettirish uchun ularni o‘qib chiqing va qabul qiling.',
+      notice: _error == null ? null : AuthNotice(key: const Key('consent.error'), message: _error!),
       children: [
-        if (_error != null) AuthNotice(key: const Key('consent.error'), message: _error!),
         Form(
           key: _form,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ConsentCheckboxField(
-                key: const Key('consent.age'),
-                label: '18 yoshdan kattaman',
-                requiredMessage: '18 yoshdan kattaligingizni tasdiqlang.',
-                enabled: !_busy,
-              ),
               KeyedSubtree(
                 key: const Key('consent.accepted'),
                 child: ConsentCheckboxField(
                   key: _consent,
-                  label: 'Foydalanish shartlari va Maxfiylik siyosatiga roziman',
-                  title: LegalConsentLabel(
-                    keyPrefix: 'consent',
-                    onOpen: (kind) => context.push(AtlasRoutes.legal(kind)),
-                  ),
+                  label: consentSentence,
+                  title: LegalConsentLabel(onOpen: (kind) => context.push(AtlasRoutes.legal(kind))),
                   requiredMessage: 'Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.',
                   enabled: !_busy,
                 ),

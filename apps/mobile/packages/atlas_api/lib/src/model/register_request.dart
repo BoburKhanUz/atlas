@@ -3,6 +3,7 @@
 //
 
 // ignore_for_file: unused_element
+import 'package:atlas_api/src/model/date.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
 
@@ -12,20 +13,23 @@ part 'register_request.g.dart';
 ///
 /// Properties:
 /// * [acceptedLegalVersion] - The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
-/// * [ageConfirmed] - The user confirmed being 18 or older; must be true.
+/// * [ageConfirmed] - Deprecated: the former \"I am 18 or older\" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
 /// * [deviceName] - Mobile only: a label for the device in the session list (ignored for web).
 /// * [email]
 /// * [name]
-/// * [password]
+/// * [password] - A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.\"
+/// * [guardianConsent] - The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+/// * [birthDate] - Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). No minimum age. Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" Never sent to an AI provider.
 @BuiltValue()
 abstract class RegisterRequest implements Built<RegisterRequest, RegisterRequestBuilder> {
   /// The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
   @BuiltValueField(wireName: r'acceptedLegalVersion')
   String get acceptedLegalVersion;
 
-  /// The user confirmed being 18 or older; must be true.
+  /// Deprecated: the former \"I am 18 or older\" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+  @Deprecated('ageConfirmed has been deprecated')
   @BuiltValueField(wireName: r'ageConfirmed')
-  bool get ageConfirmed;
+  bool? get ageConfirmed;
 
   /// Mobile only: a label for the device in the session list (ignored for web).
   @BuiltValueField(wireName: r'deviceName')
@@ -37,8 +41,17 @@ abstract class RegisterRequest implements Built<RegisterRequest, RegisterRequest
   @BuiltValueField(wireName: r'name')
   String? get name;
 
+  /// A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.\"
   @BuiltValueField(wireName: r'password')
   String get password;
+
+  /// The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+  @BuiltValueField(wireName: r'guardianConsent')
+  bool? get guardianConsent;
+
+  /// Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). No minimum age. Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" Never sent to an AI provider.
+  @BuiltValueField(wireName: r'birthDate')
+  Date? get birthDate;
 
   RegisterRequest._();
 
@@ -65,8 +78,10 @@ class _$RegisterRequestSerializer implements PrimitiveSerializer<RegisterRequest
   }) sync* {
     yield r'acceptedLegalVersion';
     yield serializers.serialize(object.acceptedLegalVersion, specifiedType: const FullType(String));
-    yield r'ageConfirmed';
-    yield serializers.serialize(object.ageConfirmed, specifiedType: const FullType(bool));
+    if (object.ageConfirmed != null) {
+      yield r'ageConfirmed';
+      yield serializers.serialize(object.ageConfirmed, specifiedType: const FullType(bool));
+    }
     if (object.deviceName != null) {
       yield r'deviceName';
       yield serializers.serialize(object.deviceName, specifiedType: const FullType(String));
@@ -79,6 +94,14 @@ class _$RegisterRequestSerializer implements PrimitiveSerializer<RegisterRequest
     }
     yield r'password';
     yield serializers.serialize(object.password, specifiedType: const FullType(String));
+    if (object.guardianConsent != null) {
+      yield r'guardianConsent';
+      yield serializers.serialize(object.guardianConsent, specifiedType: const FullType(bool));
+    }
+    if (object.birthDate != null) {
+      yield r'birthDate';
+      yield serializers.serialize(object.birthDate, specifiedType: const FullType(Date));
+    }
   }
 
   @override
@@ -121,6 +144,14 @@ class _$RegisterRequestSerializer implements PrimitiveSerializer<RegisterRequest
         case r'password':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
           result.password = valueDes;
+          break;
+        case r'guardianConsent':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.guardianConsent = valueDes;
+          break;
+        case r'birthDate':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(Date)) as Date;
+          result.birthDate = valueDes;
           break;
         default:
           unhandled.add(key);

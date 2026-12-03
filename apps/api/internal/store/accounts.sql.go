@@ -59,23 +59,28 @@ func (q *Queries) ConsentVersions(ctx context.Context, arg ConsentVersionsParams
 }
 
 const createLegalConsent = `-- name: CreateLegalConsent :exec
-INSERT INTO "LegalConsent" ("id", "userId", "version", "ageConfirmed", "acceptedAt")
-VALUES ($1, $2, $3, $4, atlas_now())
+INSERT INTO "LegalConsent" ("id", "userId", "version", "ageConfirmed", "guardianConsent", "acceptedAt")
+VALUES ($1, $2, $3, $4, $5, atlas_now())
 `
 
 type CreateLegalConsentParams struct {
-	ID           string
-	UserID       string
-	Version      string
-	AgeConfirmed bool
+	ID              string
+	UserID          string
+	Version         string
+	AgeConfirmed    bool
+	GuardianConsent bool
 }
 
+// ageConfirmed: the user confirmed being 18 or older (the installed apps'
+// box); guardianConsent: the box since 2026-12-03, which covers a minor's
+// parent or guardian. At least one of them is true (the request's rule).
 func (q *Queries) CreateLegalConsent(ctx context.Context, arg CreateLegalConsentParams) error {
 	_, err := q.db.Exec(ctx, createLegalConsent,
 		arg.ID,
 		arg.UserID,
 		arg.Version,
 		arg.AgeConfirmed,
+		arg.GuardianConsent,
 	)
 	return err
 }
@@ -105,8 +110,8 @@ func (q *Queries) CreateResetToken(ctx context.Context, arg CreateResetTokenPara
 }
 
 const createUser = `-- name: CreateUser :exec
-INSERT INTO "User" ("id", "email", "name", "passwordHash", "createdAt", "updatedAt")
-VALUES ($1, $2, $3, $4, atlas_now(), atlas_now())
+INSERT INTO "User" ("id", "email", "name", "passwordHash", "birthDate", "createdAt", "updatedAt")
+VALUES ($1, $2, $3, $4, $5, atlas_now(), atlas_now())
 `
 
 type CreateUserParams struct {
@@ -114,6 +119,7 @@ type CreateUserParams struct {
 	Email        string
 	Name         *string
 	PasswordHash string
+	BirthDate    *time.Time
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
@@ -122,6 +128,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 		arg.Email,
 		arg.Name,
 		arg.PasswordHash,
+		arg.BirthDate,
 	)
 	return err
 }

@@ -134,6 +134,10 @@ class LucideGlyph {
     'm9 12 2 2 4-4',
   ]);
 
+  static const check = LucideGlyph._('check', ['M20 6 9 17l-5-5']);
+
+  static const x = LucideGlyph._('x', ['M18 6 6 18', 'm6 6 12 12']);
+
   static const pencil = LucideGlyph._('pencil', [
     'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32'
         'a2 2 0 0 0 .83-.497z',
@@ -147,6 +151,30 @@ class LucideGlyph {
     'M3 6h18',
     'M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2',
   ]);
+
+  static const lock = LucideGlyph._('lock', ['M7 11V7a5 5 0 0 1 10 0v4'], [], [(3, 11, 18, 11, 2)]);
+
+  static const eye = LucideGlyph._(
+    'eye',
+    ['M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0'],
+    [(12, 12, 3)],
+  );
+
+  static const eyeOff = LucideGlyph._('eye-off', [
+    'M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49',
+    'M14.084 14.158a3 3 0 0 1-4.242-4.242',
+    'M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143',
+    'm2 2 20 20',
+  ]);
+
+  static const keyRound = LucideGlyph._(
+    'key-round',
+    [
+      'M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1'
+          'a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z',
+    ],
+    [(16.5, 7.5, .5)],
+  );
 
   /// The whole drawing in the 24×24 box (cached: the data never changes).
   Path get outline => _outlines.putIfAbsent(name, () {

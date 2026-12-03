@@ -8,6 +8,7 @@ import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/core/widgets/state_views.dart';
 import 'package:atlas_mobile/features/legal/presentation/legal_document_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,21 +16,21 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 
-const _ageRequired = '18 yoshdan kattaligingizni tasdiqlang.';
 const _consentRequired = 'Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.';
 const _outdated = 'Foydalanish shartlari yangilangan. Ularni qayta ko‘rib chiqing va tasdiqlang.';
 
 /// The real app on a fake backend, signed out unless [stored] is given.
 class LegalApp {
-  LegalApp(this.tester, {SessionTokens? stored}) : h = SessionHarness(stored: stored);
+  LegalApp(this.tester, {SessionTokens? stored, this.overrides = const []}) : h = SessionHarness(stored: stored);
   final WidgetTester tester;
   final SessionHarness h;
+  final List<Override> overrides;
   late final ProviderContainer container;
   GoRouter get router => container.read(routerProvider);
   String get location => router.routerDelegate.currentConfiguration.uri.toString();
 
   Future<void> start(String at) async {
-    container = ProviderContainer(overrides: appOverrides(h));
+    container = ProviderContainer(overrides: [...appOverrides(h), ...overrides]);
     addTearDown(container.dispose);
     unawaited(h.session.restore());
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AtlasApp()));
@@ -60,40 +61,43 @@ class LegalApp {
 
   Future<void> fillRegister() async {
     await tester.enterText(find.byKey(const Key('register.email')), 'new@test.local');
-    await tester.enterText(find.byKey(const Key('register.password')), 'long-enough-pw');
+    await tester.enterText(find.byKey(const Key('register.password')), 'long-enough-pw1');
     await tester.pump();
   }
+
+  /// Ticks (or unticks) the consent box itself; its sentence holds the links.
+  Future<void> tickConsent() =>
+      tap(find.descendant(of: find.byKey(const Key('register.consent')), matching: find.byType(Checkbox)));
 
   Map<String, Object?> registerBody(int i) => jsonDecode(h.backend.to(P.register)[i].bodyText) as Map<String, Object?>;
 }
 
 void main() {
   group('registration consent', () {
-    testWidgets('both boxes are required; the request carries the loaded version and the 18+ answer', (tester) async {
+    testWidgets('one box, required; the request carries the loaded version and the guardian consent', (tester) async {
       final app = LegalApp(tester);
       app.h.backend.script(P.legal, [JsonReply(200, legalJson(version: 'v-test'))]);
       app.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
       await app.start(AtlasRoutes.register);
       await app.fillRegister();
+      expect(find.byType(Checkbox), findsOneWidget, reason: 'no separate 18+ box');
+      expect(find.text('18 yoshdan kattaman'), findsNothing);
 
       await app.tap(find.byKey(const Key('register.submit')));
-      expect(find.text(_ageRequired), findsOneWidget);
       expect(find.text(_consentRequired), findsOneWidget);
       expect(app.h.backend.calls(P.register), 0);
 
-      await app.tap(find.byKey(const Key('register.age')));
-      await app.tap(find.byKey(const Key('register.submit')));
-      expect(find.text(_ageRequired), findsNothing);
-      expect(find.text(_consentRequired), findsOneWidget);
-      expect(app.h.backend.calls(P.register), 0);
-
-      await app.tap(find.byKey(const Key('register.consent')));
+      await app.tickConsent();
       await app.tap(find.byKey(const Key('register.submit')));
       expect(app.h.backend.calls(P.register), 1);
-      expect(
-        app.registerBody(0),
-        allOf(containsPair('acceptedLegalVersion', 'v-test'), containsPair('ageConfirmed', true)),
-      );
+      // No birth date given: none sent; the old 18+ answer is not sent either.
+      expect(app.registerBody(0), {
+        'email': 'new@test.local',
+        'password': 'long-enough-pw1',
+        'deviceName': app.registerBody(0)['deviceName'],
+        'acceptedLegalVersion': 'v-test',
+        'guardianConsent': true,
+      });
       expect(app.h.session.state, isA<Authenticated>());
       expect(app.location, AtlasRoutes.home);
     });
@@ -103,7 +107,10 @@ void main() {
       await app.start(AtlasRoutes.register);
       await app.fillRegister();
 
-      await app.tap(find.byKey(const Key('register.privacy')));
+      await tester.ensureVisible(find.byKey(const Key('register.consent')));
+      await tester.pump();
+      await tester.tapOnText(find.textRange.ofSubstring('Maxfiylik siyosati'));
+      await app.settle();
       expect(find.byType(LegalDocumentScreen), findsOneWidget);
       expect(find.text('Maxfiylik siyosati: asosiy qoida'), findsOneWidget);
       expect(find.text('Maxfiylik siyosati matni.'), findsOneWidget);
@@ -118,7 +125,10 @@ void main() {
       expect(app.location, AtlasRoutes.register);
       expect(find.text('new@test.local'), findsOneWidget);
 
-      await app.tap(find.byKey(const Key('register.terms')));
+      await tester.ensureVisible(find.byKey(const Key('register.consent')));
+      await tester.pump();
+      await tester.tapOnText(find.textRange.ofSubstring('Foydalanish shartlari'));
+      await app.settle();
       expect(find.text('Foydalanish shartlari: asosiy qoida'), findsOneWidget);
       expect(app.h.backend.calls(P.legal), 1, reason: 'loaded once while the register screen is open');
     });
@@ -146,8 +156,7 @@ void main() {
       ]);
       await app.start(AtlasRoutes.register);
       await app.fillRegister();
-      await app.tap(find.byKey(const Key('register.age')));
-      await app.tap(find.byKey(const Key('register.consent')));
+      await app.tickConsent();
       await app.tap(find.byKey(const Key('register.submit')));
 
       expect(find.text(_outdated), findsOneWidget);
@@ -158,7 +167,7 @@ void main() {
       expect(find.text(_consentRequired), findsOneWidget, reason: 'the consent box was cleared');
       expect(app.h.backend.calls(P.register), 1);
 
-      await app.tap(find.byKey(const Key('register.consent')));
+      await app.tickConsent();
       await app.tap(find.byKey(const Key('register.submit')));
       expect(app.registerBody(1), containsPair('acceptedLegalVersion', 'v2'));
       expect(app.h.session.state, isA<Authenticated>());
@@ -175,8 +184,7 @@ void main() {
       app.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
       await app.start(AtlasRoutes.register);
       await app.fillRegister();
-      await app.tap(find.byKey(const Key('register.age')));
-      await app.tap(find.byKey(const Key('register.consent')));
+      await app.tickConsent();
 
       // The first load failed; submit loads them again and registers with that version.
       await app.tap(find.byKey(const Key('register.submit')));

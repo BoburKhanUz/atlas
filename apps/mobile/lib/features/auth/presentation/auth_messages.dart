@@ -38,10 +38,12 @@ abstract final class AuthValidators {
     return null;
   }
 
+  /// A password being set (registration): [NewPasswordRules]. Signing in
+  /// never checks them: passwords set before the rules keep working.
   static String? newPassword(String? value) {
     final v = value ?? '';
-    if (v.length < 8) return 'Parol kamida 8 belgidan iborat bo‘lsin';
     if (v.length > 200) return 'Parol juda uzun';
+    if (!NewPasswordRules.longEnough(v) || !NewPasswordRules.lettersAndDigits(v)) return NewPasswordRules.message;
     return null;
   }
 
@@ -50,4 +52,18 @@ abstract final class AuthValidators {
     if (v.length > 60) return 'Ism 60 belgidan oshmasin';
     return null;
   }
+}
+
+/// The rules of a new password, as the server applies them (owner decision,
+/// 2026-11-28): at least 8 characters (UTF-16 code units, like the server),
+/// with at least one letter (any script) and one digit 0-9.
+abstract final class NewPasswordRules {
+  static const minLength = 8;
+  static final _letter = RegExp(r'\p{L}', unicode: true);
+  static final _digit = RegExp('[0-9]');
+
+  static bool longEnough(String v) => v.length >= minLength;
+  static bool lettersAndDigits(String v) => _letter.hasMatch(v) && _digit.hasMatch(v);
+
+  static const message = 'Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.';
 }

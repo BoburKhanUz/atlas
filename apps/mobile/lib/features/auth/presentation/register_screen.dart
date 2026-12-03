@@ -8,12 +8,15 @@ import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
-import '../../../core/widgets/atlas_button.dart';
 import '../../../core/widgets/form_scaffold.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../legal/data/legal_repository.dart' show LegalBundle;
 import '../../legal/presentation/consent_checkbox_field.dart';
 import '../../legal/providers.dart';
 import 'auth_messages.dart';
+import 'birth_date_field.dart';
+import 'password_rules.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -28,7 +31,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _consent = GlobalKey<FormFieldState<bool>>();
-  bool _ageConfirmed = false;
+  DateTime? _birthDate;
   bool _loadingLegal = false;
   String? _error;
 
@@ -63,7 +66,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             password: _password.text,
             name: name.isEmpty ? null : name,
             acceptedLegalVersion: legal.version,
-            ageConfirmed: _ageConfirmed,
+            birthDate: _birthDate,
           );
     } on StateError {
       // A sign-in is already running.
@@ -85,81 +88,70 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     // Loaded with the screen, so the links open at once and submit has the version.
     ref.watch(legalDocumentsProvider);
     return AuthFormScaffold(
-      compactHero: true,
+      onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.login),
       title: 'Hisob yaratish',
       subtitle: 'Bir daqiqada tayyor: kiyimlaringizni qo‘shing va birinchi obrazni oling.',
-      children: [
-        if (_error != null) AuthNotice(message: _error!),
-        Form(
-          key: _form,
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                TextFormField(
-                  key: const Key('register.name'),
-                  controller: _name,
-                  enabled: !busy,
-                  autofillHints: const [AutofillHints.name],
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(
-                    labelText: 'Ism (ixtiyoriy)',
-                    prefixIcon: Icon(Icons.person_outline_rounded),
-                  ),
-                  validator: AuthValidators.name,
-                ),
-                const SizedBox(height: AtlasSpacing.md),
-                TextFormField(
-                  key: const Key('register.email'),
-                  controller: _email,
-                  enabled: !busy,
-                  keyboardType: TextInputType.emailAddress,
-                  autofillHints: const [AutofillHints.email],
-                  autocorrect: false,
-                  textInputAction: TextInputAction.next,
-                  decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline_rounded)),
-                  validator: AuthValidators.email,
-                ),
-                const SizedBox(height: AtlasSpacing.md),
-                PasswordFormField(
-                  key: const Key('register.password'),
-                  controller: _password,
-                  enabled: !busy,
-                  autofillHints: const [AutofillHints.newPassword],
-                  onFieldSubmitted: (_) => _submit(),
-                  helperText: 'Kamida 8 belgi',
-                  validator: AuthValidators.newPassword,
-                ),
-                const SizedBox(height: AtlasSpacing.sm),
-                ConsentCheckboxField(
-                  key: const Key('register.age'),
-                  label: '18 yoshdan kattaman',
-                  requiredMessage: '18 yoshdan kattaligingizni tasdiqlang.',
-                  enabled: !busy,
-                  onChanged: (v) => _ageConfirmed = v,
-                ),
-                KeyedSubtree(
-                  key: const Key('register.consent'),
-                  child: ConsentCheckboxField(
-                    key: _consent,
-                    label: 'Foydalanish shartlari va Maxfiylik siyosatiga roziman',
-                    title: LegalConsentLabel(
-                      keyPrefix: 'register',
-                      onOpen: (kind) => context.push(AtlasRoutes.legal(kind)),
-                    ),
-                    requiredMessage:
-                        'Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.',
-                    enabled: !busy,
-                  ),
-                ),
-              ],
+      notice: _error == null ? null : AuthNotice(message: _error!),
+      formKey: _form,
+      fields: [
+        TextFormField(
+          key: const Key('register.name'),
+          controller: _name,
+          enabled: !busy,
+          autofillHints: const [AutofillHints.name],
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          decoration: authFieldDecoration(label: 'Ism (ixtiyoriy)', glyph: LucideGlyph.userRound),
+          validator: AuthValidators.name,
+        ),
+        TextFormField(
+          key: const Key('register.email'),
+          controller: _email,
+          enabled: !busy,
+          keyboardType: TextInputType.emailAddress,
+          autofillHints: const [AutofillHints.email],
+          autocorrect: false,
+          textInputAction: TextInputAction.next,
+          decoration: authFieldDecoration(label: 'Email', glyph: LucideGlyph.mail),
+          validator: AuthValidators.email,
+        ),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PasswordFormField(
+              key: const Key('register.password'),
+              controller: _password,
+              enabled: !busy,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.next,
+              validator: AuthValidators.newPassword,
             ),
+            PasswordRules(controller: _password),
+          ],
+        ),
+        BirthDateField(enabled: !busy, onChanged: (v) => _birthDate = v),
+      ],
+      children: [
+        const SizedBox(height: AtlasSpacing.sm),
+        KeyedSubtree(
+          key: const Key('register.consent'),
+          child: ConsentCheckboxField(
+            key: _consent,
+            label: consentSentence,
+            title: LegalConsentLabel(onOpen: (kind) => context.push(AtlasRoutes.legal(kind))),
+            requiredMessage: 'Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.',
+            enabled: !busy,
           ),
         ),
-        const SizedBox(height: AtlasSpacing.lg),
-        AtlasButton(key: const Key('register.submit'), label: 'Ro‘yxatdan o‘tish', loading: busy, onPressed: _submit),
-        const SizedBox(height: AtlasSpacing.xs),
+        const SizedBox(height: AtlasSpacing.md),
+        LooklyPillButton(
+          key: const Key('register.submit'),
+          label: 'Ro‘yxatdan o‘tish',
+          expand: true,
+          loading: busy,
+          onPressed: _submit,
+        ),
+        const SizedBox(height: AtlasSpacing.sm),
         AuthSwitchLink(
           actionKey: const Key('register.toLogin'),
           question: 'Hisobingiz bormi?',

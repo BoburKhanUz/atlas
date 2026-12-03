@@ -980,13 +980,18 @@
             "type": "string"
           },
           "ageConfirmed": {
-            "description": "The user confirmed being 18 or older; must be true.",
+            "deprecated": true,
+            "description": "Deprecated: the former \"I am 18 or older\" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.",
+            "type": "boolean"
+          },
+          "guardianConsent": {
+            "const": true,
+            "description": "The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.",
             "type": "boolean"
           }
         },
         "required": [
-          "acceptedLegalVersion",
-          "ageConfirmed"
+          "acceptedLegalVersion"
         ],
         "type": "object"
       },
@@ -2465,7 +2470,8 @@
           "password": {
             "maxLength": 200,
             "minLength": 8,
-            "type": "string"
+            "type": "string",
+            "description": "A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.\""
           },
           "token": {
             "description": "The `token` query parameter of the e-mailed link",
@@ -2769,6 +2775,18 @@
               }
             },
             "type": "object"
+          },
+          "birthDate": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" Never sent to an AI provider."
           }
         },
         "type": "object"
@@ -2813,12 +2831,25 @@
                     "type": "null"
                   }
                 ]
+              },
+              "birthDate": {
+                "anyOf": [
+                  {
+                    "format": "date",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "YYYY-MM-DD; null when the user has not given it"
               }
             },
             "required": [
               "id",
               "email",
               "name",
+              "birthDate",
               "profile",
               "preferences"
             ],
@@ -2961,6 +2992,18 @@
                 "type": "null"
               }
             ]
+          },
+          "birthDate": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "YYYY-MM-DD; null when the user has not given it"
           }
         },
         "required": [
@@ -2968,6 +3011,7 @@
           "email",
           "name",
           "createdAt",
+          "birthDate",
           "profile",
           "preferences"
         ],
@@ -2981,7 +3025,8 @@
             "type": "string"
           },
           "ageConfirmed": {
-            "description": "The user confirmed being 18 or older; must be true.",
+            "deprecated": true,
+            "description": "Deprecated: the former \"I am 18 or older\" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.",
             "type": "boolean"
           },
           "deviceName": {
@@ -3003,14 +3048,24 @@
           "password": {
             "maxLength": 200,
             "minLength": 8,
+            "type": "string",
+            "description": "A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.\""
+          },
+          "guardianConsent": {
+            "const": true,
+            "description": "The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.",
+            "type": "boolean"
+          },
+          "birthDate": {
+            "description": "Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). No minimum age. Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" Never sent to an AI provider.",
+            "format": "date",
             "type": "string"
           }
         },
         "required": [
           "email",
           "password",
-          "acceptedLegalVersion",
-          "ageConfirmed"
+          "acceptedLegalVersion"
         ],
         "type": "object"
       },

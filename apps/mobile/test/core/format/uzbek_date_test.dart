@@ -23,4 +23,11 @@ void main() {
       expect(uzbekSinceMonth(DateTime(2026, m, 15)), '2026-yil ${expected[m - 1]}');
     }
   });
+
+  test('a full date: "1998-yil 15-mart"; month names', () {
+    expect(uzbekFullDate(DateTime(1998, 3, 15)), '1998-yil 15-mart');
+    expect(uzbekFullDate(DateTime(2001, 12, 1)), '2001-yil 1-dekabr');
+    expect(uzbekMonthName(1), 'yanvar');
+    expect(uzbekMonthName(9), 'sentabr');
+  });
 }

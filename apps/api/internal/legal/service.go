@@ -41,10 +41,20 @@ func (s *Service) ConsentRequired(ctx context.Context, userID string) (bool, err
 	return true, nil
 }
 
+// Box is what the user's consent box said: AgeConfirmed, "I am 18 or
+// older" (the installed apps' box); GuardianConsent, the box since
+// 2026-12-03 (the terms, the privacy policy and, for a minor, a parent's or
+// guardian's consent). The request's rule holds that one of them is true;
+// each is recorded as it was sent.
+type Box struct {
+	AgeConfirmed    bool
+	GuardianConsent bool
+}
+
 // Accept records the user's consent to version (the current one: validated
 // by the caller). A repeat records nothing. The user's row is locked while
 // the check and the insert run, so two requests at once record one consent.
-func (s *Service) Accept(ctx context.Context, userID, version string, ageConfirmed bool) error {
+func (s *Service) Accept(ctx context.Context, userID, version string, box Box) error {
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		if _, err := q.LockUser(ctx, userID); err != nil {
@@ -58,7 +68,7 @@ func (s *Service) Accept(ctx context.Context, userID, version string, ageConfirm
 			return err
 		}
 		return q.CreateLegalConsent(ctx, store.CreateLegalConsentParams{
-			ID: platform.NewID(), UserID: userID, Version: version, AgeConfirmed: ageConfirmed,
+			ID: platform.NewID(), UserID: userID, Version: version, AgeConfirmed: box.AgeConfirmed, GuardianConsent: box.GuardianConsent,
 		})
 	})
 	if err != nil && !errors.Is(err, ErrNoUser) {

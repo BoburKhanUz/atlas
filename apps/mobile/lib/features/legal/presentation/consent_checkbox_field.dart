@@ -1,7 +1,15 @@
+import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
 import '../data/legal_repository.dart' show LegalDocumentKind;
+
+/// The consent of registration and of the changed texts (owner decision,
+/// 2026-12-03, from `design/m8-register-short.jpg`): the documents, and a
+/// parent's or guardian's consent for a user under 18. The box's accessible
+/// name; [LegalConsentLabel] draws it with the links.
+const consentSentence = 'Foydalanish shartlari va Maxfiylik siyosati$_consentTail';
+const _consentTail = 'ga roziman. 18 yoshdan kichik bo‘lsam, ota-onam yoki vasiyim rozi.';
 
 /// A required checkbox of a consent form (registration, changed legal texts):
 /// validation fails until it is ticked. [title] replaces the plain [label]
@@ -30,42 +38,51 @@ class ConsentCheckboxField extends FormField<bool> {
                ? null
                : Text(field.errorText!, style: const TextStyle(color: AtlasColors.error)),
            controlAffinity: ListTileControlAffinity.leading,
+           // The box beside the sentence's first line, as in the mockup.
+           titleAlignment: ListTileTitleAlignment.top,
            contentPadding: EdgeInsets.zero,
            visualDensity: VisualDensity.compact,
          ),
        );
 }
 
-/// "Foydalanish shartlari va Maxfiylik siyosatiga roziman" with both
-/// documents as links (keys `<keyPrefix>.terms`, `<keyPrefix>.privacy`).
-class LegalConsentLabel extends StatelessWidget {
-  const LegalConsentLabel({super.key, required this.keyPrefix, required this.onOpen});
+/// The consent sentence of registration and of the changed texts
+/// ([consentSentence]) with both documents as links. The links are spans of one text, so it wraps like
+/// any sentence ("siyosatiga" stays one word on a narrow screen) and each
+/// link is read out as a link.
+class LegalConsentLabel extends StatefulWidget {
+  const LegalConsentLabel({super.key, required this.onOpen});
 
-  final String keyPrefix;
   final ValueChanged<LegalDocumentKind> onOpen;
+
+  @override
+  State<LegalConsentLabel> createState() => _LegalConsentLabelState();
+}
+
+class _LegalConsentLabelState extends State<LegalConsentLabel> {
+  late final _taps = {
+    for (final kind in LegalDocumentKind.values) kind: TapGestureRecognizer()..onTap = () => widget.onOpen(kind),
+  };
+
+  @override
+  void dispose() {
+    for (final t in _taps.values) {
+      t.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final style = DefaultTextStyle.of(context).style;
-    InlineSpan link(LegalDocumentKind kind) => WidgetSpan(
-      alignment: PlaceholderAlignment.baseline,
-      baseline: TextBaseline.alphabetic,
-      child: Semantics(
-        link: true,
-        child: GestureDetector(
-          key: Key('$keyPrefix.${kind.name}'),
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onOpen(kind),
-          child: Text(
-            kind.label,
-            style: style.copyWith(
-              color: AtlasColors.accent,
-              fontWeight: FontWeight.w700,
-              decoration: TextDecoration.underline,
-              decorationColor: AtlasColors.accent.withValues(alpha: 0.4),
-            ),
-          ),
-        ),
+    TextSpan link(LegalDocumentKind kind) => TextSpan(
+      text: kind.label,
+      recognizer: _taps[kind],
+      style: style.copyWith(
+        color: AtlasColors.accent,
+        fontWeight: FontWeight.w700,
+        decoration: TextDecoration.underline,
+        decorationColor: AtlasColors.accent.withValues(alpha: 0.4),
       ),
     );
     return Text.rich(
@@ -74,7 +91,7 @@ class LegalConsentLabel extends StatelessWidget {
           link(LegalDocumentKind.terms),
           const TextSpan(text: ' va '),
           link(LegalDocumentKind.privacy),
-          const TextSpan(text: 'ga roziman'),
+          const TextSpan(text: _consentTail),
         ],
       ),
     );

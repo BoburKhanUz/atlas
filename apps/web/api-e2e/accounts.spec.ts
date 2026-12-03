@@ -66,6 +66,37 @@ test.describe('accounts', () => {
     expect(bad.body.code).toBe('VALIDATION_ERROR')
   })
 
+  test('sign-up since 2026-12-03: the consent box and an optional birth date, kept in the profile', async ({ api }) => {
+    // What the app sends now: the box (terms, privacy and, for a minor, a guardian's consent), no "18 or older".
+    const user = uniqueUser('b9')
+    const box = { acceptedLegalVersion: CONSENT.acceptedLegalVersion, guardianConsent: true }
+    const res = await api.post('/api/v1/auth/register', { mobile: true, data: { ...user, ...box, birthDate: '2012-04-30' } })
+    expect(res.status).toBe(201)
+    const token = (res.body as { accessToken: string }).accessToken
+    const read = await api.get('/api/v1/profile', { bearer: token })
+    expect((read.body.user as { birthDate: string | null }).birthDate).toBe('2012-04-30')
+
+    const changed = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate: '2000-02-29' } })
+    expect(changed.status).toBe(200)
+    expect((changed.body.user as { birthDate: string | null }).birthDate).toBe('2000-02-29')
+    const future = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate: '2999-01-01' } })
+    expect(future.status).toBe(400)
+    expect(future.body).toMatchObject({ code: 'VALIDATION_ERROR', error: 'Tug‘ilgan sana noto‘g‘ri.' })
+    const cleared = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate: null } })
+    expect((cleared.body.user as { birthDate: string | null }).birthDate).toBeNull()
+
+    // The renewed consent takes the box too; the box not ticked is refused on its own field.
+    expect((await api.post('/api/v1/legal/consent', { bearer: token, data: box })).status).toBe(200)
+    const unticked = await api.post('/api/v1/legal/consent', { bearer: token, data: { ...box, guardianConsent: false } })
+    expect(unticked.status).toBe(400)
+    expect((unticked.body.details as { path: string }[])[0].path).toBe('guardianConsent')
+
+    // A new password needs a letter and a digit.
+    const weak = await api.post('/api/v1/auth/register', { mobile: true, data: { ...uniqueUser('weak'), password: 'parolsiz', ...box } })
+    expect(weak.status).toBe(400)
+    expect(weak.body.error).toBe('Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.')
+  })
+
   test('password reset: the e-mailed token sets a new password once and signs every session out', async ({ api }) => {
     const s = await signUpMobile(api, 'reset')
     expect((await api.post('/api/v1/auth/password/forgot', { data: { email: s.user.email } })).status).toBe(200)

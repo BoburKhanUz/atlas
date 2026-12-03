@@ -24,3 +24,9 @@ sql:
             go_type:
               type: time.Time
               pointer: true
+          # The birth date: a time.Time at midnight UTC (the AI usage's
+          # day stays pgtype.Date).
+          - column: public.User.birthDate
+            go_type:
+              type: time.Time
+              pointer: true

@@ -7,9 +7,9 @@ import '../../../core/config/app_version.dart';
 import '../../../core/config/build_info.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/links/link_launcher.dart';
-import '../../../core/widgets/atlas_brand.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_mark.dart';
 import '../../../core/widgets/lookly_settings_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
@@ -94,7 +94,7 @@ class AboutScreen extends ConsumerWidget {
                       AtlasSpacing.xl + bottom,
                     ),
                     children: [
-                      const Center(child: _Mark()),
+                      const Center(child: LooklyMark()),
                       const SizedBox(height: AtlasSpacing.sm),
                       Text(
                         // The dot and "Versiya 0.1.0" stay together (no-break
@@ -141,38 +141,6 @@ class AboutScreen extends ConsumerWidget {
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The Lookly mark above its name, as in the mockup.
-class _Mark extends StatelessWidget {
-  const _Mark();
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: AtlasLogo.name,
-      excludeSemantics: true,
-      child: Column(
-        children: [
-          Image.asset('assets/brand/mark.png', width: 80, height: 80, filterQuality: FilterQuality.medium),
-          const SizedBox(height: AtlasSpacing.xxs),
-          // Part of the mark: the system text size does not grow it (its
-          // name is read out through the label above).
-          Text(
-            AtlasLogo.name,
-            textScaler: TextScaler.noScaling,
-            style: Theme.of(context).textTheme.displaySmall?.copyWith(
-              fontWeight: FontWeight.w800,
-              color: AtlasColors.ink,
-              fontSize: 44,
-              letterSpacing: -1.6,
-              height: 1,
-            ),
-          ),
-        ],
       ),
     );
   }

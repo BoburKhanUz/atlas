@@ -348,23 +348,26 @@ func env(vars map[string]string) func(string) (string, bool) {
 
 func TestCredentialsComeFromTheEnvironmentAndAreChecked(t *testing.T) {
 	t.Parallel()
-	a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": " Demo@Atlas.UZ ", "DEMO_PASSWORD": "12345678"}))
-	if err != nil || a.Email != "demo@atlas.uz" || a.Password != "12345678" {
+	a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": " Demo@Atlas.UZ ", "DEMO_PASSWORD": "parol123"}))
+	if err != nil || a.Email != "demo@atlas.uz" || a.Password != "parol123" {
 		t.Errorf("account %q, err %v", a.Email, err)
 	}
 	// The password as it is: white space is part of it.
-	if a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": " 1234567"})); err != nil || a.Password != " 1234567" {
+	if a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": " parol12"})); err != nil || a.Password != " parol12" {
 		t.Errorf("a password with a space: err %v", err)
 	}
 	for name, vars := range map[string]map[string]string{
-		"DEMO_EMAIL":    {"DEMO_PASSWORD": "12345678"},
-		"DEMO_EMAIL ":   {"DEMO_EMAIL": "demo@atlas", "DEMO_PASSWORD": "12345678"},
-		"DEMO_EMAIL  ":  {"DEMO_EMAIL": "", "DEMO_PASSWORD": "12345678"},
+		"DEMO_EMAIL":    {"DEMO_PASSWORD": "parol123"},
+		"DEMO_EMAIL ":   {"DEMO_EMAIL": "demo@atlas", "DEMO_PASSWORD": "parol123"},
+		"DEMO_EMAIL  ":  {"DEMO_EMAIL": "", "DEMO_PASSWORD": "parol123"},
 		"DEMO_PASSWORD": {"DEMO_EMAIL": "demo@atlas.uz"},
-		// Seven characters; then 37 characters of two bytes each: 74
-		// bytes, more than bcrypt reads.
-		"DEMO_PASSWORD ":  {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "short12"},
-		"DEMO_PASSWORD  ": {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("ш", 37)},
+		// Seven characters; eight without a digit; eight without a letter
+		// (a new password's rule, B9); then 36 characters of two bytes and
+		// a digit: 73 bytes, more than bcrypt reads.
+		"DEMO_PASSWORD ":    {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "short12"},
+		"DEMO_PASSWORD   ":  {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "parolsiz"},
+		"DEMO_PASSWORD    ": {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "12345678"},
+		"DEMO_PASSWORD  ":   {"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("ш", 36) + "1"},
 	} {
 		_, err := demo.Credentials(env(vars))
 		if err == nil || !strings.HasPrefix(err.Error(), strings.TrimSpace(name)+" ") {
@@ -374,22 +377,22 @@ func TestCredentialsComeFromTheEnvironmentAndAreChecked(t *testing.T) {
 			t.Errorf("the error quotes the password: %v", err)
 		}
 	}
-	// Seventy-two bytes is the most bcrypt reads: taken; four characters
-	// outside the basic plane count eight, as at registration.
-	if _, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("ш", 36)})); err != nil {
+	// Seventy-two bytes is the most bcrypt reads: taken; three characters
+	// outside the basic plane count six, as at registration.
+	if _, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("ш", 35) + "12"})); err != nil {
 		t.Errorf("72 bytes: %v", err)
 	}
-	if _, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("😀", 4)})); err != nil {
-		t.Errorf("4 characters outside the basic plane: %v", err)
+	if _, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("😀", 3) + "a1"})); err != nil {
+		t.Errorf("3 characters outside the basic plane and two more: %v", err)
 	}
-	if _, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("😀", 3) + "a"})); err == nil {
-		t.Error("7 units taken")
+	if _, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": strings.Repeat("😀", 2) + "a1"})); err == nil {
+		t.Error("6 units taken")
 	}
 }
 
 func TestAnAccountNeverPrintsItsPassword(t *testing.T) {
 	t.Parallel()
-	a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "never-print-me"}))
+	a, err := demo.Credentials(env(map[string]string{"DEMO_EMAIL": "demo@atlas.uz", "DEMO_PASSWORD": "never-print-me-7"}))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -6,6 +6,8 @@ import { PASSWORD, registerViaApi, uniqueUser } from './helpers'
 const OUTBOX = process.env.E2E_MAIL_OUTBOX_DIR!
 const NEW_PASSWORD = 'e2e-New-Passw0rd!'
 const MOBILE = { 'X-Atlas-Client': 'mobile' }
+// A new password needs 8 characters, a letter and a digit (owner decision, 2026-11-28): the server's words.
+const WEAK = 'Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.'
 
 /** Reset links e-mailed to `to`, oldest first (the Go worker writes them in the background). */
 function linksFor(to: string): string[] {
@@ -58,7 +60,9 @@ test.describe('the page an e-mailed reset link opens', () => {
 
   for (const [what, password, confirm, message] of [
     ['mismatched passwords', NEW_PASSWORD, `${NEW_PASSWORD}x`, 'Parollar bir xil emas.'],
-    ['a password under 8 characters', 'qisqa1', 'qisqa1', 'Parol kamida 8 belgi bo‘lishi kerak.'],
+    ['a password under 8 characters', 'qisqa1', 'qisqa1', WEAK],
+    ['a password without a digit', 'raqamsiz-parol', 'raqamsiz-parol', WEAK],
+    ['a password without a letter', '2026-12-03', '2026-12-03', WEAK],
   ] as const) {
     test(`caught on the page, in Uzbek, before any request: ${what}`, async ({ page }) => {
       let sent = 0
@@ -76,7 +80,7 @@ test.describe('the page an e-mailed reset link opens', () => {
 
   test("a refusal from the server other than a dead link is shown in the server's words", async ({ page }) => {
     await page.goto(`/reset-password?token=${'a'.repeat(43)}`)
-    const tooLong = 'a'.repeat(73) // over bcrypt's 72 bytes: the server refuses it
+    const tooLong = `${'a'.repeat(72)}1` // passes the page's rule; over bcrypt's 72 bytes: the server refuses it
     await page.getByLabel('Yangi parol').fill(tooLong)
     await page.getByLabel('Parolni takrorlang').fill(tooLong)
     const answer = page.waitForResponse((r) => r.url().endsWith('/api/v1/auth/password/reset'))

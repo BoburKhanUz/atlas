@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"time"
 
+	"lookly/internal/apierr"
 	"lookly/internal/httpapi/contract"
 )
 
@@ -111,3 +112,14 @@ var ChatRequest = chatRequest
 
 // ClientReports are the reports of a judged client errors body.
 var ClientReports = clientReports
+
+// RegisterBodyAt is RegisterBody judged at the moment now (the birth date
+// must not be after that day in Tashkent).
+func RegisterBodyAt(now time.Time) BodyRule {
+	return func(raw []byte) ([]byte, *apierr.Error) { return registerBody(raw, now) }
+}
+
+// ProfilePatchBodyAt is ProfilePatchBody judged at the moment now.
+func ProfilePatchBodyAt(now time.Time) BodyRule {
+	return func(raw []byte) ([]byte, *apierr.Error) { return judgeProfilePatch(raw, now) }
+}

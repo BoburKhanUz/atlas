@@ -7,9 +7,11 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"time"
 
 	"lookly/internal/accounts"
 	"lookly/internal/apierr"
+	"lookly/internal/auth"
 	"lookly/internal/catalog"
 	"lookly/internal/legal"
 	"lookly/internal/platform"
@@ -27,6 +29,15 @@ import (
 // applies the string's length rules to arrays and to objects that have a
 // "length" member, and reports those too. Here the wrong type is reported
 // and nothing more about that member.
+//
+// The owner's decisions since then (docs/plan/README.md, B9; brought
+// forward on 2026-12-03) change three rules, and the tests restate the
+// recorded answers they change (bodies_owner_test.go): a new password needs
+// a letter and a digit besides its 8 characters; one consent box replaced
+// "I am 18 or older" (guardianConsent: the terms, the privacy policy and,
+// for a minor, a parent's or guardian's consent), while ageConfirmed is
+// still taken from the installed apps; registration and the profile take an
+// optional birth date.
 
 // BodyRule judges a raw request body. It returns the body in canonical form
 // (only the known members, normalised) for the generated decoder to read,
@@ -38,11 +49,15 @@ const (
 	msgInvalidJSON        = "Yaroqsiz JSON"
 	msgInvalidCredentials = accounts.MsgInvalidCredentials
 	msgInvalidEmail       = "Email noto‘g‘ri"
-	msgPasswordTooShort   = "Parol kamida 8 belgi bo‘lishi kerak"
 	msgConsentOutdated    = "Foydalanish shartlari yangilangan. Ularni qayta ko‘rib chiqing va tasdiqlang."
 	msgConsentMissing     = "Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering."
 	msgReconsentMissing   = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering."
-	msgAgeNotConfirmed    = "18 yoshdan kattaligingizni tasdiqlang."
+
+	// The owner's rules (B9, brought forward on 2026-12-03).
+	msgNewPassword      = "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin."
+	msgGuardianConsent  = "Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
+	msgGuardianRenewed  = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
+	msgBirthDateInvalid = "Tug‘ilgan sana noto‘g‘ri."
 )
 
 // The validator's own messages (zod's Uzbek locale).
@@ -97,7 +112,11 @@ func LoginBody(raw []byte) ([]byte, *apierr.Error) {
 }
 
 // RegisterBody is the body of POST /api/v1/auth/register.
-func RegisterBody(raw []byte) ([]byte, *apierr.Error) {
+func RegisterBody(raw []byte) ([]byte, *apierr.Error) { return registerBody(raw, time.Now()) }
+
+// registerBody judges a registration at the moment now (the birth date
+// must not be after that day in Tashkent).
+func registerBody(raw []byte, now time.Time) ([]byte, *apierr.Error) {
 	v, err := readObject(raw)
 	if err != nil {
 		return nil, err
@@ -108,13 +127,16 @@ func RegisterBody(raw []byte) ([]byte, *apierr.Error) {
 		Name                 *string `json:"name,omitempty"`
 		DeviceName           *string `json:"deviceName,omitempty"`
 		AcceptedLegalVersion string  `json:"acceptedLegalVersion"`
-		AgeConfirmed         bool    `json:"ageConfirmed"`
+		AgeConfirmed         bool    `json:"ageConfirmed,omitempty"`
+		GuardianConsent      bool    `json:"guardianConsent,omitempty"`
+		BirthDate            *string `json:"birthDate,omitempty"`
 	}
 	out.Email, _ = v.text("email", textRule{checks: []check{email(msgInvalidEmail)}})
 	out.Password, _ = v.text("password", newPasswordRule)
 	out.Name = v.optionalText("name", textRule{optional: true, checks: []check{minLength(1, ""), maxLength(60, "")}})
 	out.DeviceName = v.optionalText("deviceName", deviceNameRule)
-	out.AcceptedLegalVersion, out.AgeConfirmed = v.consent(msgConsentMissing)
+	out.BirthDate = v.optionalText("birthDate", birthDateRule(now))
+	out.AcceptedLegalVersion, out.AgeConfirmed, out.GuardianConsent = v.consent(msgConsentMissing, msgGuardianConsent)
 	return v.result(out)
 }
 
@@ -145,10 +167,14 @@ func LogoutBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
-// consent reads the two consent members: the accepted version must be the
-// current one; a missing or mistyped member asks for the consent itself
-// (missing is that message).
-func (v *validation) consent(missing string) (version string, ageConfirmed bool) {
+// consent reads the consent members. The accepted version must be the
+// current one; a missing or mistyped version asks for the consent itself
+// (missing is that message). Then the box: guardianConsent (the terms, the
+// privacy policy and, for a minor, a parent's or guardian's consent) must be
+// true when it is sent; ageConfirmed ("I am 18 or older", which the
+// installed apps send) must be a boolean when it is sent; one of the two
+// must be true, or the box is asked for (guardian is that message).
+func (v *validation) consent(missing, guardian string) (version string, ageConfirmed, guardianConsent bool) {
 	version, _ = v.text("acceptedLegalVersion", textRule{
 		typeMessage: missing,
 		checks: []check{maxLength(40, msgConsentOutdated), func(s string) string {
@@ -158,16 +184,31 @@ func (v *validation) consent(missing string) (version string, ageConfirmed bool)
 			return ""
 		}},
 	})
-	switch raw, present := v.members["ageConfirmed"]; {
-	case !present || (kindOf(raw) != "boolean"):
-		v.report("ageConfirmed", missing)
-	case string(bytes.TrimSpace(raw)) != "true":
-		v.report("ageConfirmed", msgAgeNotConfirmed)
-	default:
-		ageConfirmed = true
+	reported := false
+	if raw, present := v.members["ageConfirmed"]; present {
+		if kindOf(raw) != "boolean" {
+			v.report("ageConfirmed", missing)
+			reported = true
+		} else {
+			ageConfirmed = isTrue(raw)
+		}
 	}
-	return version, ageConfirmed
+	if raw, present := v.members["guardianConsent"]; present {
+		if kindOf(raw) != "boolean" || !isTrue(raw) {
+			v.report("guardianConsent", guardian)
+			reported = true
+		} else {
+			guardianConsent = true
+		}
+	}
+	if !reported && !ageConfirmed && !guardianConsent {
+		v.report("guardianConsent", guardian)
+	}
+	return version, ageConfirmed, guardianConsent
 }
+
+// isTrue reads a JSON boolean.
+func isTrue(raw json.RawMessage) bool { return string(bytes.TrimSpace(raw)) == "true" }
 
 // LegalConsentBody is the body of POST /api/v1/legal/consent.
 func LegalConsentBody(raw []byte) ([]byte, *apierr.Error) {
@@ -177,9 +218,10 @@ func LegalConsentBody(raw []byte) ([]byte, *apierr.Error) {
 	}
 	var out struct {
 		AcceptedLegalVersion string `json:"acceptedLegalVersion"`
-		AgeConfirmed         bool   `json:"ageConfirmed"`
+		AgeConfirmed         bool   `json:"ageConfirmed,omitempty"`
+		GuardianConsent      bool   `json:"guardianConsent,omitempty"`
 	}
-	out.AcceptedLegalVersion, out.AgeConfirmed = v.consent(msgReconsentMissing)
+	out.AcceptedLegalVersion, out.AgeConfirmed, out.GuardianConsent = v.consent(msgReconsentMissing, msgGuardianRenewed)
 	return v.result(out)
 }
 
@@ -224,9 +266,13 @@ const (
 )
 
 // ProfilePatchBody is the body of PATCH /api/v1/profile. Every member is
-// optional; in the profile section null clears a field, and the canonical
-// body keeps null and absent apart.
-func ProfilePatchBody(raw []byte) ([]byte, *apierr.Error) {
+// optional; null clears the birth date and a field of the profile section,
+// and the canonical body keeps null and absent apart.
+func ProfilePatchBody(raw []byte) ([]byte, *apierr.Error) { return judgeProfilePatch(raw, time.Now()) }
+
+// judgeProfilePatch judges a profile change at the moment now (the birth
+// date must not be after that day in Tashkent).
+func judgeProfilePatch(raw []byte, now time.Time) ([]byte, *apierr.Error) {
 	v, err := readObject(raw)
 	if err != nil {
 		return nil, err
@@ -234,6 +280,11 @@ func ProfilePatchBody(raw []byte) ([]byte, *apierr.Error) {
 	out := map[string]any{}
 	if name, present := v.text("name", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(profileTextMax, "")}}); present {
 		out["name"] = name
+	}
+	if isNull(v.members["birthDate"]) {
+		out["birthDate"] = nil
+	} else if date, present := v.text("birthDate", birthDateRule(now)); present {
+		out["birthDate"] = date
 	}
 	if p, present := v.section("profile"); present {
 		section := map[string]any{}
@@ -264,9 +315,58 @@ func ProfilePatchBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
-// newPasswordRule is a password being set: at least 8 characters. (The
-// 72-byte limit of the hash is the account service's rule.)
-var newPasswordRule = textRule{checks: []check{minLength(8, msgPasswordTooShort), maxLength(200, "")}}
+// newPasswordRule is a password being set: at least 8 characters with a
+// letter and a digit (auth.AcceptableNewPassword), at most 200. (The
+// 72-byte limit of the hash is the account service's rule.) Sign-in never
+// applies it: passwords set before the rule keep working.
+var newPasswordRule = textRule{checks: []check{func(s string) string {
+	if !auth.AcceptableNewPassword(s) {
+		return msgNewPassword
+	}
+	return ""
+}, maxLength(200, "")}}
+
+// Birth dates (owner decisions, 2026-11-27): optional, no minimum age.
+const (
+	// birthDateEarliest is the earliest birth date taken.
+	birthDateEarliest = "1900-01-01"
+	// tashkentOffset: the day that "today" means is the calendar day in
+	// Uzbekistan (UTC+5, no daylight saving time), as for the quotas.
+	tashkentOffset = 5 * time.Hour
+)
+
+// birthDateRule is an optional birth date judged at the moment now: a
+// string of exactly YYYY-MM-DD (ASCII digits) that is a real calendar date,
+// from 1900-01-01 to today in Tashkent. Anything else, of whatever type, is
+// the one message.
+func birthDateRule(now time.Time) textRule {
+	today := now.UTC().Add(tashkentOffset).Format(time.DateOnly)
+	return textRule{optional: true, typeMessage: msgBirthDateInvalid, checks: []check{func(s string) string {
+		if !ValidBirthDate(s, today) {
+			return msgBirthDateInvalid
+		}
+		return ""
+	}}}
+}
+
+// ValidBirthDate reports whether s is a birth date taken when today (in
+// Tashkent, YYYY-MM-DD) is that day: exactly YYYY-MM-DD in ASCII digits, a
+// real calendar date, from 1900-01-01 to today. Strings of this form
+// compare as their dates do.
+func ValidBirthDate(s, today string) bool {
+	if len(s) != len(time.DateOnly) || s[4] != '-' || s[7] != '-' {
+		return false
+	}
+	for i := 0; i < len(s); i++ {
+		if i != 4 && i != 7 && (s[i] < '0' || s[i] > '9') {
+			return false
+		}
+	}
+	if _, err := time.Parse(time.DateOnly, s); err != nil {
+		return false
+	}
+	return s >= birthDateEarliest && s <= today
+}
 
 // deviceNameRule: trimmed first, then at most the session protocol's limit.
 var deviceNameRule = textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(session.DeviceNameMax, "")}}

@@ -99,6 +99,39 @@ void main() {
     }
   });
 
+  group('the sign-in icons', () {
+    // Worked out by hand from the Lucide data.
+    final expected = {
+      // The shackle: a radius-5 half circle on y = 7 reaches y = 2; the body 3..21 × 11..22.
+      LucideGlyph.lock: const Rect.fromLTRB(3, 2, 21, 22),
+      // Two radius-10.75 arcs over a 19.876 chord: 10.75 − √(10.75² − 9.938²) = 6.65, above
+      // y = 11.652 and below y = 12.348.
+      LucideGlyph.eye: const Rect.fromLTRB(2, 5, 22, 19),
+      // The slash runs from (2, 2) to (22, 22).
+      LucideGlyph.eyeOff: const Rect.fromLTRB(2, 2, 22, 22),
+      // The tick: from (4, 12) down to (9, 17), up to (20, 6).
+      LucideGlyph.check: const Rect.fromLTRB(4, 6, 20, 17),
+      // Two diagonals of the square 6..18.
+      LucideGlyph.x: const Rect.fromLTRB(6, 6, 18, 18),
+    };
+    for (final MapEntry(key: glyph, value: rect) in expected.entries) {
+      test('${glyph.name} sits where the SVG puts it', () {
+        final bounds = tight(glyph.outline);
+        expect(bounds.left, moreOrLessEquals(rect.left, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.top, moreOrLessEquals(rect.top, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.right, moreOrLessEquals(rect.right, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
+      });
+    }
+    test('key-round: the head at the top right, the shaft down to the bottom left corner', () {
+      final bounds = tight(LucideGlyph.keyRound.outline);
+      expect(bounds.left, moreOrLessEquals(2, epsilon: 0.3));
+      expect(bounds.bottom, moreOrLessEquals(22, epsilon: 0.3));
+      expect(bounds.right, greaterThan(20));
+      expect(bounds.top, lessThan(4));
+    });
+  });
+
   testWidgets('LucideIcon is a 24 pt square, hidden from screen readers', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(

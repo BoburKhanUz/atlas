@@ -178,8 +178,11 @@ type RegisterInput struct {
 	Email        string
 	Password     string
 	Name         *string
-	LegalVersion string // the accepted version (the current one: validated by the caller)
-	AgeConfirmed bool
+	LegalVersion string    // the accepted version (the current one: validated by the caller)
+	Consent      legal.Box // what the consent box said
+	// BirthDate is the optional birth date (a valid one: validated by the
+	// caller), at midnight UTC. Personal data: never logged.
+	BirthDate *time.Time
 }
 
 // Register creates an account (user, profile, preferences and the consent,
@@ -206,7 +209,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (ses
 	user := session.User{ID: platform.NewID(), Email: email, Name: storable(in.Name)}
 	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if err := q.CreateUser(ctx, store.CreateUserParams{ID: user.ID, Email: email, Name: user.Name, PasswordHash: hash}); err != nil {
+		if err := q.CreateUser(ctx, store.CreateUserParams{ID: user.ID, Email: email, Name: user.Name, PasswordHash: hash, BirthDate: in.BirthDate}); err != nil {
 			return fmt.Errorf("create the user: %w", err)
 		}
 		if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
@@ -216,7 +219,8 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (ses
 			return fmt.Errorf("create the preferences: %w", err)
 		}
 		if err := q.CreateLegalConsent(ctx, store.CreateLegalConsentParams{
-			ID: platform.NewID(), UserID: user.ID, Version: in.LegalVersion, AgeConfirmed: in.AgeConfirmed,
+			ID: platform.NewID(), UserID: user.ID, Version: in.LegalVersion,
+			AgeConfirmed: in.Consent.AgeConfirmed, GuardianConsent: in.Consent.GuardianConsent,
 		}); err != nil {
 			return fmt.Errorf("record the consent: %w", err)
 		}

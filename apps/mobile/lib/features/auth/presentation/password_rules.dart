@@ -1,0 +1,84 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/design/tokens.dart';
+import '../../../core/widgets/lucide_icon.dart';
+import 'auth_messages.dart';
+
+/// The new password's rules under its field, ticked while the user types
+/// ("Kamida 8 ta belgi", "Harf va raqam"; the owner's mockup
+/// `design/m8-register-short.jpg`).
+class PasswordRules extends StatelessWidget {
+  const PasswordRules({super.key, required this.controller});
+
+  final TextEditingController controller;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) {
+      final v = controller.text;
+      return Padding(
+        padding: const EdgeInsets.only(left: AtlasSpacing.xs, top: AtlasSpacing.xs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _Rule(
+              key: const Key('password.rule.length'),
+              label: 'Kamida 8 ta belgi',
+              met: NewPasswordRules.longEnough(v),
+            ),
+            const SizedBox(height: AtlasSpacing.xxs),
+            _Rule(
+              key: const Key('password.rule.mix'),
+              label: 'Harf va raqam',
+              met: NewPasswordRules.lettersAndDigits(v),
+            ),
+          ],
+        ),
+      );
+    },
+  );
+}
+
+class _Rule extends StatelessWidget {
+  const _Rule({super.key, required this.label, required this.met});
+
+  final String label;
+  final bool met;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.textScalerOf(context).scale(18).clamp(18.0, 26.0);
+    return Semantics(
+      container: true,
+      label: '$label: ${met ? 'bajarildi' : 'hali bajarilmagan'}',
+      excludeSemantics: true,
+      child: Row(
+        children: [
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            width: size,
+            height: size,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: met ? AtlasColors.success : null,
+              border: met ? null : Border.all(color: AtlasColors.textSecondary, width: 1.5),
+            ),
+            child: met
+                ? Center(
+                    child: LucideIcon(LucideGlyph.check, size: size * 0.7, color: Colors.white),
+                  )
+                : null,
+          ),
+          const SizedBox(width: AtlasSpacing.xs),
+          Expanded(
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

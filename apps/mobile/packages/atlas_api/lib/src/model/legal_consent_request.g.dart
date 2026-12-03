@@ -10,12 +10,14 @@ class _$LegalConsentRequest extends LegalConsentRequest {
   @override
   final String acceptedLegalVersion;
   @override
-  final bool ageConfirmed;
+  final bool? ageConfirmed;
+  @override
+  final bool? guardianConsent;
 
   factory _$LegalConsentRequest([void Function(LegalConsentRequestBuilder)? updates]) =>
       (LegalConsentRequestBuilder()..update(updates))._build();
 
-  _$LegalConsentRequest._({required this.acceptedLegalVersion, required this.ageConfirmed}) : super._();
+  _$LegalConsentRequest._({required this.acceptedLegalVersion, this.ageConfirmed, this.guardianConsent}) : super._();
   @override
   LegalConsentRequest rebuild(void Function(LegalConsentRequestBuilder) updates) =>
       (toBuilder()..update(updates)).build();
@@ -28,7 +30,8 @@ class _$LegalConsentRequest extends LegalConsentRequest {
     if (identical(other, this)) return true;
     return other is LegalConsentRequest &&
         acceptedLegalVersion == other.acceptedLegalVersion &&
-        ageConfirmed == other.ageConfirmed;
+        ageConfirmed == other.ageConfirmed &&
+        guardianConsent == other.guardianConsent;
   }
 
   @override
@@ -36,6 +39,7 @@ class _$LegalConsentRequest extends LegalConsentRequest {
     var _$hash = 0;
     _$hash = $jc(_$hash, acceptedLegalVersion.hashCode);
     _$hash = $jc(_$hash, ageConfirmed.hashCode);
+    _$hash = $jc(_$hash, guardianConsent.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -44,7 +48,8 @@ class _$LegalConsentRequest extends LegalConsentRequest {
   String toString() {
     return (newBuiltValueToStringHelper(r'LegalConsentRequest')
           ..add('acceptedLegalVersion', acceptedLegalVersion)
-          ..add('ageConfirmed', ageConfirmed))
+          ..add('ageConfirmed', ageConfirmed)
+          ..add('guardianConsent', guardianConsent))
         .toString();
   }
 }
@@ -60,6 +65,10 @@ class LegalConsentRequestBuilder implements Builder<LegalConsentRequest, LegalCo
   bool? get ageConfirmed => _$this._ageConfirmed;
   set ageConfirmed(bool? ageConfirmed) => _$this._ageConfirmed = ageConfirmed;
 
+  bool? _guardianConsent;
+  bool? get guardianConsent => _$this._guardianConsent;
+  set guardianConsent(bool? guardianConsent) => _$this._guardianConsent = guardianConsent;
+
   LegalConsentRequestBuilder() {
     LegalConsentRequest._defaults(this);
   }
@@ -69,6 +78,7 @@ class LegalConsentRequestBuilder implements Builder<LegalConsentRequest, LegalCo
     if ($v != null) {
       _acceptedLegalVersion = $v.acceptedLegalVersion;
       _ageConfirmed = $v.ageConfirmed;
+      _guardianConsent = $v.guardianConsent;
       _$v = null;
     }
     return this;
@@ -96,7 +106,8 @@ class LegalConsentRequestBuilder implements Builder<LegalConsentRequest, LegalCo
             r'LegalConsentRequest',
             'acceptedLegalVersion',
           ),
-          ageConfirmed: BuiltValueNullFieldError.checkNotNull(ageConfirmed, r'LegalConsentRequest', 'ageConfirmed'),
+          ageConfirmed: ageConfirmed,
+          guardianConsent: guardianConsent,
         );
     replace(_$result);
     return _$result;

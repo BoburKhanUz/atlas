@@ -13,11 +13,13 @@ class _$ProfilePatchRequest extends ProfilePatchRequest {
   final ProfilePatchRequestPreferences? preferences;
   @override
   final ProfilePatchRequestProfile? profile;
+  @override
+  final Date? birthDate;
 
   factory _$ProfilePatchRequest([void Function(ProfilePatchRequestBuilder)? updates]) =>
       (ProfilePatchRequestBuilder()..update(updates))._build();
 
-  _$ProfilePatchRequest._({this.name, this.preferences, this.profile}) : super._();
+  _$ProfilePatchRequest._({this.name, this.preferences, this.profile, this.birthDate}) : super._();
   @override
   ProfilePatchRequest rebuild(void Function(ProfilePatchRequestBuilder) updates) =>
       (toBuilder()..update(updates)).build();
@@ -31,7 +33,8 @@ class _$ProfilePatchRequest extends ProfilePatchRequest {
     return other is ProfilePatchRequest &&
         name == other.name &&
         preferences == other.preferences &&
-        profile == other.profile;
+        profile == other.profile &&
+        birthDate == other.birthDate;
   }
 
   @override
@@ -40,6 +43,7 @@ class _$ProfilePatchRequest extends ProfilePatchRequest {
     _$hash = $jc(_$hash, name.hashCode);
     _$hash = $jc(_$hash, preferences.hashCode);
     _$hash = $jc(_$hash, profile.hashCode);
+    _$hash = $jc(_$hash, birthDate.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -49,7 +53,8 @@ class _$ProfilePatchRequest extends ProfilePatchRequest {
     return (newBuiltValueToStringHelper(r'ProfilePatchRequest')
           ..add('name', name)
           ..add('preferences', preferences)
-          ..add('profile', profile))
+          ..add('profile', profile)
+          ..add('birthDate', birthDate))
         .toString();
   }
 }
@@ -70,6 +75,10 @@ class ProfilePatchRequestBuilder implements Builder<ProfilePatchRequest, Profile
   ProfilePatchRequestProfileBuilder get profile => _$this._profile ??= ProfilePatchRequestProfileBuilder();
   set profile(ProfilePatchRequestProfileBuilder? profile) => _$this._profile = profile;
 
+  Date? _birthDate;
+  Date? get birthDate => _$this._birthDate;
+  set birthDate(Date? birthDate) => _$this._birthDate = birthDate;
+
   ProfilePatchRequestBuilder() {
     ProfilePatchRequest._defaults(this);
   }
@@ -80,6 +89,7 @@ class ProfilePatchRequestBuilder implements Builder<ProfilePatchRequest, Profile
       _name = $v.name;
       _preferences = $v.preferences?.toBuilder();
       _profile = $v.profile?.toBuilder();
+      _birthDate = $v.birthDate;
       _$v = null;
     }
     return this;
@@ -102,7 +112,13 @@ class ProfilePatchRequestBuilder implements Builder<ProfilePatchRequest, Profile
     _$ProfilePatchRequest _$result;
     try {
       _$result =
-          _$v ?? _$ProfilePatchRequest._(name: name, preferences: _preferences?.build(), profile: _profile?.build());
+          _$v ??
+          _$ProfilePatchRequest._(
+            name: name,
+            preferences: _preferences?.build(),
+            profile: _profile?.build(),
+            birthDate: birthDate,
+          );
     } catch (_) {
       late String _$failedField;
       try {

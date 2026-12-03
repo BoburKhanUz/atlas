@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -160,6 +161,13 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`index public."AppSetting_pkey"`:                   `CREATE UNIQUE INDEX "AppSetting_pkey" ON public."AppSetting" USING btree (key)`,
 		`rows public."AppSetting"`:                         "2",
 	})
+	// 00003_birth_date_guardian_consent: the optional birth date (no rows
+	// change) and the consent box that covers a minor's guardian.
+	maps.Copy(want, map[string]string{
+		`column public."User"."birthDate"`:                "date",
+		`constraint public."User"."User_birthDate_check"`: "CHECK ((\"birthDate\" >= '1900-01-01'::date))",
+		`column public."LegalConsent"."guardianConsent"`:  "boolean not null default false",
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -198,5 +206,52 @@ func TestTheAppSettingMigrationSeedsThePublicSupportContactsAndRollsBack(t *test
 	}
 	if diff := dbtest.Diff(dbtest.Catalog(t, upTo(t, 1)), dbtest.Catalog(t, pool)); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+}
+
+// 00003 adds the birth date and the guardian's consent to a database that
+// already holds accounts and consents: they keep their data, read as "no
+// birth date" and "not a guardian's consent"; the lower bound of the date
+// holds; rolling back leaves the schema of 00002.
+func TestTheBirthDateMigrationKeepsTheAccountsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 2)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now());
+		INSERT INTO "LegalConsent" (id, "userId", version, "ageConfirmed") VALUES ('c1', 'u1', 'v1', true)`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 3); err != nil {
+		t.Fatalf("migrate up to 3: %v", err)
+	}
+	var birthDate *time.Time
+	var age, guardian bool
+	if err := pool.QueryRow(ctx, `SELECT u."birthDate", c."ageConfirmed", c."guardianConsent" FROM "User" u JOIN "LegalConsent" c ON c."userId" = u.id WHERE u.id = 'u1'`).Scan(&birthDate, &age, &guardian); err != nil {
+		t.Fatal(err)
+	}
+	if birthDate != nil || !age || guardian {
+		t.Errorf("the existing account reads birthDate %v, ageConfirmed %v, guardianConsent %v; want none, true, false", birthDate, age, guardian)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "User" SET "birthDate" = '1900-01-01' WHERE id = 'u1'`); err != nil {
+		t.Errorf("1900-01-01 refused: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "User" SET "birthDate" = '1899-12-31' WHERE id = 'u1'`); err == nil || !strings.Contains(err.Error(), "User_birthDate_check") {
+		t.Errorf("1899-12-31: err %v, want the check to refuse it", err)
+	}
+	if _, err := p.DownTo(ctx, 2); err != nil {
+		t.Fatalf("roll back to 00002: %v", err)
+	}
+	// The schema only: this database holds an account more.
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 2))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User" JOIN "LegalConsent" ON "LegalConsent"."userId" = "User".id`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("after the roll back: %d accounts with their consent (%v), want 1", n, err)
 	}
 }

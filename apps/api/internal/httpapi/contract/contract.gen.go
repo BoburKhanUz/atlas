@@ -252,6 +252,21 @@ func (e HealthResponseStatus) Valid() bool {
 	}
 }
 
+// Defines values for LegalConsentRequestGuardianConsent.
+const (
+	LegalConsentRequestGuardianConsentTrue LegalConsentRequestGuardianConsent = true
+)
+
+// Valid indicates whether the value is a known member of the LegalConsentRequestGuardianConsent enum.
+func (e LegalConsentRequestGuardianConsent) Valid() bool {
+	switch e {
+	case LegalConsentRequestGuardianConsentTrue:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LegalDocumentId.
 const (
 	Privacy LegalDocumentId = "privacy"
@@ -723,6 +738,21 @@ func (e ProfilePatchRequestProfilePreferredFit) Valid() bool {
 	case ProfilePatchRequestProfilePreferredFitRelaxed:
 		return true
 	case ProfilePatchRequestProfilePreferredFitSlim:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RegisterRequestGuardianConsent.
+const (
+	RegisterRequestGuardianConsentTrue RegisterRequestGuardianConsent = true
+)
+
+// Valid indicates whether the value is a known member of the RegisterRequestGuardianConsent enum.
+func (e RegisterRequestGuardianConsent) Valid() bool {
+	switch e {
+	case RegisterRequestGuardianConsentTrue:
 		return true
 	default:
 		return false
@@ -1540,9 +1570,16 @@ type LegalConsentRequest struct {
 	// AcceptedLegalVersion The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
 	AcceptedLegalVersion string `json:"acceptedLegalVersion"`
 
-	// AgeConfirmed The user confirmed being 18 or older; must be true.
-	AgeConfirmed bool `json:"ageConfirmed"`
+	// AgeConfirmed Deprecated: the former "I am 18 or older" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	AgeConfirmed *bool `json:"ageConfirmed,omitempty"`
+
+	// GuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+	GuardianConsent *LegalConsentRequestGuardianConsent `json:"guardianConsent,omitempty"`
 }
+
+// LegalConsentRequestGuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+type LegalConsentRequestGuardianConsent bool
 
 // LegalDocument defines model for LegalDocument.
 type LegalDocument struct {
@@ -1895,6 +1932,7 @@ type PasswordForgotRequest struct {
 
 // PasswordResetRequest defines model for PasswordResetRequest.
 type PasswordResetRequest struct {
+	// Password A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin."
 	Password string `json:"password"`
 
 	// Token The `token` query parameter of the e-mailed link
@@ -1910,7 +1948,9 @@ type PreferencesRow struct {
 
 // ProfilePatchRequest defines model for ProfilePatchRequest.
 type ProfilePatchRequest struct {
-	Name        *string `json:"name,omitempty"`
+	// BirthDate The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." Never sent to an AI provider.
+	BirthDate   nullable.Nullable[string] `json:"birthDate,omitempty"`
+	Name        *string                   `json:"name,omitempty"`
 	Preferences *struct {
 		DislikedColors  *[]ProfilePatchRequestPreferencesDislikedColors  `json:"dislikedColors,omitempty"`
 		DislikedStyles  *[]ProfilePatchRequestPreferencesDislikedStyles  `json:"dislikedStyles,omitempty"`
@@ -1958,6 +1998,8 @@ type ProfilePatchRequestProfilePreferredFit string
 // ProfilePatchResponse defines model for ProfilePatchResponse.
 type ProfilePatchResponse struct {
 	User struct {
+		// BirthDate YYYY-MM-DD; null when the user has not given it
+		BirthDate   nullable.Nullable[string]         `json:"birthDate"`
 		Email       string                            `json:"email"`
 		Id          string                            `json:"id"`
 		Name        nullable.Nullable[string]         `json:"name"`
@@ -1990,6 +2032,9 @@ type ProfileRow struct {
 
 // ProfileUser defines model for ProfileUser.
 type ProfileUser struct {
+	// BirthDate YYYY-MM-DD; null when the user has not given it
+	BirthDate nullable.Nullable[string] `json:"birthDate"`
+
 	// CreatedAt ISO 8601, UTC
 	CreatedAt   time.Time                         `json:"createdAt"`
 	Email       string                            `json:"email"`
@@ -2004,15 +2049,27 @@ type RegisterRequest struct {
 	// AcceptedLegalVersion The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
 	AcceptedLegalVersion string `json:"acceptedLegalVersion"`
 
-	// AgeConfirmed The user confirmed being 18 or older; must be true.
-	AgeConfirmed bool `json:"ageConfirmed"`
+	// AgeConfirmed Deprecated: the former "I am 18 or older" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
+	AgeConfirmed *bool `json:"ageConfirmed,omitempty"`
+
+	// BirthDate Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). No minimum age. Refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." Never sent to an AI provider.
+	BirthDate *string `json:"birthDate,omitempty"`
 
 	// DeviceName Mobile only: a label for the device in the session list (ignored for web).
 	DeviceName *string `json:"deviceName,omitempty"`
 	Email      string  `json:"email"`
-	Name       *string `json:"name,omitempty"`
-	Password   string  `json:"password"`
+
+	// GuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+	GuardianConsent *RegisterRequestGuardianConsent `json:"guardianConsent,omitempty"`
+	Name            *string                         `json:"name,omitempty"`
+
+	// Password A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin."
+	Password string `json:"password"`
 }
+
+// RegisterRequestGuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+type RegisterRequestGuardianConsent bool
 
 // SessionUser defines model for SessionUser.
 type SessionUser struct {

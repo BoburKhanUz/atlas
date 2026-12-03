@@ -18,6 +18,10 @@ output-options:
       formats:
         email:
           type: string
+        # A date (the birth date) is a plain string too: the body rule
+        # checked it is exactly YYYY-MM-DD and a real date in range.
+        date:
+          type: string
     # A JSON number is a double, as the Next.js API reads it (the generator's
     # default is a float32, which would round what clients send).
     number:

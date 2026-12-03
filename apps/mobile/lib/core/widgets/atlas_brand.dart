@@ -5,8 +5,7 @@ import '../design/typography.dart';
 
 /// The Lookly mark and wordmark. The mark images are generated from the
 /// brand image by `bun run brand:write` (apps/web/scripts/brand.ts), like the
-/// app icons. [onDark] for grounds such as [AtlasColors.heroGradient]: the
-/// light mark and a white wordmark.
+/// app icons. [onDark] for dark grounds: the light mark and a white wordmark.
 class AtlasLogo extends StatelessWidget {
   const AtlasLogo({super.key, this.size = 40, this.onDark = false, this.showWordmark = true});
 
@@ -48,33 +47,6 @@ class AtlasLogo extends StatelessWidget {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Soft circles drawn behind the content of a brand hero.
-class HeroDecoration extends StatelessWidget {
-  const HeroDecoration({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget circle(double size, double alpha) => Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: AtlasColors.onAccent.withValues(alpha: alpha),
-      ),
-    );
-    return IgnorePointer(
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(right: -70, top: -50, child: circle(220, 0.06)),
-          Positioned(right: 60, bottom: -90, child: circle(170, 0.05)),
-          Positioned(left: -40, bottom: 20, child: circle(90, 0.04)),
         ],
       ),
     );

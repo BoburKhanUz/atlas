@@ -16,7 +16,7 @@ hand, so the demo wardrobe is exactly what was prepared.
    characters, at most 5 preferred styles and 8 favourite colours, 1–60 items, each
    photo once, its path relative to the manifest and inside its folder.
 3. The account comes from the environment, never from a file in the repository:
-   `DEMO_EMAIL` and `DEMO_PASSWORD` (8 characters to 72 bytes, as at registration).
+   `DEMO_EMAIL` and `DEMO_PASSWORD` (as a new password at registration: at least 8 characters with a letter and a digit, at most 72 bytes).
    The password is never printed.
 
 `photos/` and `manifest.json` are git-ignored: the photos may show real clothes and

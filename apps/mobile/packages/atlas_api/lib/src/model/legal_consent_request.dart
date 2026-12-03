@@ -12,16 +12,22 @@ part 'legal_consent_request.g.dart';
 ///
 /// Properties:
 /// * [acceptedLegalVersion] - The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
-/// * [ageConfirmed] - The user confirmed being 18 or older; must be true.
+/// * [ageConfirmed] - Deprecated: the former \"I am 18 or older\" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+/// * [guardianConsent] - The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
 @BuiltValue()
 abstract class LegalConsentRequest implements Built<LegalConsentRequest, LegalConsentRequestBuilder> {
   /// The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
   @BuiltValueField(wireName: r'acceptedLegalVersion')
   String get acceptedLegalVersion;
 
-  /// The user confirmed being 18 or older; must be true.
+  /// Deprecated: the former \"I am 18 or older\" box, still sent (true) by app versions released before 2026-12-03. When sent it must be a boolean. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+  @Deprecated('ageConfirmed has been deprecated')
   @BuiltValueField(wireName: r'ageConfirmed')
-  bool get ageConfirmed;
+  bool? get ageConfirmed;
+
+  /// The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
+  @BuiltValueField(wireName: r'guardianConsent')
+  bool? get guardianConsent;
 
   LegalConsentRequest._();
 
@@ -48,8 +54,14 @@ class _$LegalConsentRequestSerializer implements PrimitiveSerializer<LegalConsen
   }) sync* {
     yield r'acceptedLegalVersion';
     yield serializers.serialize(object.acceptedLegalVersion, specifiedType: const FullType(String));
-    yield r'ageConfirmed';
-    yield serializers.serialize(object.ageConfirmed, specifiedType: const FullType(bool));
+    if (object.ageConfirmed != null) {
+      yield r'ageConfirmed';
+      yield serializers.serialize(object.ageConfirmed, specifiedType: const FullType(bool));
+    }
+    if (object.guardianConsent != null) {
+      yield r'guardianConsent';
+      yield serializers.serialize(object.guardianConsent, specifiedType: const FullType(bool));
+    }
   }
 
   @override
@@ -80,6 +92,10 @@ class _$LegalConsentRequestSerializer implements PrimitiveSerializer<LegalConsen
         case r'ageConfirmed':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
           result.ageConfirmed = valueDes;
+          break;
+        case r'guardianConsent':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.guardianConsent = valueDes;
           break;
         default:
           unhandled.add(key);

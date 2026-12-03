@@ -58,10 +58,9 @@ Future<void> back(WidgetTester tester) async {
   await settle(tester);
 }
 
-Future<void> tickBoth(WidgetTester tester) async {
-  await tap(tester, find.byKey(const Key('consent.age')));
-  await tap(tester, find.byKey(const Key('consent.accepted')));
-}
+/// Ticks the one box itself; its sentence holds the links.
+Future<void> tickConsent(WidgetTester tester) =>
+    tap(tester, find.descendant(of: find.byKey(const Key('consent.accepted')), matching: find.byType(Checkbox)));
 
 void main() {
   testWidgets('changed texts: the app opens on the consent screen; accepting sends the version and opens Home', (
@@ -72,8 +71,15 @@ void main() {
     expect(find.byType(ConsentScreen), findsOneWidget);
     expect(find.text('Hujjatlar yangilandi'), findsOneWidget);
 
+    expect(find.byType(Checkbox), findsOneWidget, reason: 'no separate 18+ box');
+    expect(
+      find.text(
+        'Foydalanish shartlari va Maxfiylik siyosatiga roziman. 18 yoshdan kichik bo‘lsam, ota-onam yoki vasiyim rozi.',
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
     await tap(tester, find.byKey(const Key('consent.accept')));
-    expect(find.text('18 yoshdan kattaligingizni tasdiqlang.'), findsOneWidget);
     expect(
       find.text('Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.'),
       findsOneWidget,
@@ -83,10 +89,10 @@ void main() {
     h.backend.script(P.legalConsent, [
       JsonReply(200, {'ok': true}),
     ]);
-    await tickBoth(tester);
+    await tickConsent(tester);
     await tap(tester, find.byKey(const Key('consent.accept')));
     final sent = h.backend.to(P.legalConsent).single;
-    expect(jsonDecode(sent.bodyText), {'acceptedLegalVersion': '2026-10-17-draft', 'ageConfirmed': true});
+    expect(jsonDecode(sent.bodyText), {'acceptedLegalVersion': '2026-10-17-draft', 'guardianConsent': true});
     expect(sent.header('Authorization'), isNotNull);
     expect(path(c), AtlasRoutes.home);
     expect(c.read(consentGateProvider).status, ConsentStatus.notRequired);
@@ -101,7 +107,7 @@ void main() {
     h.backend.script(P.legalConsent, [
       JsonReply(200, {'ok': true}),
     ]);
-    await tickBoth(tester);
+    await tickConsent(tester);
     await tap(tester, find.byKey(const Key('consent.accept')));
     expect(path(c), AtlasRoutes.onboarding);
   });
@@ -123,7 +129,7 @@ void main() {
       ),
     ]);
     final legalLoads = h.backend.calls(P.legal);
-    await tickBoth(tester);
+    await tickConsent(tester);
     await tap(tester, find.byKey(const Key('consent.accept')));
     expect(find.textContaining('Foydalanish shartlari yangilangan'), findsOneWidget);
     expect(path(c), AtlasRoutes.consent);
@@ -134,7 +140,10 @@ void main() {
 
   testWidgets('the documents open from the consent screen; back returns to it', (tester) async {
     await pumpSignedIn(tester, consentRequired: true);
-    await tap(tester, find.byKey(const Key('consent.privacy')));
+    await tester.ensureVisible(find.byKey(const Key('consent.accepted')));
+    await tester.pump();
+    await tester.tapOnText(find.textRange.ofSubstring('Maxfiylik siyosati').last);
+    await settle(tester);
     expect(find.byType(LegalDocumentScreen), findsOneWidget);
     await back(tester);
     expect(find.byType(LegalDocumentScreen), findsNothing);

@@ -11,10 +11,11 @@ part 'password_reset_request.g.dart';
 /// PasswordResetRequest
 ///
 /// Properties:
-/// * [password]
+/// * [password] - A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.\"
 /// * [token] - The `token` query parameter of the e-mailed link
 @BuiltValue()
 abstract class PasswordResetRequest implements Built<PasswordResetRequest, PasswordResetRequestBuilder> {
+  /// A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.\"
   @BuiltValueField(wireName: r'password')
   String get password;
 

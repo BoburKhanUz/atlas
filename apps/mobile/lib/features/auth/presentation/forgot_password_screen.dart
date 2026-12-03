@@ -5,8 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/widgets/atlas_button.dart';
 import '../../../core/widgets/form_scaffold.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../providers.dart';
 import 'auth_messages.dart';
 
@@ -54,46 +55,57 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     return AuthFormScaffold(
-      compactHero: true,
+      onBack: _busy ? null : _back,
+      leading: const AuthIconTile(LucideGlyph.keyRound),
       title: 'Parolni tiklash',
       subtitle: _sent
           ? 'Pochtangizni tekshiring.'
           : 'Email manzilingizni kiriting: unga yangi parol o‘rnatish havolasini yuboramiz.',
+      notice: _sent
+          ? const AuthNotice(
+              key: Key('forgot.sent'),
+              error: false,
+              message:
+                  'Agar bu email ro‘yxatdan o‘tgan bo‘lsa, unga havola yuborildi. Havolani oching va 60 daqiqa ichida '
+                  'yangi parol o‘rnating, so‘ng shu ilovada yangi parol bilan kiring. Xat kelmasa, «Spam» papkasini tekshiring.',
+            )
+          : _error == null
+          ? null
+          : AuthNotice(message: _error!),
+      formKey: _sent ? null : _form,
+      fields: [
+        if (!_sent)
+          TextFormField(
+            key: const Key('forgot.email'),
+            controller: _email,
+            enabled: !_busy,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            autocorrect: false,
+            textInputAction: TextInputAction.done,
+            onFieldSubmitted: (_) => _submit(),
+            decoration: authFieldDecoration(label: 'Email', glyph: LucideGlyph.mail),
+            validator: AuthValidators.email,
+          ),
+      ],
       children: [
-        if (_sent) ...[
-          const AuthNotice(
-            key: Key('forgot.sent'),
-            error: false,
-            message:
-                'Agar bu email ro‘yxatdan o‘tgan bo‘lsa, unga havola yuborildi. Havolani oching va 60 daqiqa ichida '
-                'yangi parol o‘rnating, so‘ng shu ilovada yangi parol bilan kiring. Xat kelmasa, «Spam» papkasini tekshiring.',
+        if (!_sent) ...[
+          const SizedBox(height: AtlasSpacing.md),
+          LooklyPillButton(
+            key: const Key('forgot.submit'),
+            label: 'Havola yuborish',
+            expand: true,
+            loading: _busy,
+            onPressed: _submit,
           ),
-        ] else ...[
-          if (_error != null) AuthNotice(message: _error!),
-          Form(
-            key: _form,
-            child: TextFormField(
-              key: const Key('forgot.email'),
-              controller: _email,
-              enabled: !_busy,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              autocorrect: false,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => _submit(),
-              decoration: const InputDecoration(labelText: 'Email', prefixIcon: Icon(Icons.mail_outline_rounded)),
-              validator: AuthValidators.email,
-            ),
-          ),
-          const SizedBox(height: AtlasSpacing.lg),
-          AtlasButton(key: const Key('forgot.submit'), label: 'Havola yuborish', loading: _busy, onPressed: _submit),
         ],
         const SizedBox(height: AtlasSpacing.sm),
-        AtlasButton(
-          key: const Key('forgot.toLogin'),
-          label: 'Kirishga qaytish',
-          variant: AtlasButtonVariant.ghost,
-          onPressed: _busy ? null : _back,
+        Center(
+          child: AuthTextLink(
+            key: const Key('forgot.toLogin'),
+            label: 'Kirishga qaytish',
+            onPressed: _busy ? null : _back,
+          ),
         ),
       ],
     );

@@ -8,9 +8,8 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError, postJson } from '@/lib/api-client'
+import { isAcceptableNewPassword, MIN_NEW_PASSWORD } from '@/lib/new-password'
 import { routes } from '@/lib/routes'
-
-const MIN_PASSWORD = 8
 
 function Card({ title, description, children }: { title: string; description?: string; children: React.ReactNode }) {
   return (
@@ -59,7 +58,7 @@ export function ResetPasswordScreen() {
     e.preventDefault()
     if (busy || !token) return
     setError(null)
-    const problem = password.length < MIN_PASSWORD ? t('tooShort') : password !== confirm ? t('mismatch') : null
+    const problem = !isAcceptableNewPassword(password) ? t('weakPassword') : password !== confirm ? t('mismatch') : null
     if (problem) {
       setError(problem)
       return
@@ -122,7 +121,7 @@ export function ResetPasswordScreen() {
             className="h-11"
             autoComplete="new-password"
             required
-            minLength={MIN_PASSWORD}
+            minLength={MIN_NEW_PASSWORD}
           />
           <p className="text-xs text-muted-foreground">{tAuth('passwordHint')}</p>
         </div>

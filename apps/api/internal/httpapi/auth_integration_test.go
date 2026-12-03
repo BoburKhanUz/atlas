@@ -1225,9 +1225,10 @@ func TestPasswordsAtRegistrationAreAtMost72Bytes(t *testing.T) {
 		body["password"] = pw
 		return a.do(call{path: "/api/v1/auth/register", body: body})
 	}
-	a.is(register(strings.Repeat("p", 72)), http.StatusCreated, "")
-	a.is(register(strings.Repeat("ў", 36)), http.StatusCreated, "") // 36 characters, 72 bytes
-	for _, long := range []string{strings.Repeat("p", 73), strings.Repeat("ў", 37), strings.Repeat("p", 200)} {
+	// Each has a letter and a digit, as a new password must (B9).
+	a.is(register(strings.Repeat("p", 71)+"1"), http.StatusCreated, "")
+	a.is(register(strings.Repeat("ў", 35)+"12"), http.StatusCreated, "") // 37 characters, 72 bytes
+	for _, long := range []string{strings.Repeat("p", 72) + "1", strings.Repeat("ў", 36) + "1", strings.Repeat("p", 199) + "1"} {
 		got := register(long)
 		a.is(got, http.StatusBadRequest, apierr.ValidationError)
 		details, _ := got.body["details"].([]any)
@@ -1518,7 +1519,7 @@ func TestRequestBodiesThroughTheRouter(t *testing.T) {
 		cases  []golden.ValidationCase
 	}{
 		{"/api/v1/auth/login", false, g.Login},
-		{"/api/v1/auth/register", false, g.Register},
+		{"/api/v1/auth/register", false, withOwnerDecisions(t, "register", g.Register)},
 		{"/api/v1/auth/refresh", true, g.Refresh},
 		{"/api/v1/auth/logout", true, g.Logout},
 	} {

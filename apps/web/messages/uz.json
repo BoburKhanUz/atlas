@@ -3,7 +3,7 @@
     "goHome": "Bosh sahifaga qaytish"
   },
   "auth": {
-    "passwordHint": "Kamida 8 belgi",
+    "passwordHint": "Kamida 8 belgi, harf va raqam",
     "busy": "Biroz kuting…"
   },
   "errors": {
@@ -22,7 +22,7 @@
     "resetDescription": "Yangi parolni kiriting. Saqlangach, barcha qurilmalarda qaytadan kirasiz.",
     "newPasswordLabel": "Yangi parol",
     "confirmPasswordLabel": "Parolni takrorlang",
-    "tooShort": "Parol kamida 8 belgi bo‘lishi kerak.",
+    "weakPassword": "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.",
     "mismatch": "Parollar bir xil emas.",
     "save": "Parolni saqlash",
     "savedTitle": "Parol o‘zgartirildi",

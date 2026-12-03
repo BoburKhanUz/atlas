@@ -3,6 +3,7 @@
 //
 
 // ignore_for_file: unused_element
+import 'package:atlas_api/src/model/date.dart';
 import 'package:atlas_api/src/model/preferences_row.dart';
 import 'package:atlas_api/src/model/profile_row.dart';
 import 'package:built_value/built_value.dart';
@@ -18,6 +19,7 @@ part 'profile_patch_response_user.g.dart';
 /// * [name]
 /// * [preferences]
 /// * [profile]
+/// * [birthDate]
 @BuiltValue()
 abstract class ProfilePatchResponseUser implements Built<ProfilePatchResponseUser, ProfilePatchResponseUserBuilder> {
   @BuiltValueField(wireName: r'email')
@@ -34,6 +36,9 @@ abstract class ProfilePatchResponseUser implements Built<ProfilePatchResponseUse
 
   @BuiltValueField(wireName: r'profile')
   ProfileRow? get profile;
+
+  @BuiltValueField(wireName: r'birthDate')
+  Date? get birthDate;
 
   ProfilePatchResponseUser._();
 
@@ -74,6 +79,10 @@ class _$ProfilePatchResponseUserSerializer implements PrimitiveSerializer<Profil
     yield object.profile == null
         ? null
         : serializers.serialize(object.profile, specifiedType: const FullType.nullable(ProfileRow));
+    yield r'birthDate';
+    yield object.birthDate == null
+        ? null
+        : serializers.serialize(object.birthDate, specifiedType: const FullType.nullable(Date));
   }
 
   @override
@@ -121,6 +130,11 @@ class _$ProfilePatchResponseUserSerializer implements PrimitiveSerializer<Profil
               serializers.deserialize(value, specifiedType: const FullType.nullable(ProfileRow)) as ProfileRow?;
           if (valueDes == null) continue;
           result.profile.replace(valueDes);
+          break;
+        case r'birthDate':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(Date)) as Date?;
+          if (valueDes == null) continue;
+          result.birthDate = valueDes;
           break;
         default:
           unhandled.add(key);

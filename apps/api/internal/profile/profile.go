@@ -25,6 +25,9 @@ type User struct {
 	Email     string
 	Name      *string
 	CreatedAt time.Time
+	// BirthDate is the optional birth date at midnight UTC. Personal data:
+	// shown to its user, never logged, never given to an AI provider.
+	BirthDate *time.Time
 }
 
 // Profile is a user's profile.
@@ -106,9 +109,12 @@ type PreferencesChange struct {
 }
 
 // Change is what a request changes: nil leaves the name or a whole section
-// as it is. The values are valid already (the HTTP edge's body rule).
+// as it is, and a BirthDate that is not Set leaves the birth date (a nil
+// Value clears it). The values are valid already (the HTTP edge's body
+// rule).
 type Change struct {
 	Name        *string
+	BirthDate   Field[time.Time]
 	Profile     *ProfileChange
 	Preferences *PreferencesChange
 }
@@ -148,6 +154,11 @@ func (s *Service) Update(ctx context.Context, userID string, c Change) (View, er
 				}
 			}
 		}
+		if c.BirthDate.Set {
+			if err := q.SetUserBirthDate(ctx, store.SetUserBirthDateParams{ID: userID, BirthDate: c.BirthDate.Value}); err != nil {
+				return fmt.Errorf("set the birth date: %w", err)
+			}
+		}
 		if c.Profile != nil {
 			if err := q.UpsertUserProfile(ctx, profileParams(userID, *c.Profile)); err != nil {
 				return fmt.Errorf("write the profile: %w", err)
@@ -170,13 +181,13 @@ func (s *Service) Update(ctx context.Context, userID string, c Change) (View, er
 }
 
 func load(ctx context.Context, q *store.Queries, userID string) (View, error) {
-	user, err := q.UserByID(ctx, userID)
+	user, err := q.ProfileUserByID(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return View{}, ErrNoUser
 	} else if err != nil {
 		return View{}, fmt.Errorf("load the user: %w", err)
 	}
-	view := View{User: User{ID: user.ID, Email: user.Email, Name: user.Name, CreatedAt: user.CreatedAt}}
+	view := View{User: User{ID: user.ID, Email: user.Email, Name: user.Name, CreatedAt: user.CreatedAt, BirthDate: user.BirthDate}}
 	switch r, err := q.UserProfileByUser(ctx, userID); {
 	case err == nil:
 		view.Profile = &Profile{
