@@ -7,10 +7,10 @@
  * Format `YYYY-MM-DD.N`, with `-draft` while counsel has not approved the texts.
  * Kept apart from the texts so client components can import it cheaply.
  */
-export const LEGAL_VERSION = '2026-11-24.1-draft'
+export const LEGAL_VERSION = '2026-12-03.1-draft'
 
 /** Date the documents take effect (YYYY-MM-DD). */
-export const LEGAL_EFFECTIVE_DATE = '2026-11-24'
+export const LEGAL_EFFECTIVE_DATE = '2026-12-03'
 
 /**
  * True until counsel approves the texts. Clients show a draft notice while it

@@ -132,7 +132,7 @@ func TestRequestBodiesAreJudgedAsTheNextJSAPIJudgesThem(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadAuthValidation(t)
 	if g.LegalVersion != legal.Version {
-		t.Fatalf("auth-validation.json was recorded with legal version %q; it is %q now: run apps/web/scripts/golden-auth-validation.ts again", g.LegalVersion, legal.Version)
+		t.Fatalf("auth-validation.json was recorded with legal version %q; it is %q now: replace the old version string with the new one in the file (its note says why)", g.LegalVersion, legal.Version)
 	}
 	simplifiedCases := judge(t, []goldenSection{
 		{name: "login", rule: httpapi.LoginBody, cases: g.Login},
@@ -149,7 +149,7 @@ func TestAccountRequestBodiesAreJudgedAsTheNextJSAPIJudgesThem(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadAccountValidation(t)
 	if g.LegalVersion != legal.Version {
-		t.Fatalf("account-validation.json was recorded with legal version %q; it is %q now: run apps/web/scripts/golden-account-validation.ts again", g.LegalVersion, legal.Version)
+		t.Fatalf("account-validation.json was recorded with legal version %q; it is %q now: replace the old version string with the new one in the file (its note says why)", g.LegalVersion, legal.Version)
 	}
 	judge(t, []goldenSection{
 		{name: "forgot", rule: httpapi.PasswordForgotBody, cases: g.Forgot},

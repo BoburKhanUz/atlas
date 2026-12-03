@@ -6,8 +6,9 @@
  * DRAFT (LEGAL_DRAFT): written from the actual data flows (docs/ai/privacy.md)
  * for counsel to review. Counsel fills the [bracketed] placeholders, decides
  * the open points (hosting location under the Law on Personal Data, Article
- * 27-1; cross-border transfers to the AI providers), then LEGAL_DRAFT becomes
- * false and LEGAL_VERSION changes.
+ * 27-1; cross-border transfers to the AI providers; whether a minimum age or
+ * a form of parental consent beyond the registration box is needed for
+ * users under 18), then LEGAL_DRAFT becomes false and LEGAL_VERSION changes.
  */
 import { LEGAL_DRAFT, LEGAL_EFFECTIVE_DATE, LEGAL_VERSION } from './version'
 
@@ -39,6 +40,7 @@ const PRIVACY: LegalDocument = {
       heading: 'Qanday ma’lumotlarni yig‘amiz',
       paragraphs: [
         '• Hisob: email manzilingiz, ixtiyoriy ismingiz va parolingiz. Parol faqat qaytarib bo‘lmaydigan xesh ko‘rinishida saqlanadi.',
+        '• Tug‘ilgan sana: ro‘yxatdan o‘tishda kiritsangiz saqlanadi; kiritish majburiy emas. U boshqa foydalanuvchilarga ko‘rsatilmaydi, AI xizmatlariga yuborilmaydi va xizmat jurnallariga yozilmaydi.',
         '• Profil va uslub: siz kiritgan uslub va rang afzalliklari, jins va bichim kabi ixtiyoriy profil ma’lumotlari.',
         '• Garderob: siz yuklagan kiyim rasmlari (asl nusxa va kichiklashtirilgan nusxalari), AI aniqlagan va siz tuzatgan belgilar: toifa, rang, mavsum va boshqalar.',
         '• Obrazlar: saqlagan obrazlaringiz, ularning nomlari va siz bergan baholar.',
@@ -53,6 +55,7 @@ const PRIVACY: LegalDocument = {
       heading: 'Ma’lumotlardan nima uchun foydalanamiz',
       paragraphs: [
         '• Xizmatni ko‘rsatish: kiyimlaringizni tahlil qilish, obraz tavsiya qilish, stilist javoblari va ob-havoga moslash.',
+        '• Yoshingiz: tug‘ilgan sanani kelgusida yoshingizga mos tavsiyalar berish uchun saqlaymiz. Hozircha undan boshqa hech narsa uchun foydalanilmaydi; yoshga mos tavsiyalar ishga tushirilsa, bu haqda shu siyosatda yozamiz.',
         '• Hisobingiz xavfsizligi: kirishni tekshirish, sessiyalarni boshqarish, parolni tiklash va suiiste’molni cheklash.',
         '• Xizmat sifati: xatolar haqidagi hisobotlar va AI so‘rovlarining texnik ko‘rsatkichlari (tezlik, xato turi, sarf). Bu ko‘rsatkichlarda shaxsiy kontent bo‘lmaydi.',
         'Ma’lumotlaringizni sotmaymiz va reklama uchun ishlatmaymiz.',
@@ -63,10 +66,10 @@ const PRIVACY: LegalDocument = {
       paragraphs: [
         'Ayrim funksiyalar uchun ma’lumotlar O‘zbekistondan tashqaridagi xizmat ko‘rsatuvchilarga yuboriladi:',
         '• OpenAI — kiyim rasmlarini tahlil qilish. Rasm yuborishdan oldin qayta kodlanadi, undan EXIF va GPS kabi metama’lumotlar olib tashlanadi; fayl nomi yuborilmaydi.',
-        '• Google (Gemini API) — stilist javoblari va obraz izohlari. Unga xabaringiz, kiyimlaringizning katalog belgilari (masalan, “qora, jinsi shim, kuz”), uslub va rang afzalliklaringiz, rang profilingiz xulosasi, ob-havo va tadbir yuboriladi.',
+        '• OpenAI — stilist javoblari va obraz izohlari. Unga xabaringiz, kiyimlaringizning katalog belgilari (masalan, “qora, jinsi shim, kuz”), uslub va rang afzalliklaringiz, rang profilingiz xulosasi, ob-havo va tadbir yuboriladi.',
         '• Open-Meteo — ob-havo. Unga faqat yaxlitlangan koordinatalar yuboriladi.',
-        'Bu xizmatlarga ismingiz, email manzilingiz va ichki identifikatorlar yuborilmaydi. Stilistga yozgan matningiz esa o‘zgarishsiz yuboriladi: unga boshqa odamlarning shaxsiy ma’lumotlarini yozmang.',
-        'Pullik API shartlariga ko‘ra OpenAI va Google bu ma’lumotlarni o‘z modellarini o‘qitish uchun ishlatmaydi. Ular suiiste’molni aniqlash uchun ma’lumotlarni cheklangan muddat saqlaydi: OpenAI — 30 kungacha, Google — 55 kun.',
+        'Bu xizmatlarga ismingiz, email manzilingiz, tug‘ilgan sanangiz va ichki identifikatorlar yuborilmaydi. Stilistga yozgan matningiz esa o‘zgarishsiz yuboriladi: unga boshqa odamlarning shaxsiy ma’lumotlarini yozmang.',
+        'Pullik API shartlariga ko‘ra OpenAI bu ma’lumotlarni o‘z modellarini o‘qitish uchun ishlatmaydi. U suiiste’molni aniqlash uchun ma’lumotlarni 30 kungacha saqlaydi.',
         'Parolni tiklash xatlari pochta xizmati orqali yuboriladi: [pochta xizmati nomi va joylashuvi]. Unga faqat email manzilingiz va bir martalik havola beriladi.',
       ],
     },
@@ -83,12 +86,18 @@ const PRIVACY: LegalDocument = {
       paragraphs: [
         'Profil, garderob va obrazlaringizni ilovaning o‘zida ko‘rishingiz va tahrirlashingiz mumkin.',
         'Hisobingizni ilovada o‘chirishingiz mumkin: Profil → Hisobni o‘chirish.',
+        'Tug‘ilgan sanani o‘zgartirish yoki o‘chirish hozircha ilovada yo‘q: buning uchun [aloqa email manzili] ga yozing.',
         'Boshqa so‘rovlar, masalan ma’lumotlaringiz nusxasi uchun [aloqa email manzili] ga yozing.',
       ],
     },
     {
-      heading: 'Yosh chegarasi',
-      paragraphs: ['Lookly faqat 18 yoshdan katta foydalanuvchilar uchun. 18 yoshga to‘lmagan bo‘lsangiz, ilovadan foydalanmang.'],
+      heading: 'Voyaga yetmaganlar',
+      paragraphs: [
+        '18 yoshga to‘lmagan foydalanuvchi Lookly’dan faqat ota-onasi yoki vasiysi (qonuniy vakili) roziligi bilan foydalanishi mumkin. Ro‘yxatdan o‘tishdagi rozilik belgisi shu rozilikni ham tasdiqlaydi.',
+        'Tug‘ilgan sanani hujjat bilan tekshirmaymiz va shaxsni tasdiqlovchi hujjat so‘ramaymiz.',
+        'Voyaga yetmagan foydalanuvchining ma’lumotlari boshqa foydalanuvchilarniki kabi himoyalanadi: sotilmaydi va reklama uchun ishlatilmaydi.',
+        'Ota-ona yoki vasiy farzandining ma’lumotlari nusxasini olish yoki hisobini o‘chirishni so‘rash uchun [aloqa email manzili] ga yozishi mumkin. 18 yoshga to‘lmagan foydalanuvchi ota-ona yoki vasiy roziligisiz ro‘yxatdan o‘tganini bilsak, hisobni cheklashimiz yoki o‘chirishimiz mumkin.',
+      ],
     },
     {
       heading: 'Xavfsizlik',
@@ -123,7 +132,10 @@ const TERMS: LegalDocument = {
     {
       heading: 'Kim foydalanishi mumkin',
       paragraphs: [
-        'Lookly’dan faqat 18 yoshdan katta shaxslar foydalanishi mumkin. Ro‘yxatdan o‘tishda to‘g‘ri email kiriting va parolingizni hech kimga bermang. Hisobingizdagi harakatlar uchun o‘zingiz javobgarsiz.',
+        'Lookly’dan 18 yoshga to‘lgan shaxslar foydalanishi mumkin. 18 yoshga to‘lmagan shaxs Lookly’dan faqat ota-onasi yoki vasiysi (qonuniy vakili) roziligi bilan foydalanishi mumkin.',
+        'Ro‘yxatdan o‘tishda rozilik belgisini qo‘yib, siz ushbu shartlar va Maxfiylik siyosatiga rozi ekaningizni, 18 yoshga to‘lmagan bo‘lsangiz esa ota-onangiz yoki vasiyingiz ham rozi ekanini tasdiqlaysiz.',
+        'Ota-ona yoki vasiy farzandining hisobini o‘chirishni istalgan vaqtda so‘rashi mumkin (Maxfiylik siyosatiga qarang).',
+        'Ro‘yxatdan o‘tishda to‘g‘ri email kiriting, tug‘ilgan sanani kiritsangiz, to‘g‘risini kiriting va parolingizni hech kimga bermang. Hisobingizdagi harakatlar uchun o‘zingiz javobgarsiz.',
       ],
     },
     {
