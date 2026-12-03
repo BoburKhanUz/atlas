@@ -24,30 +24,8 @@ import 'outfit_detail_controller.dart';
 import 'outfit_images.dart';
 import 'outfit_labels.dart';
 
-/// The icon of an occasion's chip (the mockup's briefcase for "Ish").
-LucideGlyph occasionGlyph(String occasion) => switch (occasion) {
-  'work' => LucideGlyph.briefcase,
-  'wedding' => LucideGlyph.gem,
-  'date' => LucideGlyph.heart,
-  'travel' => LucideGlyph.plane,
-  'casual' => LucideGlyph.shirt,
-  _ => LucideGlyph.calendar,
-};
-
-/// The icon of the weather chip for the backend's canonical condition.
-LucideGlyph weatherGlyph(String? condition) => switch (condition) {
-  'clear' => LucideGlyph.sun,
-  'partly_cloudy' => LucideGlyph.cloudSun,
-  'cloudy' => LucideGlyph.cloud,
-  'rain' => LucideGlyph.cloudRain,
-  'thunderstorm' => LucideGlyph.cloudLightning,
-  'snow' => LucideGlyph.snowflake,
-  'fog' => LucideGlyph.cloudFog,
-  _ => LucideGlyph.thermometer,
-};
-
 /// A stored outfit (the owner's mockup `design/m5-outfit-detail.png`): its
-/// name, what it is for, the weather and the match; its clothes, each opening
+/// name, what it is for, the weather and the match; its items, each opening
 /// its own page; why it fits; rename and delete at the top, save or unsave
 /// pinned at the bottom.
 class OutfitDetailScreen extends ConsumerWidget {
@@ -86,7 +64,7 @@ class OutfitDetailScreen extends ConsumerWidget {
       body = _Details(
         outfit: outfit,
         onExpired: c.refreshImages,
-        // The garment may be corrected or deleted on its page: the outfit is
+        // The item may be corrected or deleted on its page: the outfit is
         // read again on the way back (it stays on screen meanwhile).
         onOpenItem: busy
             ? null
@@ -179,8 +157,8 @@ class OutfitDetailScreen extends ConsumerWidget {
 }
 
 /// "Saqlanganlardan olish" / "Saqlash", the white pill pinned at the bottom.
-/// The bookmark goes when it would leave "Saqlanganlardan" no room on one
-/// line (a narrow phone at large text): a word is never split.
+/// On a narrow phone at large text the label's type shrinks just enough for
+/// "Saqlanganlardan" to stay whole beside the bookmark or the spinner.
 class _SaveButton extends StatelessWidget {
   const _SaveButton({required this.saved, required this.loading, required this.onPressed});
   final bool saved;
@@ -190,30 +168,36 @@ class _SaveButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = saved ? 'Saqlanganlardan olish' : 'Saqlash';
+    final scaler = MediaQuery.textScalerOf(context);
     return LayoutBuilder(
       builder: (context, box) {
-        final style = Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 16);
+        final style = LooklyPillButton.labelStyle(context);
         var word = 0.0;
         for (final w in label.split(' ')) {
           final p = TextPainter(
             text: TextSpan(text: w, style: style),
             textDirection: TextDirection.ltr,
-            textScaler: MediaQuery.textScalerOf(context),
+            textScaler: scaler,
             maxLines: 1,
           )..layout();
           word = math.max(word, p.width);
           p.dispose();
         }
-        // The pill's sides (20 each), the icon (22) and the gap after it (8).
-        final roomWithIcon = box.maxWidth - 2 * 20 - 22 - AtlasSpacing.xs - 1;
-        return LooklyPillButton(
+        final room = LooklyPillButton.labelRoom(box.maxWidth);
+        final pill = LooklyPillButton(
           key: const Key('outfitDetail.toggleSave'),
           label: label,
-          glyph: word <= roomWithIcon ? (saved ? LucideGlyph.bookmarkMinus : LucideGlyph.bookmarkPlus) : null,
+          glyph: saved ? LucideGlyph.bookmarkMinus : LucideGlyph.bookmarkPlus,
           filled: false,
           expand: true,
           loading: loading,
           onPressed: onPressed,
+        );
+        if (word <= room || word == 0) return pill;
+        final size = style?.fontSize ?? 16;
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scaler.scale(size) / size * room / word)),
+          child: pill,
         );
       },
     );
@@ -318,8 +302,6 @@ class _Details extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final weather = OutfitLabels.snapshot(outfit.weatherSnapshot);
-    final snapshot = outfit.weatherSnapshot.isMap ? outfit.weatherSnapshot.asMap : const <Object?, Object?>{};
-    final condition = snapshot['condition'];
     final reasons = outfit.reasons.toList();
     final explanation = outfit.explanation;
     return ListView(
@@ -338,15 +320,15 @@ class _Details extends StatelessWidget {
             if (outfit.occasion case final o?)
               _Chip(
                 key: const Key('outfitDetail.chip.occasion'),
-                glyph: occasionGlyph(o),
+                glyph: OutfitLabels.occasionGlyph(o),
                 label: OutfitLabels.occasion(o),
               ),
             if (weather != null)
               _Chip(
                 key: const Key('outfitDetail.chip.weather'),
-                glyph: weatherGlyph(condition is String ? condition : null),
+                glyph: OutfitLabels.weatherGlyph(OutfitLabels.snapshotCondition(outfit.weatherSnapshot)),
                 label: weather,
-                semanticLabel: 'Ob-havo: $weather',
+                semanticLabel: 'Ob-havo: ${weather.replaceAll('°', ' daraja').replaceAll(' · ', ', ')}',
               ),
             if (outfit.score case final score?)
               _Chip(
@@ -365,6 +347,17 @@ class _Details extends StatelessWidget {
             children: [
               const _CardTitle(glyph: LucideGlyph.shirt, label: 'Kiyimlar'),
               const SizedBox(height: AtlasSpacing.xs),
+              // Every item of the outfit was deleted from the wardrobe (the
+              // outfit's items go with them).
+              if (outfit.items.isEmpty)
+                Padding(
+                  key: const Key('outfitDetail.noItems'),
+                  padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
+                  child: Text(
+                    'Bu obrazdagi kiyimlar garderobdan o‘chirilgan.',
+                    style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                  ),
+                ),
               for (final (i, item) in outfit.items.indexed) ...[
                 if (i > 0) const Divider(height: 1, thickness: 1, color: AtlasColors.hairline),
                 _ItemRow(
@@ -460,8 +453,8 @@ class _CardTitle extends StatelessWidget {
   }
 }
 
-/// One garment: its photo on the cut-out colour, its name, what it is in
-/// the outfit and its colours; the whole row opens the garment's page.
+/// One item: its photo on the cut-out colour, its name, what it is in
+/// the outfit and its colours; the whole row opens the item's page.
 class _ItemRow extends StatelessWidget {
   const _ItemRow({required this.item, required this.onExpired, required this.onTap});
   final OutfitDetailItem item;
@@ -471,17 +464,18 @@ class _ItemRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final garment = item.item;
-    final name = WardrobeLabels.subcategory(garment.subcategory.text ?? garment.category);
-    final line = [
+    final wardrobeItem = item.item;
+    final name = WardrobeLabels.subcategory(wardrobeItem.subcategory.text ?? wardrobeItem.category);
+    final parts = [
       OutfitLabels.role(item.role.text),
-      garment.colors.map(WardrobeLabels.color).join(', '),
-    ].where((x) => x.isNotEmpty).join(' · ');
+      wardrobeItem.colors.map(WardrobeLabels.color).join(', '),
+    ].where((x) => x.isNotEmpty);
+    final line = parts.join(' · ');
     return Semantics(
-      key: Key('outfitDetail.item.${garment.id}'),
+      key: Key('outfitDetail.item.${wardrobeItem.id}'),
       button: true,
       enabled: onTap != null,
-      label: line.isEmpty ? name : '$name, $line',
+      label: [name, ...parts].join(', '),
       onTap: onTap,
       excludeSemantics: true,
       child: Material(
@@ -502,7 +496,9 @@ class _ItemRow extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.all(AtlasSpacing.xxs),
                         child: StoredItemImage(
-                          image: garment.images.where((im) => im.isPrimary).firstOrNull ?? garment.images.firstOrNull,
+                          image:
+                              wardrobeItem.images.where((im) => im.isPrimary).firstOrNull ??
+                              wardrobeItem.images.firstOrNull,
                           onExpired: onExpired,
                           fit: BoxFit.contain,
                         ),
@@ -632,7 +628,6 @@ class _RenameSheetState extends State<_RenameSheet> {
                 controller: _text,
                 autofocus: true,
                 maxLength: OutfitName.maxLength,
-                textCapitalization: TextCapitalization.sentences,
                 onChanged: (_) => setState(() {}),
                 buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
                   '$currentLength / $maxLength',
@@ -640,6 +635,7 @@ class _RenameSheetState extends State<_RenameSheet> {
                 ),
                 decoration: const InputDecoration(
                   hintText: 'Masalan: Juma kuni ofis',
+                  hintMaxLines: 2,
                   filled: true,
                   fillColor: AtlasColors.lilac,
                   border: OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),

@@ -14,9 +14,9 @@ import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_header_card.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_pill_row.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../../weather/presentation/weather_card.dart' show weatherIcon;
 import '../../weather/presentation/weather_strip.dart';
 import '../../weather/presentation/weather_visuals.dart';
 import '../data/outfits_repository.dart';
@@ -476,7 +476,7 @@ class _OutfitRow extends StatelessWidget {
               Text(date, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
               if (weather != null) ...[
                 const SizedBox(height: AtlasSpacing.sm),
-                _WeatherTag(icon: weather.$1, label: weather.$2),
+                _WeatherTag(glyph: weather.$1, label: weather.$2),
               ],
             ],
           );
@@ -543,19 +543,19 @@ class _OutfitRow extends StatelessWidget {
   }
 
   /// The icon and "+8° · Bulutli" of the weather the outfit was made for.
-  static (IconData, String)? _weatherOf(OutfitSummary o) {
+  static (LucideGlyph, String)? _weatherOf(OutfitSummary o) {
     final map = o.weatherSnapshot.isMap ? o.weatherSnapshot.asMap : const <Object?, Object?>{};
     final t = map['temperature'];
     final c = map['condition'];
     final parts = [if (t is num) signedTemperature(t), if (c is String) OutfitLabels.shortCondition(c)];
     if (parts.isEmpty) return null;
-    return (c is String ? weatherIcon(c) : Icons.thermostat_rounded, parts.join(' · '));
+    return (OutfitLabels.weatherGlyph(c is String ? c : null), parts.join(' · '));
   }
 }
 
 class _WeatherTag extends StatelessWidget {
-  const _WeatherTag({required this.icon, required this.label});
-  final IconData icon;
+  const _WeatherTag({required this.glyph, required this.label});
+  final LucideGlyph glyph;
   final String label;
 
   @override
@@ -566,7 +566,7 @@ class _WeatherTag extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 18, color: AtlasColors.accent),
+          LucideIcon(glyph, size: 18, color: AtlasColors.accent),
           const SizedBox(width: 6),
           Flexible(
             child: Text(

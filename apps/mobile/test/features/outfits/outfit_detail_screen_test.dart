@@ -9,6 +9,7 @@ import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
 import 'package:atlas_mobile/features/outfits/presentation/outfit_detail_screen.dart';
+import 'package:atlas_mobile/features/outfits/presentation/outfit_labels.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/item_detail_screen.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -86,6 +87,9 @@ class DetailApp {
 
   Map<String, Object?> Function() detail = outfitJson;
 
+  /// The outfit cannot be read (a server error).
+  bool failGet = false;
+
   List<Object?> get patches =>
       h.backend.to(_path).where((r) => r.method == 'PATCH').map((r) => jsonDecode(r.bodyText)).toList();
   int get gets => h.backend.to(_path).where((r) => r.method == 'GET').length;
@@ -97,7 +101,7 @@ class DetailApp {
     h.backend.script(P.generate, [JsonReply(200, generateJson())]);
     h.backend.handlers[P.outfits] = (r) => JsonReply(200, listJson([summaryJson('o1')]));
     h.backend.handlers[_path] = (r) => switch (r.method) {
-      'GET' => JsonReply(200, detail()),
+      'GET' => failGet ? JsonReply(500, errorBody('INTERNAL')) : JsonReply(200, detail()),
       'PATCH' => JsonReply(
         200,
         rowJson(
@@ -196,7 +200,8 @@ void main() {
   test('each occasion has its own Lucide icon', () {
     expect(
       {
-        for (final o in ['work', 'wedding', 'date', 'travel', 'casual', 'other', 'unknown']) o: occasionGlyph(o),
+        for (final o in ['work', 'wedding', 'date', 'travel', 'casual', 'other', 'unknown'])
+          o: OutfitLabels.occasionGlyph(o),
       },
       {
         'work': LucideGlyph.briefcase,
@@ -214,7 +219,7 @@ void main() {
     expect(
       {
         for (final c in ['clear', 'partly_cloudy', 'cloudy', 'rain', 'thunderstorm', 'snow', 'fog', 'unknown', null])
-          c: weatherGlyph(c),
+          c: OutfitLabels.weatherGlyph(c),
       },
       {
         'clear': LucideGlyph.sun,
@@ -330,6 +335,63 @@ void main() {
     expect(tester.widget<RoundIconButton>(_key('outfitDetail.back')).onPressed, isNotNull);
   });
 
+  testWidgets('rename and delete spin while they are sent; nothing else can start', (tester) async {
+    final app = DetailApp(tester);
+    await app.open();
+    final gate = Gate();
+    app.h.backend.gates[_path] = gate;
+    await app.tap(_key('outfitDetail.rename'));
+    await tester.enterText(_key('outfitDetail.nameField'), 'Dushanba');
+    await tester.tap(_key('outfitDetail.nameSave'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.rename')).loading, isTrue);
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.delete')).loading, isFalse);
+    expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).onPressed, isNull);
+    // System back waits too.
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byType(OutfitDetailScreen), findsOneWidget);
+    gate.open();
+    await app.settle();
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.rename')).loading, isFalse);
+
+    final hold = Gate();
+    app.h.backend.gates[_path] = hold;
+    await app.tap(_key('outfitDetail.delete'));
+    await tester.tap(_key('outfitDetail.confirmDelete'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.delete')).loading, isTrue);
+    expect(tester.widget<RoundIconButton>(_key('outfitDetail.rename')).onPressed, isNull);
+    hold.open();
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(OutfitDetailScreen), findsNothing);
+  });
+
+  testWidgets('a page that did not load: back works, rename, delete and save are not shown', (tester) async {
+    final app = DetailApp(tester)..failGet = true;
+    await app.open();
+    expect(find.text('Qayta urinish'), findsOneWidget);
+    expect(_key('outfitDetail.rename'), findsNothing);
+    expect(_key('outfitDetail.delete'), findsNothing);
+    expect(_key('outfitDetail.toggleSave'), findsNothing);
+    await app.tap(_key('outfitDetail.back'));
+    expect(find.byType(OutfitDetailScreen), findsNothing);
+  });
+
+  testWidgets('an outfit whose items were all deleted says so in its card', (tester) async {
+    final app = DetailApp(tester)
+      ..detail = () {
+        final j = outfitJson();
+        ((j['outfit']! as Map)['items'] as List).clear();
+        return j;
+      };
+    await app.open();
+    expect(find.text('Bu obrazdagi kiyimlar garderobdan o‘chirilgan.'), findsOneWidget);
+  });
+
   testWidgets('screen readers: the buttons, the chips and each garment as one button', (tester) async {
     final semantics = tester.ensureSemantics();
     final app = DetailApp(tester);
@@ -347,12 +409,15 @@ void main() {
       matchesSemantics(label: 'O‘chirish', isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
     );
     expect(tester.getSemantics(_key('outfitDetail.chip.occasion')), matchesSemantics(label: 'Ish'));
-    expect(tester.getSemantics(_key('outfitDetail.chip.weather')), matchesSemantics(label: 'Ob-havo: 8° · Bulutli'));
+    expect(
+      tester.getSemantics(_key('outfitDetail.chip.weather')),
+      matchesSemantics(label: 'Ob-havo: 8 daraja, Bulutli'),
+    );
     expect(tester.getSemantics(_key('outfitDetail.chip.score')), matchesSemantics(label: 'Moslik 86 foiz'));
     expect(
       tester.getSemantics(_key('outfitDetail.item.coat1')),
       matchesSemantics(
-        label: 'Palto, Tashqi kiyim · Kulrang',
+        label: 'Palto, Tashqi kiyim, Kulrang',
         isButton: true,
         hasEnabledState: true,
         isEnabled: true,
@@ -440,6 +505,35 @@ void main() {
         reason: 'not under the pill',
       );
       expectWhole(tester, 'end');
+      expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).glyph, LucideGlyph.bookmarkMinus);
+
+      // While saving, the spinner takes the icon's place; the label stays whole.
+      final gate = Gate();
+      app.h.backend.gates[_path] = gate;
+      await tester.tap(_key('outfitDetail.toggleSave'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).loading, isTrue);
+      expectWhole(tester, 'saving');
+      gate.open();
+      await app.settle();
+
+      // The rename sheet: whole, its buttons 48 pt and inside the screen.
+      await app.tap(_key('outfitDetail.rename'));
+      for (final t in find.descendant(of: find.byType(BottomSheet), matching: find.byType(RichText)).evaluate()) {
+        final p = t.renderObject! as RenderParagraph;
+        expect(p.didExceedMaxLines, isFalse, reason: '"${p.text.toPlainText()}" in the sheet: cut');
+        expect(
+          p.size.width,
+          greaterThanOrEqualTo(p.getMinIntrinsicWidth(double.infinity) - 0.5),
+          reason: '"${p.text.toPlainText()}" in the sheet: no word split',
+        );
+      }
+      for (final k in ['outfitDetail.nameSave', 'outfitDetail.nameCancel']) {
+        final r = tester.getRect(_key(k));
+        expect(r.height, greaterThanOrEqualTo(48 - 0.01), reason: k);
+        expect(r.bottom, lessThanOrEqualTo(h), reason: k);
+      }
       expect(tester.takeException(), isNull);
     });
   }

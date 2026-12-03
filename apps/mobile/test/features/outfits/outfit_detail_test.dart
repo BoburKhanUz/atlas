@@ -86,6 +86,48 @@ void main() {
     expect(d.h.backend.to(path).where((r) => r.method == 'GET'), hasLength(gets + 1), reason: 'reloaded after it');
   });
 
+  test('a reload that ends while a change is sent waits for it: one PATCH, fresh data after', () async {
+    final d = Detail();
+    final holdGet = Completer<void>();
+    final holdPatch = Completer<void>();
+    var gets = 0;
+    d.h.backend.handlers[path] = (r) async {
+      if (r.method == 'PATCH') {
+        await holdPatch.future;
+        return JsonReply(200, rowJson('o1', isSaved: false));
+      }
+      gets++;
+      if (gets == 1) return JsonReply(200, detailJson('o1'));
+      if (gets == 2) await holdGet.future;
+      final fresh = detailJson('o1', isSaved: false); // the server after the PATCH
+      ((fresh['outfit']! as Map)['reasons'] as List)
+        ..clear()
+        ..add('Yangilangan');
+      return JsonReply(200, fresh);
+    };
+    await d.open();
+    final reload = d.ctl.reload(); // back from an item page
+    await pumpEventQueue();
+    final save = d.ctl.setSaved(saved: false);
+    await pumpEventQueue();
+    expect(d.state.running, OutfitAction.unsave);
+    holdGet.complete();
+    await reload;
+    expect(d.state.running, OutfitAction.unsave, reason: 'the reload does not end the change');
+    await d.ctl.setSaved(saved: false); // a second tap meanwhile
+    holdPatch.complete();
+    await save;
+    for (var i = 0; i < 10; i++) {
+      await pumpEventQueue();
+    }
+    expect(d.patchBodies, [
+      {'isSaved': false},
+    ]);
+    expect(d.state.outfit!.isSaved, isFalse);
+    expect(d.state.outfit!.reasons, ['Yangilangan'], reason: 'the item data read after the change');
+    expect(gets, 3, reason: 'read again once the change ended');
+  });
+
   test('unsave / save: PATCH {isSaved}', () async {
     final d = Detail();
     d.patchReplies = [JsonReply(200, rowJson('o1', isSaved: false)), JsonReply(200, rowJson('o1'))];

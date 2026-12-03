@@ -61,6 +61,11 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
   /// reload when the action ends.
   bool _imagesWanted = false;
 
+  /// A reload ended while an action ran: its result was dropped (it would
+  /// end the action early, and the action rebuilds from the outfit it began
+  /// with). Read again when the action ends.
+  bool _reloadWanted = false;
+
   @override
   OutfitDetailState build() {
     _images = RefreshThrottle.forSignedUrls(ref);
@@ -83,7 +88,17 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
   /// After an action: the reload an expired image asked for meanwhile
   /// (forced: the report was not served).
   void _afterAction() {
-    if (!_imagesWanted || !ref.mounted || state.status == OutfitDetailStatus.deleted) return;
+    if (!ref.mounted || state.status == OutfitDetailStatus.deleted || state.status == OutfitDetailStatus.notFound) {
+      return;
+    }
+    if (_reloadWanted) {
+      // A full read also renews the images.
+      _reloadWanted = false;
+      _imagesWanted = false;
+      unawaited(reload());
+      return;
+    }
+    if (!_imagesWanted) return;
     _imagesWanted = false;
     unawaited(_images.run(_reloadImages, later: _refreshImagesLater, force: true));
   }
@@ -102,10 +117,18 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
     try {
       final outfit = await ref.read(outfitsRepositoryProvider).get(id);
       if (!ref.mounted) return;
+      if (state.running != null) {
+        _reloadWanted = true;
+        return;
+      }
       state = OutfitDetailState(status: OutfitDetailStatus.ready, outfit: outfit);
     } catch (error, stack) {
       final f = failureOf(error, stack);
       if (!ref.mounted) return;
+      if (state.running != null) {
+        _reloadWanted = true;
+        return;
+      }
       if (_gone(f)) return _markGone(f);
       state = state.copyWith(
         status: state.outfit == null ? OutfitDetailStatus.loadFailed : OutfitDetailStatus.ready,

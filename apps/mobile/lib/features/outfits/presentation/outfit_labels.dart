@@ -1,5 +1,7 @@
 import 'package:built_value/json_object.dart';
 
+import '../../../core/widgets/lucide_icon.dart';
+
 /// Uzbek labels for outfit values of the contract (unknown values are shown
 /// as they are).
 abstract final class OutfitLabels {
@@ -44,6 +46,35 @@ abstract final class OutfitLabels {
   static String shortCondition(String v) => v == 'clear' ? 'Ochiq' : condition(v);
 
   static String temperature(num t) => '${t.round()}°';
+
+  /// The icon of an occasion (the outfit page's briefcase for "Ish").
+  static LucideGlyph occasionGlyph(String occasion) => switch (occasion) {
+    'work' => LucideGlyph.briefcase,
+    'wedding' => LucideGlyph.gem,
+    'date' => LucideGlyph.heart,
+    'travel' => LucideGlyph.plane,
+    'casual' => LucideGlyph.shirt,
+    _ => LucideGlyph.calendar,
+  };
+
+  /// The icon of the backend's canonical weather condition (a thermometer
+  /// when it is unknown).
+  static LucideGlyph weatherGlyph(String? condition) => switch (condition) {
+    'clear' => LucideGlyph.sun,
+    'partly_cloudy' => LucideGlyph.cloudSun,
+    'cloudy' => LucideGlyph.cloud,
+    'rain' => LucideGlyph.cloudRain,
+    'thunderstorm' => LucideGlyph.cloudLightning,
+    'snow' => LucideGlyph.snowflake,
+    'fog' => LucideGlyph.cloudFog,
+    _ => LucideGlyph.thermometer,
+  };
+
+  /// The condition of a stored `weatherSnapshot`, when it has one.
+  static String? snapshotCondition(JsonObject snapshot) {
+    final c = snapshot.isMap ? snapshot.asMap['condition'] : null;
+    return c is String ? c : null;
+  }
 
   /// "18° · Bulutli" from a stored `weatherSnapshot` (only known keys; `{}`
   /// when the outfit was made without weather → null).

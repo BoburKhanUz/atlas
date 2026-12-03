@@ -43,6 +43,16 @@ class LooklyPillButton extends StatelessWidget {
     return width + 2 * _densePad + 18 + _denseGap + 1;
   }
 
+  /// The label's style of a pill that is not [dense].
+  static TextStyle? labelStyle(BuildContext context) =>
+      Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, fontSize: 16);
+
+  /// The room a [width] wide pill that is not [dense] leaves its label beside
+  /// an icon or the spinner.
+  static double labelRoom(double width) => width - 2 * _pad - _icon - AtlasSpacing.xs - 1;
+
+  static const _pad = 20.0;
+  static const _icon = 22.0;
   static const _densePad = 6.0;
   static const _denseGap = 6.0;
 
@@ -77,8 +87,8 @@ class LooklyPillButton extends StatelessWidget {
     final iconWidget = loading
         ? SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
         : switch ((glyph, icon)) {
-            (final g?, _) => LucideIcon(g, color: fg, size: iconOnly ? 24 : (dense ? 18 : 22)),
-            (_, final i?) => Icon(i, color: fg, size: iconOnly ? 24 : (dense ? 18 : 22)),
+            (final g?, _) => LucideIcon(g, color: fg, size: iconOnly ? 24 : (dense ? 18 : _icon)),
+            (_, final i?) => Icon(i, color: fg, size: iconOnly ? 24 : (dense ? 18 : _icon)),
             _ => null,
           };
     return Semantics(
@@ -110,7 +120,7 @@ class LooklyPillButton extends StatelessWidget {
                   : ConstrainedBox(
                       constraints: const BoxConstraints(minHeight: 48),
                       child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: dense ? _densePad : 20, vertical: 10),
+                        padding: EdgeInsets.symmetric(horizontal: dense ? _densePad : _pad, vertical: 10),
                         child: Row(
                           mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.center,
