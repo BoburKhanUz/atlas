@@ -58,6 +58,8 @@ const (
 	msgGuardianConsent  = "Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
 	msgGuardianRenewed  = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
 	msgBirthDateInvalid = "Tug‘ilgan sana noto‘g‘ri."
+	// msgBirthDateTooYoung: a real birth date of someone under minimumAge.
+	msgBirthDateTooYoung = "Lookly’dan 13 yoshdan boshlab foydalanish mumkin."
 )
 
 // The validator's own messages (zod's Uzbek locale).
@@ -326,8 +328,13 @@ var newPasswordRule = textRule{checks: []check{func(s string) string {
 	return ""
 }, maxLength(200, "")}}
 
-// Birth dates (owner decisions, 2026-11-27): optional, no minimum age.
+// Birth dates (owner decisions, 2026-11-27 and 2026-12-03): optional; one
+// that is given must be of someone at least minimumAge years old. The date
+// is not checked against a document, so the minimum holds only for the
+// dates people give.
 const (
+	// minimumAge in whole years, by the calendar (OldEnough).
+	minimumAge = 13
 	// birthDateEarliest is the earliest birth date taken.
 	birthDateEarliest = "1900-01-01"
 	// tashkentOffset: the day that "today" means is the calendar day in
@@ -337,13 +344,17 @@ const (
 
 // birthDateRule is an optional birth date judged at the moment now: a
 // string of exactly YYYY-MM-DD (ASCII digits) that is a real calendar date,
-// from 1900-01-01 to today in Tashkent. Anything else, of whatever type, is
-// the one message.
+// from 1900-01-01 to today in Tashkent; anything else, of whatever type, is
+// the one message. Of someone under minimumAge today in Tashkent, it is
+// refused with its own message.
 func birthDateRule(now time.Time) textRule {
 	today := now.UTC().Add(tashkentOffset).Format(time.DateOnly)
 	return textRule{optional: true, typeMessage: msgBirthDateInvalid, checks: []check{func(s string) string {
 		if !ValidBirthDate(s, today) {
 			return msgBirthDateInvalid
+		}
+		if !OldEnough(s, today) {
+			return msgBirthDateTooYoung
 		}
 		return ""
 	}}}
@@ -366,6 +377,20 @@ func ValidBirthDate(s, today string) bool {
 		return false
 	}
 	return s >= birthDateEarliest && s <= today
+}
+
+// OldEnough reports whether someone born on birth is at least minimumAge
+// on today, both valid YYYY-MM-DD dates (ValidBirthDate): the age goes up on
+// the month and day of birth, so someone born on 29 February is a year older
+// on 1 March in a year without one. Strings of this form compare as their
+// dates do, and "YYYY-02-29" of a year without one sits between the 28th
+// and 1 March.
+func OldEnough(birth, today string) bool {
+	year, err := strconv.Atoi(today[:4])
+	if err != nil {
+		return false
+	}
+	return birth <= fmt.Sprintf("%04d", year-minimumAge)+today[4:]
 }
 
 // deviceNameRule: trimmed first, then at most the session protocol's limit.

@@ -32,6 +32,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _password = TextEditingController();
   final _consent = GlobalKey<FormFieldState<bool>>();
   DateTime? _birthDate;
+  final _birthDateKey = GlobalKey();
   bool _loadingLegal = false;
   String? _error;
 
@@ -45,6 +46,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _submit() async {
     if (!(_form.currentState?.validate() ?? false)) return;
+    final birthDate = _birthDate;
+    // Under 13: the field says so; nothing is sent.
+    if (birthDate != null && !oldEnough(birthDate, tashkentToday(ref.read(birthDateClockProvider)()))) {
+      final field = _birthDateKey.currentContext;
+      if (field != null) await Scrollable.ensureVisible(field, duration: const Duration(milliseconds: 200));
+      return;
+    }
     setState(() => _error = null);
     TextInput.finishAutofillContext();
     final name = _name.text.trim();
@@ -128,7 +136,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             PasswordRules(controller: _password),
           ],
         ),
-        BirthDateField(enabled: !busy, onChanged: (v) => _birthDate = v),
+        BirthDateField(key: _birthDateKey, enabled: !busy, onChanged: (v) => _birthDate = v),
       ],
       children: [
         const SizedBox(height: AtlasSpacing.sm),

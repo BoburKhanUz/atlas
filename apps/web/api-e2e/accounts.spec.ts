@@ -82,6 +82,14 @@ test.describe('accounts', () => {
     const future = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate: '2999-01-01' } })
     expect(future.status).toBe(400)
     expect(future.body).toMatchObject({ code: 'VALIDATION_ERROR', error: 'Tug‘ilgan sana noto‘g‘ri.' })
+    // 13 or older (owner decision, 2026-12-03): a child's date is refused, at sign-up too.
+    const child = new Date(Date.now() + 5 * 3600_000 - 11 * 365 * 86400_000).toISOString().slice(0, 10)
+    const young = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate: child } })
+    expect(young.status).toBe(400)
+    expect(young.body).toMatchObject({ code: 'VALIDATION_ERROR', error: 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.' })
+    const youngSignUp = await api.post('/api/v1/auth/register', { mobile: true, data: { ...uniqueUser('b9-child'), ...box, birthDate: child } })
+    expect(youngSignUp.status).toBe(400)
+    expect(youngSignUp.body).toMatchObject({ details: [{ path: 'birthDate', message: 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.' }] })
     const cleared = await api.patch('/api/v1/profile', { bearer: token, data: { birthDate: null } })
     expect((cleared.body.user as { birthDate: string | null }).birthDate).toBeNull()
 

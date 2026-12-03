@@ -2786,7 +2786,7 @@
                 "type": "null"
               }
             ],
-            "description": "The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" Never sent to an AI provider."
+            "description": "The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider."
           }
         },
         "type": "object"
@@ -3057,7 +3057,7 @@
             "type": "boolean"
           },
           "birthDate": {
-            "description": "Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). No minimum age. Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" Never sent to an AI provider.",
+            "description": "Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.",
             "format": "date",
             "type": "string"
           }

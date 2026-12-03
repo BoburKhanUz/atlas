@@ -6,9 +6,9 @@
  * DRAFT (LEGAL_DRAFT): written from the actual data flows (docs/ai/privacy.md)
  * for counsel to review. Counsel fills the [bracketed] placeholders, decides
  * the open points (hosting location under the Law on Personal Data, Article
- * 27-1; cross-border transfers to the AI providers; whether a minimum age or
- * a form of parental consent beyond the registration box is needed for
- * users under 18), then LEGAL_DRAFT becomes false and LEGAL_VERSION changes.
+ * 27-1; cross-border transfers to the AI providers; whether the minimum age
+ * of 13 (owner decision, 2026-12-03) and the registration box as the
+ * parent's consent for users of 13 to 17 meet Uzbek law), then LEGAL_DRAFT becomes false and LEGAL_VERSION changes.
  */
 import { LEGAL_DRAFT, LEGAL_EFFECTIVE_DATE, LEGAL_VERSION } from './version'
 
@@ -55,7 +55,7 @@ const PRIVACY: LegalDocument = {
       heading: 'Ma’lumotlardan nima uchun foydalanamiz',
       paragraphs: [
         '• Xizmatni ko‘rsatish: kiyimlaringizni tahlil qilish, obraz tavsiya qilish, stilist javoblari va ob-havoga moslash.',
-        '• Yoshingiz: tug‘ilgan sanani kelgusida yoshingizga mos tavsiyalar berish uchun saqlaymiz. Hozircha undan boshqa hech narsa uchun foydalanilmaydi; yoshga mos tavsiyalar ishga tushirilsa, bu haqda shu siyosatda yozamiz.',
+        '• Yoshingiz: kiritilgan tug‘ilgan sana bo‘yicha 13 yoshga to‘lmaganlarni ro‘yxatdan o‘tkazmaymiz. Sanani kelgusida yoshingizga mos tavsiyalar berish uchun ham saqlaymiz. Undan boshqa hech narsa uchun foydalanilmaydi; yoshga mos tavsiyalar ishga tushirilsa, bu haqda shu siyosatda yozamiz.',
         '• Hisobingiz xavfsizligi: kirishni tekshirish, sessiyalarni boshqarish, parolni tiklash va suiiste’molni cheklash.',
         '• Xizmat sifati: xatolar haqidagi hisobotlar va AI so‘rovlarining texnik ko‘rsatkichlari (tezlik, xato turi, sarf). Bu ko‘rsatkichlarda shaxsiy kontent bo‘lmaydi.',
         'Ma’lumotlaringizni sotmaymiz va reklama uchun ishlatmaymiz.',
@@ -93,10 +93,11 @@ const PRIVACY: LegalDocument = {
     {
       heading: 'Voyaga yetmaganlar',
       paragraphs: [
-        '18 yoshga to‘lmagan foydalanuvchi Lookly’dan faqat ota-onasi yoki vasiysi (qonuniy vakili) roziligi bilan foydalanishi mumkin. Ro‘yxatdan o‘tishdagi rozilik belgisi shu rozilikni ham tasdiqlaydi.',
+        'Lookly 13 yoshga to‘lmagan bolalar uchun mo‘ljallanmagan va biz ulardan ataylab ma’lumot yig‘maymiz. Kiritilgan tug‘ilgan sana 13 yoshga to‘lmaganni ko‘rsatsa, ro‘yxatdan o‘tkazmaymiz.',
+        '13 yoshdan 18 yoshgacha bo‘lgan foydalanuvchi Lookly’dan faqat ota-onasi yoki vasiysi (qonuniy vakili) roziligi bilan foydalanishi mumkin. Ro‘yxatdan o‘tishdagi rozilik belgisi shu rozilikni ham tasdiqlaydi.',
         'Tug‘ilgan sanani hujjat bilan tekshirmaymiz va shaxsni tasdiqlovchi hujjat so‘ramaymiz.',
         'Voyaga yetmagan foydalanuvchining ma’lumotlari boshqa foydalanuvchilarniki kabi himoyalanadi: sotilmaydi va reklama uchun ishlatilmaydi.',
-        'Ota-ona yoki vasiy farzandining ma’lumotlari nusxasini olish yoki hisobini o‘chirishni so‘rash uchun [aloqa email manzili] ga yozishi mumkin. 18 yoshga to‘lmagan foydalanuvchi ota-ona yoki vasiy roziligisiz ro‘yxatdan o‘tganini bilsak, hisobni cheklashimiz yoki o‘chirishimiz mumkin.',
+        'Ota-ona yoki vasiy farzandining ma’lumotlari nusxasini olish yoki hisobini o‘chirishni so‘rash uchun [aloqa email manzili] ga yozishi mumkin. Foydalanuvchi 13 yoshga to‘lmaganini yoki 18 yoshga to‘lmagan foydalanuvchi ota-ona yoki vasiy roziligisiz ro‘yxatdan o‘tganini bilsak, hisobni cheklashimiz yoki o‘chirishimiz mumkin.',
       ],
     },
     {
@@ -132,7 +133,7 @@ const TERMS: LegalDocument = {
     {
       heading: 'Kim foydalanishi mumkin',
       paragraphs: [
-        'Lookly’dan 18 yoshga to‘lgan shaxslar foydalanishi mumkin. 18 yoshga to‘lmagan shaxs Lookly’dan faqat ota-onasi yoki vasiysi (qonuniy vakili) roziligi bilan foydalanishi mumkin.',
+        'Lookly’dan 13 yoshga to‘lgan shaxslar foydalanishi mumkin; 13 yoshga to‘lmaganlar undan foydalana olmaydi. 13 yoshdan 18 yoshgacha bo‘lgan shaxs Lookly’dan faqat ota-onasi yoki vasiysi (qonuniy vakili) roziligi bilan foydalanishi mumkin.',
         'Ro‘yxatdan o‘tishda rozilik belgisini qo‘yib, siz ushbu shartlar va Maxfiylik siyosatiga rozi ekaningizni, 18 yoshga to‘lmagan bo‘lsangiz esa ota-onangiz yoki vasiyingiz ham rozi ekanini tasdiqlaysiz.',
         'Ota-ona yoki vasiy farzandining hisobini o‘chirishni istalgan vaqtda so‘rashi mumkin (Maxfiylik siyosatiga qarang).',
         'Ro‘yxatdan o‘tishda to‘g‘ri email kiriting, tug‘ilgan sanani kiritsangiz, to‘g‘risini kiriting va parolingizni hech kimga bermang. Hisobingizdagi harakatlar uchun o‘zingiz javobgarsiz.',

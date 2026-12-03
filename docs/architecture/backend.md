@@ -204,8 +204,9 @@ and the rate limiter.
   policy and, for a minor, a parent's or guardian's consent) or, from app versions
   released before it, `ageConfirmed: true`; the consent row records each as sent
   (`guardianConsent` column, migration 00003). An optional `birthDate` (YYYY-MM-DD, a
-  real date from 1900-01-01 to today in Tashkent, no minimum age) is stored on the
-  user's row. Two registrations of
+  real date from 1900-01-01 to today in Tashkent, of someone at least 13 that day in
+  Tashkent: `OldEnough`, the age going up on the month and day of birth; owner decision
+  2026-12-03) is stored on the user's row; a younger one is refused on `birthDate`. Two registrations of
   one email at once give one `201` and `CONFLICT` for the rest, never a partial account
   (tested with four at once). Ids and times are written by Go: ids in the shape of
   Prisma's cuid (`platform.NewID`), times from the database clock in UTC.

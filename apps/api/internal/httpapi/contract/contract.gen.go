@@ -1948,7 +1948,7 @@ type PreferencesRow struct {
 
 // ProfilePatchRequest defines model for ProfilePatchRequest.
 type ProfilePatchRequest struct {
-	// BirthDate The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." Never sent to an AI provider.
+	// BirthDate The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 13 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
 	BirthDate   nullable.Nullable[string] `json:"birthDate,omitempty"`
 	Name        *string                   `json:"name,omitempty"`
 	Preferences *struct {
@@ -2053,7 +2053,7 @@ type RegisterRequest struct {
 	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	AgeConfirmed *bool `json:"ageConfirmed,omitempty"`
 
-	// BirthDate Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). No minimum age. Refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." Never sent to an AI provider.
+	// BirthDate Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 13 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
 	BirthDate *string `json:"birthDate,omitempty"`
 
 	// DeviceName Mobile only: a label for the device in the session list (ignored for web).

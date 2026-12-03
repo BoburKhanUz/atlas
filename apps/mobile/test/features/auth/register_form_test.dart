@@ -32,6 +32,7 @@ Future<void> turn(WidgetTester tester, String wheel, int rows) async {
   }
 }
 
+const _tooYoung = 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
 const _rule = 'Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.';
 
 /// Registration's new parts (owner decision, 2026-12-03): the password's
@@ -181,6 +182,59 @@ void main() {
     await turn(tester, 'month', 11); // dekabr
     await turn(tester, 'day', 9); // 10 → after today
     expect(tester.widget<Text>(find.byKey(const Key('birthDate.value'))).data, '2026-yil 4-dekabr');
+  });
+
+  test('13 or older, by the calendar (as the server judges it)', () {
+    // Worked out by hand: the age goes up on the month and day of birth;
+    // born on 29 February, 13 on 1 March in a year without one.
+    for (final (birth, today, ok) in [
+      (DateTime(2013, 12, 4), DateTime(2026, 12, 4), true),
+      (DateTime(2013, 12, 5), DateTime(2026, 12, 4), false),
+      (DateTime(2014, 1, 1), DateTime(2026, 12, 31), false),
+      (DateTime(2013, 12, 31), DateTime(2026, 12, 31), true),
+      (DateTime(1900), DateTime(2026, 12, 4), true),
+      (DateTime(2015, 3, 1), DateTime(2028, 2, 29), false),
+      (DateTime(2015, 2, 28), DateTime(2028, 2, 29), true),
+      (DateTime(2016, 2, 29), DateTime(2029, 2, 28), false),
+      (DateTime(2016, 2, 29), DateTime(2029, 3, 1), true),
+    ]) {
+      expect(oldEnough(birth, today), ok, reason: '$birth on $today');
+    }
+  });
+
+  testWidgets('a date of someone under 13: said under the field, and no account is asked for', (tester) async {
+    final app = await open(tester); // 3 December 2026 in Tashkent
+    await app.fillRegister();
+    await app.tap(find.byKey(const Key('register.birthDate')));
+    await turn(tester, 'year', 7); // 2013
+    await turn(tester, 'month', 11); // dekabr
+    await turn(tester, 'day', 3); // 4: 13 tomorrow
+    await app.tap(find.byKey(const Key('birthDate.done')));
+    expect(find.text('2013-yil 4-dekabr'), findsOneWidget);
+    expect(find.text(_tooYoung), findsOneWidget);
+    expect(find.text('Ixtiyoriy. Boshqalarga ko‘rinmaydi.'), findsNothing);
+
+    await app.tickConsent();
+    await app.tap(find.byKey(const Key('register.submit')));
+    expect(app.h.backend.calls(P.register), 0);
+
+    // 3 December 2013: 13 today. The message goes and the account is asked for.
+    await app.tap(find.byKey(const Key('register.birthDate')));
+    await turn(tester, 'day', -1);
+    await app.tap(find.byKey(const Key('birthDate.done')));
+    expect(find.text(_tooYoung), findsNothing);
+    await app.tap(find.byKey(const Key('register.submit')));
+    expect(app.registerBody(0), containsPair('birthDate', '2013-12-03'));
+  });
+
+  testWidgets('with a screen reader: the field says the date is too young', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = await open(tester);
+    await app.tap(find.byKey(const Key('register.birthDate')));
+    await turn(tester, 'year', 10); // 2016: ten
+    await app.tap(find.byKey(const Key('birthDate.done')));
+    expect(tester.getSemantics(find.byKey(const Key('register.birthDate'))).hint, _tooYoung);
+    semantics.dispose();
   });
 
   testWidgets('day and month wheels loop: before the 1st comes the 31st, before yanvar dekabr', (tester) async {

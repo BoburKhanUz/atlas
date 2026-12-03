@@ -24,9 +24,25 @@ DateTime tashkentToday(DateTime now) {
 /// The earliest birth date the server accepts.
 final DateTime earliestBirthDate = DateTime(1900);
 
+/// Lookly is for people of 13 or older (owner decision, 2026-12-03); the
+/// server refuses a younger birth date with the same words.
+const tooYoungMessage = 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
+
+/// Whether someone born on [birth] is 13 on [today] (calendar dates), as the
+/// server judges it: the age goes up on the month and day of birth, so
+/// someone born on 29 February is 13 on 1 March in a year without one.
+bool oldEnough(DateTime birth, DateTime today) {
+  final latest = (today.year - 13, today.month, today.day);
+  if (birth.year != latest.$1) return birth.year < latest.$1;
+  if (birth.month != latest.$2) return birth.month < latest.$2;
+  return birth.day <= latest.$3;
+}
+
 /// An optional birth date (registration): a field that opens a picker with
 /// day, month and year wheels in Uzbek; a cross clears it. The value is a
-/// calendar date (local midnight); null when not given.
+/// calendar date (local midnight); null when not given. A date of someone
+/// under 13 is said under the field ([tooYoungMessage]); the form checks it
+/// with [oldEnough] before sending.
 class BirthDateField extends ConsumerStatefulWidget {
   const BirthDateField({super.key, required this.onChanged, this.enabled = true});
 
@@ -56,11 +72,12 @@ class _BirthDateFieldState extends ConsumerState<BirthDateField> {
   Widget build(BuildContext context) {
     final value = _value;
     final text = Theme.of(context).textTheme;
+    final tooYoung = value != null && !oldEnough(value, tashkentToday(ref.watch(birthDateClockProvider)()));
     return Semantics(
       button: true,
       label: _label,
       value: value == null ? 'tanlanmagan' : uzbekFullDate(value),
-      hint: 'Boshqalarga ko‘rinmaydi.',
+      hint: tooYoung ? tooYoungMessage : 'Boshqalarga ko‘rinmaydi.',
       enabled: widget.enabled,
       excludeSemantics: true,
       onTap: widget.enabled ? _pick : null,
@@ -88,7 +105,7 @@ class _BirthDateFieldState extends ConsumerState<BirthDateField> {
                     icon: const LucideIcon(LucideGlyph.x, size: 22, color: AtlasColors.textSecondary),
                     onPressed: () => _set(null),
                   ),
-          ).copyWith(enabled: widget.enabled),
+          ).copyWith(enabled: widget.enabled, errorText: tooYoung ? tooYoungMessage : null, errorMaxLines: 3),
           child: Text(value == null ? '' : uzbekFullDate(value), style: text.bodyLarge),
         ),
       ),

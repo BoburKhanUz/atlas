@@ -19,7 +19,7 @@ part 'register_request.g.dart';
 /// * [name]
 /// * [password] - A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.\"
 /// * [guardianConsent] - The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
-/// * [birthDate] - Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). No minimum age. Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" Never sent to an AI provider.
+/// * [birthDate] - Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.
 @BuiltValue()
 abstract class RegisterRequest implements Built<RegisterRequest, RegisterRequestBuilder> {
   /// The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
@@ -49,7 +49,7 @@ abstract class RegisterRequest implements Built<RegisterRequest, RegisterRequest
   @BuiltValueField(wireName: r'guardianConsent')
   bool? get guardianConsent;
 
-  /// Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). No minimum age. Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" Never sent to an AI provider.
+  /// Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.
   @BuiltValueField(wireName: r'birthDate')
   Date? get birthDate;
 

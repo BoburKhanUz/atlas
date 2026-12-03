@@ -25,6 +25,7 @@ const (
 	wantGuardianRegister  = "Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
 	wantGuardianReconsent = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
 	wantBirthDate         = "Tug‘ilgan sana noto‘g‘ri."
+	wantTooYoung          = "Lookly’dan 13 yoshdan boshlab foydalanish mumkin."
 
 	// Unchanged texts the restated vectors also carry.
 	wantConsentMissing   = "Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering."
@@ -155,10 +156,14 @@ func TestTheOwnersRulesForRegistration(t *testing.T) {
 
 		// The birth date: optional; a real date from 1900-01-01 to today in Tashkent.
 		accepted("a birth date", registerWith(`"guardianConsent":true,"birthDate":"1995-07-14"`), `{`+base+`,"guardianConsent":true,"birthDate":"1995-07-14"}`),
-		accepted("a minor's birth date (no minimum age)", registerWith(`"guardianConsent":true,"birthDate":"2015-03-01"`), `{`+base+`,"guardianConsent":true,"birthDate":"2015-03-01"}`),
+		// 13 or older (owner decision, 2026-12-03): the clock is 4 December in Tashkent.
+		accepted("13 today in Tashkent (still 12 by the UTC day)", registerWith(`"guardianConsent":true,"birthDate":"2013-12-04"`), `{`+base+`,"guardianConsent":true,"birthDate":"2013-12-04"}`),
+		no("13 tomorrow", registerWith(`"guardianConsent":true,"birthDate":"2013-12-05"`), detail{"birthDate", wantTooYoung}),
+		no("a child of 11", registerWith(`"guardianConsent":true,"birthDate":"2015-03-01"`), detail{"birthDate", wantTooYoung}),
 		accepted("29 February of a leap year", registerWith(`"guardianConsent":true,"birthDate":"2000-02-29"`), `{`+base+`,"guardianConsent":true,"birthDate":"2000-02-29"}`),
 		accepted("1900-01-01, the earliest", registerWith(`"guardianConsent":true,"birthDate":"1900-01-01"`), `{`+base+`,"guardianConsent":true,"birthDate":"1900-01-01"}`),
-		accepted("today in Tashkent, still yesterday in UTC", registerWith(`"guardianConsent":true,"birthDate":"2026-12-04"`), `{`+base+`,"guardianConsent":true,"birthDate":"2026-12-04"}`),
+		no("today in Tashkent: a real date, too young", registerWith(`"guardianConsent":true,"birthDate":"2026-12-04"`), detail{"birthDate", wantTooYoung}),
+		no("tomorrow in Tashkent: not a birth date at all", registerWith(`"guardianConsent":true,"birthDate":"2026-12-05"`), detail{"birthDate", wantBirthDate}),
 		accepted("a birth date with an installed app's consent", registerWith(`"ageConfirmed":true,"birthDate":"1990-01-31"`), `{`+base+`,"ageConfirmed":true,"birthDate":"1990-01-31"}`),
 	}
 	for _, d := range []struct{ name, value string }{
@@ -226,7 +231,9 @@ func TestTheOwnersRulesForTheProfile(t *testing.T) {
 	cases := []golden.ValidationCase{
 		accepted("a birth date", `{"birthDate":"1995-07-14"}`, `{"birthDate":"1995-07-14"}`),
 		accepted("null clears the birth date", `{"birthDate":null}`, `{"birthDate":null}`),
-		accepted("today in Tashkent", `{"birthDate":"2026-12-04"}`, `{"birthDate":"2026-12-04"}`),
+		accepted("13 today in Tashkent", `{"birthDate":"2013-12-04"}`, `{"birthDate":"2013-12-04"}`),
+		no("13 tomorrow", `{"birthDate":"2013-12-05"}`, detail{"birthDate", wantTooYoung}),
+		no("today in Tashkent: too young", `{"birthDate":"2026-12-04"}`, detail{"birthDate", wantTooYoung}),
 		accepted("with the name and a section", `{"name":"Aziza","birthDate":"2000-02-29","profile":{"height":170}}`, `{"name":"Aziza","birthDate":"2000-02-29","profile":{"height":170}}`),
 		accepted("absent: untouched", `{"name":"Aziza"}`, `{"name":"Aziza"}`),
 		no("tomorrow in Tashkent", `{"birthDate":"2026-12-05"}`, detail{"birthDate", wantBirthDate}),
@@ -252,4 +259,35 @@ func TestTheOwnersRuleForTheResetPassword(t *testing.T) {
 		no("digits only", `{`+token+`,"password":"20261203"}`, detail{"password", wantNewPassword}),
 		no("seven characters", `{`+token+`,"password":"parol12"}`, detail{"password", wantNewPassword}),
 	}}})
+}
+
+// The minimum age, 13, by the calendar (owner decision, 2026-12-03): a
+// person is 13 on the day of the month and day they were born, 13 years on;
+// someone born on 29 February is 13 on 1 March in a year without one.
+// Worked out by hand.
+func TestOldEnough(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		birth, today string
+		want         bool
+	}{
+		{"2013-12-04", "2026-12-04", true},
+		{"2013-12-05", "2026-12-04", false},
+		{"2013-12-03", "2026-12-04", true},
+		{"2014-01-01", "2026-12-31", false},
+		{"2013-12-31", "2026-12-31", true},
+		{"2013-01-01", "2026-01-01", true},
+		{"2014-01-01", "2026-01-01", false},
+		{"1900-01-01", "2026-12-04", true},
+		{"2015-02-28", "2028-02-28", true},
+		{"2015-03-01", "2028-02-29", false}, // 12 until 1 March
+		{"2015-02-28", "2028-02-29", true},
+		{"2016-02-29", "2029-02-28", false}, // born on 29 February: 13 on 1 March
+		{"2016-02-29", "2029-03-01", true},
+		{"2016-02-29", "2032-02-28", true}, // 15 by then
+	} {
+		if got := httpapi.OldEnough(c.birth, c.today); got != c.want {
+			t.Errorf("OldEnough(%s, %s) = %v, want %v", c.birth, c.today, got, c.want)
+		}
+	}
 }

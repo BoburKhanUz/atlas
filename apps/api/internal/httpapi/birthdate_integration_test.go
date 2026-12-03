@@ -21,6 +21,7 @@ import (
 const (
 	msgGuardianRegister = "Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
 	msgBirthDate        = "Tug‘ilgan sana noto‘g‘ri."
+	msgTooYoung         = "Lookly’dan 13 yoshdan boshlab foydalanish mumkin."
 	msgNewPassword      = "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin."
 )
 
@@ -30,6 +31,12 @@ func newConsent(email string) map[string]any {
 }
 
 // storedBirthDate is the user's stored birth date as YYYY-MM-DD, or "".
+// yearsAgo is the date the given number of years before today in Tashkent
+// (the server's clock is the real one here).
+func (a *api) yearsAgo(years int) string {
+	return time.Now().UTC().Add(5*time.Hour).AddDate(-years, 0, 0).Format(time.DateOnly)
+}
+
 func (a *api) storedBirthDate(userID string) string {
 	a.t.Helper()
 	var d *time.Time
@@ -129,6 +136,9 @@ func TestRegistrationWithTheConsentBoxAndABirthDate(t *testing.T) {
 	early := newConsent(a.newEmail())
 	early["birthDate"] = "1899-12-31"
 	a.refusedOn(a.do(call{path: "/api/v1/auth/register", body: early}), "birthDate", msgBirthDate)
+	child := newConsent(a.newEmail())
+	child["birthDate"] = a.yearsAgo(12)
+	a.refusedOn(a.do(call{path: "/api/v1/auth/register", body: child}), "birthDate", msgTooYoung)
 	unticked := newConsent(a.newEmail())
 	unticked["guardianConsent"] = false
 	a.refusedOn(a.do(call{path: "/api/v1/auth/register", body: unticked}), "guardianConsent", msgGuardianRegister)
@@ -195,6 +205,7 @@ func TestTheBirthDateInTheProfile(t *testing.T) {
 	for _, bad := range []any{"2999-12-31", "1899-12-31", "2023-02-29", "21.03.1987", "", 1987} {
 		a.refusedOn(a.do(patchProfile(m, map[string]any{"name": "Boshqa", "birthDate": bad})), "birthDate", msgBirthDate)
 	}
+	a.refusedOn(a.do(patchProfile(m, map[string]any{"name": "Boshqa", "birthDate": a.yearsAgo(12)})), "birthDate", msgTooYoung)
 	if d, name := a.storedBirthDate(id), query[string](a, `SELECT "name" FROM "User" WHERE "id" = $1`, id); d != "1987-03-21" || name != "Aziza K." {
 		t.Errorf("after refusals: %q, %q", d, name)
 	}
