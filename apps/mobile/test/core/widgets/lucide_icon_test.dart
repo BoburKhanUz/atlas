@@ -99,6 +99,35 @@ void main() {
     }
   });
 
+  group('the outfit page icons', () {
+    // Each drawing's extent in the 24×24 box, measured on the official SVGs
+    // (Lucide 1.87.0) with the browser's getBBox.
+    final expected = {
+      LucideGlyph.bookmarkPlus: const Rect.fromLTRB(5, 3, 19, 21),
+      LucideGlyph.bookmarkMinus: const Rect.fromLTRB(5, 3, 19, 21),
+      LucideGlyph.gem: const Rect.fromLTRB(2, 3, 22, 22),
+      LucideGlyph.heart: const Rect.fromLTRB(2, 3.98, 22, 21),
+      LucideGlyph.plane: const Rect.fromLTRB(3, 2.81, 21.19, 21),
+      LucideGlyph.sun: const Rect.fromLTRB(2, 2, 22, 22),
+      LucideGlyph.cloudSun: const Rect.fromLTRB(2, 2, 22, 22),
+      LucideGlyph.cloud: const Rect.fromLTRB(2, 5, 22, 19),
+      LucideGlyph.cloudRain: const Rect.fromLTRB(2, 3, 22, 22),
+      LucideGlyph.cloudLightning: const Rect.fromLTRB(2, 3, 22.01, 22),
+      LucideGlyph.snowflake: const Rect.fromLTRB(2, 3, 22, 21),
+      LucideGlyph.cloudFog: const Rect.fromLTRB(2, 3, 22, 21),
+      LucideGlyph.thermometer: const Rect.fromLTRB(8, 2, 16, 22),
+    };
+    for (final MapEntry(key: glyph, value: rect) in expected.entries) {
+      test('${glyph.name} sits where the SVG puts it', () {
+        final bounds = tight(glyph.outline);
+        expect(bounds.left, moreOrLessEquals(rect.left, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.top, moreOrLessEquals(rect.top, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.right, moreOrLessEquals(rect.right, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
+      });
+    }
+  });
+
   group('the sign-in icons', () {
     // Worked out by hand from the Lucide data.
     final expected = {

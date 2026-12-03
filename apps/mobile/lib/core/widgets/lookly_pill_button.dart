@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import 'lucide_icon.dart';
 
 /// The pill buttons of the M5 mockups: violet gradient ([filled], the main
 /// action: "Qo‘shish", "Boshqa variant", "Saqlash") or white without an
@@ -12,6 +13,7 @@ class LooklyPillButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.glyph,
     this.filled = true,
     this.selected = false,
     this.expand = false,
@@ -49,6 +51,9 @@ class LooklyPillButton extends StatelessWidget {
   /// Null: disabled.
   final VoidCallback? onPressed;
   final IconData? icon;
+
+  /// A Lucide icon in place of [icon].
+  final LucideGlyph? glyph;
   final bool filled;
 
   /// A secondary pill that is on (a given like): soft violet.
@@ -71,7 +76,11 @@ class LooklyPillButton extends StatelessWidget {
     const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
     final iconWidget = loading
         ? SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
-        : (icon == null ? null : Icon(icon, color: fg, size: iconOnly ? 24 : (dense ? 18 : 22)));
+        : switch ((glyph, icon)) {
+            (final g?, _) => LucideIcon(g, color: fg, size: iconOnly ? 24 : (dense ? 18 : 22)),
+            (_, final i?) => Icon(i, color: fg, size: iconOnly ? 24 : (dense ? 18 : 22)),
+            _ => null,
+          };
     return Semantics(
       button: true,
       enabled: enabled,

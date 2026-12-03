@@ -94,6 +94,97 @@ class LucideGlyph {
         'a2 2 0 0 1 2-2z',
   ]);
 
+  static const bookmarkPlus = LucideGlyph._('bookmark-plus', [
+    'M12 7v6',
+    'M15 10H9',
+    'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5'
+        'a2 2 0 0 1 2-2z',
+  ]);
+
+  static const bookmarkMinus = LucideGlyph._('bookmark-minus', [
+    'M15 10H9',
+    'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5'
+        'a2 2 0 0 1 2-2z',
+  ]);
+
+  static const gem = LucideGlyph._('gem', [
+    'M10.5 3 8 9l4 13 4-13-2.5-6',
+    'M17 3a2 2 0 0 1 1.6.8l3 4a2 2 0 0 1 .013 2.382l-7.99 10.986a2 2 0 0 1-3.247 0l-7.99-10.986A2 2 0 0 1 2.4 7.8'
+        'l2.998-3.997A2 2 0 0 1 7 3z',
+    'M2 9h20',
+  ]);
+
+  static const heart = LucideGlyph._('heart', [
+    'M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313'
+        'a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5',
+  ]);
+
+  static const plane = LucideGlyph._('plane', [
+    'M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5'
+        'c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2',
+  ]);
+
+  static const sun = LucideGlyph._(
+    'sun',
+    [
+      'M12 2v2',
+      'M12 20v2',
+      'm4.93 4.93 1.41 1.41',
+      'm17.66 17.66 1.41 1.41',
+      'M2 12h2',
+      'M20 12h2',
+      'm6.34 17.66-1.41 1.41',
+      'm19.07 4.93-1.41 1.41',
+    ],
+    [(12, 12, 4)],
+  );
+
+  static const cloudSun = LucideGlyph._('cloud-sun', [
+    'M12 2v2',
+    'm4.93 4.93 1.41 1.41',
+    'M20 12h2',
+    'm19.07 4.93-1.41 1.41',
+    'M15.947 12.65a4 4 0 0 0-5.925-4.128',
+    'M13 22H7a5 5 0 1 1 4.9-6H13a3 3 0 0 1 0 6',
+  ]);
+
+  static const cloud = LucideGlyph._('cloud', ['M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9']);
+
+  static const cloudRain = LucideGlyph._('cloud-rain', [
+    'M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242',
+    'M16 14v6',
+    'M8 14v6',
+    'M12 16v6',
+  ]);
+
+  static const cloudLightning = LucideGlyph._('cloud-lightning', [
+    'M6 16.326A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 .5 8.973',
+    'm13 12-3 5h4l-3 5',
+  ]);
+
+  static const snowflake = LucideGlyph._('snowflake', [
+    'm10 20-1.25-2.5L6 18',
+    'M10 4 8.75 6.5 6 6',
+    'm14 20 1.25-2.5L18 18',
+    'm14 4 1.25 2.5L18 6',
+    'm17 21-3-6h-4',
+    'm17 3-3 6 1.5 3',
+    'M2 12h6.5L10 9',
+    'm20 10-1.5 2 1.5 2',
+    'M22 12h-6.5L14 15',
+    'm4 10 1.5 2L4 14',
+    'm7 21 3-6-1.5-3',
+    'm7 3 3 6h4',
+  ]);
+
+  static const cloudFog = LucideGlyph._('cloud-fog', [
+    'M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242',
+    'M16 17H7',
+    'M17 21H9',
+  ]);
+
+  static const thermometer = LucideGlyph._('thermometer', ['M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0']);
+
   static const shield = LucideGlyph._('shield', [
     'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72'
         'a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z',
