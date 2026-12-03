@@ -111,13 +111,15 @@ void main() {
     await app.start();
     expect(find.text('Aziza'), findsOneWidget);
     expect(find.text('a@test.local'), findsOneWidget);
-    expect(find.textContaining('To‘q ko‘k'), findsOneWidget);
+    // The page's order (M5 mockup): the colour profile, then styles, then colours.
     await tester.scrollUntilVisible(
       find.byKey(const Key('profile.color')),
       200,
       scrollable: find.byType(Scrollable).first,
     );
     expect(find.textContaining('Hali aniqlanmagan'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('To‘q ko‘k'), 200, scrollable: find.byType(Scrollable).first);
+    expect(find.textContaining('To‘q ko‘k'), findsOneWidget);
     await tester.scrollUntilVisible(
       find.byKey(const Key('profile.delete')),
       200,

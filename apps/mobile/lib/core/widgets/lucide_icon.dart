@@ -83,6 +83,38 @@ class LucideGlyph {
 
   static const search = LucideGlyph._('search', ['m21 21-4.34-4.34'], [(11, 11, 8)]);
 
+  static const palette = LucideGlyph._(
+    'palette',
+    ['M12 22a1 1 0 0 1 0-20 10 9 0 0 1 10 9 5 5 0 0 1-5 5h-2.25a1.75 1.75 0 0 0-1.4 2.8l.3.4a1.75 1.75 0 0 1-1.4 2.8z'],
+    [(13.5, 6.5, .5), (17.5, 10.5, .5), (6.5, 12.5, .5), (8.5, 7.5, .5)],
+  );
+
+  static const bookmark = LucideGlyph._('bookmark', [
+    'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5'
+        'a2 2 0 0 1 2-2z',
+  ]);
+
+  static const shield = LucideGlyph._('shield', [
+    'M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72'
+        'a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z',
+  ]);
+
+  static const fileText = LucideGlyph._('file-text', [
+    'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z',
+    'M14 2v5a1 1 0 0 0 1 1h5',
+    'M10 9H8',
+    'M16 13H8',
+    'M16 17H8',
+  ]);
+
+  static const logOut = LucideGlyph._('log-out', [
+    'm16 17 5-5-5-5',
+    'M21 12H9',
+    'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4',
+  ]);
+
+  static const ban = LucideGlyph._('ban', ['M4.929 4.929 19.07 19.071'], [(12, 12, 10)]);
+
   static const pencil = LucideGlyph._('pencil', [
     'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32'
         'a2 2 0 0 0 .83-.497z',

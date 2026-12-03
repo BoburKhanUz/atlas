@@ -7,11 +7,14 @@ import 'package:material_ui/material_ui.dart';
 /// the type shrinks just enough for that word to fit. The words are what a
 /// line may break between: spaces, and after a hyphen ("ob-havo").
 class FittedTitle extends StatelessWidget {
-  const FittedTitle(this.text, {super.key, required this.style, this.textAlign = TextAlign.start});
+  const FittedTitle(this.text, {super.key, required this.style, this.textAlign = TextAlign.start, this.header = true});
 
   final String text;
   final TextStyle? style;
   final TextAlign textAlign;
+
+  /// Read as a heading (false for a label, e.g. under a number).
+  final bool header;
 
   static final _breaks = RegExp(r'[ \t\n]+|(?<=-)');
 
@@ -49,10 +52,8 @@ class FittedTitle extends StatelessWidget {
             fitted = style!.copyWith(fontSize: current);
           }
         }
-        return Semantics(
-          header: true,
-          child: Text(text, textAlign: textAlign, style: fitted),
-        );
+        final label = Text(text, textAlign: textAlign, style: fitted);
+        return header ? Semantics(header: true, child: label) : label;
       },
     );
   }

@@ -20,6 +20,7 @@ class ProfileData {
     this.dislikedStyles = const {},
     this.favoriteColors = const {},
     this.dislikedColors = const {},
+    this.createdAt,
   });
 
   final String email;
@@ -28,6 +29,9 @@ class ProfileData {
   final Set<StyleOption> dislikedStyles;
   final Set<ColorOption> favoriteColors;
   final Set<ColorOption> dislikedColors;
+
+  /// When the account was made ("Lookly bilan noyabr 2026 dan beri").
+  final DateTime? createdAt;
 
   ProfileDraft toDraft() => ProfileDraft(
     name: name ?? '',

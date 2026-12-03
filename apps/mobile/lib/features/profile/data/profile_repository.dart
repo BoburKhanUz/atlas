@@ -25,6 +25,7 @@ class AccountProfileRepository {
       dislikedStyles: parse(p?.dislikedStyles, style),
       favoriteColors: parse(p?.favoriteColors, color),
       dislikedColors: parse(p?.dislikedColors, color),
+      createdAt: r.user.createdAt,
     );
   }
 
