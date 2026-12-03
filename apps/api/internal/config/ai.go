@@ -178,11 +178,22 @@ var (
 	realProviders = describeIDs(aiProviders[1:])
 )
 
+// openAIOnly is why production takes no real provider but OpenAI (owner
+// decision 2026-11-27): users under 18 may join with a parent's or
+// guardian's consent, Gemini's terms forbid apps likely to be used by people
+// under 18, and the privacy policy names OpenAI as the only AI provider.
+const openAIOnly = "the privacy policy names OpenAI as the only AI provider"
+
 // loadAI reads the AI settings in the Next.js parser's order: its first
-// refusal is the refusal. deployed is production or staging (NODE_ENV=
-// production there).
-func loadAI(deployed bool, value func(string) (string, bool)) (AI, *aiRefusal) {
+// refusal is the refusal. A deployed server (production or staging;
+// NODE_ENV=production there) follows the Next.js parser's production rules,
+// and production one more: OpenAI is its only real provider, so the
+// approved list is openai alone and any other provider stops the server.
+// The mock stays governed by AI_ALLOW_MOCK_IN_PRODUCTION.
+func loadAI(env Env, value func(string) (string, bool)) (AI, *aiRefusal) {
 	get := func(name string) string { v, _ := value(name); return v }
+	deployed := env == Production || env == Staging
+	production := env == Production
 
 	if get("LLM_PROVIDER") != "" {
 		return AI{}, refuse("LLM_PROVIDER", "LLM_PROVIDER was removed (the Z.ai provider is gone); use AI_LLM_PROVIDER=mock|gemini|openai")
@@ -294,6 +305,9 @@ func loadAI(deployed bool, value func(string) (string, bool)) (AI, *aiRefusal) {
 
 	// The real providers allowed for any role.
 	approved := []string{AIGemini, AIOpenAI}
+	if production {
+		approved = []string{AIOpenAI}
+	}
 	if raw := get("AI_APPROVED_PROVIDERS"); raw != "" {
 		approved = nil
 		for _, id := range strings.Split(raw, ",") {
@@ -309,9 +323,15 @@ func loadAI(deployed bool, value func(string) (string, bool)) (AI, *aiRefusal) {
 		case slices.ContainsFunc(approved, func(id string) bool { return !slices.Contains(aiProviders, id) }):
 			return AI{}, refuse("AI_APPROVED_PROVIDERS", "AI_APPROVED_PROVIDERS contains an unknown provider (registered: %s)", realProviders)
 		}
+		if production && !slices.Equal(approved, []string{AIOpenAI}) {
+			return AI{}, refuse("AI_APPROVED_PROVIDERS", "AI_APPROVED_PROVIDERS may list only openai in production (%s)", openAIOnly)
+		}
 		slices.Sort(approved)
 	}
 	assertApproved := func(provider, variable string) *aiRefusal {
+		if production && provider != AIMock && provider != AIOpenAI {
+			return refuse(variable, "%s=%s is not allowed in production: production uses openai only (%s)", variable, provider, openAIOnly)
+		}
 		if provider != AIMock && !slices.Contains(approved, provider) {
 			return refuse(variable, "%s=%s is not an approved provider (AI_APPROVED_PROVIDERS)", variable, provider)
 		}

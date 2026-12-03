@@ -57,7 +57,9 @@ func shape(c config.AI) map[string]any {
 
 // The AI settings are read as the Next.js parser reads them: the same
 // environments are accepted, with the same result, and the same refused,
-// with its message. NODE_ENV=production there is production here.
+// with its message. NODE_ENV=production there is staging here: staging
+// keeps the Next.js rules of a deployed server, and production adds one,
+// OpenAI only (TestProductionIsStagingWithOpenAIOnly).
 func TestTheAISettingsAreReadAsTheNextJSParserReadsThem(t *testing.T) {
 	t.Parallel()
 	for _, c := range golden.LoadAIConfig(t).Cases {
@@ -65,6 +67,9 @@ func TestTheAISettingsAreReadAsTheNextJSParserReadsThem(t *testing.T) {
 		for name, value := range c.Env {
 			if name == "NODE_ENV" {
 				vars["LOOKLY_ENV"] = value
+				if value == "production" {
+					vars["LOOKLY_ENV"] = "staging"
+				}
 				continue
 			}
 			vars[name] = value
@@ -90,21 +95,159 @@ func TestTheAISettingsAreReadAsTheNextJSParserReadsThem(t *testing.T) {
 	}
 }
 
-// Staging is a deployed environment: what production refuses, it refuses.
-func TestStagingIsAsStrictAsProductionAboutAI(t *testing.T) {
+// openAIOnlyRefusal is the end of the message of every production refusal
+// of a provider other than OpenAI.
+const openAIOnlyRefusal = "is not allowed in production: production uses openai only (the privacy policy names OpenAI as the only AI provider)"
+
+// namesAnotherProvider says whether an environment selects or approves a
+// real AI provider other than OpenAI.
+func namesAnotherProvider(vars map[string]string) bool {
+	for name, value := range vars {
+		if !strings.HasSuffix(name, "_PROVIDER") && name != "AI_APPROVED_PROVIDERS" {
+			continue
+		}
+		for _, id := range strings.Split(value, ",") {
+			if id = strings.ToLower(strings.TrimSpace(id)); id != "" && id != "mock" && id != "openai" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// Production is staging with one rule more: OpenAI is the only real
+// provider (owner decision 2026-11-27). Of the Next.js parser's production
+// cases, what it refused production refuses; what it accepted with another
+// provider production refuses as such; and what it accepted with OpenAI or
+// an acknowledged mock production accepts, with OpenAI as the only approved
+// provider.
+func TestProductionIsStagingWithOpenAIOnly(t *testing.T) {
 	t.Parallel()
 	for _, c := range golden.LoadAIConfig(t).Cases {
 		if c.Env["NODE_ENV"] != "production" {
 			continue
 		}
-		vars := with(map[string]string{"AI_LLM_PROVIDER": "<unset>", "AI_VISION_PROVIDER": "<unset>", "AI_ALLOW_MOCK_IN_PRODUCTION": "<unset>", "LOOKLY_ENV": "staging"})
+		vars := with(map[string]string{"AI_LLM_PROVIDER": "<unset>", "AI_VISION_PROVIDER": "<unset>", "AI_ALLOW_MOCK_IN_PRODUCTION": "<unset>", "LOOKLY_ENV": "production"})
 		for name, value := range c.Env {
 			if name != "NODE_ENV" {
 				vars[name] = value
 			}
 		}
-		if _, err := config.Load(env(vars)); (err == nil) != c.OK {
-			t.Errorf("%s in staging: %v, in production accepted is %t", c.Name, err, c.OK)
+		got, err := config.Load(env(vars))
+		switch {
+		case !c.OK:
+			if err == nil {
+				t.Errorf("%s: accepted in production, the Next.js parser refused it: %s", c.Name, c.Error)
+			}
+		case namesAnotherProvider(c.Env):
+			if err == nil || !strings.Contains(err.Error(), openAIOnlyRefusal) {
+				t.Errorf("%s: names a provider other than openai, production says %v", c.Name, err)
+			}
+		case err != nil:
+			t.Errorf("%s: refused in production: %v", c.Name, err)
+		default:
+			var want map[string]any
+			if err := json.Unmarshal(c.Config, &want); err != nil {
+				t.Fatal(err)
+			}
+			want["approvedProviders"] = []any{"openai"}
+			if have := shape(got.AI); !reflect.DeepEqual(have, want) {
+				haveJSON, _ := json.Marshal(have)
+				t.Errorf("%s in production:\n got %s\nwant %s with approvedProviders [openai]", c.Name, haveJSON, c.Config)
+			}
+		}
+	}
+}
+
+// Production refuses every real AI provider but OpenAI, in every role and
+// in the approved list, with a message that names the variable (owner
+// decision 2026-11-27: users under 18 may join with a guardian's consent,
+// Gemini's terms forbid apps likely to be used by people under 18, and the
+// privacy policy names OpenAI as the only AI provider). Staging, development
+// and test keep the general rules.
+func TestProductionRefusesEveryAIProviderButOpenAI(t *testing.T) {
+	t.Parallel()
+	openAI := map[string]string{
+		"LOOKLY_ENV":      "production",
+		"AI_LLM_PROVIDER": "openai", "AI_LLM_MODEL": "gpt-test",
+		"AI_VISION_PROVIDER": "openai", "AI_VISION_MODEL": "gpt-vision-test",
+		"OPENAI_API_KEY": "fake-openai-key", "GEMINI_API_KEY": "fake-gemini-key",
+		"AI_ALLOW_MOCK_IN_PRODUCTION": "<unset>",
+	}
+	plus := func(changes map[string]string) map[string]string {
+		vars := with(openAI)
+		for k, v := range changes {
+			if v == "<unset>" {
+				delete(vars, k)
+			} else {
+				vars[k] = v
+			}
+		}
+		return vars
+	}
+	notOpenAI := " is not allowed in production: production uses openai only (the privacy policy names OpenAI as the only AI provider)"
+	approvedOnly := "AI_APPROVED_PROVIDERS: AI_APPROVED_PROVIDERS may list only openai in production (the privacy policy names OpenAI as the only AI provider)"
+
+	for _, c := range []struct {
+		name    string
+		changes map[string]string
+		want    string
+	}{
+		{"gemini for text", map[string]string{"AI_LLM_PROVIDER": "gemini", "AI_LLM_MODEL": "gemini-test"}, "AI_LLM_PROVIDER: AI_LLM_PROVIDER=gemini" + notOpenAI},
+		{"Gemini for text, in capitals", map[string]string{"AI_LLM_PROVIDER": "Gemini", "AI_LLM_MODEL": "gemini-test"}, "AI_LLM_PROVIDER: AI_LLM_PROVIDER=gemini" + notOpenAI},
+		{"gemini for photos", map[string]string{"AI_VISION_PROVIDER": "gemini", "AI_VISION_MODEL": "gemini-vision-test"}, "AI_VISION_PROVIDER: AI_VISION_PROVIDER=gemini" + notOpenAI},
+		{"gemini for the stylist", map[string]string{"AI_STYLIST_PROVIDER": "gemini", "AI_STYLIST_MODEL": "gemini-test"}, "AI_STYLIST_PROVIDER: AI_STYLIST_PROVIDER=gemini" + notOpenAI},
+		{"gemini for the outfit", map[string]string{"AI_OUTFIT_PROVIDER": "gemini", "AI_OUTFIT_MODEL": "gemini-test"}, "AI_OUTFIT_PROVIDER: AI_OUTFIT_PROVIDER=gemini" + notOpenAI},
+		{"gemini for both routes, no text provider", map[string]string{"AI_LLM_PROVIDER": "<unset>", "AI_LLM_MODEL": "<unset>",
+			"AI_STYLIST_PROVIDER": "gemini", "AI_STYLIST_MODEL": "gemini-test", "AI_OUTFIT_PROVIDER": "openai", "AI_OUTFIT_MODEL": "gpt-test"}, "AI_STYLIST_PROVIDER: AI_STYLIST_PROVIDER=gemini" + notOpenAI},
+		{"gemini approved beside openai", map[string]string{"AI_APPROVED_PROVIDERS": "gemini,openai"}, approvedOnly},
+		{"gemini approved alone, and selected", map[string]string{"AI_APPROVED_PROVIDERS": "gemini",
+			"AI_LLM_PROVIDER": "gemini", "AI_LLM_MODEL": "gemini-test", "AI_VISION_PROVIDER": "gemini", "AI_VISION_MODEL": "gemini-vision-test"}, approvedOnly},
+		{"gemini approved in capitals", map[string]string{"AI_APPROVED_PROVIDERS": "openai, GEMINI"}, approvedOnly},
+	} {
+		_, err := config.Load(env(plus(c.changes)))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v, want %q", c.name, err, c.want)
+		}
+		// The rule is production's: elsewhere the same settings start.
+		for _, other := range []string{"staging", "development", "test"} {
+			changes := plus(c.changes)
+			changes["LOOKLY_ENV"] = other
+			if _, err := config.Load(env(changes)); err != nil {
+				t.Errorf("%s in %s: refused: %v", c.name, other, err)
+			}
+		}
+	}
+
+	for _, c := range []struct {
+		name    string
+		changes map[string]string
+	}{
+		{"openai for text and photos", nil},
+		{"openai approved", map[string]string{"AI_APPROVED_PROVIDERS": "openai"}},
+		{"OpenAI approved and selected in capitals", map[string]string{"AI_APPROVED_PROVIDERS": " OpenAI ", "AI_LLM_PROVIDER": "OPENAI"}},
+		{"openai through both routes", map[string]string{"AI_LLM_PROVIDER": "<unset>", "AI_LLM_MODEL": "<unset>",
+			"AI_STYLIST_PROVIDER": "openai", "AI_STYLIST_MODEL": "gpt-test", "AI_OUTFIT_PROVIDER": "openai", "AI_OUTFIT_MODEL": "gpt-test"}},
+		{"openai for text, the acknowledged mock for photos", map[string]string{"AI_VISION_PROVIDER": "mock", "AI_VISION_MODEL": "<unset>", "AI_ALLOW_MOCK_IN_PRODUCTION": "1"}},
+	} {
+		got, err := config.Load(env(plus(c.changes)))
+		if err != nil {
+			t.Errorf("%s: refused: %v", c.name, err)
+			continue
+		}
+		if !reflect.DeepEqual(got.AI.Approved, []string{"openai"}) {
+			t.Errorf("%s: approved %v, want [openai]", c.name, got.AI.Approved)
+		}
+	}
+
+	// Outside production the approved list is unchanged: unset, it is
+	// gemini and openai.
+	for _, other := range []string{"staging", "development", "test"} {
+		vars := plus(nil)
+		vars["LOOKLY_ENV"] = other
+		got, err := config.Load(env(vars))
+		if err != nil || !reflect.DeepEqual(got.AI.Approved, []string{"gemini", "openai"}) {
+			t.Errorf("%s: approved %v (%v), want [gemini openai]", other, got.AI.Approved, err)
 		}
 	}
 }
@@ -116,6 +259,8 @@ func TestTheAIKeysAreNeverPrinted(t *testing.T) {
 		"AI_LLM_PROVIDER": "gemini", "AI_LLM_MODEL": "gemini-flash-test", "GEMINI_API_KEY": "fake-gemini-key-do-not-print",
 		"AI_VISION_PROVIDER": "openai", "AI_VISION_MODEL": "gpt-vision-test", "OPENAI_API_KEY": "fake-openai-key-do-not-print",
 		"AI_ALLOW_MOCK_IN_PRODUCTION": "<unset>", "AI_ROLLOUT_ALLOWLIST": strings.Repeat("a", 64),
+		// Staging: production takes OpenAI only, and two providers are two keys.
+		"LOOKLY_ENV": "staging",
 	})))
 	if err != nil {
 		t.Fatal(err)

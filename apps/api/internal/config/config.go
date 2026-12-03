@@ -359,7 +359,7 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 
 	// The AI providers: the Next.js server's variables, read by its rules.
 	deployed := c.Env == Production || c.Env == Staging
-	if ai, refusal := loadAI(deployed, value); refusal != nil {
+	if ai, refusal := loadAI(c.Env, value); refusal != nil {
 		fail(refusal.variable, "%s", refusal.message)
 	} else {
 		c.AI = ai

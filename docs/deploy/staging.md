@@ -21,7 +21,7 @@ Files:
 |---|---|
 | Server | Ubuntu 24.04 or 26.04 LTS, public IPv4, SSH key login. Estimate: 2 vCPU, 4 GB RAM (the images are built on the server), 40 GB disk |
 | Domain | A host name such as `staging.<your domain>` with a DNS **A** record pointing at the server; it serves the website and the API (`/api/*`), as `lookly.uz` will |
-| AI key | `OPENAI_API_KEY` (text and clothing photos) from a billing-enabled account with a spending limit or budget alert set at the provider. Production does not use Gemini (owner decision 2026-11-27: its terms forbid apps likely to be used by people under 18) |
+| AI key | `OPENAI_API_KEY` (text and clothing photos) from a billing-enabled account with a spending limit or budget alert set at the provider. Production does not use Gemini (owner decision 2026-11-27: its terms forbid apps likely to be used by people under 18); with `LOOKLY_ENV=production` the server refuses to start if any AI setting names a provider other than `openai` |
 | Data | Staging holds test accounts and test images only ([`docs/ai/staging.md`](../ai/staging.md)) |
 
 ## 1. Prepare the server (once)
