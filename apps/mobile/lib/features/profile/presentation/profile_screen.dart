@@ -154,7 +154,8 @@ class ProfileScreen extends ConsumerWidget {
                         label: 'Ilova haqida va yordam',
                         onTap: () => context.push(AtlasRoutes.profileAbout),
                       ),
-                      for (final kind in LegalDocumentKind.values)
+                      // The same order as on About (owner, 2026-12-03).
+                      for (final kind in const [LegalDocumentKind.terms, LegalDocumentKind.privacy])
                         LooklySettingsRow(
                           key: Key('profile.${kind.name}'),
                           glyph: kind == LegalDocumentKind.privacy ? LucideGlyph.shield : LucideGlyph.fileText,
@@ -262,7 +263,7 @@ class _ProfileHeader extends StatelessWidget {
                       if (since != null) ...[
                         const SizedBox(height: AtlasSpacing.xxs),
                         Text(
-                          'Lookly bilan ${uzbekMonthYear(since!.toLocal())} dan beri',
+                          'Lookly bilan ${uzbekSinceMonth(since!.toLocal())} beri',
                           key: const Key('profile.since'),
                           style: text.bodySmall?.copyWith(color: AtlasColors.onAccent),
                         ),

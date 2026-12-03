@@ -29,5 +29,6 @@ String clockTime(DateTime t) {
   return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
 }
 
-/// "noyabr 2026".
-String uzbekMonthYear(DateTime d) => '${_months[d.month - 1]} ${d.year}';
+/// "2026-yil noyabridan" (since that month; every month's name ends in a
+/// consonant, so "-idan" follows it).
+String uzbekSinceMonth(DateTime d) => '${d.year}-yil ${_months[d.month - 1]}idan';

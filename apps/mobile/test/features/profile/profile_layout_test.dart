@@ -110,13 +110,20 @@ void main() {
     );
   });
 
+  testWidgets('the documents in the same order as on About: terms, then privacy', (tester) async {
+    await open(tester);
+    final terms = find.byKey(const Key('profile.terms'));
+    await tester.scrollUntilVisible(terms, 150, scrollable: page());
+    expect(tester.getTopLeft(terms).dy, lessThan(tester.getTopLeft(find.byKey(const Key('profile.privacy'))).dy));
+  });
+
   testWidgets('the account date and the colours that suit the user', (tester) async {
     final semantics = tester.ensureSemantics();
     await open(tester);
     // profileJson: created 2026-10-01T00:00Z.
     final local = DateTime.utc(2026, 10, 1).toLocal();
-    final month = local.month == 10 ? 'oktabr' : 'sentabr';
-    expect(find.text('Lookly bilan $month ${local.year} dan beri'), findsOneWidget);
+    final month = local.month == 10 ? 'oktabridan' : 'sentabridan';
+    expect(find.text('Lookly bilan ${local.year}-yil $month beri'), findsOneWidget);
     // analysedJson: recommended olive, mustard, rust; neutral beige, tan.
     await tester.scrollUntilVisible(find.byKey(const Key('profile.color')), 150, scrollable: page());
     expect(
