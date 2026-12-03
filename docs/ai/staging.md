@@ -10,9 +10,9 @@ Staging runs the Go server with `LOOKLY_ENV=staging` (`deploy/server.env`; `depl
 
 | Area | Variables | Staging rule |
 |---|---|---|
-| Provider | `AI_LLM_PROVIDER`, `AI_VISION_PROVIDER` | `mock` for a mock smoke (with `AI_ALLOW_MOCK_IN_PRODUCTION=1`), or `gemini` / `openai` for a real smoke. The choice is per environment and made by a human; there is no automatic selection and no cross-provider fallback. |
+| Provider | `AI_LLM_PROVIDER`, `AI_VISION_PROVIDER` | `mock` for a mock smoke (with `AI_ALLOW_MOCK_IN_PRODUCTION=1`), or `openai` for a real smoke (a deployed server, staging included, refuses `gemini`: owner decision 2026-11-27). The choice is per environment and made by a human; there is no automatic selection and no cross-provider fallback. |
 | Model | `AI_LLM_MODEL`, `AI_VISION_MODEL` | Required for a real provider. There is no built-in default. The model is recorded with each smoke run. |
-| Keys | `GEMINI_API_KEY` / `OPENAI_API_KEY` | Only in the deployment's secret store, staging-only, with a spending cap at the provider. Never in the repository, in CI or on the smoke runner. |
+| Keys | `OPENAI_API_KEY` | Only in the deployment's secret store, staging-only, with a spending cap at the provider. Never in the repository, in CI or on the smoke runner. |
 | Switches | `AI_STYLIST_ENABLED`, `AI_VISION_ENABLED`, `AI_OUTFIT_AI_ENABLED` | All `true` for the full smoke. Leaving one off makes its step answer through the non-AI path, and the smoke reports it. |
 | Rollout | `AI_ROLLOUT_PERCENT` | `100` for a smoke with fresh users. With a lower value, the smoke must use an allowlisted account (below). |
 | Allowlist | `AI_ROLLOUT_ALLOWLIST` | Digests only (`lookly ai-digest`), for example the dedicated smoke account. Never raw ids. |

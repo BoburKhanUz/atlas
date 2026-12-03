@@ -9,7 +9,6 @@ import (
 	"testing"
 
 	"lookly/internal/config"
-	"lookly/internal/golden"
 )
 
 // shape is the configuration as the golden file writes it.
@@ -55,12 +54,13 @@ func shape(c config.AI) map[string]any {
 	}
 }
 
-// The AI settings are read as the Next.js parser reads them: the same
-// environments are accepted, with the same result, and the same refused,
-// with its message. NODE_ENV=production there is production here.
+// The AI settings are read as the Next.js parser reads them, with the
+// owner's decisions since then (ai_owner_test.go): the same environments
+// are accepted, with the same result, and the same refused, with its
+// message. NODE_ENV=production there is production here.
 func TestTheAISettingsAreReadAsTheNextJSParserReadsThem(t *testing.T) {
 	t.Parallel()
-	for _, c := range golden.LoadAIConfig(t).Cases {
+	for _, c := range aiCases(t) {
 		vars := with(map[string]string{"AI_LLM_PROVIDER": "<unset>", "AI_VISION_PROVIDER": "<unset>", "AI_ALLOW_MOCK_IN_PRODUCTION": "<unset>", "LOOKLY_ENV": "development"})
 		for name, value := range c.Env {
 			if name == "NODE_ENV" {
@@ -83,7 +83,7 @@ func TestTheAISettingsAreReadAsTheNextJSParserReadsThem(t *testing.T) {
 				t.Errorf("%s:\n got %s\nwant %s", c.Name, haveJSON, c.Config)
 			}
 		case err == nil:
-			t.Errorf("%s: accepted, the Next.js parser says: %s", c.Name, c.Error)
+			t.Errorf("%s: accepted, want refused: %s", c.Name, c.Error)
 		case !strings.Contains(err.Error(), c.Variable+": "+c.Error):
 			t.Errorf("%s: refused with %q, want %s: %s", c.Name, err, c.Variable, c.Error)
 		}
@@ -93,7 +93,7 @@ func TestTheAISettingsAreReadAsTheNextJSParserReadsThem(t *testing.T) {
 // Staging is a deployed environment: what production refuses, it refuses.
 func TestStagingIsAsStrictAsProductionAboutAI(t *testing.T) {
 	t.Parallel()
-	for _, c := range golden.LoadAIConfig(t).Cases {
+	for _, c := range aiCases(t) {
 		if c.Env["NODE_ENV"] != "production" {
 			continue
 		}
@@ -110,9 +110,11 @@ func TestStagingIsAsStrictAsProductionAboutAI(t *testing.T) {
 }
 
 // No key is ever printed: not by the configuration, not by its log form.
+// (Development: a deployed server takes no Gemini key.)
 func TestTheAIKeysAreNeverPrinted(t *testing.T) {
 	t.Parallel()
 	c, err := config.Load(env(with(map[string]string{
+		"LOOKLY_ENV":      "development",
 		"AI_LLM_PROVIDER": "gemini", "AI_LLM_MODEL": "gemini-flash-test", "GEMINI_API_KEY": "fake-gemini-key-do-not-print",
 		"AI_VISION_PROVIDER": "openai", "AI_VISION_MODEL": "gpt-vision-test", "OPENAI_API_KEY": "fake-openai-key-do-not-print",
 		"AI_ALLOW_MOCK_IN_PRODUCTION": "<unset>", "AI_ROLLOUT_ALLOWLIST": strings.Repeat("a", 64),

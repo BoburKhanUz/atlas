@@ -178,11 +178,31 @@ var (
 	realProviders = describeIDs(aiProviders[1:])
 )
 
+// deployedProviders are the real providers a deployed server (production or
+// staging) may use: OpenAI only (owner decision, 2026-11-27), as Gemini's
+// terms forbid apps likely to be used by people under 18. Development and
+// test keep every registered provider.
+var deployedProviders = []string{AIOpenAI}
+
 // loadAI reads the AI settings in the Next.js parser's order: its first
 // refusal is the refusal. deployed is production or staging (NODE_ENV=
-// production there).
+// production there). A deployed server also takes deployedProviders only:
+// an owner's decision made after the Next.js parser was recorded.
 func loadAI(deployed bool, value func(string) (string, bool)) (AI, *aiRefusal) {
 	get := func(name string) string { v, _ := value(name); return v }
+	permitted, permittedText := aiProviders[1:], realProviders
+	if deployed {
+		permitted, permittedText = deployedProviders, describeIDs(deployedProviders)
+	}
+	// refuseUndeployable refuses a real provider a deployed server may not
+	// use, before its key and model are asked for: the refusal never asks
+	// for a key the server would refuse anyway.
+	refuseUndeployable := func(provider, variable string) *aiRefusal {
+		if deployed && provider != AIMock && !slices.Contains(permitted, provider) {
+			return refuse(variable, "%s=%s is not allowed in production or staging (%s only)", variable, provider, permittedText)
+		}
+		return nil
+	}
 
 	if get("LLM_PROVIDER") != "" {
 		return AI{}, refuse("LLM_PROVIDER", "LLM_PROVIDER was removed (the Z.ai provider is gone); use AI_LLM_PROVIDER=mock|gemini|openai")
@@ -285,6 +305,9 @@ func loadAI(deployed bool, value func(string) (string, bool)) (AI, *aiRefusal) {
 		if provider == AIMock {
 			return &AIRoute{Provider: AIMock, Model: "mock", Source: prefix}, nil
 		}
+		if refusal := refuseUndeployable(provider, prefix+"_PROVIDER"); refusal != nil {
+			return nil, refusal
+		}
 		key, model, refusal := credentials(provider, prefix)
 		if refusal != nil {
 			return nil, refusal
@@ -293,7 +316,7 @@ func loadAI(deployed bool, value func(string) (string, bool)) (AI, *aiRefusal) {
 	}
 
 	// The real providers allowed for any role.
-	approved := []string{AIGemini, AIOpenAI}
+	approved := slices.Clone(permitted)
 	if raw := get("AI_APPROVED_PROVIDERS"); raw != "" {
 		approved = nil
 		for _, id := range strings.Split(raw, ",") {
@@ -303,11 +326,13 @@ func loadAI(deployed bool, value func(string) (string, bool)) (AI, *aiRefusal) {
 		}
 		switch {
 		case len(approved) == 0:
-			return AI{}, refuse("AI_APPROVED_PROVIDERS", "AI_APPROVED_PROVIDERS must list at least one provider (leave it unset for the default: gemini, openai)")
+			return AI{}, refuse("AI_APPROVED_PROVIDERS", "AI_APPROVED_PROVIDERS must list at least one provider (leave it unset for the default: %s)", strings.Join(permitted, ", "))
 		case slices.Contains(approved, AIMock):
 			return AI{}, refuse("AI_APPROVED_PROVIDERS", "AI_APPROVED_PROVIDERS lists real providers only; the mock is governed by AI_ALLOW_MOCK_IN_PRODUCTION")
 		case slices.ContainsFunc(approved, func(id string) bool { return !slices.Contains(aiProviders, id) }):
 			return AI{}, refuse("AI_APPROVED_PROVIDERS", "AI_APPROVED_PROVIDERS contains an unknown provider (registered: %s)", realProviders)
+		case deployed && slices.ContainsFunc(approved, func(id string) bool { return !slices.Contains(permitted, id) }):
+			return AI{}, refuse("AI_APPROVED_PROVIDERS", "AI_APPROVED_PROVIDERS may list only %s in production or staging", permittedText)
 		}
 		slices.Sort(approved)
 	}
@@ -331,7 +356,7 @@ func loadAI(deployed bool, value func(string) (string, bool)) (AI, *aiRefusal) {
 
 	rawLLM := strings.ToLower(get("AI_LLM_PROVIDER"))
 	if rawLLM == "" && deployed && legacyNeeded {
-		return AI{}, refuse("AI_LLM_PROVIDER", "AI_LLM_PROVIDER must be set in production (%s)", realProviders)
+		return AI{}, refuse("AI_LLM_PROVIDER", "AI_LLM_PROVIDER must be set in production (%s)", permittedText)
 	}
 	llm := AIRoute{Provider: AIMock, Model: "mock", Source: "AI_LLM"}
 	if rawLLM != "" {
@@ -340,10 +365,13 @@ func loadAI(deployed bool, value func(string) (string, bool)) (AI, *aiRefusal) {
 	if !slices.Contains(aiProviders, llm.Provider) {
 		return AI{}, refuse("AI_LLM_PROVIDER", "AI_LLM_PROVIDER must be %s", allProviders)
 	}
+	if refusal := refuseUndeployable(llm.Provider, "AI_LLM_PROVIDER"); refusal != nil {
+		return AI{}, refusal
+	}
 
 	rawVision := strings.ToLower(get("AI_VISION_PROVIDER"))
 	if rawVision == "" && deployed {
-		return AI{}, refuse("AI_VISION_PROVIDER", "AI_VISION_PROVIDER must be set in production (%s)", realProviders)
+		return AI{}, refuse("AI_VISION_PROVIDER", "AI_VISION_PROVIDER must be set in production (%s)", permittedText)
 	}
 	vision := AIVision{Provider: AIMock, Model: "mock"}
 	if rawVision != "" {
@@ -351,6 +379,9 @@ func loadAI(deployed bool, value func(string) (string, bool)) (AI, *aiRefusal) {
 	}
 	if !slices.Contains(aiProviders, vision.Provider) {
 		return AI{}, refuse("AI_VISION_PROVIDER", "AI_VISION_PROVIDER must be %s", allProviders)
+	}
+	if refusal := refuseUndeployable(vision.Provider, "AI_VISION_PROVIDER"); refusal != nil {
+		return AI{}, refusal
 	}
 
 	if llm.Provider != AIMock {

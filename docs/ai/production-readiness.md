@@ -65,7 +65,7 @@ All rows are verified offline through the real Gemini **and** OpenAI adapters (s
 | Invalid / unknown provider | — | refuses to start (any environment) | same | same |
 | Mock in development / test | — | default; no key; never charged | same | same |
 | Mock in production | — | refused unless `AI_ALLOW_MOCK_IN_PRODUCTION=1`, then reported (`mockInProduction`) | same | same |
-| Missing production API key | — | refuses to start (`GEMINI_API_KEY must be set …`) | same | same |
+| Missing production API key | — | refuses to start (`OPENAI_API_KEY must be set …`; `gemini` itself is refused where deployed) | same | same |
 | Test + hostile live-provider env | — | neutralised: mock, no keys, provider hosts refused | same | same |
 
 There are no hidden retries: the single retry lives in `client.ts`/`retry.ts`, and the features add only the documented single correction (stylist: ungrounded references only; outfit AI: any invalid output).

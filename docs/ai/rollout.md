@@ -106,7 +106,7 @@ Go (`apps/api`):
 
 | Test | What it covers |
 |---|---|
-| `internal/config/ai_test.go` (golden vectors `testdata/golden/ai-config.json`) | the switches, percentage and allowlist as the configuration reads them, refusals included |
+| `internal/config/ai_test.go` and `ai_owner_test.go` (golden vectors `testdata/golden/ai-config.json`, with the owner's decisions since restated) | the switches, percentage and allowlist as the configuration reads them, refusals included |
 | `internal/ai/monitoring_test.go` (`TestRolloutBucketsAndDigestsAreThoseOfTheNextJSServer`, golden `testdata/golden/ai-monitoring.json`) | buckets and digests equal to the TypeScript ones |
 | `internal/httpapi/stylist_integration_test.go`, `analysis_integration_test.go`, `ranking_integration_test.go` | each feature through its route with the rollout leaving the user out: no provider call, nothing counted, the `disabled` event |
 
