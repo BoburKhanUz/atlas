@@ -37,6 +37,9 @@ class EditState {
 
   Set<ItemAttribute> get changes => draft == null || original == null ? const {} : draft!.changesFrom(original!);
 
+  /// The attributes the AI was unsure of and the user has not changed yet.
+  Set<ItemAttribute> get toCheck => original == null ? const {} : attributesToReview(original!).difference(changes);
+
   EditState copyWith({
     EditStatus? status,
     WardrobeItem? original,

@@ -42,7 +42,13 @@ class EditItemScreen extends ConsumerWidget {
       if (status == EditStatus.saved) leave();
       if (status == EditStatus.notFound) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kiyim topilmadi — u o‘chirilgan.')));
-        context.canPop() ? context.pop() : context.go(AtlasRoutes.wardrobe);
+        if (context.canPop()) {
+          context.pop();
+        } else {
+          // Not while the editor is still coming in (a quick answer): the
+          // wardrobe's tabs would be on screen twice for a moment.
+          _afterEntry(context, () => context.go(AtlasRoutes.wardrobe));
+        }
       }
     });
     final saving = s.status == EditStatus.saving;
@@ -57,7 +63,12 @@ class EditItemScreen extends ConsumerWidget {
       _ => _Editor(state: s, controller: c),
     };
     return PopScope(
-      canPop: !saving,
+      // Opened on its own, system back leads to the item too instead of
+      // closing the app; during a save it waits.
+      canPop: !saving && context.canPop(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && !saving && !context.canPop()) leave();
+      },
       child: Scaffold(
         backgroundColor: AtlasColors.background,
         body: DecoratedBox(
@@ -78,6 +89,20 @@ class EditItemScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Runs [then] once the route of [context] has finished coming in (at once
+/// when it already has), if the screen is still there.
+void _afterEntry(BuildContext context, VoidCallback then) {
+  final animation = ModalRoute.of(context)?.animation;
+  if (animation == null || animation.isCompleted) return then();
+  void entered(AnimationStatus status) {
+    if (!status.isCompleted) return;
+    animation.removeStatusListener(entered);
+    if (context.mounted) then();
+  }
+
+  animation.addStatusListener(entered);
 }
 
 /// The round frosted back button and the title centred (the mockup's top).
@@ -124,7 +149,7 @@ class _Editor extends StatelessWidget {
     final draft = state.draft!;
     final original = state.original!;
     final changes = state.changes;
-    final toReview = attributesToReview(original);
+    final toCheck = state.toCheck;
     final saving = state.status == EditStatus.saving;
     final problem = draft.problem;
 
@@ -133,7 +158,7 @@ class _Editor extends StatelessWidget {
       title: attributeName(a),
       hint: hint,
       changed: changes.contains(a),
-      toCheck: toReview.contains(a),
+      toCheck: toCheck.contains(a),
       error: state.fieldErrors[a],
       child: choices,
     );
@@ -231,7 +256,7 @@ class _Editor extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _ItemCard(item: original, draft: draft, toCheck: toReview.difference(changes).length),
+                  _ItemCard(item: original, draft: draft, toCheck: toCheck.length),
                   for (final s in sections) ...[const SizedBox(height: AtlasCards.gap), s],
                 ],
               ),
@@ -306,7 +331,10 @@ class _ItemCard extends StatelessWidget {
     // across the card under them rather than squeezed beside the photo.
     final compact = scaler.scale(1) > 1.3 && MediaQuery.sizeOf(context).width < 360;
     final photo = compact ? 72.0 : 96.0;
-    final tag = toCheck > 0 ? _CheckTag(label: '$toCheck ta xususiyatni tekshiring') : null;
+    // Announced as it drops while attributes are changed.
+    final tag = toCheck > 0
+        ? Semantics(liveRegion: true, child: _CheckTag(label: '$toCheck ta xususiyatni tekshiring'))
+        : null;
     return LooklyCard(
       key: const Key('edit.item'),
       padding: const EdgeInsets.all(AtlasSpacing.xs),
@@ -441,7 +469,7 @@ class _Section extends StatelessWidget {
                         style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
                       ),
                     ),
-                    if (toCheck && !changed) const _CheckTag(label: 'Past ishonch'),
+                    if (toCheck) _CheckTag(label: ConfidenceChip.label(ConfidenceLevel.low)),
                   ],
                 ),
               ),

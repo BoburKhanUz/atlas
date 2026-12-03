@@ -228,6 +228,25 @@ void main() {
     expect(e.state.status, EditStatus.saved);
   });
 
+  test('still to check: the low-confidence attributes not yet changed', () async {
+    final e = Editor();
+    e.getReply = JsonReply(200, {
+      'item': itemJson('i1', confidences: const {'category': 0.92, 'fit': 0.15, 'gender': 0.3}),
+    });
+    await e.open();
+    expect(e.state.toCheck, {ItemAttribute.fit, ItemAttribute.gender});
+    e.ctl.set(ItemAttribute.fit, 'slim');
+    expect(e.state.toCheck, {ItemAttribute.gender});
+    e.ctl.set(ItemAttribute.material, 'linen');
+    expect(e.state.toCheck, {ItemAttribute.gender}, reason: 'a confident attribute changed: no effect');
+    e.ctl.set(ItemAttribute.fit, 'regular');
+    expect(e.state.toCheck, {ItemAttribute.fit, ItemAttribute.gender}, reason: 'taken back: to check again');
+  });
+
+  test('still to check: nothing before the item is loaded', () {
+    expect(const EditState().toCheck, isEmpty);
+  });
+
   test('a value outside the contract is never sent; limits block Save', () async {
     final e = Editor();
     await e.open();

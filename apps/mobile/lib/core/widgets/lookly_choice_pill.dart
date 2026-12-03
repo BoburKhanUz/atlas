@@ -81,7 +81,7 @@ class LooklyChoicePill extends StatelessWidget {
       onTap: onTap,
       excludeSemantics: true,
       child: Opacity(
-        opacity: enabled ? 1 : 0.45,
+        opacity: enabled ? 1 : 0.5, // as a disabled LooklyPillButton
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(

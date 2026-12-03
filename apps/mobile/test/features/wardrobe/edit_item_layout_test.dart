@@ -39,7 +39,12 @@ Map<ItemAttribute, List<String>> get _choices => {
 
 /// The app with item 'a' (fit and gender to check); PATCH answers with the
 /// changes applied unless [patch] answers first.
-App _app(WidgetTester tester, {FakeReply? Function(SentRequest)? patch, Map<String, Object?> confidences = _twoLow}) {
+App _app(
+  WidgetTester tester, {
+  FakeReply? Function(SentRequest)? patch,
+  Map<String, Object?> confidences = _twoLow,
+  Map<String, Object?> fields = const {},
+}) {
   final app = App(tester);
   app.item = (id, r) {
     if (r.method == 'PATCH') {
@@ -50,7 +55,11 @@ App _app(WidgetTester tester, {FakeReply? Function(SentRequest)? patch, Map<Stri
         'item': {...itemJson(id, confidences: confidences), ...changes},
       });
     }
-    return r.method == 'GET' ? JsonReply(200, {'item': itemJson(id, confidences: confidences)}) : null;
+    return r.method == 'GET'
+        ? JsonReply(200, {
+            'item': {...itemJson(id, confidences: confidences), ...fields},
+          })
+        : null;
   };
   return app;
 }
@@ -222,6 +231,47 @@ void main() {
     expect(find.text('Past ishonch', skipOffstage: false), findsNothing);
   });
 
+  testWidgets('the longest name, on the small phone with large text, is whole', (tester) async {
+    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = _app(tester, fields: const {'category': 'outerwear', 'subcategory': 'windbreaker'});
+    await app.start();
+    await _openEditor(app);
+    expect(tester.widget<Text>(find.byKey(const Key('edit.name'))).data, 'Shamoldan himoya kurtka');
+    expect(tester.takeException(), isNull);
+    expectWhole(tester, 'the longest name');
+  });
+
+  testWidgets('while saving: back, system back and the choices wait; then the editor closes', (tester) async {
+    final app = _app(tester);
+    await app.start();
+    await _openEditor(app);
+    await app.reveal(find.byKey(const Key('edit.fit.slim')), screen: EditItemScreen);
+    final gate = Gate();
+    app.h.backend.gates['${P.wardrobe}/a'] = gate;
+    await app.tap(find.byKey(const Key('edit.save')));
+    await app.tap(find.byKey(const Key('edit.back')));
+    expect(find.byType(EditItemScreen), findsOneWidget, reason: 'the back button waits');
+    await tester.binding.handlePopRoute();
+    await app.settle();
+    expect(find.byType(EditItemScreen), findsOneWidget, reason: 'system back waits');
+    await tester.ensureVisible(find.byKey(const Key('edit.fit.relaxed')));
+    await app.tap(find.byKey(const Key('edit.fit.relaxed')));
+    expect(tester.widget<LooklyChoicePill>(find.byKey(const Key('edit.fit.relaxed'))).selected, isFalse);
+    expect(tester.widget<LooklyChoicePill>(find.byKey(const Key('edit.fit.slim'))).selected, isTrue);
+    gate.open();
+    await app.settle(); // the save done
+    await tester.pump(const Duration(seconds: 1)); // the way back done
+    await app.settle();
+    expect(find.byType(EditItemScreen), findsNothing);
+    final patches = app.h.backend.to('${P.wardrobe}/a').where((r) => r.method == 'PATCH').toList();
+    expect(patches, hasLength(1));
+    expect(jsonDecode(patches.single.bodyText), {'fit': 'slim'});
+  });
+
   testWidgets('screen readers: each choice one button with its state; the title a heading; Save a button', (
     tester,
   ) async {
@@ -310,5 +360,23 @@ void main() {
     await app.settle();
     expect(app.location, '/wardrobe/item/a');
     expect(app.h.backend.to('${P.wardrobe}/a').where((r) => r.method == 'PATCH'), hasLength(1));
+
+    // Android's system back does the same, instead of closing the app.
+    await _openEditor(app, alone: true);
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(app.location, '/wardrobe/item/a');
+  });
+
+  testWidgets('opened on its own, an item deleted elsewhere: the wardrobe with a notice', (tester) async {
+    final app = App(tester);
+    app.item = (id, r) => r.method == 'GET' ? JsonReply(404, errorBody('NOT_FOUND')) : null;
+    await app.start();
+    await _openEditor(app, alone: true);
+    await tester.pump(const Duration(seconds: 1)); // the way to the wardrobe done
+    await app.settle();
+    expect(app.location, '/wardrobe');
+    expect(find.text('Kiyim topilmadi — u o‘chirilgan.'), findsOneWidget);
   });
 }
