@@ -153,6 +153,26 @@ void main() {
     }
   });
 
+  group('the onboarding icons', () {
+    // Worked out by hand from the Lucide data: thumbs-up's palm box runs from
+    // x = 2 to the rounded corner at x ≈ 21.85 (the curve from (19.83, 10) to
+    // (21.75, 12.56)), from the thumb's tip at y = 2 to the base at y = 22;
+    // thumbs-down is the same shape turned half a turn about (12, 12).
+    final expected = {
+      LucideGlyph.thumbsUp: const Rect.fromLTRB(2, 2, 21.85, 22),
+      LucideGlyph.thumbsDown: const Rect.fromLTRB(2.15, 2, 22, 22),
+    };
+    for (final MapEntry(key: glyph, value: rect) in expected.entries) {
+      test('${glyph.name} sits where the SVG puts it', () {
+        final bounds = tight(glyph.outline);
+        expect(bounds.left, moreOrLessEquals(rect.left, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.top, moreOrLessEquals(rect.top, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.right, moreOrLessEquals(rect.right, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
+      });
+    }
+  });
+
   test('triangle-alert sits where the SVG puts it', () {
     // The sides end in corners of radius 2: the bottom edge at y = 21, the top
     // corner (centre y ≈ 4.99) reaches y ≈ 3, the side corners x ≈ 1.98 and 22.02.

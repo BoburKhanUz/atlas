@@ -1,9 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_choice_pill.dart';
+import '../../../core/widgets/lucide_icon.dart';
 
-/// A wrap of selectable chips (multi- or single-choice, decided by the
-/// caller's [onToggle]).
+/// A wrap of choice pills (multi- or single-choice, decided by the caller's
+/// [onToggle]); colours lead with their [swatch].
 class OptionChips<T> extends StatelessWidget {
   const OptionChips({
     super.key,
@@ -36,49 +39,70 @@ class OptionChips<T> extends StatelessWidget {
     final full = maxSelected != null && options.where(isSelected).length >= maxSelected!;
     return Wrap(
       spacing: AtlasSpacing.xs,
-      runSpacing: AtlasSpacing.xs,
       children: [
         for (final (i, o) in options.indexed)
-          FilterChip(
+          LooklyChoicePill(
             key: keyPrefix == null ? null : Key('$keyPrefix.$i'),
-            label: Text(label(o)),
+            label: label(o),
             selected: isSelected(o),
-            onSelected: enabled && (!full || isSelected(o)) ? (_) => onToggle(o) : null,
-            avatar: swatch == null
-                ? null
-                : Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: swatch!(o),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AtlasColors.hairline),
-                    ),
-                  ),
-            showCheckmark: swatch == null,
-            materialTapTargetSize: MaterialTapTargetSize.padded,
+            swatch: swatch?.call(o),
+            onTap: enabled && (!full || isSelected(o)) ? () => onToggle(o) : null,
           ),
       ],
     );
   }
 }
 
-/// A small section title inside a step.
-class StepSection extends StatelessWidget {
-  const StepSection({super.key, required this.title, required this.child});
+/// A white card of one question (the mockup's "Yoqadi" with a thumbs up,
+/// "Yoqmaydi" with a thumbs down): the icon and title, the choices, and an
+/// optional [note] with an info icon at the bottom.
+class ChoiceCard extends StatelessWidget {
+  const ChoiceCard({super.key, required this.glyph, required this.title, required this.child, this.note});
+
+  final LucideGlyph glyph;
   final String title;
   final Widget child;
+  final String? note;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AtlasSpacing.lg),
+    final text = Theme.of(context).textTheme;
+    return LooklyCard(
+      padding: const EdgeInsets.fromLTRB(AtlasCards.padding, AtlasSpacing.sm, AtlasCards.padding, AtlasSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: Theme.of(context).textTheme.titleSmall),
-          const SizedBox(height: AtlasSpacing.sm),
+          Row(
+            children: [
+              LucideIcon(glyph, size: 24, color: AtlasColors.accent),
+              const SizedBox(width: AtlasSpacing.xs),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: AtlasSpacing.xxs),
           child,
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AtlasSpacing.xs, bottom: AtlasSpacing.xxs),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const LucideIcon(LucideGlyph.info, size: 20, color: AtlasColors.accent),
+                  const SizedBox(width: AtlasSpacing.sm),
+                  Expanded(
+                    child: Text(note!, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                  ),
+                ],
+              ),
+            ),
         ],
       ),
     );

@@ -3,7 +3,10 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/widgets/lookly_choice_pill.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
+import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
 import 'package:atlas_mobile/features/onboarding/data/options.dart';
 import 'package:atlas_mobile/features/onboarding/presentation/onboarding_screen.dart';
@@ -85,28 +88,28 @@ void main() {
     await tapKey(tester, 'onboarding.next'); // → style
     await tapKey(tester, 'onboarding.next'); // → profile
     await tapKey(tester, 'onboarding.next'); // → colours
-    FilterChip chip(int i) => tester.widget<FilterChip>(find.byKey(Key('color.like.$i')));
+    LooklyChoicePill chip(int i) => tester.widget<LooklyChoicePill>(find.byKey(Key('color.like.$i')));
 
     for (var i = 0; i < 20; i++) {
       await tapKey(tester, 'color.like.$i');
     }
     for (var i = 0; i < 20; i++) {
       expect(chip(i).selected, isTrue, reason: '$i');
-      expect(chip(i).onSelected, isNotNull, reason: 'selected chips stay removable');
+      expect(chip(i).onTap, isNotNull, reason: 'selected chips stay removable');
     }
     for (var i = 20; i < ColorOption.values.length; i++) {
-      expect(chip(i).onSelected, isNull, reason: 'chip $i must be disabled at the limit');
+      expect(chip(i).onTap, isNull, reason: 'chip $i must be disabled at the limit');
     }
     await tester.ensureVisible(find.byKey(const Key('color.like.21')));
     await tester.tap(find.byKey(const Key('color.like.21')), warnIfMissed: false);
     await tester.pumpAndSettle();
     expect(chip(21).selected, isFalse);
     // The dislike list is independent and not full.
-    expect(tester.widget<FilterChip>(find.byKey(const Key('color.dislike.21'))).onSelected, isNotNull);
+    expect(tester.widget<LooklyChoicePill>(find.byKey(const Key('color.dislike.21'))).onTap, isNotNull);
 
     // Removing one re-enables the rest.
     await tapKey(tester, 'color.like.0');
-    expect(chip(21).onSelected, isNotNull);
+    expect(chip(21).onTap, isNotNull);
     await tapKey(tester, 'color.like.0');
 
     await tapKey(tester, 'onboarding.next'); // → finish
@@ -185,8 +188,66 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('Uslubingiz'), findsOneWidget);
-    final chip = tester.widget<FilterChip>(find.byKey(const Key('style.like.1')));
+    final chip = tester.widget<LooklyChoicePill>(find.byKey(const Key('style.like.1')));
     expect(chip.selected, isTrue);
+  });
+
+  testWidgets('the round back button goes to the previous step (answers kept); none on the welcome', (tester) async {
+    await pumpOnboarding(tester);
+    expect(find.byKey(const Key('onboarding.back')), findsNothing);
+    await tapKey(tester, 'onboarding.next');
+    await tapKey(tester, 'style.like.2');
+    await tapKey(tester, 'onboarding.next'); // profile
+    await tapKey(tester, 'onboarding.back');
+    expect(find.text('Uslubingiz'), findsOneWidget);
+    expect(tester.widget<LooklyChoicePill>(find.byKey(const Key('style.like.2'))).selected, isTrue);
+    await tapKey(tester, 'onboarding.back');
+    expect(find.text('Shaxsiy stilistingizga xush kelibsiz'), findsOneWidget);
+    expect(find.byKey(const Key('onboarding.back')), findsNothing);
+  });
+
+  testWidgets('"O‘tkazib yuborish" is off on the last step', (tester) async {
+    final (router, h) = await pumpOnboarding(tester);
+    for (var i = 0; i < 4; i++) {
+      await tapKey(tester, 'onboarding.next');
+    }
+    expect(tester.widget<TextButton>(find.byKey(const Key('onboarding.skipAll'))).onPressed, isNull);
+    await tester.tap(find.byKey(const Key('onboarding.skipAll')), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(location(router), AtlasRoutes.onboarding);
+    expect(h.kv.values[OnboardingMarkerStore.keyFor('u1')], isNull);
+  });
+
+  testWidgets('while saving: back, skip and "Birinchi kiyimni qo‘shish" wait; then Home opens', (tester) async {
+    final (router, h) = await pumpOnboarding(tester);
+    await tapKey(tester, 'onboarding.next');
+    await tapKey(tester, 'style.like.0');
+    for (var i = 0; i < 3; i++) {
+      await tapKey(tester, 'onboarding.next');
+    }
+    final gate = Gate();
+    h.backend.gates[profilePath] = gate;
+    await tester.tap(find.byKey(const Key('onboarding.finish')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    // Shown disabled, so nobody waits on a tap that does nothing.
+    expect(tester.widget<RoundIconButton>(find.byKey(const Key('onboarding.back'))).onPressed, isNull);
+    expect(tester.widget<TextButton>(find.byKey(const Key('onboarding.skipAll'))).onPressed, isNull);
+    expect(tester.widget<LooklyPillButton>(find.byKey(const Key('onboarding.finishToWardrobe'))).onPressed, isNull);
+    expect(tester.widget<LooklyPillButton>(find.byKey(const Key('onboarding.finish'))).loading, isTrue);
+    for (final key in ['onboarding.back', 'onboarding.skipAll', 'onboarding.finishToWardrobe']) {
+      await tester.tap(find.byKey(Key(key)), warnIfMissed: false);
+      await tester.pump();
+    }
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text('Hammasi tayyor'), findsOneWidget, reason: 'still on the last step');
+    expect(location(router), AtlasRoutes.onboarding);
+    expect(patches(h), hasLength(1), reason: 'one save, nothing else started');
+    gate.open();
+    await tester.pumpAndSettle();
+    expect(location(router), AtlasRoutes.home);
+    expect(h.kv.values[OnboardingMarkerStore.keyFor('u1')], 'completed');
   });
 
   for (final (name, size, scale) in [
