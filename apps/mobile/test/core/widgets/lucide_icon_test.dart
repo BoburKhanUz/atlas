@@ -132,6 +132,27 @@ void main() {
     });
   });
 
+  group('the add-item icons', () {
+    // Worked out by hand from the Lucide data.
+    final expected = {
+      // The body 2..22 × 7..20; the bump's top edge at y = 4.
+      LucideGlyph.camera: const Rect.fromLTRB(2, 4, 22, 20),
+      // The frame, a square 3..21.
+      LucideGlyph.image: const Rect.fromLTRB(3, 3, 21, 21),
+      // The slash runs from (2, 2) to (22, 22).
+      LucideGlyph.imageOff: const Rect.fromLTRB(2, 2, 22, 22),
+    };
+    for (final MapEntry(key: glyph, value: rect) in expected.entries) {
+      test('${glyph.name} sits where the SVG puts it', () {
+        final bounds = tight(glyph.outline);
+        expect(bounds.left, moreOrLessEquals(rect.left, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.top, moreOrLessEquals(rect.top, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.right, moreOrLessEquals(rect.right, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
+      });
+    }
+  });
+
   testWidgets('LucideIcon is a 24 pt square, hidden from screen readers', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(

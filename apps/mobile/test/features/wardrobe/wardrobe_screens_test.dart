@@ -327,10 +327,10 @@ void main() {
     await app.tap(find.byKey(const Key('add.gallery')));
     final toggle = find.byKey(const Key('add.cutout'));
     expect(toggle, findsOneWidget);
-    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    expect(tester.widget<Switch>(toggle).value, isTrue);
     expect(find.bySemanticsLabel('Tanlangan rasm, foni olib tashlangan'), findsOneWidget);
     await app.tap(toggle);
-    expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+    expect(tester.widget<Switch>(toggle).value, isFalse);
     expect(find.bySemanticsLabel('Tanlangan rasm'), findsOneWidget);
   });
 

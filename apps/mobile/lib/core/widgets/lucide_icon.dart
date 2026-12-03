@@ -180,6 +180,29 @@ class LucideGlyph {
     [(16.5, 7.5, .5)],
   );
 
+  static const camera = LucideGlyph._(
+    'camera',
+    [
+      'M13.997 4a2 2 0 0 1 1.76 1.05l.486.9A2 2 0 0 0 18.003 7H20a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9'
+          'a2 2 0 0 1 2-2h1.997a2 2 0 0 0 1.759-1.048l.489-.904A2 2 0 0 1 10.004 4z',
+    ],
+    [(12, 13, 3)],
+  );
+
+  static const image = LucideGlyph._('image', ['m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21'], [(9, 9, 2)], [
+    (3, 3, 18, 18, 2),
+  ]);
+
+  // The SVG's <line> elements are written as paths (same points).
+  static const imageOff = LucideGlyph._('image-off', [
+    'M2 2L22 22',
+    'M10.41 10.41a2 2 0 1 1-2.83-2.83',
+    'M13.5 13.5L6 21',
+    'M18 12L21 15',
+    'M3.59 3.59A1.99 1.99 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.052-.22 1.41-.59',
+    'M21 15V5a2 2 0 0 0-2-2H9',
+  ]);
+
   /// The whole drawing in the 24×24 box (cached: the data never changes).
   Path get outline => _outlines.putIfAbsent(name, () {
     final p = Path();
