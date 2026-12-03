@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/widgets/lookly_choice_pill.dart';
 import 'package:atlas_mobile/features/wardrobe/data/pending_upload_store.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/edit_item_screen.dart';
@@ -144,14 +145,14 @@ void main() {
     for (final c in ['black', 'red', 'green']) {
       await app.reveal(find.byKey(Key('edit.colors.$c')), screen: EditItemScreen);
     }
-    final blue = tester.widget<FilterChip>(find.byKey(const Key('edit.colors.blue')));
-    expect(blue.onSelected, isNull, reason: 'at most 5 colours');
+    final blue = tester.widget<LooklyChoicePill>(find.byKey(const Key('edit.colors.blue')));
+    expect(blue.onTap, isNull, reason: 'at most 5 colours');
     await app.reveal(find.byKey(const Key('edit.colors.red')), screen: EditItemScreen);
     await app.reveal(find.byKey(const Key('edit.colors.green')), screen: EditItemScreen);
     await app.tap(find.byKey(const Key('edit.save')));
     expect(find.byKey(const Key('edit.failure')), findsOneWidget);
     expect(find.text('Qayta urinish'), findsOneWidget);
-    expect(tester.widget<FilterChip>(find.byKey(const Key('edit.colors.black'))).selected, isTrue);
+    expect(tester.widget<LooklyChoicePill>(find.byKey(const Key('edit.colors.black'))).selected, isTrue);
     await app.tap(find.byKey(const Key('edit.save')));
     await tester.pump(const Duration(seconds: 1));
     await app.settle();

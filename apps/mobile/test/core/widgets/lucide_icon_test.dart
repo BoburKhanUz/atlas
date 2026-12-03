@@ -153,6 +153,16 @@ void main() {
     }
   });
 
+  test('triangle-alert sits where the SVG puts it', () {
+    // The sides end in corners of radius 2: the bottom edge at y = 21, the top
+    // corner (centre y ≈ 4.99) reaches y ≈ 3, the side corners x ≈ 1.98 and 22.02.
+    final bounds = tight(LucideGlyph.triangleAlert.outline);
+    expect(bounds.left, moreOrLessEquals(2, epsilon: 0.3), reason: '$bounds');
+    expect(bounds.top, moreOrLessEquals(3, epsilon: 0.3), reason: '$bounds');
+    expect(bounds.right, moreOrLessEquals(22, epsilon: 0.3), reason: '$bounds');
+    expect(bounds.bottom, moreOrLessEquals(21, epsilon: 0.3), reason: '$bounds');
+  });
+
   testWidgets('LucideIcon is a 24 pt square, hidden from screen readers', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(

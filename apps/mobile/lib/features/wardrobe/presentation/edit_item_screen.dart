@@ -1,12 +1,19 @@
+import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/widgets/atlas_button.dart';
+import '../../../core/widgets/fitted_title.dart';
+import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_choice_pill.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lucide_icon.dart';
+import '../../../core/widgets/round_icon_button.dart';
+import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../../onboarding/data/options.dart' show ColorOption;
 import '../data/analysis_review.dart';
 import '../data/item_edit.dart';
 import '../data/wardrobe_catalog.dart';
@@ -15,8 +22,11 @@ import 'edit_item_controller.dart';
 import 'review_panel.dart';
 import 'wardrobe_labels.dart';
 
-/// Correct the detected attributes. Only valid contract values can be
-/// chosen (no "clear"); Save sends one PATCH with just the changes.
+/// Correct the detected attributes (the owner's mockup
+/// `design/m5-edit-item.png`): the item with how many attributes to check,
+/// then one card per attribute with its choices. Only valid contract values
+/// can be chosen (no "clear"); "Saqlash" sends one PATCH with just the
+/// changes.
 class EditItemScreen extends ConsumerWidget {
   const EditItemScreen({super.key, required this.id});
   final String id;
@@ -26,13 +36,16 @@ class EditItemScreen extends ConsumerWidget {
     final provider = editItemControllerProvider(id);
     final s = ref.watch(provider);
     final c = ref.read(provider.notifier);
+    // Opened on its own (a link, nothing below it), leaving goes to the item.
+    void leave() => context.canPop() ? context.pop() : context.go(AtlasRoutes.wardrobeItem(id));
     ref.listen(provider.select((x) => x.status), (_, status) {
-      if (status == EditStatus.saved && context.canPop()) context.pop();
+      if (status == EditStatus.saved) leave();
       if (status == EditStatus.notFound) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kiyim topilmadi — u o‘chirilgan.')));
-        if (context.canPop()) context.pop();
+        context.canPop() ? context.pop() : context.go(AtlasRoutes.wardrobe);
       }
     });
+    final saving = s.status == EditStatus.saving;
 
     final body = switch (s.status) {
       EditStatus.loading => const LoadingView(),
@@ -44,10 +57,58 @@ class EditItemScreen extends ConsumerWidget {
       _ => _Editor(state: s, controller: c),
     };
     return PopScope(
-      canPop: s.status != EditStatus.saving,
+      canPop: !saving,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Xususiyatlarni tuzatish')),
-        body: SafeArea(child: body),
+        backgroundColor: AtlasColors.background,
+        body: DecoratedBox(
+          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Header(
+                  // Through the route, so a running save keeps the screen.
+                  onBack: saving ? null : () => context.canPop() ? Navigator.of(context).maybePop() : leave(),
+                ),
+                Expanded(child: body),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The round frosted back button and the title centred (the mockup's top).
+class _Header extends StatelessWidget {
+  const _Header({required this.onBack});
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      // The circle lines up with the content (a 44 pt circle in a 48 pt target).
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen - 2, AtlasSpacing.xxs, AtlasSpacing.screen - 2, 0),
+      child: Row(
+        children: [
+          RoundIconButton(
+            key: const Key('edit.back'),
+            glyph: LucideGlyph.chevronLeft,
+            label: 'Orqaga',
+            onPressed: onBack,
+          ),
+          Expanded(
+            // Two lines rather than shortened on a narrow phone with large text.
+            child: FittedTitle(
+              'Xususiyatlarni tuzatish',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+            ),
+          ),
+          // Balances the back button, so the title sits in the middle.
+          const SizedBox(width: kAtlasMinTouchTarget),
+        ],
       ),
     );
   }
@@ -62,33 +123,19 @@ class _Editor extends StatelessWidget {
   Widget build(BuildContext context) {
     final draft = state.draft!;
     final original = state.original!;
+    final changes = state.changes;
     final toReview = attributesToReview(original);
     final saving = state.status == EditStatus.saving;
     final problem = draft.problem;
-    final text = Theme.of(context).textTheme;
 
-    Widget section(ItemAttribute a, Widget child, {String? hint}) => Padding(
+    Widget section(ItemAttribute a, Widget choices, {String? hint}) => _Section(
       key: Key('edit.section.${a.field}'),
-      padding: const EdgeInsets.only(bottom: AtlasSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: AtlasSpacing.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              Text(attributeName(a), style: text.titleSmall),
-              if (toReview.contains(a)) const ConfidenceChip(level: ConfidenceLevel.low),
-              if (state.changes.contains(a)) Text('o‘zgartirildi', style: text.labelSmall),
-            ],
-          ),
-          if (hint != null) Text(hint, style: text.bodySmall),
-          const SizedBox(height: AtlasSpacing.xs),
-          child,
-          if (state.fieldErrors[a] case final error?)
-            Text(error, style: text.bodySmall?.copyWith(color: AtlasColors.error)),
-        ],
-      ),
+      title: attributeName(a),
+      hint: hint,
+      changed: changes.contains(a),
+      toCheck: toReview.contains(a),
+      error: state.fieldErrors[a],
+      child: choices,
     );
 
     Widget single(ItemAttribute a, List<String> options, String Function(String) label) => _Choices(
@@ -109,7 +156,7 @@ class _Editor extends StatelessWidget {
         selected: selected,
         enabled: !saving,
         disabled: (v) => !selected.contains(v) && selected.length >= max,
-        swatch: a == ItemAttribute.colors ? (v) => ColorOption.values.firstWhere((o) => o.wire == v).swatch : null,
+        swatch: a == ItemAttribute.colors ? WardrobeLabels.swatch : null,
         onTap: (v) {
           final current = draft.valueOf(a)! as List<String>;
           controller.set(a, current.contains(v) ? [...current.where((x) => x != v)] : [...current, v]);
@@ -117,90 +164,319 @@ class _Editor extends StatelessWidget {
       );
     }
 
+    final sections = [
+      section(
+        ItemAttribute.category,
+        single(ItemAttribute.category, WardrobeCatalog.categories, WardrobeLabels.category),
+      ),
+      section(
+        ItemAttribute.subcategory,
+        single(ItemAttribute.subcategory, WardrobeCatalog.subcategoriesOf(draft.category), WardrobeLabels.subcategory),
+        hint: problem == EditProblem.subcategoryMissing ? 'Toifaga mos turni tanlang' : null,
+      ),
+      section(
+        ItemAttribute.colors,
+        multi(ItemAttribute.colors, WardrobeCatalog.colors, WardrobeLabels.color, EditLimits.maxColors),
+        hint: 'Ko‘pi bilan ${EditLimits.maxColors} ta, kamida bitta',
+      ),
+      section(ItemAttribute.pattern, single(ItemAttribute.pattern, WardrobeCatalog.patterns, WardrobeLabels.pattern)),
+      section(
+        ItemAttribute.season,
+        multi(ItemAttribute.season, WardrobeCatalog.seasons, WardrobeLabels.season, EditLimits.maxSeasons),
+        hint: 'Kamida bitta',
+      ),
+      section(
+        ItemAttribute.material,
+        single(ItemAttribute.material, WardrobeCatalog.materials, WardrobeLabels.material),
+      ),
+      section(ItemAttribute.style, single(ItemAttribute.style, WardrobeCatalog.styles, WardrobeLabels.style)),
+      section(
+        ItemAttribute.sleeveLength,
+        single(ItemAttribute.sleeveLength, WardrobeCatalog.sleeveLengths, WardrobeLabels.sleeve),
+      ),
+      section(ItemAttribute.fit, single(ItemAttribute.fit, WardrobeCatalog.fits, WardrobeLabels.fit)),
+      section(
+        ItemAttribute.formality,
+        single(ItemAttribute.formality, WardrobeCatalog.formalities, WardrobeLabels.formality),
+      ),
+      section(ItemAttribute.gender, single(ItemAttribute.gender, WardrobeCatalog.genders, WardrobeLabels.gender)),
+    ];
+
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: ListView(
-            padding: const EdgeInsets.all(AtlasSpacing.screen),
-            children: [
-              section(
-                ItemAttribute.category,
-                single(ItemAttribute.category, WardrobeCatalog.categories, WardrobeLabels.category),
+          // Content scrolled up fades out under the header, and down into the
+          // bar with "Saqlash", never cut hard.
+          child: ShaderMask(
+            blendMode: BlendMode.dstIn,
+            shaderCallback: (rect) {
+              final edge = rect.height <= 0 ? 0.0 : (AtlasSpacing.md / rect.height).clamp(0.0, 0.5);
+              return LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: const [AtlasColors.sheenClear, AtlasColors.ink, AtlasColors.ink, AtlasColors.sheenClear],
+                stops: [0, edge, 1 - edge, 1],
+              ).createShader(rect);
+            },
+            child: SingleChildScrollView(
+              // The top and bottom padding are the fade's height, so nothing is
+              // faded before a scroll.
+              padding: const EdgeInsets.fromLTRB(
+                AtlasSpacing.screen,
+                AtlasSpacing.md,
+                AtlasSpacing.screen,
+                AtlasSpacing.md,
               ),
-              section(
-                ItemAttribute.subcategory,
-                single(
-                  ItemAttribute.subcategory,
-                  WardrobeCatalog.subcategoriesOf(draft.category),
-                  WardrobeLabels.subcategory,
-                ),
-                hint: problem == EditProblem.subcategoryMissing ? 'Toifaga mos turni tanlang' : null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _ItemCard(item: original, draft: draft, toCheck: toReview.difference(changes).length),
+                  for (final s in sections) ...[const SizedBox(height: AtlasCards.gap), s],
+                ],
               ),
-              section(
-                ItemAttribute.colors,
-                multi(ItemAttribute.colors, WardrobeCatalog.colors, WardrobeLabels.color, EditLimits.maxColors),
-                hint: 'Ko‘pi bilan ${EditLimits.maxColors} ta, kamida bitta',
-              ),
-              section(
-                ItemAttribute.pattern,
-                single(ItemAttribute.pattern, WardrobeCatalog.patterns, WardrobeLabels.pattern),
-              ),
-              section(
-                ItemAttribute.material,
-                single(ItemAttribute.material, WardrobeCatalog.materials, WardrobeLabels.material),
-              ),
-              section(ItemAttribute.style, single(ItemAttribute.style, WardrobeCatalog.styles, WardrobeLabels.style)),
-              section(
-                ItemAttribute.season,
-                multi(ItemAttribute.season, WardrobeCatalog.seasons, WardrobeLabels.season, EditLimits.maxSeasons),
-                hint: 'Kamida bitta mavsum',
-              ),
-              section(
-                ItemAttribute.sleeveLength,
-                single(ItemAttribute.sleeveLength, WardrobeCatalog.sleeveLengths, WardrobeLabels.sleeve),
-              ),
-              section(ItemAttribute.fit, single(ItemAttribute.fit, WardrobeCatalog.fits, WardrobeLabels.fit)),
-              section(
-                ItemAttribute.formality,
-                single(ItemAttribute.formality, WardrobeCatalog.formalities, WardrobeLabels.formality),
-              ),
-              section(
-                ItemAttribute.gender,
-                single(ItemAttribute.gender, WardrobeCatalog.genders, WardrobeLabels.gender),
-              ),
-            ],
+            ),
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AtlasSpacing.screen,
-            AtlasSpacing.xs,
-            AtlasSpacing.screen,
-            AtlasSpacing.md,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (state.status == EditStatus.failed)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AtlasSpacing.xs),
-                  child: Text(
-                    state.failure?.userMessage ?? 'Saqlab bo‘lmadi.',
-                    key: const Key('edit.failure'),
-                    style: const TextStyle(color: AtlasColors.error),
+          padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.md),
+          child: LooklyCard(
+            padding: const EdgeInsets.all(AtlasSpacing.xs),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (state.status == EditStatus.failed)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AtlasSpacing.xs,
+                      AtlasSpacing.xxs,
+                      AtlasSpacing.xs,
+                      AtlasSpacing.xs,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const LucideIcon(LucideGlyph.circleAlert, size: 20, color: AtlasColors.error),
+                        const SizedBox(width: AtlasSpacing.xs),
+                        Expanded(
+                          child: Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              state.failure?.userMessage ?? 'Saqlab bo‘lmadi.',
+                              key: const Key('edit.failure'),
+                              style: Theme.of(context).textTheme.bodyMedium
+                                  ?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
+                LooklyPillButton(
+                  key: const Key('edit.save'),
+                  label: state.status == EditStatus.failed ? 'Qayta urinish' : 'Saqlash',
+                  expand: true,
+                  loading: saving,
+                  onPressed: problem == null ? controller.save : null,
                 ),
-              AtlasButton(
-                key: const Key('edit.save'),
-                label: state.status == EditStatus.failed ? 'Qayta urinish' : 'Saqlash',
-                loading: saving,
-                onPressed: problem == null ? controller.save : null,
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The item at the top: its photo, its name and how many attributes are
+/// still to check (none: no notice).
+class _ItemCard extends StatelessWidget {
+  const _ItemCard({required this.item, required this.draft, required this.toCheck});
+  final WardrobeItem item;
+  final ItemDraft draft;
+  final int toCheck;
+
+  @override
+  Widget build(BuildContext context) {
+    final thumb = thumbnailOf(item);
+    final text = Theme.of(context).textTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    // Large text on a narrow phone: a smaller photo and name, and the notice
+    // across the card under them rather than squeezed beside the photo.
+    final compact = scaler.scale(1) > 1.3 && MediaQuery.sizeOf(context).width < 360;
+    final photo = compact ? 72.0 : 96.0;
+    final tag = toCheck > 0 ? _CheckTag(label: '$toCheck ta xususiyatni tekshiring') : null;
+    return LooklyCard(
+      key: const Key('edit.item'),
+      padding: const EdgeInsets.all(AtlasSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: photo,
+                height: photo,
+                decoration: BoxDecoration(
+                  color: AtlasColors.cutout,
+                  borderRadius: BorderRadius.circular(AtlasCards.inner),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(AtlasCards.inner),
+                  child: thumb == null
+                      ? const Center(child: LucideIcon(LucideGlyph.shirt, color: AtlasColors.textSecondary))
+                      : Padding(
+                          padding: const EdgeInsets.all(AtlasSpacing.xxs),
+                          child: SignedImage(image: thumb, fit: BoxFit.contain),
+                        ),
+                ),
+              ),
+              const SizedBox(width: AtlasSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      WardrobeLabels.itemName(category: draft.category, subcategory: draft.subcategory),
+                      key: const Key('edit.name'),
+                      style: (compact ? text.titleLarge : text.headlineSmall)?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AtlasColors.ink,
+                      ),
+                    ),
+                    if (tag != null && !compact) ...[const SizedBox(height: AtlasSpacing.xs), tag],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (tag != null && compact) ...[const SizedBox(height: AtlasSpacing.xs), tag],
+        ],
+      ),
+    );
+  }
+}
+
+/// An amber tag with a warning sign ("Past ishonch", "N ta … tekshiring").
+class _CheckTag extends StatelessWidget {
+  const _CheckTag({required this.label});
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: AtlasColors.warningSoft,
+        borderRadius: BorderRadius.circular(AtlasRadii.pill),
+        border: Border.all(color: AtlasColors.reviewBadge.withValues(alpha: 0.5)),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              // Level with the first line of the text, which grows with its size.
+              padding: EdgeInsets.only(top: (MediaQuery.textScalerOf(context).scale(18) - 16).clamp(0, 12) / 2),
+              child: const LucideIcon(LucideGlyph.triangleAlert, size: 16, color: AtlasColors.warning),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.labelLarge
+                    ?.copyWith(color: AtlasColors.warning, fontWeight: FontWeight.w700, fontSize: 13),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One attribute: its name (with "Past ishonch" while it is to check, or
+/// "o‘zgartirildi" once changed), an optional rule under it, its choices and
+/// the server's objection to the value, if any.
+class _Section extends StatelessWidget {
+  const _Section({
+    super.key,
+    required this.title,
+    required this.changed,
+    required this.toCheck,
+    required this.child,
+    this.hint,
+    this.error,
+  });
+
+  final String title;
+  final bool changed;
+  final bool toCheck;
+  final Widget child;
+  final String? hint;
+  final String? error;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return LooklyCard(
+      padding: const EdgeInsets.fromLTRB(AtlasCards.padding, AtlasSpacing.sm, AtlasCards.padding, AtlasSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Wrap(
+                  spacing: AtlasSpacing.xs,
+                  runSpacing: AtlasSpacing.xxs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                      ),
+                    ),
+                    if (toCheck && !changed) const _CheckTag(label: 'Past ishonch'),
+                  ],
+                ),
+              ),
+              if (changed) ...[
+                const SizedBox(width: AtlasSpacing.xs),
+                const LucideIcon(LucideGlyph.pencil, size: 16, color: AtlasColors.accent),
+                const SizedBox(width: AtlasSpacing.xxs),
+                Text(
+                  'o‘zgartirildi',
+                  style: text.labelLarge?.copyWith(
+                    color: AtlasColors.accent,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (hint != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(hint!, style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary)),
+            ),
+          const SizedBox(height: AtlasSpacing.xxs),
+          child,
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AtlasSpacing.xxs, bottom: AtlasSpacing.xs),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(error!, style: text.bodySmall?.copyWith(color: AtlasColors.error)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -224,32 +500,19 @@ class _Choices extends StatelessWidget {
   final bool enabled;
   final void Function(String) onTap;
   final bool Function(String)? disabled;
-  final Color Function(String)? swatch;
+  final Color? Function(String)? swatch;
 
   @override
   Widget build(BuildContext context) => Wrap(
     spacing: AtlasSpacing.xs,
-    runSpacing: AtlasSpacing.xs,
     children: [
       for (final o in options)
-        FilterChip(
+        LooklyChoicePill(
           key: Key('$keyPrefix.$o'),
-          label: Text(label(o)),
+          label: label(o),
           selected: selected.contains(o),
-          showCheckmark: swatch == null,
-          avatar: swatch == null
-              ? null
-              : Container(
-                  width: 16,
-                  height: 16,
-                  decoration: BoxDecoration(
-                    color: swatch!(o),
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AtlasColors.hairline),
-                  ),
-                ),
-          onSelected: !enabled || (disabled?.call(o) ?? false) ? null : (_) => onTap(o),
-          materialTapTargetSize: MaterialTapTargetSize.padded,
+          swatch: swatch?.call(o),
+          onTap: !enabled || (disabled?.call(o) ?? false) ? null : () => onTap(o),
         ),
     ],
   );
