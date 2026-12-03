@@ -65,7 +65,7 @@ void main() {
   });
 
   Future<LegalApp> open(WidgetTester tester) async {
-    final app = LegalApp(tester, overrides: [birthDateClockProvider.overrideWithValue(() => DateTime(2026, 12, 3, 9))]);
+    final app = LegalApp(tester, overrides: [birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 4))]);
     app.h.backend.script(P.legal, [JsonReply(200, legalJson(version: 'v-test'))]);
     app.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
     await app.start(AtlasRoutes.register);

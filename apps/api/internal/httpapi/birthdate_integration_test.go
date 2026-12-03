@@ -30,13 +30,13 @@ func newConsent(email string) map[string]any {
 	return map[string]any{"email": email, "password": password, "acceptedLegalVersion": legal.Version, "guardianConsent": true}
 }
 
-// storedBirthDate is the user's stored birth date as YYYY-MM-DD, or "".
 // yearsAgo is the date the given number of years before today in Tashkent
 // (the server's clock is the real one here).
 func (a *api) yearsAgo(years int) string {
 	return time.Now().UTC().Add(5*time.Hour).AddDate(-years, 0, 0).Format(time.DateOnly)
 }
 
+// storedBirthDate is the user's stored birth date as YYYY-MM-DD, or "".
 func (a *api) storedBirthDate(userID string) string {
 	a.t.Helper()
 	var d *time.Time
@@ -82,8 +82,8 @@ func TestRegistrationWithTheConsentBoxAndABirthDate(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{})
 
-	// The new box and a minor's birth date (no minimum age): the consent is
-	// a guardian's, not an "18 or older".
+	// The new box and a minor's birth date (13 or older): the consent is a
+	// guardian's, not an "18 or older".
 	minor := a.newEmail()
 	body := newConsent(minor)
 	body["birthDate"] = "2013-05-09"

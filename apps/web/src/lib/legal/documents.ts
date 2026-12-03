@@ -93,11 +93,11 @@ const PRIVACY: LegalDocument = {
     {
       heading: 'Voyaga yetmaganlar',
       paragraphs: [
-        'Lookly 13 yoshga to‘lmagan bolalar uchun mo‘ljallanmagan va biz ulardan ataylab ma’lumot yig‘maymiz. Kiritilgan tug‘ilgan sana 13 yoshga to‘lmaganni ko‘rsatsa, ro‘yxatdan o‘tkazmaymiz.',
+        'Lookly 13 yoshga to‘lmagan bolalar uchun mo‘ljallanmagan va biz ulardan ataylab ma’lumot yig‘maymiz. Kiritilgan tug‘ilgan sana foydalanuvchi 13 yoshga to‘lmaganini ko‘rsatsa, uni ro‘yxatdan o‘tkazmaymiz.',
         '13 yoshdan 18 yoshgacha bo‘lgan foydalanuvchi Lookly’dan faqat ota-onasi yoki vasiysi (qonuniy vakili) roziligi bilan foydalanishi mumkin. Ro‘yxatdan o‘tishdagi rozilik belgisi shu rozilikni ham tasdiqlaydi.',
         'Tug‘ilgan sanani hujjat bilan tekshirmaymiz va shaxsni tasdiqlovchi hujjat so‘ramaymiz.',
         'Voyaga yetmagan foydalanuvchining ma’lumotlari boshqa foydalanuvchilarniki kabi himoyalanadi: sotilmaydi va reklama uchun ishlatilmaydi.',
-        'Ota-ona yoki vasiy farzandining ma’lumotlari nusxasini olish yoki hisobini o‘chirishni so‘rash uchun [aloqa email manzili] ga yozishi mumkin. Foydalanuvchi 13 yoshga to‘lmaganini yoki 18 yoshga to‘lmagan foydalanuvchi ota-ona yoki vasiy roziligisiz ro‘yxatdan o‘tganini bilsak, hisobni cheklashimiz yoki o‘chirishimiz mumkin.',
+        'Ota-ona yoki vasiy farzandining ma’lumotlari nusxasini olish yoki hisobini o‘chirishni so‘rash uchun [aloqa email manzili] ga yozishi mumkin. Foydalanuvchi 13 yoshga to‘lmagan bo‘lsa yoki 18 yoshga to‘lmasdan ota-ona yoxud vasiy roziligisiz ro‘yxatdan o‘tgan bo‘lsa va biz buni bilsak, hisobni cheklashimiz yoki o‘chirishimiz mumkin.',
       ],
     },
     {
