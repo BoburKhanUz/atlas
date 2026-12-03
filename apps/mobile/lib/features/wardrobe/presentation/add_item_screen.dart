@@ -100,8 +100,18 @@ class _Header extends StatelessWidget {
             key: const Key('add.back'),
             glyph: LucideGlyph.chevronLeft,
             label: 'Orqaga',
-            // Through the route, so a running upload is cancelled first.
-            onPressed: () => context.canPop() ? Navigator.of(context).maybePop() : context.go(AtlasRoutes.wardrobe),
+            // Through the route, so a running upload is cancelled first. Opened on
+            // its own (nothing below it), it cancels and goes to the wardrobe.
+            onPressed: () {
+              if (context.canPop()) {
+                Navigator.of(context).maybePop();
+                return;
+              }
+              final c = ProviderScope.containerOf(context).read(addItemControllerProvider.notifier);
+              c.cancel();
+              c.closed();
+              context.go(AtlasRoutes.wardrobe);
+            },
           ),
           Expanded(
             // Two lines rather than shortened on a narrow phone with large text.
@@ -112,7 +122,7 @@ class _Header extends StatelessWidget {
             ),
           ),
           // Balances the back button, so the title sits in the middle.
-          const SizedBox(width: 48),
+          const SizedBox(width: kAtlasMinTouchTarget),
         ],
       ),
     );
@@ -139,7 +149,7 @@ class _Scroll extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.sm, AtlasSpacing.screen, AtlasSpacing.lg),
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, AtlasSpacing.lg),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
     );
   }
@@ -172,77 +182,96 @@ class _Choose extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final note = text.bodySmall?.copyWith(color: AtlasColors.textSecondary);
-    return _Scroll(
-      children: [
-        // The approved intro illustration of photographing a shirt; its own
-        // background is white, so it sits on a white card.
-        ExcludeSemantics(
-          child: ClipRRect(
-            borderRadius: AtlasCards.shape,
-            child: ColoredBox(
-              color: AtlasColors.surface,
-              child: Image.asset(
-                'assets/illustrations/intro_photo.webp',
-                key: const Key('add.illustration'),
-                fit: BoxFit.contain,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: AtlasSpacing.lg),
-        Text(
-          'Kiyimni suratga oling',
-          textAlign: TextAlign.center,
-          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: AtlasSpacing.xs),
-        Text(
-          'Kiyimni yorug‘ joyda, tekis fonda bitta o‘zini suratga oling. Lookly turini, rangini va materialini aniqlaydi.',
-          textAlign: TextAlign.center,
-          style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
-        ),
-        const SizedBox(height: AtlasSpacing.lg),
-        _SourceRow(
-          key: const Key('add.camera'),
-          glyph: LucideGlyph.camera,
-          label: 'Kamera',
-          onTap: () => onPick(PhotoSource.camera),
-        ),
-        const SizedBox(height: AtlasCards.gap),
-        _SourceRow(
-          key: const Key('add.gallery'),
-          glyph: LucideGlyph.image,
-          label: 'Galereyadan tanlash',
-          onTap: () => onPick(PhotoSource.gallery),
-        ),
-        const SizedBox(height: AtlasSpacing.lg),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    return LayoutBuilder(
+      builder: (context, box) {
+        // The illustration gives way so the two sources stay on screen without
+        // scrolling: a share of the height that shrinks as the text grows, and
+        // none at all when that share would be too small to read.
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final room = box.maxHeight * 0.3 / scale;
+        return _Scroll(
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 2),
-              child: LucideIcon(LucideGlyph.shieldCheck, size: 22, color: AtlasColors.textSecondary),
-            ),
-            const SizedBox(width: AtlasSpacing.sm),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Joylashuv va boshqa yashirin ma’lumotlar rasmdan olib tashlanadi.', style: note),
-                  const SizedBox(height: AtlasSpacing.xs),
-                  Text(
-                    'Rasm tahlil uchun tashqi AI xizmatiga yuborilishi mumkin.',
-                    key: const Key('add.aiDisclosure'),
-                    style: note,
+            // The approved intro illustration of photographing a shirt; its own
+            // background is white, so it sits on a white card.
+            if (room >= _minIllustration) ...[
+              ExcludeSemantics(
+                child: Container(
+                  height: room,
+                  decoration: const BoxDecoration(
+                    color: AtlasColors.surface,
+                    borderRadius: AtlasCards.shape,
+                    boxShadow: AtlasShadows.tile,
                   ),
-                ],
+                  child: ClipRRect(
+                    borderRadius: AtlasCards.shape,
+                    child: Image.asset(
+                      'assets/illustrations/intro_photo.webp',
+                      key: const Key('add.illustration'),
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+                ),
               ),
+              const SizedBox(height: AtlasSpacing.lg),
+            ],
+            Text(
+              'Kiyimni suratga oling',
+              textAlign: TextAlign.center,
+              style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: AtlasSpacing.xs),
+            Text(
+              'Kiyimni yorug‘ joyda, tekis fonda bitta o‘zini suratga oling. Lookly turini, rangini va materialini aniqlaydi.',
+              textAlign: TextAlign.center,
+              style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            ),
+            const SizedBox(height: AtlasSpacing.lg),
+            _SourceRow(
+              key: const Key('add.camera'),
+              glyph: LucideGlyph.camera,
+              label: 'Kamera',
+              onTap: () => onPick(PhotoSource.camera),
+            ),
+            const SizedBox(height: AtlasCards.gap),
+            _SourceRow(
+              key: const Key('add.gallery'),
+              glyph: LucideGlyph.image,
+              label: 'Galereyadan tanlash',
+              onTap: () => onPick(PhotoSource.gallery),
+            ),
+            const SizedBox(height: AtlasSpacing.lg),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: LucideIcon(LucideGlyph.shieldCheck, size: 22, color: AtlasColors.textSecondary),
+                ),
+                const SizedBox(width: AtlasSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Joylashuv va boshqa yashirin ma’lumotlar rasmdan olib tashlanadi.', style: note),
+                      const SizedBox(height: AtlasSpacing.xs),
+                      Text(
+                        'Rasm tahlil uchun tashqi AI xizmatiga yuborilishi mumkin.',
+                        key: const Key('add.aiDisclosure'),
+                        style: note,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ],
-        ),
-      ],
+        );
+      },
     );
   }
+
+  /// Below this height the illustration is left out.
+  static const _minIllustration = 100.0;
 }
 
 /// "Kamera" / "Galereyadan tanlash": a white card with an icon tile, the
@@ -313,14 +342,12 @@ class _ProgressCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: AtlasSpacing.sm),
-            ClipRRect(
+            LinearProgressIndicator(
+              value: value,
+              minHeight: 10,
               borderRadius: BorderRadius.circular(AtlasRadii.pill),
-              child: LinearProgressIndicator(
-                value: value,
-                minHeight: 8,
-                color: AtlasColors.accent,
-                backgroundColor: AtlasColors.accentSoft,
-              ),
+              color: AtlasColors.accent,
+              backgroundColor: AtlasColors.accentSoft,
             ),
           ],
         ),
@@ -423,10 +450,13 @@ class _Upload extends ConsumerWidget {
                     const LucideIcon(LucideGlyph.circleAlert, size: 22, color: AtlasColors.error),
                     const SizedBox(width: AtlasSpacing.sm),
                     Expanded(
-                      child: Text(
-                        WardrobeMessages.uploadFailed(state.failure),
-                        key: const Key('add.failure'),
-                        style: text.bodyMedium?.copyWith(color: AtlasColors.error),
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          WardrobeMessages.uploadFailed(state.failure),
+                          key: const Key('add.failure'),
+                          style: text.bodyMedium?.copyWith(color: AtlasColors.error),
+                        ),
                       ),
                     ),
                   ],
@@ -480,7 +510,10 @@ class _TextAction extends StatelessWidget {
   Widget build(BuildContext context) {
     return TextButton(
       onPressed: onPressed,
-      style: TextButton.styleFrom(foregroundColor: AtlasColors.accent, minimumSize: const Size.fromHeight(48)),
+      style: TextButton.styleFrom(
+        foregroundColor: AtlasColors.accent,
+        minimumSize: const Size.fromHeight(kAtlasMinTouchTarget),
+      ),
       child: Text(
         label,
         textAlign: TextAlign.center,
@@ -512,16 +545,12 @@ class _Success extends ConsumerWidget {
             child: Container(
               width: 48,
               height: 48,
-              decoration: const BoxDecoration(
-                color: AtlasColors.success,
-                shape: BoxShape.circle,
-                boxShadow: AtlasShadows.lift,
-              ),
+              decoration: const BoxDecoration(color: AtlasColors.success, shape: BoxShape.circle),
               child: const Center(child: LucideIcon(LucideGlyph.check, size: 26, color: AtlasColors.onAccent)),
             ),
           ),
         ),
-        const SizedBox(height: AtlasSpacing.sm),
+        const SizedBox(height: AtlasSpacing.md),
         Semantics(
           liveRegion: true,
           child: Text(
@@ -541,15 +570,27 @@ class _Success extends ConsumerWidget {
             ),
           ),
         const SizedBox(height: AtlasSpacing.md),
-        // The photo that was sent (the one without background when chosen).
-        SizedBox(
-          height: 180,
-          child: Image.memory(
-            state.job!.image.bytes,
-            key: const Key('add.sentPhoto'),
-            fit: BoxFit.contain,
-            gaplessPlayback: true,
-            excludeFromSemantics: true,
+        // The photo that was sent (the one without background when chosen),
+        // framed like the preview so it reads as the same picture.
+        Center(
+          child: Container(
+            width: 140,
+            height: 140,
+            decoration: const BoxDecoration(
+              color: AtlasColors.cutout,
+              borderRadius: AtlasCards.shape,
+              boxShadow: AtlasShadows.tile,
+            ),
+            child: ClipRRect(
+              borderRadius: AtlasCards.shape,
+              child: Image.memory(
+                state.job!.image.bytes,
+                key: const Key('add.sentPhoto'),
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                excludeFromSemantics: true,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: AtlasSpacing.md),
@@ -595,11 +636,14 @@ class _Rejected extends StatelessWidget {
         const Center(child: _IconTile(LucideGlyph.imageOff, size: 72)),
         const SizedBox(height: AtlasSpacing.md),
         LooklyCard(
-          child: Text(
-            WardrobeMessages.reject(state.reject!, source: state.deniedSource),
-            key: const Key('add.rejected'),
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textPrimary),
+          child: Semantics(
+            liveRegion: true,
+            child: Text(
+              WardrobeMessages.reject(state.reject!, source: state.deniedSource),
+              key: const Key('add.rejected'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textPrimary),
+            ),
           ),
         ),
         const SizedBox(height: AtlasSpacing.lg),

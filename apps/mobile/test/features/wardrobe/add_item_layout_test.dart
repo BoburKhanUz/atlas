@@ -1,3 +1,4 @@
+import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
@@ -94,6 +95,12 @@ void main() {
         final title = tester.getRect(find.text('Kiyim qo‘shish'));
         expect(title.center.dx, moreOrLessEquals(w / 2, epsilon: 1));
         expectWhole(tester, 'choosing');
+        // The two sources on screen without scrolling (the illustration gives
+        // way on a short screen); with large text on a small phone, the camera.
+        final sources = w == 320 && scale > 1 ? ['add.camera'] : ['add.camera', 'add.gallery'];
+        for (final key in sources) {
+          expect(tester.getRect(find.byKey(Key(key))).bottom, lessThanOrEqualTo(h - bottom), reason: '$key unscrolled');
+        }
         await expectReachable(tester, 'add.camera', h - bottom, 'choosing');
         await expectReachable(tester, 'add.gallery', h - bottom, 'choosing');
         await tester.ensureVisible(find.byKey(const Key('add.aiDisclosure')));
@@ -168,8 +175,13 @@ void main() {
     tester,
   ) async {
     final app = App(tester);
+    var stored = false; // the server stores the item although the client cancelled
     await app.start(
-      wardrobe: (r) => r.method == 'POST' ? JsonReply(201, uploadJson('new-1')) : JsonReply(200, pageJson(const ['a'])),
+      wardrobe: (r) {
+        if (r.method != 'POST') return JsonReply(200, pageJson(stored ? const ['new-1', 'a'] : const ['a']));
+        stored = true;
+        return JsonReply(201, uploadJson('new-1'));
+      },
     );
     await app.tap(find.byKey(const Key('wardrobe.add')));
     await app.tap(find.byKey(const Key('add.gallery')));
@@ -181,6 +193,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(AddItemScreen), findsNothing);
     expect(app.location, '/wardrobe');
+    expect(app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST'), hasLength(1), reason: 'nothing resent');
+    // The wardrobe reloaded (the server may have stored the item): it is shown.
+    expect(find.byKey(const Key('wardrobe.item.new-1')), findsOneWidget);
+  });
+
+  testWidgets('opened on its own (a link, nothing below it), back cancels the upload and shows the wardrobe reloaded', (
+    tester,
+  ) async {
+    final app = App(tester);
+    var stored = false;
+    await app.start(
+      wardrobe: (r) {
+        if (r.method != 'POST') return JsonReply(200, pageJson(stored ? const ['new-1', 'a'] : const ['a']));
+        stored = true;
+        return JsonReply(201, uploadJson('new-1'));
+      },
+    );
+    app.router.go(AtlasRoutes.wardrobeAdd);
+    await app.settle();
+    expect(app.router.canPop(), isFalse, reason: 'nothing below the screen');
+    await app.tap(find.byKey(const Key('add.gallery')));
+    app.h.backend.gates[P.wardrobe] = Gate();
+    await app.tap(find.byKey(const Key('add.upload')));
+    await app.tap(find.byKey(const Key('add.back')));
+    final posts = app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST');
+    expect(posts.single.options.cancelToken?.isCancelled, isTrue, reason: 'the upload is stopped, not left running');
+    app.h.backend.gates.remove(P.wardrobe)?.open();
+    await tester.pumpAndSettle();
+    expect(app.location, '/wardrobe');
+    expect(app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST'), hasLength(1), reason: 'nothing resent');
+    expect(find.byKey(const Key('wardrobe.item.new-1')), findsOneWidget);
+  });
+
+  testWidgets('the background switch: the whole card toggles it, read as one switch with its name', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = App(tester);
+    await app.start(
+      overrides: [backgroundRemoverProvider.overrideWithValue(_Remover(fixtureBytes('plain_landscape.jpg')))],
+    );
+    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('add.gallery')));
+    final toggle = find.byKey(const Key('add.cutout'));
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+    expect(
+      tester.getSemantics(toggle),
+      isSemantics(
+        label: 'Fonni olib tashlash\nTelefonning o‘zida bajariladi: rasm faqat yuklaganingizda yuboriladi.',
+        hasToggledState: true,
+        isToggled: true,
+        hasTapAction: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+      ),
+    );
+    await app.tap(find.text('Fonni olib tashlash'));
+    expect(tester.widget<Switch>(toggle).value, isFalse);
+    await app.tap(find.text('Telefonning o‘zida bajariladi: rasm faqat yuklaganingizda yuboriladi.'));
+    expect(tester.widget<Switch>(toggle).value, isTrue);
+    semantics.dispose();
   });
 
   testWidgets('screen readers: each source one button by its name; the title a heading', (tester) async {
