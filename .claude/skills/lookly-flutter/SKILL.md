@@ -13,6 +13,8 @@ Where `mobile-design` and this skill disagree, this skill and the design tokens 
 one Material-based brand UI on both platforms (no `CupertinoApp`, no
 `ColorScheme.fromSeed` or wallpaper colours, Manrope only), `TextScaler` instead of the
 deprecated `textScaleFactor`, and haptics as listed in `references/ui-checklist.md`.
+The `ext-flutter-*` and `ext-dart-async` skills are third-party references (ADR 0013);
+this skill wins over them too.
 
 ## Current state and targets
 

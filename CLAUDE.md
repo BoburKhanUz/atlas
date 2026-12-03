@@ -58,6 +58,15 @@ module and binary). The product name users see is **Lookly**.
 | `mobile-design` | Any screen or visual change in `apps/mobile` |
 | `lookly-security` | Auth, sessions, uploads/media, AI calls, quotas, admin, secrets, CI; and before a release |
 | `lookly-release` | Preparing a store or production release |
+| `ext-flutter-layout` | Flutter layout errors: constraints, overflow, unbounded sizes, keys, slivers |
+| `ext-flutter-accessibility` | Semantics, screen readers, large text, contrast, touch targets |
+| `ext-flutter-performance` | Jank, rebuilds, long lists, memory leaks |
+| `ext-dart-async` | Futures, Streams, cancellation, isolates |
+| `ext-go-concurrency` | Goroutines, context, errgroup, bounded parallelism, races and leaks |
+| `ext-postgresql` | Query plans, indexes, JSONB, locks, data types |
+
+The `ext-*` skills are third-party references, edited copies kept with their licence and
+`SOURCE.md` (ADR 0013); `CLAUDE.md` and the `lookly-*` skills win on any conflict.
 
 Trail of Bits plugins (enabled in `.claude/settings.json`) are the tools behind the
 security gates: `static-analysis`, `sharp-edges`, `insecure-defaults`,

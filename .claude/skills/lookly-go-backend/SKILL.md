@@ -7,6 +7,8 @@ description: Architecture, conventions and pitfalls for the Lookly Go backend in
 
 `apps/api` is the only backend (`docs/api/openapi.json`); it replaced the Next.js API
 with the same contract on the same PostgreSQL database in B7. Read `docs/adr/` first; the decisions there are binding.
+The `ext-go-concurrency` and `ext-postgresql` skills are third-party references
+(ADR 0013); this skill wins over them.
 
 ## Shape
 
