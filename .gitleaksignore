@@ -5,3 +5,8 @@
 # signature "signature-value-here"): a test of the scrubbing, never a token.
 # The next commit builds it from parts at run time.
 ece5d8c7812cb65f5e2b03a5c4b94bd6a07aa44c:apps/web/scripts/golden-client-errors.ts:jwt:77
+
+# The RFC 6238 test secret (ASCII "12345678901234567890", published in the RFC)
+# in base32, in the expected enrolment URI of the TOTP test: a test vector,
+# never a key. The next commit joins the URI from parts.
+fdb7d47ded15e6b7ea47d88bfb0523bd9dbaa7d6:apps/api/internal/admin/totp_test.go:generic-api-key:66
