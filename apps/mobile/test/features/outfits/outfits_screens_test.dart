@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/time/refresh_throttle.dart';
+import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/signed_image.dart';
 import 'package:atlas_mobile/features/home/presentation/home_screen.dart' show greetingFor, uzbekDate;
 import 'package:atlas_mobile/features/outfits/presentation/outfit_detail_screen.dart';
@@ -214,12 +215,23 @@ void main() {
     expect(find.bySemanticsLabel(RegExp(r', poyabzal$')), findsWidgets);
     await app.reveal(find.byKey(const Key('candidate.t1.why')));
     expect(find.byKey(const Key('candidate.t1.explanation')), findsOneWidget);
+    Finder glyphIn(String key, LucideGlyph g) => find.descendant(
+      of: find.byKey(Key(key)),
+      matching: find.byWidgetPredicate((w) => w is LucideIcon && w.glyph == g),
+    );
+    expect(glyphIn('candidate.t1.like', LucideGlyph.thumbsUp), findsOneWidget);
+    expect(glyphIn('candidate.t1.dislike', LucideGlyph.thumbsDown), findsOneWidget);
+    expect(glyphIn('candidate.t1.save', LucideGlyph.bookmark), findsOneWidget);
     await app.reveal(find.byKey(const Key('candidate.t1.like')));
     expect(app.h.backend.to(P.outfits).where((r) => r.method == 'POST'), hasLength(1));
     expect(app.h.backend.calls('${P.outfits}/o1/feedback'), 1);
+    // The chosen state fills its icon.
+    expect(glyphIn('candidate.t1.like', LucideGlyph.thumbsUpFilled), findsOneWidget);
+    expect(glyphIn('candidate.t1.dislike', LucideGlyph.thumbsDown), findsOneWidget);
     await app.reveal(find.byKey(const Key('candidate.t1.save')));
     expect(app.h.backend.to('${P.outfits}/o1').where((r) => r.method == 'PATCH'), hasLength(1));
     expect(find.byKey(const Key('candidate.t1.open')), findsOneWidget);
+    expect(glyphIn('candidate.t1.open', LucideGlyph.bookmarkFilled), findsOneWidget);
   });
 
   testWidgets('Outfits: unknown save outcome is shown honestly, with check / saved list / save again', (tester) async {

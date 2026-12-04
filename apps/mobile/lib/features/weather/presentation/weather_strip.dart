@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../providers.dart';
 import 'weather_card.dart';
 
@@ -80,7 +81,7 @@ class WeatherStrip extends ConsumerWidget {
               )
             else
               // A cue that the card opens: the city and the location live there.
-              const Icon(Icons.chevron_right_rounded, color: AtlasColors.textSecondary),
+              const LucideIcon(LucideGlyph.chevronRight, color: AtlasColors.textSecondary),
           ],
         ),
       ),

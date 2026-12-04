@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/atlas_card.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../outfits/presentation/outfit_labels.dart';
 import '../data/cities.dart';
 import '../data/device_locator.dart';
@@ -36,7 +37,7 @@ class WeatherCard extends ConsumerWidget {
                 width: 56,
                 height: 56,
                 decoration: const BoxDecoration(color: AtlasColors.sand, shape: BoxShape.circle),
-                child: Icon(weatherIcon(weather.condition), color: AtlasColors.ink, size: 28),
+                child: LucideIcon(weatherGlyph(weather.condition), color: AtlasColors.ink, size: 28),
               ),
               const SizedBox(width: AtlasSpacing.md),
               Text(
@@ -90,7 +91,7 @@ class WeatherCard extends ConsumerWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.place_outlined, size: 16, color: AtlasColors.textSecondary),
+              const LucideIcon(LucideGlyph.mapPin, size: 16, color: AtlasColors.textSecondary),
               const SizedBox(width: AtlasSpacing.xxs),
               Expanded(
                 child: Text(
@@ -165,15 +166,15 @@ class WeatherCard extends ConsumerWidget {
 }
 
 /// An icon for the backend's canonical weather condition.
-IconData weatherIcon(String condition) => switch (condition) {
-  'clear' => Icons.wb_sunny_outlined,
-  'partly_cloudy' => Icons.wb_cloudy_outlined,
-  'cloudy' => Icons.cloud_outlined,
-  'rain' => Icons.umbrella_outlined,
-  'thunderstorm' => Icons.thunderstorm_outlined,
-  'snow' => Icons.ac_unit_rounded,
-  'fog' => Icons.foggy,
-  _ => Icons.thermostat_rounded,
+LucideGlyph weatherGlyph(String condition) => switch (condition) {
+  'clear' => LucideGlyph.sun,
+  'partly_cloudy' => LucideGlyph.cloudSun,
+  'cloudy' => LucideGlyph.cloud,
+  'rain' => LucideGlyph.cloudRain,
+  'thunderstorm' => LucideGlyph.cloudLightning,
+  'snow' => LucideGlyph.snowflake,
+  'fog' => LucideGlyph.cloudFog,
+  _ => LucideGlyph.thermometer,
 };
 
 /// The manual city list (no geocoding service).

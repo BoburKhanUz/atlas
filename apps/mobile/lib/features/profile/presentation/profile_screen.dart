@@ -140,7 +140,7 @@ class ProfileScreen extends ConsumerWidget {
                 LooklyPillButton(
                   tapKey: const Key('profile.edit'),
                   label: 'Afzalliklarni tahrirlash',
-                  icon: Icons.edit_outlined,
+                  glyph: LucideGlyph.pencil,
                   expand: true,
                   onPressed: edit,
                 ),

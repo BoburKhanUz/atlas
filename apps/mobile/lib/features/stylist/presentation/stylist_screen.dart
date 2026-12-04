@@ -98,7 +98,7 @@ class _NewChatButton extends StatelessWidget {
   Widget build(BuildContext context) => LooklyPillButton(
     tapKey: const Key('stylist.new'),
     label: 'Yangi suhbat',
-    icon: Icons.add_rounded,
+    glyph: LucideGlyph.plus,
     iconOnly: iconOnly,
     onPressed: onPressed,
   );
@@ -202,7 +202,7 @@ class _Empty extends StatelessWidget {
           LooklyPillButton(
             tapKey: const Key('stylist.start'),
             label: 'Suhbat boshlash',
-            icon: Icons.add_rounded,
+            glyph: LucideGlyph.plus,
             expand: true,
             onPressed: onStart,
           ),

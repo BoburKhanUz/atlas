@@ -12,7 +12,6 @@ class LooklyPillButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.icon,
     this.glyph,
     this.filled = true,
     this.danger = false,
@@ -61,9 +60,8 @@ class LooklyPillButton extends StatelessWidget {
 
   /// Null: disabled.
   final VoidCallback? onPressed;
-  final IconData? icon;
 
-  /// A Lucide icon in place of [icon].
+  /// The icon before the label.
   final LucideGlyph? glyph;
   final bool filled;
 
@@ -91,11 +89,9 @@ class LooklyPillButton extends StatelessWidget {
     const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
     final iconWidget = loading
         ? SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
-        : switch ((glyph, icon)) {
-            (final g?, _) => LucideIcon(g, color: fg, size: iconOnly ? 24 : (dense ? 18 : _icon)),
-            (_, final i?) => Icon(i, color: fg, size: iconOnly ? 24 : (dense ? 18 : _icon)),
-            _ => null,
-          };
+        : glyph == null
+        ? null
+        : LucideIcon(glyph!, color: fg, size: iconOnly ? 24 : (dense ? 18 : _icon));
     return Semantics(
       button: true,
       enabled: enabled,

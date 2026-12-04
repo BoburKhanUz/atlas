@@ -11,7 +11,6 @@ class AtlasButton extends StatelessWidget {
     super.key,
     required this.label,
     required this.onPressed,
-    this.icon,
     this.loading = false,
     this.variant = AtlasButtonVariant.primary,
     this.expand = true,
@@ -19,7 +18,6 @@ class AtlasButton extends StatelessWidget {
 
   final String label;
   final VoidCallback? onPressed;
-  final IconData? icon;
   final bool loading;
   final AtlasButtonVariant variant;
   final bool expand;
@@ -39,10 +37,7 @@ class AtlasButton extends StatelessWidget {
           : Row(
               key: const ValueKey('label'),
               mainAxisSize: MainAxisSize.min,
-              children: [
-                if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: AtlasSpacing.xs)],
-                Flexible(child: Text(label, overflow: TextOverflow.ellipsis)),
-              ],
+              children: [Flexible(child: Text(label, overflow: TextOverflow.ellipsis))],
             ),
     );
 

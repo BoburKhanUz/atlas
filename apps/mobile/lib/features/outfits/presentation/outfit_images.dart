@@ -8,6 +8,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/time/refresh_throttle.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/signed_image.dart';
 import '../../wardrobe/providers.dart';
 
@@ -114,7 +115,7 @@ class _NoImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const ColoredBox(
     color: AtlasColors.skeleton,
-    child: Center(child: Icon(Icons.checkroom_outlined, color: AtlasColors.textSecondary)),
+    child: Center(child: LucideIcon(LucideGlyph.shirt, color: AtlasColors.textSecondary)),
   );
 }
 

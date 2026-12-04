@@ -1,6 +1,7 @@
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -165,6 +166,58 @@ void main() {
             expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
           });
         }
+      });
+    }
+  });
+
+  group('the icons that replace the last Material ones (M5.20)', () {
+    // Measured on the official SVGs (Lucide 1.87.0) with the browser's getBBox.
+    final expected = {
+      LucideGlyph.mapPin: const Rect.fromLTRB(4, 2, 20, 22),
+      LucideGlyph.chevronUp: const Rect.fromLTRB(6, 9, 18, 15),
+      LucideGlyph.umbrella: const Rect.fromLTRB(2, 2, 22, 22),
+    };
+    for (final MapEntry(key: glyph, value: rect) in expected.entries) {
+      test('${glyph.name} sits where the SVG puts it', () {
+        final bounds = tight(glyph.outline);
+        expect(bounds.left, moreOrLessEquals(rect.left, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.top, moreOrLessEquals(rect.top, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.right, moreOrLessEquals(rect.right, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
+      });
+    }
+
+    // A chosen state ("Yoqdi" pressed, an outfit saved) fills the shape.
+    for (final (outline, filled, inside) in [
+      (LucideGlyph.bookmark, LucideGlyph.bookmarkFilled, const Offset(12, 10)),
+      (LucideGlyph.thumbsUp, LucideGlyph.thumbsUpFilled, const Offset(15, 16)),
+      (LucideGlyph.thumbsDown, LucideGlyph.thumbsDownFilled, const Offset(9, 8)),
+    ]) {
+      testWidgets('${filled.name}: the same outline, filled inside', (tester) async {
+        expect(filled.paths, outline.paths);
+        Future<Color> centre(LucideGlyph g) async {
+          final key = GlobalKey();
+          await tester.pumpWidget(
+            Center(
+              child: RepaintBoundary(
+                key: key,
+                child: ColoredBox(
+                  color: const Color(0xFFFFFFFF),
+                  child: LucideIcon(g, size: 24, color: const Color(0xFF000000)),
+                ),
+              ),
+            ),
+          );
+          final image = await tester.runAsync(
+            () => (tester.renderObject(find.byKey(key)) as RenderRepaintBoundary).toImage(),
+          );
+          final bytes = await tester.runAsync(() => image!.toByteData());
+          final i = (inside.dy.toInt() * image!.width + inside.dx.toInt()) * 4;
+          return Color.fromARGB(255, bytes!.getUint8(i), bytes.getUint8(i + 1), bytes.getUint8(i + 2));
+        }
+
+        expect(await centre(outline), const Color(0xFFFFFFFF), reason: 'the outline is hollow');
+        expect(await centre(filled), const Color(0xFF000000), reason: 'the chosen state is filled');
       });
     }
   });

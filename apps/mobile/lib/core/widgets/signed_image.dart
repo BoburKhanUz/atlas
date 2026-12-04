@@ -10,6 +10,7 @@ import '../design/tokens.dart';
 import '../network/media_url.dart';
 import '../network/providers.dart';
 import '../session/providers.dart';
+import 'lucide_icon.dart';
 import 'skeleton.dart';
 
 /// Which rendition of a stored image.
@@ -218,7 +219,7 @@ class _Placeholder extends StatelessWidget {
     if (loading) return const Skeleton(height: double.infinity, radius: 0);
     return const ColoredBox(
       color: AtlasColors.skeleton,
-      child: Center(child: Icon(Icons.image_not_supported_outlined, color: AtlasColors.textSecondary)),
+      child: Center(child: LucideIcon(LucideGlyph.imageOff, color: AtlasColors.textSecondary)),
     );
   }
 }

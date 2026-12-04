@@ -1,4 +1,5 @@
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart' show SemanticsAction;
@@ -194,7 +195,7 @@ void main() {
     final card = find.byKey(const Key('candidate.t1'));
     await tester.scrollUntilVisible(card, 200, scrollable: page());
     final weatherReason = find.ancestor(of: find.text('Ob-havoga mos').first, matching: find.byType(Row)).first;
-    expect(find.descendant(of: weatherReason, matching: find.byIcon(Icons.ac_unit_rounded)), findsOneWidget);
+    expect(find.descendant(of: weatherReason, matching: _glyph(LucideGlyph.snowflake)), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp(r', poyabzal$')), findsWidgets);
     // The card is read from its number and score down.
     expect(find.semantics.byLabel(RegExp(r'^1-variant, moslik 86 foiz\n')), findsOne);
@@ -238,10 +239,12 @@ void main() {
     await settle(tester);
     final row = find.byKey(const Key('outfit.list.o1'));
     await tap(tester, find.byKey(const Key('outfits.tab.recent')));
-    expect(find.descendant(of: row, matching: find.byIcon(Icons.bookmark_rounded)), findsOneWidget);
+    expect(find.descendant(of: row, matching: _glyph(LucideGlyph.bookmarkFilled)), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('Saqlangan')), findsWidgets);
     await tap(tester, find.byKey(const Key('outfits.tab.saved')));
-    expect(find.descendant(of: row, matching: find.byIcon(Icons.bookmark_rounded)), findsNothing);
+    expect(find.descendant(of: row, matching: _glyph(LucideGlyph.bookmarkFilled)), findsNothing);
     semantics.dispose();
   });
 }
+
+Finder _glyph(LucideGlyph g) => find.byWidgetPredicate((w) => w is LucideIcon && w.glyph == g);

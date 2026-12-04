@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/logging/app_log.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
+import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/signed_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -134,7 +135,7 @@ void main() {
       final h = await pumpImage(tester, ref('t'), onExpired: () => expired++);
       h.backend.handlers['${mediaPrefix}t_display.webp'] = (r) => JsonReply(status, errorBody('NOT_FOUND'));
       await settleIo(tester);
-      expect(find.byIcon(Icons.image_not_supported_outlined), findsOneWidget);
+      expect(_glyph(LucideGlyph.imageOff), findsOneWidget);
       expect(expired, 1);
       expect(
         PaintingBinding.instance.imageCache.containsKey(const SignedImageKey('img-t', ImageVariant.display)),
@@ -201,3 +202,5 @@ void main() {
     expect(text, isNot(contains('exp=')));
   });
 }
+
+Finder _glyph(LucideGlyph g) => find.byWidgetPredicate((w) => w is LucideIcon && w.glyph == g);

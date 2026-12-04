@@ -12,8 +12,10 @@ import '../../../core/format/uzbek_date.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart';
+import '../../../core/widgets/sparkle_cluster.dart';
 import '../../../core/widgets/stylist_avatar.dart';
 import '../../outfits/data/outfits_repository.dart' show outfitOccasions;
 import '../../outfits/presentation/outfit_labels.dart';
@@ -217,7 +219,7 @@ class _Header extends ConsumerWidget {
                     boxShadow: AtlasShadows.lift,
                   ),
                   child: first == null
-                      ? const Icon(Icons.person_outline_rounded, color: AtlasColors.accentStrong)
+                      ? const LucideIcon(LucideGlyph.userRound, color: AtlasColors.accentStrong)
                       : Text(
                           first.characters.first.toUpperCase(),
                           style: text.titleLarge?.copyWith(
@@ -307,7 +309,7 @@ class _TodayCard extends ConsumerWidget {
         children: [
           Flexible(child: Text(empty ? 'Kiyim qo‘shish' : 'Obrazni ko‘rish')),
           const SizedBox(width: AtlasSpacing.xs),
-          Icon(empty ? Icons.add_a_photo_outlined : Icons.chevron_right_rounded, size: 22),
+          LucideIcon(empty ? LucideGlyph.camera : LucideGlyph.chevronRight, size: 22, color: AtlasColors.accent),
         ],
       ),
     );
@@ -349,7 +351,7 @@ class _TodayCard extends ConsumerWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.auto_awesome_rounded, size: 14, color: AtlasColors.onAccent),
+                      const SparkleCluster(size: 14, color: AtlasColors.onAccent),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text('BUGUNGI OBRAZ', style: AtlasType.overline.copyWith(color: AtlasColors.onAccent)),
@@ -477,9 +479,7 @@ class _Sparkles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ExcludeSemantics(
-      child: Opacity(opacity: 0.9, child: Icon(Icons.auto_awesome_rounded, size: 40, color: AtlasColors.onAccent)),
-    );
+    return const Opacity(opacity: 0.9, child: SparkleCluster(size: 40, color: AtlasColors.onAccent));
   }
 }
 
@@ -560,7 +560,7 @@ class _WeatherTile extends ConsumerWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.checkroom_rounded, size: 14, color: AtlasColors.accentStrong),
+                const LucideIcon(LucideGlyph.shirt, size: 14, color: AtlasColors.accentStrong),
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(
@@ -645,7 +645,7 @@ class _WardrobeTile extends ConsumerWidget {
             TextButton.icon(
               key: const Key('home.addItem'),
               onPressed: () => context.push(AtlasRoutes.wardrobeAdd),
-              icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+              icon: const LucideIcon(LucideGlyph.camera, size: 18, color: AtlasColors.accent),
               label: const Text('Qo‘shish'),
             ),
           ],
@@ -837,7 +837,7 @@ class _StylistCard extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: const BoxDecoration(gradient: AtlasColors.violetCard, shape: BoxShape.circle),
-                  child: const Icon(Icons.arrow_forward_rounded, color: AtlasColors.onAccent, size: 20),
+                  child: const Center(child: LucideIcon(LucideGlyph.arrowRight, color: AtlasColors.onAccent, size: 20)),
                 ),
               ],
             ),

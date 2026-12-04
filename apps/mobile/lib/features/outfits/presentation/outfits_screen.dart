@@ -222,7 +222,7 @@ class _Suggestions extends ConsumerWidget {
           LooklyPillButton(
             tapKey: const Key('outfits.generate'),
             label: result == null ? 'Obraz tanlash' : 'Boshqa variant',
-            icon: result == null ? Icons.auto_awesome_rounded : Icons.autorenew_rounded,
+            glyph: result == null ? LucideGlyph.sparkles : LucideGlyph.refresh,
             loading: generating,
             expand: true,
             onPressed: c.generate,
@@ -267,7 +267,7 @@ class _Suggestions extends ConsumerWidget {
                     LooklyPillButton(
                       tapKey: const Key('outfits.addItem'),
                       label: 'Kiyim qo‘shish',
-                      icon: Icons.add_a_photo_outlined,
+                      glyph: LucideGlyph.camera,
                       expand: true,
                       onPressed: () => context.push(AtlasRoutes.wardrobeAdd),
                     ),
@@ -468,9 +468,12 @@ class _OutfitRow extends StatelessWidget {
                     ),
                   ),
                   if (markSaved && outfit.isSaved)
-                    const Padding(
-                      padding: EdgeInsets.only(left: AtlasSpacing.xxs),
-                      child: Icon(Icons.bookmark_rounded, color: AtlasColors.accent, semanticLabel: 'Saqlangan'),
+                    Padding(
+                      padding: const EdgeInsets.only(left: AtlasSpacing.xxs),
+                      child: Semantics(
+                        label: 'Saqlangan',
+                        child: const LucideIcon(LucideGlyph.bookmarkFilled, color: AtlasColors.accent),
+                      ),
                     ),
                 ],
               ),

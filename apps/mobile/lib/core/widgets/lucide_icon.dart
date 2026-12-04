@@ -6,7 +6,11 @@ import 'package:material_ui/material_ui.dart';
 /// stroke 2, round caps and joins), so no icon package or font is needed.
 @immutable
 class LucideGlyph {
-  const LucideGlyph._(this.name, this.paths, [this.circles = const [], this.rects = const []]);
+  const LucideGlyph._(this.name, this.paths, [this.circles = const [], this.rects = const []]) : filled = false;
+
+  /// The same outline filled inside: a chosen state ("Yoqdi" pressed, an
+  /// outfit saved), as the stroke-only Lucide set has no filled icons.
+  const LucideGlyph._filled(this.name, this.paths) : circles = const [], rects = const [], filled = true;
 
   /// The Lucide name, as on lucide.dev.
   final String name;
@@ -19,6 +23,9 @@ class LucideGlyph {
 
   /// Each `<rect>` as (x, y, width, height, rx).
   final List<(double, double, double, double, double)> rects;
+
+  /// Filled inside as well as stroked.
+  final bool filled;
 
   static const house = LucideGlyph._('house', [
     'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8',
@@ -53,6 +60,20 @@ class LucideGlyph {
 
   static const chevronRight = LucideGlyph._('chevron-right', ['m9 18 6-6-6-6']);
 
+  static const chevronUp = LucideGlyph._('chevron-up', ['m18 15-6-6-6 6']);
+
+  static const mapPin = LucideGlyph._(
+    'map-pin',
+    ['M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0'],
+    [(12, 10, 3)],
+  );
+
+  static const umbrella = LucideGlyph._('umbrella', [
+    'M12 13v7a2 2 0 0 0 4 0',
+    'M12 2v2',
+    'M20.992 13a1 1 0 0 0 .97-1.274 10.284 10.284 0 0 0-19.923 0A1 1 0 0 0 3 13z',
+  ]);
+
   static const briefcase = LucideGlyph._(
     'briefcase',
     ['M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16'],
@@ -77,10 +98,12 @@ class LucideGlyph {
     [(13.5, 6.5, .5), (17.5, 10.5, .5), (6.5, 12.5, .5), (8.5, 7.5, .5)],
   );
 
-  static const bookmark = LucideGlyph._('bookmark', [
+  static const _bookmark = [
     'M17 3a2 2 0 0 1 2 2v15a1 1 0 0 1-1.496.868l-4.512-2.578a2 2 0 0 0-1.984 0l-4.512 2.578A1 1 0 0 1 5 20V5'
         'a2 2 0 0 1 2-2z',
-  ]);
+  ];
+  static const bookmark = LucideGlyph._('bookmark', _bookmark);
+  static const bookmarkFilled = LucideGlyph._filled('bookmark', _bookmark);
 
   static const bookmarkPlus = LucideGlyph._('bookmark-plus', [
     'M12 7v6',
@@ -287,15 +310,19 @@ class LucideGlyph {
     'M12 17h.01',
   ]);
 
-  static const thumbsUp = LucideGlyph._('thumbs-up', [
+  static const _thumbsUp = [
     'M7 10v12',
     'M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z',
-  ]);
+  ];
+  static const thumbsUp = LucideGlyph._('thumbs-up', _thumbsUp);
+  static const thumbsUpFilled = LucideGlyph._filled('thumbs-up', _thumbsUp);
 
-  static const thumbsDown = LucideGlyph._('thumbs-down', [
+  static const _thumbsDown = [
     'M17 14V2',
     'M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z',
-  ]);
+  ];
+  static const thumbsDown = LucideGlyph._('thumbs-down', _thumbsDown);
+  static const thumbsDownFilled = LucideGlyph._filled('thumbs-down', _thumbsDown);
 
   static const circleCheck = LucideGlyph._('circle-check', ['m9 12 2 2 4-4'], [(12, 12, 10)]);
 
@@ -378,7 +405,7 @@ class LucideGlyph {
   static final _outlines = <String, Path>{};
 
   @override
-  String toString() => 'LucideGlyph($name)';
+  String toString() => 'LucideGlyph($name${filled ? ', filled' : ''})';
 }
 
 /// Draws a [LucideGlyph] as Lucide does: a [size] square, strokes scaled
@@ -410,6 +437,15 @@ class _LucidePainter extends CustomPainter {
     canvas
       ..save()
       ..scale(scale);
+    if (glyph.filled) {
+      canvas.drawPath(
+        glyph.outline,
+        Paint()
+          ..color = color
+          ..style = PaintingStyle.fill
+          ..isAntiAlias = true,
+      );
+    }
     canvas.drawPath(
       glyph.outline,
       Paint()

@@ -11,6 +11,7 @@ import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_header_card.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_pill_row.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/state_views.dart';
@@ -74,7 +75,7 @@ class WardrobeScreen extends ConsumerWidget {
         tapKey: const Key('wardrobe.add'),
         label: 'Qo‘shish',
         semanticLabel: 'Kiyim qo‘shish',
-        icon: Icons.add_a_photo_outlined,
+        glyph: LucideGlyph.camera,
         iconOnly: MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(10) > 13,
         onPressed: add,
       ),
@@ -200,7 +201,7 @@ class _ItemTile extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       if (thumb == null)
-                        const Icon(Icons.checkroom_outlined, color: AtlasColors.textSecondary)
+                        const Center(child: LucideIcon(LucideGlyph.shirt, color: AtlasColors.textSecondary))
                       else
                         Padding(
                           padding: const EdgeInsets.all(AtlasSpacing.xxs),

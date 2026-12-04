@@ -9,6 +9,7 @@ import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../wardrobe/presentation/wardrobe_labels.dart';
 import '../data/generated_outfits.dart';
 import '../data/outfits_repository.dart';
@@ -51,16 +52,16 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
     final like = _feedback(
       key: Key('candidate.$id.like'),
       label: 'Yoqdi',
-      icon: Icons.thumb_up_outlined,
-      selectedIcon: Icons.thumb_up_rounded,
+      glyph: LucideGlyph.thumbsUp,
+      selectedGlyph: LucideGlyph.thumbsUpFilled,
       selected: c.feedback == OutfitFeedback.liked,
       onPressed: canFeedback ? () => ctl.feedback(id, OutfitFeedback.liked) : null,
     );
     final dislike = _feedback(
       key: Key('candidate.$id.dislike'),
       label: 'Yoqmadi',
-      icon: Icons.thumb_down_outlined,
-      selectedIcon: Icons.thumb_down_rounded,
+      glyph: LucideGlyph.thumbsDown,
+      selectedGlyph: LucideGlyph.thumbsDownFilled,
       selected: c.feedback == OutfitFeedback.disliked,
       onPressed: canFeedback ? () => ctl.feedback(id, OutfitFeedback.disliked) : null,
     );
@@ -69,7 +70,7 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
             tapKey: Key('candidate.$id.open'),
             label: 'Ochish',
             semanticLabel: 'Saqlangan obrazni ochish',
-            icon: Icons.bookmark_rounded,
+            glyph: LucideGlyph.bookmarkFilled,
             filled: false,
             dense: true,
             expand: true,
@@ -80,7 +81,7 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
         : LooklyPillButton(
             tapKey: Key('candidate.$id.save'),
             label: c.save == SaveStatus.failed ? 'Qayta saqlash' : 'Saqlash',
-            icon: Icons.bookmark_border_rounded,
+            glyph: LucideGlyph.bookmark,
             loading: c.save == SaveStatus.saving || c.save == SaveStatus.checking,
             dense: true,
             expand: true,
@@ -109,7 +110,7 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
                 for (final (i, r) in reasons.take(_why ? reasons.length : 3).indexed)
                   _Reason(
                     label: r,
-                    icon: _reasonIcon(i < codes.length ? codes[i] : null, cold: widget.cold),
+                    glyph: _reasonGlyph(i < codes.length ? codes[i] : null, cold: widget.cold),
                   ),
               ],
             ),
@@ -176,14 +177,14 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
   Widget _feedback({
     required Key key,
     required String label,
-    required IconData icon,
-    required IconData selectedIcon,
+    required LucideGlyph glyph,
+    required LucideGlyph selectedGlyph,
     required bool selected,
     required VoidCallback? onPressed,
   }) => LooklyPillButton(
     tapKey: key,
     label: label,
-    icon: selected ? selectedIcon : icon,
+    glyph: selected ? selectedGlyph : glyph,
     filled: false,
     selected: selected,
     dense: true,
@@ -193,17 +194,17 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
 }
 
 /// The icon of a reason by its code (the label is the server's text).
-IconData _reasonIcon(String? code, {required bool cold}) => switch (code) {
-  'weather' => cold ? Icons.ac_unit_rounded : Icons.wb_sunny_outlined,
-  'warm_layers' => Icons.layers_outlined,
-  'rain_ready' => Icons.umbrella_outlined,
-  'snow_ready' => Icons.ac_unit_rounded,
-  'wind_ready' => Icons.air_rounded,
-  'occasion' => Icons.event_outlined,
-  'color_harmony' || 'neutral_balance' || 'color_profile' => Icons.auto_awesome_outlined,
-  'style_match' => Icons.style_outlined,
-  'preference' => Icons.favorite_border_rounded,
-  _ => Icons.check_rounded,
+LucideGlyph _reasonGlyph(String? code, {required bool cold}) => switch (code) {
+  'weather' => cold ? LucideGlyph.snowflake : LucideGlyph.sun,
+  'warm_layers' => LucideGlyph.layers,
+  'rain_ready' => LucideGlyph.umbrella,
+  'snow_ready' => LucideGlyph.snowflake,
+  'wind_ready' => LucideGlyph.wind,
+  'occasion' => LucideGlyph.calendar,
+  'color_harmony' || 'neutral_balance' || 'color_profile' => LucideGlyph.sparkles,
+  'style_match' => LucideGlyph.shirt,
+  'preference' => LucideGlyph.heart,
+  _ => LucideGlyph.check,
 };
 
 /// The clothes on cut-out tiles: up to four across; more scroll sideways.
@@ -288,9 +289,9 @@ class _ScoreBadge extends StatelessWidget {
 }
 
 class _Reason extends StatelessWidget {
-  const _Reason({required this.label, required this.icon});
+  const _Reason({required this.label, required this.glyph});
   final String label;
-  final IconData icon;
+  final LucideGlyph glyph;
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +301,7 @@ class _Reason extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 18, color: AtlasColors.accent),
+          LucideIcon(glyph, size: 18, color: AtlasColors.accent),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
@@ -349,11 +350,7 @@ class _WhyLink extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: AtlasSpacing.xxs),
-                Icon(
-                  open ? Icons.expand_less_rounded : Icons.chevron_right_rounded,
-                  color: AtlasColors.accent,
-                  size: 24,
-                ),
+                LucideIcon(open ? LucideGlyph.chevronUp : LucideGlyph.chevronRight, color: AtlasColors.accent),
               ],
             ),
           ),
