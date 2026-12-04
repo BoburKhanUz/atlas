@@ -2,21 +2,36 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/widgets/atlas_button.dart';
+import '../../../core/widgets/faded_edges.dart';
+import '../../../core/widgets/fitted_title.dart';
+import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lookly_top_bar.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../wardrobe/data/image_preparer.dart' show PreparationError;
 import '../../wardrobe/data/photo_picker.dart';
 import '../data/color_profile_repository.dart';
 import '../providers.dart';
-import 'color_profile_screen.dart' show ColorProfileView;
+import 'color_profile_screen.dart' show ColorNotice, ColorProfileView;
 import 'selfie_analysis_controller.dart';
 
-/// Consent → camera (front) or gallery → analysis. No permission is asked
-/// before the user has read the consent and chosen a source.
+/// Consent → camera (front) or gallery → analysis (the owner's mockup
+/// `design/m5-color-profile.png`). No permission is asked before the user
+/// has read the consent and chosen a source.
 class SelfieAnalysisScreen extends ConsumerWidget {
   const SelfieAnalysisScreen({super.key});
+
+  static const _consent = [
+    'Rasm faqat bir marta tahlil qilinadi va serverda saqlanmaydi; tashqi AI xizmatiga yuborilmaydi.',
+    'Faqat natija saqlanadi: mavsum, ton, kontrast, teri/soch/ko‘z rangi va mos ranglar.',
+    'Natijani istalgan vaqtda «Rang profili» sahifasida o‘chirishingiz mumkin.',
+    'Rasm yuborishdan oldin undagi joylashuv va boshqa ma’lumotlar (EXIF/GPS) olib tashlanadi.',
+    'Bu taxminiy styling tavsiyasi, tibbiy xulosa emas. Yorug‘lik va kamera natijaga ta’sir qiladi.',
+  ];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -24,45 +39,82 @@ class SelfieAnalysisScreen extends ConsumerWidget {
     final c = ref.read(selfieAnalysisControllerProvider.notifier);
     final text = Theme.of(context).textTheme;
     final busy = s.phase == SelfiePhase.picking || s.phase == SelfiePhase.preparing || s.phase == SelfiePhase.analysing;
+    final bottom = AtlasSpacing.md + MediaQuery.paddingOf(context).bottom;
+    final padding = EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, bottom);
+    final errorStyle = text.bodyMedium?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600);
 
     final Widget body = switch (s.phase) {
       SelfiePhase.consent || SelfiePhase.picking => ListView(
         key: const Key('selfie.consent'),
-        padding: const EdgeInsets.all(AtlasSpacing.screen),
+        padding: padding,
         children: [
-          Text('Rang profilini selfi orqali aniqlash', style: text.titleLarge),
+          FittedTitle(
+            'Rang profilini selfi orqali aniqlash',
+            textAlign: TextAlign.center,
+            style: text.headlineMedium?.copyWith(
+              fontWeight: FontWeight.w800,
+              color: AtlasColors.ink,
+              fontSize: 26,
+              height: 1.15,
+            ),
+          ),
           const SizedBox(height: AtlasSpacing.md),
-          for (final line in const [
-            'Rasm faqat bir marta tahlil qilinadi va serverda saqlanmaydi; tashqi AI xizmatiga yuborilmaydi.',
-            'Faqat natija saqlanadi: mavsum, ton, kontrast, teri/soch/ko‘z rangi va mos ranglar.',
-            'Natijani istalgan vaqtda «Rang profili» sahifasida o‘chirishingiz mumkin.',
-            'Rasm yuborishdan oldin undagi joylashuv va boshqa ma’lumotlar (EXIF/GPS) olib tashlanadi.',
-            'Bu taxminiy styling tavsiyasi, tibbiy xulosa emas. Yorug‘lik va kamera natijaga ta’sir qiladi.',
-          ])
-            Padding(
-              padding: const EdgeInsets.only(bottom: AtlasSpacing.xs),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.only(top: 2),
-                    child: Icon(Icons.check_circle_outline, size: 18, color: AtlasColors.accent),
+          LooklyCard(
+            padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.sm, 20, AtlasSpacing.sm),
+            child: Column(
+              children: [
+                for (final line in _consent)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const LucideIcon(LucideGlyph.shieldCheck, size: 24, color: AtlasColors.accent),
+                        const SizedBox(width: AtlasSpacing.sm),
+                        Expanded(
+                          child: Text(line, style: text.bodyMedium?.copyWith(color: AtlasColors.ink)),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(width: AtlasSpacing.xs),
-                  Expanded(child: Text(line, style: text.bodyMedium)),
+              ],
+            ),
+          ),
+          const SizedBox(height: AtlasSpacing.sm),
+          DecoratedBox(
+            decoration: const BoxDecoration(color: AtlasColors.lilac, borderRadius: AtlasRadii.card),
+            child: Padding(
+              padding: const EdgeInsets.all(AtlasSpacing.md),
+              child: Row(
+                children: [
+                  const LucideIcon(LucideGlyph.sun, size: 24, color: AtlasColors.accent),
+                  const SizedBox(width: AtlasSpacing.sm),
+                  Expanded(
+                    child: Text.rich(
+                      const TextSpan(
+                        children: [
+                          TextSpan(
+                            text: 'Maslahat: ',
+                            style: TextStyle(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                          ),
+                          TextSpan(text: 'kunduzgi yorug‘likda, yuzingiz to‘liq ko‘rinadigan selfi oling.'),
+                        ],
+                      ),
+                      style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                    ),
+                  ),
                 ],
               ),
             ),
-          const SizedBox(height: AtlasSpacing.sm),
-          Text('Maslahat: kunduzgi yorug‘likda, yuzingiz to‘liq ko‘rinadigan selfi oling.', style: text.bodySmall),
+          ),
           if (s.pickFailed) ...[
             const SizedBox(height: AtlasSpacing.sm),
             Semantics(
               liveRegion: true, // announced: the camera or gallery closed with nothing
-              child: const Text(
+              child: Text(
                 'Rasmni olib bo‘lmadi. Qayta urinib ko‘ring yoki boshqa usulni tanlang.',
-                key: Key('selfie.pickFailed'),
-                style: TextStyle(color: AtlasColors.error),
+                key: const Key('selfie.pickFailed'),
+                style: errorStyle,
               ),
             ),
           ],
@@ -73,118 +125,215 @@ class SelfieAnalysisScreen extends ConsumerWidget {
                   ? 'Kameraga ruxsat berilmagan. Sozlamalardan ruxsat bering yoki galereyadan tanlang.'
                   : 'Rasmlarga ruxsat berilmagan. Sozlamalardan ruxsat bering yoki kameradan foydalaning.',
               key: const Key('selfie.denied'),
-              style: const TextStyle(color: AtlasColors.error),
+              style: errorStyle,
             ),
           ],
           const SizedBox(height: AtlasSpacing.lg),
-          AtlasButton(
+          LooklyPillButton(
             key: const Key('selfie.camera'),
             label: 'Roziman — selfi olish',
-            icon: Icons.camera_front_outlined,
+            glyph: LucideGlyph.camera,
+            expand: true,
             loading: s.phase == SelfiePhase.picking,
             onPressed: () => c.pick(PhotoSource.camera),
           ),
-          const SizedBox(height: AtlasSpacing.xs),
-          AtlasButton(
+          const SizedBox(height: AtlasSpacing.sm),
+          LooklyPillButton(
             key: const Key('selfie.gallery'),
             label: 'Roziman — galereyadan',
-            icon: Icons.photo_library_outlined,
-            variant: AtlasButtonVariant.secondary,
+            glyph: LucideGlyph.image,
+            filled: false,
+            expand: true,
             onPressed: s.phase == SelfiePhase.picking ? null : () => c.pick(PhotoSource.gallery),
           ),
         ],
       ),
       SelfiePhase.preparing || SelfiePhase.analysing => Center(
         key: const Key('selfie.progress'),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(height: AtlasSpacing.md),
-            Text(s.phase == SelfiePhase.preparing ? 'Rasm tayyorlanmoqda…' : 'Ranglar tahlil qilinmoqda…'),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(AtlasSpacing.screen),
+          child: LooklyCard(
+            padding: const EdgeInsets.all(AtlasSpacing.lg),
+            child: Semantics(
+              liveRegion: true,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox.square(
+                    dimension: 40,
+                    child: CircularProgressIndicator(strokeWidth: 3, color: AtlasColors.accent),
+                  ),
+                  const SizedBox(height: AtlasSpacing.md),
+                  Text(
+                    s.phase == SelfiePhase.preparing ? 'Rasm tayyorlanmoqda…' : 'Ranglar tahlil qilinmoqda…',
+                    textAlign: TextAlign.center,
+                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
       SelfiePhase.done => ListView(
         key: const Key('selfie.done'),
-        padding: const EdgeInsets.all(AtlasSpacing.screen),
+        padding: padding,
         children: [
           ColorProfileView(analysed: s.result!),
           const SizedBox(height: AtlasSpacing.md),
-          AtlasButton(key: const Key('selfie.finish'), label: 'Tayyor', onPressed: () => context.pop()),
+          LooklyPillButton(
+            key: const Key('selfie.finish'),
+            label: 'Tayyor',
+            glyph: LucideGlyph.check,
+            expand: true,
+            onPressed: () => context.pop(),
+          ),
         ],
       ),
       SelfiePhase.rejected => _Message(
         key: const Key('selfie.rejected'),
+        padding: padding,
         text: switch (s.rejection) {
           PreparationError.tooSmall => 'Rasm juda kichik. Kattaroq rasm tanlang.',
           PreparationError.tooLarge => 'Rasm juda katta. Boshqa rasm tanlang.',
           _ => serverRejection(s.failure),
         },
-        actions: [AtlasButton(key: const Key('selfie.again'), label: 'Boshqa rasm', onPressed: c.restart)],
+        actions: [
+          LooklyPillButton(
+            key: const Key('selfie.again'),
+            label: 'Boshqa rasm',
+            glyph: LucideGlyph.camera,
+            expand: true,
+            onPressed: c.restart,
+          ),
+        ],
       ),
       SelfiePhase.failed => _Message(
         key: const Key('selfie.failed'),
+        padding: padding,
         text: s.failure?.userMessage ?? 'Tahlil qilinmadi.',
         actions: [
-          AtlasButton(key: const Key('selfie.retry'), label: 'Qayta urinish', onPressed: c.analyse),
-          TextButton(onPressed: c.restart, child: const Text('Boshqa rasm')),
+          LooklyPillButton(
+            key: const Key('selfie.retry'),
+            label: 'Qayta urinish',
+            glyph: LucideGlyph.refresh,
+            expand: true,
+            onPressed: c.analyse,
+          ),
+          LooklyPillButton(
+            key: const Key('selfie.other'),
+            label: 'Boshqa rasm',
+            glyph: LucideGlyph.camera,
+            filled: false,
+            expand: true,
+            onPressed: c.restart,
+          ),
         ],
       ),
       SelfiePhase.unknown => ListView(
         key: const Key('selfie.unknown'),
-        padding: const EdgeInsets.all(AtlasSpacing.screen),
+        padding: padding,
         children: [
-          Container(
-            padding: const EdgeInsets.all(AtlasSpacing.sm),
-            decoration: const BoxDecoration(color: AtlasColors.warningSoft, borderRadius: AtlasRadii.field),
-            child: const Text(
-              'Javob kelmadi: bu tahlil bajarilganmi — noma’lum. Quyida serverdagi joriy natija ko‘rsatilgan '
-              '(sanasiga qarang).',
-              style: TextStyle(color: AtlasColors.warning),
-            ),
+          const ColorNotice(
+            text:
+                'Javob kelmadi: bu tahlil bajarilganmi — noma’lum. Quyida serverdagi joriy natija ko‘rsatilgan '
+                '(sanasiga qarang).',
           ),
           const SizedBox(height: AtlasSpacing.md),
           switch (s.serverCurrent) {
             final Analysed a => ColorProfileView(analysed: a),
-            NotAnalysed() => const Text('Serverda hali rang profili yo‘q.', key: Key('selfie.unknown.none')),
-            null => const Text('Serverdagi natijani tekshirib bo‘lmadi.', key: Key('selfie.unknown.unread')),
+            NotAnalysed() => const _Plain(key: Key('selfie.unknown.none'), text: 'Serverda hali rang profili yo‘q.'),
+            null => const _Plain(key: Key('selfie.unknown.unread'), text: 'Serverdagi natijani tekshirib bo‘lmadi.'),
           },
           const SizedBox(height: AtlasSpacing.md),
-          if (s.hasImage)
-            AtlasButton(
+          if (s.hasImage) ...[
+            LooklyPillButton(
               key: const Key('selfie.analyseAgain'),
               label: 'Qayta tahlil qilish',
-              variant: AtlasButtonVariant.secondary,
+              glyph: LucideGlyph.refresh,
+              expand: true,
               onPressed: c.analyse,
             ),
-          TextButton(onPressed: () => context.pop(), child: const Text('Yopish')),
+            const SizedBox(height: AtlasSpacing.sm),
+          ],
+          LooklyPillButton(
+            key: const Key('selfie.close'),
+            label: 'Yopish',
+            glyph: LucideGlyph.x,
+            filled: false,
+            expand: true,
+            onPressed: () => context.pop(),
+          ),
         ],
       ),
     };
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Selfi tahlili')),
-        body: SafeArea(child: body),
+        backgroundColor: AtlasColors.background,
+        body: DecoratedBox(
+          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                LooklyTopBar(
+                  title: 'Selfi tahlili',
+                  backKey: const Key('selfie.back'),
+                  onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profileColor),
+                ),
+                Expanded(child: FadedEdges(child: body)),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
 }
 
+/// A refused photo or a failed analysis: what happened, then the ways on.
 class _Message extends StatelessWidget {
-  const _Message({super.key, required this.text, required this.actions});
+  const _Message({super.key, required this.text, required this.actions, required this.padding});
   final String text;
   final List<Widget> actions;
+  final EdgeInsets padding;
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(AtlasSpacing.screen),
+    padding: padding,
     children: [
-      Text(text, style: Theme.of(context).textTheme.bodyLarge),
+      LooklyCard(
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const LucideIcon(LucideGlyph.circleAlert, size: 24, color: AtlasColors.error),
+            const SizedBox(width: AtlasSpacing.sm),
+            Expanded(
+              child: Semantics(
+                liveRegion: true,
+                child: Text(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AtlasColors.ink)),
+              ),
+            ),
+          ],
+        ),
+      ),
       const SizedBox(height: AtlasSpacing.lg),
-      ...actions,
+      for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(height: AtlasSpacing.sm), a],
     ],
+  );
+}
+
+/// A short line on a white card (the unknown outcome without a profile).
+class _Plain extends StatelessWidget {
+  const _Plain({super.key, required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => LooklyCard(
+    padding: const EdgeInsets.all(20),
+    child: Text(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AtlasColors.ink)),
   );
 }
 

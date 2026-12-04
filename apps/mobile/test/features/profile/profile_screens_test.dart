@@ -4,7 +4,7 @@ import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
-import 'package:atlas_mobile/core/widgets/atlas_button.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_edit_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_screen.dart';
@@ -203,7 +203,7 @@ void main() {
     expect(find.textContaining('tashqi AI xizmatiga yuborilmaydi'), findsOneWidget);
     expect(app.picker.calls, isEmpty, reason: 'no permission prompt before consent');
     app.h.backend.gates[P.analyze] = Gate();
-    await app.tap(find.byKey(const Key('selfie.camera')));
+    await app.reveal(find.byKey(const Key('selfie.camera')));
     expect(find.byKey(const Key('selfie.progress')), findsOneWidget);
     app.h.backend.gates[P.analyze]!.open();
     await app.settle();
@@ -220,7 +220,7 @@ void main() {
     );
     await app.start(at: AtlasRoutes.profileColor);
     await app.open(find.text('Selfi orqali aniqlash'));
-    await app.tap(find.byKey(const Key('selfie.camera')));
+    await app.reveal(find.byKey(const Key('selfie.camera')));
     expect(find.byKey(const Key('selfie.pickFailed')), findsOneWidget);
     expect(
       find.ancestor(
@@ -231,7 +231,7 @@ void main() {
       reason: 'announced to screen readers',
     );
     expect(find.byKey(const Key('selfie.consent')), findsOneWidget);
-    expect(tester.widget<AtlasButton>(find.byKey(const Key('selfie.gallery'))).onPressed, isNotNull);
+    expect(tester.widget<LooklyPillButton>(find.byKey(const Key('selfie.gallery'))).onPressed, isNotNull);
     expect(app.h.backend.calls(P.analyze), 0);
     await tester.binding.handlePopRoute(); // the system back button
     await app.settle();
@@ -244,10 +244,12 @@ void main() {
     app.h.backend.script(P.analyze, [JsonReply(200, analysisJson(confidence: 0.1))]);
     await app.start(at: AtlasRoutes.profileColor);
     expect(find.byKey(const Key('color.analysed')), findsOneWidget);
-    expect(find.text('Mavsum: Kuz'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('color.season'))).data, 'Kuz');
     expect(find.text('Zaytun'), findsOneWidget);
-    await app.open(find.byKey(const Key('color.reanalyze')));
-    await app.tap(find.byKey(const Key('selfie.gallery')));
+    await app.reveal(find.byKey(const Key('color.reanalyze')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    await app.reveal(find.byKey(const Key('selfie.gallery')));
     expect(find.byKey(const Key('color.lowConfidence')), findsOneWidget);
   });
 
@@ -275,10 +277,10 @@ void main() {
         JsonReply(200, {'ok': true}),
       ]);
       await app.start(at: AtlasRoutes.profileColor);
-      expect(find.text('Mavsum: aniqlanmadi'), findsOneWidget);
+      expect(tester.widget<Text>(find.byKey(const Key('color.season'))).data, 'Aniqlanmadi');
       expect(find.byKey(const Key('color.noSeason')), findsOneWidget);
-      expect(find.textContaining('Ton: aniqlanmadi'), findsOneWidget);
-      await app.reveal(find.byKey(const Key('color.delete')));
+      expect(find.bySemanticsLabel('Ton: aniqlanmadi'), findsOneWidget);
+      await app.tap(find.byKey(const Key('color.delete')));
       expect(find.text('Rang profilini o‘chirasizmi?'), findsOneWidget);
       expect(
         app.h.backend.to(P.colorProfile).where((r) => r.method == 'DELETE'),
@@ -288,6 +290,7 @@ void main() {
       await app.tap(find.byKey(const Key('color.confirmDelete')));
       expect(app.h.backend.to(P.colorProfile).where((r) => r.method == 'DELETE'), hasLength(1));
       expect(find.byKey(const Key('color.notAnalysed')), findsOneWidget);
+      expect(find.text('Rang profili o‘chirildi.'), findsOneWidget);
     },
   );
 
@@ -331,9 +334,9 @@ void main() {
     app.h.backend.script(P.analyze, [TransportFailure(DioExceptionType.receiveTimeout)]);
     await app.start(at: AtlasRoutes.profileColorAnalyze);
     app.h.backend.script(P.colorProfile, [JsonReply(200, analysedJson(season: 'winter'))]);
-    await app.tap(find.byKey(const Key('selfie.gallery')));
+    await app.reveal(find.byKey(const Key('selfie.gallery')));
     expect(find.byKey(const Key('selfie.unknown')), findsOneWidget);
-    expect(find.text('Mavsum: Qish'), findsOneWidget);
+    expect(tester.widget<Text>(find.byKey(const Key('color.season'))).data, 'Qish');
     await tester.scrollUntilVisible(
       find.byKey(const Key('selfie.analyseAgain')),
       200,

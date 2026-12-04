@@ -11,8 +11,16 @@ enum ColorProfileStatus { loading, ready, refreshing, failed }
 
 @immutable
 class ColorProfileViewState {
-  const ColorProfileViewState({this.status = ColorProfileStatus.loading, this.current, this.failure});
+  const ColorProfileViewState({
+    this.status = ColorProfileStatus.loading,
+    this.current,
+    this.failure,
+    this.deleting = false,
+  });
   final ColorProfileStatus status;
+
+  /// The delete is being sent (the page shows its spinner on the trash).
+  final bool deleting;
 
   /// The server's current colour profile (not analysed / analysed).
   final ColorProfileState? current;
@@ -41,7 +49,7 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
   Future<void> delete() async {
     if (state.status != ColorProfileStatus.ready) return;
     final before = state.current;
-    state = ColorProfileViewState(status: ColorProfileStatus.refreshing, current: before);
+    state = ColorProfileViewState(status: ColorProfileStatus.refreshing, current: before, deleting: true);
     try {
       await ref.read(colorProfileRepositoryProvider).delete();
       if (!ref.mounted) return;

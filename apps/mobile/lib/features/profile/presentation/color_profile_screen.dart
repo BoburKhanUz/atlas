@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,8 +7,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/widgets/atlas_button.dart';
-import '../../../core/widgets/atlas_card.dart';
+import '../../../core/widgets/faded_edges.dart';
+import '../../../core/widgets/fitted_title.dart';
+import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_confirm_dialog.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lookly_top_bar.dart';
+import '../../../core/widgets/lucide_icon.dart';
+import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../../wardrobe/data/analysis_review.dart' show ConfidenceLevel, ConfidenceRules;
@@ -15,7 +23,10 @@ import '../providers.dart';
 import 'color_profile_controller.dart';
 import 'profile_labels.dart';
 
-/// The server's current colour profile.
+/// The server's current colour profile (the owner's mockup
+/// `design/m5-color-profile.png`): the season, the five attributes, the
+/// palettes and "Qayta aniqlash"; delete at the top. Before any analysis:
+/// the illustration and "Selfi orqali aniqlash".
 class ColorProfileScreen extends ConsumerWidget {
   const ColorProfileScreen({super.key});
 
@@ -23,47 +34,80 @@ class ColorProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(colorProfileProvider);
     final c = ref.read(colorProfileProvider.notifier);
+    ref.listen(colorProfileProvider, (prev, next) {
+      final messenger = ScaffoldMessenger.of(context);
+      final failure = next.failure;
+      if (prev?.deleting == true && !next.deleting && failure == null) {
+        messenger.showSnackBar(const SnackBar(content: Text('Rang profili o‘chirildi.')));
+      } else if (next.current != null && failure != null && failure != prev?.failure) {
+        // A failed delete or refresh keeps the profile on screen and says so.
+        messenger.showSnackBar(SnackBar(content: Text(failure.userMessage)));
+      }
+    });
+    void analyse() => context.push(AtlasRoutes.profileColorAnalyze);
+
     final Widget body = switch (s.current) {
       null when s.status == ColorProfileStatus.failed =>
         s.failure is NoNetworkFailure
             ? OfflineStateView(onRetry: c.refresh)
             : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
       null => const LoadingView(items: 2),
-      NotAnalysed(:final message) => EmptyStateView(
-        key: const Key('color.notAnalysed'),
-        icon: Icons.palette_outlined,
-        title: 'Rang profili aniqlanmagan',
-        message: message,
-        actionLabel: 'Selfi orqali aniqlash',
-        onAction: () => context.push(AtlasRoutes.profileColorAnalyze),
-      ),
-      final Analysed a => RefreshIndicator(
-        onRefresh: c.refresh,
-        child: ListView(
-          padding: const EdgeInsets.all(AtlasSpacing.screen),
-          children: [
-            ColorProfileView(analysed: a),
-            const SizedBox(height: AtlasSpacing.lg),
-            AtlasButton(
-              key: const Key('color.reanalyze'),
-              label: 'Qayta aniqlash',
-              icon: Icons.camera_front_outlined,
-              variant: AtlasButtonVariant.secondary,
-              onPressed: () => context.push(AtlasRoutes.profileColorAnalyze),
+      NotAnalysed() => _NotAnalysed(onAnalyse: analyse),
+      final Analysed a => FadedEdges(
+        child: RefreshIndicator(
+          onRefresh: c.refresh,
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(
+              AtlasSpacing.screen,
+              AtlasSpacing.md,
+              AtlasSpacing.screen,
+              AtlasSpacing.md + MediaQuery.paddingOf(context).bottom,
             ),
-            const SizedBox(height: AtlasSpacing.xs),
-            TextButton(
-              key: const Key('color.delete'),
-              onPressed: s.status == ColorProfileStatus.ready ? () => _confirmDelete(context, c) : null,
-              child: const Text('Rang profilini o‘chirish'),
-            ),
-          ],
+            children: [
+              ColorProfileView(analysed: a),
+              const SizedBox(height: AtlasSpacing.md),
+              LooklyPillButton(
+                key: const Key('color.reanalyze'),
+                label: 'Qayta aniqlash',
+                glyph: LucideGlyph.camera,
+                filled: false,
+                expand: true,
+                onPressed: s.deleting ? null : analyse,
+              ),
+            ],
+          ),
         ),
       ),
     };
     return Scaffold(
-      appBar: AppBar(title: const Text('Rang profili')),
-      body: SafeArea(child: body),
+      backgroundColor: AtlasColors.background,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              LooklyTopBar(
+                title: 'Rang profili',
+                backKey: const Key('color.back'),
+                onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+                actions: [
+                  if (s.current is Analysed)
+                    RoundIconButton(
+                      key: const Key('color.delete'),
+                      glyph: LucideGlyph.trash,
+                      label: 'Rang profilini o‘chirish',
+                      color: AtlasColors.error,
+                      loading: s.deleting,
+                      onPressed: s.status == ColorProfileStatus.ready ? () => _confirmDelete(context, c) : null,
+                    ),
+                ],
+              ),
+              Expanded(child: body),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -71,23 +115,94 @@ class ColorProfileScreen extends ConsumerWidget {
 Future<void> _confirmDelete(BuildContext context, ColorProfileController c) async {
   final ok = await showDialog<bool>(
     context: context,
-    builder: (context) => AlertDialog(
-      title: const Text('Rang profilini o‘chirasizmi?'),
-      content: const Text('Mavsum, ton, soch va ko‘z rangi o‘chiriladi. Selfi serverda saqlanmagan.'),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Bekor qilish')),
-        TextButton(
-          key: const Key('color.confirmDelete'),
-          onPressed: () => Navigator.pop(context, true),
-          child: const Text('O‘chirish'),
-        ),
-      ],
+    barrierColor: AtlasColors.ink.withValues(alpha: 0.4),
+    builder: (_) => const LooklyConfirmDialog(
+      title: 'Rang profilini o‘chirasizmi?',
+      message: 'Mavsum, ton, soch va ko‘z rangi o‘chiriladi. Selfi serverda saqlanmagan.',
+      confirmLabel: 'O‘chirish',
+      confirmKey: Key('color.confirmDelete'),
+      destructive: true,
     ),
   );
   if (ok == true) await c.delete();
 }
 
-/// One colour profile (server's current one, or an analysis result).
+/// No analysis yet: the illustration, what it is for, and the way to start.
+class _NotAnalysed extends StatelessWidget {
+  const _NotAnalysed({required this.onAnalyse});
+  final VoidCallback onAnalyse;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      key: const Key('color.notAnalysed'),
+      children: [
+        Expanded(
+          child: FadedEdges(
+            child: LayoutBuilder(
+              builder: (context, box) => SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen, vertical: AtlasSpacing.md),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: math.max(0, box.maxHeight - 2 * AtlasSpacing.md)),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Image.asset(
+                        'assets/illustrations/color_profile.webp',
+                        key: const Key('color.illustration'),
+                        // Smaller on a short phone, so the title stays in view.
+                        height: math.min(240, box.maxHeight * 0.4),
+                        excludeFromSemantics: true,
+                      ),
+                      const SizedBox(height: AtlasSpacing.lg),
+                      // Shrinks rather than split "aniqlanmagan" on a narrow phone.
+                      FittedTitle(
+                        'Rang profili aniqlanmagan',
+                        textAlign: TextAlign.center,
+                        style: text.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.w800,
+                          color: AtlasColors.ink,
+                          fontSize: 30,
+                          height: 1.15,
+                        ),
+                      ),
+                      const SizedBox(height: AtlasSpacing.sm),
+                      Text(
+                        'Bitta selfi bilan sizga mos ranglarni aniqlaymiz.',
+                        textAlign: TextAlign.center,
+                        style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 17),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            AtlasSpacing.screen,
+            AtlasSpacing.xs,
+            AtlasSpacing.screen,
+            AtlasSpacing.sm + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: LooklyPillButton(
+            key: const Key('color.analyze'),
+            label: 'Selfi orqali aniqlash',
+            glyph: LucideGlyph.camera,
+            expand: true,
+            onPressed: onAnalyse,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One colour profile (the server's current one, or an analysis result): a
+/// warning when it is unsure, the season, the attributes, the palettes and
+/// the server's note.
 class ColorProfileView extends StatelessWidget {
   const ColorProfileView({super.key, required this.analysed});
   final Analysed analysed;
@@ -104,100 +219,346 @@ class ColorProfileView extends StatelessWidget {
       key: const Key('color.analysed'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (low)
-          Container(
-            key: const Key('color.lowConfidence'),
-            margin: const EdgeInsets.only(bottom: AtlasSpacing.md),
-            padding: const EdgeInsets.all(AtlasSpacing.sm),
-            decoration: const BoxDecoration(color: AtlasColors.warningSoft, borderRadius: AtlasRadii.field),
-            child: const Text(
-              'Natija ishonchsiz: rasmda yuz yaxshi ko‘rinmagan bo‘lishi mumkin. '
-              'Kunduzgi yorug‘likda, yuz to‘liq ko‘rinadigan selfi bilan qayta urinib ko‘ring.',
-              style: TextStyle(color: AtlasColors.warning),
-            ),
+        if (low) ...[
+          const ColorNotice(
+            key: Key('color.lowConfidence'),
+            text:
+                'Natija ishonchsiz: rasmda yuz yaxshi ko‘rinmagan bo‘lishi mumkin. '
+                'Kunduzgi yorug‘likda, yuz to‘liq ko‘rinadigan selfi bilan qayta urinib ko‘ring.',
           ),
-        AtlasCard(
+          const SizedBox(height: AtlasSpacing.md),
+        ],
+        _SeasonCard(season: p.season, secondary: p.secondarySeason, colors: p.recommendedColors),
+        const SizedBox(height: AtlasSpacing.md),
+        LooklyCard(
+          padding: const EdgeInsets.fromLTRB(20, AtlasSpacing.xs, 20, AtlasSpacing.xs),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Mavsum: ${ProfileLabels.season(p.season)}', key: const Key('color.season'), style: text.titleLarge),
-              if (p.season == null)
-                const Text(
-                  'Bu rasm bo‘yicha mavsumni ishonchli aniqlab bo‘lmadi. Boshqa selfi bilan qayta urinib ko‘ring.',
-                  key: Key('color.noSeason'),
-                )
-              else if (p.secondarySeason != null)
-                Text(
-                  'Yaqin variant: ${ProfileLabels.season(p.secondarySeason)}',
-                  key: const Key('color.secondary'),
-                  style: text.bodySmall,
-                ),
-              const SizedBox(height: AtlasSpacing.xs),
-              Text(
-                'Ton: ${ProfileLabels.undertone(p.undertone)} · Kontrast: ${ProfileLabels.contrast(p.contrastLevel)}',
-              ),
-              Text(
-                'Teri: ${ProfileLabels.skinTone(p.skinTone)} · Soch: ${ProfileLabels.color(p.hairColor)} · '
-                'Ko‘z: ${ProfileLabels.color(p.eyeColor)}',
-              ),
-              Text(
-                'Aniqlangan: ${two(d.day)}.${two(d.month)}.${d.year}'
-                '${confidence == null ? '' : ' · Ishonch: ${(confidence * 100).round()}%'}',
-                key: const Key('color.date'),
-                style: text.bodySmall,
-              ),
+              for (final (i, (key, glyph, label, value)) in [
+                ('tone', LucideGlyph.thermometer, 'Ton', ProfileLabels.undertone(p.undertone)),
+                ('contrast', LucideGlyph.contrast, 'Kontrast', ProfileLabels.contrast(p.contrastLevel)),
+                ('skin', LucideGlyph.layers, 'Teri', ProfileLabels.skinTone(p.skinTone)),
+                ('hair', LucideGlyph.wind, 'Soch', ProfileLabels.color(p.hairColor)),
+                ('eyes', LucideGlyph.eye, 'Ko‘z', ProfileLabels.color(p.eyeColor)),
+              ].indexed) ...[
+                if (i > 0) const Divider(height: 1, thickness: 1, color: AtlasColors.hairline),
+                _Attribute(key: Key('color.attr.$key'), glyph: glyph, label: label, value: value),
+              ],
             ],
           ),
         ),
-        const SizedBox(height: AtlasSpacing.md),
-        _Palette(title: 'Sizga mos ranglar', colors: p.recommendedColors, keyName: 'color.recommended'),
-        _Palette(title: 'Neytral ranglar', colors: p.neutralColors, keyName: 'color.neutral'),
-        _Palette(title: 'Ehtiyot bo‘ling', colors: p.cautionColors, keyName: 'color.caution'),
         const SizedBox(height: AtlasSpacing.sm),
-        Text(analysed.disclaimer, key: const Key('color.disclaimer'), style: text.bodySmall),
+        Text(
+          'Aniqlangan: ${two(d.day)}.${two(d.month)}.${d.year}'
+          '${confidence == null ? '' : ' · Ishonch: ${(confidence * 100).round()}%'}',
+          key: const Key('color.date'),
+          textAlign: TextAlign.center,
+          style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+        ),
+        for (final (key, glyph, title, colors) in [
+          ('color.recommended', LucideGlyph.sparkles, 'Sizga mos ranglar', p.recommendedColors),
+          ('color.neutral', LucideGlyph.layers, 'Neytral ranglar', p.neutralColors),
+          ('color.caution', LucideGlyph.triangleAlert, 'Ehtiyot bo‘ling', p.cautionColors),
+        ])
+          if (colors.isNotEmpty) ...[
+            const SizedBox(height: AtlasSpacing.md),
+            _Palette(key: Key(key), glyph: glyph, title: title, colors: colors),
+          ],
+        const SizedBox(height: AtlasSpacing.md),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.only(top: 1),
+              child: LucideIcon(LucideGlyph.info, size: 20, color: AtlasColors.accent),
+            ),
+            const SizedBox(width: AtlasSpacing.xs),
+            Expanded(
+              child: Text(
+                analysed.disclaimer,
+                key: const Key('color.disclaimer'),
+                style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+              ),
+            ),
+          ],
+        ),
       ],
     );
   }
 }
 
-class _Palette extends StatelessWidget {
-  const _Palette({required this.title, required this.colors, required this.keyName});
-  final String title;
+/// "Sizning mavsumingiz", the season large beside the first recommended
+/// colours, and the close alternative (or why there is no season).
+class _SeasonCard extends StatelessWidget {
+  const _SeasonCard({required this.season, required this.secondary, required this.colors});
+  final String? season;
+  final String? secondary;
   final List<String> colors;
-  final String keyName;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Padding(
-      key: Key(keyName),
-      padding: const EdgeInsets.only(bottom: AtlasSpacing.md),
+    final dots = [for (final c in colors.take(4)) ?ProfileLabels.option(c)?.swatch];
+    final name = season == null ? 'Aniqlanmadi' : ProfileLabels.season(season);
+    return LooklyCard(
+      padding: const EdgeInsets.all(20),
+      child: Semantics(
+        container: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Sizning mavsumingiz',
+              style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 17),
+            ),
+            const SizedBox(height: AtlasSpacing.xxs),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      name,
+                      key: const Key('color.season'),
+                      maxLines: 1,
+                      style: text.displaySmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: AtlasColors.ink,
+                        fontSize: season == null ? 34 : 48,
+                        height: 1.1,
+                      ),
+                    ),
+                  ),
+                ),
+                if (dots.isNotEmpty) ...[const SizedBox(width: AtlasSpacing.md), _Dots(colors: dots)],
+              ],
+            ),
+            if (season == null) ...[
+              const SizedBox(height: AtlasSpacing.xs),
+              Text(
+                'Bu rasm bo‘yicha mavsumni ishonchli aniqlab bo‘lmadi. Boshqa selfi bilan qayta urinib ko‘ring.',
+                key: const Key('color.noSeason'),
+                style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+              ),
+            ] else if (secondary != null) ...[
+              const SizedBox(height: AtlasSpacing.sm),
+              DecoratedBox(
+                // A pill on one line; a rounded box when large text wraps it.
+                decoration: const BoxDecoration(color: AtlasColors.lilac, borderRadius: AtlasRadii.card),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AtlasSpacing.xs),
+                  child: Text(
+                    'Yaqin variant: ${ProfileLabels.season(secondary)}',
+                    key: const Key('color.secondary'),
+                    style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The first recommended colours as overlapping circles (decorative: the
+/// palette below names them).
+class _Dots extends StatelessWidget {
+  const _Dots({required this.colors});
+  final List<Color> colors;
+
+  static const _size = 40.0;
+  static const _step = 28.0;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: SizedBox(
+        width: _size + _step * (colors.length - 1),
+        height: _size,
+        child: Stack(
+          children: [
+            for (final (i, c) in colors.indexed)
+              Positioned(
+                left: _step * i,
+                child: Container(
+                  width: _size,
+                  height: _size,
+                  decoration: BoxDecoration(
+                    color: c,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AtlasColors.surface, width: 2),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One attribute row: an icon, the label in grey, the value in bold at the
+/// right (read as "Ton: Iliq").
+class _Attribute extends StatelessWidget {
+  const _Attribute({super.key, required this.glyph, required this.label, required this.value});
+  final LucideGlyph glyph;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      container: true,
+      label: '$label: $value',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        child: Row(
+          children: [
+            LucideIcon(glyph, size: 24, color: AtlasColors.accent),
+            const SizedBox(width: AtlasSpacing.sm),
+            // The value at the right; under the label when large text leaves no room.
+            Expanded(
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AtlasSpacing.sm,
+                children: [
+                  Text(label, style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 17)),
+                  Text(
+                    value,
+                    style: text.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: AtlasColors.ink,
+                      fontSize: 17,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A palette card: its icon and title, then each colour as a circle with
+/// its name under it, as many to a row as fit with every word whole.
+class _Palette extends StatelessWidget {
+  const _Palette({super.key, required this.glyph, required this.title, required this.colors});
+  final LucideGlyph glyph;
+  final String title;
+  final List<String> colors;
+
+  static const _gap = AtlasSpacing.xs;
+  static const _circle = 48.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final labelStyle = text.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: AtlasColors.ink, fontSize: 13);
+    final scaler = MediaQuery.textScalerOf(context);
+    return LooklyCard(
+      padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: text.titleSmall),
-          const SizedBox(height: AtlasSpacing.xs),
-          Wrap(
-            spacing: AtlasSpacing.xs,
-            runSpacing: AtlasSpacing.xs,
+          Row(
             children: [
-              for (final c in colors)
-                Chip(
-                  avatar: Container(
-                    width: 16,
-                    height: 16,
-                    decoration: BoxDecoration(
-                      color: ProfileLabels.option(c)?.swatch ?? AtlasColors.skeleton,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AtlasColors.hairline),
-                    ),
+              LucideIcon(glyph, size: 26, color: AtlasColors.accent),
+              const SizedBox(width: AtlasSpacing.sm),
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
                   ),
-                  label: Text(ProfileLabels.color(c)),
-                  visualDensity: VisualDensity.compact,
                 ),
+              ),
             ],
           ),
+          const SizedBox(height: AtlasSpacing.md),
+          LayoutBuilder(
+            builder: (context, box) {
+              var word = _circle + 4;
+              for (final c in colors) {
+                for (final w in ProfileLabels.color(c).split(' ')) {
+                  final painter = TextPainter(
+                    text: TextSpan(text: w, style: labelStyle),
+                    textDirection: TextDirection.ltr,
+                    textScaler: scaler,
+                    maxLines: 1,
+                  )..layout();
+                  word = math.max(word, painter.width + 1);
+                  painter.dispose();
+                }
+              }
+              final fit = ((box.maxWidth + _gap) / (word + _gap)).floor();
+              final columns = fit.clamp(1, math.min(5, colors.length));
+              final cell = (box.maxWidth - _gap * (columns - 1)) / columns;
+              return Wrap(
+                spacing: _gap,
+                runSpacing: AtlasSpacing.sm,
+                children: [
+                  for (final c in colors)
+                    SizedBox(
+                      width: cell,
+                      child: Column(
+                        children: [
+                          ExcludeSemantics(
+                            child: Container(
+                              width: _circle,
+                              height: _circle,
+                              decoration: BoxDecoration(
+                                color: ProfileLabels.option(c)?.swatch ?? AtlasColors.skeleton,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: AtlasColors.hairline),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: AtlasSpacing.xs),
+                          Text(ProfileLabels.color(c), textAlign: TextAlign.center, maxLines: 2, style: labelStyle),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// A soft amber note (an unsure result; the selfie screen's unknown outcome).
+class ColorNotice extends StatelessWidget {
+  const ColorNotice({super.key, required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(color: AtlasColors.warningSoft, borderRadius: AtlasRadii.card),
+      child: Padding(
+        padding: const EdgeInsets.all(AtlasSpacing.md),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const LucideIcon(LucideGlyph.circleAlert, size: 22, color: AtlasColors.warning),
+            const SizedBox(width: AtlasSpacing.sm),
+            Expanded(
+              child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.warning)),
+            ),
+          ],
+        ),
       ),
     );
   }

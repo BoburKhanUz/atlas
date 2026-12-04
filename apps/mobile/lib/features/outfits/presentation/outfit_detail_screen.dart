@@ -13,6 +13,7 @@ import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
@@ -85,12 +86,30 @@ class OutfitDetailScreen extends ConsumerWidget {
             bottom: false,
             child: Column(
               children: [
-                _Header(
-                  loaded: outfit != null,
-                  running: running,
+                LooklyTopBar(
+                  title: 'Obraz',
+                  backKey: const Key('outfitDetail.back'),
                   onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.outfits),
-                  onRename: busy || outfit == null ? null : () => _rename(context, c, outfit.name),
-                  onDelete: busy ? null : () => _delete(context, c),
+                  actionSlots: 2,
+                  actions: [
+                    if (outfit != null) ...[
+                      RoundIconButton(
+                        key: const Key('outfitDetail.rename'),
+                        glyph: LucideGlyph.pencil,
+                        label: 'Nomlash',
+                        loading: running == OutfitAction.rename,
+                        onPressed: busy ? null : () => _rename(context, c, outfit.name),
+                      ),
+                      RoundIconButton(
+                        key: const Key('outfitDetail.delete'),
+                        glyph: LucideGlyph.trash,
+                        label: 'O‘chirish',
+                        color: AtlasColors.error,
+                        loading: running == OutfitAction.delete,
+                        onPressed: busy ? null : () => _delete(context, c),
+                      ),
+                    ],
+                  ],
                 ),
                 // Content scrolled up fades out under the header, never cut hard.
                 Expanded(
@@ -200,92 +219,6 @@ class _SaveButton extends StatelessWidget {
           child: pill,
         );
       },
-    );
-  }
-}
-
-/// Back on the left, "Obraz" centred, rename and delete on the right (the
-/// item page's round frosted buttons); the action running shows its spinner.
-class _Header extends StatelessWidget {
-  const _Header({
-    required this.loaded,
-    required this.running,
-    required this.onBack,
-    required this.onRename,
-    required this.onDelete,
-  });
-
-  final bool loaded;
-  final OutfitAction? running;
-  final VoidCallback? onBack;
-  final VoidCallback? onRename;
-  final VoidCallback? onDelete;
-
-  /// Each side as wide as the two buttons on the right, so the title is
-  /// centred on the screen.
-  static const _side = 48.0 * 2 + AtlasSpacing.xs;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      // The circles line up with the content (a 44 pt circle in each 48 pt target).
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen - 2, AtlasSpacing.xxs, AtlasSpacing.screen - 2, 0),
-      child: Row(
-        children: [
-          SizedBox(
-            width: _side,
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: RoundIconButton(
-                key: const Key('outfitDetail.back'),
-                glyph: LucideGlyph.chevronLeft,
-                label: 'Orqaga',
-                onPressed: onBack,
-              ),
-            ),
-          ),
-          Expanded(
-            child: Semantics(
-              header: true,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  'Obraz',
-                  maxLines: 1,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
-                ),
-              ),
-            ),
-          ),
-          SizedBox(
-            width: _side,
-            child: loaded
-                ? Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
-                      RoundIconButton(
-                        key: const Key('outfitDetail.rename'),
-                        glyph: LucideGlyph.pencil,
-                        label: 'Nomlash',
-                        loading: running == OutfitAction.rename,
-                        onPressed: onRename,
-                      ),
-                      const SizedBox(width: AtlasSpacing.xs),
-                      RoundIconButton(
-                        key: const Key('outfitDetail.delete'),
-                        glyph: LucideGlyph.trash,
-                        label: 'O‘chirish',
-                        color: AtlasColors.error,
-                        loading: running == OutfitAction.delete,
-                        onPressed: onDelete,
-                      ),
-                    ],
-                  )
-                : null,
-          ),
-        ],
-      ),
     );
   }
 }
