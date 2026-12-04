@@ -40,12 +40,12 @@ Future<ProfileApp> _open(WidgetTester tester, {Map<String, Object?>? profile}) a
   return app;
 }
 
-Map<String, Object?> _profile({List<String>? favoriteColors}) => profileJson(
+Map<String, Object?> _profile({List<String>? favoriteColors, List<String>? dislikedColors}) => profileJson(
   name: 'Dilnoza',
   preferredStyles: const ['casual', 'minimal', 'classic'],
   dislikedStyles: const ['sporty'],
   favoriteColors: favoriteColors ?? const ['beige', 'olive', 'cream'],
-  dislikedColors: const ['orange'],
+  dislikedColors: dislikedColors ?? const ['orange'],
 );
 
 LooklyChoicePill _pill(WidgetTester tester, String k) => tester.widget<LooklyChoicePill>(_key(k));
@@ -85,10 +85,23 @@ void main() {
       expect((c.glyph, c.title, c.subtitle), (glyph, title, subtitle), reason: card);
     }
 
-    await _show(tester, 'profileEdit.likedStyle.casual');
-    for (final o in StyleOption.values) {
-      expect(_key('profileEdit.likedStyle.${o.name}'), findsOneWidget, reason: 'every style is offered');
+    // Every style and every colour (all 23, not the mockup's ten) on both cards.
+    for (final prefix in ['profileEdit.likedStyle', 'profileEdit.dislikedStyle']) {
+      for (final o in StyleOption.values) {
+        await _show(tester, '$prefix.${o.name}');
+        expect(_key('$prefix.${o.name}'), findsOneWidget);
+      }
+      expect(_key('$prefix.${StyleOption.values.length}'), findsNothing);
     }
+    for (final prefix in ['profileEdit.likedColor', 'profileEdit.dislikedColor']) {
+      for (final o in ColorOption.values) {
+        await _show(tester, '$prefix.${o.name}');
+        expect(_pill(tester, '$prefix.${o.name}').swatch, o.swatch, reason: '$prefix.${o.name}');
+      }
+    }
+    expect(ColorOption.values, hasLength(23));
+
+    await _show(tester, 'profileEdit.likedStyle.casual');
     for (final (k, selected) in [
       ('profileEdit.likedStyle.casual', true),
       ('profileEdit.likedStyle.minimal', true),
@@ -137,16 +150,27 @@ void main() {
     expect((body['preferences'] as Map)['preferredStyles'], unorderedEquals(['minimal', 'classic', 'formal']));
   });
 
-  testWidgets('20 colours chosen: the others cannot be added, a chosen one can still be dropped', (tester) async {
-    final twenty = [for (final o in ColorOption.values.take(20)) o.wire];
-    await _open(tester, profile: _profile(favoriteColors: twenty));
-    final rest = ColorOption.values.skip(20).first;
-    await _show(tester, 'profileEdit.likedColor.${rest.name}');
-    expect(_pill(tester, 'profileEdit.likedColor.${rest.name}').onTap, isNull);
-    final first = ColorOption.values.first;
-    await _show(tester, 'profileEdit.likedColor.${first.name}');
-    expect(_pill(tester, 'profileEdit.likedColor.${first.name}').onTap, isNotNull);
-  });
+  for (final (field, prefix) in [
+    ('favoriteColors', 'profileEdit.likedColor'),
+    ('dislikedColors', 'profileEdit.dislikedColor'),
+  ]) {
+    testWidgets('$field: 20 chosen, the others cannot be added, a chosen one can still be dropped', (tester) async {
+      final twenty = [for (final o in ColorOption.values.take(20)) o.wire];
+      await _open(
+        tester,
+        profile: field == 'favoriteColors'
+            ? _profile(favoriteColors: twenty, dislikedColors: const [])
+            : _profile(favoriteColors: const [], dislikedColors: twenty),
+      );
+      final rest = ColorOption.values.skip(20).first;
+      await _show(tester, '$prefix.${rest.name}');
+      expect(_pill(tester, '$prefix.${rest.name}').onTap, isNull);
+      final first = ColorOption.values.first;
+      await _show(tester, '$prefix.${first.name}');
+      expect(_pill(tester, '$prefix.${first.name}').selected, isTrue);
+      expect(_pill(tester, '$prefix.${first.name}').onTap, isNotNull);
+    });
+  }
 
   testWidgets('while it is saved: back, the system back and every choice wait; the pill spins', (tester) async {
     final app = await _open(tester);
@@ -160,6 +184,8 @@ void main() {
     expect(tester.widget<TextField>(_key('profileEdit.name')).enabled, isFalse);
     await _show(tester, 'profileEdit.likedStyle.formal');
     expect(_pill(tester, 'profileEdit.likedStyle.formal').onTap, isNull);
+    await _show(tester, 'profileEdit.dislikedColor.navy');
+    expect(_pill(tester, 'profileEdit.dislikedColor.navy').onTap, isNull);
     await tester.binding.handlePopRoute(); // the system back button
     await app.settle();
     expect(find.byType(ProfileEditScreen), findsOneWidget, reason: 'the change is not left half sent');
@@ -185,6 +211,53 @@ void main() {
       lessThanOrEqualTo(tester.getRect(_key('profileEdit.save')).top),
     );
     expect(tester.widget<TextField>(_key('profileEdit.name')).controller!.text, 'Dilnoza Karimova');
+    expect(
+      find.ancestor(
+        of: _key('profileEdit.failure'),
+        matching: find.byWidgetPredicate((w) => w is Semantics && (w.properties.liveRegion ?? false)),
+      ),
+      findsOneWidget,
+      reason: 'a screen reader hears it',
+    );
+
+    // "Qayta urinish" sends the same change again; this time it is saved.
+    app.h.backend.handlers[P.profile] = (r) =>
+        r.method == 'PATCH' ? JsonReply(200, patchResponseJson()) : JsonReply(200, _profile());
+    await app.tap(_key('profileEdit.save'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    final patches = app.h.backend.to(P.profile).where((r) => r.method == 'PATCH').toList();
+    expect(patches, hasLength(2));
+    expect(patches.last.bodyText, patches.first.bodyText);
+    expect(find.byType(ProfileEditScreen), findsNothing);
+    expect(find.text('Profil saqlandi'), findsOneWidget);
+  });
+
+  testWidgets('a failed save with the keyboard up on a small phone at text 1.6: nothing overflows, the pill shows', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.view.padding = const FakeViewPadding(top: 20 * 3);
+    tester.view.viewPadding = const FakeViewPadding(top: 20 * 3);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = await _open(tester);
+    app.h.backend.handlers[P.profile] = (r) =>
+        r.method == 'PATCH' ? TransportFailure(DioExceptionType.connectionError) : JsonReply(200, _profile());
+    await tester.enterText(_key('profileEdit.name'), 'Dilnoza Karimova');
+    await app.settle();
+    await app.tap(_key('profileEdit.save'));
+    expect(_key('profileEdit.failure'), findsOneWidget);
+
+    tester.view.viewInsets = const FakeViewPadding(bottom: 253 * 3); // the keyboard
+    await tester.pump();
+    await app.settle();
+    expect(tester.takeException(), isNull);
+    final save = tester.getRect(_key('profileEdit.save'));
+    expect(save.bottom, lessThanOrEqualTo(568 - 253 + 0.5), reason: 'above the keyboard');
+    expect(save.height, greaterThanOrEqualTo(48 - 0.01));
   });
 
   testWidgets('an empty name says so under the field and the pill waits', (tester) async {
@@ -211,6 +284,17 @@ void main() {
         hasTapAction: true,
       ),
     );
+    // The field is read as "Ism" with its text; the "n / 60" count is not
+    // read on every keystroke (the field itself tells the 60 limit).
+    expect(
+      tester.getSemantics(_key('profileEdit.name')),
+      isSemantics(label: 'Ism', value: 'Dilnoza', isTextField: true, maxValueLength: 60),
+    );
+    await tester.tap(_key('profileEdit.name'));
+    await tester.enterText(_key('profileEdit.name'), 'Dilnoza K');
+    await tester.pump();
+    expect(find.bySemanticsLabel(RegExp(r'^\d+ / 60$')), findsNothing);
+    expect(find.text('9 / 60'), findsOneWidget);
     expect(
       tester.getSemantics(_key('profileEdit.back')),
       matchesSemantics(label: 'Orqaga', isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
@@ -261,7 +345,7 @@ void main() {
       expect(save.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5));
       expect(save.bottom, lessThanOrEqualTo(h - bottom + 0.5), reason: 'above the home indicator');
 
-      // Scrolled through: every word whole, every pill inside its card and above "Saqlash".
+      // Scrolled through: every word whole, every card inside the margins.
       expectWhole(tester, 'top');
       for (var i = 0; i < 60; i++) {
         final position = tester.state<ScrollableState>(_list()).position;

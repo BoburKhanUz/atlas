@@ -562,9 +562,13 @@ class _RenameSheetState extends State<_RenameSheet> {
                 autofocus: true,
                 maxLength: OutfitName.maxLength,
                 onChanged: (_) => setState(() {}),
-                buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
-                  '$currentLength / $maxLength',
-                  style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
+                // Not read aloud on every keystroke; the field itself tells
+                // a screen reader its limit.
+                buildCounter: (context, {required currentLength, required isFocused, maxLength}) => ExcludeSemantics(
+                  child: Text(
+                    '$currentLength / $maxLength',
+                    style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
+                  ),
                 ),
                 decoration: const InputDecoration(
                   hintText: 'Masalan: Juma kuni ofis',

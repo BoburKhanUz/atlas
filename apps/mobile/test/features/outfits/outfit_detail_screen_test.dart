@@ -268,6 +268,17 @@ void main() {
     final field = _key('outfitDetail.nameField');
     expect(tester.widget<TextField>(field).controller!.text, 'Juma kuni ofis');
     expect(find.text('14 / 80'), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    expect(
+      find.bySemanticsLabel(RegExp(r'^\d+ / 80$')),
+      findsNothing,
+      reason: 'the count is not read on every keystroke; the field tells its limit',
+    );
+    expect(
+      tester.getSemantics(find.descendant(of: field, matching: find.byType(EditableText))),
+      isSemantics(isTextField: true, maxValueLength: 80),
+    );
+    semantics.dispose();
     await tester.enterText(field, '   ');
     await tester.pump();
     expect(tester.widget<LooklyPillButton>(find.byWidgetPredicate(_saveButton)).onPressed, isNull);

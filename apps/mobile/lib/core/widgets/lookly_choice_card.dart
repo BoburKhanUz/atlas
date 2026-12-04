@@ -86,7 +86,7 @@ class ChoiceCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              LucideIcon(glyph, size: 24, color: AtlasColors.accent),
+              LucideIcon(glyph, size: _iconSize, color: AtlasColors.accent),
               const SizedBox(width: AtlasSpacing.xs),
               Expanded(
                 child: Semantics(
@@ -101,7 +101,7 @@ class ChoiceCard extends StatelessWidget {
           ),
           if (subtitle != null)
             Padding(
-              padding: const EdgeInsets.only(left: 24 + AtlasSpacing.xs),
+              padding: const EdgeInsets.only(left: _iconSize + AtlasSpacing.xs),
               child: Text(subtitle!, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
             ),
           const SizedBox(height: AtlasSpacing.xxs),
@@ -125,3 +125,6 @@ class ChoiceCard extends StatelessWidget {
     );
   }
 }
+
+/// The title icon; the line under the title starts where the title does.
+const double _iconSize = 24;
