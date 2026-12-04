@@ -169,7 +169,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
     expect(find.byType(LegalDocumentScreen), findsOneWidget);
-    await app.tap(find.byType(BackButton));
+    await app.tap(find.byKey(const Key('legal.back')));
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
     expect(find.byType(AboutScreen), findsOneWidget);

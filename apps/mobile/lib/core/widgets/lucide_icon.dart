@@ -206,6 +206,12 @@ class LucideGlyph {
     'M16 17H8',
   ]);
 
+  static const fileWarning = LucideGlyph._('file-warning', [
+    'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z',
+    'M12 9v4',
+    'M12 17h.01',
+  ]);
+
   static const logOut = LucideGlyph._('log-out', [
     'm16 17 5-5-5-5',
     'M21 12H9',

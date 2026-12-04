@@ -119,7 +119,7 @@ void main() {
       expect(find.byKey(const Key('legal.draft')), findsOneWidget);
       expect(find.text('Kuchga kirish sanasi: 17.10.2026 · Versiya: 2026-10-17-draft'), findsOneWidget);
 
-      await tester.pageBack();
+      await app.tap(find.byKey(const Key('legal.back')));
       await app.settle();
       expect(find.byType(LegalDocumentScreen), findsNothing);
       expect(app.location, AtlasRoutes.register);
@@ -178,7 +178,7 @@ void main() {
     ) async {
       final app = LegalApp(tester);
       app.h.backend.script(P.legal, [
-        JsonReply(500, errorBody('INTERNAL_ERROR', error: 'Server xatosi')),
+        JsonReply(500, errorBody('INTERNAL', error: 'Server xatosi')),
         JsonReply(200, legalJson(version: 'v-ok')),
       ]);
       app.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
@@ -197,7 +197,7 @@ void main() {
     testWidgets('signed out: opens directly; a failed load offers a retry', (tester) async {
       final app = LegalApp(tester);
       app.h.backend.script(P.legal, [
-        JsonReply(500, errorBody('INTERNAL_ERROR', error: 'Server xatosi')),
+        JsonReply(500, errorBody('INTERNAL', error: 'Server xatosi')),
         JsonReply(200, legalJson(draft: false)),
       ]);
       await app.start(AtlasRoutes.terms);
@@ -214,7 +214,7 @@ void main() {
       await app.start(AtlasRoutes.profile);
       await app.reveal(find.byKey(const Key('profile.privacy')));
       expect(find.text('Maxfiylik siyosati: asosiy qoida'), findsOneWidget);
-      await tester.pageBack();
+      await app.tap(find.byKey(const Key('legal.back')));
       await app.settle();
       await app.reveal(find.byKey(const Key('profile.terms')));
       expect(find.text('Foydalanish shartlari: asosiy qoida'), findsOneWidget);

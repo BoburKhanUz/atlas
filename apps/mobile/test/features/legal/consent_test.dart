@@ -51,9 +51,14 @@ Future<void> tap(WidgetTester tester, Finder f) async {
   await settle(tester);
 }
 
-/// Back from a pushed screen (the page transition outlasts [settle]).
-Future<void> back(WidgetTester tester) async {
-  await tester.pageBack();
+/// Back from a pushed screen (the page transition outlasts [settle]): its
+/// round back [button], or the app bar's.
+Future<void> back(WidgetTester tester, {Finder? button}) async {
+  if (button != null) {
+    await tester.tap(button);
+  } else {
+    await tester.pageBack();
+  }
   await tester.pump(const Duration(seconds: 1));
   await settle(tester);
 }
@@ -145,7 +150,7 @@ void main() {
     await tester.tapOnText(find.textRange.ofSubstring('Maxfiylik siyosati').last);
     await settle(tester);
     expect(find.byType(LegalDocumentScreen), findsOneWidget);
-    await back(tester);
+    await back(tester, button: find.byKey(const Key('legal.back')));
     expect(find.byType(LegalDocumentScreen), findsNothing);
     expect(find.byType(ConsentScreen), findsOneWidget);
   });

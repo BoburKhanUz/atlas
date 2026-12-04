@@ -128,11 +128,12 @@ void main() {
     }
   });
 
-  group('the colour profile icons', () {
+  group('the colour profile and legal page icons', () {
     // Measured on the official SVGs (Lucide 1.87.0) with the browser's getBBox.
     final expected = {
       LucideGlyph.contrast: const Rect.fromLTRB(2, 2, 22, 22),
       LucideGlyph.wind: const Rect.fromLTRB(2, 4, 22, 20),
+      LucideGlyph.fileWarning: const Rect.fromLTRB(4, 2, 20, 22),
     };
     for (final MapEntry(key: glyph, value: rect) in expected.entries) {
       test('${glyph.name} sits where the SVG puts it', () {
