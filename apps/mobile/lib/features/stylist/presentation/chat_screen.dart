@@ -81,7 +81,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final Widget body = switch (s.status) {
       ChatStatus.loading => const LoadingView(items: 2, semanticLabel: 'Suhbat yuklanmoqda'),
       ChatStatus.notFound => const EmptyStateView(
-        icon: Icons.search_off_rounded,
+        glyph: LucideGlyph.searchX,
         title: 'Suhbat topilmadi',
         message: 'U mavjud emas yoki sizga tegishli emas.',
       ),

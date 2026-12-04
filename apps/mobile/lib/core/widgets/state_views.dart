@@ -1,14 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
-import 'atlas_button.dart';
+import 'lookly_pill_button.dart';
+import 'lucide_icon.dart';
 
-/// Centered illustration-style message used by empty, error and offline
-/// states. Scrollable so it never overflows on small screens or with large
-/// text, and so pull-to-refresh works on it.
+/// Centred message used by empty, error and offline states, in the approved
+/// screens' style: a Lucide icon on a soft circle, the title in bold ink, the
+/// line under it in grey, the violet pill. Given a height, it fills it and
+/// scrolls inside it, so it never overflows on small screens or with large
+/// text and pull-to-refresh works on it; inside a page that scrolls as a
+/// whole (no height given), it takes its own height, at least the minimum
+/// it is given, so the page scrolls it clear of the tab bar. The background
+/// stays the page's (the violet haze).
 class _MessageView extends StatelessWidget {
   const _MessageView({
-    required this.icon,
+    required this.glyph,
     required this.iconColor,
     required this.iconBackground,
     required this.title,
@@ -16,7 +22,7 @@ class _MessageView extends StatelessWidget {
     this.action,
   });
 
-  final IconData icon;
+  final LucideGlyph glyph;
   final Color iconColor;
   final Color iconBackground;
   final String title;
@@ -27,26 +33,39 @@ class _MessageView extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+      builder: (context, constraints) {
+        final bounded = constraints.hasBoundedHeight;
+        final content = ConstrainedBox(
+          constraints: BoxConstraints(minHeight: bounded ? constraints.maxHeight : constraints.minHeight),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xl, vertical: AtlasSpacing.xxl),
+            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen, vertical: AtlasSpacing.xl),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Container(
-                  width: 72,
-                  height: 72,
-                  decoration: BoxDecoration(color: iconBackground, shape: BoxShape.circle),
-                  child: Icon(icon, size: 32, color: iconColor),
+                SizedBox.square(
+                  dimension: 88,
+                  child: DecoratedBox(
+                    key: const Key('state.icon'),
+                    decoration: BoxDecoration(color: iconBackground, shape: BoxShape.circle),
+                    child: Center(child: LucideIcon(glyph, size: 40, color: iconColor)),
+                  ),
                 ),
                 const SizedBox(height: AtlasSpacing.lg),
-                Text(title, style: text.titleLarge, textAlign: TextAlign.center),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    textAlign: TextAlign.center,
+                    style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                  ),
+                ),
                 if (message != null) ...[
                   const SizedBox(height: AtlasSpacing.xs),
-                  Text(message!, style: text.bodyMedium, textAlign: TextAlign.center),
+                  Text(
+                    message!,
+                    textAlign: TextAlign.center,
+                    style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                  ),
                 ],
                 if (action != null) ...[
                   const SizedBox(height: AtlasSpacing.lg),
@@ -55,8 +74,10 @@ class _MessageView extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ),
+        );
+        if (!bounded) return content;
+        return SingleChildScrollView(physics: const AlwaysScrollableScrollPhysics(), child: content);
+      },
     );
   }
 }
@@ -64,27 +85,31 @@ class _MessageView extends StatelessWidget {
 class EmptyStateView extends StatelessWidget {
   const EmptyStateView({
     super.key,
-    required this.icon,
+    required this.glyph,
     required this.title,
     this.message,
     this.actionLabel,
+    this.actionGlyph,
     this.onAction,
   });
 
-  final IconData icon;
+  final LucideGlyph glyph;
   final String title;
   final String? message;
   final String? actionLabel;
+  final LucideGlyph? actionGlyph;
   final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) => _MessageView(
-    icon: icon,
-    iconColor: AtlasColors.accent,
+    glyph: glyph,
+    iconColor: AtlasColors.accentBright,
     iconBackground: AtlasColors.accentSoft,
     title: title,
     message: message,
-    action: actionLabel != null && onAction != null ? AtlasButton(label: actionLabel!, onPressed: onAction) : null,
+    action: actionLabel != null && onAction != null
+        ? LooklyPillButton(label: actionLabel!, glyph: actionGlyph, expand: true, onPressed: onAction)
+        : null,
   );
 }
 
@@ -106,17 +131,17 @@ class ErrorStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _MessageView(
-    icon: Icons.error_outline_rounded,
+    glyph: LucideGlyph.circleAlert,
     iconColor: AtlasColors.error,
     iconBackground: AtlasColors.errorSoft,
     title: title,
     message: message,
     action: onRetry == null
         ? null
-        : AtlasButton(
+        : LooklyPillButton(
             label: 'Qayta urinish',
-            icon: Icons.refresh_rounded,
-            variant: AtlasButtonVariant.secondary,
+            glyph: LucideGlyph.refresh,
+            expand: true,
             loading: retrying,
             onPressed: onRetry,
           ),
@@ -130,14 +155,14 @@ class OfflineStateView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _MessageView(
-    icon: Icons.cloud_off_rounded,
+    glyph: LucideGlyph.wifiOff,
     iconColor: AtlasColors.warning,
     iconBackground: AtlasColors.warningSoft,
     title: 'Internet aloqasi yo‘q',
     message: 'Ulanish tiklanganda ma’lumotlar yangilanadi.',
     action: onRetry == null
         ? null
-        : AtlasButton(label: 'Qayta urinish', variant: AtlasButtonVariant.secondary, onPressed: onRetry),
+        : LooklyPillButton(label: 'Qayta urinish', glyph: LucideGlyph.refresh, expand: true, onPressed: onRetry),
   );
 }
 
@@ -158,25 +183,30 @@ class RefreshFailedBanner extends StatelessWidget {
       container: true,
       child: Container(
         margin: const EdgeInsets.only(bottom: AtlasSpacing.md),
-        padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.sm, AtlasSpacing.xs, AtlasSpacing.xs),
-        decoration: const BoxDecoration(color: AtlasColors.errorSoft, borderRadius: AtlasRadii.control),
+        padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.md, AtlasSpacing.md, AtlasSpacing.sm),
+        decoration: const BoxDecoration(color: AtlasColors.errorSoft, borderRadius: AtlasRadii.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.error_outline_rounded, color: AtlasColors.error),
+                const LucideIcon(LucideGlyph.circleAlert, size: 22, color: AtlasColors.error),
                 const SizedBox(width: AtlasSpacing.sm),
-                Expanded(child: Text('Yangilab bo‘lmadi. $message', style: text.bodyMedium)),
+                Expanded(
+                  child: Text('Yangilab bo‘lmadi. $message', style: text.bodyMedium?.copyWith(color: AtlasColors.ink)),
+                ),
               ],
             ),
+            const SizedBox(height: AtlasSpacing.sm),
             Align(
               alignment: AlignmentDirectional.centerEnd,
-              child: TextButton(
+              child: LooklyPillButton(
                 key: const Key('refreshFailed.retry'),
+                label: 'Qayta urinish',
+                glyph: LucideGlyph.refresh,
+                filled: false,
                 onPressed: onRetry,
-                child: const Text('Qayta urinish'),
               ),
             ),
           ],

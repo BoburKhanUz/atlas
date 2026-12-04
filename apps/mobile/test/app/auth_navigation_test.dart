@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/features/auth/presentation/splash_screen.dart';
@@ -196,6 +197,42 @@ void main() {
       expect(location(router), AtlasRoutes.login);
       expect(h.kv.values.containsKey('atlas.session.v1'), isFalse, reason: 'tokens gone');
       expect(h.backend.calls(P.logout), 1);
+    });
+  });
+
+  group('an address the app does not know', () {
+    testWidgets('signed in: "Sahifa topilmadi" in the app\'s style, and "Bosh sahifaga" goes home', (tester) async {
+      final h = SessionHarness(stored: pair(1));
+      final router = await pumpWithSession(tester, h);
+      router.go('/bunday-sahifa-yoq');
+      await tester.pumpAndSettle();
+      expect(find.text('Sahifa topilmadi'), findsOneWidget);
+      expect(find.text('Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.'), findsOneWidget);
+      expect(find.textContaining('GoException'), findsNothing, reason: 'no internal error text');
+      expect(find.textContaining('Page Not Found'), findsNothing);
+      final haze = find.byWidgetPredicate(
+        (w) =>
+            w is DecoratedBox &&
+            w.decoration is BoxDecoration &&
+            (w.decoration as BoxDecoration).gradient == AtlasColors.homeBackdrop,
+      );
+      expect(
+        tester.getSize(haze),
+        tester.view.physicalSize / tester.view.devicePixelRatio,
+        reason: 'the haze fills the screen',
+      );
+      await tester.tap(find.text('Bosh sahifaga'));
+      await tester.pumpAndSettle();
+      expect(location(router), AtlasRoutes.home);
+    });
+
+    testWidgets('signed out: the sign-in rule comes first, so it opens sign-in; no internal error', (tester) async {
+      final h = SessionHarness();
+      final router = await pumpWithSession(tester, h);
+      router.go('/bunday-sahifa-yoq');
+      await tester.pumpAndSettle();
+      expect(location(router), AtlasRoutes.login);
+      expect(find.textContaining('GoException'), findsNothing);
     });
   });
 }

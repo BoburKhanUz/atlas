@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:atlas_mobile/core/time/refresh_throttle.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
+import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/core/widgets/state_views.dart';
 import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';
@@ -147,6 +149,46 @@ void main() {
     app.h.network.online = false;
     await app.start(wardrobe: (r) => TransportFailure(DioExceptionType.connectionError));
     expect(find.text('Internet aloqasi yo‘q', skipOffstage: false), findsWidgets);
+  });
+
+  testWidgets('item detail: a deleted item says so at once, with one request (no background retries)', (tester) async {
+    final app = App(tester);
+    var gets = 0;
+    app.item = (id, r) {
+      if (id != 'a' || r.method != 'GET') return null;
+      gets++;
+      return JsonReply(404, errorBody('NOT_FOUND'));
+    };
+    await app.start();
+    await app.tap(find.byKey(const Key('wardrobe.item.a')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.text('Kiyim topilmadi'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 40));
+    await app.settle();
+    expect(gets, 1, reason: 'a deleted item is not asked for again behind the user\'s back');
+  });
+
+  testWidgets('item detail: a failed load shows the error and retries only when asked', (tester) async {
+    final app = App(tester);
+    var gets = 0;
+    app.item = (id, r) {
+      if (id != 'a' || r.method != 'GET') return null;
+      return ++gets == 1 ? JsonReply(500, errorBody('INTERNAL_ERROR')) : JsonReply(200, {'item': itemJson('a')});
+    };
+    await app.start();
+    await app.tap(find.byKey(const Key('wardrobe.item.a')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(ErrorStateView), findsOneWidget);
+    await tester.pump(const Duration(seconds: 40));
+    await app.settle();
+    expect(gets, 1);
+    await app.tap(find.text('Qayta urinish'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(gets, 2);
+    expect(find.byType(ErrorStateView), findsNothing);
   });
 
   testWidgets('item detail: an expired photo reloads the item at most once per interval (no loop)', (tester) async {
@@ -399,6 +441,36 @@ void main() {
     await app.tap(find.byKey(const Key('add.pickAgain')));
     expect(find.byKey(const Key('add.camera')), findsOneWidget);
   });
+
+  for (final (name, reply) in [
+    ('error', (SentRequest r) => JsonReply(500, errorBody('INTERNAL_ERROR')) as FakeReply),
+    ('offline', (SentRequest r) => TransportFailure(DioExceptionType.connectionError) as FakeReply),
+  ]) {
+    testWidgets('small phone, text 1.6: the $name state retry scrolls clear of the tab bar and the add button', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 568) * 3;
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = App(tester);
+      await app.start(wardrobe: reply);
+      expect(tester.takeException(), isNull);
+      final retry = find.widgetWithText(LooklyPillButton, 'Qayta urinish');
+      expect(retry, findsOneWidget);
+      // Scroll the page and the state's own scroller as far as they go.
+      for (var i = 0; i < 6; i++) {
+        await tester.drag(find.byType(WardrobeScreen), const Offset(0, -300), warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+      final pill = tester.getRect(retry);
+      final bar = tester.getRect(find.byType(LooklyTabBar));
+      final add = tester.getRect(find.byKey(const Key('wardrobe.add')));
+      expect(pill.bottom, lessThanOrEqualTo(bar.top), reason: 'the pill is under the tab bar');
+      expect(pill.overlaps(add), isFalse, reason: 'the pill is under the add button');
+    });
+  }
 
   for (final (name, size, scale) in [
     ('small phone', const Size(320, 568), 1.0),

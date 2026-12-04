@@ -110,7 +110,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         onRetry: () => ref.invalidate(wardrobeItemProvider(widget.id)),
       ),
       AsyncError(error: ApiHttpFailure(code: ApiErrorCode.notFound)) => const EmptyStateView(
-        icon: Icons.search_off_rounded,
+        glyph: LucideGlyph.searchX,
         title: 'Kiyim topilmadi',
         message: 'U o‘chirilgan bo‘lishi mumkin.',
       ),

@@ -1,5 +1,7 @@
 import 'package:atlas_mobile/core/design/theme.dart';
 import 'package:atlas_mobile/core/widgets/atlas_button.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
+import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/skeleton.dart';
 import 'package:atlas_mobile/core/widgets/state_views.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -59,9 +61,9 @@ void main() {
     });
 
     testWidgets('empty view action is optional', (tester) async {
-      await tester.pumpWidget(host(const EmptyStateView(icon: Icons.checkroom_outlined, title: 'Hali kiyim yo‘q')));
+      await tester.pumpWidget(host(const EmptyStateView(glyph: LucideGlyph.shirt, title: 'Hali kiyim yo‘q')));
       expect(find.text('Hali kiyim yo‘q'), findsOneWidget);
-      expect(find.byType(AtlasButton), findsNothing);
+      expect(find.byType(LooklyPillButton), findsNothing);
     });
 
     testWidgets('views do not overflow on a small screen with large text', (tester) async {

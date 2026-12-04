@@ -194,6 +194,30 @@ class LucideGlyph {
     'M16 17H8',
   ]);
 
+  static const fileQuestionMark = LucideGlyph._('file-question-mark', [
+    'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z',
+    'M9 9.5a3 2.5 0 0 1 6 0c0 2-2 2-3 3.5',
+    'M12 17h.01',
+  ]);
+
+  static const searchX = LucideGlyph._('search-x', ['m13.5 8.5-5 5', 'm8.5 8.5 5 5', 'm21 21-4.3-4.3'], [(11, 11, 8)]);
+
+  static const wifiOff = LucideGlyph._('wifi-off', [
+    'M12 20h.01',
+    'M8.5 16.429a5 5 0 0 1 7 0',
+    'M5 12.859a10 10 0 0 1 5.17-2.69',
+    'M19 12.859a10 10 0 0 0-2.007-1.523',
+    'M2 8.82a15 15 0 0 1 4.177-2.643',
+    'M22 8.82a15 15 0 0 0-11.288-3.764',
+    'm2 2 20 20',
+  ]);
+
+  static const cloudOff = LucideGlyph._('cloud-off', [
+    'M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057',
+    'M18.796 18.81A4.5 4.5 0 0 1 17.5 19H9A7 7 0 0 1 5.79 5.78',
+    'm2 2 20 20',
+  ]);
+
   static const fileWarning = LucideGlyph._('file-warning', [
     'M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z',
     'M12 9v4',

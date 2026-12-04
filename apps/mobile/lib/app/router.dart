@@ -40,6 +40,7 @@ import '../features/wardrobe/presentation/add_item_screen.dart';
 import '../features/wardrobe/presentation/edit_item_screen.dart';
 import '../features/wardrobe/presentation/item_detail_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_screen.dart';
+import 'not_found_screen.dart';
 import 'shell.dart';
 
 /// Route paths: one per tab, the signed-out screens and onboarding.
@@ -182,6 +183,7 @@ GoRouter buildRouter({
 }) => GoRouter(
   initialLocation: initialLocation,
   refreshListenable: Listenable.merge([session, consent, onboarding, update, intro]),
+  errorBuilder: (context, state) => const NotFoundScreen(),
   redirect: (context, state) => appRedirect(
     update.updateRequired,
     intro.status,

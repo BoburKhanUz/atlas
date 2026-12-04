@@ -147,6 +147,25 @@ void main() {
         expect(bounds.right, moreOrLessEquals(rect.right, epsilon: 0.3), reason: '$bounds');
         expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
       });
+
+      group('the shared state and banner icons', () {
+        // Measured on the official SVGs (Lucide 1.87.0) with the browser's getBBox.
+        final expected = {
+          LucideGlyph.fileQuestionMark: const Rect.fromLTRB(4, 2, 20, 22),
+          LucideGlyph.searchX: const Rect.fromLTRB(3, 3, 21, 21),
+          LucideGlyph.wifiOff: const Rect.fromLTRB(2, 2, 22, 22),
+          LucideGlyph.cloudOff: const Rect.fromLTRB(2, 2, 22, 22),
+        };
+        for (final MapEntry(key: glyph, value: rect) in expected.entries) {
+          test('${glyph.name} sits where the SVG puts it', () {
+            final bounds = tight(glyph.outline);
+            expect(bounds.left, moreOrLessEquals(rect.left, epsilon: 0.3), reason: '$bounds');
+            expect(bounds.top, moreOrLessEquals(rect.top, epsilon: 0.3), reason: '$bounds');
+            expect(bounds.right, moreOrLessEquals(rect.right, epsilon: 0.3), reason: '$bounds');
+            expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
+          });
+        }
+      });
     }
   });
 

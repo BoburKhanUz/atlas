@@ -48,7 +48,7 @@ class LegalDocumentScreen extends ConsumerWidget {
                     bundle: value,
                     document: value.documents[kind]!,
                   ),
-                  AsyncData() => const EmptyStateView(icon: Icons.description_outlined, title: 'Hujjat topilmadi'),
+                  AsyncData() => const EmptyStateView(glyph: LucideGlyph.fileQuestionMark, title: 'Hujjat topilmadi'),
                   AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
                   AsyncError(:final error) => ErrorStateView(
                     message: error is ApiFailure

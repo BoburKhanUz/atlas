@@ -43,13 +43,14 @@ class WardrobeScreen extends ConsumerWidget {
 
     final Widget? body = switch (s) {
       WardrobeListState(status: ListStatus.loading) => _LoadingGrid(columns: columns),
-      // The shared state views fill a box of their own height.
-      WardrobeListState(failure: NoNetworkFailure()) => SizedBox(
-        height: 420,
+      // The page scrolls the shared state views as a whole (never a scroller
+      // of their own under the tab bar), centred in at least this height.
+      WardrobeListState(failure: NoNetworkFailure()) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 420),
         child: OfflineStateView(onRetry: list.refresh),
       ),
-      WardrobeListState(:final failure?) => SizedBox(
-        height: 420,
+      WardrobeListState(:final failure?) => ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 420),
         child: ErrorStateView(message: failure.userMessage, onRetry: list.refresh),
       ),
       WardrobeListState(items: []) => _Empty(all: s.category == 'all', onAdd: add),
