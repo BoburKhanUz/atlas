@@ -15,6 +15,7 @@ class LooklyPillButton extends StatelessWidget {
     this.icon,
     this.glyph,
     this.filled = true,
+    this.danger = false,
     this.selected = false,
     this.expand = false,
     this.loading = false,
@@ -66,6 +67,10 @@ class LooklyPillButton extends StatelessWidget {
   final LucideGlyph? glyph;
   final bool filled;
 
+  /// Red instead of violet: the main action of a page whose action cannot
+  /// be undone (deleting the account).
+  final bool danger;
+
   /// A secondary pill that is on (a given like): soft violet.
   final bool selected;
   final bool expand;
@@ -82,7 +87,7 @@ class LooklyPillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final enabled = onPressed != null && !loading;
-    final fg = filled ? AtlasColors.onAccent : (selected ? AtlasColors.accentStrong : AtlasColors.accent);
+    final fg = filled || danger ? AtlasColors.onAccent : (selected ? AtlasColors.accentStrong : AtlasColors.accent);
     const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
     final iconWidget = loading
         ? SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
@@ -94,7 +99,7 @@ class LooklyPillButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      selected: !filled && selected,
+      selected: !filled && !danger && selected,
       label: semanticLabel ?? label,
       onTap: enabled ? onPressed : null,
       excludeSemantics: true,
@@ -102,12 +107,12 @@ class LooklyPillButton extends StatelessWidget {
         opacity: onPressed == null && !loading ? 0.5 : 1,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: filled ? AtlasColors.violetCard : null,
-            color: filled ? null : (selected ? AtlasColors.accentSoft : AtlasColors.surface),
+            gradient: danger ? AtlasColors.dangerCard : (filled ? AtlasColors.violetCard : null),
+            color: filled || danger ? null : (selected ? AtlasColors.accentSoft : AtlasColors.surface),
             borderRadius: radius,
             // The secondary pill has no outline (owner, 2026-12-03): white on
             // the haze, lifted by a soft shadow.
-            boxShadow: filled ? AtlasShadows.lift : AtlasShadows.tile,
+            boxShadow: filled && !danger ? AtlasShadows.lift : AtlasShadows.tile,
           ),
           child: Material(
             type: MaterialType.transparency,
@@ -134,9 +139,11 @@ class LooklyPillButton extends StatelessWidget {
                                 label,
                                 textAlign: TextAlign.center,
                                 // Two lines hug the icon (no gap from a wide
-                                // first line's leftover room).
+                                // first line's leftover room); a long label on
+                                // a narrow phone at large text takes a third
+                                // rather than be cut.
                                 textWidthBasis: TextWidthBasis.longestLine,
-                                maxLines: dense ? 1 : 2,
+                                maxLines: dense ? 1 : 3,
                                 style: text.titleMedium?.copyWith(
                                   color: fg,
                                   fontWeight: dense ? FontWeight.w700 : FontWeight.w800,

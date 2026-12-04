@@ -6,6 +6,7 @@ import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
+import 'package:atlas_mobile/features/profile/presentation/delete_account_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_edit_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_screen.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
@@ -350,10 +351,15 @@ void main() {
     final app = ProfileApp(tester);
     await app.start(at: AtlasRoutes.profileDelete);
     expect(find.byKey(const Key('delete.explanation')), findsOneWidget);
-    expect(tester.widget<FilledButton>(find.byKey(const Key('delete.confirm'))).onPressed, isNull);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('delete.typed')),
+      200,
+      scrollable: find.descendant(of: find.byType(DeleteAccountScreen), matching: find.byType(Scrollable)).first,
+    );
+    expect(tester.widget<LooklyPillButton>(find.byKey(const Key('delete.confirm'))).onPressed, isNull);
     await tester.enterText(find.byKey(const Key('delete.typed')), 'ochir');
     await app.settle();
-    expect(tester.widget<FilledButton>(find.byKey(const Key('delete.confirm'))).onPressed, isNull);
+    expect(tester.widget<LooklyPillButton>(find.byKey(const Key('delete.confirm'))).onPressed, isNull);
     // What a phone keyboard gives: a plain apostrophe, not U+2018.
     await tester.enterText(find.byKey(const Key('delete.typed')), "O'CHIRISH");
     await app.settle();
@@ -373,6 +379,11 @@ void main() {
       JsonReply(404, errorBody('NOT_FOUND')),
     ]);
     await app.start(at: AtlasRoutes.profileDelete);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('delete.typed')),
+      200,
+      scrollable: find.descendant(of: find.byType(DeleteAccountScreen), matching: find.byType(Scrollable)).first,
+    );
     await tester.enterText(find.byKey(const Key('delete.typed')), 'O‘CHIRISH');
     await app.settle();
     await app.tap(find.byKey(const Key('delete.confirm')));

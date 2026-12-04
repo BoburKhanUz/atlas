@@ -418,6 +418,31 @@ void main() {
       expect(p.h.session.state, const Unauthenticated(SignedOutReason.accountDeleted));
     });
 
+    test('a delete is marked "checking" only when it re-sends after a lost answer (the page keeps its card)', () async {
+      final (p, d) = await start();
+      p.h.backend.script(P.account, [
+        TransportFailure(DioExceptionType.receiveTimeout),
+        TransportFailure(DioExceptionType.receiveTimeout),
+      ]);
+      final gate = Gate();
+      p.h.backend.gates[P.account] = gate;
+      final first = d.delete(typed: 'O‘CHIRISH');
+      await pumpEventQueue();
+      expect((of(p).phase, of(p).checking), (DeletePhase.deleting, false));
+      gate.open();
+      await first;
+      expect((of(p).phase, of(p).checking), (DeletePhase.unknown, false));
+
+      final again = Gate();
+      p.h.backend.gates[P.account] = again;
+      final check = d.delete();
+      await pumpEventQueue();
+      expect((of(p).phase, of(p).checking), (DeletePhase.deleting, true));
+      again.open();
+      await check;
+      expect((of(p).phase, of(p).checking), (DeletePhase.unknown, false));
+    });
+
     test('5xx → unknown; 403 → failed (nothing deleted locally)', () async {
       final (p, d) = await start();
       p.h.backend.script(P.account, [JsonReply(500, errorBody('INTERNAL'))]);

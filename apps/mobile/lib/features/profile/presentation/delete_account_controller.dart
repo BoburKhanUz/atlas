@@ -30,9 +30,13 @@ enum DeletePhase {
 
 @immutable
 class DeleteAccountState {
-  const DeleteAccountState({this.phase = DeletePhase.idle, this.failure});
+  const DeleteAccountState({this.phase = DeletePhase.idle, this.failure, this.checking = false});
   final DeletePhase phase;
   final ApiFailure? failure;
+
+  /// [DeletePhase.deleting] for "Tekshirish" after a lost answer, not for
+  /// the first delete (the page keeps the lost-answer card meanwhile).
+  final bool checking;
 }
 
 /// DELETE /api/v1/account — immediate and irreversible. One request per
@@ -54,7 +58,7 @@ class DeleteAccountController extends Notifier<DeleteAccountState> {
     if (!checking && !confirmationMatches(typed)) return;
     final userId = ref.read(authStateProvider).user?.id;
     if (userId == null) return;
-    state = const DeleteAccountState(phase: DeletePhase.deleting);
+    state = DeleteAccountState(phase: DeletePhase.deleting, checking: checking);
     try {
       await ref.read(accountRepositoryProvider).delete();
     } catch (error, stack) {

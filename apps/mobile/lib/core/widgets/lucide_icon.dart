@@ -36,18 +36,6 @@ class LucideGlyph {
     'M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17',
   ]);
 
-  static const sparkles = LucideGlyph._(
-    'sparkles',
-    [
-      'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051'
-          'a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051'
-          'a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z',
-      'M20 2v4',
-      'M22 4h-4',
-    ],
-    [(4, 20, 2)],
-  );
-
   static const userRound = LucideGlyph._('user-round', ['M20 21a8 8 0 0 0-16 0'], [(12, 8, 5)]);
 
   static const chevronLeft = LucideGlyph._('chevron-left', ['m15 18-6-6 6-6']);
@@ -211,6 +199,30 @@ class LucideGlyph {
     'M12 9v4',
     'M12 17h.01',
   ]);
+
+  static const slidersHorizontal = LucideGlyph._('sliders-horizontal', [
+    'M10 5H3',
+    'M12 19H3',
+    'M14 3v4',
+    'M16 17v4',
+    'M21 12h-9',
+    'M21 19h-5',
+    'M21 5h-7',
+    'M8 10v4',
+    'M8 12H3',
+  ]);
+
+  static const sparkles = LucideGlyph._(
+    'sparkles',
+    [
+      'M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z',
+      'M20 2v4',
+      'M22 4h-4',
+    ],
+    [(4, 20, 2)],
+  );
+
+  static const smartphone = LucideGlyph._('smartphone', ['M12 18h.01'], [], [(6, 2, 12, 20, 2)]);
 
   static const logOut = LucideGlyph._('log-out', [
     'm16 17 5-5-5-5',

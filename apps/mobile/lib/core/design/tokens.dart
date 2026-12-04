@@ -67,6 +67,14 @@ abstract final class AtlasColors {
     colors: [accent, accentBright],
   );
 
+  /// The red pill of an action that cannot be undone ("Hisobni butunlay
+  /// o‘chirish"); white text on both ends (tokens_test).
+  static const dangerCard = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [error, Color(0xFFDC2626)],
+  );
+
   /// The "Tekshiring" badge on a garment whose analysis needs a look
   /// (the Wardrobe mockup's amber; ink text on it).
   static const reviewBadge = Color(0xFFFCD47A);

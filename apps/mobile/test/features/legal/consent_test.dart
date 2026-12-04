@@ -159,7 +159,7 @@ void main() {
     final (h, c) = await pumpSignedIn(tester, consentRequired: true);
     await tap(tester, find.byKey(const Key('consent.delete')));
     expect(find.byType(DeleteAccountScreen), findsOneWidget);
-    await back(tester);
+    await back(tester, button: find.byKey(const Key('delete.back')));
 
     h.backend.script(P.logout, [
       JsonReply(200, {'ok': true}),
