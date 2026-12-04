@@ -83,6 +83,21 @@ Future<ProfileApp> _openUnknown(WidgetTester tester) async {
 
 bool _glyph(Widget w, LucideGlyph g) => w is LucideIcon && w.glyph == g;
 
+/// Steps frame by frame until the page is gone (the sign-out after a delete),
+/// running [check] on every frame the page is still there; returns how many.
+Future<int> _framesUntilGone(ProfileApp app, void Function() check) async {
+  var frames = 0;
+  for (var i = 0; i < 200; i++) {
+    await app.tester.pump(const Duration(milliseconds: 16));
+    await app.tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1)));
+    if (find.byType(DeleteAccountScreen).evaluate().isEmpty) break;
+    check();
+    frames++;
+  }
+  expect(find.byType(DeleteAccountScreen), findsNothing, reason: 'signed out in the end');
+  return frames;
+}
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -185,6 +200,11 @@ void main() {
     expect(_confirm(tester).loading, isTrue);
     expect(tester.widget<RoundIconButton>(_key('delete.back')).onPressed, isNull);
     expect(tester.widget<TextField>(_key('delete.typed')).enabled, isFalse);
+    expect(
+      tester.widget<TextField>(_key('delete.typed')).style?.color,
+      AtlasColors.textSecondary,
+      reason: 'the locked field looks locked',
+    );
     await tester.binding.handlePopRoute();
     await app.settle();
     expect(find.byType(DeleteAccountScreen), findsOneWidget, reason: 'not left while the answer is out');
@@ -217,6 +237,8 @@ void main() {
     );
     expect(tester.widget<TextField>(_key('delete.typed')).controller!.text, 'O‘CHIRISH');
     expect(_confirm(tester).onPressed, isNotNull);
+    await app.tap(_key('delete.confirm'));
+    expect(app.h.backend.calls(P.account), 2, reason: 'tried again');
   });
 
   testWidgets('a lost answer: the amber card with a question icon and "Tekshirish" right under it; nothing to type', (
@@ -265,10 +287,55 @@ void main() {
     expect(tester.widget<LooklyPillButton>(_key('delete.check')).loading, isTrue);
     expect(_key('delete.typed'), findsNothing);
     expect(tester.widget<RoundIconButton>(_key('delete.back')).onPressed, isNull);
+    expect(app.h.backend.calls(P.account), 2, reason: 'the same DELETE again');
     gate.open();
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
     expect(find.text('Hisobingiz o‘chirildi.'), findsOneWidget);
+  });
+
+  testWidgets('"Tekshirish" confirming the delete: the card stays and nothing comes back until the sign-out', (
+    tester,
+  ) async {
+    _phone(tester);
+    final app = await _openUnknown(tester);
+    app.h.backend.script(P.account, [JsonReply(404, errorBody('NOT_FOUND'))]);
+    await tester.ensureVisible(_key('delete.check'));
+    await tester.tap(_key('delete.check'));
+    await _framesUntilGone(app, () {
+      expect(_key('delete.unknown'), findsOneWidget);
+      expect(_key('delete.typed'), findsNothing);
+      expect(_key('delete.confirm'), findsNothing);
+      expect(tester.widget<RoundIconButton>(_key('delete.back')).onPressed, isNull);
+    });
+    await app.settle();
+    expect(find.text('Hisobingiz o‘chirildi.'), findsOneWidget);
+  });
+
+  testWidgets('a confirmed delete: the pill keeps spinning and back waits until the sign-out', (tester) async {
+    _phone(tester);
+    final app = await _open(tester);
+    await _type(app, 'O‘CHIRISH');
+    await tester.ensureVisible(_key('delete.confirm'));
+    await tester.tap(_key('delete.confirm'));
+    await _framesUntilGone(app, () {
+      expect(_confirm(tester).loading, isTrue);
+      expect(tester.widget<TextField>(_key('delete.typed')).enabled, isFalse);
+      expect(tester.widget<RoundIconButton>(_key('delete.back')).onPressed, isNull);
+    });
+    expect(app.h.backend.calls(P.account), 1);
+  });
+
+  testWidgets('"Tekshirish" refused: the page goes back to the form with the reason, nothing deleted', (tester) async {
+    _phone(tester);
+    final app = await _openUnknown(tester);
+    app.h.backend.script(P.account, [JsonReply(403, errorBody('FORBIDDEN', error: 'Ruxsat yo‘q'))]);
+    await app.tap(_key('delete.check'));
+    expect(_key('delete.unknown'), findsNothing);
+    await tester.scrollUntilVisible(_key('delete.failed'), 200, scrollable: _list());
+    expect(tester.widget<Text>(_key('delete.failed')).data, 'Bu amalga ruxsat yo‘q.');
+    expect(_key('delete.explanation'), findsOneWidget);
+    expect(find.byType(DeleteAccountScreen), findsOneWidget);
   });
 
   testWidgets('back closes the page; opened with nothing under it, it goes to Profile', (tester) async {
@@ -286,12 +353,24 @@ void main() {
   });
 
   testWidgets(
-    'screen readers: the title is a header, the card reads every lost thing in order, the pill says it is off',
+    'screen readers: the title is a header, the card reads every lost thing in order, the field says what to type, the pill says it is off',
     (tester) async {
       _phone(tester);
       final semantics = tester.ensureSemantics();
       await _open(tester);
       expect(tester.getSemantics(find.text('Bu amalni qaytarib bo‘lmaydi')), isSemantics(isHeader: true));
+      await tester.scrollUntilVisible(_key('delete.typed'), 200, scrollable: _list());
+      expect(
+        tester.getSemantics(_key('delete.typed')),
+        isSemantics(isTextField: true, label: 'Tasdiqlash uchun “O‘CHIRISH” deb yozing'),
+        reason: 'the field says what to type',
+      );
+      expect(
+        find.bySemanticsLabel(RegExp('^Tasdiqlash uchun')),
+        findsOneWidget,
+        reason: 'the line above is not read a second time',
+      );
+      await tester.scrollUntilVisible(_key('delete.explanation'), -200, scrollable: _list());
       // The card is read as one item: its title, then each lost thing on its own line.
       expect(
         tester.getSemantics(_key('delete.explanation')),

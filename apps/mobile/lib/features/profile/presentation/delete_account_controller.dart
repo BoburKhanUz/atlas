@@ -34,8 +34,9 @@ class DeleteAccountState {
   final DeletePhase phase;
   final ApiFailure? failure;
 
-  /// [DeletePhase.deleting] for "Tekshirish" after a lost answer, not for
-  /// the first delete (the page keeps the lost-answer card meanwhile).
+  /// [DeletePhase.deleting], and the [DeletePhase.deleted] it leads to, for
+  /// "Tekshirish" after a lost answer, not for the first delete (the page
+  /// keeps the lost-answer card meanwhile).
   final bool checking;
 }
 
@@ -94,7 +95,7 @@ class DeleteAccountController extends Notifier<DeleteAccountState> {
     PaintingBinding.instance.imageCache
       ..clear()
       ..clearLiveImages();
-    if (ref.mounted) state = const DeleteAccountState(phase: DeletePhase.deleted);
+    if (ref.mounted) state = DeleteAccountState(phase: DeletePhase.deleted, checking: state.checking);
     await session.endAfterAccountDeletion();
   }
 }

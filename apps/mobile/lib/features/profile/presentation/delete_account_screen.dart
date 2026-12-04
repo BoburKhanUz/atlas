@@ -49,9 +49,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final s = ref.watch(deleteAccountControllerProvider);
     final c = ref.read(deleteAccountControllerProvider.notifier);
     final text = Theme.of(context).textTheme;
-    final deleting = s.phase == DeletePhase.deleting;
-    // A lost answer, or "Tekshirish" re-sending after one.
-    final unknown = s.phase == DeletePhase.unknown || (deleting && s.checking);
+    // Sent, or confirmed and signing out: nothing on the page acts.
+    final busy = s.phase == DeletePhase.deleting || s.phase == DeletePhase.deleted;
+    // A lost answer, or "Tekshirish" re-sending after one (and its outcome).
+    final unknown = s.phase == DeletePhase.unknown || (busy && s.checking);
     final matches = DeleteAccountController.confirmationMatches(_typed.text);
 
     final warning = [
@@ -111,7 +112,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           label: 'Tekshirish',
           glyph: LucideGlyph.refresh,
           expand: true,
-          loading: deleting,
+          loading: busy,
           onPressed: c.delete,
         ),
       ];
@@ -161,41 +162,50 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           ),
         ),
         const SizedBox(height: AtlasSpacing.lg),
-        Text.rich(
-          const TextSpan(
-            children: [
-              TextSpan(text: 'Tasdiqlash uchun '),
-              TextSpan(
-                text: '“$deleteConfirmationWord”',
-                style: TextStyle(fontWeight: FontWeight.w800, color: AtlasColors.ink),
-              ),
-              TextSpan(text: ' deb yozing:'),
-            ],
+        // The field reads this line as its name (below).
+        ExcludeSemantics(
+          child: Text.rich(
+            const TextSpan(
+              children: [
+                TextSpan(text: 'Tasdiqlash uchun '),
+                TextSpan(
+                  text: '“$deleteConfirmationWord”',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                ),
+                TextSpan(text: ' deb yozing:'),
+              ],
+            ),
+            style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
           ),
-          style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
         ),
         const SizedBox(height: AtlasSpacing.xs),
-        TextField(
-          key: const Key('delete.typed'),
-          controller: _typed,
-          enabled: !deleting,
-          autocorrect: false,
-          enableSuggestions: false,
-          textCapitalization: TextCapitalization.characters,
-          onChanged: (_) => setState(() {}),
-          style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
-          decoration: InputDecoration(
-            filled: true,
-            fillColor: matches ? AtlasColors.surface : AtlasColors.lilac,
-            border: edge,
-            enabledBorder: edge,
-            disabledBorder: edge,
-            focusedBorder: matches
-                ? edge
-                : const OutlineInputBorder(
-                    borderRadius: AtlasRadii.control,
-                    borderSide: BorderSide(color: AtlasColors.accentBright, width: 1.5),
-                  ),
+        Semantics(
+          label: 'Tasdiqlash uchun “$deleteConfirmationWord” deb yozing',
+          child: TextField(
+            key: const Key('delete.typed'),
+            controller: _typed,
+            enabled: !busy,
+            autocorrect: false,
+            enableSuggestions: false,
+            textCapitalization: TextCapitalization.characters,
+            onChanged: (_) => setState(() {}),
+            style: text.bodyLarge?.copyWith(
+              fontWeight: FontWeight.w700,
+              color: busy ? AtlasColors.textSecondary : AtlasColors.ink,
+            ),
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: matches ? AtlasColors.surface : AtlasColors.lilac,
+              border: edge,
+              enabledBorder: edge,
+              disabledBorder: edge,
+              focusedBorder: matches
+                  ? edge
+                  : const OutlineInputBorder(
+                      borderRadius: AtlasRadii.control,
+                      borderSide: BorderSide(color: AtlasColors.accentBright, width: 1.5),
+                    ),
+            ),
           ),
         ),
         if (s.phase == DeletePhase.failed) ...[
@@ -213,7 +223,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     }
 
     return PopScope(
-      canPop: !deleting,
+      canPop: !busy,
       child: Scaffold(
         backgroundColor: AtlasColors.background,
         body: DecoratedBox(
@@ -225,7 +235,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                 LooklyTopBar(
                   title: 'Hisobni o‘chirish',
                   backKey: const Key('delete.back'),
-                  onBack: deleting ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+                  onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
                 ),
                 Expanded(
                   child: FadedEdges(
@@ -256,7 +266,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                       glyph: LucideGlyph.trash,
                       danger: true,
                       expand: true,
-                      loading: deleting,
+                      loading: busy,
                       onPressed: matches ? () => c.delete(typed: _typed.text) : null,
                     ),
                   ),
