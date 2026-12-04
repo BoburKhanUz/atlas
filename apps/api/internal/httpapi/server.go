@@ -10,6 +10,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"lookly/internal/accounts"
+	"lookly/internal/admin"
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
 	"lookly/internal/appversion"
@@ -46,6 +47,8 @@ type Services struct {
 	Reports  *clienterrors.Service
 	// Support reads the support contacts the owner edits (GetAppSupport).
 	Support *appsettings.Service
+	// Admin signs the admin panel's admins in (B8).
+	Admin *admin.Auth
 	// Media signs and checks the image links; Images holds the images.
 	Media  *media.Signer
 	Images storage.Store

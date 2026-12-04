@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"lookly/internal/accounts"
+	"lookly/internal/admin"
 	"lookly/internal/apierr"
 	"lookly/internal/appversion"
 	"lookly/internal/auth"
@@ -55,6 +56,11 @@ type Gate struct {
 	Users interface {
 		Exists(ctx context.Context, userID string) (bool, error)
 	}
+	// Admins finds the signed-in admin of an admin session token (the
+	// admin panel's routes, B8).
+	Admins interface {
+		Authenticate(ctx context.Context, token string) (admin.Identity, bool, error)
+	}
 	// TrustProxy: the server is behind the reverse proxy that sets the
 	// forwarding headers (TRUST_PROXY=1).
 	TrustProxy bool
@@ -83,7 +89,21 @@ const (
 	// sessionOptional routes use a valid session when there is one and work
 	// without (sign-out is idempotent).
 	sessionOptional
+	// The admin panel's routes (B8) take the admin cookie, never a user's
+	// credentials, and skip the user's consent check.
+	//
+	// adminSignIn: the second step of an admin sign-in; the service checks
+	// the sign-in the cookie names.
+	adminSignIn
+	// adminSession: a signed-in admin of either role. (The Super Admin only
+	// kind comes with the first Super Admin route, B8.3.)
+	adminSession
 )
+
+// isAdmin: a route of the admin panel's API.
+func (a access) isAdmin() bool {
+	return a == adminSignIn || a == adminSession
+}
 
 type routeRule struct {
 	access access
@@ -163,6 +183,23 @@ var routes = map[string]routeRule{
 	"GET /api/v1/openapi.json":               {access: public, versionExempt: true},
 	"GET /api/v1/app/version":                {access: public, versionExempt: true}, // tells an old app what it needs
 	"GET /api/v1/app/support":                {access: public},                      // the "About and help" contacts: the same for everyone
+
+	// The admin panel (B8): its sign-in is public, the rest needs the admin
+	// cookie of a signed-in admin. The panel is a web page, not the mobile
+	// app: no route of it is refused to an old app version.
+	"POST /api/admin/v1/auth/login":  {access: public, body: AdminLoginBody, versionExempt: true},
+	"POST /api/admin/v1/auth/code":   {access: adminSignIn, body: AdminCodeBody, versionExempt: true},
+	"POST /api/admin/v1/auth/logout": {access: public, versionExempt: true},
+	"GET /api/admin/v1/me":           {access: adminSession, versionExempt: true},
+	"POST /api/admin/v1/me/password": {access: adminSession, body: AdminPasswordBody, versionExempt: true},
+}
+
+type adminKey struct{}
+
+// adminFrom is the signed-in admin, when the gate found one.
+func adminFrom(ctx context.Context) (admin.Identity, bool) {
+	id, ok := ctx.Value(adminKey{}).(admin.Identity)
+	return id, ok
 }
 
 type identityKey struct{}
@@ -185,6 +222,11 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		info := infoFrom(r.Context())
 		rule := routes[info.route]
+		if strings.HasPrefix(r.URL.Path, "/api/admin/") {
+			// Nothing the admin API answers, refusals included, is kept by
+			// a browser or a proxy.
+			w.Header().Set("Cache-Control", "no-store")
+		}
 
 		if CrossSiteWrite(r, g.TrustProxy, g.HTTPSOnly) {
 			info.log.Warn("cross-site write rejected", "requestId", info.id, "method", r.Method, "route", info.route)
@@ -201,7 +243,26 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 		}
 
 		ctx := r.Context()
-		if rule.access != public {
+		if rule.access == adminSession {
+			token, _ := cookie(r, AdminCookie)
+			who, ok, err := g.Admins.Authenticate(ctx, token)
+			switch {
+			case err != nil:
+				WriteError(w, r, err)
+				return
+			case !ok:
+				WriteError(w, r, apierr.New(apierr.Unauthorized))
+				return
+			}
+			// The audit log records the address of this request.
+			who.IP = ""
+			if addr, known := ClientAddr(r, g.TrustProxy); known {
+				who.IP = addr.String()
+			}
+			ctx = context.WithValue(ctx, adminKey{}, who)
+			info.userID = "admin:" + who.AdminID // for the request log
+		}
+		if rule.access != public && !rule.access.isAdmin() {
 			id, ok, orphan, err := g.authenticate(r)
 			switch {
 			case err != nil:

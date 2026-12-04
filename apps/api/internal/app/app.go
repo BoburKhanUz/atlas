@@ -31,6 +31,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/accounts"
+	"lookly/internal/admin"
 	"lookly/internal/ai"
 	"lookly/internal/appsettings"
 	"lookly/internal/auth"
@@ -154,6 +155,14 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	}
 	pictures := imaging.NewProcessor(picturesAtOnce)
 	keys := idempotency.New(pool)
+	// The admin panel's sign-in (B8): its authenticator secrets are sealed
+	// under keys derived from the session encryption keys.
+	admins := admin.NewAuth(admin.AuthConfig{
+		Service: admin.New(admin.Config{Pool: pool, Hasher: auth.Bcrypt{}}),
+		Limiter: limiter,
+		Keys:    admin.Keys{Active: cfg.SessionEncKey, DecryptOnly: cfg.SessionDecryptKeys},
+		Log:     log,
+	})
 	server := httpapi.NewServer(httpapi.Services{
 		Health:   health.New(pool, version, healthPingTimeout),
 		Accounts: users,
@@ -177,6 +186,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Colors:        color.NewService(pool, pictures, monitor, quotas, log),
 		Reports:       clienterrors.NewService(limiter, log),
 		Support:       appsettings.New(pool, log),
+		Admin:         admins,
 		Media:         media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
 		Images:        images,
 		CookieSecure:  cfg.CookieSecure,
@@ -184,7 +194,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		MinAppVersion: cfg.MinAppVersion,
 	})
 	return httpapi.New(server, log, &httpapi.Gate{
-		Tokens: tokens, Sessions: sessions, Consent: consent, Users: users, TrustProxy: cfg.TrustProxy, HTTPSOnly: cfg.CookieSecure,
+		Tokens: tokens, Sessions: sessions, Consent: consent, Users: users, Admins: admins, TrustProxy: cfg.TrustProxy, HTTPSOnly: cfg.CookieSecure,
 		MinAppVersion: cfg.MinAppVersion,
 	}), nil
 }

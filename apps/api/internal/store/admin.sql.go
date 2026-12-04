@@ -10,6 +10,74 @@ import (
 	"time"
 )
 
+const adminSessionByIDForUpdate = `-- name: AdminSessionByIDForUpdate :one
+SELECT id, "adminId", "tokenHash", stage, "codeAttempts", "createdAt", "lastSeenAt", "expiresAt", "revokedAt", ip FROM "AdminSession" WHERE id = $1 FOR UPDATE
+`
+
+// Lock order: a transaction that changes an admin and their sessions locks
+// the AdminUser row first (AdminUserByIDForUpdate, or an UPDATE of it), then
+// the AdminSession rows; so a step that starts from a token finds the session
+// without a lock (AdminSessionByToken), locks its admin, then the session.
+func (q *Queries) AdminSessionByIDForUpdate(ctx context.Context, id string) (AdminSession, error) {
+	row := q.db.QueryRow(ctx, adminSessionByIDForUpdate, id)
+	var i AdminSession
+	err := row.Scan(
+		&i.ID,
+		&i.AdminId,
+		&i.TokenHash,
+		&i.Stage,
+		&i.CodeAttempts,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.ExpiresAt,
+		&i.RevokedAt,
+		&i.Ip,
+	)
+	return i, err
+}
+
+const adminSessionByToken = `-- name: AdminSessionByToken :one
+SELECT s.id, s."adminId", s."tokenHash", s.stage, s."codeAttempts", s."createdAt", s."lastSeenAt", s."expiresAt", s."revokedAt", s.ip, a.id, a.email, a.name, a.role, a."passwordHash", a."totpSecret", a."totpConfirmedAt", a."totpLastStep", a."inviteHash", a."inviteExpiresAt", a."disabledAt", a."createdAt", a."lastLoginAt"
+FROM "AdminSession" s JOIN "AdminUser" a ON a.id = s."adminId"
+WHERE s."tokenHash" = $1
+`
+
+type AdminSessionByTokenRow struct {
+	AdminSession AdminSession
+	AdminUser    AdminUser
+}
+
+func (q *Queries) AdminSessionByToken(ctx context.Context, tokenHash []byte) (AdminSessionByTokenRow, error) {
+	row := q.db.QueryRow(ctx, adminSessionByToken, tokenHash)
+	var i AdminSessionByTokenRow
+	err := row.Scan(
+		&i.AdminSession.ID,
+		&i.AdminSession.AdminId,
+		&i.AdminSession.TokenHash,
+		&i.AdminSession.Stage,
+		&i.AdminSession.CodeAttempts,
+		&i.AdminSession.CreatedAt,
+		&i.AdminSession.LastSeenAt,
+		&i.AdminSession.ExpiresAt,
+		&i.AdminSession.RevokedAt,
+		&i.AdminSession.Ip,
+		&i.AdminUser.ID,
+		&i.AdminUser.Email,
+		&i.AdminUser.Name,
+		&i.AdminUser.Role,
+		&i.AdminUser.PasswordHash,
+		&i.AdminUser.TotpSecret,
+		&i.AdminUser.TotpConfirmedAt,
+		&i.AdminUser.TotpLastStep,
+		&i.AdminUser.InviteHash,
+		&i.AdminUser.InviteExpiresAt,
+		&i.AdminUser.DisabledAt,
+		&i.AdminUser.CreatedAt,
+		&i.AdminUser.LastLoginAt,
+	)
+	return i, err
+}
+
 const adminUserByEmail = `-- name: AdminUserByEmail :one
 SELECT id, email, name, role, "passwordHash", "totpSecret", "totpConfirmedAt", "totpLastStep", "inviteHash", "inviteExpiresAt", "disabledAt", "createdAt", "lastLoginAt" FROM "AdminUser" WHERE email = $1
 `
@@ -58,6 +126,90 @@ func (q *Queries) AdminUserByID(ctx context.Context, id string) (AdminUser, erro
 		&i.LastLoginAt,
 	)
 	return i, err
+}
+
+const adminUserByIDForUpdate = `-- name: AdminUserByIDForUpdate :one
+SELECT id, email, name, role, "passwordHash", "totpSecret", "totpConfirmedAt", "totpLastStep", "inviteHash", "inviteExpiresAt", "disabledAt", "createdAt", "lastLoginAt" FROM "AdminUser" WHERE id = $1 FOR UPDATE
+`
+
+func (q *Queries) AdminUserByIDForUpdate(ctx context.Context, id string) (AdminUser, error) {
+	row := q.db.QueryRow(ctx, adminUserByIDForUpdate, id)
+	var i AdminUser
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.Role,
+		&i.PasswordHash,
+		&i.TotpSecret,
+		&i.TotpConfirmedAt,
+		&i.TotpLastStep,
+		&i.InviteHash,
+		&i.InviteExpiresAt,
+		&i.DisabledAt,
+		&i.CreatedAt,
+		&i.LastLoginAt,
+	)
+	return i, err
+}
+
+const confirmAdminTotp = `-- name: ConfirmAdminTotp :execrows
+UPDATE "AdminUser" SET "totpConfirmedAt" = $1, "totpLastStep" = $2
+WHERE id = $3 AND "totpConfirmedAt" IS NULL AND "totpSecret" IS NOT NULL
+`
+
+type ConfirmAdminTotpParams struct {
+	Now  *time.Time
+	Step *int64
+	ID   string
+}
+
+func (q *Queries) ConfirmAdminTotp(ctx context.Context, arg ConfirmAdminTotpParams) (int64, error) {
+	result, err := q.db.Exec(ctx, confirmAdminTotp, arg.Now, arg.Step, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countAdminSessionCode = `-- name: CountAdminSessionCode :one
+UPDATE "AdminSession" SET "codeAttempts" = "codeAttempts" + 1 WHERE id = $1 RETURNING "codeAttempts"
+`
+
+func (q *Queries) CountAdminSessionCode(ctx context.Context, id string) (int32, error) {
+	row := q.db.QueryRow(ctx, countAdminSessionCode, id)
+	var codeAttempts int32
+	err := row.Scan(&codeAttempts)
+	return codeAttempts, err
+}
+
+const createAdminSession = `-- name: CreateAdminSession :exec
+INSERT INTO "AdminSession" (id, "adminId", "tokenHash", stage, "createdAt", "lastSeenAt", "expiresAt", ip)
+VALUES ($1, $2, $3, $4, $5, $5,
+        $6, $7)
+`
+
+type CreateAdminSessionParams struct {
+	ID        string
+	AdminID   string
+	TokenHash []byte
+	Stage     string
+	Now       time.Time
+	ExpiresAt time.Time
+	Ip        *string
+}
+
+func (q *Queries) CreateAdminSession(ctx context.Context, arg CreateAdminSessionParams) error {
+	_, err := q.db.Exec(ctx, createAdminSession,
+		arg.ID,
+		arg.AdminID,
+		arg.TokenHash,
+		arg.Stage,
+		arg.Now,
+		arg.ExpiresAt,
+		arg.Ip,
+	)
+	return err
 }
 
 const createAdminUser = `-- name: CreateAdminUser :exec
@@ -119,6 +271,20 @@ func (q *Queries) InsertAdminAudit(ctx context.Context, arg InsertAdminAuditPara
 	return err
 }
 
+const resealAdminTotp = `-- name: ResealAdminTotp :exec
+UPDATE "AdminUser" SET "totpSecret" = $1 WHERE id = $2
+`
+
+type ResealAdminTotpParams struct {
+	Secret []byte
+	ID     string
+}
+
+func (q *Queries) ResealAdminTotp(ctx context.Context, arg ResealAdminTotpParams) error {
+	_, err := q.db.Exec(ctx, resealAdminTotp, arg.Secret, arg.ID)
+	return err
+}
+
 const resetAdminUser = `-- name: ResetAdminUser :one
 UPDATE "AdminUser"
 SET "passwordHash" = $1, "totpSecret" = NULL, "totpConfirmedAt" = NULL, "totpLastStep" = NULL,
@@ -155,6 +321,20 @@ func (q *Queries) ResetAdminUser(ctx context.Context, arg ResetAdminUserParams) 
 	return i, err
 }
 
+const revokeAdminSession = `-- name: RevokeAdminSession :exec
+UPDATE "AdminSession" SET "revokedAt" = $1 WHERE id = $2 AND "revokedAt" IS NULL
+`
+
+type RevokeAdminSessionParams struct {
+	Now *time.Time
+	ID  string
+}
+
+func (q *Queries) RevokeAdminSession(ctx context.Context, arg RevokeAdminSessionParams) error {
+	_, err := q.db.Exec(ctx, revokeAdminSession, arg.Now, arg.ID)
+	return err
+}
+
 const revokeAdminSessions = `-- name: RevokeAdminSessions :execrows
 UPDATE "AdminSession" SET "revokedAt" = $1
 WHERE "adminId" = $2 AND "revokedAt" IS NULL
@@ -167,6 +347,103 @@ type RevokeAdminSessionsParams struct {
 
 func (q *Queries) RevokeAdminSessions(ctx context.Context, arg RevokeAdminSessionsParams) (int64, error) {
 	result, err := q.db.Exec(ctx, revokeAdminSessions, arg.Now, arg.AdminID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const revokeOtherAdminSessions = `-- name: RevokeOtherAdminSessions :execrows
+UPDATE "AdminSession" SET "revokedAt" = $1
+WHERE "adminId" = $2 AND id <> $3 AND "revokedAt" IS NULL
+`
+
+type RevokeOtherAdminSessionsParams struct {
+	Now     *time.Time
+	AdminID string
+	KeepID  string
+}
+
+func (q *Queries) RevokeOtherAdminSessions(ctx context.Context, arg RevokeOtherAdminSessionsParams) (int64, error) {
+	result, err := q.db.Exec(ctx, revokeOtherAdminSessions, arg.Now, arg.AdminID, arg.KeepID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setAdminLastLogin = `-- name: SetAdminLastLogin :exec
+UPDATE "AdminUser" SET "lastLoginAt" = $1 WHERE id = $2
+`
+
+type SetAdminLastLoginParams struct {
+	Now *time.Time
+	ID  string
+}
+
+func (q *Queries) SetAdminLastLogin(ctx context.Context, arg SetAdminLastLoginParams) error {
+	_, err := q.db.Exec(ctx, setAdminLastLogin, arg.Now, arg.ID)
+	return err
+}
+
+const setAdminPassword = `-- name: SetAdminPassword :exec
+UPDATE "AdminUser" SET "passwordHash" = $1 WHERE id = $2
+`
+
+type SetAdminPasswordParams struct {
+	PasswordHash *string
+	ID           string
+}
+
+func (q *Queries) SetAdminPassword(ctx context.Context, arg SetAdminPasswordParams) error {
+	_, err := q.db.Exec(ctx, setAdminPassword, arg.PasswordHash, arg.ID)
+	return err
+}
+
+const setAdminPendingTotp = `-- name: SetAdminPendingTotp :exec
+UPDATE "AdminUser" SET "totpSecret" = $1, "totpLastStep" = NULL
+WHERE id = $2 AND "totpConfirmedAt" IS NULL
+`
+
+type SetAdminPendingTotpParams struct {
+	Secret []byte
+	ID     string
+}
+
+// An authenticator being added (not yet confirmed) replaces an earlier
+// unconfirmed one.
+func (q *Queries) SetAdminPendingTotp(ctx context.Context, arg SetAdminPendingTotpParams) error {
+	_, err := q.db.Exec(ctx, setAdminPendingTotp, arg.Secret, arg.ID)
+	return err
+}
+
+const touchAdminSession = `-- name: TouchAdminSession :exec
+UPDATE "AdminSession" SET "lastSeenAt" = $1 WHERE id = $2 AND "lastSeenAt" < $1
+`
+
+type TouchAdminSessionParams struct {
+	Now time.Time
+	ID  string
+}
+
+func (q *Queries) TouchAdminSession(ctx context.Context, arg TouchAdminSessionParams) error {
+	_, err := q.db.Exec(ctx, touchAdminSession, arg.Now, arg.ID)
+	return err
+}
+
+const useAdminTotpStep = `-- name: UseAdminTotpStep :execrows
+UPDATE "AdminUser" SET "totpLastStep" = $1
+WHERE id = $2 AND "totpConfirmedAt" IS NOT NULL AND ("totpLastStep" IS NULL OR "totpLastStep" < $1)
+`
+
+type UseAdminTotpStepParams struct {
+	Step *int64
+	ID   string
+}
+
+// A code's step is used once: only a later step than the last moves it.
+func (q *Queries) UseAdminTotpStep(ctx context.Context, arg UseAdminTotpStepParams) (int64, error) {
+	result, err := q.db.Exec(ctx, useAdminTotpStep, arg.Step, arg.ID)
 	if err != nil {
 		return 0, err
 	}

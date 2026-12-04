@@ -98,7 +98,7 @@ before listening. Values that hold credentials are never printed.
 | `JWT_SECRET` | none (required) | at least 32 characters; not one of the known shipped defaults; no white space at its ends (it is used exactly as given, as the Next.js server used it) |
 | `MEDIA_SIGNING_SECRET` | none (required) | signs the image links; the rules of `JWT_SECRET`, and not equal to it |
 | `MEDIA_URL_TTL_SECONDS` | `3600` | lifetime of an image link: whole number, 60 – 86 400 |
-| `SESSION_ENC_KEY` | none (required) | standard base64 of exactly 32 bytes (`openssl rand -base64 32`); neither the text nor the bytes of `JWT_SECRET` or `MEDIA_SIGNING_SECRET` |
+| `SESSION_ENC_KEY` | none (required) | standard base64 of exactly 32 bytes (`openssl rand -base64 32`); neither the text nor the bytes of `JWT_SECRET` or `MEDIA_SIGNING_SECRET`; also seals the admins' authenticator secrets (rotation: `sessions.md`, "Keys") |
 | `SESSION_ENC_DECRYPT_KEYS` | none | up to 2 older keys, comma-separated, same rules; they decrypt only (staged key rotation) |
 | `ACCESS_TOKEN_TTL_SECONDS` | `900` | whole number, 10 – 86 400 |
 | `REFRESH_TOKEN_TTL_DAYS` | `30` | whole number, 1 – 365 |

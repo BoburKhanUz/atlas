@@ -30,7 +30,10 @@ var IdentityFrom = identityFrom
 func RouteRules() map[string]string {
 	out := map[string]string{}
 	for pattern, rule := range routes {
-		name := map[access]string{public: "public", sessionOptional: "optional", sessionRequired: "required"}[rule.access]
+		name := map[access]string{
+			public: "public", sessionOptional: "optional", sessionRequired: "required",
+			adminSignIn: "admin sign-in", adminSession: "admin",
+		}[rule.access]
 		if rule.consentExempt {
 			name += " exempt"
 		}

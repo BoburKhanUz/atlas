@@ -139,22 +139,11 @@ type Client struct {
 	HasAddr bool
 }
 
-// addressSubject names an address's rate-limit bucket: the address itself
-// for IPv4, its /64 network for IPv6 (one customer line holds 2^64 of them).
-func addressSubject(addr netip.Addr) string {
-	if addr.Is6() && !addr.Is4In6() {
-		if prefix, err := addr.Prefix(64); err == nil {
-			return prefix.String()
-		}
-	}
-	return addr.String()
-}
-
 // perClient is the bucket of the caller: its address when that is known,
 // the shared bucket otherwise.
 func perClient(c Client, perAddress, shared ratelimit.Rule) ratelimit.Hit {
 	if c.HasAddr {
-		return perAddress.For(addressSubject(c.Addr))
+		return perAddress.For(ratelimit.AddressSubject(c.Addr))
 	}
 	return shared.For("all")
 }
@@ -255,7 +244,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput, c Client) (session.U
 	email := normalizeEmail(in.Email)
 	hits := []ratelimit.Hit{LoginPerAccount.For(email)}
 	if c.HasAddr {
-		hits = append(hits, LoginPerAddress.For(addressSubject(c.Addr)))
+		hits = append(hits, LoginPerAddress.For(ratelimit.AddressSubject(c.Addr)))
 	}
 	if err := s.take(ctx, hits...); err != nil {
 		return session.User{}, session.Issued{}, err

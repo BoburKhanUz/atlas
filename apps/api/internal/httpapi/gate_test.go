@@ -24,6 +24,7 @@ func TestTheGateTableAgreesWithTheContract(t *testing.T) {
 		Paths map[string]map[string]struct {
 			OperationID string                `json:"operationId"`
 			Security    []map[string][]string `json:"security"`
+			AdminRole   string                `json:"x-admin-role"`
 		} `json:"paths"`
 	}
 	if err := json.Unmarshal(raw, &doc); err != nil {
@@ -34,7 +35,20 @@ func TestTheGateTableAgreesWithTheContract(t *testing.T) {
 	for path, item := range doc.Paths {
 		for method, op := range item {
 			access := "required"
+			admin := slices.ContainsFunc(op.Security, func(s map[string][]string) bool { _, ok := s["adminCookie"]; return ok })
 			switch {
+			// The admin panel's routes (B8) name the admin cookie and the
+			// role (x-admin-role) the gate requires.
+			case admin && op.AdminRole == "sign-in":
+				access = "admin sign-in"
+			case admin && op.AdminRole == "admin":
+				access = "admin"
+			case admin && op.AdminRole == "super_admin":
+				access = "super admin"
+			case admin:
+				access = "admin without x-admin-role"
+			case strings.HasPrefix(path, "/api/admin/") && len(op.Security) > 0:
+				access = "an admin route secured by a user's credentials"
 			case len(op.Security) == 0:
 				access = "public"
 			case slices.ContainsFunc(op.Security, func(s map[string][]string) bool { return len(s) == 0 }):

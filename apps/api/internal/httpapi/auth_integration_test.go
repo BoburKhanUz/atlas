@@ -22,6 +22,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -30,6 +31,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"lookly/internal/accounts"
+	"lookly/internal/admin"
 	"lookly/internal/ai"
 	"lookly/internal/apierr"
 	"lookly/internal/auth"
@@ -168,9 +170,16 @@ type api struct {
 	analyzer  *vision.Analyzer
 	sessions  *session.Service
 	gate      *httpapi.Gate
-	log       *bytes.Buffer
-	logMu     *sync.Mutex
-	seq       int
+	admins    *admin.Service
+	admin     *admin.Auth
+	// adminShift moves the admin panel's clock ahead (adminLater).
+	adminShift *atomic.Int64
+	// adminClient is the address the admin requests come from (through a
+	// trusted proxy), when set.
+	adminClient string
+	log         *bytes.Buffer
+	logMu       *sync.Mutex
+	seq         int
 }
 
 type lockedWriter struct {
@@ -198,7 +207,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	if o.lockTimeout > 0 {
 		sessionOptions = append(sessionOptions, session.WithLockTimeout(o.lockTimeout))
 	}
-	key := bytes.Repeat([]byte{7}, 32)
+	key := harnessSessionKey
 	a.sessions = session.New(pool, session.Config{
 		Tokens: a.tokens, Keys: session.Keys{Active: key}, AccessTTL: 15 * time.Minute, RefreshTTL: 30 * 24 * time.Hour, Log: log,
 	}, sessionOptions...)
@@ -246,6 +255,10 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	a.analyzer = newAnalyzer(t, pool, a.processor, log, o.ai, o.aiAt)
 	keys := idempotency.New(pool)
 	colorMonitor := ai.NewMonitor(log, "test")
+	// The admin panel's clock runs a shift ahead of the real one (adminLater).
+	a.adminShift = new(atomic.Int64)
+	a.admins = admin.New(admin.Config{Pool: pool, Hasher: a.hasher, Now: a.adminNow})
+	a.admin = admin.NewAuth(admin.AuthConfig{Service: a.admins, Limiter: limiter, Keys: admin.Keys{Active: key}, Log: log})
 	server := httpapi.NewServer(httpapi.Services{
 		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, Profile: profile.New(pool),
 		Weather: weatherService, Outfits: outfits.New(pool, weatherService, limiter, newRanker(t, pool, log, o.ai, o.aiAt, o.rankingBudget, o.rankingAttempt), log),
@@ -256,9 +269,10 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Stylist:      newStylist(t, pool, keys, log, o.ai, o.aiAt, o.stylistDeadline),
 		Colors:       color.NewService(pool, a.processor, colorMonitor, quota.New(pool, colorMonitor, log), log),
 		Reports:      clienterrors.NewService(limiter, log),
+		Admin:        a.admin,
 		CookieSecure: o.cookieSecure, TrustProxy: o.trustProxy,
 	})
-	a.gate = &httpapi.Gate{Tokens: a.tokens, Sessions: a.sessions, Consent: consent, Users: users, TrustProxy: o.trustProxy, HTTPSOnly: o.cookieSecure}
+	a.gate = &httpapi.Gate{Tokens: a.tokens, Sessions: a.sessions, Consent: consent, Users: users, Admins: a.admin, TrustProxy: o.trustProxy, HTTPSOnly: o.cookieSecure}
 	a.handler = httpapi.New(server, log, a.gate)
 	return a
 }
@@ -372,6 +386,9 @@ func (a *api) do(c call) answer {
 	wantCache := ""
 	if _, tokens := out.body["refreshToken"]; tokens {
 		wantCache = "no-store"
+	}
+	if strings.HasPrefix(c.path, "/api/admin/") {
+		wantCache = "no-store" // nothing the admin API answers is kept
 	}
 	if c.path == "/api/v1/openapi.json" && w.Code == http.StatusOK {
 		wantCache = "public, max-age=300" // the contract may be cached a while
@@ -1738,4 +1755,17 @@ func TestTheServerGivesTheRefreshAnswersOfTheRecoveryVectors(t *testing.T) {
 			t.Errorf("%s: the vectors name %d answers, the test has %d situations", mode, len(seen), len(situations))
 		}
 	}
+}
+
+// harnessSessionKey is the test server's SESSION_ENC_KEY.
+var harnessSessionKey = bytes.Repeat([]byte{7}, 32)
+
+// adminNow is the admin panel's clock: the real time plus adminShift.
+func (a *api) adminNow() time.Time {
+	return time.Now().Add(time.Duration(a.adminShift.Load()))
+}
+
+// adminLater moves the admin panel's clock d ahead.
+func (a *api) adminLater(d time.Duration) {
+	a.adminShift.Add(int64(d))
 }

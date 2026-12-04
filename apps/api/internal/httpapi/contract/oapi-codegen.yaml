@@ -64,3 +64,8 @@ output-options:
     - getOpenApiDocument
     - getAppVersion
     - getAppSupport
+    - adminLogin
+    - adminConfirmCode
+    - adminLogout
+    - getAdminMe
+    - changeAdminPassword

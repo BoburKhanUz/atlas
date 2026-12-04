@@ -13,6 +13,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -159,4 +160,15 @@ func (l *Limiter) transaction(ctx context.Context, fn func(q *store.Queries) err
 		}
 		return fn(store.New(tx))
 	})
+}
+
+// AddressSubject names an address's bucket: the address itself for IPv4,
+// its /64 network for IPv6 (one customer line holds 2^64 of them).
+func AddressSubject(addr netip.Addr) string {
+	if addr.Is6() && !addr.Is4In6() {
+		if prefix, err := addr.Prefix(64); err == nil {
+			return prefix.String()
+		}
+	}
+	return addr.String()
 }

@@ -124,9 +124,17 @@ cookies or pages describe it.
 `MEDIA_SIGNING_SECRET`; the server refuses to start otherwise. Rotation:
 1. put the new key into `SESSION_ENC_DECRYPT_KEYS` on every instance;
 2. make it `SESSION_ENC_KEY` and move the old key to `SESSION_ENC_DECRYPT_KEYS`;
-3. after a few minutes (> 60 s), remove the old key.
+3. after a few minutes (> 60 s), and once every admin has signed in (below), remove the old key.
 Removing a key without staging only makes replays inside the 60 s window fail
 closed (`SESSION_RACE`).
+
+The same key also seals the admins' authenticator secrets (B8, `internal/admin`,
+under a key derived from it with HKDF). A secret sealed under a decrypt-only key is
+resealed under the active key at that admin's next sign-in; until every admin has
+signed in once, keep the old key in `SESSION_ENC_DECRYPT_KEYS`. An admin whose secret
+no key opens gets an internal error at the code step (fail closed, logged with the
+way out) and is recovered with `lookly admin reset`, which asks for a new
+authenticator.
 
 ## Operations
 

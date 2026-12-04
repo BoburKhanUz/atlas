@@ -143,8 +143,16 @@ func TestTheContractDocumentsTheVersionRefusalWhereTheGateChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	exempt := httpapi.VersionExemptRoutes()
-	if len(exempt) != 7 {
-		t.Errorf("exempt routes %v", exempt)
+	// The app's seven exempt routes; every route of the admin panel (a web
+	// page, never the app) is exempt too.
+	app := slices.DeleteFunc(slices.Clone(exempt), func(p string) bool { return strings.Contains(p, " /api/admin/") })
+	if len(app) != 7 {
+		t.Errorf("the app's exempt routes %v", app)
+	}
+	for _, pattern := range httpapi.ServedRoutes() {
+		if strings.Contains(pattern, " /api/admin/") && !slices.Contains(exempt, pattern) {
+			t.Errorf("%s: an admin route the version check applies to", pattern)
+		}
 	}
 	for _, pattern := range httpapi.ServedRoutes() {
 		method, path, _ := strings.Cut(pattern, " ")
