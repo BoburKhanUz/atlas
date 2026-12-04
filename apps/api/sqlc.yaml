@@ -24,6 +24,15 @@ sql:
             go_type:
               type: time.Time
               pointer: true
+          # The tables added since B7 (AppSetting, the admin panel's) use
+          # timestamp with time zone: the same time.Time, in UTC.
+          - db_type: pg_catalog.timestamptz
+            go_type: time.Time
+          - db_type: pg_catalog.timestamptz
+            nullable: true
+            go_type:
+              type: time.Time
+              pointer: true
           # The birth date: a time.Time at midnight UTC (the AI usage's
           # day stays pgtype.Date).
           - column: public.User.birthDate

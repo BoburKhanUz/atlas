@@ -18,6 +18,10 @@
 // and is enforced by the server. String `const`s generate correctly and are
 // kept.
 //
+// Third: the admin panel's API (`/api/admin/...`, B8) is not the app's, so
+// its paths and the schemas and security schemes only it uses are left out
+// (dropAdminApi).
+//
 // The input file is never modified; the output is written deterministically
 // (same input → byte-identical output).
 //
@@ -66,6 +70,70 @@ List<String> relaxNonStringConst(Object? node, [String pointer = '']) {
   return changed;
 }
 
+/// The admin panel's API (`/api/admin/...`, B8) is not the app's: its
+/// paths, the schemas only they use and the security schemes only they use
+/// are left out of the app's client. Returns what was removed.
+({List<String> paths, List<String> schemas, List<String> securitySchemes}) dropAdminApi(Map<String, Object?> spec) {
+  final paths = (spec['paths'] as Map<String, Object?>?) ?? {};
+  final admin = paths.keys.where((p) => p.startsWith('/api/admin/')).toList()..sort();
+  final components = (spec['components'] as Map<String, Object?>?) ?? {};
+  final schemas = (components['schemas'] as Map<String, Object?>?) ?? {};
+  final schemes = (components['securitySchemes'] as Map<String, Object?>?) ?? {};
+
+  // Schemas reachable from a set of paths, following $ref through schemas.
+  Set<String> reachable(Iterable<String> from) {
+    final seen = <String>{};
+    final queue = <Object?>[for (final p in from) paths[p]];
+    while (queue.isNotEmpty) {
+      final node = queue.removeLast();
+      if (node is Map<String, Object?>) {
+        final ref = node[r'$ref'];
+        const prefix = '#/components/schemas/';
+        if (ref is String && ref.startsWith(prefix) && seen.add(ref.substring(prefix.length))) {
+          queue.add(schemas[ref.substring(prefix.length)]);
+        }
+        queue.addAll(node.values);
+      } else if (node is List<Object?>) {
+        queue.addAll(node);
+      }
+    }
+    return seen;
+  }
+
+  // Security schemes named by the operations of a set of paths.
+  Set<String> named(Iterable<String> from) => {
+    for (final p in from)
+      for (final op in ((paths[p] as Map<String, Object?>?) ?? {}).values)
+        if (op is Map<String, Object?>)
+          for (final requirement in (op['security'] as List<Object?>?) ?? const [])
+            if (requirement is Map<String, Object?>) ...requirement.keys,
+  };
+
+  final kept = paths.keys.where((p) => !admin.contains(p)).toList();
+  final appSchemas = reachable(kept);
+  final droppedSchemas = (reachable(admin)..removeAll(appSchemas)).toList()..sort();
+  final globalSchemes = {
+    for (final requirement in (spec['security'] as List<Object?>?) ?? const [])
+      if (requirement is Map<String, Object?>) ...requirement.keys,
+  };
+  final droppedSchemes =
+      (named(admin)
+            ..removeAll(named(kept))
+            ..removeAll(globalSchemes))
+          .where(schemes.containsKey)
+          .toList()
+        ..sort();
+
+  admin.forEach(paths.remove);
+  droppedSchemas.forEach(schemas.remove);
+  droppedSchemes.forEach(schemes.remove);
+  final tags = spec['tags'];
+  if (tags is List<Object?> && admin.isNotEmpty) {
+    tags.removeWhere((t) => t is Map<String, Object?> && t['name'] == 'admin');
+  }
+  return (paths: admin, schemas: droppedSchemas, securitySchemes: droppedSchemes);
+}
+
 String _escape(String key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
 
 void main(List<String> args) {
@@ -78,11 +146,16 @@ void main(List<String> args) {
     stderr.writeln('expected an OpenAPI 3.1 document');
     exit(65);
   }
+  final dropped = dropAdminApi(spec);
   final changed = addBinaryFormat(spec);
   final relaxed = relaxNonStringConst(spec);
   File(args[1])
     ..createSync(recursive: true)
     ..writeAsStringSync('${const JsonEncoder.withIndent('  ').convert(spec)}\n');
+  stdout.writeln(
+    'admin API left out: ${dropped.paths.length} path(s), ${dropped.schemas.length} schema(s), '
+    '${dropped.securitySchemes.length} security scheme(s)',
+  );
   stdout.writeln('format: binary added at ${changed.length} schema(s):');
   for (final p in changed) {
     stdout.writeln('  $p');

@@ -11,7 +11,10 @@
 //     configuration (ai-monitor reads TZ, for local times);
 //   - demo-seed: the store reviewers' demo account from a manifest and
 //     photos (deploy/demo/README.md), with the server's configuration and
-//     no AI call.
+//     no AI call;
+//   - admin create, admin reset: the admin panel's first Super Admin, and
+//     the recovery of an admin who lost their password or authenticator
+//     (docs/plan/B8.md); the database only.
 package app
 
 import (
@@ -61,7 +64,7 @@ import (
 var version = "dev"
 
 const (
-	usage = "usage: lookly serve | worker | health | migrate | migrate river | eval (see lookly eval --help) | ai-digest <user id>... | ai-monitor --input=<log file>... (see docs/ai/monitoring.md) | demo-seed --manifest <file> [--apply] [--reset]"
+	usage = "usage: lookly serve | worker | health | migrate | migrate river | eval (see lookly eval --help) | ai-digest <user id>... | ai-monitor --input=<log file>... (see docs/ai/monitoring.md) | demo-seed --manifest <file> [--apply] [--reset] | admin create|reset (see lookly admin)"
 
 	// Exit codes: 1 a runtime failure, 2 a usage or configuration error.
 	exitFailure = 1
@@ -95,6 +98,9 @@ func Run(ctx context.Context, args []string, getenv func(string) (string, bool),
 	}
 	if len(args) > 0 && args[0] == "ai-monitor" {
 		return aiMonitor(args[1:], getenv, stdout, stderr)
+	}
+	if len(args) > 0 && args[0] == "admin" {
+		return adminCommand(ctx, args[1:], getenv, stdout, stderr)
 	}
 	if len(args) > 0 && args[0] == "demo-seed" {
 		return demoSeed(ctx, args[1:], getenv, stdout, stderr)

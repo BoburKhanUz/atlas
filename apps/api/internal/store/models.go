@@ -10,6 +10,62 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type AdminAuditLog struct {
+	ID          int64
+	At          time.Time
+	AdminId     *string
+	AdminEmail  string
+	Action      string
+	TargetType  *string
+	TargetId    *string
+	TargetLabel *string
+	Details     []byte
+	Ip          *string
+}
+
+type AdminSession struct {
+	ID           string
+	AdminId      string
+	TokenHash    []byte
+	Stage        string
+	CodeAttempts int32
+	CreatedAt    time.Time
+	LastSeenAt   time.Time
+	ExpiresAt    time.Time
+	RevokedAt    *time.Time
+	Ip           *string
+}
+
+type AdminUser struct {
+	ID              string
+	Email           string
+	Name            string
+	Role            string
+	PasswordHash    *string
+	TotpSecret      []byte
+	TotpConfirmedAt *time.Time
+	TotpLastStep    *int64
+	InviteHash      []byte
+	InviteExpiresAt *time.Time
+	DisabledAt      *time.Time
+	CreatedAt       time.Time
+	LastLoginAt     *time.Time
+}
+
+type AiCall struct {
+	ID           int64
+	At           time.Time
+	Feature      string
+	Provider     string
+	Model        string
+	Outcome      string
+	ErrorCode    *string
+	LatencyMs    int32
+	InputTokens  *int32
+	OutputTokens *int32
+	CostUsd      pgtype.Numeric
+}
+
 type AiConversation struct {
 	ID          string
 	UserId      string
@@ -51,7 +107,7 @@ type AiUsage struct {
 type AppSetting struct {
 	Key       string
 	Value     string
-	UpdatedAt pgtype.Timestamptz
+	UpdatedAt time.Time
 }
 
 type ColorProfile struct {
@@ -173,13 +229,17 @@ type SystemMarker struct {
 }
 
 type User struct {
-	ID           string
-	Email        string
-	Name         *string
-	PasswordHash string
-	CreatedAt    time.Time
-	UpdatedAt    time.Time
-	BirthDate    *time.Time
+	ID            string
+	Email         string
+	Name          *string
+	PasswordHash  string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+	BirthDate     *time.Time
+	BlockedAt     *time.Time
+	BlockedBy     *string
+	BlockedReason *string
+	BlockedNote   *string
 }
 
 type UserPreferences struct {

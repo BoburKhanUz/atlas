@@ -168,6 +168,101 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`constraint public."User"."User_birthDate_check"`: "CHECK (((\"birthDate\" >= '1900-01-01'::date) AND isfinite(\"birthDate\")))",
 		`column public."LegalConsent"."guardianConsent"`:  "boolean not null default false",
 	})
+	// 00004_admin: the admin panel's accounts, sessions and audit log, the AI
+	// call records, and the user's block mark (B8).
+	maps.Copy(want, map[string]string{
+		`column public."AdminAuditLog"."adminEmail"`:                         `text not null`,
+		`column public."AdminAuditLog"."adminId"`:                            `text`,
+		`column public."AdminAuditLog"."targetId"`:                           `text`,
+		`column public."AdminAuditLog"."targetLabel"`:                        `text`,
+		`column public."AdminAuditLog"."targetType"`:                         `text`,
+		`column public."AdminAuditLog".action`:                               `text not null`,
+		`column public."AdminAuditLog".at`:                                   `timestamp with time zone not null default now()`,
+		`column public."AdminAuditLog".details`:                              `jsonb not null default '{}'::jsonb`,
+		`column public."AdminAuditLog".id`:                                   `bigint not null identity a`,
+		`column public."AdminAuditLog".ip`:                                   `text`,
+		`column public."AdminSession"."adminId"`:                             `text not null`,
+		`column public."AdminSession"."codeAttempts"`:                        `integer not null default 0`,
+		`column public."AdminSession"."createdAt"`:                           `timestamp with time zone not null default now()`,
+		`column public."AdminSession"."expiresAt"`:                           `timestamp with time zone not null`,
+		`column public."AdminSession"."lastSeenAt"`:                          `timestamp with time zone not null default now()`,
+		`column public."AdminSession"."revokedAt"`:                           `timestamp with time zone`,
+		`column public."AdminSession"."tokenHash"`:                           `bytea not null`,
+		`column public."AdminSession".id`:                                    `text not null`,
+		`column public."AdminSession".ip`:                                    `text`,
+		`column public."AdminSession".stage`:                                 `text not null`,
+		`column public."AdminUser"."createdAt"`:                              `timestamp with time zone not null default now()`,
+		`column public."AdminUser"."disabledAt"`:                             `timestamp with time zone`,
+		`column public."AdminUser"."inviteExpiresAt"`:                        `timestamp with time zone`,
+		`column public."AdminUser"."inviteHash"`:                             `bytea`,
+		`column public."AdminUser"."lastLoginAt"`:                            `timestamp with time zone`,
+		`column public."AdminUser"."passwordHash"`:                           `text`,
+		`column public."AdminUser"."totpConfirmedAt"`:                        `timestamp with time zone`,
+		`column public."AdminUser"."totpLastStep"`:                           `bigint`,
+		`column public."AdminUser"."totpSecret"`:                             `bytea`,
+		`column public."AdminUser".email`:                                    `text not null`,
+		`column public."AdminUser".id`:                                       `text not null`,
+		`column public."AdminUser".name`:                                     `text not null`,
+		`column public."AdminUser".role`:                                     `text not null`,
+		`column public."AiCall"."costUsd"`:                                   `numeric(14,6)`,
+		`column public."AiCall"."errorCode"`:                                 `text`,
+		`column public."AiCall"."inputTokens"`:                               `integer`,
+		`column public."AiCall"."latencyMs"`:                                 `integer not null`,
+		`column public."AiCall"."outputTokens"`:                              `integer`,
+		`column public."AiCall".at`:                                          `timestamp with time zone not null default now()`,
+		`column public."AiCall".feature`:                                     `text not null`,
+		`column public."AiCall".id`:                                          `bigint not null identity a`,
+		`column public."AiCall".model`:                                       `text not null`,
+		`column public."AiCall".outcome`:                                     `text not null`,
+		`column public."AiCall".provider`:                                    `text not null`,
+		`column public."User"."blockedAt"`:                                   `timestamp with time zone`,
+		`column public."User"."blockedBy"`:                                   `text`,
+		`column public."User"."blockedNote"`:                                 `text`,
+		`column public."User"."blockedReason"`:                               `text`,
+		`constraint public."AdminAuditLog"."AdminAuditLog_adminId_fkey"`:     `FOREIGN KEY ("adminId") REFERENCES "AdminUser"(id) ON UPDATE CASCADE ON DELETE SET NULL`,
+		`constraint public."AdminAuditLog"."AdminAuditLog_details_check"`:    `CHECK ((jsonb_typeof(details) = 'object'::text))`,
+		`constraint public."AdminAuditLog"."AdminAuditLog_pkey"`:             `PRIMARY KEY (id)`,
+		`constraint public."AdminSession"."AdminSession_adminId_fkey"`:       `FOREIGN KEY ("adminId") REFERENCES "AdminUser"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."AdminSession"."AdminSession_codeAttempts_check"`: `CHECK (("codeAttempts" >= 0))`,
+		`constraint public."AdminSession"."AdminSession_pkey"`:               `PRIMARY KEY (id)`,
+		`constraint public."AdminSession"."AdminSession_stage_check"`:        `CHECK ((stage = ANY (ARRAY['code'::text, 'enrol'::text, 'active'::text])))`,
+		`constraint public."AdminUser"."AdminUser_email_check"`:              `CHECK (((email = lower(email)) AND ((length(email) >= 3) AND (length(email) <= 254))))`,
+		`constraint public."AdminUser"."AdminUser_invite_check"`:             `CHECK ((("inviteHash" IS NULL) = ("inviteExpiresAt" IS NULL)))`,
+		`constraint public."AdminUser"."AdminUser_name_check"`:               `CHECK (((length(name) >= 1) AND (length(name) <= 100)))`,
+		`constraint public."AdminUser"."AdminUser_pkey"`:                     `PRIMARY KEY (id)`,
+		`constraint public."AdminUser"."AdminUser_role_check"`:               `CHECK ((role = ANY (ARRAY['super_admin'::text, 'admin'::text])))`,
+		`constraint public."AdminUser"."AdminUser_totp_check"`:               `CHECK ((("totpConfirmedAt" IS NULL) OR ("totpSecret" IS NOT NULL)))`,
+		`constraint public."AiCall"."AiCall_costUsd_check"`:                  `CHECK ((("costUsd" IS NULL) OR ("costUsd" >= (0)::numeric)))`,
+		`constraint public."AiCall"."AiCall_latencyMs_check"`:                `CHECK (("latencyMs" >= 0))`,
+		`constraint public."AiCall"."AiCall_pkey"`:                           `PRIMARY KEY (id)`,
+		`constraint public."AiCall"."AiCall_tokens_check"`:                   `CHECK (((("inputTokens" IS NULL) OR ("inputTokens" >= 0)) AND (("outputTokens" IS NULL) OR ("outputTokens" >= 0))))`,
+		`constraint public."User"."User_block_check"`:                        `CHECK (((("blockedAt" IS NULL) AND ("blockedReason" IS NULL) AND ("blockedNote" IS NULL) AND ("blockedBy" IS NULL)) OR (("blockedAt" IS NOT NULL) AND ("blockedReason" IS NOT NULL) AND ("blockedReason" = ANY (ARRAY['spam'::text, 'abuse'::text, 'security'::text, 'other'::text])) AND (("blockedNote" IS NULL) OR (length("blockedNote") <= 500)))))`,
+		`constraint public."User"."User_blockedBy_fkey"`:                     `FOREIGN KEY ("blockedBy") REFERENCES "AdminUser"(id) ON UPDATE CASCADE ON DELETE SET NULL`,
+		`index public."AdminAuditLog_action_at_idx"`:                         `CREATE INDEX "AdminAuditLog_action_at_idx" ON public."AdminAuditLog" USING btree (action, at DESC)`,
+		`index public."AdminAuditLog_adminId_at_idx"`:                        `CREATE INDEX "AdminAuditLog_adminId_at_idx" ON public."AdminAuditLog" USING btree ("adminId", at DESC)`,
+		`index public."AdminAuditLog_at_idx"`:                                `CREATE INDEX "AdminAuditLog_at_idx" ON public."AdminAuditLog" USING btree (at DESC, id DESC)`,
+		`index public."AdminAuditLog_pkey"`:                                  `CREATE UNIQUE INDEX "AdminAuditLog_pkey" ON public."AdminAuditLog" USING btree (id)`,
+		`index public."AdminAuditLog_targetLabel_idx"`:                       `CREATE INDEX "AdminAuditLog_targetLabel_idx" ON public."AdminAuditLog" USING btree ("targetLabel")`,
+		`index public."AdminSession_adminId_idx"`:                            `CREATE INDEX "AdminSession_adminId_idx" ON public."AdminSession" USING btree ("adminId")`,
+		`index public."AdminSession_expiresAt_idx"`:                          `CREATE INDEX "AdminSession_expiresAt_idx" ON public."AdminSession" USING btree ("expiresAt")`,
+		`index public."AdminSession_pkey"`:                                   `CREATE UNIQUE INDEX "AdminSession_pkey" ON public."AdminSession" USING btree (id)`,
+		`index public."AdminSession_tokenHash_key"`:                          `CREATE UNIQUE INDEX "AdminSession_tokenHash_key" ON public."AdminSession" USING btree ("tokenHash")`,
+		`index public."AdminUser_email_key"`:                                 `CREATE UNIQUE INDEX "AdminUser_email_key" ON public."AdminUser" USING btree (email)`,
+		`index public."AdminUser_inviteHash_key"`:                            `CREATE UNIQUE INDEX "AdminUser_inviteHash_key" ON public."AdminUser" USING btree ("inviteHash")`,
+		`index public."AdminUser_pkey"`:                                      `CREATE UNIQUE INDEX "AdminUser_pkey" ON public."AdminUser" USING btree (id)`,
+		`index public."AiCall_at_idx"`:                                       `CREATE INDEX "AiCall_at_idx" ON public."AiCall" USING btree (at)`,
+		`index public."AiCall_pkey"`:                                         `CREATE UNIQUE INDEX "AiCall_pkey" ON public."AiCall" USING btree (id)`,
+		`rows public."AdminAuditLog"`:                                        `0`,
+		`rows public."AdminSession"`:                                         `0`,
+		`rows public."AdminUser"`:                                            `0`,
+		`rows public."AiCall"`:                                               `0`,
+		`table public."AdminAuditLog"`:                                       `r`,
+		`table public."AdminAuditLog_id_seq"`:                                `S`,
+		`table public."AdminSession"`:                                        `r`,
+		`table public."AdminUser"`:                                           `r`,
+		`table public."AiCall"`:                                              `r`,
+		`table public."AiCall_id_seq"`:                                       `S`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -257,5 +352,60 @@ func TestTheBirthDateMigrationKeepsTheAccountsAndRollsBack(t *testing.T) {
 	var n int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User" JOIN "LegalConsent" ON "LegalConsent"."userId" = "User".id`).Scan(&n); err != nil || n != 1 {
 		t.Errorf("after the roll back: %d accounts with their consent (%v), want 1", n, err)
+	}
+}
+
+// 00004 adds the admin tables and the block mark to a database that already
+// holds accounts: they read as not blocked; a block needs its time and one of
+// the four reasons, and an unblocked account carries no reason or note; an
+// admin's e-mail is stored in lower case and the role is one of the two;
+// rolling back leaves the schema of 00003 and the accounts.
+func TestTheAdminMigrationKeepsTheAccountsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 3)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now())`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 4); err != nil {
+		t.Fatalf("migrate up to 4: %v", err)
+	}
+	var blocked *time.Time
+	if err := pool.QueryRow(ctx, `SELECT "blockedAt" FROM "User" WHERE id = 'u1'`).Scan(&blocked); err != nil || blocked != nil {
+		t.Errorf("the existing account reads blockedAt %v (%v), want none", blocked, err)
+	}
+	for _, c := range []struct{ name, sql, constraint string }{
+		{"a reason without a time", `UPDATE "User" SET "blockedReason" = 'spam' WHERE id = 'u1'`, "User_block_check"},
+		{"a time without a reason", `UPDATE "User" SET "blockedAt" = now() WHERE id = 'u1'`, "User_block_check"},
+		{"an unknown reason", `UPDATE "User" SET "blockedAt" = now(), "blockedReason" = 'boredom' WHERE id = 'u1'`, "User_block_check"},
+		{"a note over 500 characters", `UPDATE "User" SET "blockedAt" = now(), "blockedReason" = 'other', "blockedNote" = repeat('a', 501) WHERE id = 'u1'`, "User_block_check"},
+		{"an e-mail in capitals", `INSERT INTO "AdminUser" (id, email, name, role) VALUES ('a1', 'Boss@test.local', 'Boss', 'admin')`, "AdminUser_email_check"},
+		{"a third role", `INSERT INTO "AdminUser" (id, email, name, role) VALUES ('a1', 'boss@test.local', 'Boss', 'owner')`, "AdminUser_role_check"},
+		{"an invite without its expiry", `INSERT INTO "AdminUser" (id, email, name, role, "inviteHash") VALUES ('a1', 'boss@test.local', 'Boss', 'admin', '\x01')`, "AdminUser_invite_check"},
+		{"a confirmed code without its secret", `INSERT INTO "AdminUser" (id, email, name, role, "totpConfirmedAt") VALUES ('a1', 'boss@test.local', 'Boss', 'admin', now())`, "AdminUser_totp_check"},
+	} {
+		if _, err := pool.Exec(ctx, c.sql); err == nil || !strings.Contains(err.Error(), c.constraint) {
+			t.Errorf("%s: err %v, want %s to refuse it", c.name, err, c.constraint)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "AdminUser" (id, email, name, role) VALUES ('a1', 'boss@test.local', 'Boss', 'super_admin');
+		UPDATE "User" SET "blockedAt" = now(), "blockedBy" = 'a1', "blockedReason" = 'spam', "blockedNote" = repeat('a', 500) WHERE id = 'u1';
+		UPDATE "User" SET "blockedAt" = NULL, "blockedBy" = NULL, "blockedReason" = NULL, "blockedNote" = NULL WHERE id = 'u1'`); err != nil {
+		t.Errorf("a valid block and unblock refused: %v", err)
+	}
+	if _, err := p.DownTo(ctx, 3); err != nil {
+		t.Fatalf("roll back to 00003: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 3))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User"`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("after the roll back: %d accounts (%v), want 1", n, err)
 	}
 }

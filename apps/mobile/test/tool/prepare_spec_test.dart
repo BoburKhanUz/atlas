@@ -80,4 +80,103 @@ void main() {
     expect(addBinaryFormat(doc), isEmpty);
     expect((doc['b']! as Map)['format'], 'byte');
   });
+
+  test('leaves the admin API out: its paths, the schemas only it uses, its own security scheme and tag', () {
+    final doc = <String, Object?>{
+      'security': [
+        {'bearerAuth': <Object?>[]},
+      ],
+      'tags': [
+        {'name': 'auth'},
+        {'name': 'admin'},
+      ],
+      'paths': {
+        '/api/v1/auth/me': {
+          'get': {
+            'security': [
+              {'cookieAuth': <Object?>[]},
+            ],
+            'responses': {
+              '200': {
+                'content': {
+                  'application/json': {
+                    'schema': {r'$ref': '#/components/schemas/Me'},
+                  },
+                },
+              },
+              '400': {r'$ref': '#/components/responses/Error'},
+            },
+          },
+        },
+        '/api/admin/v1/me': {
+          'get': {
+            'tags': ['admin'],
+            'security': [
+              {'adminCookie': <Object?>[]},
+            ],
+            'responses': {
+              '200': {
+                'content': {
+                  'application/json': {
+                    'schema': {r'$ref': '#/components/schemas/AdminMe'},
+                  },
+                },
+              },
+              '401': {
+                'content': {
+                  'application/json': {
+                    'schema': {r'$ref': '#/components/schemas/ErrorResponse'},
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      'components': {
+        'schemas': {
+          'Me': {
+            'properties': {
+              'error': {r'$ref': '#/components/schemas/ErrorResponse'},
+            },
+          },
+          'ErrorResponse': {'type': 'object'},
+          'AdminMe': {
+            'properties': {
+              'role': {r'$ref': '#/components/schemas/AdminRole'},
+            },
+          },
+          'AdminRole': {'type': 'string'},
+          'Unused': {'type': 'string'},
+        },
+        'securitySchemes': {
+          'bearerAuth': <String, Object?>{},
+          'cookieAuth': <String, Object?>{},
+          'adminCookie': <String, Object?>{},
+        },
+      },
+    };
+    final dropped = dropAdminApi(doc);
+    expect(dropped.paths, ['/api/admin/v1/me']);
+    expect(dropped.schemas, ['AdminMe', 'AdminRole']);
+    expect(dropped.securitySchemes, ['adminCookie']);
+    final components = doc['components']! as Map<String, Object?>;
+    expect((doc['paths']! as Map).keys, ['/api/v1/auth/me']);
+    // Shared and unreferenced schemas stay.
+    expect((components['schemas']! as Map).keys, ['Me', 'ErrorResponse', 'Unused']);
+    expect((components['securitySchemes']! as Map).keys, ['bearerAuth', 'cookieAuth']);
+    expect(doc['tags'], [
+      {'name': 'auth'},
+    ]);
+    // A second run removes nothing more.
+    final again = dropAdminApi(doc);
+    expect([...again.paths, ...again.schemas, ...again.securitySchemes], isEmpty);
+  });
+
+  test('the contract keeps every non-admin path for the app', () {
+    final spec = _load()! as Map<String, Object?>;
+    final before = (spec['paths']! as Map<String, Object?>).keys.where((p) => !p.startsWith('/api/admin/')).toList();
+    dropAdminApi(spec);
+    expect((spec['paths']! as Map).keys.toList(), before);
+  });
 }
