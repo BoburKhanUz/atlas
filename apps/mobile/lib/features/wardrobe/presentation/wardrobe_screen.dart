@@ -9,6 +9,7 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_header_card.dart';
+import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_pill_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
@@ -362,13 +363,17 @@ class _Footer extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, _addButtonRoom),
       child: switch (state) {
-        _ when failure != null => Row(
+        _ when failure != null => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Expanded(child: Text(failure.userMessage)),
-            TextButton(
+            Text(failure.userMessage),
+            const SizedBox(height: AtlasSpacing.xs),
+            LooklyPillButton(
               key: const Key('wardrobe.loadMoreRetry'),
+              label: 'Qayta urinish',
+              glyph: LucideGlyph.refresh,
+              filled: false,
               onPressed: onRetry,
-              child: const Text('Qayta urinish'),
             ),
           ],
         ),
@@ -388,37 +393,26 @@ class _InterruptedNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      key: const Key('wardrobe.interrupted'),
-      margin: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.sm),
-      padding: const EdgeInsets.fromLTRB(AtlasCards.padding, AtlasCards.padding, AtlasSpacing.xs, AtlasSpacing.xxs),
-      decoration: BoxDecoration(
-        color: AtlasColors.warningSoft,
-        borderRadius: BorderRadius.circular(AtlasCards.inner),
-        border: Border.all(color: AtlasColors.surface, width: 1.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const Text(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.sm),
+      child: LooklyNotice(
+        key: const Key('wardrobe.interrupted'),
+        compact: true,
+        message:
             'Oldingi yuklash yakunlanmay qoldi. Garderob yangilandi: kiyim ro‘yxatda bo‘lmasa, '
             'o‘sha rasmni qayta qo‘shing — takror qo‘shilmaydi.',
-            style: TextStyle(color: AtlasColors.warning),
+        actions: [
+          LooklyNoticeAction(
+            key: const Key('wardrobe.interrupted.dismiss'),
+            label: 'Yopish',
+            glyph: LucideGlyph.x,
+            onPressed: onDismiss,
           ),
-          Wrap(
-            alignment: WrapAlignment.end,
-            children: [
-              TextButton(
-                key: const Key('wardrobe.interrupted.dismiss'),
-                onPressed: onDismiss,
-                child: const Text('Yopish'),
-              ),
-              TextButton(
-                key: const Key('wardrobe.interrupted.add'),
-                onPressed: onAddAgain,
-                child: const Text('Rasmni qayta qo‘shish'),
-              ),
-            ],
+          LooklyNoticeAction(
+            key: const Key('wardrobe.interrupted.add'),
+            label: 'Rasmni qayta qo‘shish',
+            glyph: LucideGlyph.camera,
+            onPressed: onAddAgain,
           ),
         ],
       ),

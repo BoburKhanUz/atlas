@@ -13,6 +13,7 @@ import '../../../core/format/uzbek_date.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart';
@@ -635,19 +636,27 @@ class _WardrobeTile extends ConsumerWidget {
           if (failed) ...[
             const SizedBox(height: AtlasSpacing.xs),
             Text('Garderob yuklanmadi.', style: text.bodySmall?.copyWith(color: AtlasColors.error)),
-            TextButton(
+            const SizedBox(height: AtlasSpacing.xs),
+            // Full width and without an icon: the tile beside the weather is
+            // narrow, and each word stays whole.
+            LooklyPillButton(
               key: const Key('home.wardrobe.retry'),
+              label: 'Qayta urinish',
+              filled: false,
+              expand: true,
               onPressed: () => ref.read(wardrobeListProvider.notifier).refresh(),
-              child: const Text('Qayta urinish'),
             ),
           ],
           if (count == 0) ...[
             const SizedBox(height: AtlasSpacing.xs),
-            TextButton.icon(
+            // Full width and without an icon: the tile beside the weather is
+            // narrow, and each word stays whole.
+            LooklyPillButton(
               key: const Key('home.addItem'),
+              label: 'Qo‘shish',
+              filled: false,
+              expand: true,
               onPressed: () => context.push(AtlasRoutes.wardrobeAdd),
-              icon: const LucideIcon(LucideGlyph.camera, size: 18, color: AtlasColors.accent),
-              label: const Text('Qo‘shish'),
             ),
           ],
         ],

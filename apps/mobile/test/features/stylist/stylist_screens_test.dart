@@ -175,6 +175,18 @@ void main() {
     await app.type('Kecha nima kiydim?');
     await app.tap(find.byKey(const Key('chat.send')));
     expect(find.byKey(const Key('chat.unknown')), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(
+        find.text('Javob kelmadi. Xabar serverga yetib bordimi — noma’lum. Matningiz saqlanib qoldi.'),
+      ),
+      isSemantics(
+        isLiveRegion: true,
+        label: 'Javob kelmadi. Xabar serverga yetib bordimi — noma’lum. Matningiz saqlanib qoldi.',
+      ),
+      reason: 'announced: the result of the send',
+    );
+    semantics.dispose();
     expect(app.draft(), 'Kecha nima kiydim?');
     app.h.backend.handlers['${P.conversations}/c1'] = (_) => JsonReply(
       200,

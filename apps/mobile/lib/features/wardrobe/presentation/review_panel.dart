@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../data/analysis_review.dart';
 import '../data/item_edit.dart';
@@ -67,28 +68,11 @@ class ReviewBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return LooklyNotice(
       key: const Key('review.banner'),
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.sm, AtlasSpacing.sm, AtlasSpacing.md, AtlasSpacing.sm),
-      decoration: BoxDecoration(
-        color: AtlasColors.warningSoft,
-        borderRadius: BorderRadius.circular(AtlasCards.inner),
-        border: Border.all(color: AtlasColors.reviewBadge.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const LucideIcon(LucideGlyph.info, color: AtlasColors.warning, size: 22),
-          const SizedBox(width: AtlasSpacing.xs),
-          Expanded(
-            child: Text(
-              'AI $count ta xususiyatda ishonchsiz. Tekshirib, kerak bo‘lsa tuzating.',
-              style: Theme.of(context).textTheme.bodyMedium
-                  ?.copyWith(color: AtlasColors.warning, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ],
-      ),
+      glyph: LucideGlyph.info,
+      compact: true,
+      message: 'AI $count ta xususiyatda ishonchsiz. Tekshirib, kerak bo‘lsa tuzating.',
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
+import 'package:dio/dio.dart' show DioExceptionType;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
@@ -135,6 +136,48 @@ void main() {
       expect(find.descendant(of: row, matching: find.text('25-noyabr')), findsOneWidget);
       expect(find.descendant(of: row, matching: find.text('+12° · Ochiq')), findsOneWidget);
       expectWhole(tester, row, 'the saved outfit');
+    });
+  }
+
+  // A save whose answer was lost: the amber notice inside the suggestion
+  // card, its three pills full width with every word whole ("Saqlanganlar"
+  // beside its icon on a small phone at large text).
+  for (final (w, h, top, bottom, scale) in [
+    (390.0, 844.0, 47.0, 34.0, 1.0),
+    (390.0, 844.0, 47.0, 34.0, 1.6),
+    (320.0, 568.0, 20.0, 0.0, 1.0),
+    (320.0, 568.0, 20.0, 0.0, 1.6),
+  ]) {
+    testWidgets('$w×$h at text $scale: the unknown save notice lays out whole inside its card', (tester) async {
+      await sized(tester, w, h, top, bottom, scale);
+      final (_, c) = await pumpHome(
+        tester,
+        deviceLocation: true,
+        before: (h) {
+          serve(h);
+          final list = h.backend.handlers[P.outfits]!;
+          h.backend.handlers[P.outfits] = (r) =>
+              r.method == 'POST' ? TransportFailure(DioExceptionType.connectionError) : list(r);
+        },
+      );
+      c.read(routerProvider).go(AtlasRoutes.outfits);
+      await settle(tester);
+      await reveal(tester, find.byKey(const Key('candidate.t1.save')));
+      await tap(tester, find.byKey(const Key('candidate.t1.save')));
+      final notice = find.byKey(const Key('candidate.t1.unknown'));
+      await reveal(tester, notice);
+      expect(tester.takeException(), isNull);
+      expectWhole(tester, notice, 'the unknown save notice');
+      for (final e in find.descendant(of: notice, matching: find.byType(RichText)).evaluate()) {
+        final p = e.renderObject! as RenderParagraph;
+        expect(p.didExceedMaxLines, isFalse, reason: '"${p.text.toPlainText()}": cut');
+      }
+      final box = tester.getRect(notice);
+      for (final k in ['recheck', 'openSaved', 'saveAgain']) {
+        final pill = tester.getRect(find.byKey(Key('candidate.t1.$k')));
+        expect(box.left <= pill.left && pill.right <= box.right, isTrue, reason: '$k inside the notice');
+        expect(pill.height, greaterThanOrEqualTo(48), reason: k);
+      }
     });
   }
 

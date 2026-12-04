@@ -1,7 +1,48 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
 import 'lucide_icon.dart';
+
+/// Lowers the text size under [child], a full-width [LooklyPillButton] with
+/// [label] (not dense, with an icon or the spinner), just enough for the
+/// label's longest word to fit whole beside the icon in the width it is
+/// given: a narrow phone at large text ("Saqlanganlardan", "Saqlanganlar").
+class PillWholeWords extends StatelessWidget {
+  const PillWholeWords({super.key, required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final style = LooklyPillButton.labelStyle(context);
+        var word = 0.0;
+        for (final w in label.split(' ')) {
+          final p = TextPainter(
+            text: TextSpan(text: w, style: style),
+            textDirection: TextDirection.ltr,
+            textScaler: scaler,
+            maxLines: 1,
+          )..layout();
+          word = math.max(word, p.width);
+          p.dispose();
+        }
+        final room = LooklyPillButton.labelRoom(box.maxWidth);
+        if (word <= room || word == 0) return child;
+        final size = style?.fontSize ?? 16;
+        return MediaQuery(
+          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scaler.scale(size) / size * room / word)),
+          child: child,
+        );
+      },
+    );
+  }
+}
 
 /// The pill buttons of the M5 mockups: violet gradient ([filled], the main
 /// action: "Qo‘shish", "Boshqa variant", "Saqlash") or white without an

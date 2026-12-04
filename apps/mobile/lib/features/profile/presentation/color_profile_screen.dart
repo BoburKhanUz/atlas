@@ -11,6 +11,7 @@ import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
+import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
@@ -226,9 +227,9 @@ class ColorProfileView extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (low) ...[
-          const ColorNotice(
+          const LooklyNotice(
             key: Key('color.lowConfidence'),
-            text:
+            message:
                 'Natija ishonchsiz: rasmda yuz yaxshi ko‘rinmagan bo‘lishi mumkin. '
                 'Kunduzgi yorug‘likda, yuz to‘liq ko‘rinadigan selfi bilan qayta urinib ko‘ring.',
           ),
@@ -541,32 +542,6 @@ class _Palette extends StatelessWidget {
             },
           ),
         ],
-      ),
-    );
-  }
-}
-
-/// A soft amber note (an unsure result; the selfie screen's unknown outcome).
-class ColorNotice extends StatelessWidget {
-  const ColorNotice({super.key, required this.text});
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(color: AtlasColors.warningSoft, borderRadius: AtlasRadii.card),
-      child: Padding(
-        padding: const EdgeInsets.all(AtlasSpacing.md),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const LucideIcon(LucideGlyph.circleAlert, size: 22, color: AtlasColors.warning),
-            const SizedBox(width: AtlasSpacing.sm),
-            Expanded(
-              child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.warning)),
-            ),
-          ],
-        ),
       ),
     );
   }

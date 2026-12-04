@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:atlas_api/atlas_api.dart' show OutfitDetail, OutfitDetailItem;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -187,38 +186,17 @@ class _SaveButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = saved ? 'Saqlanganlardan olish' : 'Saqlash';
-    final scaler = MediaQuery.textScalerOf(context);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final style = LooklyPillButton.labelStyle(context);
-        var word = 0.0;
-        for (final w in label.split(' ')) {
-          final p = TextPainter(
-            text: TextSpan(text: w, style: style),
-            textDirection: TextDirection.ltr,
-            textScaler: scaler,
-            maxLines: 1,
-          )..layout();
-          word = math.max(word, p.width);
-          p.dispose();
-        }
-        final room = LooklyPillButton.labelRoom(box.maxWidth);
-        final pill = LooklyPillButton(
-          key: const Key('outfitDetail.toggleSave'),
-          label: label,
-          glyph: saved ? LucideGlyph.bookmarkMinus : LucideGlyph.bookmarkPlus,
-          filled: false,
-          expand: true,
-          loading: loading,
-          onPressed: onPressed,
-        );
-        if (word <= room || word == 0) return pill;
-        final size = style?.fontSize ?? 16;
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scaler.scale(size) / size * room / word)),
-          child: pill,
-        );
-      },
+    return PillWholeWords(
+      label: label,
+      child: LooklyPillButton(
+        key: const Key('outfitDetail.toggleSave'),
+        label: label,
+        glyph: saved ? LucideGlyph.bookmarkMinus : LucideGlyph.bookmarkPlus,
+        filled: false,
+        expand: true,
+        loading: loading,
+        onPressed: onPressed,
+      ),
     );
   }
 }

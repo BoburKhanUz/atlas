@@ -6,6 +6,7 @@ import '../../../app/router.dart' show AtlasRoutes;
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
@@ -82,29 +83,13 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     if (unknown) {
       children = [
         ...warning,
-        DecoratedBox(
-          key: const Key('delete.unknown'),
-          decoration: const BoxDecoration(color: AtlasColors.warningSoft, borderRadius: AtlasRadii.card),
-          child: Padding(
-            padding: const EdgeInsets.all(AtlasSpacing.md),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const LucideIcon(LucideGlyph.circleHelp, size: 26, color: AtlasColors.warning),
-                const SizedBox(width: AtlasSpacing.sm),
-                Expanded(
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      'Javob kelmadi: hisob o‘chirildimi — noma’lum. “Tekshirish” so‘rovni yana yuboradi; '
-                      'hisob allaqachon o‘chgan bo‘lsa, buni tasdiqlaydi.',
-                      style: text.bodyMedium?.copyWith(color: AtlasColors.warning),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        const LooklyNotice(
+          key: Key('delete.unknown'),
+          glyph: LucideGlyph.circleHelp,
+          liveRegion: true,
+          message:
+              'Javob kelmadi: hisob o‘chirildimi — noma’lum. “Tekshirish” so‘rovni yana yuboradi; '
+              'hisob allaqachon o‘chgan bo‘lsa, buni tasdiqlaydi.',
         ),
         const SizedBox(height: AtlasSpacing.lg),
         LooklyPillButton(

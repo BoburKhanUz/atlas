@@ -10,6 +10,7 @@ import '../../../core/legal/legal_document_kind.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
@@ -121,26 +122,12 @@ class _Document extends StatelessWidget {
           ),
           if (bundle.draft) ...[
             const SizedBox(height: AtlasSpacing.md),
-            DecoratedBox(
-              key: const Key('legal.draft'),
-              decoration: const BoxDecoration(color: AtlasColors.warningSoft, borderRadius: AtlasRadii.card),
-              child: Padding(
-                padding: const EdgeInsets.all(AtlasSpacing.md),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const LucideIcon(LucideGlyph.fileWarning, size: 26, color: AtlasColors.warning),
-                    const SizedBox(width: AtlasSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'Loyiha: bu matnni hali yurist ko‘rib chiqmagan, u o‘zgarishi mumkin. '
-                        'Kvadrat qavs ichidagi joylar keyinroq to‘ldiriladi.',
-                        style: body?.copyWith(color: AtlasColors.warning),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            const LooklyNotice(
+              key: Key('legal.draft'),
+              glyph: LucideGlyph.fileWarning,
+              message:
+                  'Loyiha: bu matnni hali yurist ko‘rib chiqmagan, u o‘zgarishi mumkin. '
+                  'Kvadrat qavs ichidagi joylar keyinroq to‘ldiriladi.',
             ),
           ],
           for (final (i, section) in document.sections.indexed) ...[

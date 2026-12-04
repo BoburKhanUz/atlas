@@ -10,7 +10,7 @@ import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
-import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
@@ -507,8 +507,8 @@ class _Notice extends StatelessWidget {
   );
 }
 
-/// The answer did not come: an amber card (as the item page's notice) with
-/// the way to check — refresh the conversation, or the list for a new one.
+/// The answer did not come: the amber notice with the way to check —
+/// refresh the conversation, or the list for a new one.
 class _UnknownBanner extends ConsumerWidget {
   const _UnknownBanner({required this.chatKey, required this.state});
   final String chatKey;
@@ -517,47 +517,27 @@ class _UnknownBanner extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final c = ref.read(chatControllerProvider(chatKey).notifier);
-    return Container(
-      key: const Key('chat.unknown'),
-      margin: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
-      padding: const EdgeInsets.all(AtlasSpacing.sm),
-      decoration: BoxDecoration(
-        color: AtlasColors.warningSoft,
-        borderRadius: BorderRadius.circular(AtlasCards.inner),
-        border: Border.all(color: AtlasColors.reviewBadge.withValues(alpha: 0.25)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const LucideIcon(LucideGlyph.info, size: 20, color: AtlasColors.warning),
-              const SizedBox(width: AtlasSpacing.xs),
-              Expanded(
-                child: Text(
-                  'Javob kelmadi. Xabar serverga yetib bordimi — noma’lum. Matningiz saqlanib qoldi.',
-                  style: Theme.of(context).textTheme.bodyMedium
-                      ?.copyWith(color: AtlasColors.warning, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AtlasSpacing.xs),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
+      child: LooklyNotice(
+        key: const Key('chat.unknown'),
+        glyph: LucideGlyph.info,
+        liveRegion: true,
+        compact: true,
+        message: 'Javob kelmadi. Xabar serverga yetib bordimi — noma’lum. Matningiz saqlanib qoldi.',
+        actions: [
           if (state.conversationId != null)
-            LooklyPillButton(
-              tapKey: const Key('chat.refreshFromServer'),
+            LooklyNoticeAction(
+              key: const Key('chat.refreshFromServer'),
               label: 'Suhbatni yangilash',
-              filled: false,
-              expand: true,
+              glyph: LucideGlyph.refresh,
               onPressed: state.busy ? null : c.refresh,
             )
           else
-            LooklyPillButton(
-              tapKey: const Key('chat.openList'),
+            LooklyNoticeAction(
+              key: const Key('chat.openList'),
               label: 'Suhbatlar ro‘yxati',
-              filled: false,
-              expand: true,
+              glyph: LucideGlyph.messageCircle,
               onPressed: () {
                 ref.invalidate(conversationListProvider);
                 context.pop();

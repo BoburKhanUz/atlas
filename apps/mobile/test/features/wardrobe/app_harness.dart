@@ -76,6 +76,9 @@ class App {
 
   Future<void> tap(Finder f) async {
     await tester.ensureVisible(f);
+    // The scroll lands on the next frame; tapping before it would hit the
+    // old position (a target scrolled partly off the screen is missed).
+    await tester.pump();
     await tester.tap(f);
     await settle();
   }

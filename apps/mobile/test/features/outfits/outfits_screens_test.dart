@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/time/refresh_throttle.dart';
+import 'package:atlas_mobile/core/widgets/lookly_confirm_dialog.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/signed_image.dart';
 import 'package:atlas_mobile/features/home/presentation/home_screen.dart' show greetingFor, uzbekDate;
@@ -261,6 +262,28 @@ void main() {
     expect(app.h.backend.to(P.outfits).where((r) => r.method == 'POST'), hasLength(1));
     await app.reveal(find.byKey(const Key('candidate.t1.openSaved')));
     expect(find.byKey(const Key('outfits.saved.empty')), findsOneWidget);
+  });
+
+  testWidgets('Outfits: "Yana saqlash" asks in the app\'s question card; confirmed, it saves once', (tester) async {
+    final app = OutfitsApp(tester);
+    var posts = 0;
+    app.outfitsReply = (r) => r.method == 'POST'
+        ? (++posts == 1 ? TransportFailure(DioExceptionType.connectionError) : JsonReply(201, saveResponseJson('o2')))
+        : JsonReply(200, listJson(const []), headers: {'Date': httpDate(DateTime.now().toUtc())});
+    await app.start(at: AtlasRoutes.outfits);
+    await app.reveal(find.byKey(const Key('outfits.generate')));
+    await app.reveal(find.byKey(const Key('candidate.t1.save')));
+    await app.reveal(find.byKey(const Key('candidate.t1.saveAgain')));
+    expect(find.byType(LooklyConfirmDialog), findsOneWidget);
+    expect(find.text('Yana saqlaysizmi?'), findsOneWidget);
+    await app.tap(find.byKey(const Key('candidate.confirmSaveAgain')));
+    expect(
+      app.h.backend.to(P.outfits).where((r) => r.method == 'POST'),
+      hasLength(2),
+      reason: 'the lost one and one more',
+    );
+    expect(find.byKey(const Key('candidate.t1.unknown')), findsNothing);
+    expect(find.byKey(const Key('candidate.t1.open')), findsOneWidget);
   });
 
   testWidgets(

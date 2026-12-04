@@ -8,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_confirm_dialog.dart';
+import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../wardrobe/presentation/wardrobe_labels.dart';
@@ -374,38 +376,34 @@ class _Status extends ConsumerWidget {
       return Text('Saqlanganligi tekshirilmoqda…', key: Key('candidate.$tempId.status'), style: text.bodySmall);
     }
     if (c.save == SaveStatus.unknown) {
-      return Container(
-        key: Key('candidate.$tempId.unknown'),
-        padding: const EdgeInsets.all(AtlasSpacing.sm),
-        margin: const EdgeInsets.only(bottom: AtlasSpacing.xs),
-        decoration: const BoxDecoration(color: AtlasColors.warningSoft, borderRadius: AtlasRadii.field),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
+      return Padding(
+        padding: const EdgeInsets.only(bottom: AtlasSpacing.xs),
+        child: LooklyNotice(
+          key: Key('candidate.$tempId.unknown'),
+          glyph: LucideGlyph.circleHelp,
+          liveRegion: true,
+          compact: true,
+          message:
               'Saqlash holati noma’lum: javob kelmadi, server uni saqlagan bo‘lishi mumkin. '
               '“Saqlanganlar”ni tekshiring.',
-              style: TextStyle(color: AtlasColors.warning),
+          actions: [
+            LooklyNoticeAction(
+              key: Key('candidate.$tempId.recheck'),
+              label: 'Qayta tekshirish',
+              glyph: LucideGlyph.refresh,
+              onPressed: () => ctl.recheck(tempId),
             ),
-            Wrap(
-              spacing: AtlasSpacing.xs,
-              children: [
-                TextButton(
-                  key: Key('candidate.$tempId.recheck'),
-                  onPressed: () => ctl.recheck(tempId),
-                  child: const Text('Qayta tekshirish'),
-                ),
-                TextButton(
-                  key: Key('candidate.$tempId.openSaved'),
-                  onPressed: () => ref.read(outfitsTabProvider.notifier).show(OutfitsTab.saved),
-                  child: const Text('Saqlanganlar'),
-                ),
-                TextButton(
-                  key: Key('candidate.$tempId.saveAgain'),
-                  onPressed: () => _confirmSaveAgain(context, ctl),
-                  child: const Text('Yana saqlash'),
-                ),
-              ],
+            LooklyNoticeAction(
+              key: Key('candidate.$tempId.openSaved'),
+              label: 'Saqlanganlar',
+              glyph: LucideGlyph.bookmark,
+              onPressed: () => ref.read(outfitsTabProvider.notifier).show(OutfitsTab.saved),
+            ),
+            LooklyNoticeAction(
+              key: Key('candidate.$tempId.saveAgain'),
+              label: 'Yana saqlash',
+              glyph: LucideGlyph.bookmarkPlus,
+              onPressed: () => _confirmSaveAgain(context, ctl),
             ),
           ],
         ),
@@ -436,19 +434,12 @@ class _Status extends ConsumerWidget {
   Future<void> _confirmSaveAgain(BuildContext context, GenerateController ctl) async {
     final ok = await showDialog<bool>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Yana saqlaysizmi?'),
-        content: const Text(
-          'Oldingi saqlash serverda bajarilgan bo‘lishi mumkin. Yana saqlash ikkinchi nusxani yaratishi mumkin.',
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Bekor qilish')),
-          TextButton(
-            key: const Key('candidate.confirmSaveAgain'),
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Yana saqlash'),
-          ),
-        ],
+      barrierColor: AtlasColors.scrim,
+      builder: (_) => const LooklyConfirmDialog(
+        title: 'Yana saqlaysizmi?',
+        message: 'Oldingi saqlash serverda bajarilgan bo‘lishi mumkin. Yana saqlash ikkinchi nusxani yaratishi mumkin.',
+        confirmLabel: 'Yana saqlash',
+        confirmKey: Key('candidate.confirmSaveAgain'),
       ),
     );
     if (ok == true) await ctl.saveAgain(tempId);

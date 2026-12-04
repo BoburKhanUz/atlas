@@ -311,6 +311,17 @@ void main() {
       expect(g.t1.outfitId, 'o2');
     });
 
+    test('"Yana saqlash" pressed twice at once (two confirmations) sends one save, not two', () async {
+      final g = Gen();
+      g.postReplies = [TransportFailure(DioExceptionType.connectionError), JsonReply(201, saveResponseJson('o2'))];
+      g.listReply = () => list(const []);
+      await g.start();
+      await g.ctl.save('t1');
+      await Future.wait([g.ctl.saveAgain('t1'), g.ctl.saveAgain('t1')]);
+      expect(g.saves, hasLength(2), reason: 'the lost one and one new save');
+      expect(g.t1.save, SaveStatus.saved);
+    });
+
     test(
       'feedback\'s implicit save lost → recent (unfiltered) list checked; unconfirmed → feedback NOT sent',
       () async {

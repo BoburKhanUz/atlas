@@ -183,6 +183,11 @@ void main() {
     ).encode();
     await app.start(overrides: [processStartedAtProvider.overrideWithValue(DateTime.now().toUtc())]);
     expect(find.byKey(const Key('wardrobe.interrupted')), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const Key('wardrobe.interrupted.dismiss'))).top,
+      lessThan(tester.getRect(find.byKey(const Key('wardrobe.interrupted.add'))).top),
+      reason: 'the order as before: "Yopish", then "Rasmni qayta qo‘shish"',
+    );
     await app.tap(find.byKey(const Key('wardrobe.interrupted.add')));
     expect(find.byType(AddItemScreen), findsOneWidget);
     app.router.pop();

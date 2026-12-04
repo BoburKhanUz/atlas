@@ -9,6 +9,7 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
@@ -16,7 +17,7 @@ import '../../wardrobe/data/image_preparer.dart' show PreparationError;
 import '../../wardrobe/data/photo_picker.dart';
 import '../data/color_profile_repository.dart';
 import '../providers.dart';
-import 'color_profile_screen.dart' show ColorNotice, ColorProfileView;
+import 'color_profile_screen.dart' show ColorProfileView;
 import 'selfie_analysis_controller.dart';
 
 /// Consent → camera (front) or gallery → analysis (the owner's mockup
@@ -236,13 +237,11 @@ class SelfieAnalysisScreen extends ConsumerWidget {
         key: const Key('selfie.unknown'),
         padding: padding,
         children: [
-          Semantics(
+          const LooklyNotice(
             liveRegion: true,
-            child: const ColorNotice(
-              text:
-                  'Javob kelmadi: bu tahlil bajarilganmi — noma’lum. Quyida serverdagi joriy natija ko‘rsatilgan '
-                  '(sanasiga qarang).',
-            ),
+            message:
+                'Javob kelmadi: bu tahlil bajarilganmi — noma’lum. Quyida serverdagi joriy natija ko‘rsatilgan '
+                '(sanasiga qarang).',
           ),
           const SizedBox(height: AtlasSpacing.md),
           switch (s.serverCurrent) {
