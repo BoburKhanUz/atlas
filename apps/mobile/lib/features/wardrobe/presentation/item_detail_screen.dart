@@ -23,7 +23,7 @@ import 'review_panel.dart';
 import 'wardrobe_labels.dart';
 
 /// One garment (the owner's mockup `design/m5-item-detail.png`): its photo,
-/// name and tags, what the AI detected (with the attributes to check), the
+/// name and attribute chips, what the analysis found (with the attributes to check), the
 /// user's corrections; edit and delete at the top.
 class ItemDetailScreen extends ConsumerStatefulWidget {
   const ItemDetailScreen({super.key, required this.id});
@@ -62,7 +62,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   Future<void> _delete() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      barrierColor: AtlasColors.ink.withValues(alpha: 0.4),
+      barrierColor: AtlasColors.scrim,
       builder: (_) => const LooklyConfirmDialog(
         title: 'Kiyimni o‘chirasizmi?',
         message: 'Kiyim va uning rasmlari butunlay o‘chiriladi. Buni qaytarib bo‘lmaydi.',

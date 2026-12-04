@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
+import '../../../core/design/weather_visuals.dart';
 import '../../../core/format/uzbek_date.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/atlas_page.dart';
@@ -22,7 +23,6 @@ import '../../outfits/presentation/outfit_labels.dart';
 import '../../outfits/providers.dart';
 import '../../wardrobe/providers.dart';
 import '../../weather/presentation/weather_card.dart';
-import '../../weather/presentation/weather_strip.dart' show showWeatherSheet;
 import '../../weather/providers.dart';
 import '../domain/weather_tip.dart';
 import '../providers.dart';
@@ -237,7 +237,7 @@ class _Header extends ConsumerWidget {
   }
 }
 
-/// The violet card of today's outfit: the first suggestion's clothes on a
+/// The violet card of today's outfit: the first candidate's clothes on a
 /// light platform and the way to all of them; with no clothes yet, the way
 /// to add some.
 class _TodayCard extends ConsumerWidget {

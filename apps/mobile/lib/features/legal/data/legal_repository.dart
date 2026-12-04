@@ -1,24 +1,15 @@
 import 'package:atlas_api/atlas_api.dart' show LegalConsentRequest, LegalDocumentIdEnum;
 import 'package:flutter/foundation.dart';
 
+import '../../../core/legal/legal_document_kind.dart';
 import '../../../core/network/api_client.dart';
 
-/// The two documents of `GET /api/v1/legal`.
-enum LegalDocumentKind {
-  privacy('Maxfiylik siyosati'),
-  terms('Foydalanish shartlari');
-
-  const LegalDocumentKind(this.label);
-
-  /// Shown before the document has loaded (links, app bar).
-  final String label;
-
-  static LegalDocumentKind? fromWire(LegalDocumentIdEnum id) => switch (id) {
-    LegalDocumentIdEnum.privacy => LegalDocumentKind.privacy,
-    LegalDocumentIdEnum.terms => LegalDocumentKind.terms,
-    _ => null,
-  };
-}
+/// The document a wire id names (an id this app does not know: none).
+LegalDocumentKind? _kindOf(LegalDocumentIdEnum id) => switch (id) {
+  LegalDocumentIdEnum.privacy => LegalDocumentKind.privacy,
+  LegalDocumentIdEnum.terms => LegalDocumentKind.terms,
+  _ => null,
+};
 
 @immutable
 class LegalSectionData {
@@ -70,7 +61,7 @@ class LegalRepository {
       draft: r.draft,
       documents: {
         for (final d in r.documents)
-          ?LegalDocumentKind.fromWire(d.id): LegalDocumentData(
+          ?_kindOf(d.id): LegalDocumentData(
             title: d.title,
             sections: [
               for (final s in d.sections) LegalSectionData(heading: s.heading, paragraphs: s.paragraphs.toList()),

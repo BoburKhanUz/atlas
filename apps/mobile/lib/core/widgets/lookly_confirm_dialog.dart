@@ -5,7 +5,7 @@ import 'lookly_pill_button.dart';
 
 /// A question before an action (the item mockup's delete question): a white
 /// rounded card, the question and its consequence centred, "Bekor qilish"
-/// outlined and the action in soft red ([destructive]) or violet. Side by
+/// as the white pill (no outline) and the action in soft red ([destructive]) or violet. Side by
 /// side when both labels fit on one line, else one under the other. Pops
 /// true for the action.
 class LooklyConfirmDialog extends StatelessWidget {
@@ -15,7 +15,6 @@ class LooklyConfirmDialog extends StatelessWidget {
     required this.message,
     required this.confirmLabel,
     this.confirmKey,
-    this.cancelLabel = 'Bekor qilish',
     this.destructive = false,
   });
 
@@ -23,8 +22,9 @@ class LooklyConfirmDialog extends StatelessWidget {
   final String message;
   final String confirmLabel;
   final Key? confirmKey;
-  final String cancelLabel;
   final bool destructive;
+
+  static const _cancelLabel = 'Bekor qilish';
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +67,7 @@ class LooklyConfirmDialog extends StatelessWidget {
               LayoutBuilder(
                 builder: (context, box) {
                   final cancel = LooklyPillButton(
-                    label: cancelLabel,
+                    label: _cancelLabel,
                     filled: false,
                     expand: true,
                     onPressed: () => Navigator.pop(context, false),
@@ -122,7 +122,7 @@ class LooklyConfirmDialog extends StatelessWidget {
       return w;
     }
 
-    final cancel = width(cancelLabel) + 2 * 20 + 1;
+    final cancel = width(_cancelLabel) + 2 * 20 + 1;
     final confirm = width(confirmLabel) + 2 * (destructive ? AtlasSpacing.md : 20) + 1;
     return cancel > confirm ? cancel : confirm;
   }

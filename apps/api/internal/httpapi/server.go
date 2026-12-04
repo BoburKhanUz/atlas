@@ -134,8 +134,10 @@ func (r appVersionResponse) VisitGetAppVersionResponse(w http.ResponseWriter) er
 }
 
 // GetAppSupport: the support contacts of the app's "About and help" screen,
-// each null when not set (or not valid as stored). Public: the screen is
-// shown signed out too. Never cached: the owner's edits show at once.
+// each null when not set (or not valid as stored). The app shows the screen
+// signed in (from Profile); the route is public because the contacts are
+// the same for everyone and hold no account data. Never cached: the owner's
+// edits show at once.
 func (s *Server) GetAppSupport(ctx context.Context, _ contract.GetAppSupportRequestObject) (contract.GetAppSupportResponseObject, error) {
 	support, err := s.s.Support.Support(ctx)
 	if err != nil {
@@ -187,7 +189,7 @@ func (s *Server) Register(ctx context.Context, request contract.RegisterRequestO
 		Password:     request.Body.Password,
 		Name:         request.Body.Name,
 		LegalVersion: request.Body.AcceptedLegalVersion,
-		Consent:      legal.Box{AgeConfirmed: isSet(request.Body.AgeConfirmed), GuardianConsent: request.Body.GuardianConsent != nil && bool(*request.Body.GuardianConsent)},
+		Consent:      consentBox(request.Body.AgeConfirmed, request.Body.GuardianConsent),
 		BirthDate:    birthDate,
 	}, c)
 	if err != nil {

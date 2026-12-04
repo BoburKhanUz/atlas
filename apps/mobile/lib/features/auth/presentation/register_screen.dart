@@ -14,6 +14,7 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../legal/data/legal_repository.dart' show LegalBundle;
 import '../../legal/presentation/consent_checkbox_field.dart';
 import '../../legal/providers.dart';
+import '../domain/birth_date_rules.dart';
 import 'auth_messages.dart';
 import 'birth_date_field.dart';
 import 'password_rules.dart';
@@ -50,7 +51,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     // Under 13: the field says so; nothing is sent.
     if (birthDate != null && !oldEnough(birthDate, tashkentToday(ref.read(birthDateClockProvider)()))) {
       final field = _birthDateKey.currentContext;
-      if (field != null) await Scrollable.ensureVisible(field, duration: const Duration(milliseconds: 200));
+      if (field != null) await Scrollable.ensureVisible(field, duration: AtlasMotion.of(context, AtlasMotion.normal));
       return;
     }
     setState(() => _error = null);

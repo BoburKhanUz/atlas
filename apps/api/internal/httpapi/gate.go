@@ -162,7 +162,7 @@ var routes = map[string]routeRule{
 	"POST /api/v1/client-errors":             {access: public, body: ClientErrorsBody, versionExempt: true},
 	"GET /api/v1/openapi.json":               {access: public, versionExempt: true},
 	"GET /api/v1/app/version":                {access: public, versionExempt: true}, // tells an old app what it needs
-	"GET /api/v1/app/support":                {access: public},                      // the "About and help" screen, signed out too
+	"GET /api/v1/app/support":                {access: public},                      // the "About and help" contacts: the same for everyone
 }
 
 type identityKey struct{}

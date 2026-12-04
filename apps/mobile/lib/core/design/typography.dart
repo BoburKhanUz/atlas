@@ -70,7 +70,7 @@ abstract final class AtlasType {
     color: AtlasColors.textSecondary,
   );
 
-  /// Small text that must stay readable: timestamps, counters, tags.
+  /// Small text that must stay readable: timestamps, counters, chips.
   static const small = TextStyle(
     fontFamily: family,
     fontSize: 12,

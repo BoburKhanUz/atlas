@@ -18,7 +18,6 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../../weather/presentation/weather_strip.dart';
-import '../../weather/presentation/weather_visuals.dart';
 import '../data/outfits_repository.dart';
 import '../providers.dart';
 import 'candidate_card.dart';
@@ -26,7 +25,7 @@ import 'outfit_images.dart';
 import 'outfit_labels.dart';
 import 'outfit_list_controller.dart';
 
-/// Obrazlar (the M5 mockups): suggestions for today, the saved outfits and
+/// Obrazlar (the M5 mockups): candidates for today, the saved outfits and
 /// the recent ones, switched by a glass segmented control.
 class OutfitsScreen extends ConsumerWidget {
   const OutfitsScreen({super.key});
@@ -401,7 +400,7 @@ class _OutfitRow extends StatelessWidget {
           'casual' => 'Kundalik obraz',
           final o => '${OutfitLabels.occasion(o)} uchun obraz',
         };
-    final weather = _weatherOf(outfit);
+    final weather = OutfitLabels.snapshotTag(outfit.weatherSnapshot);
     final date = uzbekDayMonth(outfit.createdAt.toLocal());
     final items = outfit.items.take(4).toList();
     return LooklyCard(
@@ -545,16 +544,6 @@ class _OutfitRow extends StatelessWidget {
         ? 0.0
         : width(tag, text.labelLarge?.copyWith(fontWeight: FontWeight.w700)) + 2 * AtlasSpacing.sm + 18 + 6;
     return math.max(word + 24, tagWidth);
-  }
-
-  /// The icon and "+8° · Bulutli" of the weather the outfit was made for.
-  static (LucideGlyph, String)? _weatherOf(OutfitSummary o) {
-    final map = o.weatherSnapshot.isMap ? o.weatherSnapshot.asMap : const <Object?, Object?>{};
-    final t = map['temperature'];
-    final c = map['condition'];
-    final parts = [if (t is num) signedTemperature(t), if (c is String) OutfitLabels.shortCondition(c)];
-    if (parts.isEmpty) return null;
-    return (OutfitLabels.weatherGlyph(c is String ? c : null), parts.join(' · '));
   }
 }
 

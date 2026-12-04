@@ -10,10 +10,12 @@ import 'package:atlas_mobile/features/legal/presentation/consent_screen.dart';
 import 'package:atlas_mobile/features/legal/presentation/legal_document_screen.dart';
 import 'package:atlas_mobile/features/legal/providers.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_screen.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import '../onboarding/onboarding_flow_test.dart' show profileJson, profilePath;
@@ -68,6 +70,8 @@ Future<void> tickConsent(WidgetTester tester) =>
     tap(tester, find.descendant(of: find.byKey(const Key('consent.accepted')), matching: find.byType(Checkbox)));
 
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets('changed texts: the app opens on the consent screen; accepting sends the version and opens Home', (
     tester,
   ) async {
@@ -177,4 +181,43 @@ void main() {
     await tap(tester, find.descendant(of: find.byType(LooklyTabBar), matching: find.text('Stilist')));
     expect(path(c), AtlasRoutes.consent);
   });
+
+  for (final (w, h, top, bottom, scale) in [
+    (390.0, 844.0, 47.0, 34.0, 1.0),
+    (390.0, 844.0, 47.0, 34.0, 1.6),
+    (320.0, 568.0, 20.0, 0.0, 1.0),
+    (320.0, 568.0, 20.0, 0.0, 1.6),
+  ]) {
+    testWidgets('$w×$h at text $scale: nothing cut, every action reachable and ≥ 48 pt', (tester) async {
+      tester.view.physicalSize = Size(w * 3, h * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+      tester.view.viewPadding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpSignedIn(tester, consentRequired: true);
+      expect(find.byType(ConsentScreen), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final screen = find.byType(ConsentScreen);
+      for (final e in find.descendant(of: screen, matching: find.byType(RichText)).evaluate()) {
+        final p = e.renderObject! as RenderParagraph;
+        expect(p.didExceedMaxLines, isFalse, reason: p.text.toPlainText());
+        expect(
+          p.size.width,
+          greaterThanOrEqualTo(p.getMinIntrinsicWidth(double.infinity) - 0.5),
+          reason: p.text.toPlainText(),
+        );
+      }
+      for (final key in ['consent.accepted', 'consent.accept', 'consent.signOut', 'consent.delete']) {
+        final f = find.byKey(Key(key));
+        await tester.ensureVisible(f);
+        await tester.pump();
+        final rect = tester.getRect(f);
+        expect(rect.top, greaterThanOrEqualTo(0), reason: key);
+        expect(rect.bottom, lessThanOrEqualTo(h), reason: key);
+        expect(rect.height, greaterThanOrEqualTo(48), reason: key);
+      }
+    });
+  }
 }

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
-import '../design/typography.dart';
 
 /// Surface card with a hairline border; tappable when [onTap] is set.
 class AtlasCard extends StatelessWidget {
@@ -18,29 +17,6 @@ class AtlasCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Padding(padding: padding, child: child),
-      ),
-    );
-  }
-}
-
-/// Small uppercase heading above a group of content.
-class SectionHeader extends StatelessWidget {
-  const SectionHeader(this.title, {super.key, this.action});
-
-  final String title;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
-      child: Row(
-        children: [
-          Expanded(
-            child: Semantics(header: true, child: Text(title.toUpperCase(), style: AtlasType.overline)),
-          ),
-          ?action,
-        ],
       ),
     );
   }

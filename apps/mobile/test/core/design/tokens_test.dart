@@ -100,7 +100,8 @@ void main() {
     expect(t.useMaterial3, isTrue);
     expect(t.scaffoldBackgroundColor, AtlasColors.background);
     expect(t.colorScheme.primary, AtlasColors.accent);
-    expect(t.navigationBarTheme.indicatorColor, AtlasColors.accentSoft);
+    expect(t.snackBarTheme.backgroundColor, AtlasColors.textPrimary);
+    expect(AtlasColors.scrim.toARGB32(), AtlasColors.ink.withValues(alpha: 0.4).toARGB32());
     expect(t.textTheme.displaySmall!.color, AtlasColors.textPrimary);
   });
 

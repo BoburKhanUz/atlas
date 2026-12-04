@@ -121,7 +121,7 @@ class ColorProfileScreen extends ConsumerWidget {
 Future<void> _confirmDelete(BuildContext context, ColorProfileController c) async {
   final ok = await showDialog<bool>(
     context: context,
-    barrierColor: AtlasColors.ink.withValues(alpha: 0.4),
+    barrierColor: AtlasColors.scrim,
     builder: (_) => const LooklyConfirmDialog(
       title: 'Rang profilini o‘chirasizmi?',
       message: 'Mavsum, ton, soch va ko‘z rangi o‘chiriladi. Selfi serverda saqlanmagan.',

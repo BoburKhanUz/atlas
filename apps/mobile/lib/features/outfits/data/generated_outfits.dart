@@ -42,7 +42,7 @@ class GeneratedOutfits {
 
   final BuiltList<OutfitGenerateResponseOutfitsInner> outfits;
 
-  /// The weather the suggestions were made for; null when none was used
+  /// The weather the candidates were made for; null when none was used
   /// (no location, weather unavailable, empty wardrobe).
   final OutfitGenerateResponseWeatherUsedAnyOf? weatherUsed;
   final String? occasion;
@@ -52,7 +52,7 @@ class GeneratedOutfits {
   /// (the AI step was not used or failed).
   final bool fallback;
 
-  /// Why there are no suggestions (e.g. the wardrobe is empty).
+  /// Why there are no candidates (e.g. the wardrobe is empty).
   final String? message;
 }
 

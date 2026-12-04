@@ -17,14 +17,14 @@ import '../providers.dart';
 import 'generate_controller.dart';
 import 'outfit_labels.dart';
 
-/// One generated suggestion (the Outfits mockup): the score, the clothes on
+/// One generated candidate (the Outfits mockup): the score, the clothes on
 /// cut-out tiles, the reasons, the explanation with "Nega aynan shu?", then
 /// like / dislike / save, with the honest save status (D4).
 class CandidateCard extends ConsumerStatefulWidget {
   const CandidateCard({super.key, required this.candidate, this.index, this.cold = false});
   final OutfitGenerateResponseOutfitsInner candidate;
 
-  /// Position in the suggestions (1-based), read out as "1-variant".
+  /// Position among the candidates (1-based), read out as "1-variant".
   final int? index;
 
   /// The weather it was made for is cold (a snowflake on "Ob-havoga mos").

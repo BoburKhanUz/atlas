@@ -1,4 +1,5 @@
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/features/auth/domain/birth_date_rules.dart';
 import 'package:atlas_mobile/features/auth/presentation/auth_messages.dart';
 import 'package:atlas_mobile/features/auth/presentation/birth_date_field.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;

@@ -3,26 +3,24 @@ import 'package:material_ui/material_ui.dart';
 import '../design/tokens.dart';
 import 'tab_reselect.dart';
 
-/// Top-level tab page: large left-aligned title that collapses into a compact
-/// app bar on scroll, then [slivers] (or a single [body] filling the rest).
-/// Tapping the active tab again scrolls it back to the top.
+/// Top-level tab page: its [header] card (each tab's own, as in the
+/// mockups), then [slivers] (or a single [body] filling the rest). There is
+/// no title bar, so no Material back arrow either. Tapping the active tab
+/// again scrolls it back to the top.
 class AtlasPage extends StatefulWidget {
   const AtlasPage({
     super.key,
     required this.title,
-    this.subtitle,
-    this.actions = const [],
+    required this.header,
     this.slivers,
     this.body,
     this.onRefresh,
     this.floatingActionButton,
-    this.header,
     this.backdrop,
   }) : assert((slivers == null) != (body == null), 'Provide either slivers or body');
 
+  /// The name of the page for screen readers (read with [header]).
   final String title;
-  final String? subtitle;
-  final List<Widget> actions;
   final List<Widget>? slivers;
   final Widget? body;
 
@@ -30,9 +28,8 @@ class AtlasPage extends StatefulWidget {
   final Future<void> Function()? onRefresh;
   final Widget? floatingActionButton;
 
-  /// Replaces the large title (Home's greeting); [title] stays the name of
-  /// the page for screen readers.
-  final Widget? header;
+  /// The page's header card (Home's greeting, the other tabs' title card).
+  final Widget header;
 
   /// A gradient behind the whole page (Home); otherwise the plain background.
   final Gradient? backdrop;
@@ -78,47 +75,22 @@ class _AtlasPageState extends State<AtlasPage> {
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final AtlasPage(:title, :subtitle, :actions, :slivers, :body, :onRefresh) = widget;
+    final AtlasPage(:title, :header, :slivers, :body, :onRefresh) = widget;
     final scrollView = CustomScrollView(
       controller: _scroll,
       slivers: [
-        if (widget.header case final header?) ...[
-          // Keeps the status bar readable over scrolled content; over a
-          // backdrop it takes the backdrop's top colour, so no band shows.
-          SliverAppBar(
-            pinned: true,
-            toolbarHeight: 0,
-            backgroundColor: widget.backdrop?.colors.first,
-            surfaceTintColor: widget.backdrop == null ? null : Colors.transparent,
-          ),
-          SliverToBoxAdapter(
-            child: Semantics(header: true, label: title, child: header),
-          ),
-        ] else
-          SliverAppBar.large(
-            title: Text(title),
-            actions: [
-              ...actions,
-              const SizedBox(width: AtlasSpacing.xs),
-            ],
-            toolbarHeight: 48,
-            expandedHeight: subtitle == null ? 104 : 124,
-            flexibleSpace: subtitle == null
-                ? null
-                : FlexibleSpaceBar(
-                    titlePadding: const EdgeInsetsDirectional.only(start: AtlasSpacing.screen, bottom: AtlasSpacing.sm),
-                    expandedTitleScale: 1,
-                    title: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: text.headlineMedium),
-                        Text(subtitle, style: text.bodyMedium),
-                      ],
-                    ),
-                  ),
-          ),
+        // Keeps the status bar readable over scrolled content; over a
+        // backdrop it takes the backdrop's top colour, so no band shows.
+        SliverAppBar(
+          pinned: true,
+          toolbarHeight: 0,
+          automaticallyImplyLeading: false,
+          backgroundColor: widget.backdrop?.colors.first,
+          surfaceTintColor: widget.backdrop == null ? null : Colors.transparent,
+        ),
+        SliverToBoxAdapter(
+          child: Semantics(header: true, label: title, child: header),
+        ),
         ...?slivers,
         // The body fills the rest of the viewport and handles its own
         // scrolling (state views are scrollable for pull-to-refresh).

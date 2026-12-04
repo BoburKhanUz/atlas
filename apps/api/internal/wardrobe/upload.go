@@ -127,10 +127,6 @@ func NewUploads(c UploadsConfig) *Uploads {
 	}
 }
 
-// uzbekistanOffset is the zone the upload day is counted in: UTC+5, no
-// daylight saving (the Next.js quota's day).
-const uzbekistanOffset = 5 * time.Hour
-
 // uploadDay is the daily rule: the day is part of the subject, so each day
 // has its own count, and a count is forgotten a day after its first upload.
 var uploadDay = ratelimit.Rule{Name: "wardrobe:upload:day", Limit: DailyUploads, Window: 24 * time.Hour}
@@ -138,7 +134,7 @@ var uploadDay = ratelimit.Rule{Name: "wardrobe:upload:day", Limit: DailyUploads,
 // DailyUploadHit is one upload of the user's on the day (of Uzbekistan
 // time) that now falls on, as the rate limiter counts it.
 func DailyUploadHit(userID string, now time.Time) ratelimit.Hit {
-	return uploadDay.For(userID + " " + now.UTC().Add(uzbekistanOffset).Format(time.DateOnly))
+	return uploadDay.For(userID + " " + platform.TashkentWall(now).Format(time.DateOnly))
 }
 
 // Create checks, stores and analyses an uploaded picture and creates its
@@ -300,7 +296,7 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		return Created{}, undo, fmt.Errorf("wardrobe: count the upload: %w", err)
 	}
 	if !decision.Allowed {
-		local := now.UTC().Add(uzbekistanOffset)
+		local := platform.TashkentWall(now)
 		midnight := local.Truncate(24 * time.Hour).Add(24 * time.Hour)
 		return Created{}, undo, &DailyLimitError{RetryAfter: max(midnight.Sub(local), time.Second)}
 	}

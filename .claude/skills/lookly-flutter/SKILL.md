@@ -27,7 +27,7 @@ missing piece inside an unrelated change; apply the rule from that stage on.
 | Text scale 2.0 | Capped at 1.6 in `app.dart` | M4 |
 | Golden tests | None | M4 |
 | Strings in ARB (`gen_l10n`) | Literal Uzbek strings in code | M3 |
-| No cross-feature imports | 49 cross-feature imports | M2 |
+| No cross-feature imports | 44 cross-feature imports (a test stops growth) | M2 |
 | Portrait only, iPhone only, privacy manifest | Landscape allowed, iPad enabled, no manifest | M4 / M7 |
 | `integration_test/`, iOS CI job | None | M6 |
 

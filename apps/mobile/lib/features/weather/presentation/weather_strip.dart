@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/design/weather_visuals.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../providers.dart';
@@ -88,19 +89,3 @@ class WeatherStrip extends ConsumerWidget {
     );
   }
 }
-
-/// The full [WeatherCard] (a city, my location, a retry) in a bottom sheet
-/// as tall as its content (Home's weather tile and the Outfits weather
-/// card); it scrolls when the content is taller than the screen.
-Future<void> showWeatherSheet(BuildContext context) => showModalBottomSheet<void>(
-  context: context,
-  showDragHandle: true,
-  backgroundColor: AtlasColors.surface,
-  isScrollControlled: true,
-  builder: (_) => const SafeArea(
-    child: SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.lg),
-      child: WeatherCard(),
-    ),
-  ),
-);

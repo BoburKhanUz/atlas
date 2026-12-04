@@ -203,7 +203,6 @@ class PasswordFormField extends StatefulWidget {
     required this.validator,
     required this.autofillHints,
     this.enabled = true,
-    this.labelText = 'Parol',
     this.helperText,
     this.onFieldSubmitted,
     this.textInputAction = TextInputAction.done,
@@ -213,7 +212,6 @@ class PasswordFormField extends StatefulWidget {
   final FormFieldValidator<String> validator;
   final Iterable<String> autofillHints;
   final bool enabled;
-  final String labelText;
   final String? helperText;
   final ValueChanged<String>? onFieldSubmitted;
   final TextInputAction textInputAction;
@@ -244,20 +242,15 @@ class _PasswordFormFieldState extends State<PasswordFormField> {
       autofillHints: widget.autofillHints,
       textInputAction: widget.textInputAction,
       onFieldSubmitted: widget.onFieldSubmitted,
-      decoration: authFieldDecoration(label: widget.labelText, glyph: LucideGlyph.lock, helperText: widget.helperText)
-          .copyWith(
-            suffixIcon: IconButton(
-              key: const Key('password.visibility'),
-              focusNode: _eyeFocus,
-              tooltip: _visible ? 'Parolni yashirish' : 'Parolni ko‘rsatish',
-              icon: LucideIcon(
-                _visible ? LucideGlyph.eyeOff : LucideGlyph.eye,
-                size: 22,
-                color: AtlasColors.textSecondary,
-              ),
-              onPressed: () => setState(() => _visible = !_visible),
-            ),
-          ),
+      decoration: authFieldDecoration(label: 'Parol', glyph: LucideGlyph.lock, helperText: widget.helperText).copyWith(
+        suffixIcon: IconButton(
+          key: const Key('password.visibility'),
+          focusNode: _eyeFocus,
+          tooltip: _visible ? 'Parolni yashirish' : 'Parolni ko‘rsatish',
+          icon: LucideIcon(_visible ? LucideGlyph.eyeOff : LucideGlyph.eye, size: 22, color: AtlasColors.textSecondary),
+          onPressed: () => setState(() => _visible = !_visible),
+        ),
+      ),
       validator: widget.validator,
     );
   }

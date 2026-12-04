@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/legal/legal_document_kind.dart';
 import '../core/logging/crash_reporter.dart';
 import '../core/session/auth_state.dart';
 import '../core/session/providers.dart';
@@ -16,7 +17,6 @@ import '../features/intro/intro_gate.dart';
 import '../features/intro/presentation/intro_screen.dart';
 import '../features/intro/providers.dart';
 import '../features/legal/consent_gate.dart';
-import '../features/legal/data/legal_repository.dart' show LegalDocumentKind;
 import '../features/legal/presentation/consent_screen.dart';
 import '../features/legal/presentation/legal_document_screen.dart';
 import '../features/legal/providers.dart';

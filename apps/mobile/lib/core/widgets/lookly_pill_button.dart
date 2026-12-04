@@ -97,6 +97,8 @@ class LooklyPillButton extends StatelessWidget {
       enabled: enabled,
       selected: !filled && !danger && selected,
       label: semanticLabel ?? label,
+      // Busy: read as in progress (as RoundIconButton and AtlasButton are).
+      value: loading ? 'bajarilmoqda' : null,
       onTap: enabled ? onPressed : null,
       excludeSemantics: true,
       child: Opacity(

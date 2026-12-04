@@ -166,6 +166,7 @@ void main() {
         enabled: enabled,
         child: AtlasPage(
           title: title,
+          header: Text(title),
           slivers: [
             SliverList.list(children: [for (var i = 0; i < 40; i++) SizedBox(height: 60, child: Text('$title $i'))]),
           ],
@@ -211,6 +212,7 @@ void main() {
               taps: taps,
               child: AtlasPage(
                 title: 'A',
+                header: const Text('A'),
                 slivers: [
                   SliverList.list(children: [for (var i = 0; i < 40; i++) SizedBox(height: 60, child: Text('row $i'))]),
                 ],

@@ -37,15 +37,19 @@ void main() {
       expect(tester.getSize(find.byType(FilledButton)).height, idleHeight);
       expect(
         tester.getSemantics(find.byType(AtlasButton)),
-        matchesSemantics(label: 'Saqlash, yuklanmoqda', isButton: true, hasEnabledState: true),
+        isSemantics(label: 'Saqlash', value: 'bajarilmoqda', isButton: true, isEnabled: false),
       );
     });
 
     testWidgets('meets the 48 px touch target', (tester) async {
       await tester.pumpWidget(
-        host(AtlasButton(label: 'OK', onPressed: () {}, variant: AtlasButtonVariant.ghost, expand: false)),
+        host(
+          Center(
+            child: AtlasButton(label: 'OK', onPressed: () {}),
+          ),
+        ),
       );
-      final size = tester.getSize(find.byType(TextButton));
+      final size = tester.getSize(find.byType(FilledButton));
       expect(size.height, greaterThanOrEqualTo(48));
       expect(size.width, greaterThanOrEqualTo(48));
     });

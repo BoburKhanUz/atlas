@@ -56,7 +56,7 @@ class _Rule extends StatelessWidget {
       child: Row(
         children: [
           AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
+            duration: AtlasMotion.of(context, AtlasMotion.fast),
             width: size,
             height: size,
             decoration: BoxDecoration(
@@ -66,7 +66,7 @@ class _Rule extends StatelessWidget {
             ),
             child: met
                 ? Center(
-                    child: LucideIcon(LucideGlyph.check, size: size * 0.7, color: Colors.white),
+                    child: LucideIcon(LucideGlyph.check, size: size * 0.7, color: AtlasColors.onAccent),
                   )
                 : null,
           ),

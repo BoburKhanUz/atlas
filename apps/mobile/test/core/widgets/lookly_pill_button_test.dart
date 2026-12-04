@@ -22,6 +22,21 @@ void main() {
     ),
   );
 
+  testWidgets('while busy a screen reader hears it as in progress, not just disabled', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var taps = 0;
+    await show(tester, LooklyPillButton(key: const Key('p'), label: 'Saqlash', onPressed: () => taps++));
+    expect(tester.getSemantics(find.byKey(const Key('p'))), isSemantics(label: 'Saqlash', isEnabled: true));
+    await show(tester, LooklyPillButton(key: const Key('p'), label: 'Saqlash', loading: true, onPressed: () => taps++));
+    expect(
+      tester.getSemantics(find.byKey(const Key('p'))),
+      isSemantics(label: 'Saqlash', value: 'bajarilmoqda', isButton: true, isEnabled: false),
+    );
+    await tester.tap(find.byKey(const Key('p')), warnIfMissed: false);
+    expect(taps, 0);
+    semantics.dispose();
+  });
+
   testWidgets('the secondary pill is white with no outline, as in the mockups (owner, 2026-12-03)', (tester) async {
     await show(tester, LooklyPillButton(key: const Key('p'), label: 'Yana qo‘shish', filled: false, onPressed: () {}));
     final look = _look(tester, find.byKey(const Key('p')));

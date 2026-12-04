@@ -8,6 +8,7 @@ import 'package:atlas_mobile/core/widgets/skeleton.dart';
 import 'package:atlas_mobile/features/about/presentation/about_screen.dart';
 import 'package:atlas_mobile/features/legal/presentation/legal_document_screen.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -32,6 +33,7 @@ void main() {
     WidgetTester tester, {
     FutureOr<FakeReply> Function()? reply,
     bool launches = true,
+    bool throws = false,
   }) async {
     final app = ProfileApp(tester);
     final opened = <Uri>[];
@@ -41,6 +43,7 @@ void main() {
       overrides: [
         linkLauncherProvider.overrideWithValue((link) async {
           opened.add(link);
+          if (throws) throw PlatformException(code: 'ACTIVITY_NOT_FOUND');
           return launches;
         }),
       ],
@@ -160,6 +163,13 @@ void main() {
   testWidgets('nothing can open the link: a message instead of silence', (tester) async {
     final (app, _) = await openAbout(tester, launches: false);
     await app.tap(find.byKey(const Key('about.email')));
+    expect(find.text('Havolani ochib bo‘lmadi. Keyinroq urinib ko‘ring.'), findsOneWidget);
+  });
+
+  testWidgets('the phone fails to open the link: the same message, nothing thrown', (tester) async {
+    final (app, _) = await openAbout(tester, throws: true);
+    await app.tap(find.byKey(const Key('about.email')));
+    expect(tester.takeException(), isNull);
     expect(find.text('Havolani ochib bo‘lmadi. Keyinroq urinib ko‘ring.'), findsOneWidget);
   });
 

@@ -2,9 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/profile_counts.dart';
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/uzbek_date.dart';
+import '../../../core/legal/legal_document_kind.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
@@ -17,13 +19,7 @@ import '../../../core/widgets/lookly_settings_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../../legal/data/legal_repository.dart' show LegalDocumentKind;
 import '../../onboarding/data/options.dart';
-import '../../outfits/presentation/outfit_list_controller.dart';
-import '../../outfits/providers.dart';
-import '../../stylist/presentation/conversation_list_controller.dart';
-import '../../stylist/providers.dart';
-import '../../wardrobe/providers.dart';
 import '../data/color_profile_repository.dart';
 import '../providers.dart';
 import 'color_profile_controller.dart';
@@ -57,9 +53,7 @@ class ProfileScreen extends ConsumerWidget {
         await Future.wait([
           ref.read(profileProvider.notifier).refresh(),
           ref.read(colorProfileProvider.notifier).refresh(),
-          ref.read(wardrobeListProvider.notifier).refresh(),
-          ref.read(outfitListProvider(true).notifier).refresh(),
-          ref.read(conversationListProvider.notifier).refresh(),
+          ref.read(refreshProfileCountsProvider)(),
         ]);
       },
       slivers: [
@@ -282,38 +276,18 @@ class _ProfileHeader extends StatelessWidget {
   }
 }
 
-/// What the user has in Lookly: clothes, saved outfits, conversations.
-/// The lists the server sends are capped (50), so a full list reads "50+".
+/// What the user has in Lookly: clothes, saved outfits, conversations
+/// ([ProfileCount]: "50+" for a full server list, a dash while unknown).
 class _Stats extends ConsumerWidget {
   const _Stats();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final wardrobe = ref.watch(wardrobeListProvider.select((s) => s.overview));
-    final saved = ref.watch(outfitListProvider(true));
-    final chats = ref.watch(conversationListProvider);
-    String count(int n, {required bool known, bool more = false}) => !known ? '—' : (more ? '$n+' : '$n');
-    final savedKnown = saved.status != OutfitListStatus.loading && saved.status != OutfitListStatus.failed;
-    final chatsKnown = chats.status != ConversationListStatus.loading && chats.status != ConversationListStatus.failed;
+    final counts = ref.watch(profileCountsProvider);
     final cells = [
-      (
-        LucideGlyph.shirt,
-        count(wardrobe?.count ?? 0, known: wardrobe != null, more: wardrobe?.more ?? false),
-        'kiyim',
-        'stats.wardrobe',
-      ),
-      (
-        LucideGlyph.bookmark,
-        count(saved.outfits.length, known: savedKnown, more: saved.outfits.length >= listCap),
-        'saqlangan obraz',
-        'stats.saved',
-      ),
-      (
-        LucideGlyph.messageCircle,
-        count(chats.conversations.length, known: chatsKnown, more: chats.conversations.length >= listCap),
-        'suhbat',
-        'stats.chats',
-      ),
+      (LucideGlyph.shirt, counts.clothes.text, 'kiyim', 'stats.wardrobe'),
+      (LucideGlyph.bookmark, counts.savedOutfits.text, 'saqlangan obraz', 'stats.saved'),
+      (LucideGlyph.messageCircle, counts.conversations.text, 'suhbat', 'stats.chats'),
     ];
     final text = Theme.of(context).textTheme;
     return LooklyCard(
@@ -375,9 +349,6 @@ class _Stats extends ConsumerWidget {
       ),
     );
   }
-
-  /// The most outfits and conversations the server lists.
-  static const listCap = 50;
 }
 
 /// How much of the profile is filled in, and why it matters (gone once

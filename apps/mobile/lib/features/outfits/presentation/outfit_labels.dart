@@ -1,5 +1,6 @@
 import 'package:built_value/json_object.dart';
 
+import '../../../core/design/weather_visuals.dart';
 import '../../../core/widgets/lucide_icon.dart';
 
 /// Uzbek labels for outfit values of the contract (unknown values are shown
@@ -84,5 +85,16 @@ abstract final class OutfitLabels {
     final c = map['condition'];
     final parts = [if (t is num) temperature(t), if (c is String) condition(c)];
     return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  /// The icon and "+8° · Bulutli" of a list row's weather tag (the signed
+  /// temperature and the short condition; null without weather).
+  static (LucideGlyph, String)? snapshotTag(JsonObject snapshot) {
+    final map = snapshot.isMap ? snapshot.asMap : const <Object?, Object?>{};
+    final t = map['temperature'];
+    final c = map['condition'];
+    final parts = [if (t is num) signedTemperature(t), if (c is String) shortCondition(c)];
+    if (parts.isEmpty) return null;
+    return (weatherGlyph(c is String ? c : null), parts.join(' · '));
   }
 }

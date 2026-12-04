@@ -337,9 +337,6 @@ const (
 	minimumAge = 13
 	// birthDateEarliest is the earliest birth date taken.
 	birthDateEarliest = "1900-01-01"
-	// tashkentOffset: the day that "today" means is the calendar day in
-	// Uzbekistan (UTC+5, no daylight saving time), as for the quotas.
-	tashkentOffset = 5 * time.Hour
 )
 
 // birthDateRule is an optional birth date judged at the moment now: a
@@ -348,7 +345,7 @@ const (
 // the one message. Of someone under minimumAge today in Tashkent, it is
 // refused with its own message.
 func birthDateRule(now time.Time) textRule {
-	today := now.UTC().Add(tashkentOffset).Format(time.DateOnly)
+	today := platform.TashkentWall(now).Format(time.DateOnly)
 	return textRule{optional: true, typeMessage: msgBirthDateInvalid, checks: []check{func(s string) string {
 		if !ValidBirthDate(s, today) {
 			return msgBirthDateInvalid

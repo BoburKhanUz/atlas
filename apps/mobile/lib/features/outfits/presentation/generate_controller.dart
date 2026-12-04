@@ -143,7 +143,7 @@ class GenerateState {
 }
 
 /// Generation and the actions on its candidates. The backend makes the
-/// suggestions; nothing is scored here. Generation, save and feedback are
+/// candidates; nothing is scored here. Generation, save and feedback are
 /// never retried automatically, and each tap is one request at most.
 class GenerateController extends Notifier<GenerateState> {
   OutfitsRepository get _repo => ref.read(outfitsRepositoryProvider);

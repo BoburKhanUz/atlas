@@ -176,7 +176,7 @@ class IllustratedPage extends StatelessWidget {
   /// The actions right under the text, in order.
   final List<Widget> bottom;
 
-  static const background = Colors.white;
+  static const background = AtlasColors.surface;
 
   @override
   Widget build(BuildContext context) {

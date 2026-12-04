@@ -86,15 +86,6 @@ abstract final class AtlasTheme {
           textStyle: AtlasType.label.copyWith(fontSize: 16),
         ),
       ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          foregroundColor: AtlasColors.textPrimary,
-          minimumSize: controlSize,
-          shape: controlShape,
-          side: const BorderSide(color: AtlasColors.hairline),
-          textStyle: AtlasType.label.copyWith(fontSize: 16),
-        ),
-      ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AtlasColors.accent,
@@ -127,47 +118,6 @@ abstract final class AtlasTheme {
         focusedErrorBorder: OutlineInputBorder(
           borderRadius: AtlasRadii.field,
           borderSide: BorderSide(color: AtlasColors.error, width: 1.5),
-        ),
-      ),
-      chipTheme: ChipThemeData(
-        backgroundColor: AtlasColors.surface,
-        selectedColor: AtlasColors.accentSoft,
-        side: const BorderSide(color: AtlasColors.hairline),
-        shape: const StadiumBorder(),
-        labelStyle: AtlasType.label.copyWith(fontWeight: FontWeight.w500),
-        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs, vertical: AtlasSpacing.xxs),
-        showCheckmark: false,
-      ),
-      segmentedButtonTheme: SegmentedButtonThemeData(
-        style: SegmentedButton.styleFrom(
-          backgroundColor: AtlasColors.surface,
-          foregroundColor: AtlasColors.textSecondary,
-          selectedBackgroundColor: AtlasColors.accentSoft,
-          selectedForegroundColor: AtlasColors.accentStrong,
-          side: const BorderSide(color: AtlasColors.hairline),
-          minimumSize: const Size.fromHeight(44),
-          textStyle: AtlasType.label,
-        ),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: AtlasColors.surface,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        height: 68,
-        indicatorColor: AtlasColors.accentSoft,
-        indicatorShape: const StadiumBorder(),
-        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-        iconTheme: WidgetStateProperty.resolveWith(
-          (states) => IconThemeData(
-            size: 24,
-            color: states.contains(WidgetState.selected) ? AtlasColors.accent : AtlasColors.textSecondary,
-          ),
-        ),
-        labelTextStyle: WidgetStateProperty.resolveWith(
-          (states) => AtlasType.caption.copyWith(
-            fontWeight: states.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500,
-            color: states.contains(WidgetState.selected) ? AtlasColors.textPrimary : AtlasColors.textSecondary,
-          ),
         ),
       ),
       snackBarTheme: SnackBarThemeData(

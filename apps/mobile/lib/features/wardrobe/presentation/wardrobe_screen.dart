@@ -21,7 +21,7 @@ import '../providers.dart';
 import 'wardrobe_labels.dart';
 import 'wardrobe_list_controller.dart';
 
-/// The wardrobe in the M5 style (Home's approved look): a header card with
+/// The wardrobe in the M5 style (Home's approved style): a header card with
 /// the count, the category filter, the clothes two to a row on cut-out
 /// tiles (each garment whole), and an add button above the tab bar.
 class WardrobeScreen extends ConsumerWidget {

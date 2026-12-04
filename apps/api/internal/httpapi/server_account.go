@@ -43,10 +43,7 @@ func (s *Server) AcceptLegalDocuments(ctx context.Context, request contract.Acce
 	if !ok {
 		return nil, apierr.New(apierr.Unauthorized)
 	}
-	box := legal.Box{
-		AgeConfirmed:    isSet(request.Body.AgeConfirmed),
-		GuardianConsent: request.Body.GuardianConsent != nil && bool(*request.Body.GuardianConsent),
-	}
+	box := consentBox(request.Body.AgeConfirmed, request.Body.GuardianConsent)
 	err := s.s.Legal.Accept(ctx, id.UserID, request.Body.AcceptedLegalVersion, box)
 	if errors.Is(err, legal.ErrNoUser) {
 		// The account was deleted after the gate let the request in.
@@ -153,6 +150,12 @@ func same[T any](v T) T { return v }
 
 // isSet reads an optional boolean: absent is false.
 func isSet(b *bool) bool { return b != nil && *b }
+
+// consentBox is the consent a registration or an acceptance carries: each
+// box ticked only when it is present and true.
+func consentBox[G ~bool](ageConfirmed *bool, guardianConsent *G) legal.Box {
+	return legal.Box{AgeConfirmed: isSet(ageConfirmed), GuardianConsent: guardianConsent != nil && bool(*guardianConsent)}
+}
 
 // parseBirthDate reads a birth date the body rule has validated
 // (YYYY-MM-DD) as midnight UTC. A failure here is the server's own fault.

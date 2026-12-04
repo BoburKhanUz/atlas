@@ -15,6 +15,7 @@ import 'dart:typed_data';
 
 import 'package:atlas_api/atlas_api.dart' show MeResponse;
 import 'package:atlas_mobile/core/config/environment_config.dart';
+import 'package:atlas_mobile/core/legal/legal_document_kind.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/network/connectivity.dart';

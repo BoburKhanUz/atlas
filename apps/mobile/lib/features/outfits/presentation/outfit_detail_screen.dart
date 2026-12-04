@@ -152,7 +152,7 @@ class OutfitDetailScreen extends ConsumerWidget {
       isScrollControlled: true,
       showDragHandle: true,
       backgroundColor: AtlasColors.surface,
-      barrierColor: AtlasColors.ink.withValues(alpha: 0.4),
+      barrierColor: AtlasColors.scrim,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => _RenameSheet(initial: current ?? ''),
     );
@@ -162,7 +162,7 @@ class OutfitDetailScreen extends ConsumerWidget {
   Future<void> _delete(BuildContext context, OutfitDetailController c) async {
     final ok = await showDialog<bool>(
       context: context,
-      barrierColor: AtlasColors.ink.withValues(alpha: 0.4),
+      barrierColor: AtlasColors.scrim,
       builder: (_) => const LooklyConfirmDialog(
         title: 'Obrazni o‘chirasizmi?',
         message: 'Kiyimlaringiz garderobda qoladi; faqat shu obraz o‘chadi.',

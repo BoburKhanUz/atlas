@@ -53,7 +53,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (result == SendResult.needsConfirmation && mounted) {
       final ok = await showDialog<bool>(
         context: context,
-        barrierColor: AtlasColors.ink.withValues(alpha: 0.4),
+        barrierColor: AtlasColors.scrim,
         builder: (_) => const LooklyConfirmDialog(
           title: 'Yana yuborasizmi?',
           message:

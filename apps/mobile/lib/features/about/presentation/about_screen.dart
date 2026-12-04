@@ -6,7 +6,9 @@ import '../../../app/router.dart';
 import '../../../core/config/app_version.dart';
 import '../../../core/config/build_info.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/legal/legal_document_kind.dart';
 import '../../../core/links/link_launcher.dart';
+import '../../../core/logging/app_log.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_mark.dart';
@@ -14,7 +16,6 @@ import '../../../core/widgets/lookly_settings_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart';
-import '../../legal/data/legal_repository.dart' show LegalDocumentKind;
 import '../data/app_support.dart';
 import '../providers.dart';
 
@@ -33,7 +34,14 @@ class AboutScreen extends ConsumerWidget {
     final bottom = MediaQuery.paddingOf(context).bottom;
 
     Future<void> open(Uri link) async {
-      final opened = await ref.read(linkLauncherProvider)(link);
+      bool opened;
+      try {
+        opened = await ref.read(linkLauncherProvider)(link);
+      } on Object catch (error) {
+        // The type only: the link itself holds the support address.
+        AppLog.warn('a support link did not open (${error.runtimeType})');
+        opened = false;
+      }
       if (!opened && context.mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(const SnackBar(content: Text('Havolani ochib bo‘lmadi. Keyinroq urinib ko‘ring.')));

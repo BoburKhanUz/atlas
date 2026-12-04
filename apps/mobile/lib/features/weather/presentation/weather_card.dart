@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/format/uzbek_date.dart' show clockTime;
 import '../../../core/widgets/atlas_card.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../outfits/presentation/outfit_labels.dart';
@@ -10,7 +11,7 @@ import '../data/device_locator.dart';
 import '../providers.dart';
 import 'weather_controller.dart';
 
-/// Current weather on Home (and above outfit suggestions). Location is never
+/// Current weather on Home (and above outfit candidates). Location is never
 /// asked for until the user taps; a manual city is always offered.
 class WeatherCard extends ConsumerWidget {
   const WeatherCard({super.key});
@@ -66,7 +67,7 @@ class WeatherCard extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: AtlasSpacing.xs),
               child: Text(
-                'Eskirgan ma’lumot (${_time(weather.fetchedAt.toLocal())})',
+                'Eskirgan ma’lumot (${clockTime(weather.fetchedAt)})',
                 key: const Key('weather.stale'),
                 style: text.bodySmall?.copyWith(color: AtlasColors.warning),
               ),
@@ -153,8 +154,6 @@ class WeatherCard extends ConsumerWidget {
     );
   }
 
-  static String _time(DateTime t) => '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
-
   static String _prompt(WeatherState s) => switch (s.issue) {
     LocationIssue.denied => 'Joylashuvga ruxsat berilmadi. Shaharni tanlang — ob-havo shunga qarab olinadi.',
     LocationIssue.deniedForever => 'Joylashuv ruxsati o‘chirilgan. Sozlamalardan yoqing yoki shaharni tanlang.',
@@ -188,3 +187,19 @@ Future<void> showCityPicker(BuildContext context, WidgetRef ref) async {
   );
   if (city != null) await ref.read(weatherControllerProvider.notifier).chooseCity(city);
 }
+
+/// The full [WeatherCard] (a city, my location, a retry) in a bottom sheet
+/// as tall as its content (Home's weather tile and the Outfits weather
+/// card); it scrolls when the content is taller than the screen.
+Future<void> showWeatherSheet(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  backgroundColor: AtlasColors.surface,
+  isScrollControlled: true,
+  builder: (_) => const SafeArea(
+    child: SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.lg),
+      child: WeatherCard(),
+    ),
+  ),
+);

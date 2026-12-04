@@ -2,62 +2,48 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
 
-enum AtlasButtonVariant { primary, secondary, ghost }
-
-/// Full-width action button. While [loading] it shows a spinner, ignores taps
-/// and keeps its size (no layout jump).
+/// Full-width violet action button (the intro and update screens). While
+/// [loading] it shows a spinner, ignores taps, keeps its size (no layout
+/// jump) and is read as in progress, as the pill and round buttons are.
 class AtlasButton extends StatelessWidget {
-  const AtlasButton({
-    super.key,
-    required this.label,
-    required this.onPressed,
-    this.loading = false,
-    this.variant = AtlasButtonVariant.primary,
-    this.expand = true,
-  });
+  const AtlasButton({super.key, required this.label, required this.onPressed, this.loading = false});
 
   final String label;
   final VoidCallback? onPressed;
   final bool loading;
-  final AtlasButtonVariant variant;
-  final bool expand;
 
   @override
   Widget build(BuildContext context) {
     final onTap = loading ? null : onPressed;
-    final spinnerColor = variant == AtlasButtonVariant.primary ? AtlasColors.onAccent : AtlasColors.accent;
     final child = AnimatedSwitcher(
       duration: AtlasMotion.of(context, AtlasMotion.fast),
       child: loading
-          ? SizedBox.square(
-              key: const ValueKey('loading'),
+          ? const SizedBox.square(
+              key: ValueKey('loading'),
               dimension: 20,
-              child: CircularProgressIndicator(strokeWidth: 2.2, color: spinnerColor),
+              child: CircularProgressIndicator(strokeWidth: 2.2, color: AtlasColors.onAccent),
             )
           : Text(label, key: const ValueKey('label'), overflow: TextOverflow.ellipsis),
     );
-
-    final button = switch (variant) {
-      AtlasButtonVariant.primary => FilledButton(
-        onPressed: onTap,
-        style: loading
-            ? FilledButton.styleFrom(
-                disabledBackgroundColor: AtlasColors.accent,
-                disabledForegroundColor: AtlasColors.onAccent,
-              )
-            : null,
-        child: child,
-      ),
-      AtlasButtonVariant.secondary => OutlinedButton(onPressed: onTap, child: child),
-      AtlasButtonVariant.ghost => TextButton(onPressed: onTap, child: child),
-    };
-
     return Semantics(
       button: true,
       enabled: onTap != null,
-      label: loading ? '$label, yuklanmoqda' : null,
+      label: loading ? label : null,
+      value: loading ? 'bajarilmoqda' : null,
       excludeSemantics: loading,
-      child: expand ? SizedBox(width: double.infinity, child: button) : button,
+      child: SizedBox(
+        width: double.infinity,
+        child: FilledButton(
+          onPressed: onTap,
+          style: loading
+              ? FilledButton.styleFrom(
+                  disabledBackgroundColor: AtlasColors.accent,
+                  disabledForegroundColor: AtlasColors.onAccent,
+                )
+              : null,
+          child: child,
+        ),
+      ),
     );
   }
 }
