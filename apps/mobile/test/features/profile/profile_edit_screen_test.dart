@@ -1,0 +1,300 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/design/tokens.dart';
+import 'package:atlas_mobile/core/widgets/lookly_choice_card.dart';
+import 'package:atlas_mobile/core/widgets/lookly_choice_pill.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
+import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
+import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
+import 'package:atlas_mobile/features/onboarding/data/options.dart';
+import 'package:atlas_mobile/features/profile/presentation/profile_edit_screen.dart';
+import 'package:dio/dio.dart' show DioExceptionType;
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../support/app_fonts.dart';
+import '../../support/fake_http.dart';
+import '../../support/fake_session.dart';
+import 'profile_fixtures.dart';
+import 'profile_screens_test.dart' show ProfileApp;
+
+/// The profile editor (the owner's mockup `design/m5-profile-edit.png`) with
+/// the app's real font.
+
+Finder _key(String k) => find.byKey(Key(k));
+
+/// The editor's list (the profile tab's list is under it, a text field has its own).
+Finder _list() => find.descendant(of: find.byType(ProfileEditScreen), matching: find.byType(Scrollable)).first;
+
+Future<ProfileApp> _open(WidgetTester tester, {Map<String, Object?>? profile}) async {
+  final app = ProfileApp(tester);
+  app.h.backend.handlers[P.profile] = (r) =>
+      r.method == 'PATCH' ? JsonReply(200, patchResponseJson()) : JsonReply(200, profile ?? _profile());
+  await app.start();
+  unawaited(app.router.push(AtlasRoutes.profileEdit));
+  await tester.pump(const Duration(seconds: 1));
+  await app.settle();
+  return app;
+}
+
+Map<String, Object?> _profile({List<String>? favoriteColors}) => profileJson(
+  name: 'Dilnoza',
+  preferredStyles: const ['casual', 'minimal', 'classic'],
+  dislikedStyles: const ['sporty'],
+  favoriteColors: favoriteColors ?? const ['beige', 'olive', 'cream'],
+  dislikedColors: const ['orange'],
+);
+
+LooklyChoicePill _pill(WidgetTester tester, String k) => tester.widget<LooklyChoicePill>(_key(k));
+
+/// From the top of the list, scrolls until [k] is built.
+Future<void> _show(WidgetTester tester, String k) async {
+  tester.state<ScrollableState>(_list()).position.jumpTo(0);
+  await tester.pump();
+  await tester.scrollUntilVisible(_key(k), 200, scrollable: _list());
+  await tester.pump();
+}
+
+void main() {
+  setUpAll(loadAppFonts);
+
+  testWidgets('the mockup\'s parts: the name card, four choice cards, the note, "Saqlash" pinned', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await _open(tester);
+    expect(find.byType(ProfileEditScreen), findsOneWidget);
+    expect(find.text('Profilni tahrirlash'), findsOneWidget);
+    expect(tester.widget<RoundIconButton>(_key('profileEdit.back')).glyph, LucideGlyph.chevronLeft);
+    expect(find.byType(AppBar), findsNothing, reason: 'the round back button and the centred title instead');
+
+    expect(find.descendant(of: _key('profileEdit.nameCard'), matching: find.text('Ism')), findsOneWidget);
+    expect(tester.widget<TextField>(_key('profileEdit.name')).controller!.text, 'Dilnoza');
+
+    for (final (card, glyph, title, subtitle) in [
+      ('profileEdit.likedStyles', LucideGlyph.thumbsUp, 'Yoqadigan uslublar', null),
+      ('profileEdit.dislikedStyles', LucideGlyph.thumbsDown, 'Yoqmaydigan uslublar', null),
+      ('profileEdit.likedColors', LucideGlyph.heart, 'Sevimli ranglar', 'Ko‘pi bilan 20 ta'),
+      ('profileEdit.dislikedColors', LucideGlyph.thumbsDown, 'Yoqmaydigan ranglar', 'Ko‘pi bilan 20 ta'),
+    ]) {
+      await _show(tester, card);
+      final c = tester.widget<ChoiceCard>(_key(card));
+      expect((c.glyph, c.title, c.subtitle), (glyph, title, subtitle), reason: card);
+    }
+
+    await _show(tester, 'profileEdit.likedStyle.casual');
+    for (final o in StyleOption.values) {
+      expect(_key('profileEdit.likedStyle.${o.name}'), findsOneWidget, reason: 'every style is offered');
+    }
+    for (final (k, selected) in [
+      ('profileEdit.likedStyle.casual', true),
+      ('profileEdit.likedStyle.minimal', true),
+      ('profileEdit.likedStyle.classic', true),
+      ('profileEdit.likedStyle.formal', false),
+    ]) {
+      expect(_pill(tester, k).selected, selected, reason: k);
+    }
+    await _show(tester, 'profileEdit.dislikedStyle.sporty');
+    expect(_pill(tester, 'profileEdit.dislikedStyle.sporty').selected, isTrue);
+    await _show(tester, 'profileEdit.likedColor.olive');
+    final olive = _pill(tester, 'profileEdit.likedColor.olive');
+    expect((olive.selected, olive.swatch, olive.label), (true, ColorOption.olive.swatch, 'Zaytun'));
+    await _show(tester, 'profileEdit.dislikedColor.orange');
+    expect(_pill(tester, 'profileEdit.dislikedColor.orange').selected, isTrue);
+
+    await _show(tester, 'profileEdit.bodyNote');
+    expect(
+      find.descendant(
+        of: _key('profileEdit.bodyNote'),
+        matching: find.text('Jins, bichim va o‘lchamlarni hozircha bu yerda o‘zgartirib bo‘lmaydi.'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: _key('profileEdit.bodyNote'),
+        matching: find.byWidgetPredicate((w) => w is LucideIcon && w.glyph == LucideGlyph.info),
+      ),
+      findsOneWidget,
+    );
+    final save = tester.widget<LooklyPillButton>(_key('profileEdit.save'));
+    expect((save.label, save.glyph, save.filled, save.expand), ('Saqlash', LucideGlyph.check, true, true));
+  });
+
+  testWidgets('a tap chooses or drops a pill; the change is what is saved', (tester) async {
+    final app = await _open(tester);
+    await _show(tester, 'profileEdit.likedStyle.formal');
+    await app.tap(_key('profileEdit.likedStyle.formal'));
+    await app.tap(_key('profileEdit.likedStyle.casual'));
+    expect(_pill(tester, 'profileEdit.likedStyle.formal').selected, isTrue);
+    expect(_pill(tester, 'profileEdit.likedStyle.casual').selected, isFalse);
+    await app.tap(_key('profileEdit.save'));
+    final patch = app.h.backend.to(P.profile).where((r) => r.method == 'PATCH').single;
+    final body = jsonDecode(patch.bodyText) as Map;
+    expect((body['preferences'] as Map)['preferredStyles'], unorderedEquals(['minimal', 'classic', 'formal']));
+  });
+
+  testWidgets('20 colours chosen: the others cannot be added, a chosen one can still be dropped', (tester) async {
+    final twenty = [for (final o in ColorOption.values.take(20)) o.wire];
+    await _open(tester, profile: _profile(favoriteColors: twenty));
+    final rest = ColorOption.values.skip(20).first;
+    await _show(tester, 'profileEdit.likedColor.${rest.name}');
+    expect(_pill(tester, 'profileEdit.likedColor.${rest.name}').onTap, isNull);
+    final first = ColorOption.values.first;
+    await _show(tester, 'profileEdit.likedColor.${first.name}');
+    expect(_pill(tester, 'profileEdit.likedColor.${first.name}').onTap, isNotNull);
+  });
+
+  testWidgets('while it is saved: back, the system back and every choice wait; the pill spins', (tester) async {
+    final app = await _open(tester);
+    final gate = Gate();
+    app.h.backend.gates[P.profile] = gate;
+    await tester.enterText(_key('profileEdit.name'), 'Dilnoza K'); // a change, so there is something to send
+    await app.settle();
+    await app.tap(_key('profileEdit.save'));
+    expect(tester.widget<LooklyPillButton>(_key('profileEdit.save')).loading, isTrue);
+    expect(tester.widget<RoundIconButton>(_key('profileEdit.back')).onPressed, isNull);
+    expect(tester.widget<TextField>(_key('profileEdit.name')).enabled, isFalse);
+    await _show(tester, 'profileEdit.likedStyle.formal');
+    expect(_pill(tester, 'profileEdit.likedStyle.formal').onTap, isNull);
+    await tester.binding.handlePopRoute(); // the system back button
+    await app.settle();
+    expect(find.byType(ProfileEditScreen), findsOneWidget, reason: 'the change is not left half sent');
+    gate.open();
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(ProfileEditScreen), findsNothing);
+    expect(find.text('Profil saqlandi'), findsOneWidget);
+  });
+
+  testWidgets('a failed save says why above the pill, keeps the edits and offers "Qayta urinish"', (tester) async {
+    final app = await _open(tester);
+    app.h.backend.handlers[P.profile] = (r) =>
+        r.method == 'PATCH' ? TransportFailure(DioExceptionType.connectionError) : JsonReply(200, _profile());
+    await tester.enterText(_key('profileEdit.name'), 'Dilnoza Karimova');
+    await app.settle();
+    await app.tap(_key('profileEdit.save'));
+    expect(find.textContaining('O‘zgarishlaringiz saqlanib qoldi.'), findsOneWidget);
+    final save = tester.widget<LooklyPillButton>(_key('profileEdit.save'));
+    expect((save.label, save.glyph), ('Qayta urinish', LucideGlyph.refresh));
+    expect(
+      tester.getRect(_key('profileEdit.failure')).bottom,
+      lessThanOrEqualTo(tester.getRect(_key('profileEdit.save')).top),
+    );
+    expect(tester.widget<TextField>(_key('profileEdit.name')).controller!.text, 'Dilnoza Karimova');
+  });
+
+  testWidgets('an empty name says so under the field and the pill waits', (tester) async {
+    await _open(tester);
+    await tester.enterText(_key('profileEdit.name'), '   ');
+    await tester.pump();
+    expect(find.text('Ism bo‘sh bo‘lmasin'), findsOneWidget);
+    expect(tester.widget<LooklyPillButton>(_key('profileEdit.save')).onPressed, isNull);
+  });
+
+  testWidgets('screen readers: each pill is one button that says whether it is chosen', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _open(tester);
+    expect(
+      tester.getSemantics(_key('profileEdit.likedStyle.casual')),
+      matchesSemantics(
+        label: 'Kundalik',
+        isButton: true,
+        hasSelectedState: true,
+        isSelected: true,
+        hasEnabledState: true,
+        isEnabled: true,
+        isFocusable: true,
+        hasTapAction: true,
+      ),
+    );
+    expect(
+      tester.getSemantics(_key('profileEdit.back')),
+      matchesSemantics(label: 'Orqaga', isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
+    );
+    semantics.dispose();
+  });
+
+  /// No text on the page is split inside a word or cut by a line limit.
+  void expectWhole(WidgetTester tester, String where) {
+    for (final e in find.byType(RichText).evaluate()) {
+      final p = e.renderObject! as RenderParagraph;
+      if (!p.attached || !p.hasSize) continue;
+      final text = p.text.toPlainText();
+      expect(p.didExceedMaxLines, isFalse, reason: '"$text" ($where): cut');
+      expect(
+        p.size.width,
+        greaterThanOrEqualTo(p.getMinIntrinsicWidth(double.infinity) - 0.5),
+        reason: '"$text" ($where): no word split',
+      );
+    }
+  }
+
+  for (final (w, h, top, bottom, scale) in [
+    (390.0, 844.0, 47.0, 34.0, 1.0),
+    (390.0, 844.0, 47.0, 34.0, 1.6),
+    (320.0, 568.0, 20.0, 0.0, 1.0),
+    (320.0, 568.0, 20.0, 0.0, 1.6),
+  ]) {
+    testWidgets('$w×$h at text $scale: nothing cut, the pills inside their cards, "Saqlash" pinned', (tester) async {
+      tester.view.physicalSize = Size(w * 3, h * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+      tester.view.viewPadding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _open(tester);
+      expect(tester.takeException(), isNull);
+
+      final back = tester.getRect(_key('profileEdit.back'));
+      expect(back.height, greaterThanOrEqualTo(48 - 0.01));
+      expect(back.top, greaterThanOrEqualTo(top));
+      expect(tester.getRect(find.text('Profilni tahrirlash')).center.dx, moreOrLessEquals(w / 2, epsilon: 1));
+
+      final save = tester.getRect(_key('profileEdit.save'));
+      expect(save.height, greaterThanOrEqualTo(48 - 0.01));
+      expect(save.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5));
+      expect(save.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5));
+      expect(save.bottom, lessThanOrEqualTo(h - bottom + 0.5), reason: 'above the home indicator');
+
+      // Scrolled through: every word whole, every pill inside its card and above "Saqlash".
+      expectWhole(tester, 'top');
+      for (var i = 0; i < 60; i++) {
+        final position = tester.state<ScrollableState>(_list()).position;
+        for (final card in [
+          'profileEdit.nameCard',
+          'profileEdit.likedStyles',
+          'profileEdit.dislikedStyles',
+          'profileEdit.likedColors',
+          'profileEdit.dislikedColors',
+        ]) {
+          if (_key(card).evaluate().isEmpty) continue;
+          final box = tester.getRect(_key(card));
+          expect(box.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5), reason: card);
+          expect(box.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5), reason: card);
+          for (final p in find.descendant(of: _key(card), matching: find.byType(LooklyChoicePill)).evaluate()) {
+            final r = tester.getRect(find.byWidget(p.widget));
+            expect(r.left, greaterThanOrEqualTo(box.left), reason: '${(p.widget as LooklyChoicePill).label} in $card');
+            expect(r.right, lessThanOrEqualTo(box.right), reason: '${(p.widget as LooklyChoicePill).label} in $card');
+            expect(r.height, greaterThanOrEqualTo(48 - 0.01), reason: (p.widget as LooklyChoicePill).label);
+          }
+        }
+        if (position.pixels >= position.maxScrollExtent) break;
+        await tester.drag(_list(), const Offset(0, -250));
+        await tester.pump();
+        expectWhole(tester, 'step $i');
+      }
+      final note = tester.getRect(_key('profileEdit.bodyNote'));
+      expect(
+        note.bottom,
+        lessThanOrEqualTo(tester.getRect(_key('profileEdit.save')).top),
+        reason: 'the note scrolls clear of the pill',
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+}

@@ -2,8 +2,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/widgets/atlas_button.dart';
+import '../../../core/widgets/faded_edges.dart';
+import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_choice_card.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lookly_top_bar.dart';
+import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../../onboarding/data/options.dart';
@@ -56,83 +62,165 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
       body = ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.retryLoad);
     } else {
       final problem = draft.problem;
+      const limit = 'Ko‘pi bilan ${ProfileLimits.listMax} ta';
       body = Column(
         children: [
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(AtlasSpacing.screen),
-              children: [
-                TextField(
-                  key: const Key('profileEdit.name'),
-                  controller: _name,
-                  enabled: !saving,
-                  maxLength: ProfileLimits.nameMax,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: InputDecoration(
-                    labelText: 'Ism',
-                    errorText: problem == ProfileProblem.nameEmpty
-                        ? 'Ism bo‘sh bo‘lmasin'
-                        : problem == ProfileProblem.nameTooLong
-                        ? 'Ko‘pi bilan ${ProfileLimits.nameMax} ta belgi'
-                        : null,
+            child: FadedEdges(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(
+                  AtlasSpacing.screen,
+                  AtlasSpacing.sm,
+                  AtlasSpacing.screen,
+                  AtlasSpacing.md,
+                ),
+                children: [
+                  LooklyCard(
+                    key: const Key('profileEdit.nameCard'),
+                    padding: const EdgeInsets.fromLTRB(
+                      AtlasCards.padding,
+                      AtlasSpacing.sm,
+                      AtlasCards.padding,
+                      AtlasSpacing.xs,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Ism', style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
+                        const SizedBox(height: AtlasSpacing.xs),
+                        TextField(
+                          key: const Key('profileEdit.name'),
+                          controller: _name,
+                          enabled: !saving,
+                          maxLength: ProfileLimits.nameMax,
+                          textCapitalization: TextCapitalization.words,
+                          style: text.bodyLarge?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w600),
+                          buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Text(
+                            '$currentLength / $maxLength',
+                            style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
+                          ),
+                          decoration: InputDecoration(
+                            semanticCounterText: '',
+                            filled: true,
+                            fillColor: AtlasColors.lilac,
+                            border: const OutlineInputBorder(
+                              borderRadius: AtlasRadii.control,
+                              borderSide: BorderSide.none,
+                            ),
+                            enabledBorder: const OutlineInputBorder(
+                              borderRadius: AtlasRadii.control,
+                              borderSide: BorderSide.none,
+                            ),
+                            disabledBorder: const OutlineInputBorder(
+                              borderRadius: AtlasRadii.control,
+                              borderSide: BorderSide.none,
+                            ),
+                            focusedBorder: const OutlineInputBorder(
+                              borderRadius: AtlasRadii.control,
+                              borderSide: BorderSide(color: AtlasColors.accentBright, width: 1.5),
+                            ),
+                            errorMaxLines: 2,
+                            errorText: problem == ProfileProblem.nameEmpty
+                                ? 'Ism bo‘sh bo‘lmasin'
+                                : problem == ProfileProblem.nameTooLong
+                                ? 'Ko‘pi bilan ${ProfileLimits.nameMax} ta belgi'
+                                : null,
+                          ),
+                          onChanged: (v) => c.edit((d) => d.withName(v)),
+                        ),
+                      ],
+                    ),
                   ),
-                  onChanged: (v) => c.edit((d) => d.withName(v)),
-                ),
-                const SizedBox(height: AtlasSpacing.md),
-                _Section(
-                  title: 'Yoqadigan uslublar',
-                  options: StyleOption.values,
-                  label: (o) => o.label,
-                  keyPrefix: 'profileEdit.likedStyle',
-                  selected: draft.preferredStyles,
-                  enabled: !saving,
-                  onTap: (o) => c.edit((d) => d.togglePreferredStyle(o)),
-                ),
-                _Section(
-                  title: 'Yoqmaydigan uslublar',
-                  options: StyleOption.values,
-                  label: (o) => o.label,
-                  keyPrefix: 'profileEdit.dislikedStyle',
-                  selected: draft.dislikedStyles,
-                  enabled: !saving,
-                  onTap: (o) => c.edit((d) => d.toggleDislikedStyle(o)),
-                ),
-                _Section(
-                  title: 'Sevimli ranglar',
-                  hint: 'Ko‘pi bilan ${ProfileLimits.listMax} ta',
-                  options: ColorOption.values,
-                  label: (o) => o.label,
-                  swatch: (o) => o.swatch,
-                  keyPrefix: 'profileEdit.likedColor',
-                  selected: draft.favoriteColors,
-                  enabled: !saving,
-                  onTap: (o) => c.edit((d) => d.toggleFavoriteColor(o)),
-                ),
-                _Section(
-                  title: 'Yoqmaydigan ranglar',
-                  hint: 'Ko‘pi bilan ${ProfileLimits.listMax} ta',
-                  options: ColorOption.values,
-                  label: (o) => o.label,
-                  swatch: (o) => o.swatch,
-                  keyPrefix: 'profileEdit.dislikedColor',
-                  selected: draft.dislikedColors,
-                  enabled: !saving,
-                  onTap: (o) => c.edit((d) => d.toggleDislikedColor(o)),
-                ),
-                Text(
-                  'Jins, bichim va o‘lchamlarni hozircha bu yerda o‘zgartirib bo‘lmaydi.',
-                  key: const Key('profileEdit.bodyNote'),
-                  style: text.bodySmall,
-                ),
-              ],
+                  const SizedBox(height: AtlasSpacing.sm),
+                  ChoiceCard(
+                    key: const Key('profileEdit.likedStyles'),
+                    glyph: LucideGlyph.thumbsUp,
+                    title: 'Yoqadigan uslublar',
+                    child: OptionChips<StyleOption>(
+                      options: StyleOption.values,
+                      label: (o) => o.label,
+                      isSelected: draft.preferredStyles.contains,
+                      onToggle: (o) => c.edit((d) => d.togglePreferredStyle(o)),
+                      enabled: !saving,
+                      keyOf: (o) => 'profileEdit.likedStyle.${o.name}',
+                    ),
+                  ),
+                  const SizedBox(height: AtlasSpacing.sm),
+                  ChoiceCard(
+                    key: const Key('profileEdit.dislikedStyles'),
+                    glyph: LucideGlyph.thumbsDown,
+                    title: 'Yoqmaydigan uslublar',
+                    child: OptionChips<StyleOption>(
+                      options: StyleOption.values,
+                      label: (o) => o.label,
+                      isSelected: draft.dislikedStyles.contains,
+                      onToggle: (o) => c.edit((d) => d.toggleDislikedStyle(o)),
+                      enabled: !saving,
+                      keyOf: (o) => 'profileEdit.dislikedStyle.${o.name}',
+                    ),
+                  ),
+                  const SizedBox(height: AtlasSpacing.sm),
+                  ChoiceCard(
+                    key: const Key('profileEdit.likedColors'),
+                    glyph: LucideGlyph.heart,
+                    title: 'Sevimli ranglar',
+                    subtitle: limit,
+                    child: OptionChips<ColorOption>(
+                      options: ColorOption.values,
+                      label: (o) => o.label,
+                      swatch: (o) => o.swatch,
+                      isSelected: draft.favoriteColors.contains,
+                      onToggle: (o) => c.edit((d) => d.toggleFavoriteColor(o)),
+                      enabled: !saving,
+                      maxSelected: ProfileLimits.listMax,
+                      keyOf: (o) => 'profileEdit.likedColor.${o.name}',
+                    ),
+                  ),
+                  const SizedBox(height: AtlasSpacing.sm),
+                  ChoiceCard(
+                    key: const Key('profileEdit.dislikedColors'),
+                    glyph: LucideGlyph.thumbsDown,
+                    title: 'Yoqmaydigan ranglar',
+                    subtitle: limit,
+                    child: OptionChips<ColorOption>(
+                      options: ColorOption.values,
+                      label: (o) => o.label,
+                      swatch: (o) => o.swatch,
+                      isSelected: draft.dislikedColors.contains,
+                      onToggle: (o) => c.edit((d) => d.toggleDislikedColor(o)),
+                      enabled: !saving,
+                      maxSelected: ProfileLimits.listMax,
+                      keyOf: (o) => 'profileEdit.dislikedColor.${o.name}',
+                    ),
+                  ),
+                  const SizedBox(height: AtlasSpacing.md),
+                  Padding(
+                    key: const Key('profileEdit.bodyNote'),
+                    padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const LucideIcon(LucideGlyph.info, size: 22, color: AtlasColors.accent),
+                        const SizedBox(width: AtlasSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            'Jins, bichim va o‘lchamlarni hozircha bu yerda o‘zgartirib bo‘lmaydi.',
+                            style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(
+            padding: EdgeInsets.fromLTRB(
               AtlasSpacing.screen,
               AtlasSpacing.xs,
               AtlasSpacing.screen,
-              AtlasSpacing.md,
+              AtlasSpacing.md + MediaQuery.paddingOf(context).bottom,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -141,15 +229,21 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                 if (s.status == ProfileEditStatus.failed)
                   Padding(
                     padding: const EdgeInsets.only(bottom: AtlasSpacing.xs),
-                    child: Text(
-                      '${s.failure?.userMessage ?? 'Saqlab bo‘lmadi.'} O‘zgarishlaringiz saqlanib qoldi.',
-                      key: const Key('profileEdit.failure'),
-                      style: const TextStyle(color: AtlasColors.error),
+                    child: Semantics(
+                      liveRegion: true,
+                      child: Text(
+                        '${s.failure?.userMessage ?? 'Saqlab bo‘lmadi.'} O‘zgarishlaringiz saqlanib qoldi.',
+                        key: const Key('profileEdit.failure'),
+                        textAlign: TextAlign.center,
+                        style: text.bodyMedium?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
+                      ),
                     ),
                   ),
-                AtlasButton(
+                LooklyPillButton(
                   key: const Key('profileEdit.save'),
                   label: s.status == ProfileEditStatus.failed ? 'Qayta urinish' : 'Saqlash',
+                  glyph: s.status == ProfileEditStatus.failed ? LucideGlyph.refresh : LucideGlyph.check,
+                  expand: true,
                   loading: saving,
                   onPressed: problem == null ? c.save : null,
                 ),
@@ -162,74 +256,23 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     return PopScope(
       canPop: !saving,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Profilni tahrirlash')),
-        body: SafeArea(child: body),
-      ),
-    );
-  }
-}
-
-class _Section<T extends Enum> extends StatelessWidget {
-  const _Section({
-    required this.title,
-    required this.options,
-    required this.label,
-    required this.keyPrefix,
-    required this.selected,
-    required this.enabled,
-    required this.onTap,
-    this.swatch,
-    this.hint,
-  });
-
-  final String title;
-  final List<T> options;
-  final String Function(T) label;
-  final String keyPrefix;
-  final Set<T> selected;
-  final bool enabled;
-  final void Function(T) onTap;
-  final Color Function(T)? swatch;
-  final String? hint;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    final full = selected.length >= ProfileLimits.listMax;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AtlasSpacing.lg),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: text.titleSmall),
-          if (hint != null) Text(hint!, style: text.bodySmall),
-          const SizedBox(height: AtlasSpacing.xs),
-          Wrap(
-            spacing: AtlasSpacing.xs,
-            runSpacing: AtlasSpacing.xs,
-            children: [
-              for (final o in options)
-                FilterChip(
-                  key: Key('$keyPrefix.${o.name}'),
-                  label: Text(label(o)),
-                  selected: selected.contains(o),
-                  showCheckmark: swatch == null,
-                  avatar: swatch == null
-                      ? null
-                      : Container(
-                          width: 16,
-                          height: 16,
-                          decoration: BoxDecoration(
-                            color: swatch!(o),
-                            shape: BoxShape.circle,
-                            border: Border.all(color: AtlasColors.hairline),
-                          ),
-                        ),
-                  onSelected: !enabled || (full && !selected.contains(o)) ? null : (_) => onTap(o),
+        backgroundColor: AtlasColors.background,
+        body: DecoratedBox(
+          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                LooklyTopBar(
+                  title: 'Profilni tahrirlash',
+                  backKey: const Key('profileEdit.back'),
+                  onBack: saving ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
                 ),
-            ],
+                Expanded(child: body),
+              ],
+            ),
           ),
-        ],
+        ),
       ),
     );
   }

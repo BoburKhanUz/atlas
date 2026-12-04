@@ -9,6 +9,7 @@ import '../../../core/widgets/atlas_brand.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/illustrated_page.dart';
+import '../../../core/widgets/lookly_choice_card.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
@@ -17,7 +18,6 @@ import '../data/options.dart';
 import '../onboarding_gate.dart';
 import '../providers.dart';
 import 'onboarding_controller.dart';
-import 'option_chips.dart';
 
 /// Welcome → style → profile → colours → finish. Every step after the
 /// welcome is optional; "Skip all" leaves at any time. Nothing is sent
