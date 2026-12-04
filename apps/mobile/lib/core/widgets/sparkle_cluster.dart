@@ -11,10 +11,7 @@ class SparkleCluster extends StatelessWidget {
   final Color color;
 
   /// Each star as (centre x, centre y, radius), as fractions of [size].
-  static const stars = [(0.6, 0.34, 0.32), (0.22, 0.66, 0.2), (0.86, 0.74, 0.11)];
-
-  /// The stars' centres (for tests and layout checks).
-  static List<(double, double)> get centres => [for (final (x, y, _) in stars) (x, y)];
+  static const _stars = [(0.6, 0.34, 0.32), (0.22, 0.66, 0.2), (0.86, 0.74, 0.11)];
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +31,7 @@ class _SparklePainter extends CustomPainter {
     final paint = Paint()
       ..color = color
       ..isAntiAlias = true;
-    for (final (fx, fy, fr) in SparkleCluster.stars) {
+    for (final (fx, fy, fr) in SparkleCluster._stars) {
       final c = Offset(fx * s, fy * s);
       final r = fr * s;
       // Four points joined by inward curves; the control points sit a little

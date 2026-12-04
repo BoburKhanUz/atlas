@@ -172,6 +172,10 @@ void main() {
     semantics.dispose();
     await tap(tester, find.byKey(const Key('weather.strip')));
     expect(find.byKey(const Key('weather.card')), findsOneWidget);
+    // The condition's icon (cloudy: Lucide's cloud) keeps its 28 pt inside the
+    // 56 pt circle.
+    final condition = find.descendant(of: find.byKey(const Key('weather.card')), matching: _glyph(LucideGlyph.cloud));
+    expect(tester.getSize(condition), const Size(28, 28));
     // The sheet is as tall as the card, not the whole screen.
     expect(tester.getSize(find.byType(BottomSheet)).height, lessThan(tester.view.physicalSize.height / 3 * 0.6));
     expect(find.byKey(const Key('weather.city')), findsOneWidget);
@@ -240,9 +244,11 @@ void main() {
     final row = find.byKey(const Key('outfit.list.o1'));
     await tap(tester, find.byKey(const Key('outfits.tab.recent')));
     expect(find.descendant(of: row, matching: _glyph(LucideGlyph.bookmarkFilled)), findsOneWidget);
-    expect(find.bySemanticsLabel(RegExp('Saqlangan')), findsWidgets);
+    // The row itself is read with "Saqlangan" (not only the tab's label).
+    expect(tester.getSemantics(row).label, contains('Saqlangan'));
     await tap(tester, find.byKey(const Key('outfits.tab.saved')));
     expect(find.descendant(of: row, matching: _glyph(LucideGlyph.bookmarkFilled)), findsNothing);
+    expect(tester.getSemantics(row).label, isNot(contains('Saqlangan')));
     semantics.dispose();
   });
 }

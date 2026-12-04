@@ -35,13 +35,23 @@ void main() {
     return bytes.getUint8((y * image.width + x) * 4) > 200;
   }
 
-  testWidgets('three solid stars: each centre is filled, the gaps between them are not', (tester) async {
-    final (image, bytes) = await paint(tester);
-    expect(image.width, 40);
-    for (final (x, y) in SparkleCluster.centres) {
+  // Measured on the mockup (m5-home.png, the violet card's sparkles in a
+  // square around them), as fractions of that square: each star's centre
+  // and the length of its arms.
+  const mockup = [(0.6, 0.34, 0.32), (0.22, 0.66, 0.2), (0.86, 0.74, 0.11)];
+
+  testWidgets('three solid four-point stars where the mockup has them', (tester) async {
+    final (image, bytes) = await paint(tester, size: 100);
+    expect(image.width, 100);
+    for (final (x, y, r) in mockup) {
       expect(lit(image, bytes, x, y), isTrue, reason: 'star at ($x, $y) is solid');
+      // Its four points reach out along the axes...
+      expect(lit(image, bytes, x + 0.7 * r, y), isTrue, reason: 'right point of ($x, $y)');
+      expect(lit(image, bytes, x, y - 0.7 * r), isTrue, reason: 'top point of ($x, $y)');
+      // ...with curved-in sides between them: not a circle or a diamond.
+      expect(lit(image, bytes, x + 0.4 * r, y - 0.4 * r), isFalse, reason: 'between the points of ($x, $y)');
     }
-    // Between the points of a star (concave sides) and in the corners: empty.
+    // The corners are empty.
     expect(lit(image, bytes, 0.02, 0.02), isFalse);
     expect(lit(image, bytes, 0.98, 0.02), isFalse);
   });

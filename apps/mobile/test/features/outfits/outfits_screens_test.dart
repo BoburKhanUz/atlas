@@ -228,6 +228,16 @@ void main() {
     // The chosen state fills its icon.
     expect(glyphIn('candidate.t1.like', LucideGlyph.thumbsUpFilled), findsOneWidget);
     expect(glyphIn('candidate.t1.dislike', LucideGlyph.thumbsDown), findsOneWidget);
+    // A screen reader hears the chosen one as selected.
+    expect(tester.getSemantics(find.byKey(const Key('candidate.t1.like'))), isSemantics(isSelected: true));
+    expect(tester.getSemantics(find.byKey(const Key('candidate.t1.dislike'))), isSemantics(isSelected: false));
+    // Changing one's mind: "Yoqmadi" fills and "Yoqdi" goes back to an outline.
+    await app.reveal(find.byKey(const Key('candidate.t1.dislike')));
+    expect(app.h.backend.calls('${P.outfits}/o1/feedback'), 2);
+    expect(glyphIn('candidate.t1.dislike', LucideGlyph.thumbsDownFilled), findsOneWidget);
+    expect(glyphIn('candidate.t1.like', LucideGlyph.thumbsUp), findsOneWidget);
+    expect(tester.getSemantics(find.byKey(const Key('candidate.t1.dislike'))), isSemantics(isSelected: true));
+    expect(tester.getSemantics(find.byKey(const Key('candidate.t1.like'))), isSemantics(isSelected: false));
     await app.reveal(find.byKey(const Key('candidate.t1.save')));
     expect(app.h.backend.to('${P.outfits}/o1').where((r) => r.method == 'PATCH'), hasLength(1));
     expect(find.byKey(const Key('candidate.t1.open')), findsOneWidget);

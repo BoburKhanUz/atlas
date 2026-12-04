@@ -34,11 +34,7 @@ class AtlasButton extends StatelessWidget {
               dimension: 20,
               child: CircularProgressIndicator(strokeWidth: 2.2, color: spinnerColor),
             )
-          : Row(
-              key: const ValueKey('label'),
-              mainAxisSize: MainAxisSize.min,
-              children: [Flexible(child: Text(label, overflow: TextOverflow.ellipsis))],
-            ),
+          : Text(label, key: const ValueKey('label'), overflow: TextOverflow.ellipsis),
     );
 
     final button = switch (variant) {

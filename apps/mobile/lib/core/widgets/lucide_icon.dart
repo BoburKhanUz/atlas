@@ -6,11 +6,18 @@ import 'package:material_ui/material_ui.dart';
 /// stroke 2, round caps and joins), so no icon package or font is needed.
 @immutable
 class LucideGlyph {
-  const LucideGlyph._(this.name, this.paths, [this.circles = const [], this.rects = const []]) : filled = false;
+  const LucideGlyph._(this.name, this.paths, [this.circles = const [], this.rects = const []])
+    : filled = false,
+      fillGap = null;
 
   /// The same outline filled inside: a chosen state ("Yoqdi" pressed, an
   /// outfit saved), as the stroke-only Lucide set has no filled icons.
-  const LucideGlyph._filled(this.name, this.paths) : circles = const [], rects = const [], filled = true;
+  /// [fillGap] is a band (from x, to x, in the 24 box) left unfilled, so a
+  /// part of the shape stays apart (a thumb's cuff from the hand).
+  const LucideGlyph._filled(this.name, this.paths, {this.fillGap})
+    : circles = const [],
+      rects = const [],
+      filled = true;
 
   /// The Lucide name, as on lucide.dev.
   final String name;
@@ -26,6 +33,9 @@ class LucideGlyph {
 
   /// Filled inside as well as stroked.
   final bool filled;
+
+  /// For a filled glyph: the band (from x, to x) the fill leaves out.
+  final (double, double)? fillGap;
 
   static const house = LucideGlyph._('house', [
     'M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8',
@@ -315,14 +325,16 @@ class LucideGlyph {
     'M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z',
   ];
   static const thumbsUp = LucideGlyph._('thumbs-up', _thumbsUp);
-  static const thumbsUpFilled = LucideGlyph._filled('thumbs-up', _thumbsUp);
+  // The gap sits just right of the cuff line (x 7, stroke 2).
+  static const thumbsUpFilled = LucideGlyph._filled('thumbs-up', _thumbsUp, fillGap: (8, 9.5));
 
   static const _thumbsDown = [
     'M17 14V2',
     'M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z',
   ];
   static const thumbsDown = LucideGlyph._('thumbs-down', _thumbsDown);
-  static const thumbsDownFilled = LucideGlyph._filled('thumbs-down', _thumbsDown);
+  // The gap sits just left of the cuff line (x 17, stroke 2).
+  static const thumbsDownFilled = LucideGlyph._filled('thumbs-down', _thumbsDown, fillGap: (14.5, 16));
 
   static const circleCheck = LucideGlyph._('circle-check', ['m9 12 2 2 4-4'], [(12, 12, 10)]);
 
@@ -404,6 +416,15 @@ class LucideGlyph {
 
   static final _outlines = <String, Path>{};
 
+  /// What a filled glyph fills: the outline less its [fillGap].
+  Path get fill => _fills.putIfAbsent(toString(), () {
+    final gap = fillGap;
+    if (gap == null) return outline;
+    return Path.combine(PathOperation.difference, outline, Path()..addRect(Rect.fromLTRB(gap.$1, -1, gap.$2, 25)));
+  });
+
+  static final _fills = <String, Path>{};
+
   @override
   String toString() => 'LucideGlyph($name${filled ? ', filled' : ''})';
 }
@@ -439,7 +460,7 @@ class _LucidePainter extends CustomPainter {
       ..scale(scale);
     if (glyph.filled) {
       canvas.drawPath(
-        glyph.outline,
+        glyph.fill,
         Paint()
           ..color = color
           ..style = PaintingStyle.fill

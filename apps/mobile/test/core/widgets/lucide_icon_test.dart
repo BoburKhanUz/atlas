@@ -188,6 +188,30 @@ void main() {
     }
 
     // A chosen state ("Yoqdi" pressed, an outfit saved) fills the shape.
+    // Points are in Lucide's 24 box; drawn at 48 px for a clean sample.
+    Future<Color> colourAt(WidgetTester tester, LucideGlyph g, Offset p) async {
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        Center(
+          child: RepaintBoundary(
+            key: key,
+            child: ColoredBox(
+              color: const Color(0xFFFFFFFF),
+              child: LucideIcon(g, size: 48, color: const Color(0xFF000000)),
+            ),
+          ),
+        ),
+      );
+      final image = await tester.runAsync(
+        () => (tester.renderObject(find.byKey(key)) as RenderRepaintBoundary).toImage(),
+      );
+      final bytes = await tester.runAsync(() => image!.toByteData());
+      final i = ((p.dy * 2).floor() * image!.width + (p.dx * 2).floor()) * 4;
+      return Color.fromARGB(255, bytes!.getUint8(i), bytes.getUint8(i + 1), bytes.getUint8(i + 2));
+    }
+
+    const ink = Color(0xFF000000);
+    const paper = Color(0xFFFFFFFF);
     for (final (outline, filled, inside) in [
       (LucideGlyph.bookmark, LucideGlyph.bookmarkFilled, const Offset(12, 10)),
       (LucideGlyph.thumbsUp, LucideGlyph.thumbsUpFilled, const Offset(15, 16)),
@@ -195,29 +219,22 @@ void main() {
     ]) {
       testWidgets('${filled.name}: the same outline, filled inside', (tester) async {
         expect(filled.paths, outline.paths);
-        Future<Color> centre(LucideGlyph g) async {
-          final key = GlobalKey();
-          await tester.pumpWidget(
-            Center(
-              child: RepaintBoundary(
-                key: key,
-                child: ColoredBox(
-                  color: const Color(0xFFFFFFFF),
-                  child: LucideIcon(g, size: 24, color: const Color(0xFF000000)),
-                ),
-              ),
-            ),
-          );
-          final image = await tester.runAsync(
-            () => (tester.renderObject(find.byKey(key)) as RenderRepaintBoundary).toImage(),
-          );
-          final bytes = await tester.runAsync(() => image!.toByteData());
-          final i = (inside.dy.toInt() * image!.width + inside.dx.toInt()) * 4;
-          return Color.fromARGB(255, bytes!.getUint8(i), bytes.getUint8(i + 1), bytes.getUint8(i + 2));
-        }
+        expect(await colourAt(tester, outline, inside), paper, reason: 'the outline is hollow');
+        expect(await colourAt(tester, filled, inside), ink, reason: 'the chosen state is filled');
+      });
+    }
 
-        expect(await centre(outline), const Color(0xFFFFFFFF), reason: 'the outline is hollow');
-        expect(await centre(filled), const Color(0xFF000000), reason: 'the chosen state is filled');
+    // A filled thumb keeps its cuff apart from the hand, as a filled thumb
+    // icon does: the cuff is solid, then a thin gap beside the cuff's line
+    // (x 7 up, x 17 down; stroke 2), then the solid hand.
+    for (final (glyph, cuff, gap, hand) in [
+      (LucideGlyph.thumbsUpFilled, const Offset(4, 16), const Offset(8.75, 16), const Offset(15, 16)),
+      (LucideGlyph.thumbsDownFilled, const Offset(20, 8), const Offset(15.25, 8), const Offset(9, 8)),
+    ]) {
+      testWidgets('${glyph.name}, filled: the cuff stays apart from the hand', (tester) async {
+        expect(await colourAt(tester, glyph, cuff), ink, reason: 'the cuff is solid');
+        expect(await colourAt(tester, glyph, gap), paper, reason: 'a gap beside the cuff line');
+        expect(await colourAt(tester, glyph, hand), ink, reason: 'the hand is solid');
       });
     }
   });

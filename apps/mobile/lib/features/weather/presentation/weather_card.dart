@@ -36,8 +36,9 @@ class WeatherCard extends ConsumerWidget {
               Container(
                 width: 56,
                 height: 56,
+                alignment: Alignment.center,
                 decoration: const BoxDecoration(color: AtlasColors.sand, shape: BoxShape.circle),
-                child: LucideIcon(weatherGlyph(weather.condition), color: AtlasColors.ink, size: 28),
+                child: LucideIcon(OutfitLabels.weatherGlyph(weather.condition), color: AtlasColors.ink, size: 28),
               ),
               const SizedBox(width: AtlasSpacing.md),
               Text(
@@ -164,18 +165,6 @@ class WeatherCard extends ConsumerWidget {
     null => 'Obrazlar ob-havoga mos bo‘lishi uchun joylashuvingiz yoki shahringiz kerak. Joylashuv faqat siz ruxsat berganda bir marta olinadi.',
   };
 }
-
-/// An icon for the backend's canonical weather condition.
-LucideGlyph weatherGlyph(String condition) => switch (condition) {
-  'clear' => LucideGlyph.sun,
-  'partly_cloudy' => LucideGlyph.cloudSun,
-  'cloudy' => LucideGlyph.cloud,
-  'rain' => LucideGlyph.cloudRain,
-  'thunderstorm' => LucideGlyph.cloudLightning,
-  'snow' => LucideGlyph.snowflake,
-  'fog' => LucideGlyph.cloudFog,
-  _ => LucideGlyph.thermometer,
-};
 
 /// The manual city list (no geocoding service).
 Future<void> showCityPicker(BuildContext context, WidgetRef ref) async {
