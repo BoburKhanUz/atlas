@@ -44,7 +44,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | Version for the store | Claude, at release | `pubspec.yaml` `version` and `build_info.dart` together (a test keeps them equal); the server's release commit recorded |
 | Release App Bundle on the internal testing track | Claude builds, owner uploads | Internal → closed → production; staged rollout 1% → 5% → 20% → 100% |
 | Data safety form | Owner, with Claude's draft | Account e-mail and name, style preferences, wardrobe photos (EXIF removed), approximate location (sent rounded, not stored), selfie (analysed once, colours kept), chat messages, crash reports |
-| Store listing in Uzbek: text, screenshots, content rating | Owner, with Claude's draft | The rating questionnaire must agree with the 18+ confirmation |
+| Store listing in Uzbek: text, screenshots, content rating | Owner, with Claude's draft | The rating questionnaire must agree with the age rule: 13 and older, 13 to 17 with a parent's or guardian's consent |
 | AI-generated content labelled in the app | Decide in M6 | The stylist and the outfit explanations come from AI; check what Google Play asks for at submission |
 | Legal texts final | Owner: company name and a lawyer | The privacy policy and terms carry draft placeholders; changing them bumps the legal version |
 | support@lookly.uz exists | Owner | Named on the deletion page and in the store listing |
