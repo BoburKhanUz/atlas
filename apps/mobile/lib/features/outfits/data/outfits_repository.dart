@@ -66,7 +66,7 @@ class OutfitsRepository {
   OutfitsRepository(this._client);
   final AtlasApiClient _client;
 
-  /// Suggestions from the backend. Weather: [weather] when the app already
+  /// Candidates from the backend. Weather: [weather] when the app already
   /// has it, else [location] (rounded) for the server to look it up, else
   /// none.
   Future<GeneratedOutfits> generate({

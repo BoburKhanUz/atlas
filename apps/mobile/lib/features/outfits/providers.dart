@@ -20,7 +20,7 @@ final outfitSeedProvider = Provider<int Function()>(
       () => DateTime.now().millisecondsSinceEpoch,
 );
 
-/// Suggestions, the chosen occasion and per-candidate save/feedback state
+/// The candidates, the chosen occasion and per-candidate save/feedback state
 /// (rebuilt per user).
 final generateControllerProvider = NotifierProvider<GenerateController, GenerateState>(GenerateController.new);
 

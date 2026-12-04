@@ -1,4 +1,5 @@
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/features/auth/domain/birth_date_rules.dart';
 import 'package:atlas_mobile/features/auth/presentation/auth_messages.dart';
 import 'package:atlas_mobile/features/auth/presentation/birth_date_field.dart';
@@ -304,5 +305,55 @@ void main() {
       find.descendant(of: find.byKey(const Key('register.password')), matching: find.byType(EditableText)),
     );
     expect(field.textInputAction, TextInputAction.done, reason: 'the next field is a picker, not a keyboard');
+  });
+
+  group('reduced motion', () {
+    setUp(() {
+      final dispatcher = TestWidgetsFlutterBinding.instance.platformDispatcher;
+      dispatcher.accessibilityFeaturesTestValue = const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+    });
+
+    testWidgets('a wheel stepped by a screen reader jumps to the next row in one frame', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final app = await open(tester);
+      await app.tap(find.byKey(const Key('register.birthDate')));
+      tester.semantics.performAction(find.semantics.byLabel('Oy'), SemanticsAction.increase);
+      await tester.pump();
+      expect(tester.widget<Text>(find.byKey(const Key('birthDate.value'))).data, '2006-yil 1-fevral');
+      semantics.dispose();
+    });
+
+    testWidgets('a password rule is ticked in the frame it is met', (tester) async {
+      await open(tester);
+      await tester.enterText(find.byKey(const Key('register.password')), 'abcdefgh');
+      await tester.pump();
+      final rule = find.bySemanticsLabel('Kamida 8 ta belgi: bajarildi');
+      final circle = tester.widget<DecoratedBox>(find.descendant(of: rule, matching: find.byType(DecoratedBox)).first);
+      expect((circle.decoration as BoxDecoration).color, AtlasColors.success);
+    });
+
+    testWidgets('a too young birth date: the page is at the field in one frame', (tester) async {
+      tester.view.physicalSize = const Size(320 * 3, 480 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final app = await open(tester);
+      await app.fillRegister();
+      await app.tap(find.byKey(const Key('register.birthDate')));
+      await turn(tester, 'year', 7); // 2013
+      await turn(tester, 'month', 11); // dekabr
+      await turn(tester, 'day', 3); // 4: 13 tomorrow
+      await app.tap(find.byKey(const Key('birthDate.done')));
+      await app.tickConsent();
+      await tester.ensureVisible(find.byKey(const Key('register.submit')));
+      await app.settle();
+      final field = find.byKey(const Key('register.birthDate'));
+      expect(tester.getRect(field).top, lessThan(0), reason: 'the field is above the screen before the tap');
+      await tester.tap(find.byKey(const Key('register.submit')));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.getRect(field).top, greaterThanOrEqualTo(0));
+      expect(app.h.backend.calls(P.register), 0);
+    });
   });
 }
