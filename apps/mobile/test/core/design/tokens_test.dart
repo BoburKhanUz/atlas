@@ -59,12 +59,12 @@ void main() {
       'violet on lavender (the open tab)': (AtlasColors.accent, AtlasColors.accentSoft, 4.5),
       'grey-violet tabs on the glass': (AtlasColors.tabInactive, AtlasColors.surface, 4.5),
       'grey-violet tabs on the darkest haze': (AtlasColors.tabInactive, const Color(0xFFEBE1FF), 4.5),
-      'white on both ends of the red pill (delete account)': (
+      'white on the red pill\'s light end (delete account)': (
         AtlasColors.onAccent,
         AtlasColors.dangerCard.colors.last,
         4.5,
       ),
-      'white on the deep end of the red pill': (AtlasColors.onAccent, AtlasColors.dangerCard.colors.first, 4.5),
+      'white on the red pill\'s deep end': (AtlasColors.onAccent, AtlasColors.dangerCard.colors.first, 4.5),
     };
     cases.forEach((name, c) {
       test('$name ≥ ${c.$3}:1', () {

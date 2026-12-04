@@ -134,6 +134,15 @@ void main() {
 
     await tester.scrollUntilVisible(_key('delete.typed'), 200, scrollable: _list());
     expect(find.text('Tasdiqlash uchun “O‘CHIRISH” deb yozing:', findRichText: true), findsOneWidget);
+    final prompt = tester.widget<RichText>(
+      find.byWidgetPredicate((w) => w is RichText && w.text.toPlainText().startsWith('Tasdiqlash uchun')),
+    );
+    final bold = <String>[];
+    prompt.text.visitChildren((span) {
+      if (span is TextSpan && span.text != null && span.style?.fontWeight == FontWeight.w800) bold.add(span.text!);
+      return true;
+    });
+    expect(bold, ['“O‘CHIRISH”'], reason: 'only the word is bold');
     final pill = _confirm(tester);
     expect(
       (pill.label, pill.glyph, pill.danger, pill.expand),
@@ -149,14 +158,17 @@ void main() {
     _phone(tester);
     final app = await _open(tester);
     InputBorder? border() => tester.widget<TextField>(_key('delete.typed')).decoration?.enabledBorder;
+    Color? fill() => tester.widget<TextField>(_key('delete.typed')).decoration?.fillColor;
 
     await _type(app, 'ochir');
     expect(_confirm(tester).onPressed, isNull);
     expect(border()?.borderSide.color, isNot(AtlasColors.error));
+    expect(fill(), AtlasColors.lilac);
 
     await _type(app, "o'chirish"); // what a phone keyboard gives
     expect(_confirm(tester).onPressed, isNotNull);
     expect(border()?.borderSide.color, AtlasColors.error);
+    expect(fill(), AtlasColors.surface);
     expect(
       tester.widget<TextField>(_key('delete.typed')).decoration?.focusedBorder?.borderSide.color,
       AtlasColors.error,
@@ -273,21 +285,26 @@ void main() {
     expect(app.router.routerDelegate.currentConfiguration.uri.toString(), AtlasRoutes.profile);
   });
 
-  testWidgets('screen readers: the title is a header, each lost thing is read, the pill says it is off', (
-    tester,
-  ) async {
-    _phone(tester);
-    final semantics = tester.ensureSemantics();
-    await _open(tester);
-    expect(tester.getSemantics(find.text('Bu amalni qaytarib bo‘lmaydi')), isSemantics(isHeader: true));
-    expect(find.bySemanticsLabel(RegExp('Barcha obrazlaringiz')), findsOneWidget);
-    await tester.scrollUntilVisible(_key('delete.typed'), 200, scrollable: _list());
-    expect(
-      tester.getSemantics(_key('delete.confirm')),
-      isSemantics(label: 'Hisobni butunlay o‘chirish', isButton: true, hasEnabledState: true, isEnabled: false),
-    );
-    semantics.dispose();
-  });
+  testWidgets(
+    'screen readers: the title is a header, the card reads every lost thing in order, the pill says it is off',
+    (tester) async {
+      _phone(tester);
+      final semantics = tester.ensureSemantics();
+      await _open(tester);
+      expect(tester.getSemantics(find.text('Bu amalni qaytarib bo‘lmaydi')), isSemantics(isHeader: true));
+      // The card is read as one item: its title, then each lost thing on its own line.
+      expect(
+        tester.getSemantics(_key('delete.explanation')),
+        isSemantics(label: ['Hisobingiz darhol va butunlay o‘chiriladi:', for (final (_, l) in _lost) l].join('\n')),
+      );
+      await tester.scrollUntilVisible(_key('delete.typed'), 200, scrollable: _list());
+      expect(
+        tester.getSemantics(_key('delete.confirm')),
+        isSemantics(label: 'Hisobni butunlay o‘chirish', isButton: true, hasEnabledState: true, isEnabled: false),
+      );
+      semantics.dispose();
+    },
+  );
 
   /// No text on the page is split inside a word or cut by a line limit.
   void expectWhole(WidgetTester tester, String where) {
