@@ -42,6 +42,8 @@ class SelfieAnalysisScreen extends ConsumerWidget {
     final bottom = AtlasSpacing.md + MediaQuery.paddingOf(context).bottom;
     final padding = EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, bottom);
     final errorStyle = text.bodyMedium?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600);
+    // Opened directly there is nothing to go back to: land on the colour profile.
+    void leave() => context.canPop() ? context.pop() : context.go(AtlasRoutes.profileColor);
 
     final Widget body = switch (s.phase) {
       SelfiePhase.consent || SelfiePhase.picking => ListView(
@@ -186,7 +188,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
             label: 'Tayyor',
             glyph: LucideGlyph.check,
             expand: true,
-            onPressed: () => context.pop(),
+            onPressed: leave,
           ),
         ],
       ),
@@ -234,10 +236,13 @@ class SelfieAnalysisScreen extends ConsumerWidget {
         key: const Key('selfie.unknown'),
         padding: padding,
         children: [
-          const ColorNotice(
-            text:
-                'Javob kelmadi: bu tahlil bajarilganmi — noma’lum. Quyida serverdagi joriy natija ko‘rsatilgan '
-                '(sanasiga qarang).',
+          Semantics(
+            liveRegion: true,
+            child: const ColorNotice(
+              text:
+                  'Javob kelmadi: bu tahlil bajarilganmi — noma’lum. Quyida serverdagi joriy natija ko‘rsatilgan '
+                  '(sanasiga qarang).',
+            ),
           ),
           const SizedBox(height: AtlasSpacing.md),
           switch (s.serverCurrent) {
@@ -262,7 +267,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
             glyph: LucideGlyph.x,
             filled: false,
             expand: true,
-            onPressed: () => context.pop(),
+            onPressed: leave,
           ),
         ],
       ),
@@ -277,11 +282,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
             bottom: false,
             child: Column(
               children: [
-                LooklyTopBar(
-                  title: 'Selfi tahlili',
-                  backKey: const Key('selfie.back'),
-                  onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profileColor),
-                ),
+                LooklyTopBar(title: 'Selfi tahlili', backKey: const Key('selfie.back'), onBack: busy ? null : leave),
                 Expanded(child: FadedEdges(child: body)),
               ],
             ),

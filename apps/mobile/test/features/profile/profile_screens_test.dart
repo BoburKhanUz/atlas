@@ -290,7 +290,7 @@ void main() {
       await app.tap(find.byKey(const Key('color.confirmDelete')));
       expect(app.h.backend.to(P.colorProfile).where((r) => r.method == 'DELETE'), hasLength(1));
       expect(find.byKey(const Key('color.notAnalysed')), findsOneWidget);
-      expect(find.text('Rang profili o‘chirildi.'), findsOneWidget);
+      expect(find.text('Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.'), findsOneWidget);
     },
   );
 

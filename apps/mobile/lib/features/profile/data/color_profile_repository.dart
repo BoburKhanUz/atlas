@@ -68,9 +68,10 @@ sealed class ColorProfileState {
   const ColorProfileState();
 }
 
+/// No profile yet. The server's `message` is not kept: the app says it in
+/// its own words (the colour profile page, M5.15).
 final class NotAnalysed extends ColorProfileState {
-  const NotAnalysed(this.message);
-  final String message;
+  const NotAnalysed();
 }
 
 final class Analysed extends ColorProfileState {
@@ -90,7 +91,7 @@ class ColorProfileRepository {
     final r = await _client.call((api) => api.getProfileApi().getColorProfile());
     return switch (r.oneOf.value) {
       final ColorProfileResponseOneOf1 a => Analysed(_ofCurrent(a.colorProfile), a.disclaimer),
-      final ColorProfileResponseOneOf n => NotAnalysed(n.message),
+      ColorProfileResponseOneOf() => const NotAnalysed(),
       _ => throw StateError('unexpected colour profile variant'),
     };
   }

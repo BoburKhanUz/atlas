@@ -5,6 +5,7 @@ import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
 import 'package:atlas_mobile/features/profile/presentation/color_profile_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_screen.dart';
+import 'package:dio/dio.dart' show DioExceptionType;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -37,6 +38,9 @@ Map<String, Object?> _profile({
 
 Finder _key(String k) => find.byKey(Key(k));
 
+const _deleted = 'Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.';
+const _serverError = 'Serverda xatolik yuz berdi. Birozdan so‘ng qayta urinib ko‘ring.';
+
 Future<ProfileApp> _open(
   WidgetTester tester, {
   Map<String, Object?>? profile,
@@ -50,6 +54,14 @@ Future<ProfileApp> _open(
 }
 
 Finder _list() => find.byType(Scrollable).last;
+
+/// Scrolls to the pill [k] (lists build lazily), then reads what it shows.
+Future<(String, LucideGlyph?, bool)> _pill(WidgetTester tester, String k) async {
+  await tester.scrollUntilVisible(_key(k), 200, scrollable: _list());
+  await tester.pump();
+  final p = tester.widget<LooklyPillButton>(_key(k));
+  return (p.label, p.glyph, p.filled);
+}
 
 void main() {
   setUpAll(loadAppFonts);
@@ -165,13 +177,18 @@ void main() {
     await app.tap(_key('color.confirmDelete'));
     expect(tester.widget<RoundIconButton>(_key('color.delete')).loading, isTrue);
     expect(tester.widget<RoundIconButton>(_key('color.delete')).onPressed, isNull);
+    expect(tester.widget<RoundIconButton>(_key('color.back')).onPressed, isNull, reason: 'stay for the outcome');
+    await tester.binding.handlePopRoute(); // the system back button
+    await app.settle();
+    expect(find.byType(ColorProfileScreen), findsOneWidget, reason: 'the page is not left while the delete is sent');
     await tester.scrollUntilVisible(_key('color.reanalyze'), 200, scrollable: _list());
     expect(tester.widget<LooklyPillButton>(_key('color.reanalyze')).onPressed, isNull);
     gate.open();
     await app.settle();
     expect(app.h.backend.to(P.colorProfile).where((r) => r.method == 'DELETE'), hasLength(1));
     expect(_key('color.notAnalysed'), findsOneWidget);
-    expect(find.text('Rang profili o‘chirildi.'), findsOneWidget);
+    expect(find.text(_deleted), findsOneWidget, reason: 'says it is gone and how to get one again');
+    expect(tester.widget<RoundIconButton>(_key('color.back')).onPressed, isNotNull);
   });
 
   testWidgets('a failed delete keeps the profile and says why; the trash works again', (tester) async {
@@ -181,8 +198,8 @@ void main() {
     await app.tap(_key('color.delete'));
     await app.tap(_key('color.confirmDelete'));
     expect(_key('color.analysed'), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
-    expect(find.text('Rang profili o‘chirildi.'), findsNothing);
+    expect(find.descendant(of: find.byType(SnackBar), matching: find.text(_serverError)), findsOneWidget);
+    expect(find.text(_deleted), findsNothing);
     final trash = tester.widget<RoundIconButton>(_key('color.delete'));
     expect((trash.loading, trash.onPressed != null), (false, true));
   });
@@ -196,7 +213,7 @@ void main() {
     await app.settle();
     expect(app.h.backend.to(P.colorProfile).where((r) => r.method == 'GET'), hasLength(2));
     expect(_key('color.analysed'), findsOneWidget);
-    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.descendant(of: find.byType(SnackBar), matching: find.text(_serverError)), findsOneWidget);
   });
 
   testWidgets('selfie consent: the five promises, the tip, two pills; nothing leaves while it is analysed', (
@@ -224,6 +241,111 @@ void main() {
     await app.settle();
     expect(_key('selfie.done'), findsOneWidget);
     expect(tester.widget<RoundIconButton>(_key('selfie.back')).onPressed, isNotNull);
+  });
+
+  testWidgets('selfie outcomes: a refused photo, a failed analysis, the result — what happened, then the ways on', (
+    tester,
+  ) async {
+    final app = ProfileApp(tester);
+    app.h.backend.script(P.analyze, [
+      JsonReply(422, errorBody('SKIN_NOT_VISIBLE')),
+      JsonReply(503, errorBody('ANALYSIS_UNAVAILABLE')),
+      JsonReply(200, analysisJson()),
+    ]);
+    await app.start(at: AtlasRoutes.profileColor);
+    await app.open(_key('color.analyze'));
+
+    await app.reveal(_key('selfie.gallery'));
+    expect(_key('selfie.rejected'), findsOneWidget);
+    expect(find.textContaining('yuz terisi yetarlicha ko‘rinmadi'), findsOneWidget);
+    expect(await _pill(tester, 'selfie.again'), ('Boshqa rasm', LucideGlyph.camera, true));
+    await app.tap(_key('selfie.again'));
+    expect(_key('selfie.consent'), findsOneWidget, reason: 'a new photo starts from the consent');
+
+    await app.reveal(_key('selfie.gallery'));
+    expect(_key('selfie.failed'), findsOneWidget);
+    expect(await _pill(tester, 'selfie.retry'), ('Qayta urinish', LucideGlyph.refresh, true));
+    expect(await _pill(tester, 'selfie.other'), ('Boshqa rasm', LucideGlyph.camera, false));
+    await app.tap(_key('selfie.retry'));
+    expect(app.h.backend.calls(P.analyze), 3, reason: 'the same photo, sent again only on the tap');
+
+    expect(_key('selfie.done'), findsOneWidget);
+    expect(await _pill(tester, 'selfie.finish'), ('Tayyor', LucideGlyph.check, true));
+    await app.reveal(_key('selfie.finish'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(SelfieAnalysisScreen), findsNothing);
+    expect(find.byType(ColorProfileScreen), findsOneWidget);
+  });
+
+  testWidgets('selfie, a failed analysis: "Boshqa rasm" goes back to the consent without sending', (tester) async {
+    final app = ProfileApp(tester);
+    app.h.backend.script(P.analyze, [JsonReply(503, errorBody('ANALYSIS_UNAVAILABLE'))]);
+    await app.start(at: AtlasRoutes.profileColorAnalyze);
+    await app.reveal(_key('selfie.gallery'));
+    await app.tap(_key('selfie.other'));
+    expect(_key('selfie.consent'), findsOneWidget);
+    expect(app.h.backend.calls(P.analyze), 1);
+  });
+
+  testWidgets('selfie, a lost answer and no profile on the server: says so; "Yopish" leaves', (tester) async {
+    final app = ProfileApp(tester);
+    app.h.backend.script(P.analyze, [TransportFailure(DioExceptionType.receiveTimeout)]);
+    await app.start(at: AtlasRoutes.profileColor);
+    await app.open(_key('color.analyze'));
+    await app.reveal(_key('selfie.gallery'));
+    expect(_key('selfie.unknown'), findsOneWidget);
+    expect(_key('selfie.unknown.none'), findsOneWidget);
+    expect(await _pill(tester, 'selfie.analyseAgain'), ('Qayta tahlil qilish', LucideGlyph.refresh, true));
+    expect(await _pill(tester, 'selfie.close'), ('Yopish', LucideGlyph.x, false));
+    await app.reveal(_key('selfie.close'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(SelfieAnalysisScreen), findsNothing);
+    expect(app.h.backend.calls(P.analyze), 1, reason: 'nothing re-sent on its own');
+  });
+
+  testWidgets('selfie opened directly (nothing to go back to): "Tayyor" and "Yopish" land on the colour profile', (
+    tester,
+  ) async {
+    final app = ProfileApp(tester);
+    app.h.backend.script(P.analyze, [
+      JsonReply(200, analysisJson()),
+      TransportFailure(DioExceptionType.receiveTimeout),
+    ]);
+    await app.start(at: AtlasRoutes.profileColorAnalyze);
+    expect(app.router.canPop(), isFalse);
+    await app.reveal(_key('selfie.gallery'));
+    await app.reveal(_key('selfie.finish'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ColorProfileScreen), findsOneWidget);
+
+    app.router.go(AtlasRoutes.profileColorAnalyze);
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    await app.reveal(_key('selfie.gallery'));
+    expect(_key('selfie.unknown'), findsOneWidget);
+    await app.reveal(_key('selfie.close'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ColorProfileScreen), findsOneWidget);
+  });
+
+  testWidgets('screen readers hear the lost-answer notice when it appears', (tester) async {
+    final app = ProfileApp(tester);
+    app.h.backend.script(P.analyze, [TransportFailure(DioExceptionType.receiveTimeout)]);
+    await app.start(at: AtlasRoutes.profileColorAnalyze);
+    await app.reveal(_key('selfie.gallery'));
+    expect(
+      find.ancestor(
+        of: find.textContaining('Javob kelmadi'),
+        matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.liveRegion == true),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('screen readers: the buttons, each attribute as one line', (tester) async {
@@ -345,6 +467,73 @@ void main() {
         expect(tester.getRect(_key(k)).left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5), reason: k);
       }
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('$w×$h at text $scale: a weak result without a season, and every selfie outcome, nothing cut', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(w * 3, h * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+      tester.view.viewPadding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = ProfileApp(tester);
+      app.h.backend.script(P.colorProfile, [
+        JsonReply(200, {
+          'status': 'analyzed',
+          'colorProfile': {...colorCore(), 'season': null, 'undertone': 'unknown', 'confidence': 0.2},
+          'disclaimer': disclaimer,
+        }),
+        JsonReply(200, notAnalysedJson()),
+      ]);
+      app.h.backend.script(P.analyze, [
+        JsonReply(
+          422,
+          errorBody(
+            'PHOTO_QUALITY_TOO_LOW',
+            details: [
+              {'path': 'reason', 'message': 'background'},
+            ],
+          ),
+        ),
+        JsonReply(503, errorBody('ANALYSIS_UNAVAILABLE')),
+        TransportFailure(DioExceptionType.receiveTimeout),
+        JsonReply(200, analysisJson(confidence: 0.1)),
+      ]);
+      await app.start(at: AtlasRoutes.profileColor);
+      expect(tester.takeException(), isNull);
+      expect(_key('color.lowConfidence'), findsOneWidget);
+      expect(_key('color.noSeason'), findsOneWidget);
+      await walk(tester, 'weak result');
+
+      Future<void> outcome(String state, List<String> pills) async {
+        expect(_key(state), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: state);
+        await walk(tester, state);
+        for (final k in pills) {
+          await tester.scrollUntilVisible(_key(k), 200, scrollable: _list());
+          await tester.pump();
+          expectTarget(tester, k, w);
+          expect(tester.getRect(_key(k)).left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5), reason: k);
+          expect(tester.getRect(_key(k)).bottom, lessThanOrEqualTo(h - bottom + 0.5), reason: k);
+        }
+      }
+
+      app.router.go(AtlasRoutes.profileColorAnalyze);
+      await tester.pump(const Duration(seconds: 1));
+      await app.settle();
+      await app.reveal(_key('selfie.gallery'));
+      await outcome('selfie.rejected', ['selfie.again']);
+      await app.tap(_key('selfie.again'));
+      await app.reveal(_key('selfie.gallery'));
+      await outcome('selfie.failed', ['selfie.retry', 'selfie.other']);
+      await app.tap(_key('selfie.retry'));
+      await outcome('selfie.unknown', ['selfie.analyseAgain', 'selfie.close']);
+      await app.tap(_key('selfie.analyseAgain'));
+      await outcome('selfie.done', ['selfie.finish']);
+      expect(_key('color.lowConfidence'), findsOneWidget);
     });
 
     testWidgets('$w×$h at text $scale: before any analysis the pill is pinned and the words whole', (tester) async {

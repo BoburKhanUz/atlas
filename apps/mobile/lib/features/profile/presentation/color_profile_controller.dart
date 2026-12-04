@@ -53,10 +53,7 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
     try {
       await ref.read(colorProfileRepositoryProvider).delete();
       if (!ref.mounted) return;
-      state = const ColorProfileViewState(
-        status: ColorProfileStatus.ready,
-        current: NotAnalysed('Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.'),
-      );
+      state = const ColorProfileViewState(status: ColorProfileStatus.ready, current: NotAnalysed());
     } catch (error, stack) {
       final f = failureOf(error, stack);
       if (!ref.mounted) return;

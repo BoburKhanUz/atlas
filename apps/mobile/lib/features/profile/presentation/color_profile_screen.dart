@@ -38,7 +38,9 @@ class ColorProfileScreen extends ConsumerWidget {
       final messenger = ScaffoldMessenger.of(context);
       final failure = next.failure;
       if (prev?.deleting == true && !next.deleting && failure == null) {
-        messenger.showSnackBar(const SnackBar(content: Text('Rang profili o‘chirildi.')));
+        messenger.showSnackBar(
+          const SnackBar(content: Text('Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.')),
+        );
       } else if (next.current != null && failure != null && failure != prev?.failure) {
         // A failed delete or refresh keeps the profile on screen and says so.
         messenger.showSnackBar(SnackBar(content: Text(failure.userMessage)));
@@ -79,32 +81,36 @@ class ColorProfileScreen extends ConsumerWidget {
         ),
       ),
     };
-    return Scaffold(
-      backgroundColor: AtlasColors.background,
-      body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
-        child: SafeArea(
-          bottom: false,
-          child: Column(
-            children: [
-              LooklyTopBar(
-                title: 'Rang profili',
-                backKey: const Key('color.back'),
-                onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
-                actions: [
-                  if (s.current is Analysed)
-                    RoundIconButton(
-                      key: const Key('color.delete'),
-                      glyph: LucideGlyph.trash,
-                      label: 'Rang profilini o‘chirish',
-                      color: AtlasColors.error,
-                      loading: s.deleting,
-                      onPressed: s.status == ColorProfileStatus.ready ? () => _confirmDelete(context, c) : null,
-                    ),
-                ],
-              ),
-              Expanded(child: body),
-            ],
+    // While the delete is sent the page stays, so its outcome is seen.
+    return PopScope(
+      canPop: !s.deleting,
+      child: Scaffold(
+        backgroundColor: AtlasColors.background,
+        body: DecoratedBox(
+          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          child: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                LooklyTopBar(
+                  title: 'Rang profili',
+                  backKey: const Key('color.back'),
+                  onBack: s.deleting ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+                  actions: [
+                    if (s.current is Analysed)
+                      RoundIconButton(
+                        key: const Key('color.delete'),
+                        glyph: LucideGlyph.trash,
+                        label: 'Rang profilini o‘chirish',
+                        color: AtlasColors.error,
+                        loading: s.deleting,
+                        onPressed: s.status == ColorProfileStatus.ready ? () => _confirmDelete(context, c) : null,
+                      ),
+                  ],
+                ),
+                Expanded(child: body),
+              ],
+            ),
           ),
         ),
       ),
@@ -391,6 +397,8 @@ class _Dots extends StatelessWidget {
                     color: c,
                     shape: BoxShape.circle,
                     border: Border.all(color: AtlasColors.surface, width: 2),
+                    // A thin outer ring, so a white or cream dot shows on the white card.
+                    boxShadow: const [BoxShadow(color: AtlasColors.hairline, spreadRadius: 1)],
                   ),
                 ),
               ),
