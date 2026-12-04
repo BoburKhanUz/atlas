@@ -16,3 +16,10 @@ String signedTemperature(num temperature) {
   final t = temperature.round();
   return t > 0 ? '+$t°' : '$t°';
 }
+
+/// The temperature as a screen reader says it: "8 daraja", "minus 4 daraja"
+/// (a plus or a hyphen would be read out as a sign or a dash).
+String spokenTemperature(num temperature) {
+  final t = temperature.round();
+  return t < 0 ? 'minus ${-t} daraja' : '$t daraja';
+}

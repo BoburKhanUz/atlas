@@ -46,8 +46,6 @@ abstract final class OutfitLabels {
   /// "osmon"; the others as [condition].
   static String shortCondition(String v) => v == 'clear' ? 'Ochiq' : condition(v);
 
-  static String temperature(num t) => '${t.round()}°';
-
   /// The icon of an occasion (the outfit page's briefcase for "Ish").
   static LucideGlyph occasionGlyph(String occasion) => switch (occasion) {
     'work' => LucideGlyph.briefcase,
@@ -77,24 +75,36 @@ abstract final class OutfitLabels {
     return c is String ? c : null;
   }
 
-  /// "18° · Bulutli" from a stored `weatherSnapshot` (only known keys; `{}`
+  /// "+18° · Bulutli" from a stored `weatherSnapshot` (only known keys; `{}`
   /// when the outfit was made without weather → null).
   static String? snapshot(JsonObject snapshot) {
     final map = snapshot.isMap ? snapshot.asMap : const <Object?, Object?>{};
     final t = map['temperature'];
     final c = map['condition'];
-    final parts = [if (t is num) temperature(t), if (c is String) condition(c)];
+    final parts = [if (t is num) signedTemperature(t), if (c is String) condition(c)];
     return parts.isEmpty ? null : parts.join(' · ');
   }
 
-  /// The icon and "+8° · Bulutli" of a list row's weather tag (the signed
-  /// temperature and the short condition; null without weather).
-  static (LucideGlyph, String)? snapshotTag(JsonObject snapshot) {
+  /// [snapshot] as a screen reader says it: "8 daraja, Bulutli".
+  static String? spokenSnapshot(JsonObject snapshot) {
     final map = snapshot.isMap ? snapshot.asMap : const <Object?, Object?>{};
     final t = map['temperature'];
     final c = map['condition'];
-    final parts = [if (t is num) signedTemperature(t), if (c is String) shortCondition(c)];
-    if (parts.isEmpty) return null;
-    return (weatherGlyph(c is String ? c : null), parts.join(' · '));
+    final parts = [if (t is num) spokenTemperature(t), if (c is String) condition(c)];
+    return parts.isEmpty ? null : parts.join(', ');
+  }
+
+  /// The icon, "+8° · Bulutli" and its spoken form ("8 daraja, Bulutli") of a
+  /// list row's weather tag (the signed temperature and the short condition;
+  /// null without weather).
+  static (LucideGlyph, String, String)? snapshotTag(JsonObject snapshot) {
+    final map = snapshot.isMap ? snapshot.asMap : const <Object?, Object?>{};
+    final t = map['temperature'];
+    final c = map['condition'];
+    final short = c is String ? shortCondition(c) : null;
+    final shown = [if (t is num) signedTemperature(t), ?short];
+    if (shown.isEmpty) return null;
+    final spoken = [if (t is num) spokenTemperature(t), ?short];
+    return (weatherGlyph(c is String ? c : null), shown.join(' · '), spoken.join(', '));
   }
 }

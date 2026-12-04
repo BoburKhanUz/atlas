@@ -261,7 +261,7 @@ class _Details extends StatelessWidget {
                 key: const Key('outfitDetail.chip.weather'),
                 glyph: OutfitLabels.weatherGlyph(OutfitLabels.snapshotCondition(outfit.weatherSnapshot)),
                 label: weather,
-                semanticLabel: 'Ob-havo: ${weather.replaceAll('°', ' daraja').replaceAll(' · ', ', ')}',
+                semanticLabel: 'Ob-havo: ${OutfitLabels.spokenSnapshot(outfit.weatherSnapshot)}',
               ),
             if (outfit.score case final score?)
               _Chip(

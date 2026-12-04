@@ -78,6 +78,12 @@ class LucideGlyph {
     [(12, 10, 3)],
   );
 
+  static const locateFixed = LucideGlyph._(
+    'locate-fixed',
+    ['M2 12h3', 'M19 12h3', 'M12 2v3', 'M12 19v3'],
+    [(12, 12, 7), (12, 12, 3)],
+  );
+
   static const umbrella = LucideGlyph._('umbrella', [
     'M12 13v7a2 2 0 0 0 4 0',
     'M12 2v2',

@@ -172,10 +172,12 @@ void main() {
     semantics.dispose();
     await tap(tester, find.byKey(const Key('weather.strip')));
     expect(find.byKey(const Key('weather.card')), findsOneWidget);
-    // The condition's icon (cloudy: Lucide's cloud) keeps its 28 pt inside the
-    // 56 pt circle.
-    final condition = find.descendant(of: find.byKey(const Key('weather.card')), matching: _glyph(LucideGlyph.cloud));
-    expect(tester.getSize(condition), const Size(28, 28));
+    // The owner's 3D icon, as on the strip (M5.21.1).
+    final condition = find.descendant(
+      of: find.byKey(const Key('weather.card')),
+      matching: find.byKey(const Key('weather.card.icon.cloudy')),
+    );
+    expect(tester.getSize(condition), const Size(64, 64));
     // The sheet is as tall as the card, not the whole screen.
     expect(tester.getSize(find.byType(BottomSheet)).height, lessThan(tester.view.physicalSize.height / 3 * 0.6));
     expect(find.byKey(const Key('weather.city')), findsOneWidget);
@@ -235,6 +237,19 @@ void main() {
       expectWhole(tester, row, 'the saved outfit');
     });
   }
+
+  testWidgets('a row\'s weather tag is read in degrees, not as "+12°"', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final (_, c) = await pumpHome(tester, before: serve);
+    c.read(routerProvider).go(AtlasRoutes.outfits);
+    await settle(tester);
+    await tap(tester, find.byKey(const Key('outfits.tab.saved')));
+    // The row is one node: its clothes, title, day and weather tag together.
+    final label = tester.getSemantics(find.byKey(const Key('outfit.list.o1'))).label;
+    expect(label, contains(RegExp(r'(minus )?\d+ daraja')));
+    expect(label, isNot(contains('°')));
+    semantics.dispose();
+  });
 
   testWidgets('So‘nggi marks the saved outfits; Saqlangan, where all are, does not', (tester) async {
     final semantics = tester.ensureSemantics();

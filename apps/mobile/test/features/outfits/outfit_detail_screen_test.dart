@@ -163,7 +163,7 @@ void main() {
 
     expect(find.text('Juma kuni ofis'), findsOneWidget);
     expect(find.text('Ish'), findsOneWidget);
-    expect(find.text('8° · Bulutli'), findsOneWidget);
+    expect(find.text('+8° · Bulutli'), findsOneWidget, reason: 'signed, as everywhere (M5.21.1)');
     expect(find.text('Moslik 86%'), findsOneWidget);
     expect(find.text('Kiyimlar'), findsOneWidget);
     for (final (name, line) in [
@@ -401,6 +401,18 @@ void main() {
       };
     await app.open();
     expect(find.text('Bu obrazdagi kiyimlar garderobdan o‘chirilgan.'), findsOneWidget);
+  });
+
+  testWidgets('screen readers: a weather below zero is read with "minus"', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final app = DetailApp(tester)..detail = () => outfitJson(weather: weatherUsedJson(temperature: -4));
+    await app.open();
+    expect(find.text('-4° · Bulutli'), findsOne);
+    expect(
+      tester.getSemantics(_key('outfitDetail.chip.weather')),
+      matchesSemantics(label: 'Ob-havo: minus 4 daraja, Bulutli'),
+    );
+    semantics.dispose();
   });
 
   testWidgets('screen readers: the buttons, the chips and each garment as one button', (tester) async {

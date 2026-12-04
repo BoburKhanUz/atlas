@@ -176,6 +176,8 @@ void main() {
       LucideGlyph.mapPin: const Rect.fromLTRB(4, 2, 20, 22),
       LucideGlyph.chevronUp: const Rect.fromLTRB(6, 9, 18, 15),
       LucideGlyph.umbrella: const Rect.fromLTRB(2, 2, 22, 22),
+      // M5.21.1: the phone's own location on the weather card's pills.
+      LucideGlyph.locateFixed: const Rect.fromLTRB(2, 2, 22, 22),
     };
     for (final MapEntry(key: glyph, value: rect) in expected.entries) {
       test('${glyph.name} sits where the SVG puts it', () {

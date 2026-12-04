@@ -28,4 +28,11 @@ void main() {
     expect(signedTemperature(0), '0°');
     expect(signedTemperature(-3.6), '-4°');
   });
+
+  test('the temperature as a screen reader says it: no plus, "minus" below zero', () {
+    expect(spokenTemperature(8), '8 daraja');
+    expect(spokenTemperature(0.4), '0 daraja');
+    expect(spokenTemperature(-0.4), '0 daraja');
+    expect(spokenTemperature(-3.6), 'minus 4 daraja');
+  });
 }

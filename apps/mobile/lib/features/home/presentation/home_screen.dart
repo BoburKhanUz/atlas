@@ -527,6 +527,7 @@ class _WeatherTile extends ConsumerWidget {
                   child: Text(
                     signedTemperature(w.temperature),
                     key: const Key('weather.temp'),
+                    semanticsLabel: spokenTemperature(w.temperature),
                     style: text.displaySmall?.copyWith(
                       fontWeight: FontWeight.w800,
                       color: AtlasColors.ink,

@@ -480,7 +480,7 @@ class _OutfitRow extends StatelessWidget {
               Text(date, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
               if (weather != null) ...[
                 const SizedBox(height: AtlasSpacing.sm),
-                _WeatherTag(glyph: weather.$1, label: weather.$2),
+                _WeatherTag(glyph: weather.$1, label: weather.$2, spoken: weather.$3),
               ],
             ],
           );
@@ -548,9 +548,12 @@ class _OutfitRow extends StatelessWidget {
 }
 
 class _WeatherTag extends StatelessWidget {
-  const _WeatherTag({required this.glyph, required this.label});
+  const _WeatherTag({required this.glyph, required this.label, required this.spoken});
   final LucideGlyph glyph;
   final String label;
+
+  /// [label] as a screen reader says it ("12 daraja, Momaqaldiroq").
+  final String spoken;
 
   @override
   Widget build(BuildContext context) {
@@ -565,6 +568,7 @@ class _WeatherTag extends StatelessWidget {
           Flexible(
             child: Text(
               label,
+              semanticsLabel: spoken,
               style: Theme.of(context).textTheme.labelLarge
                   ?.copyWith(color: AtlasColors.accentStrong, fontWeight: FontWeight.w700),
             ),
