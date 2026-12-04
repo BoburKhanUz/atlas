@@ -6,7 +6,7 @@ import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/network_banner.dart';
 import 'package:atlas_mobile/core/widgets/state_views.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/rendering.dart' show RenderParagraph, SemanticsNode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -146,13 +146,22 @@ void main() {
     final semantics = tester.ensureSemantics();
     await _host(tester, ErrorStateView(onRetry: () {}));
     expect(tester.getSemantics(find.text('Nimadir xato ketdi')), isSemantics(isHeader: true));
-    expect(
-      find
-          .descendant(of: find.byKey(const Key('state.icon')), matching: find.byType(Semantics))
-          .evaluate()
-          .every((e) => (e.widget as Semantics).properties.label == null),
-      isTrue,
-    );
+    // Read: the title, the line and the pill; nothing for the icon.
+    final labels = <String>[];
+    void walk(SemanticsNode node) {
+      if (node.label.isNotEmpty) labels.add(node.label);
+      node.visitChildren((child) {
+        walk(child);
+        return true;
+      });
+    }
+
+    walk(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+    expect(labels, [
+      'Nimadir xato ketdi',
+      'Qayta urinib ko‘ring. Muammo takrorlansa, birozdan so‘ng yana kiring.',
+      'Qayta urinish',
+    ]);
     expect(
       tester.getSemantics(find.byType(LooklyPillButton)),
       isSemantics(label: 'Qayta urinish', isButton: true, hasEnabledState: true, isEnabled: true),
@@ -308,8 +317,12 @@ void main() {
         tester,
       ) async {
         _phone(tester);
+        final semantics = tester.ensureSemantics();
         await pumpBanner(tester, status);
         expect(find.text(label), findsOneWidget);
+        // Announced when it appears.
+        expect(tester.getSemantics(find.text(label)), isSemantics(label: label, isLiveRegion: true));
+        semantics.dispose();
         expect(tester.widget<LucideIcon>(_glyph(glyph)).color, AtlasColors.warning);
         final pill = find.byKey(const Key('networkBanner'));
         final box = tester.widget<DecoratedBox>(pill).decoration as BoxDecoration;

@@ -66,9 +66,10 @@ class ProfileScreen extends ConsumerWidget {
         if (s.status == ProfileStatus.loading)
           boxed(const SizedBox(height: 420, child: LoadingView(items: 2)))
         else if (p == null)
+          // The page scrolls the state as a whole, centred in at least 420.
           boxed(
-            SizedBox(
-              height: 420,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 420),
               child: s.failure is NoNetworkFailure
                   ? OfflineStateView(onRetry: ref.read(profileProvider.notifier).refresh)
                   : ErrorStateView(

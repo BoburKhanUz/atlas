@@ -52,8 +52,7 @@ class WardrobeItemUpdates extends Notifier<WardrobeItem?> {
   void publish(WardrobeItem item) => state = item;
 }
 
-/// One item, always read from the server (fresh signed URLs).
-/// One item, for its page. No automatic retry: the page shows a failure at
+/// One item, always read from the server (fresh signed URLs), for its page. No automatic retry: the page shows a failure at
 /// once with its own "Qayta urinish" (a deleted item never comes back, and
 /// background attempts would keep the page loading for half a minute).
 final wardrobeItemProvider = FutureProvider.autoDispose.family<WardrobeItem, String>(

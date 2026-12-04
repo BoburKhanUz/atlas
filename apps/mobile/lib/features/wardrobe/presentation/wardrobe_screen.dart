@@ -101,7 +101,12 @@ class WardrobeScreen extends ConsumerWidget {
         ),
         if (body != null)
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.sm, AtlasSpacing.screen, 0),
+            padding: const EdgeInsets.fromLTRB(
+              AtlasSpacing.screen,
+              AtlasSpacing.sm,
+              AtlasSpacing.screen,
+              _addButtonRoom,
+            ),
             sliver: SliverToBoxAdapter(child: body),
           )
         else ...[
@@ -149,6 +154,10 @@ class WardrobeScreen extends ConsumerWidget {
     );
   }
 }
+
+/// Room under the page's end (the grid, or a state in its place) for
+/// "Qo‘shish", which floats above the tab bar.
+const double _addButtonRoom = 96;
 
 /// One garment: its whole photo on the cut-out colour, its name (two lines
 /// at most) and its colours.
@@ -350,7 +359,7 @@ class _Footer extends StatelessWidget {
   Widget build(BuildContext context) {
     final failure = state.loadMoreFailure;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, 96),
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, _addButtonRoom),
       child: switch (state) {
         _ when failure != null => Row(
           children: [

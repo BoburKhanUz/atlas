@@ -310,9 +310,11 @@ class _OutfitList extends ConsumerWidget {
       return boxed(const SizedBox(height: 420, child: LoadingView()));
     }
     if (s.status == OutfitListStatus.failed) {
+      // The page scrolls the state as a whole (never a scroller of its own
+      // under the tab bar), centred in at least this height.
       return boxed(
-        SizedBox(
-          height: 420,
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 420),
           child: s.failure is NoNetworkFailure
               ? OfflineStateView(onRetry: c.refresh)
               : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),

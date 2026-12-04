@@ -54,9 +54,10 @@ class StylistScreen extends ConsumerWidget {
       slivers: [
         switch (s.status) {
           ConversationListStatus.loading => boxed(const SizedBox(height: 420, child: LoadingView())),
+          // The page scrolls the state as a whole, centred in at least 420.
           ConversationListStatus.failed => boxed(
-            SizedBox(
-              height: 420,
+            ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 420),
               child: s.failure is NoNetworkFailure
                   ? OfflineStateView(onRetry: c.refresh)
                   : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),

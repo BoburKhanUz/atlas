@@ -41,10 +41,6 @@ class AtlasPage extends StatefulWidget {
   State<AtlasPage> createState() => _AtlasPageState();
 }
 
-/// A floating button's height (a pill is at least 48) and its margin above
-/// the tab bar, plus a gap.
-const double _fabRoom = 48 + kFloatingActionButtonMargin + AtlasSpacing.xs;
-
 class _AtlasPageState extends State<AtlasPage> {
   final _scroll = ScrollController();
   ValueNotifier<int>? _taps;
@@ -127,14 +123,8 @@ class _AtlasPageState extends State<AtlasPage> {
         // The body fills the rest of the viewport and handles its own
         // scrolling (state views are scrollable for pull-to-refresh).
         if (body != null) SliverFillRemaining(child: body),
-        // Room for the floating tab bar, which the page scrolls under, and
-        // for a floating button above it, so the end of the page (a retry,
-        // the last row) scrolls clear of both.
-        SliverToBoxAdapter(
-          child: SizedBox(
-            height: MediaQuery.paddingOf(context).bottom + (widget.floatingActionButton == null ? 0 : _fabRoom),
-          ),
-        ),
+        // Room for the floating tab bar, which the page scrolls under.
+        SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom)),
       ],
     );
     // Inside the tab shell the floating tab bar covers the bottom of the

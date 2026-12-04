@@ -98,7 +98,10 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   Widget build(BuildContext context) {
     final item = ref.watch(wardrobeItemProvider(widget.id));
     final body = switch (item) {
-      AsyncData(:final value) => _Details(
+      // Shown once loaded, also while a reload runs and after one fails (an
+      // expired photo reloads the item in the background; the photo asks
+      // again later).
+      AsyncValue(:final value?) => _Details(
         item: value,
         acknowledged: _acknowledged,
         onAcknowledge: (a) => setState(() => _acknowledged.add(a)),
