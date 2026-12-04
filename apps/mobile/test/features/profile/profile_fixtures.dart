@@ -53,7 +53,9 @@ Map<String, Object?> colorCore({String season = 'autumn', String analyzedAt = '2
   'analyzedAt': analyzedAt,
 };
 
-const disclaimer = 'Bu AI tavsiyasi — tibbiy yoki ilmiy diagnosis emas. Faqat styling maqsadida.';
+/// The server's text (`apps/api/internal/color/service.go`).
+const disclaimer =
+    'Bu taxminiy styling tavsiyasi — tibbiy yoki ilmiy xulosa emas. Natija yorug‘lik va kameraga bog‘liq.';
 
 Map<String, Object?> analysedJson({String season = 'autumn', String analyzedAt = '2026-10-05T10:00:00.000Z'}) => {
   'status': 'analyzed',
