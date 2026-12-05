@@ -22,6 +22,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/ai"
+	"lookly/internal/aicalls"
 	"lookly/internal/config"
 	"lookly/internal/config/configtest"
 	"lookly/internal/idempotency"
@@ -55,8 +56,9 @@ func aiParts(t *testing.T, pool *pgxpool.Pool, log *slog.Logger, settings *confi
 	if settings != nil {
 		cfg = *settings
 	}
+	// As the served binary: the monitoring and the call records.
 	monitor := ai.NewMonitor(log, "test")
-	client, err := ai.NewClient(cfg, at, monitor)
+	client, err := ai.NewClient(cfg, at, ai.Recorders{monitor, aicalls.New(pool, log)})
 	if err != nil {
 		t.Fatal(err)
 	}

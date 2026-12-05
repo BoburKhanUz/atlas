@@ -33,6 +33,7 @@ import (
 	"lookly/internal/accounts"
 	"lookly/internal/admin"
 	"lookly/internal/ai"
+	"lookly/internal/aicalls"
 	"lookly/internal/appsettings"
 	"lookly/internal/auth"
 	"lookly/internal/clienterrors"
@@ -145,11 +146,12 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Queue: queue, MailEnabled: cfg.Mail.Enabled(),
 	})
 	forecasts := weather.New(pool, weatherProvider(cfg), limiter, log)
-	// The AI: every call and request told to the monitoring, the day's
-	// quotas, the providers the configuration names.
+	// The AI: every call told to the monitoring and kept as a call record
+	// (the AI centre's figures, B8.4), every request to the monitoring, the
+	// day's quotas, the providers the configuration names.
 	monitor := ai.NewMonitor(log, string(cfg.Env))
 	quotas := quota.New(pool, monitor, log)
-	models, err := ai.NewClient(cfg.AI, ai.DefaultAddresses, monitor)
+	models, err := ai.NewClient(cfg.AI, ai.DefaultAddresses, ai.Recorders{monitor, aicalls.New(pool, log)})
 	if err != nil {
 		return nil, fmt.Errorf("AI providers: %w", err)
 	}

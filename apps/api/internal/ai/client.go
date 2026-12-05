@@ -88,6 +88,17 @@ type Recorder interface {
 	RecordCall(ctx context.Context, record CallRecord)
 }
 
+// Recorders tells each of its recorders of a call, in order (the server's
+// monitoring and its call records).
+type Recorders []Recorder
+
+// RecordCall tells every recorder.
+func (rs Recorders) RecordCall(ctx context.Context, record CallRecord) {
+	for _, r := range rs {
+		r.RecordCall(ctx, record)
+	}
+}
+
 // AttemptGate is asked before each provider attempt and told how each one
 // it let through ended: the evaluation's own accounting (`lookly eval
 // --gate`: its call budget, cost reservation and circuit breaker). The

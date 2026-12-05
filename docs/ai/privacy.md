@@ -56,6 +56,7 @@ The weather service (Open-Meteo) receives coordinates **rounded to 2 decimals (â
 ## Retention inside ATLAS
 
 - **Telemetry** (`ai.call`, `ai.request`, `ai.quota`, `ai.*.failed`, `ai.outfit.fallback`) holds provider, model, feature, outcome or error code, HTTP status, latency, retries, quota actions, token counts and estimated cost. It never holds prompts, answers, wardrobe data, images, ids or keys. The `ai.call`, `ai.request` and `ai.quota` events also pass a field whitelist ([`monitoring.md`](monitoring.md)). Tests: `client-telemetry.test.ts`, `ai-prompt-injection.test.ts`, `outfit-generate.test.ts`, `wardrobe-vision.test.ts`.
+- **AI call records** (`AiCall`, B8.4; `apps/api/internal/aicalls`) hold one row per call: time, part, provider, model, outcome, error code, time taken, tokens in and out, and cost. No user id, no prompt, no answer, no image. They feed the admin panel's AI centre and the monthly budget and are kept 13 months (the scheduled cleanup arrives in B8.7).
 - **Stylist conversations** are stored in `AiMessage` (user text, the resolved answer, and metadata without prompts). Deleting the account cascades.
 - **Clothing analysis** stores the validated attributes and analysis metadata (provider, model, version, raw confidences). It never stores the provider payload.
 - **Outfit AI** output is not stored, except the explanation when the user saves an outfit.

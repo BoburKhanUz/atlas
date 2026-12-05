@@ -23,6 +23,7 @@ log lines ──► lookly ai-monitor ──► internal/aimonitor (aggregate + 
 ```
 
 - **No metrics backend, no new dependency.** The server already writes structured JSON logs (`log/slog`), so metrics are log-based. Any log collector can count and percentile these fields.
+- **AI call records (B8.4).** Besides the `ai.call` line, every call is also kept as a row in `AiCall` (`apps/api/internal/aicalls`, wired with `ai.Recorders` in `internal/app/app.go`): the admin panel's AI centre and the monthly budget read them. Same least-data rule: no user, no text. A row that cannot be written is logged (`ai call record could not be written`) and the request goes on; the write waits at most 2 s.
 - **`lookly ai-monitor`** (`apps/api/internal/app/monitor.go`, rules in `apps/api/internal/aimonitor`) produces the dashboard and alert evaluation from log files, for example from cron or after a bake-off. It is a port of the Next.js server's `scripts/ai-monitor.ts` and `src/lib/ai/monitoring-metrics.ts` (git history at e57764f) and prints the same numbers, order and Markdown (`apps/api/testdata/golden/ai-monitor.json`, recorded from that code).
 - **No second logging system:** the existing `ai.call` line keeps its name and fields. Phase 4.x events (`ai.vision.result`, `ai.vision.invalid_output`, `ai.stylist.failed`, `ai.outfit.fallback`) stay as they were.
 
