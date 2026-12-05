@@ -180,6 +180,117 @@ func (e AdminAiUseFeature) Valid() bool {
 	}
 }
 
+// Defines values for AdminAuditAction.
+const (
+	Admin2faSet           AdminAuditAction = "admin.2fa_set"
+	AdminCreatedByCommand AdminAuditAction = "admin.created_by_command"
+	AdminPasswordChanged  AdminAuditAction = "admin.password_changed"
+	AdminResetByCommand   AdminAuditAction = "admin.reset_by_command"
+	AdminSignInFailed     AdminAuditAction = "admin.sign_in_failed"
+	AdminSignedIn         AdminAuditAction = "admin.signed_in"
+	AdminSignedOut        AdminAuditAction = "admin.signed_out"
+	AiBudgetWarningSent   AdminAuditAction = "ai.budget_warning_sent"
+	SettingChanged        AdminAuditAction = "setting.changed"
+	UserBlocked           AdminAuditAction = "user.blocked"
+	UserCardOpened        AdminAuditAction = "user.card_opened"
+	UserDeleted           AdminAuditAction = "user.deleted"
+	UserUnblocked         AdminAuditAction = "user.unblocked"
+)
+
+// Valid indicates whether the value is a known member of the AdminAuditAction enum.
+func (e AdminAuditAction) Valid() bool {
+	switch e {
+	case Admin2faSet:
+		return true
+	case AdminCreatedByCommand:
+		return true
+	case AdminPasswordChanged:
+		return true
+	case AdminResetByCommand:
+		return true
+	case AdminSignInFailed:
+		return true
+	case AdminSignedIn:
+		return true
+	case AdminSignedOut:
+		return true
+	case AiBudgetWarningSent:
+		return true
+	case SettingChanged:
+		return true
+	case UserBlocked:
+		return true
+	case UserCardOpened:
+		return true
+	case UserDeleted:
+		return true
+	case UserUnblocked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAuditActorKind.
+const (
+	AdminAuditActorKindAdmin   AdminAuditActorKind = "admin"
+	AdminAuditActorKindCommand AdminAuditActorKind = "command"
+	AdminAuditActorKindServer  AdminAuditActorKind = "server"
+	AdminAuditActorKindUnknown AdminAuditActorKind = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the AdminAuditActorKind enum.
+func (e AdminAuditActorKind) Valid() bool {
+	switch e {
+	case AdminAuditActorKindAdmin:
+		return true
+	case AdminAuditActorKindCommand:
+		return true
+	case AdminAuditActorKindServer:
+		return true
+	case AdminAuditActorKindUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAuditListPageSize.
+const (
+	N50 AdminAuditListPageSize = 50
+)
+
+// Valid indicates whether the value is a known member of the AdminAuditListPageSize enum.
+func (e AdminAuditListPageSize) Valid() bool {
+	switch e {
+	case N50:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAuditTargetType.
+const (
+	AdminAuditTargetTypeAdmin   AdminAuditTargetType = "admin"
+	AdminAuditTargetTypeSetting AdminAuditTargetType = "setting"
+	AdminAuditTargetTypeUser    AdminAuditTargetType = "user"
+)
+
+// Valid indicates whether the value is a known member of the AdminAuditTargetType enum.
+func (e AdminAuditTargetType) Valid() bool {
+	switch e {
+	case AdminAuditTargetTypeAdmin:
+		return true
+	case AdminAuditTargetTypeSetting:
+		return true
+	case AdminAuditTargetTypeUser:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminBlockRequestReason.
 const (
 	AdminBlockRequestReasonAbuse    AdminBlockRequestReason = "abuse"
@@ -296,16 +407,16 @@ func (e AdminOutfitStatisticsSeriesUnit) Valid() bool {
 
 // Defines values for AdminRole.
 const (
-	Admin      AdminRole = "admin"
-	SuperAdmin AdminRole = "super_admin"
+	AdminRoleAdmin      AdminRole = "admin"
+	AdminRoleSuperAdmin AdminRole = "super_admin"
 )
 
 // Valid indicates whether the value is a known member of the AdminRole enum.
 func (e AdminRole) Valid() bool {
 	switch e {
-	case Admin:
+	case AdminRoleAdmin:
 		return true
-	case SuperAdmin:
+	case AdminRoleSuperAdmin:
 		return true
 	default:
 		return false
@@ -1788,6 +1899,33 @@ func (e GetAdminAiCentreParamsPeriod) Valid() bool {
 	}
 }
 
+// Defines values for ListAdminAuditParamsPeriod.
+const (
+	ListAdminAuditParamsPeriodAll    ListAdminAuditParamsPeriod = "all"
+	ListAdminAuditParamsPeriodCustom ListAdminAuditParamsPeriod = "custom"
+	ListAdminAuditParamsPeriodN30d   ListAdminAuditParamsPeriod = "30d"
+	ListAdminAuditParamsPeriodN7d    ListAdminAuditParamsPeriod = "7d"
+	ListAdminAuditParamsPeriodToday  ListAdminAuditParamsPeriod = "today"
+)
+
+// Valid indicates whether the value is a known member of the ListAdminAuditParamsPeriod enum.
+func (e ListAdminAuditParamsPeriod) Valid() bool {
+	switch e {
+	case ListAdminAuditParamsPeriodAll:
+		return true
+	case ListAdminAuditParamsPeriodCustom:
+		return true
+	case ListAdminAuditParamsPeriodN30d:
+		return true
+	case ListAdminAuditParamsPeriodN7d:
+		return true
+	case ListAdminAuditParamsPeriodToday:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetAdminDashboardParamsPeriod.
 const (
 	GetAdminDashboardParamsPeriodN30d  GetAdminDashboardParamsPeriod = "30d"
@@ -2197,6 +2335,68 @@ type AdminAiUse struct {
 
 // AdminAiUseFeature defines model for AdminAiUse.Feature.
 type AdminAiUseFeature string
+
+// AdminAuditAction An action the audit log records.
+type AdminAuditAction string
+
+// AdminAuditActor Who made the entry. kind comes from the entry, never from the e-mail text: admin (an entry tied to an admin's account, failed sign-ins on it included; name is the admin's current name), command (the server command lookly admin), server (the worker's budget warnings), unknown (a failed sign-in with an e-mail no admin has; email is the one typed).
+type AdminAuditActor struct {
+	Email string                    `json:"email"`
+	Id    nullable.Nullable[string] `json:"id"`
+	Kind  AdminAuditActorKind       `json:"kind"`
+	Name  nullable.Nullable[string] `json:"name"`
+}
+
+// AdminAuditActorKind defines model for AdminAuditActor.Kind.
+type AdminAuditActorKind string
+
+// AdminAuditAdmin defines model for AdminAuditAdmin.
+type AdminAuditAdmin struct {
+	Email string `json:"email"`
+	Id    string `json:"id"`
+	Name  string `json:"name"`
+}
+
+// AdminAuditEntry defines model for AdminAuditEntry.
+type AdminAuditEntry struct {
+	// Action An action the audit log records.
+	Action AdminAuditAction `json:"action"`
+
+	// Actor Who made the entry. kind comes from the entry, never from the e-mail text: admin (an entry tied to an admin's account, failed sign-ins on it included; name is the admin's current name), command (the server command lookly admin), server (the worker's budget warnings), unknown (a failed sign-in with an e-mail no admin has; email is the one typed).
+	Actor AdminAuditActor `json:"actor"`
+	At    time.Time       `json:"at"`
+
+	// Details The action's details (a setting's old and new value, a block's reason, a failed sign-in's reason); never a password, code, key, token or invite link.
+	Details map[string]interface{}              `json:"details"`
+	Id      int                                 `json:"id"`
+	Ip      nullable.Nullable[string]           `json:"ip"`
+	Target  nullable.Nullable[AdminAuditTarget] `json:"target"`
+}
+
+// AdminAuditList defines model for AdminAuditList.
+type AdminAuditList struct {
+	// Admins Every admin, by name, for the Admin filter.
+	Admins   []AdminAuditAdmin      `json:"admins"`
+	Entries  []AdminAuditEntry      `json:"entries"`
+	Page     int                    `json:"page"`
+	PageSize AdminAuditListPageSize `json:"pageSize"`
+
+	// Total Entries that match the filters, on every page.
+	Total int `json:"total"`
+}
+
+// AdminAuditListPageSize defines model for AdminAuditList.PageSize.
+type AdminAuditListPageSize int
+
+// AdminAuditTarget What the action was about; label is copied in when the entry is written (an e-mail, or a setting's key), so it reads after the target is gone.
+type AdminAuditTarget struct {
+	Id    nullable.Nullable[string] `json:"id"`
+	Label nullable.Nullable[string] `json:"label"`
+	Type  AdminAuditTargetType      `json:"type"`
+}
+
+// AdminAuditTargetType defines model for AdminAuditTarget.Type.
+type AdminAuditTargetType string
 
 // AdminBlockRequest defines model for AdminBlockRequest.
 type AdminBlockRequest struct {
@@ -3619,6 +3819,29 @@ type GetAdminAiCentreParams struct {
 // GetAdminAiCentreParamsPeriod defines parameters for GetAdminAiCentre.
 type GetAdminAiCentreParamsPeriod string
 
+// ListAdminAuditParams defines parameters for ListAdminAudit.
+type ListAdminAuditParams struct {
+	// Admin An admin's id: only that admin's entries.
+	Admin  *string           `form:"admin,omitempty" json:"admin,omitempty"`
+	Action *AdminAuditAction `form:"action,omitempty" json:"action,omitempty"`
+
+	// Period custom needs from and to; the others refuse them.
+	Period *ListAdminAuditParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
+
+	// From The first Tashkent day of a custom period (YYYY-MM-DD).
+	From *string `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The last Tashkent day of a custom period (YYYY-MM-DD): not before from, at most 731 days after it.
+	To *string `form:"to,omitempty" json:"to,omitempty"`
+
+	// Target A target's e-mail, matched whole and in any case after surrounding spaces are trimmed.
+	Target *string `form:"target,omitempty" json:"target,omitempty"`
+	Page   *int    `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListAdminAuditParamsPeriod defines parameters for ListAdminAudit.
+type ListAdminAuditParamsPeriod string
+
 // GetAdminDashboardParams defines parameters for GetAdminDashboard.
 type GetAdminDashboardParams struct {
 	Period *GetAdminDashboardParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
@@ -3949,6 +4172,9 @@ type ServerInterface interface {
 	// GetAdminAiCentre AI centre
 	// (GET /api/admin/v1/ai)
 	GetAdminAiCentre(w http.ResponseWriter, r *http.Request, params GetAdminAiCentreParams)
+	// ListAdminAudit The audit log, newest first, 50 a page
+	// (GET /api/admin/v1/audit)
+	ListAdminAudit(w http.ResponseWriter, r *http.Request, params ListAdminAuditParams)
 	// AdminConfirmCode Admin sign-in, step 2: the authenticator's code
 	// (POST /api/admin/v1/auth/code)
 	AdminConfirmCode(w http.ResponseWriter, r *http.Request)
@@ -4146,6 +4372,117 @@ func (siw *ServerInterfaceWrapper) GetAdminAiCentre(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAdminAiCentre(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminAudit operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminAudit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminAuditParams
+
+	// ------------- Optional query parameter "admin" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "admin", r.URL.Query(), &params.Admin, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "admin"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "admin", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "target" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "target", r.URL.Query(), &params.Target, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "target"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "target", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminAudit(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5549,6 +5886,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai", wrapper.GetAdminAiCentre)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/audit", wrapper.ListAdminAudit)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/auth/code", wrapper.AdminConfirmCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/auth/login", wrapper.AdminLogin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/auth/logout", wrapper.AdminLogout)
@@ -5660,6 +5998,70 @@ func (response GetAdminAiCentre401JSONResponse) VisitGetAdminAiCentreResponse(w 
 type GetAdminAiCentre500JSONResponse ErrorResponse
 
 func (response GetAdminAiCentre500JSONResponse) VisitGetAdminAiCentreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAuditRequestObject struct {
+	Params ListAdminAuditParams
+}
+
+type ListAdminAuditResponseObject interface {
+	VisitListAdminAuditResponse(w http.ResponseWriter) error
+}
+
+type ListAdminAudit200JSONResponse AdminAuditList
+
+func (response ListAdminAudit200JSONResponse) VisitListAdminAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAudit400JSONResponse ErrorResponse
+
+func (response ListAdminAudit400JSONResponse) VisitListAdminAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAudit401JSONResponse ErrorResponse
+
+func (response ListAdminAudit401JSONResponse) VisitListAdminAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAudit500JSONResponse ErrorResponse
+
+func (response ListAdminAudit500JSONResponse) VisitListAdminAuditResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11176,6 +11578,9 @@ type StrictServerInterface interface {
 	// GetAdminAiCentre AI centre
 	// (GET /api/admin/v1/ai)
 	GetAdminAiCentre(ctx context.Context, request GetAdminAiCentreRequestObject) (GetAdminAiCentreResponseObject, error)
+	// ListAdminAudit The audit log, newest first, 50 a page
+	// (GET /api/admin/v1/audit)
+	ListAdminAudit(ctx context.Context, request ListAdminAuditRequestObject) (ListAdminAuditResponseObject, error)
 	// AdminConfirmCode Admin sign-in, step 2: the authenticator's code
 	// (POST /api/admin/v1/auth/code)
 	AdminConfirmCode(ctx context.Context, request AdminConfirmCodeRequestObject) (AdminConfirmCodeResponseObject, error)
@@ -11398,6 +11803,32 @@ func (sh *strictHandler) GetAdminAiCentre(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAdminAiCentreResponseObject); ok {
 		if err := validResponse.VisitGetAdminAiCentreResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminAudit operation middleware
+func (sh *strictHandler) ListAdminAudit(w http.ResponseWriter, r *http.Request, params ListAdminAuditParams) {
+	var request ListAdminAuditRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminAudit(ctx, request.(ListAdminAuditRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminAudit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminAuditResponseObject); ok {
+		if err := validResponse.VisitListAdminAuditResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

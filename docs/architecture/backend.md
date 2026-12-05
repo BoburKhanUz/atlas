@@ -633,6 +633,12 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   path starting with `/` right after the host (the contract's pattern), or it is `null`. A Super Admin edits these, the support contacts and the AI budget with
   `admin.SettingsService` (B8.6): each value is checked with `appsettings.Valid`, the
   rule the reading applies, and every changed value is audited.
+- **Audit log** (`admin.Service.Audit`, `GET /api/admin/v1/audit`, both roles, B8.7b):
+  50 entries a page, newest first, with the total and every admin for the filter, read
+  in one snapshot; filters by admin, action, period (named, or custom Tashkent days)
+  and a target's whole e-mail (lowercased, so the label index serves it). The maker's
+  kind (`admin`, `command`, `server`, `unknown`) is taken from the entry's admin and
+  action, never from its e-mail text. Reading the log writes nothing.
 - **Monitoring** (`ai.Monitor`): the events `ai.call`, `ai.request` and `ai.quota`,
   one JSON log line each, the event's name as the message. Every event passes a
   whitelist per event: only known fields of the right kind, and a text only when it is

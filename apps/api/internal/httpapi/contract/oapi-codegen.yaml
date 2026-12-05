@@ -70,6 +70,7 @@ output-options:
     - adminLogout
     - getAdminMe
     - changeAdminPassword
+    - listAdminAudit
     - listAdminUsers
     - getAdminUser
     - getAdminAiCentre

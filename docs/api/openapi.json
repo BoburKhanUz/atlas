@@ -509,6 +509,227 @@
         ],
         "type": "object"
       },
+      "AdminAuditAction": {
+        "type": "string",
+        "enum": [
+          "admin.created_by_command",
+          "admin.reset_by_command",
+          "admin.signed_in",
+          "admin.sign_in_failed",
+          "admin.signed_out",
+          "admin.2fa_set",
+          "admin.password_changed",
+          "ai.budget_warning_sent",
+          "setting.changed",
+          "user.blocked",
+          "user.unblocked",
+          "user.deleted",
+          "user.card_opened"
+        ],
+        "description": "An action the audit log records."
+      },
+      "AdminAuditActor": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Who made the entry. kind comes from the entry, never from the e-mail text: admin (an entry tied to an admin's account, failed sign-ins on it included; name is the admin's current name), command (the server command lookly admin), server (the worker's budget warnings), unknown (a failed sign-in with an e-mail no admin has; email is the one typed).",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "admin",
+              "command",
+              "server",
+              "unknown"
+            ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "name",
+          "email"
+        ]
+      },
+      "AdminAuditAdmin": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "email"
+        ]
+      },
+      "AdminAuditEntry": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "actor": {
+            "$ref": "#/components/schemas/AdminAuditActor"
+          },
+          "action": {
+            "$ref": "#/components/schemas/AdminAuditAction"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminAuditTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "details": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The action's details (a setting's old and new value, a block's reason, a failed sign-in's reason); never a password, code, key, token or invite link."
+          },
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "at",
+          "actor",
+          "action",
+          "target",
+          "details",
+          "ip"
+        ]
+      },
+      "AdminAuditList": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAuditEntry"
+            },
+            "maxItems": 50
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "enum": [
+              50
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Entries that match the filters, on every page."
+          },
+          "admins": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAuditAdmin"
+            },
+            "maxItems": 1000,
+            "description": "Every admin, by name, for the Admin filter."
+          }
+        },
+        "required": [
+          "entries",
+          "page",
+          "pageSize",
+          "total",
+          "admins"
+        ]
+      },
+      "AdminAuditTarget": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "What the action was about; label is copied in when the entry is written (an e-mail, or a setting's key), so it reads after the target is gone.",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "user",
+              "admin",
+              "setting"
+            ]
+          },
+          "id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "type",
+          "id",
+          "label"
+        ]
+      },
       "AdminBlockRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5854,6 +6075,155 @@
           }
         ],
         "summary": "AI centre",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
+    },
+    "/api/admin/v1/audit": {
+      "get": {
+        "description": "Every admin action (docs/plan/B8.md, Audit jurnali), for both roles. Filters: one admin, one action, a period (Tashkent days, today included; custom: from and to, both included) and a target's e-mail (matched whole, in any case). Reading the log is not itself recorded.",
+        "operationId": "listAdminAudit",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "admin",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            },
+            "description": "An admin's id: only that admin's entries."
+          },
+          {
+            "in": "query",
+            "name": "action",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AdminAuditAction"
+            }
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "all",
+                "today",
+                "7d",
+                "30d",
+                "custom"
+              ],
+              "default": "all"
+            },
+            "description": "custom needs from and to; the others refuse them."
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "maxLength": 10
+            },
+            "description": "The first Tashkent day of a custom period (YYYY-MM-DD)."
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+              "maxLength": 10
+            },
+            "description": "The last Tashkent day of a custom period (YYYY-MM-DD): not before from, at most 731 days after it."
+          },
+          {
+            "in": "query",
+            "name": "target",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "minLength": 3,
+              "maxLength": 254
+            },
+            "description": "A target's e-mail, matched whole and in any case after surrounding spaces are trimmed."
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAuditList"
+                }
+              }
+            },
+            "description": "A page of the audit log"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: VALIDATION_ERROR",
+            "x-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "The audit log, newest first, 50 a page",
         "tags": [
           "admin"
         ],

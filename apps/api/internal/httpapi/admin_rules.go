@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"time"
 
 	"lookly/internal/admin"
 	"lookly/internal/apierr"
@@ -143,6 +144,90 @@ func AdminUsersQuery(query url.Values) (url.Values, *apierr.Error) {
 		return nil, apierr.Validation(issues[0].Message, issues[:min(len(issues), 20)]...)
 	}
 	return out, nil
+}
+
+// The audit log's query messages.
+const (
+	msgAuditCustomDates = "O‘z davri uchun boshlanish va tugash sanasini kiriting"
+	msgAuditDatesAlone  = "Sanalar faqat o‘z davri bilan beriladi"
+	msgAuditDate        = "Sanani YYYY-MM-DD ko‘rinishida kiriting"
+	msgAuditRange       = "Tugash sanasi boshlanishidan oldin bo‘lmasin va undan 731 kundan oshmasin"
+)
+
+// auditMaxDays is how far a custom period's last day may be from its first:
+// two years and a leap day, the log's whole retention.
+const auditMaxDays = 731
+
+// AdminAuditQuery is the query of GET /api/admin/v1/audit: the admin, the
+// action, the period (a custom one with its two days, which no other period
+// takes), the target's e-mail (trimmed and lowercased, matched whole) and
+// the page; absent members take the contract's defaults.
+func AdminAuditQuery(query url.Values) (url.Values, *apierr.Error) {
+	v := &validation{issues: new([]apierr.Detail), members: map[string]json.RawMessage{}}
+	for _, name := range []string{"admin", "action", "period", "from", "to", "target"} {
+		if values, ok := query[name]; ok {
+			encoded, _ := json.Marshal(values[0]) // a string always encodes
+			v.members[name] = encoded
+		}
+	}
+	out := url.Values{}
+	if id, present := v.text("admin", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(64, "")}}); present {
+		out.Set("admin", id)
+	}
+	if target, present := v.text("target", textRule{optional: true, trim: true, checks: []check{minLength(3, msgAdminSearch), maxLength(254, "")}}); present {
+		out.Set("target", strings.ToLower(target))
+	}
+	section := map[string]any{}
+	v.choice(section, "action", admin.AuditActions(), false)
+	v.choice(section, "period", []string{"all", "today", "7d", "30d", "custom"}, false)
+	if action, ok := section["action"].(string); ok {
+		out.Set("action", action)
+	}
+	period, ok := section["period"].(string)
+	if !ok {
+		period = "all"
+	}
+	out.Set("period", period)
+	_, hasFrom := query["from"]
+	_, hasTo := query["to"]
+	switch {
+	case period == "custom" && (!hasFrom || !hasTo):
+		v.report("period", msgAuditCustomDates)
+	case period != "custom" && (hasFrom || hasTo):
+		v.report("period", msgAuditDatesAlone)
+	case period == "custom":
+		from, fromOK := auditDay(v, "from", query.Get("from"))
+		to, toOK := auditDay(v, "to", query.Get("to"))
+		if fromOK && toOK {
+			if to.Before(from) || to.After(from.AddDate(0, 0, auditMaxDays)) {
+				v.report("to", msgAuditRange)
+			}
+			out.Set("from", from.Format(time.DateOnly))
+			out.Set("to", to.Format(time.DateOnly))
+		}
+	}
+	page := 1
+	if values, ok := query["page"]; ok {
+		if n, ok := v.coercedInteger("page", values[0], 1, 10000); ok {
+			page = n
+		}
+	}
+	out.Set("page", strconv.Itoa(page))
+	if issues := *v.issues; len(issues) > 0 {
+		return nil, apierr.Validation(issues[0].Message, issues[:min(len(issues), 20)]...)
+	}
+	return out, nil
+}
+
+// auditDay reads a calendar day written YYYY-MM-DD; a day that does not
+// exist (2026-02-30) is refused.
+func auditDay(v *validation, name, raw string) (time.Time, bool) {
+	day, err := time.Parse(time.DateOnly, raw)
+	if err != nil || day.Format(time.DateOnly) != raw {
+		v.report(name, msgAuditDate)
+		return time.Time{}, false
+	}
+	return day, true
 }
 
 // AdminBlockBody is the body of POST /api/admin/v1/users/{id}/block: a
