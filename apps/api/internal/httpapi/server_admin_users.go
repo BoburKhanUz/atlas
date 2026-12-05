@@ -105,3 +105,50 @@ func optionalTime(t *time.Time) nullable.Nullable[time.Time] {
 	}
 	return nullable.NewNullableWithValue(t.UTC())
 }
+
+// BlockAdminUser blocks a user (story 11); the service ends the user's
+// sessions and audits.
+func (s *Server) BlockAdminUser(ctx context.Context, request contract.BlockAdminUserRequestObject) (contract.BlockAdminUserResponseObject, error) {
+	who, err := s.adminSignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b := request.Body
+	var note *string
+	if b.Note.IsSpecified() && !b.Note.IsNull() {
+		n := b.Note.MustGet()
+		note = &n
+	}
+	block, err := s.s.AdminUsers.Block(ctx, who, strings.TrimSpace(request.Id), string(b.Reason), note)
+	if err != nil {
+		return nil, err
+	}
+	return contract.BlockAdminUser200JSONResponse(contract.AdminBlockResponse{Block: contract.AdminUserBlock{
+		At: block.At.UTC(), By: nullable.NewNullableWithValue(block.By), Reason: contract.AdminUserBlockReason(block.Reason), Note: optionalText(block.Note),
+	}}), nil
+}
+
+// UnblockAdminUser lifts a user's block (story 12).
+func (s *Server) UnblockAdminUser(ctx context.Context, request contract.UnblockAdminUserRequestObject) (contract.UnblockAdminUserResponseObject, error) {
+	who, err := s.adminSignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.s.AdminUsers.Unblock(ctx, who, strings.TrimSpace(request.Id)); err != nil {
+		return nil, err
+	}
+	return contract.UnblockAdminUser200JSONResponse(contract.OkResponse{Ok: true}), nil
+}
+
+// DeleteAdminUser deletes a user's account (story 13); the gate lets only a
+// Super Admin here.
+func (s *Server) DeleteAdminUser(ctx context.Context, request contract.DeleteAdminUserRequestObject) (contract.DeleteAdminUserResponseObject, error) {
+	who, err := s.adminSignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.s.AdminUsers.Delete(ctx, who, strings.TrimSpace(request.Id), request.Body.Email); err != nil {
+		return nil, err
+	}
+	return contract.DeleteAdminUser200JSONResponse(contract.OkResponse{Ok: true}), nil
+}

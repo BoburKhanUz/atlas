@@ -109,6 +109,31 @@ func (q *Queries) AdminUserCard(ctx context.Context, id string) (AdminUserCardRo
 	return i, err
 }
 
+const blockUser = `-- name: BlockUser :exec
+UPDATE "User"
+   SET "blockedAt" = $1, "blockedBy" = $2, "blockedReason" = $3, "blockedNote" = $4
+ WHERE "id" = $5
+`
+
+type BlockUserParams struct {
+	At      *time.Time
+	AdminID *string
+	Reason  *string
+	Note    *string
+	ID      string
+}
+
+func (q *Queries) BlockUser(ctx context.Context, arg BlockUserParams) error {
+	_, err := q.db.Exec(ctx, blockUser,
+		arg.At,
+		arg.AdminID,
+		arg.Reason,
+		arg.Note,
+		arg.ID,
+	)
+	return err
+}
+
 const countAdminUsers = `-- name: CountAdminUsers :one
 SELECT count(*)::int AS total
   FROM "User" u
@@ -217,4 +242,34 @@ func (q *Queries) ListAdminUsers(ctx context.Context, arg ListAdminUsersParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const lockUserForAdmin = `-- name: LockUserForAdmin :one
+SELECT u."id", u."email", u."blockedAt" FROM "User" u WHERE u."id" = $1 FOR UPDATE
+`
+
+type LockUserForAdminRow struct {
+	ID        string
+	Email     string
+	BlockedAt *time.Time
+}
+
+// The user an admin acts on, locked until the transaction ends (after the
+// user's session families, as every transaction that touches sessions).
+func (q *Queries) LockUserForAdmin(ctx context.Context, id string) (LockUserForAdminRow, error) {
+	row := q.db.QueryRow(ctx, lockUserForAdmin, id)
+	var i LockUserForAdminRow
+	err := row.Scan(&i.ID, &i.Email, &i.BlockedAt)
+	return i, err
+}
+
+const unblockUser = `-- name: UnblockUser :exec
+UPDATE "User"
+   SET "blockedAt" = NULL, "blockedBy" = NULL, "blockedReason" = NULL, "blockedNote" = NULL
+ WHERE "id" = $1
+`
+
+func (q *Queries) UnblockUser(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, unblockUser, id)
+	return err
 }

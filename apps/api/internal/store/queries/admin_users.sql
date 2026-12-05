@@ -66,3 +66,18 @@ SELECT g."feature",
   FROM "AiUsage" g, clock
  WHERE g."userId" = sqlc.arg(user_id) AND g."day" > clock.today - 30
  GROUP BY g."feature";
+
+-- name: LockUserForAdmin :one
+-- The user an admin acts on, locked until the transaction ends (after the
+-- user's session families, as every transaction that touches sessions).
+SELECT u."id", u."email", u."blockedAt" FROM "User" u WHERE u."id" = sqlc.arg(id) FOR UPDATE;
+
+-- name: BlockUser :exec
+UPDATE "User"
+   SET "blockedAt" = sqlc.arg(at), "blockedBy" = sqlc.arg(admin_id), "blockedReason" = sqlc.arg(reason), "blockedNote" = sqlc.narg(note)
+ WHERE "id" = sqlc.arg(id);
+
+-- name: UnblockUser :exec
+UPDATE "User"
+   SET "blockedAt" = NULL, "blockedBy" = NULL, "blockedReason" = NULL, "blockedNote" = NULL
+ WHERE "id" = sqlc.arg(id);

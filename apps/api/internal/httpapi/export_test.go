@@ -32,7 +32,7 @@ func RouteRules() map[string]string {
 	for pattern, rule := range routes {
 		name := map[access]string{
 			public: "public", sessionOptional: "optional", sessionRequired: "required",
-			adminSignIn: "admin sign-in", adminSession: "admin",
+			adminSignIn: "admin sign-in", adminSession: "admin", superAdminSession: "super admin",
 		}[rule.access]
 		if rule.consentExempt {
 			name += " exempt"

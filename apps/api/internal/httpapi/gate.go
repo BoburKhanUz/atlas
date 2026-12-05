@@ -97,14 +97,15 @@ const (
 	// adminSignIn: the second step of an admin sign-in; the service checks
 	// the sign-in the cookie names.
 	adminSignIn
-	// adminSession: a signed-in admin of either role. (The Super Admin only
-	// kind comes with the first Super Admin route, B8.3.)
+	// adminSession: a signed-in admin of either role.
 	adminSession
+	// superAdminSession: a signed-in Super Admin; an Admin gets 403.
+	superAdminSession
 )
 
 // isAdmin: a route of the admin panel's API.
 func (a access) isAdmin() bool {
-	return a == adminSignIn || a == adminSession
+	return a == adminSignIn || a == adminSession || a == superAdminSession
 }
 
 type routeRule struct {
@@ -189,13 +190,16 @@ var routes = map[string]routeRule{
 	// The admin panel (B8): its sign-in is public, the rest needs the admin
 	// cookie of a signed-in admin. The panel is a web page, not the mobile
 	// app: no route of it is refused to an old app version.
-	"POST /api/admin/v1/auth/login":  {access: public, body: AdminLoginBody, versionExempt: true},
-	"POST /api/admin/v1/auth/code":   {access: adminSignIn, body: AdminCodeBody, versionExempt: true},
-	"POST /api/admin/v1/auth/logout": {access: public, versionExempt: true},
-	"GET /api/admin/v1/me":           {access: adminSession, versionExempt: true},
-	"POST /api/admin/v1/me/password": {access: adminSession, body: AdminPasswordBody, versionExempt: true},
-	"GET /api/admin/v1/users":        {access: adminSession, query: AdminUsersQuery, versionExempt: true},
-	"GET /api/admin/v1/users/{id}":   {access: adminSession, itemID: true, versionExempt: true},
+	"POST /api/admin/v1/auth/login":         {access: public, body: AdminLoginBody, versionExempt: true},
+	"POST /api/admin/v1/auth/code":          {access: adminSignIn, body: AdminCodeBody, versionExempt: true},
+	"POST /api/admin/v1/auth/logout":        {access: public, versionExempt: true},
+	"GET /api/admin/v1/me":                  {access: adminSession, versionExempt: true},
+	"POST /api/admin/v1/me/password":        {access: adminSession, body: AdminPasswordBody, versionExempt: true},
+	"GET /api/admin/v1/users":               {access: adminSession, query: AdminUsersQuery, versionExempt: true},
+	"GET /api/admin/v1/users/{id}":          {access: adminSession, itemID: true, versionExempt: true},
+	"POST /api/admin/v1/users/{id}/block":   {access: adminSession, itemID: true, body: AdminBlockBody, versionExempt: true},
+	"POST /api/admin/v1/users/{id}/unblock": {access: adminSession, itemID: true, versionExempt: true},
+	"POST /api/admin/v1/users/{id}/delete":  {access: superAdminSession, itemID: true, body: AdminDeleteUserBody, versionExempt: true},
 }
 
 type adminKey struct{}
@@ -247,7 +251,7 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 		}
 
 		ctx := r.Context()
-		if rule.access == adminSession {
+		if rule.access == adminSession || rule.access == superAdminSession {
 			token, _ := cookie(r, AdminCookie)
 			who, ok, err := g.Admins.Authenticate(ctx, token)
 			switch {
@@ -263,8 +267,13 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 			if addr, known := ClientAddr(r, g.TrustProxy); known {
 				who.IP = addr.String()
 			}
-			ctx = context.WithValue(ctx, adminKey{}, who)
 			info.userID = "admin:" + who.AdminID // for the request log
+			if rule.access == superAdminSession && who.Role != admin.SuperAdmin {
+				info.log.Warn("super admin route refused to an admin", "requestId", info.id, "route", info.route, "adminId", who.AdminID)
+				WriteError(w, r, apierr.New(apierr.Forbidden))
+				return
+			}
+			ctx = context.WithValue(ctx, adminKey{}, who)
 		}
 		if rule.access != public && !rule.access.isAdmin() {
 			id, ok, orphan, err := g.authenticate(r)

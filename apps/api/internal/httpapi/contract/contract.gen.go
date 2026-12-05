@@ -45,6 +45,30 @@ func (e AdminAiUseFeature) Valid() bool {
 	}
 }
 
+// Defines values for AdminBlockRequestReason.
+const (
+	AdminBlockRequestReasonAbuse    AdminBlockRequestReason = "abuse"
+	AdminBlockRequestReasonOther    AdminBlockRequestReason = "other"
+	AdminBlockRequestReasonSecurity AdminBlockRequestReason = "security"
+	AdminBlockRequestReasonSpam     AdminBlockRequestReason = "spam"
+)
+
+// Valid indicates whether the value is a known member of the AdminBlockRequestReason enum.
+func (e AdminBlockRequestReason) Valid() bool {
+	switch e {
+	case AdminBlockRequestReasonAbuse:
+		return true
+	case AdminBlockRequestReasonOther:
+		return true
+	case AdminBlockRequestReasonSecurity:
+		return true
+	case AdminBlockRequestReasonSpam:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminRole.
 const (
 	Admin      AdminRole = "admin"
@@ -1533,10 +1557,33 @@ type AdminAiUse struct {
 // AdminAiUseFeature defines model for AdminAiUse.Feature.
 type AdminAiUseFeature string
 
+// AdminBlockRequest defines model for AdminBlockRequest.
+type AdminBlockRequest struct {
+	// Note The admin's note, trimmed; empty or null for none.
+	Note nullable.Nullable[string] `json:"note,omitempty"`
+
+	// Reason Spam, Qoidabuzarlik (abuse), Xavfsizlik (security) or Boshqa (other).
+	Reason AdminBlockRequestReason `json:"reason"`
+}
+
+// AdminBlockRequestReason Spam, Qoidabuzarlik (abuse), Xavfsizlik (security) or Boshqa (other).
+type AdminBlockRequestReason string
+
+// AdminBlockResponse defines model for AdminBlockResponse.
+type AdminBlockResponse struct {
+	Block AdminUserBlock `json:"block"`
+}
+
 // AdminCodeRequest defines model for AdminCodeRequest.
 type AdminCodeRequest struct {
 	// Code The 6-digit code from the authenticator app
 	Code string `json:"code"`
+}
+
+// AdminDeleteUserRequest defines model for AdminDeleteUserRequest.
+type AdminDeleteUserRequest struct {
+	// Email The user's e-mail, typed by the Super Admin to confirm (any case).
+	Email string `json:"email"`
 }
 
 // AdminEnrolment The authenticator to add at the first sign-in: the text key and the otpauth URI the QR code shows
@@ -2688,6 +2735,12 @@ type AdminLoginJSONRequestBody = AdminLoginRequest
 // ChangeAdminPasswordJSONRequestBody defines body for ChangeAdminPassword for application/json ContentType.
 type ChangeAdminPasswordJSONRequestBody = AdminPasswordRequest
 
+// BlockAdminUserJSONRequestBody defines body for BlockAdminUser for application/json ContentType.
+type BlockAdminUserJSONRequestBody = AdminBlockRequest
+
+// DeleteAdminUserJSONRequestBody defines body for DeleteAdminUser for application/json ContentType.
+type DeleteAdminUserJSONRequestBody = AdminDeleteUserRequest
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -2886,6 +2939,15 @@ type ServerInterface interface {
 	// GetAdminUser A user's card (audited)
 	// (GET /api/admin/v1/users/{id})
 	GetAdminUser(w http.ResponseWriter, r *http.Request, id string)
+	// BlockAdminUser Block a user
+	// (POST /api/admin/v1/users/{id}/block)
+	BlockAdminUser(w http.ResponseWriter, r *http.Request, id string)
+	// DeleteAdminUser Delete a user's account (Super Admin)
+	// (POST /api/admin/v1/users/{id}/delete)
+	DeleteAdminUser(w http.ResponseWriter, r *http.Request, id string)
+	// UnblockAdminUser Unblock a user
+	// (POST /api/admin/v1/users/{id}/unblock)
+	UnblockAdminUser(w http.ResponseWriter, r *http.Request, id string)
 	// GetHealth Liveness and database check
 	// (GET /api/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -3164,6 +3226,84 @@ func (siw *ServerInterfaceWrapper) GetAdminUser(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAdminUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// BlockAdminUser operation middleware
+func (siw *ServerInterfaceWrapper) BlockAdminUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BlockAdminUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteAdminUser operation middleware
+func (siw *ServerInterfaceWrapper) DeleteAdminUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteAdminUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnblockAdminUser operation middleware
+func (siw *ServerInterfaceWrapper) UnblockAdminUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnblockAdminUser(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4158,6 +4298,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/me/password", wrapper.ChangeAdminPassword)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users", wrapper.ListAdminUsers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users/{id}", wrapper.GetAdminUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/users/{id}/block", wrapper.BlockAdminUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/users/{id}/delete", wrapper.DeleteAdminUser)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/users/{id}/unblock", wrapper.UnblockAdminUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/account", wrapper.DeleteAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/support", wrapper.GetAppSupport)
@@ -4805,6 +4948,432 @@ func (response GetAdminUser404JSONResponse) VisitGetAdminUserResponse(w http.Res
 type GetAdminUser500JSONResponse ErrorResponse
 
 func (response GetAdminUser500JSONResponse) VisitGetAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockAdminUserRequestObject struct {
+	Id   string `json:"id"`
+	Body *BlockAdminUserJSONRequestBody
+}
+
+type BlockAdminUserResponseObject interface {
+	VisitBlockAdminUserResponse(w http.ResponseWriter) error
+}
+
+type BlockAdminUser200JSONResponse AdminBlockResponse
+
+func (response BlockAdminUser200JSONResponse) VisitBlockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockAdminUser400JSONResponse ErrorResponse
+
+func (response BlockAdminUser400JSONResponse) VisitBlockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockAdminUser401JSONResponse ErrorResponse
+
+func (response BlockAdminUser401JSONResponse) VisitBlockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockAdminUser403JSONResponse ErrorResponse
+
+func (response BlockAdminUser403JSONResponse) VisitBlockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockAdminUser404JSONResponse ErrorResponse
+
+func (response BlockAdminUser404JSONResponse) VisitBlockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockAdminUser409JSONResponse ErrorResponse
+
+func (response BlockAdminUser409JSONResponse) VisitBlockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockAdminUser429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type BlockAdminUser429JSONResponse struct {
+	Body    ErrorResponse
+	Headers BlockAdminUser429ResponseHeaders
+}
+
+func (response BlockAdminUser429JSONResponse) VisitBlockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockAdminUser500JSONResponse ErrorResponse
+
+func (response BlockAdminUser500JSONResponse) VisitBlockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type BlockAdminUser503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type BlockAdminUser503JSONResponse struct {
+	Body    ErrorResponse
+	Headers BlockAdminUser503ResponseHeaders
+}
+
+func (response BlockAdminUser503JSONResponse) VisitBlockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAdminUserRequestObject struct {
+	Id   string `json:"id"`
+	Body *DeleteAdminUserJSONRequestBody
+}
+
+type DeleteAdminUserResponseObject interface {
+	VisitDeleteAdminUserResponse(w http.ResponseWriter) error
+}
+
+type DeleteAdminUser200JSONResponse OkResponse
+
+func (response DeleteAdminUser200JSONResponse) VisitDeleteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAdminUser400JSONResponse ErrorResponse
+
+func (response DeleteAdminUser400JSONResponse) VisitDeleteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAdminUser401JSONResponse ErrorResponse
+
+func (response DeleteAdminUser401JSONResponse) VisitDeleteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAdminUser403JSONResponse ErrorResponse
+
+func (response DeleteAdminUser403JSONResponse) VisitDeleteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAdminUser404JSONResponse ErrorResponse
+
+func (response DeleteAdminUser404JSONResponse) VisitDeleteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAdminUser429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DeleteAdminUser429JSONResponse struct {
+	Body    ErrorResponse
+	Headers DeleteAdminUser429ResponseHeaders
+}
+
+func (response DeleteAdminUser429JSONResponse) VisitDeleteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAdminUser500JSONResponse ErrorResponse
+
+func (response DeleteAdminUser500JSONResponse) VisitDeleteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAdminUser503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DeleteAdminUser503JSONResponse struct {
+	Body    ErrorResponse
+	Headers DeleteAdminUser503ResponseHeaders
+}
+
+func (response DeleteAdminUser503JSONResponse) VisitDeleteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnblockAdminUserRequestObject struct {
+	Id string `json:"id"`
+}
+
+type UnblockAdminUserResponseObject interface {
+	VisitUnblockAdminUserResponse(w http.ResponseWriter) error
+}
+
+type UnblockAdminUser200JSONResponse OkResponse
+
+func (response UnblockAdminUser200JSONResponse) VisitUnblockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnblockAdminUser400JSONResponse ErrorResponse
+
+func (response UnblockAdminUser400JSONResponse) VisitUnblockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnblockAdminUser401JSONResponse ErrorResponse
+
+func (response UnblockAdminUser401JSONResponse) VisitUnblockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnblockAdminUser403JSONResponse ErrorResponse
+
+func (response UnblockAdminUser403JSONResponse) VisitUnblockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnblockAdminUser404JSONResponse ErrorResponse
+
+func (response UnblockAdminUser404JSONResponse) VisitUnblockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnblockAdminUser409JSONResponse ErrorResponse
+
+func (response UnblockAdminUser409JSONResponse) VisitUnblockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnblockAdminUser429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type UnblockAdminUser429JSONResponse struct {
+	Body    ErrorResponse
+	Headers UnblockAdminUser429ResponseHeaders
+}
+
+func (response UnblockAdminUser429JSONResponse) VisitUnblockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UnblockAdminUser500JSONResponse ErrorResponse
+
+func (response UnblockAdminUser500JSONResponse) VisitUnblockAdminUserResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -8643,6 +9212,15 @@ type StrictServerInterface interface {
 	// GetAdminUser A user's card (audited)
 	// (GET /api/admin/v1/users/{id})
 	GetAdminUser(ctx context.Context, request GetAdminUserRequestObject) (GetAdminUserResponseObject, error)
+	// BlockAdminUser Block a user
+	// (POST /api/admin/v1/users/{id}/block)
+	BlockAdminUser(ctx context.Context, request BlockAdminUserRequestObject) (BlockAdminUserResponseObject, error)
+	// DeleteAdminUser Delete a user's account (Super Admin)
+	// (POST /api/admin/v1/users/{id}/delete)
+	DeleteAdminUser(ctx context.Context, request DeleteAdminUserRequestObject) (DeleteAdminUserResponseObject, error)
+	// UnblockAdminUser Unblock a user
+	// (POST /api/admin/v1/users/{id}/unblock)
+	UnblockAdminUser(ctx context.Context, request UnblockAdminUserRequestObject) (UnblockAdminUserResponseObject, error)
 	// GetHealth Liveness and database check
 	// (GET /api/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -8978,6 +9556,98 @@ func (sh *strictHandler) GetAdminUser(w http.ResponseWriter, r *http.Request, id
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAdminUserResponseObject); ok {
 		if err := validResponse.VisitGetAdminUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// BlockAdminUser operation middleware
+func (sh *strictHandler) BlockAdminUser(w http.ResponseWriter, r *http.Request, id string) {
+	var request BlockAdminUserRequestObject
+
+	request.Id = id
+
+	var body BlockAdminUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.BlockAdminUser(ctx, request.(BlockAdminUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "BlockAdminUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(BlockAdminUserResponseObject); ok {
+		if err := validResponse.VisitBlockAdminUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteAdminUser operation middleware
+func (sh *strictHandler) DeleteAdminUser(w http.ResponseWriter, r *http.Request, id string) {
+	var request DeleteAdminUserRequestObject
+
+	request.Id = id
+
+	var body DeleteAdminUserJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteAdminUser(ctx, request.(DeleteAdminUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteAdminUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteAdminUserResponseObject); ok {
+		if err := validResponse.VisitDeleteAdminUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UnblockAdminUser operation middleware
+func (sh *strictHandler) UnblockAdminUser(w http.ResponseWriter, r *http.Request, id string) {
+	var request UnblockAdminUserRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UnblockAdminUser(ctx, request.(UnblockAdminUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UnblockAdminUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UnblockAdminUserResponseObject); ok {
+		if err := validResponse.VisitUnblockAdminUserResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

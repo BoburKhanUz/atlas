@@ -1,0 +1,209 @@
+package admin
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"lookly/internal/apierr"
+	"lookly/internal/platform"
+	"lookly/internal/ratelimit"
+	"lookly/internal/session"
+	"lookly/internal/store"
+)
+
+// UserActionsPerAdmin limits block, unblock and delete together (story 14),
+// so a stolen admin session cannot empty the service in minutes. Every
+// attempt counts, refused ones included; an attempt the limit refuses
+// writes no audit entry.
+var UserActionsPerAdmin = ratelimit.Rule{Name: "admin-user-action:admin", Limit: 30, Window: time.Hour}
+
+// The audit log's actions on users.
+const (
+	ActionUserBlocked   = "user.blocked"
+	ActionUserUnblocked = "user.unblocked"
+	ActionUserDeleted   = "user.deleted"
+)
+
+// Uzbek messages of the actions on users.
+const (
+	MsgAlreadyBlocked = "Foydalanuvchi allaqachon bloklangan"
+	MsgNotBlocked     = "Foydalanuvchi bloklanmagan"
+	MsgEmailMismatch  = "E-mail foydalanuvchinikiga mos kelmadi"
+)
+
+// BlockReasons are the reasons an admin picks from (Spam, Qoidabuzarlik,
+// Xavfsizlik, Boshqa); the schema's CHECK holds the same list.
+var BlockReasons = []string{"spam", "abuse", "security", "other"}
+
+// MaxBlockNote is the longest note on a block, in characters.
+const MaxBlockNote = 500
+
+// Sessions runs a transaction of the session protocol (session.Service).
+type Sessions interface {
+	InTransaction(ctx context.Context, fn func(tx pgx.Tx, t time.Time) error) error
+}
+
+// AccountDeleter deletes an account as the user's own deletion does
+// (accounts.Service); check runs in its transaction, after the user's
+// session families are locked and before anything is deleted, and an error
+// from it stops the deletion.
+type AccountDeleter interface {
+	DeleteAccountChecked(ctx context.Context, userID string, check func(ctx context.Context, tx pgx.Tx, t time.Time) error) error
+}
+
+// UserActions blocks, unblocks and deletes users (stories 11 to 14).
+type UserActions struct {
+	service  *Service
+	limiter  Limiter
+	sessions Sessions
+	accounts AccountDeleter
+}
+
+// UserActionsConfig is what UserActions needs.
+type UserActionsConfig struct {
+	Service  *Service
+	Limiter  Limiter
+	Sessions Sessions
+	Accounts AccountDeleter
+}
+
+// NewUserActions is a UserActions.
+func NewUserActions(cfg UserActionsConfig) *UserActions {
+	return &UserActions{service: cfg.Service, limiter: cfg.Limiter, sessions: cfg.Sessions, accounts: cfg.Accounts}
+}
+
+// take counts one action of the admin against UserActionsPerAdmin.
+func (u *UserActions) take(ctx context.Context, who Identity) error {
+	decision, err := u.limiter.Take(ctx, UserActionsPerAdmin.For(who.AdminID))
+	if err != nil {
+		return err
+	}
+	if !decision.Allowed {
+		return apierr.TooManyAttempts(decision.RetryAfter)
+	}
+	return nil
+}
+
+// lockUser locks the user the action is on (after the session families,
+// in the session protocol's order).
+func lockUser(ctx context.Context, q *store.Queries, userID string) (store.LockUserForAdminRow, error) {
+	row, err := q.LockUserForAdmin(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return row, apierr.With(apierr.NotFound, MsgUserNotFound)
+	}
+	if err != nil {
+		return row, fmt.Errorf("lock the user: %w", err)
+	}
+	return row, nil
+}
+
+// NormalNote is a block's note as stored: trimmed, without NUL; nil when
+// nothing is left.
+func NormalNote(note *string) *string {
+	if note == nil {
+		return nil
+	}
+	n := strings.TrimSpace(platform.StripNUL(*note))
+	if n == "" {
+		return nil
+	}
+	return &n
+}
+
+// Block blocks a user (story 11): one session-protocol transaction ends
+// every live session family of the user with the reason "blocked" (the
+// families first, as every such transaction locks them), then marks the
+// user and writes the audit entry. From the commit, sign-in, refresh and
+// every request of the user answer ACCOUNT_BLOCKED; a sign-in that commits
+// at the same moment is refused by the mark at its next request. reason is
+// one of BlockReasons and note at most MaxBlockNote characters (the
+// request's rules).
+func (u *UserActions) Block(ctx context.Context, who Identity, userID, reason string, note *string) (Block, error) {
+	if err := u.take(ctx, who); err != nil {
+		return Block{}, err
+	}
+	note = NormalNote(note)
+	var block Block
+	err := u.sessions.InTransaction(ctx, func(tx pgx.Tx, t time.Time) error {
+		ended, err := session.RevokeUserFamiliesFor(ctx, tx, userID, t, session.ReasonBlocked)
+		if err != nil {
+			return err
+		}
+		q := store.New(tx)
+		row, err := lockUser(ctx, q, userID)
+		if err != nil {
+			return err // rolls the revocation back
+		}
+		if row.BlockedAt != nil {
+			return apierr.With(apierr.Conflict, MsgAlreadyBlocked)
+		}
+		at := t.UTC()
+		if err := q.BlockUser(ctx, store.BlockUserParams{At: &at, AdminID: &who.AdminID, Reason: &reason, Note: note, ID: row.ID}); err != nil {
+			return fmt.Errorf("mark the user blocked: %w", err)
+		}
+		block = Block{At: at, By: who.Email, Reason: reason, Note: note}
+		details := map[string]any{"reason": reason, "note": nil, "sessionsEnded": ended}
+		if note != nil {
+			details["note"] = *note
+		}
+		return audit(ctx, q, u.service.now(), Entry{
+			AdminID: who.AdminID, AdminEmail: who.Email, Action: ActionUserBlocked,
+			TargetType: "user", TargetID: row.ID, TargetLabel: row.Email, Details: details, IP: who.IP,
+		})
+	})
+	return block, err
+}
+
+// Unblock lifts a user's block (story 12): the user can sign in again; the
+// sessions the block ended stay ended.
+func (u *UserActions) Unblock(ctx context.Context, who Identity, userID string) error {
+	if err := u.take(ctx, who); err != nil {
+		return err
+	}
+	return pgx.BeginTxFunc(ctx, u.service.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		row, err := lockUser(ctx, q, userID)
+		if err != nil {
+			return err
+		}
+		if row.BlockedAt == nil {
+			return apierr.With(apierr.Conflict, MsgNotBlocked)
+		}
+		if err := q.UnblockUser(ctx, row.ID); err != nil {
+			return fmt.Errorf("unblock the user: %w", err)
+		}
+		return audit(ctx, q, u.service.now(), Entry{
+			AdminID: who.AdminID, AdminEmail: who.Email, Action: ActionUserUnblocked,
+			TargetType: "user", TargetID: row.ID, TargetLabel: row.Email, IP: who.IP,
+		})
+	})
+}
+
+// Delete deletes a user's account (story 13; a Super Admin's, which the
+// gate checks) with the user's own deletion, once the typed e-mail matches
+// the user's (trimmed, in any case). The audit entry is written in the
+// deletion's transaction: there is one exactly when the account is gone.
+func (u *UserActions) Delete(ctx context.Context, who Identity, userID, typedEmail string) error {
+	if err := u.take(ctx, who); err != nil {
+		return err
+	}
+	return u.accounts.DeleteAccountChecked(ctx, userID, func(ctx context.Context, tx pgx.Tx, _ time.Time) error {
+		q := store.New(tx)
+		row, err := lockUser(ctx, q, userID)
+		if err != nil {
+			return err
+		}
+		if !strings.EqualFold(strings.TrimSpace(typedEmail), row.Email) {
+			return apierr.Validation(MsgEmailMismatch, apierr.Detail{Path: "email", Message: MsgEmailMismatch})
+		}
+		return audit(ctx, q, u.service.now(), Entry{
+			AdminID: who.AdminID, AdminEmail: who.Email, Action: ActionUserDeleted,
+			TargetType: "user", TargetID: row.ID, TargetLabel: row.Email, IP: who.IP,
+		})
+	})
+}

@@ -28,9 +28,22 @@ var errNoSuchUser = errors.New("accounts: no such user")
 // The user's sessions are among what is removed: every token of the account
 // stops working with the commit.
 func (s *Service) DeleteAccount(ctx context.Context, userID string) error {
-	err := s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
+	return s.DeleteAccountChecked(ctx, userID, nil)
+}
+
+// DeleteAccountChecked is DeleteAccount with a check (an admin's deletion,
+// B8): check runs in the deletion's transaction once the user's session
+// families are locked, before anything is queued or deleted; an error from
+// it is returned as it is and nothing is deleted. A nil check is none.
+func (s *Service) DeleteAccountChecked(ctx context.Context, userID string, check func(ctx context.Context, tx pgx.Tx, t time.Time) error) error {
+	err := s.sessions.InTransaction(ctx, func(tx pgx.Tx, t time.Time) error {
 		if err := session.LockUserFamilies(ctx, tx, userID); err != nil {
 			return err
+		}
+		if check != nil {
+			if err := check(ctx, tx, t); err != nil {
+				return err
+			}
 		}
 		if err := s.queue.PurgeImagesTx(ctx, tx, userID); err != nil {
 			return fmt.Errorf("queue the removal of the images: %w", err)

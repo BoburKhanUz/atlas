@@ -22,10 +22,14 @@ been the only implementation since B7.6.
   (`LEAST(C + 90 d, GREATEST(chain start + 90 d, C + 30 d))`, `C` =
   `legacyCutoverAt`; `docs/database/cutover.md`, *Legacy session lifetime*).
   `revokedAt` / `revokeReason` (`logout`, `reuse`, `expired`, `migrated`,
-  `anomaly`, `password_reset`) end the whole family. A password reset revokes
+  `anomaly`, `password_reset`, `blocked`) end the whole family. A password reset revokes
   every live family of the account in the same transaction as the new
   password (`internal/accounts/reset.go`; families locked in id order by
-  `session.LockUserFamilies`).
+  `session.LockUserFamilies`). An admin's block (B8) does the same with the
+  reason `blocked`, then locks the user row and sets the block mark
+  (`internal/admin/user_actions.go`); a refresh that finds the mark revokes its
+  family with that reason too, so a sign-in committed at the same moment as the
+  block still ends at its next request.
 - **Session** = one refresh token (stored as SHA-256 only). Every refresh
   rotates: the presented row gets `revokedAt = rotatedAt = t`,
   `replacedById = successor`, and `successorTokenEnc` (the successor token,

@@ -157,8 +157,9 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	keys := idempotency.New(pool)
 	// The admin panel's sign-in (B8): its authenticator secrets are sealed
 	// under keys derived from the session encryption keys.
+	adminAccounts := admin.New(admin.Config{Pool: pool, Hasher: auth.Bcrypt{}})
 	admins := admin.NewAuth(admin.AuthConfig{
-		Service: admin.New(admin.Config{Pool: pool, Hasher: auth.Bcrypt{}}),
+		Service: adminAccounts,
 		Limiter: limiter,
 		Keys:    admin.Keys{Active: cfg.SessionEncKey, DecryptOnly: cfg.SessionDecryptKeys},
 		Log:     log,
@@ -187,6 +188,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Reports:       clienterrors.NewService(limiter, log),
 		Support:       appsettings.New(pool, log),
 		Admin:         admins,
+		AdminUsers:    admin.NewUserActions(admin.UserActionsConfig{Service: adminAccounts, Limiter: limiter, Sessions: sessions, Accounts: users}),
 		Media:         media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
 		Images:        images,
 		CookieSecure:  cfg.CookieSecure,

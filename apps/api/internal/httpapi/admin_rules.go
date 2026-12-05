@@ -119,3 +119,36 @@ func AdminUsersQuery(query url.Values) (url.Values, *apierr.Error) {
 	}
 	return out, nil
 }
+
+// AdminBlockBody is the body of POST /api/admin/v1/users/{id}/block: a
+// reason (required, one of admin.BlockReasons) and an optional note, a
+// string of at most admin.MaxBlockNote characters (trimmed) or null.
+func AdminBlockBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	if _, has := v.members["reason"]; has {
+		v.choice(out, "reason", admin.BlockReasons, false)
+	} else {
+		v.report("reason", msgNotOneOf(admin.BlockReasons))
+	}
+	v.nullableText(out, "note", admin.MaxBlockNote)
+	return v.result(out)
+}
+
+// AdminDeleteUserBody is the body of POST /api/admin/v1/users/{id}/delete:
+// the e-mail the Super Admin typed to confirm (whether it is the user's is
+// the service's check).
+func AdminDeleteUserBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Email string `json:"email"`
+	}
+	out.Email, _ = v.text("email", textRule{typeMessage: admin.MsgEmailMismatch, checks: []check{minLength(1, admin.MsgEmailMismatch), maxLength(254, admin.MsgEmailMismatch)}})
+	return v.result(out)
+}
