@@ -91,20 +91,43 @@ test.describe('admin outfit statistics', () => {
     await expect(term('Rad etildi')).toContainText('95')
 
     // the six occasions in the catalog's order and "Tadbir tanlanmagan": they add up to Obraz takliflari
-    await expect(card(page, 'Tadbirlar bo‘yicha').getByRole('listitem')).toHaveText([
-      'Ish300(24,2%)',
-      'To‘y120(9,7%)',
-      'Uchrashuv90(7,3%)',
-      'Sayohat80(6,5%)',
-      'Kundalik450(36,3%)',
-      'Boshqa40(3,2%)',
-      'Tadbir tanlanmagan160(12,9%)',
-    ])
+    const occasions = card(page, 'Tadbirlar bo‘yicha').getByRole('listitem')
+    await expect(occasions.nth(4).locator('[data-bar]')).toHaveAttribute('style', /width: 100%/) // Kundalik, the largest
+    expect(Number((await occasions.nth(0).locator('[data-bar]').getAttribute('style'))!.match(/width: ([\d.]+)%/)![1])).toBeCloseTo(66.667, 2) // Ish 300 of 450
+    await expect(occasions).toHaveText(['Ish300(24,2%)', 'To‘y120(9,7%)', 'Uchrashuv90(7,3%)', 'Sayohat80(6,5%)', 'Kundalik450(36,3%)', 'Boshqa40(3,2%)', 'Tadbir tanlanmagan160(12,9%)'])
 
     const chart = card(page, 'Obrazlar · 7 kun')
     await expect(chart.locator('[data-bucket]')).toHaveCount(o.series.buckets.length)
     const sum = (k: 'candidates' | 'savedOutfits') => spaced(o.series.buckets.reduce((a, b) => a + b[k], 0))
     await expect(chart.getByRole('listitem')).toHaveText([`Obraz takliflari${sum('candidates')}`, `Saqlangan obrazlar${sum('savedOutfits')}`])
+    // the second line is dashed, in the legend too, so the two read apart without their colours
+    await expect(chart.locator('[data-series="candidates"]')).not.toHaveAttribute('stroke-dasharray', /./)
+    await expect(chart.locator('[data-series="saved"]')).toHaveAttribute('stroke-dasharray', /\d/)
+    await expect(chart.getByRole('listitem').nth(1).locator('[data-swatch]')).toHaveAttribute('data-swatch', 'dashed')
+    await expect(chart.getByRole('listitem').nth(0).locator('[data-swatch]')).toHaveAttribute('data-swatch', 'solid')
+  })
+
+  test('saved outfits but no candidates (outfits put together by hand): Saqlash ulushi has no data, the count shows', async ({ page }) => {
+    await page.route('**/api/admin/v1/outfits*', async (route) => {
+      const real = sample((await (await route.fetch()).json()) as Outfits)
+      await route.fulfill({
+        json: {
+          ...real,
+          candidates: { current: 0, previous: 0 },
+          savedOutfits: { current: 12, previous: 5 },
+          savedShare: null,
+          occasions: { ...real.occasions, byOccasion: real.occasions.byOccasion.map((r) => ({ ...r, candidates: 0 })), withoutOccasion: 0 },
+        },
+        headers: { 'cache-control': 'no-store' },
+      })
+    })
+    await openOutfits(page)
+    await expect(card(page, 'Saqlangan obrazlar')).toContainText('12')
+    await expect(card(page, 'Saqlangan obrazlar')).toContainText('Oldingi davr: 5')
+    await expect(card(page, 'Saqlash ulushi')).toContainText('Hozircha ma’lumot yo‘q')
+    await expect(card(page, 'Saqlash ulushi')).not.toContainText('%')
+    await expect(card(page, 'Obraz takliflari')).toContainText('Hozircha ma’lumot yo‘q')
+    await expect(card(page, 'Tadbirlar bo‘yicha')).toContainText('Hozircha ma’lumot yo‘q')
   })
 
   test('nothing yet: each card says "Hozircha ma’lumot yo‘q", not zeros as if measured', async ({ page }) => {
@@ -142,13 +165,13 @@ test.describe('admin outfit statistics', () => {
     await expect(card(page, 'Fikrlar')).toBeVisible()
   })
 
-  test('no title is cut at 1440, 1280 and 768 px; nothing runs past the page; no axe violations', async ({ page }) => {
+  test('no title is cut at 1440, 1280, 768 and 390 px; nothing runs past the page; no axe violations', async ({ page }) => {
     await page.route('**/api/admin/v1/outfits*', async (route) => {
       await route.fulfill({ json: sample((await (await route.fetch()).json()) as Outfits), headers: { 'cache-control': 'no-store' } })
     })
     await page.setViewportSize({ width: 1440, height: 900 })
     await openOutfits(page)
-    for (const width of [1440, 1280, 768]) {
+    for (const width of [1440, 1280, 768, 390]) {
       await page.setViewportSize({ width, height: 900 })
       for (const name of ['Obraz takliflari', 'Saqlangan obrazlar', 'Saqlash ulushi', 'Yoqdi ulushi']) {
         const title = page.getByRole('heading', { level: 2, name, exact: true })

@@ -72,6 +72,14 @@ test.describe('admin wardrobe statistics', () => {
     expect(((await (await answer).json()) as Wardrobe).period.key).toBe('30d')
     await expect(page).toHaveURL(/[?&]period=30d/)
     await expect(card(page, 'Garderobdagi kiyimlar · 30 kun')).toBeVisible()
+
+    const today = page.waitForResponse((r) => isWardrobe(r, 'today'))
+    await page.getByRole('button', { name: 'Bugun' }).click()
+    const t = (await (await today).json()) as Wardrobe
+    expect(t.period.key).toBe('today')
+    expect(t.series.unit).toBe('hour')
+    await expect(page).toHaveURL(/[?&]period=today/)
+    await expect(card(page, 'Garderobdagi kiyimlar · Bugun').locator('[data-bucket]')).toHaveCount(t.series.buckets.some((b) => b.itemsAdded > 0) ? t.series.buckets.length : 0)
   })
 
   test('every card shows the answer’s figures: KPIs, categories with shares, the colours with Boshqa, AI quality per category, the chart', async ({ page }) => {
@@ -94,6 +102,10 @@ test.describe('admin wardrobe statistics', () => {
 
     // the categories in the catalog's order, each count and its share of all items
     const rows = card(page, 'Toifalar bo‘yicha kiyimlar').getByRole('listitem')
+    // each bar against the largest category (Ustki kiyim 2 430): Ko‘ylak / Rubashka 1 842 / 2 430
+    const bar = (row: number) => rows.nth(row).locator('[data-bar]')
+    await expect(bar(0)).toHaveAttribute('style', /width: 100%/)
+    expect(Number((await bar(1).getAttribute('style'))!.match(/width: ([\d.]+)%/)![1])).toBeCloseTo(75.802, 2)
     await expect(rows).toHaveText([
       'Ustki kiyim2 430(24,6%)',
       'Ko‘ylak / Rubashka1 842(18,7%)',
@@ -119,19 +131,55 @@ test.describe('admin wardrobe statistics', () => {
     await expect(colours.locator('[data-segment]')).toHaveCount(8)
     await expect(colours).toContainText('9 870kiyim')
 
-    // AI quality per category: a share with no analysed item has no data
+    // AI quality per category: a share with no analysed item has no data and no bar; each bar against the largest share (Aksessuar 9 of 500)
     const quality = card(page, 'AI aniqlash sifati')
     await expect(quality).toContainText('Foydalanuvchilar tomonidan tuzatilgan aniqlashlar ulushi')
     const line = quality.locator('tbody tr')
     await expect(line).toHaveCount(7)
     for (const [i, c] of w.corrections.entries()) {
       await expect(line.nth(i).getByRole('cell').first()).toHaveText(CATEGORIES[i])
-      await expect(line.nth(i)).toContainText(c.correctedShare === null ? 'Ma’lumot yo‘q' : `${String(Math.round(c.correctedShare * 1000) / 10).replace('.', ',')}%`)
+      await expect(line.nth(i)).toContainText(c.correctedShare === null ? 'Hozircha ma’lumot yo‘q' : `${String(Math.round(c.correctedShare * 1000) / 10).replace('.', ',')}%`)
     }
+    await expect(line.nth(5).locator('[data-bar]')).toHaveAttribute('style', /width: 0%/)
+    await expect(line.nth(6).locator('[data-bar]')).toHaveAttribute('style', /width: 100%/)
+    expect(Number((await line.nth(0).locator('[data-bar]').getAttribute('style'))!.match(/width: ([\d.]+)%/)![1])).toBeCloseTo(33.333, 2) // 3 of 9
 
     const chart = card(page, 'Garderobdagi kiyimlar · 7 kun')
     await expect(chart.locator('[data-bucket]')).toHaveCount(w.series.buckets.length)
     await expect(chart).toContainText(`Jami: ${spaced(w.series.buckets.reduce((a, b) => a + b.itemsAdded, 0))}`)
+  })
+
+  test('Boshqa always ends the legend: 0 when every colour is in the top; the whole ring when no colour is', async ({ page }) => {
+    await page.route('**/api/admin/v1/wardrobe*', async (route) => {
+      const real = (await (await route.fetch()).json()) as Wardrobe
+      const few = new URL(route.request().url()).searchParams.get('period') !== '30d'
+      const colors: Wardrobe['colors'] = few
+        ? {
+            itemsWithColor: 100,
+            top: [
+              { color: 'black', items: 60, share: 0.6 },
+              { color: 'white', items: 30, share: 0.3 },
+              { color: 'red', items: 10, share: 0.1 },
+            ],
+            other: { items: 0, share: 0 },
+          }
+        : { itemsWithColor: 40, top: [], other: { items: 40, share: 1 } }
+      await route.fulfill({ json: { ...designAnswer(real), colors }, headers: { 'cache-control': 'no-store' } })
+    })
+    await openWardrobe(page)
+    const colours = card(page, 'Eng ko‘p ranglar')
+    await expect(colours.getByRole('listitem')).toHaveText(['Qora60(60%)', 'Oq30(30%)', 'Qizil10(10%)', 'Boshqa0(0%)'])
+    await expect(colours.locator('[data-segment]')).toHaveCount(3) // Boshqa 0 is not drawn
+    await expect(colours.locator('[data-segment="other"]')).toHaveCount(0)
+
+    await page.getByRole('button', { name: '30 kun' }).click()
+    await expect(colours.getByRole('listitem')).toHaveText(['Boshqa40(100%)'])
+    const ring = colours.locator('[data-segment]')
+    await expect(ring).toHaveCount(1)
+    const [dash, rest] = (await ring.getAttribute('stroke-dasharray'))!.split(' ').map(Number)
+    expect(dash).toBeCloseTo(2 * Math.PI * 40, 3) // the whole ring, no gap
+    expect(rest).toBeCloseTo(2 * Math.PI * 40, 3)
+    expect(Number(await ring.getAttribute('stroke-dashoffset'))).toBe(0)
   })
 
   test('nothing yet: each card says "Hozircha ma’lumot yo‘q", not zeros as if measured', async ({ page }) => {
@@ -178,13 +226,13 @@ test.describe('admin wardrobe statistics', () => {
     await expect(page.getByRole('note')).toHaveText('Shaxsiy kiyimlar ko‘rsatilmaydi')
   })
 
-  test('no title is cut at 1440, 1280 and 768 px; nothing runs past the page; no axe violations', async ({ page }) => {
+  test('no title is cut at 1440, 1280, 768 and 390 px; nothing runs past the page; no axe violations', async ({ page }) => {
     await page.route('**/api/admin/v1/wardrobe*', async (route) => {
       await route.fulfill({ json: designAnswer((await (await route.fetch()).json()) as Wardrobe), headers: { 'cache-control': 'no-store' } })
     })
     await page.setViewportSize({ width: 1440, height: 900 })
     await openWardrobe(page)
-    for (const width of [1440, 1280, 768]) {
+    for (const width of [1440, 1280, 768, 390]) {
       await page.setViewportSize({ width, height: 900 })
       for (const name of ['Jami kiyimlar', 'Kiyim qo‘shgan foydalanuvchilar', 'O‘rtacha garderob hajmi', 'Yangi qo‘shilgan kiyimlar']) {
         const title = page.getByRole('heading', { level: 2, name, exact: true })

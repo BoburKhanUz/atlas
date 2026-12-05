@@ -19,7 +19,8 @@ describe('the catalog on the statistics pages', () => {
     expect(Object.keys(COLORS)).toEqual(schemas.AdminWardrobeColor.properties.color.enum)
     expect(Object.entries(COLORS).map(([id, c]) => ({ id, label: c.label, hex: c.hex }))).toEqual(catalog.colors.map((c) => ({ id: c.id, label: c.label, hex: c.hex })))
   })
-  it('occasions in the catalog’s order', () => {
+  it('occasions in the catalog’s order, every one the contract can send', () => {
+    expect(Object.keys(OCCASION_LABELS)).toEqual(schemas.AdminOutfitOccasion.properties.occasion.enum)
     expect(Object.entries(OCCASION_LABELS).map(([id, label]) => ({ id, label }))).toEqual(catalog.occasions.map((c) => ({ id: c.id, label: c.label })))
   })
 })

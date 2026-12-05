@@ -197,8 +197,7 @@ export function StackedBarChart({ title, series, buckets }: { title: string; ser
  * Several series as lines over the same buckets (Obrazlar: candidates and saved outfits, which are not parts of one
  * whole, so they are not stacked); the first has the soft area under it, the legend gives each series' total.
  */
-export function LinesChart({ title, series, buckets }: { title: string; series: ChartSeries[]; buckets: ChartBucket[] }) {
-  const t = useTranslations('admin.dashboard')
+export function LinesChart({ title, series, buckets }: { title: string; series: (ChartSeries & { dashed?: boolean })[]; buckets: ChartBucket[] }) {
   const gradient = useId()
   const { ticks, y } = axis(Math.max(0, ...buckets.flatMap((b) => b.values)))
   const x = (i: number) => LEFT + 10 + (buckets.length <= 1 ? (PLOT_W - 20) / 2 : (i / (buckets.length - 1)) * (PLOT_W - 20))
@@ -220,7 +219,17 @@ export function LinesChart({ title, series, buckets }: { title: string; series: 
         <Grid ticks={ticks} y={y} />
         {area && <path d={area} fill={`url(#${gradient})`} />}
         {series.map((s, k) => (
-          <path key={s.key} d={monotonePath(lines[k])} fill="none" stroke={s.color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+          <path
+            key={s.key}
+            data-series={s.key}
+            d={monotonePath(lines[k])}
+            fill="none"
+            stroke={s.color}
+            strokeWidth={2.5}
+            strokeDasharray={s.dashed ? '7 5' : undefined}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
         ))}
         {buckets.map((b, i) => (
           <g key={b.key} data-bucket={b.key}>
@@ -239,7 +248,13 @@ export function LinesChart({ title, series, buckets }: { title: string; series: 
       <ul className="flex flex-wrap gap-x-6 gap-y-2 text-[13px]">
         {series.map((s, i) => (
           <li key={s.key} className="flex items-center gap-2">
-            <span aria-hidden className="h-1 w-4 shrink-0 rounded-full" style={{ background: s.color }} />
+            {/* A dashed series shows a dashed swatch, so the legend reads without its colours too. */}
+            <span
+              aria-hidden
+              data-swatch={s.dashed ? 'dashed' : 'solid'}
+              className="h-1 w-5 shrink-0 rounded-full"
+              style={{ background: s.dashed ? `repeating-linear-gradient(90deg, ${s.color} 0 6px, transparent 6px 9px)` : s.color }}
+            />
             <span>{s.label}</span>
             <span className="font-semibold">{formatCount(totals[i])}</span>
           </li>

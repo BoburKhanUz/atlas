@@ -8,7 +8,7 @@ import type { AdminOutfitStatistics } from '@/lib/admin/types'
 import { LinesChart } from './charts'
 import { ChangePill, Kpi } from './kpi'
 import { AdminPage, usePeriod } from './shell'
-import { Bar, CountShare } from './stats'
+import { BarList } from './stats'
 import { Card, EmptyState, LoadError, Skeleton } from './ui'
 import { useAdminData } from './use-admin-data'
 
@@ -22,13 +22,13 @@ import { useAdminData } from './use-admin-data'
 function Kpis({ o }: { o: AdminOutfitStatistics }) {
   const t = useTranslations('admin.outfits')
   const td = useTranslations('admin.dashboard')
-  const counted = (c: { current: number; previous: number }) => c.current === 0 && c.previous === 0
+  const nothing = (c: { current: number; previous: number }) => c.current === 0 && c.previous === 0
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 wide:grid-cols-4">
       <Kpi
         title={t('candidates')}
         icon={Sparkles}
-        empty={counted(o.candidates)}
+        empty={nothing(o.candidates)}
         value={formatCount(o.candidates.current)}
         change={<ChangePill {...o.candidates} />}
         caption={td('previous', { value: formatCount(o.candidates.previous) })}
@@ -36,7 +36,7 @@ function Kpis({ o }: { o: AdminOutfitStatistics }) {
       <Kpi
         title={t('saved')}
         icon={Bookmark}
-        empty={counted(o.savedOutfits)}
+        empty={nothing(o.savedOutfits)}
         value={formatCount(o.savedOutfits.current)}
         change={<ChangePill {...o.savedOutfits} />}
         caption={td('previous', { value: formatCount(o.savedOutfits.previous) })}
@@ -82,27 +82,14 @@ function Feedback({ o }: { o: AdminOutfitStatistics }) {
 function Occasions({ o }: { o: AdminOutfitStatistics }) {
   const t = useTranslations('admin.outfits')
   // The six occasions and the generations asked for none: they add up to Obraz takliflari.
-  const rows = [
-    ...o.occasions.byOccasion.map((r) => ({ key: r.occasion, label: OCCASION_LABELS[r.occasion], candidates: r.candidates })),
-    { key: 'none', label: t('noOccasion'), candidates: o.occasions.withoutOccasion },
+  const counts = [
+    ...o.occasions.byOccasion.map((r) => ({ key: r.occasion, label: OCCASION_LABELS[r.occasion], items: r.candidates })),
+    { key: 'none', label: t('noOccasion'), items: o.occasions.withoutOccasion },
   ]
-  const all = rows.reduce((a, r) => a + r.candidates, 0)
-  const largest = Math.max(0, ...rows.map((r) => r.candidates))
+  const all = counts.reduce((a, r) => a + r.items, 0)
   return (
     <Card title={t('occasions')} icon={CalendarDays}>
-      {all === 0 ? (
-        <EmptyState />
-      ) : (
-        <ul className="flex flex-col gap-3.5">
-          {rows.map((r) => (
-            <li key={r.key} className="grid grid-cols-[minmax(0,9.5rem)_minmax(3rem,1fr)_auto] items-center gap-3 text-[15px]">
-              <span className="min-w-0">{r.label}</span>
-              <Bar fraction={largest > 0 ? r.candidates / largest : 0} />
-              <CountShare items={r.candidates} share={r.candidates / all} />
-            </li>
-          ))}
-        </ul>
-      )}
+      {all === 0 ? <EmptyState /> : <BarList rows={counts.map((r) => ({ ...r, share: r.items / all }))} />}
     </Card>
   )
 }
@@ -121,7 +108,7 @@ function Series({ o, periodName }: { o: AdminOutfitStatistics; periodName: strin
           title={title}
           series={[
             { key: 'candidates', label: t('candidates'), color: 'var(--primary)' },
-            { key: 'saved', label: t('saved'), color: 'var(--warning)' },
+            { key: 'saved', label: t('saved'), color: 'var(--warning)', dashed: true },
           ]}
           buckets={buckets.map((b) => ({ key: b.start, label: bucketLabel(b.start, unit), values: [b.candidates, b.savedOutfits] }))}
         />

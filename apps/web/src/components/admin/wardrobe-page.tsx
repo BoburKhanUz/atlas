@@ -4,11 +4,12 @@ import { useTranslations } from 'next-intl'
 import { Database, Info, Layers, Palette, Shirt, Sparkles, SquarePlus, TrendingUp, UserPlus } from 'lucide-react'
 import { CATEGORY_LABELS, COLORS } from '@/lib/admin/catalog'
 import { bucketLabel, formatCount, formatDecimal, formatPercent, tashkentDay } from '@/lib/admin/format'
+import { barFractions, donutSegments } from '@/lib/admin/geometry'
 import type { AdminWardrobeStatistics } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
 import { AreaChart } from './charts'
 import { ChangePill, Kpi } from './kpi'
-import { Bar, CountShare } from './stats'
+import { Bar, BarList, CountShare } from './stats'
 import { AdminPage, usePeriod } from './shell'
 import { Card, EmptyState, LoadError, Skeleton } from './ui'
 import { useAdminData } from './use-admin-data'
@@ -62,22 +63,13 @@ function Kpis({ w }: { w: AdminWardrobeStatistics }) {
 
 function Categories({ w }: { w: AdminWardrobeStatistics }) {
   const t = useTranslations('admin.wardrobe')
-  const largest = Math.max(0, ...w.categories.map((c) => c.items))
   return (
     <Card title={t('categories')} icon={Database}>
       {w.items.total === 0 ? (
         <EmptyState />
       ) : (
         // Each bar is the category against the largest one, as in the design; the share beside it is of all items.
-        <ul className="flex flex-col gap-3.5">
-          {w.categories.map((c) => (
-            <li key={c.category} className="grid grid-cols-[minmax(0,9.5rem)_minmax(3rem,1fr)_auto] items-center gap-3 text-[15px]">
-              <span className="min-w-0">{CATEGORY_LABELS[c.category]}</span>
-              <Bar fraction={largest > 0 ? c.items / largest : 0} />
-              <CountShare items={c.items} share={c.share} />
-            </li>
-          ))}
-        </ul>
+        <BarList rows={w.categories.map((c) => ({ key: c.category, label: CATEGORY_LABELS[c.category], items: c.items, share: c.share }))} />
       )}
     </Card>
   )
@@ -86,16 +78,22 @@ function Categories({ w }: { w: AdminWardrobeStatistics }) {
 const R = 40
 const RING = 18
 const CIRCUMFERENCE = 2 * Math.PI * R
+const GAP = 0.8
 
 function Colours({ w }: { w: AdminWardrobeStatistics }) {
   const t = useTranslations('admin.wardrobe')
   const { itemsWithColor, top, other } = w.colors
+  // Boshqa always ends the legend (owner decision of 2026-12-04), "0 (0%)" when every colour is in the top.
   const parts = [
     ...top.map((c) => ({ key: c.color, label: COLORS[c.color].label, color: COLORS[c.color].hex, items: c.items, share: c.share })),
-    ...(other.items > 0 ? [{ key: 'other', label: t('otherColor'), color: OTHER_COLOR, items: other.items, share: other.share }] : []),
+    { key: 'other', label: t('otherColor'), color: OTHER_COLOR, items: other.items, share: other.share },
   ]
-  let offset = 0
-  const gap = parts.length > 1 ? 0.8 : 0
+  const arcs = donutSegments(
+    parts.map((p) => p.items),
+    itemsWithColor,
+    CIRCUMFERENCE,
+    GAP,
+  )
   return (
     <Card title={t('colors')} icon={Palette}>
       {itemsWithColor === 0 ? (
@@ -107,11 +105,9 @@ function Colours({ w }: { w: AdminWardrobeStatistics }) {
               {/* The ring's edges, so a white part (Oq) shows on the white card. */}
               <circle cx={50} cy={50} r={R + RING / 2} fill="none" stroke="var(--border)" strokeWidth={0.6} />
               <circle cx={50} cy={50} r={R - RING / 2} fill="none" stroke="var(--border)" strokeWidth={0.6} />
-              {parts.map((p) => {
-                const length = (p.items / itemsWithColor) * CIRCUMFERENCE
-                const start = offset
-                offset += length
-                return (
+              {parts.map((p, i) =>
+                // A part with no item is not drawn.
+                p.items === 0 ? null : (
                   <circle
                     key={p.key}
                     data-segment={p.key}
@@ -121,14 +117,14 @@ function Colours({ w }: { w: AdminWardrobeStatistics }) {
                     fill="none"
                     stroke={p.color}
                     strokeWidth={RING}
-                    strokeDasharray={`${Math.max(0, length - gap)} ${CIRCUMFERENCE}`}
-                    strokeDashoffset={-start}
+                    strokeDasharray={`${arcs[i].dash} ${CIRCUMFERENCE}`}
+                    strokeDashoffset={-arcs[i].start}
                     transform="rotate(-90 50 50)"
                   >
-                    <title>{`${p.label}: ${formatCount(p.items)} (${formatPercent(p.share ?? 0)})`}</title>
+                    <title>{`${p.label}: ${formatCount(p.items)}${p.share === null ? '' : ` (${formatPercent(p.share)})`}`}</title>
                   </circle>
-                )
-              })}
+                ),
+              )}
             </svg>
             <p className="absolute inset-0 flex flex-col items-center justify-center text-center">
               <span className="text-[26px] font-extrabold leading-tight tracking-tight">{formatCount(itemsWithColor)}</span>
@@ -152,37 +148,37 @@ function Colours({ w }: { w: AdminWardrobeStatistics }) {
 
 function Quality({ w }: { w: AdminWardrobeStatistics }) {
   const t = useTranslations('admin.wardrobe')
+  const td = useTranslations('admin.errors')
   const measured = w.corrections.some((c) => c.analysedItems > 0)
-  const largest = Math.max(0, ...w.corrections.map((c) => c.correctedShare ?? 0))
+  const fractions = barFractions(w.corrections.map((c) => c.correctedShare))
   return (
     <Card title={t('quality')} icon={Sparkles}>
       <p className="-mt-3 text-sm text-muted-foreground">{t('qualityNote')}</p>
       {!measured ? (
         <EmptyState />
       ) : (
+        // The bar and the figure are their own columns, so the bars line up whatever the figure's width.
         <table className="w-full border-collapse text-left text-[15px]">
           <thead>
             <tr className="border-b border-border/70 text-sm text-muted-foreground">
               <th scope="col" className="py-2 pr-3 font-semibold">
                 {t('category')}
               </th>
-              <th scope="col" className="py-2 text-right font-semibold">
+              <th scope="col" colSpan={2} className="py-2 text-right font-semibold">
                 {t('correctedShare')}
               </th>
             </tr>
           </thead>
           <tbody>
-            {w.corrections.map((c) => (
+            {w.corrections.map((c, i) => (
               <tr key={c.category} className="border-b border-border/70 last:border-0">
                 <td className="py-2.5 pr-3">{CATEGORY_LABELS[c.category]}</td>
-                <td className="py-2.5">
-                  {/* No item of the category was analysed in the period: no share, not 0%. */}
-                  <span className="grid grid-cols-[minmax(3rem,1fr)_6.5rem] items-center gap-3">
-                    <Bar fraction={c.correctedShare !== null && largest > 0 ? c.correctedShare / largest : 0} />
-                    <span className={cn('whitespace-nowrap text-right tabular-nums', c.correctedShare === null ? 'text-sm text-muted-foreground' : 'font-bold')}>
-                      {c.correctedShare === null ? t('noShare') : formatPercent(c.correctedShare)}
-                    </span>
-                  </span>
+                <td className="w-full min-w-12 py-2.5 pr-3">
+                  <Bar fraction={fractions[i]} />
+                </td>
+                {/* No item of the category was analysed in the period: no share, not 0%. */}
+                <td className={cn('py-2.5 text-right tabular-nums', c.correctedShare === null ? 'text-sm text-muted-foreground' : 'whitespace-nowrap font-bold')}>
+                  {c.correctedShare === null ? td('noData') : formatPercent(c.correctedShare)}
                 </td>
               </tr>
             ))}
