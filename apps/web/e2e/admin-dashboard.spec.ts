@@ -25,8 +25,8 @@ const isDashboard = (r: Response, period = '7d') => {
   const url = new URL(r.url())
   return url.pathname === '/api/admin/v1/dashboard' && (url.searchParams.get('period') ?? '7d') === period
 }
-/** Who made an entry, as the panel names them: an admin by name, the server command and the worker by what they are. */
-const who = (a: Actor) => (a.kind === 'admin' ? (a.name ?? a.email) : a.kind === 'command' ? 'Server buyrug‘i' : a.kind === 'server' ? 'Server' : a.email)
+/** Who made an entry, as B8.md words them: an admin by name, "Server buyrug‘i", "Server (avtomatik)", a typed e-mail with "(noma’lum)". */
+const who = (a: Actor) => (a.kind === 'admin' ? (a.name ?? a.email) : a.kind === 'command' ? 'Server buyrug‘i' : a.kind === 'server' ? 'Server (avtomatik)' : `${a.email} (noma’lum)`)
 const STATE = { ok: 'Ishlayapti', slow: 'Sekin', down: 'Ishlamayapti', unknown: 'Ma’lumot yo‘q' } as Record<string, string>
 
 async function openDashboard(page: Page) {
@@ -66,7 +66,7 @@ test.describe('admin dashboard', () => {
     else if (cost === null) await expect(card('AI xarajati')).toContainText('Narx noma’lum')
     else await expect(card('AI xarajati')).toContainText(`$${cost.toFixed(2).replace('.', ',')}`)
 
-    // the charts: one bar (group) per bucket, titles follow the period
+    // the charts: one group (a dot, a stack of bars) per bucket, titles follow the period
     await expect(card('Yangi foydalanuvchilar · 7 kun').locator('[data-bucket]')).toHaveCount(d.series.buckets.length)
     // (the mock AI of the e2e run makes no call for these users: the stacked chart is checked below with calls put in)
     const anyCall = d.series.buckets.some((b) => b.aiCalls.some((c) => c.calls > 0))
@@ -125,30 +125,34 @@ test.describe('admin dashboard', () => {
   test('the AI chart stacks the four parts per bucket, with each part named and counted', async ({ page }) => {
     await page.route('**/api/admin/v1/dashboard*', async (route) => {
       const real = (await (await route.fetch()).json()) as Dashboard
-      // calls put into the real answer: each bucket has 2 of the first part, 1 of the second, none of the third, 1 of the fourth
-      const buckets = real.series.buckets.map((b) => ({ ...b, aiCalls: b.aiCalls.map((c, p) => ({ ...c, calls: [2, 1, 0, 1][p] })) }))
+      // calls put into the real answer: bucket i has i+1 of the first and second parts, none of the third, 2(i+1) of the fourth
+      const buckets = real.series.buckets.map((b, i) => ({ ...b, aiCalls: b.aiCalls.map((c, p) => ({ ...c, calls: [i + 1, i + 1, 0, 2 * (i + 1)][p] })) }))
       await route.fulfill({ json: { ...real, series: { ...real.series, buckets } }, headers: { 'cache-control': 'no-store' } })
     })
     const { dashboard: d } = await openDashboard(page)
     const n = d.series.buckets.length
     const chart = page.getByRole('region', { name: 'AI so‘rovlari · 7 kun', exact: true })
     await expect(chart.locator('[data-bucket]')).toHaveCount(n)
-    await expect(chart.locator('[data-bucket]').first().locator('rect')).toHaveCount(3) // a part with no call draws nothing
+    await expect(chart.locator('[data-bucket]').first().locator('rect, path')).toHaveCount(3) // a part with no call draws nothing
     // the legend beside the bars: each part, its count and its share of all calls (the design's "(40%)")
     const legend = chart.getByRole('listitem')
-    await expect(legend).toHaveText([`Kiyim tahlili${spaced(2 * n)}(50%)`, `Obraz tushuntirishi${spaced(n)}(25%)`, 'Stilist suhbati0(0%)', `Rang tahlili${spaced(n)}(25%)`])
-    await expect(chart).toContainText(`Jami: ${spaced(4 * n)}`)
+    const sum = (n * (n + 1)) / 2 // 1 + 2 + … + n
+    await expect(legend).toHaveText([`Kiyim tahlili${spaced(sum)}(25%)`, `Obraz tushuntirishi${spaced(sum)}(25%)`, 'Stilist suhbati0(0%)', `Rang tahlili${spaced(2 * sum)}(50%)`])
+    await expect(chart).toContainText(`Jami: ${spaced(4 * sum)}`)
     // on a phone the page does not scroll sideways: the charts' hidden figure tables take no width
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(chart).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   })
 
-  test('the budget card: the share in a pill and on the bar, an amber box from 70% and a red box from 90%', async ({ page }) => {
+  test('the budget card: the share in a pill and on the bar, an amber box from 70% and a red box from 90%; an unknown cost', async ({ page }) => {
     const cases = [
       [184, 0.46, null],
+      [280, 0.7, 'Oylik byudjetning 70% i ishlatildi'], // the server warns at exactly 70% too
       [312, 0.78, 'Oylik byudjetning 70% i ishlatildi'],
+      [360, 0.9, 'Oylik byudjetning 90% i ishlatildi'],
       [372, 0.93, 'Oylik byudjetning 90% i ishlatildi'],
+      [null, null, null], // story 21: the cost cannot be worked out
     ] as const
     let shown: (typeof cases)[number] = cases[0]
     await page.route('**/api/admin/v1/dashboard*', async (route) => {
@@ -165,15 +169,77 @@ test.describe('admin dashboard', () => {
         await answer
       }
       const budget = page.getByRole('region', { name: /^AI xarajati \([a-z‘]+\)$/ })
-      await expect(budget).toContainText(`$${costUsd},00 / $400,00`)
-      await expect(budget).toContainText(`${Math.round(share * 100)}%`)
-      await expect(budget.getByRole('meter', { name: 'Byudjetning ishlatilgan qismi' })).toHaveAttribute('aria-valuenow', String(Math.round(share * 100)))
+      const meter = budget.getByRole('meter', { name: 'Byudjetning ishlatilgan qismi' })
+      if (costUsd === null || share === null) {
+        await expect(budget).toContainText('Narx noma’lum / $400,00') // unknown, never $0
+        await expect(meter).toHaveCount(0)
+      } else {
+        await expect(budget).toContainText(`$${costUsd},00 / $400,00`)
+        await expect(budget).toContainText(`${Math.round(share * 100)}%`)
+        await expect(meter).toHaveAttribute('aria-valuenow', String(Math.round(share * 100)))
+      }
       await expect(budget).toContainText('70% va 90% da ogohlantirish yuboriladi')
       for (const text of ['Oylik byudjetning 70% i ishlatildi', 'Oylik byudjetning 90% i ishlatildi']) {
         if (text === box) await expect(budget.getByText(text)).toBeVisible()
         else await expect(budget.getByText(text)).toHaveCount(0)
       }
     }
+  })
+
+  test('AI sifati: the failed share, the average answer and the corrected share; a share not measured has no data', async ({ page }) => {
+    let failureShare: number | null = 0.008
+    await page.route('**/api/admin/v1/dashboard*', async (route) => {
+      const real = (await (await route.fetch()).json()) as Dashboard
+      const current = { ...real.ai.current, failureShare, avgLatencyMs: 2400 }
+      const corrections = { analysedItems: 50, correctedItems: 3, correctedShare: 0.06 }
+      await route.fulfill({ json: { ...real, ai: { ...real.ai, current }, corrections }, headers: { 'cache-control': 'no-store' } })
+    })
+    await openDashboard(page)
+    const quality = page.getByRole('region', { name: 'AI sifati', exact: true })
+    const row = (label: string) => quality.locator('div').filter({ has: page.getByRole('term').filter({ hasText: label }) })
+    await expect(row('Xatolar')).toContainText('0,8%')
+    await expect(row('O‘rtacha javob')).toContainText('2,4 s')
+    await expect(row('Foydalanuvchi tuzatgan')).toContainText('6%')
+    await expect(quality).toContainText('AI tomonidan aniqlangan kiyimlardan foydalanuvchilar tuzatgan ulush.')
+
+    failureShare = null
+    const answer = page.waitForResponse((r) => isDashboard(r))
+    await page.reload()
+    await answer
+    await expect(row('Xatolar')).toContainText('Hozircha ma’lumot yo‘q')
+    await expect(row('O‘rtacha javob')).toContainText('2,4 s')
+    await expect(row('O‘rtacha javob')).not.toContainText('Hozircha ma’lumot yo‘q')
+  })
+
+  test('Tizim holati: each part with its state; the measured time beside it, in a warning pill when slow; none when not measured', async ({ page }) => {
+    await page.route('**/api/admin/v1/status', async (route) => {
+      const real = await (await route.fetch()).json()
+      await route.fulfill({
+        json: {
+          ...real,
+          api: { ...real.api, state: 'ok' },
+          database: { ...real.database, state: 'ok', pingMs: 28 },
+          worker: { ...real.worker, state: 'unknown' },
+          storage: { ...real.storage, state: 'slow', checkMs: 2345 },
+          openai: { ...real.openai, state: 'down', medianMs: null },
+        },
+        headers: { 'cache-control': 'no-store' },
+      })
+    })
+    await openDashboard(page)
+    const item = (label: string) => page.getByRole('region', { name: 'Tizim holati' }).getByRole('listitem').filter({ hasText: label })
+    await expect(item('API')).toContainText('Ishlayapti')
+    await expect(item('Ma’lumotlar bazasi')).toContainText('Ishlayapti')
+    await expect(item('Ma’lumotlar bazasi')).toContainText('28 ms')
+    await expect(item('Fon ishlari')).toContainText('Ma’lumot yo‘q')
+    await expect(item('Fayl ombori')).toContainText('Sekin')
+    await expect(item('Fayl ombori').getByText('2 345 ms')).toHaveClass(/bg-warning-soft/)
+    await expect(item('OpenAI')).toContainText('Ishlamayapti')
+    await expect(item('OpenAI')).not.toContainText(' ms')
+    // the slow time stays inside its card
+    const card = await page.getByRole('region', { name: 'Tizim holati' }).boundingBox()
+    const pill = await item('Fayl ombori').getByText('2 345 ms').boundingBox()
+    expect(pill!.x + pill!.width).toBeLessThanOrEqual(card!.x + card!.width)
   })
 
   test('a period with nothing: each card says "Hozircha ma’lumot yo‘q", not zeros as if measured', async ({ page }) => {

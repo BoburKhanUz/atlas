@@ -92,6 +92,7 @@ describe('admin number and time formats (docs/plan/B8.md: "1 232", Tashkent time
     expect(auditTime('2026-12-05T05:42:00Z', now)).toBe('10:42')
     expect(auditTime('2026-12-04T19:00:00Z', now)).toBe('00:00') // already 5 December in Tashkent
     expect(auditTime('2026-12-04T18:59:00Z', now)).toBe('04.12 23:59')
+    expect(auditTime('2026-11-05T05:42:00Z', now)).toBe('05.11 10:42') // the same day of an earlier month
     expect(auditTime('2025-12-31T10:00:00Z', now)).toBe('31.12.2025 15:00')
   })
 })

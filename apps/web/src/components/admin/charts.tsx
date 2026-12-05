@@ -3,11 +3,12 @@
 import { useId } from 'react'
 import { useTranslations } from 'next-intl'
 import { axisScale } from '@/lib/admin/chart-scale'
+import { monotonePath } from '@/lib/admin/curve'
 import { formatCount, formatPercent } from '@/lib/admin/format'
 
 /**
  * The panel's charts, drawn as SVG to the approved design: an area line for
- * one series, stacked bars with the parts' shares beside them for several.
+ * one series, stacked bars with the parts' shares under them for several.
  * Each bucket is a group with its figures in a tooltip; the drawing itself is
  * hidden from screen readers, which read the same figures from a table.
  */
@@ -62,7 +63,7 @@ function FiguresTable({ title, series, buckets }: { title: string; series: Chart
             <th scope="col">{t('when')}</th>
             {series.map((s) => (
               <th key={s.key} scope="col">
-                {series.length > 1 ? s.label : t('count')}
+                {s.label}
               </th>
             ))}
           </tr>
@@ -82,22 +83,10 @@ function FiguresTable({ title, series, buckets }: { title: string; series: Chart
   )
 }
 
-/** A smooth line through the points (Catmull-Rom as cubic Béziers) whose bends never dip below the axis. */
-function smoothPath(points: [number, number][], floor: number): string {
-  if (points.length === 0) return ''
-  let d = `M${points[0][0]},${points[0][1]}`
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[Math.max(0, i - 1)]
-    const p1 = points[i]
-    const p2 = points[i + 1]
-    const p3 = points[Math.min(points.length - 1, i + 2)]
-    const c1x = p1[0] + (p2[0] - p0[0]) / 6
-    const c1y = Math.min(floor, p1[1] + (p2[1] - p0[1]) / 6)
-    const c2x = p2[0] - (p3[0] - p1[0]) / 6
-    const c2y = Math.min(floor, p2[1] - (p3[1] - p1[1]) / 6)
-    d += ` C${c1x},${c1y} ${c2x},${c2y} ${p2[0]},${p2[1]}`
-  }
-  return d
+/** A bar's top part: only its top corners rounded, so it sits flush on the part below. */
+function topRounded(x: number, y: number, w: number, h: number, r: number): string {
+  const k = Math.min(r, h, w / 2)
+  return `M${x},${y + h} V${y + k} Q${x},${y} ${x + k},${y} H${x + w - k} Q${x + w},${y} ${x + w},${y + k} V${y + h} Z`
 }
 
 /** One series as an area under a smooth line, a dot on each bucket (the design's "Yangi foydalanuvchilar"). */
@@ -109,7 +98,7 @@ export function AreaChart({ title, label, color, buckets }: { title: string; lab
   const x = (i: number) => LEFT + 10 + (buckets.length <= 1 ? (PLOT_W - 20) / 2 : (i / (buckets.length - 1)) * (PLOT_W - 20))
   const points = values.map((v, i) => [x(i), y(v)] as [number, number])
   const floor = y(0)
-  const line = smoothPath(points, floor)
+  const line = monotonePath(points)
   const area = points.length > 1 ? `${line} L${points[points.length - 1][0]},${floor} L${points[0][0]},${floor} Z` : ''
   const every = labelEvery(buckets.length)
   const total = values.reduce((a, v) => a + v, 0)
@@ -137,13 +126,13 @@ export function AreaChart({ title, label, color, buckets }: { title: string; lab
           </g>
         ))}
       </svg>
-      <figcaption className="text-sm text-muted-foreground">{t('chartTotal', { total: formatCount(total) })}</figcaption>
       <FiguresTable title={title} series={[{ key: 'value', label, color }]} buckets={buckets} />
+      <figcaption className="text-sm text-muted-foreground">{t('chartTotal', { total: formatCount(total) })}</figcaption>
     </figure>
   )
 }
 
-/** Several series stacked per bucket, with each part's total and share beside the bars (the design's "AI so‘rovlari"). */
+/** Several series stacked per bucket, with each part's total and share under the bars (the design's "AI so‘rovlari"). */
 export function StackedBarChart({ title, series, buckets }: { title: string; series: ChartSeries[]; buckets: ChartBucket[] }) {
   const t = useTranslations('admin.dashboard')
   const totals = buckets.map((b) => b.values.reduce((a, v) => a + v, 0))
@@ -156,8 +145,8 @@ export function StackedBarChart({ title, series, buckets }: { title: string; ser
 
   return (
     <figure className="flex flex-col gap-3">
-      <div className="flex flex-col gap-4 2xl:flex-row 2xl:items-center">
-        <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto w-full min-w-0 flex-1">
+      <div className="flex flex-col gap-4">
+        <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto w-full">
           <Grid ticks={ticks} y={y} />
           {buckets.map((b, i) => {
             const x = LEFT + i * slot + (slot - bar) / 2
@@ -167,9 +156,16 @@ export function StackedBarChart({ title, series, buckets }: { title: string; ser
               <g key={b.key} data-bucket={b.key}>
                 <title>{`${b.label}: ${b.values.map((v, s) => `${series[s].label} ${formatCount(v)}`).join(', ')}`}</title>
                 {drawn.map(({ v, s }, k) => {
-                  const rect = <rect key={series[s].key} x={x} width={bar} y={y(base + v)} height={y(base) - y(base + v)} rx={k === drawn.length - 1 ? 4 : 0} fill={series[s].color} />
+                  // a thin card-coloured edge between parts, so neighbouring light colours stay apart
+                  const [top, height] = [y(base + v), y(base) - y(base + v)]
+                  const part =
+                    k === drawn.length - 1 ? (
+                      <path key={series[s].key} d={topRounded(x, top, bar, height, 4)} fill={series[s].color} stroke="var(--card)" strokeWidth={1} />
+                    ) : (
+                      <rect key={series[s].key} x={x} width={bar} y={top} height={height} fill={series[s].color} stroke="var(--card)" strokeWidth={1} />
+                    )
                   base += v
-                  return rect
+                  return part
                 })}
                 {i % every === 0 && (
                   <text x={x + bar / 2} y={HEIGHT - 6} textAnchor="middle" fontSize={FONT} fill="var(--muted-foreground)">
@@ -180,7 +176,7 @@ export function StackedBarChart({ title, series, buckets }: { title: string; ser
             )
           })}
         </svg>
-        <ul className="grid grid-cols-1 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-2 2xl:w-60 2xl:shrink-0 2xl:grid-cols-1">
+        <ul className="grid grid-cols-1 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-2">
           {series.map((s, i) => (
             <li key={s.key} className="flex items-center gap-2">
               <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ background: s.color }} />
@@ -191,8 +187,8 @@ export function StackedBarChart({ title, series, buckets }: { title: string; ser
           ))}
         </ul>
       </div>
-      <figcaption className="text-sm text-muted-foreground">{t('chartTotal', { total: formatCount(grand) })}</figcaption>
       <FiguresTable title={title} series={series} buckets={buckets} />
+      <figcaption className="text-sm text-muted-foreground">{t('chartTotal', { total: formatCount(grand) })}</figcaption>
     </figure>
   )
 }

@@ -34,6 +34,7 @@ import {
 import { auditTime, bucketLabel, formatChange, formatCount, formatPercent, formatSeconds, formatUsd, monthName, tashkentDay } from '@/lib/admin/format'
 import { AI_PART_LABELS, AUDIT_ACTION_LABELS, STATUS_STATE_LABELS, type AiPart, type StatusState } from '@/lib/admin/labels'
 import type { AdminAuditList, AdminDashboard, AdminSystemStatus, AuditEntry } from '@/lib/admin/types'
+import { budgetLevel, type BudgetLevel } from '@/lib/admin/budget'
 import { cn } from '@/lib/utils'
 import { AreaChart, StackedBarChart, type ChartSeries } from './charts'
 import { AdminPage, usePeriod } from './shell'
@@ -59,7 +60,7 @@ const PART_COLORS: Record<AiPart, string> = {
 
 const STATE_DOT: Record<StatusState, string> = {
   ok: 'bg-success',
-  slow: 'bg-gold',
+  slow: 'bg-warning',
   down: 'bg-destructive',
   unknown: 'bg-muted-foreground',
 }
@@ -151,7 +152,7 @@ function Kpis({ d }: { d: AdminDashboard }) {
         icon={Sparkles}
         empty={noCalls}
         value={formatCount(ai.current.calls)}
-        change={<ChangePill current={ai.current.calls} previous={ai.previous.calls} />}
+        change={<ChangePill current={ai.current.calls} previous={ai.previous.calls} tone="primary" />}
         caption={t('previous', { value: formatCount(ai.previous.calls) })}
       />
       {/* No call in either period: no data (the server reads such a cost as 0). Story 21: a cost it cannot work out is unknown, never $0. */}
@@ -220,9 +221,9 @@ function BudgetCard({ d }: { d: AdminDashboard }) {
   const t = useTranslations('admin.dashboard')
   const { budget } = d
   const share = budget.share
-  const level = share === null ? null : share >= 0.9 ? 'red' : share >= 0.7 ? 'amber' : 'violet'
-  const fill = { violet: 'bg-accent-bright', amber: 'bg-gold', red: 'bg-destructive' }
-  const tone: Record<'violet' | 'amber' | 'red', PillTone> = { violet: 'primary', amber: 'warning', red: 'danger' }
+  const level = budgetLevel(share)
+  const fill: Record<BudgetLevel, string> = { violet: 'bg-accent-bright', amber: 'bg-warning', red: 'bg-destructive' }
+  const tone: Record<BudgetLevel, PillTone> = { violet: 'primary', amber: 'warning', red: 'danger' }
   const cost = budget.costUsd === null ? t('costUnknown') : formatUsd(budget.costUsd)
   return (
     <Card title={t('budgetTitle', { month: monthName(budget.month) })} icon={Database}>
@@ -282,8 +283,10 @@ function BudgetCard({ d }: { d: AdminDashboard }) {
 function Row({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
   return (
     <div className="flex items-center gap-3 border-b border-border/70 py-2 last:border-0">
-      <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-      <dt className="min-w-0 flex-1">{label}</dt>
+      <dt className="flex min-w-0 flex-1 items-center gap-3">
+        <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+        {label}
+      </dt>
       <dd className="text-right">{children}</dd>
     </div>
   )
@@ -302,10 +305,10 @@ function QualityCard({ d }: { d: AdminDashboard }) {
         <>
           <dl>
             <Row icon={TriangleAlert} label={t('failures')}>
-              {failureShare === null ? none : <Pill tone="success">{formatPercent(failureShare)}</Pill>}
+              {failureShare === null ? none : <Pill tone="primary">{formatPercent(failureShare)}</Pill>}
             </Row>
             <Row icon={Clock} label={t('avgLatency')}>
-              {avgLatencyMs === null ? none : <Pill tone="success">{formatSeconds(avgLatencyMs)}</Pill>}
+              {avgLatencyMs === null ? none : <Pill tone="primary">{formatSeconds(avgLatencyMs)}</Pill>}
             </Row>
             <Row icon={SlidersHorizontal} label={t('corrected')}>
               {correctedShare === null ? none : <Pill tone="primary">{formatPercent(correctedShare)}</Pill>}
@@ -364,7 +367,7 @@ function HealthCard() {
           ).map(([label, key, ms]) => {
             const state = result.data[key].state
             return (
-              <li key={key} className="grid grid-cols-[auto_1fr_auto_4.5rem] items-center gap-3 border-b border-border/70 py-2 last:border-0">
+              <li key={key} className="grid grid-cols-[auto_1fr_auto_minmax(4.5rem,auto)] items-center gap-3 border-b border-border/70 py-2 last:border-0">
                 <span aria-hidden className={cn('size-2.5 rounded-full', STATE_DOT[state])} />
                 <span className="min-w-0">{label}</span>
                 <Pill tone={STATE_TONE[state]}>{STATUS_STATE_LABELS[state]}</Pill>
@@ -381,11 +384,11 @@ function HealthCard() {
 }
 
 /** Who made an entry: an admin by name; the server command and the worker by what they are; an unknown e-mail as typed. */
-function actorName(a: AuditEntry['actor'], t: (key: 'actorCommand' | 'actorServer') => string) {
+function actorName(a: AuditEntry['actor'], t: ReturnType<typeof useTranslations<'admin.dashboard'>>) {
   if (a.kind === 'admin') return a.name ?? a.email
   if (a.kind === 'command') return t('actorCommand')
   if (a.kind === 'server') return t('actorServer')
-  return a.email
+  return t('actorUnknown', { email: a.email })
 }
 
 const ACTOR_ICON: Record<AuditEntry['actor']['kind'], LucideIcon> = { admin: UserRound, command: SquareTerminal, server: Server, unknown: UserRound }
@@ -405,13 +408,22 @@ function RecentCard() {
           <ul className="flex flex-col">
             {result.data.entries.slice(0, 5).map((e) => {
               const Icon = ACTOR_ICON[e.actor.kind]
+              const actor = actorName(e.actor, t)
+              const action = AUDIT_ACTION_LABELS[e.action]
+              const target = e.target?.label
+              // One line from 640 px (the whole line in its tooltip); on a phone the line wraps and the target takes its own line.
               return (
-                <li key={e.id} className="flex items-center gap-3 border-b border-border/70 py-2 last:border-0">
-                  <Icon aria-hidden className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
-                  <span className="min-w-0 flex-1 truncate">
-                    <span className="font-semibold">{actorName(e.actor, t)}</span>
-                    <span> · {AUDIT_ACTION_LABELS[e.action]}</span>
-                    {e.target?.label && <span className="text-muted-foreground"> · {e.target.label}</span>}
+                <li key={e.id} className="flex items-start gap-3 border-b border-border/70 py-2 last:border-0 sm:items-center">
+                  <Icon aria-hidden className="mt-0.5 size-5 shrink-0 text-muted-foreground sm:mt-0" strokeWidth={1.75} />
+                  <span title={[actor, action, target].filter(Boolean).join(' · ')} className="min-w-0 flex-1 break-words sm:truncate">
+                    <span className="font-semibold">{actor}</span>
+                    <span> · {action}</span>
+                    {target && (
+                      <span className="block break-all text-muted-foreground sm:inline sm:break-normal">
+                        <span className="hidden sm:inline"> · </span>
+                        {target}
+                      </span>
+                    )}
                   </span>
                   <time dateTime={e.at} className="shrink-0 text-sm text-muted-foreground">
                     {auditTime(e.at, now)}

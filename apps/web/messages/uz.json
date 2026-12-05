@@ -241,9 +241,9 @@
       "chartTotal": "Jami: {total}",
       "chartTable": "{title}: har bir oraliq bo‘yicha",
       "when": "Vaqt",
-      "count": "Soni",
       "actorCommand": "Server buyrug‘i",
-      "actorServer": "Server"
+      "actorServer": "Server (avtomatik)",
+      "actorUnknown": "{email} (noma’lum)"
     }
   }
 }

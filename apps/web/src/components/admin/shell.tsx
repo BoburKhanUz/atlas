@@ -10,7 +10,7 @@ import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
 import type { AdminProfile, Period } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
-import { LoadError, Skeleton } from './ui'
+import { BACKDROP, Brand, LoadError, Skeleton } from './ui'
 
 /**
  * The panel's frame (docs/plan/B8.md: Menu and top bar): the signed-in
@@ -26,21 +26,6 @@ const NAV: NavItem[] = [{ href: '/admin', key: 'dashboard', icon: LayoutGrid }]
 
 /** The address being shown, for coming back to it. */
 const here = () => `${window.location.pathname}${window.location.search}`
-
-/** The page behind the panel: the design's soft lavender wash. */
-export const BACKDROP = 'bg-[linear-gradient(135deg,var(--lilac)_0%,var(--background)_45%,var(--secondary)_100%)]'
-
-/** The mark, the name and the "Admin" tag (the approved design's top left). */
-export function Brand() {
-  const t = useTranslations('admin.shell')
-  return (
-    <p className="flex items-center gap-2.5">
-      <img src="/logo.png" alt="" width={36} height={36} className="size-9 rounded-[10px]" />
-      <span className="text-[22px] font-extrabold tracking-tight text-primary">Lookly</span>
-      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-sm font-semibold text-primary">{t('brandTag')}</span>
-    </p>
-  )
-}
 
 function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => void }) {
   const t = useTranslations('admin.shell')
@@ -125,7 +110,7 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
   )
 }
 
-/** The avatar's letter: the name's first letter, upper case (Uzbek rules, so "i" stays "I"). */
+/** The avatar's letter: the name's first letter in upper case (decorative: the name itself is written beside it). */
 const initial = (name: string) => Array.from(name.trim())[0]?.toLocaleUpperCase('uz') ?? ''
 
 /** The elements of the folded menu that take the focus, in order. */
@@ -263,7 +248,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           aria-label={open ? t('menu') : undefined}
           className={cn(
             'z-40 w-72 shrink-0 border-r border-border bg-card p-5',
-            'lg:sticky lg:top-4 lg:block lg:h-[calc(100vh-2rem)] lg:overflow-y-auto lg:rounded-[24px] lg:border lg:border-border/70 lg:shadow-[0_8px_24px_rgb(91_33_182/0.07)]',
+            'lg:sticky lg:top-4 lg:block lg:h-[calc(100vh-2rem)] lg:overflow-y-auto lg:rounded-[24px] lg:border lg:border-border/70 lg:shadow-card',
             open ? 'fixed inset-y-0 left-0 block overflow-y-auto' : 'hidden',
           )}
         >
@@ -304,21 +289,21 @@ export function AdminPage({ title, subtitle, withPeriod = false, children }: { t
     router.push(`${pathname}?${next.toString()}`)
   }
   return (
-    <main className="flex flex-col gap-5 px-4 py-6 sm:px-6 lg:py-5 lg:pl-6 lg:pr-6">
+    <main className="flex flex-col gap-5 px-4 py-6 sm:px-6 lg:py-5">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-[28px] font-extrabold leading-tight tracking-tight sm:text-[34px]">{title}</h1>
           {subtitle && <p className="mt-0.5 text-[15px] text-muted-foreground">{subtitle}</p>}
         </div>
         {withPeriod && (
-          <div role="group" aria-label={t('period.label')} className="inline-flex rounded-full border border-border/70 bg-card p-1 shadow-[0_4px_14px_rgb(91_33_182/0.06)]">
+          <div role="group" aria-label={t('period.label')} className="inline-flex rounded-full border border-border/70 bg-card p-1 shadow-pop">
             {PERIODS.map((p) => (
               <button
                 key={p}
                 type="button"
                 aria-pressed={period === p}
                 onClick={() => choose(p)}
-                className={cn('min-h-10 rounded-full px-5 text-[15px] font-semibold transition-colors', period === p ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-secondary')}
+                className={cn('min-h-11 rounded-full px-5 text-[15px] font-semibold transition-colors', period === p ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-secondary')}
               >
                 {t(`period.${p}`)}
               </button>

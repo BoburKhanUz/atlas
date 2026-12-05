@@ -3,8 +3,9 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslations } from 'next-intl'
 import { adminSend } from '@/lib/admin/api'
+import { cn } from '@/lib/utils'
 import { AdminPage } from './shell'
-import { Field, FormDone, FormError, PrimaryButton } from './ui'
+import { CARD, Field, FormDone, FormError, PrimaryButton } from './ui'
 
 /**
  * Parolni o‘zgartirish (docs/plan/B8.md, story 7): the current password, the
@@ -46,7 +47,7 @@ export function PasswordPage() {
 
   return (
     <AdminPage title={t('title')}>
-      <form onSubmit={submit} className="surface-card flex max-w-lg flex-col gap-4 p-6" noValidate>
+      <form onSubmit={submit} className={cn(CARD, 'flex max-w-lg flex-col gap-4 p-6')} noValidate>
         <p className="text-sm text-muted-foreground">{t('intro')}</p>
         <Field label={t('current')} name="current-password" type="password" autoComplete="current-password" required value={current} onChange={(e) => setCurrent(e.target.value)} />
         <Field label={t('new')} name="new-password" type="password" autoComplete="new-password" required value={next} onChange={(e) => setNext(e.target.value)} />

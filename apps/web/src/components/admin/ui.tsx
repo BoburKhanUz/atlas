@@ -6,8 +6,23 @@ import { ChartNoAxesColumn, RotateCw, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
+/** The page behind the panel: the design's soft lavender wash. */
+export const BACKDROP = 'bg-[linear-gradient(135deg,var(--lilac)_0%,var(--background)_45%,var(--secondary)_100%)]'
+
+/** The mark, the name and the "Admin" tag (the approved design's top left). */
+export function Brand() {
+  const t = useTranslations('admin.shell')
+  return (
+    <p className="flex items-center gap-2.5">
+      <img src="/logo.png" alt="" width={36} height={36} className="size-9 rounded-[10px]" />
+      <span className="text-[22px] font-extrabold tracking-tight text-primary">Lookly</span>
+      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-sm font-semibold text-primary">{t('brandTag')}</span>
+    </p>
+  )
+}
+
 /** The panel's card surface (the approved design: white, round, a soft violet shadow). */
-export const CARD = 'rounded-[20px] border border-border/70 bg-card shadow-[0_8px_24px_rgb(91_33_182/0.07),0_1px_3px_rgb(31_17_71/0.04)]'
+export const CARD = 'rounded-[20px] border border-border/70 bg-card shadow-card'
 
 /** The panel's card: a titled region (its title is its accessible name), with the design's icon before the title. */
 export function Card({ title, icon: Icon, children, className }: { title: string; icon?: LucideIcon; children: ReactNode; className?: string }) {

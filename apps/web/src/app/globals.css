@@ -47,6 +47,9 @@
   --color-skeleton: var(--skeleton);
   --color-lilac: var(--lilac);
   --color-gold: var(--gold);
+  /* The admin panel's shadows: a soft violet from the brand colours. */
+  --shadow-card: 0 8px 24px color-mix(in srgb, var(--primary) 7%, transparent), 0 1px 3px color-mix(in srgb, var(--foreground) 4%, transparent);
+  --shadow-pop: 0 4px 14px color-mix(in srgb, var(--primary) 6%, transparent);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

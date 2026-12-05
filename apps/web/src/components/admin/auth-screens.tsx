@@ -9,8 +9,7 @@ import { returnPath } from '@/lib/admin/return-path'
 import type { AdminEnrolment, AdminMeResponse, AdminSignInStep } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
 import { QrCode } from './qr-code'
-import { BACKDROP, Brand } from './shell'
-import { CARD, Field, FormError, PrimaryButton } from './ui'
+import { BACKDROP, Brand, CARD, Field, FormError, PrimaryButton } from './ui'
 
 /**
  * The panel's sign-in (docs/plan/B8.md: Kirish, stories 2–6) and the invite
