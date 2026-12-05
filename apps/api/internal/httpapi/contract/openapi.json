@@ -1,6 +1,41 @@
 {
   "components": {
     "schemas": {
+      "AdminAiUse": {
+        "additionalProperties": false,
+        "properties": {
+          "dailyLimit": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "feature": {
+            "enum": [
+              "stylist_chat",
+              "clothing_analysis",
+              "color_analysis",
+              "outfit_explanation"
+            ],
+            "type": "string"
+          },
+          "last30Days": {
+            "description": "Calls in the last 30 Tashkent days, today included.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "today": {
+            "description": "Calls today (the Tashkent day).",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feature",
+          "today",
+          "dailyLimit",
+          "last30Days"
+        ],
+        "type": "object"
+      },
       "AdminCodeRequest": {
         "properties": {
           "code": {
@@ -146,6 +181,280 @@
           "step"
         ],
         "type": "object"
+      },
+      "AdminUserBlock": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The e-mail of the admin who blocked; null when that admin was removed."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reason": {
+            "enum": [
+              "spam",
+              "abuse",
+              "security",
+              "other"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "by",
+          "reason",
+          "note"
+        ],
+        "type": "object"
+      },
+      "AdminUserCard": {
+        "additionalProperties": false,
+        "description": "What an admin may see of a user (docs/plan/B8.md story 10). Never pictures, clothes, outfits' contents, messages, the colour profile's result, birth date, password or session details.",
+        "properties": {
+          "aiUse": {
+            "description": "One entry per AI feature with a daily limit, in a fixed order.",
+            "items": {
+              "$ref": "#/components/schemas/AdminAiUse"
+            },
+            "type": "array"
+          },
+          "block": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminUserBlock"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set while the user is blocked; null otherwise."
+          },
+          "counts": {
+            "additionalProperties": false,
+            "properties": {
+              "colorProfile": {
+                "description": "Whether a colour profile exists (never its result).",
+                "type": "boolean"
+              },
+              "conversations": {
+                "description": "Stylist conversations.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "items": {
+                "minimum": 0,
+                "type": "integer"
+              },
+              "savedOutfits": {
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "items",
+              "savedOutfits",
+              "conversations",
+              "colorProfile"
+            ],
+            "type": "object"
+          },
+          "user": {
+            "additionalProperties": false,
+            "properties": {
+              "createdAt": {
+                "format": "date-time",
+                "type": "string"
+              },
+              "email": {
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              },
+              "lastActiveAt": {
+                "anyOf": [
+                  {
+                    "format": "date-time",
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The last sign-in or session refresh; null when no session is left."
+              },
+              "lastClient": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "mobile",
+                      "web"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The kind of client of the last used session (ilova / veb); null when no session is left."
+              },
+              "name": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "status": {
+                "$ref": "#/components/schemas/AdminUserStatus"
+              }
+            },
+            "required": [
+              "id",
+              "email",
+              "name",
+              "createdAt",
+              "lastActiveAt",
+              "lastClient",
+              "status"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "user",
+          "counts",
+          "aiUse",
+          "block"
+        ],
+        "type": "object"
+      },
+      "AdminUserList": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "enum": [
+              25
+            ],
+            "type": "integer"
+          },
+          "total": {
+            "description": "Users that match the filters, on every page.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "users": {
+            "items": {
+              "$ref": "#/components/schemas/AdminUserRow"
+            },
+            "maxItems": 25,
+            "type": "array"
+          }
+        },
+        "required": [
+          "users",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object"
+      },
+      "AdminUserRow": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "description": "Clothes in the wardrobe.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lastActiveAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last sign-in or session refresh of the user; null when no session is left."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "savedOutfits": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AdminUserStatus"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "name",
+          "createdAt",
+          "lastActiveAt",
+          "items",
+          "savedOutfits",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AdminUserStatus": {
+        "description": "Faol (active) or Bloklangan (blocked).",
+        "enum": [
+          "active",
+          "blocked"
+        ],
+        "type": "string"
       },
       "AppSupportResponse": {
         "additionalProperties": false,
@@ -4489,6 +4798,217 @@
           }
         ],
         "summary": "Change the signed-in admin's password",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
+    },
+    "/api/admin/v1/users": {
+      "get": {
+        "description": "Search by part of the e-mail (at least 3 characters), filter by status and by sign-up period (Tashkent days, today included).",
+        "operationId": "listAdminUsers",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "maxLength": 254,
+              "minLength": 3,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "active",
+                "blocked"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "joined",
+            "required": false,
+            "schema": {
+              "default": "all",
+              "enum": [
+                "all",
+                "7d",
+                "30d",
+                "90d"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserList"
+                }
+              }
+            },
+            "description": "A page of users"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: VALIDATION_ERROR",
+            "x-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Users, newest first, 25 a page",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
+    },
+    "/api/admin/v1/users/{id}": {
+      "get": {
+        "operationId": "getAdminUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserCard"
+                }
+              }
+            },
+            "description": "The card"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "A user's card (audited)",
         "tags": [
           "admin"
         ],

@@ -194,6 +194,8 @@ var routes = map[string]routeRule{
 	"POST /api/admin/v1/auth/logout": {access: public, versionExempt: true},
 	"GET /api/admin/v1/me":           {access: adminSession, versionExempt: true},
 	"POST /api/admin/v1/me/password": {access: adminSession, body: AdminPasswordBody, versionExempt: true},
+	"GET /api/admin/v1/users":        {access: adminSession, query: AdminUsersQuery, versionExempt: true},
+	"GET /api/admin/v1/users/{id}":   {access: adminSession, itemID: true, versionExempt: true},
 }
 
 type adminKey struct{}

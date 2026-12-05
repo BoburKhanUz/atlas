@@ -1,0 +1,62 @@
+-- The admin panel's view of users (B8.3, docs/plan/B8.md stories 9 and 10):
+-- counts and dates only, never pictures, clothes, messages, the colour
+-- profile's result or birth date.
+
+-- name: ListAdminUsers :many
+-- A page of users, newest first. "search" is part of the e-mail in lower
+-- case (strpos: the admin's text is not a LIKE pattern); "joined_since" is
+-- the start of the sign-up period in UTC. The last session (the latest
+-- started or refreshed) gives the last activity: its refresh, else its start.
+SELECT u."id", u."email", u."name", u."createdAt", (u."blockedAt" IS NOT NULL)::boolean AS blocked,
+       ls."lastUsedAt" AS last_used_at, ls."createdAt" AS last_session_at,
+       (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,
+       (SELECT count(*) FROM "Outfit" o WHERE o."userId" = u."id" AND o."isSaved")::int AS saved_outfits
+  FROM "User" u
+  LEFT JOIN "Session" ls ON ls."id" = (
+        SELECT s."id" FROM "Session" s
+         WHERE s."userId" = u."id"
+         ORDER BY COALESCE(s."lastUsedAt", s."createdAt") DESC, s."id" DESC
+         LIMIT 1)
+ WHERE (sqlc.narg(search)::text IS NULL OR strpos(lower(u."email"), sqlc.narg(search)::text) > 0)
+   AND (sqlc.narg(blocked)::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = sqlc.narg(blocked)::boolean)
+   AND (sqlc.narg(joined_since)::timestamp IS NULL OR u."createdAt" >= sqlc.narg(joined_since)::timestamp)
+ ORDER BY u."createdAt" DESC, u."id" DESC
+ LIMIT sqlc.arg(page_size)::int OFFSET sqlc.arg(page_offset)::int;
+
+-- name: CountAdminUsers :one
+-- How many users the same filters match.
+SELECT count(*)::int AS total
+  FROM "User" u
+ WHERE (sqlc.narg(search)::text IS NULL OR strpos(lower(u."email"), sqlc.narg(search)::text) > 0)
+   AND (sqlc.narg(blocked)::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = sqlc.narg(blocked)::boolean)
+   AND (sqlc.narg(joined_since)::timestamp IS NULL OR u."createdAt" >= sqlc.narg(joined_since)::timestamp);
+
+-- name: AdminUserCard :one
+-- A user's card: the account, its counts, the block and the last session.
+SELECT u."id", u."email", u."name", u."createdAt",
+       u."blockedAt", u."blockedReason", u."blockedNote", a."email" AS blocked_by,
+       (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,
+       (SELECT count(*) FROM "Outfit" o WHERE o."userId" = u."id" AND o."isSaved")::int AS saved_outfits,
+       (SELECT count(*) FROM "AiConversation" c WHERE c."userId" = u."id")::int AS conversations,
+       EXISTS (SELECT 1 FROM "ColorProfile" p WHERE p."userId" = u."id") AS color_profile,
+       ls."lastUsedAt" AS last_used_at, ls."createdAt" AS last_session_at, lf."clientType" AS last_client
+  FROM "User" u
+  LEFT JOIN "AdminUser" a ON a."id" = u."blockedBy"
+  LEFT JOIN "Session" ls ON ls."id" = (
+        SELECT s."id" FROM "Session" s
+         WHERE s."userId" = u."id"
+         ORDER BY COALESCE(s."lastUsedAt", s."createdAt") DESC, s."id" DESC
+         LIMIT 1)
+  LEFT JOIN "SessionFamily" lf ON lf."id" = ls."familyId"
+ WHERE u."id" = sqlc.arg(id);
+
+-- name: AdminUserAIUse :many
+-- A user's AI calls per feature: today and the last 30 days, today
+-- included, in Uzbekistan's calendar (UTC+5, as ChargeAIUsage counts them).
+WITH clock AS (SELECT (atlas_now() + interval '5 hours')::date AS today)
+SELECT g."feature",
+       COALESCE(sum(g."count") FILTER (WHERE g."day" = clock.today), 0)::int AS today,
+       COALESCE(sum(g."count"), 0)::int AS last_30_days
+  FROM "AiUsage" g, clock
+ WHERE g."userId" = sqlc.arg(user_id) AND g."day" > clock.today - 30
+ GROUP BY g."feature";

@@ -1,6 +1,10 @@
 package httpapi
 
 import (
+	"encoding/json"
+	"net/url"
+	"strconv"
+
 	"lookly/internal/admin"
 	"lookly/internal/apierr"
 )
@@ -72,4 +76,46 @@ func AdminPasswordBody(raw []byte) ([]byte, *apierr.Error) {
 	out.NewPassword, _ = v.text("newPassword", textRule{checks: []check{minLength(1, admin.MsgNewPassword), maxLength(200, admin.MsgNewPassword)}})
 	out.Code, _ = v.text("code", adminCodeRule)
 	return v.result(out)
+}
+
+// msgAdminSearch: a search shorter than three characters would list
+// almost everyone by a fragment of their address.
+const msgAdminSearch = "Qidirish uchun kamida 3 ta belgi kiriting"
+
+// AdminUsersQuery is the query of GET /api/admin/v1/users: the search
+// (trimmed, at least 3 and at most 254 characters), the status, the sign-up
+// period and the page; absent members take the contract's defaults.
+func AdminUsersQuery(query url.Values) (url.Values, *apierr.Error) {
+	v := &validation{issues: new([]apierr.Detail), members: map[string]json.RawMessage{}}
+	for _, name := range []string{"search", "status", "joined"} {
+		if values, ok := query[name]; ok {
+			encoded, _ := json.Marshal(values[0]) // a string always encodes
+			v.members[name] = encoded
+		}
+	}
+	out := url.Values{}
+	if search, present := v.text("search", textRule{optional: true, trim: true, checks: []check{minLength(3, msgAdminSearch), maxLength(254, "")}}); present {
+		out.Set("search", search)
+	}
+	section := map[string]any{}
+	v.choice(section, "status", []string{"all", "active", "blocked"}, false)
+	v.choice(section, "joined", []string{"all", "7d", "30d", "90d"}, false)
+	for _, name := range []string{"status", "joined"} {
+		value, ok := section[name].(string)
+		if !ok {
+			value = "all"
+		}
+		out.Set(name, value)
+	}
+	page := 1
+	if values, ok := query["page"]; ok {
+		if n, ok := v.coercedInteger("page", values[0], 1, 10000); ok {
+			page = n
+		}
+	}
+	out.Set("page", strconv.Itoa(page))
+	if issues := *v.issues; len(issues) > 0 {
+		return nil, apierr.Validation(issues[0].Message, issues[:min(len(issues), 20)]...)
+	}
+	return out, nil
 }

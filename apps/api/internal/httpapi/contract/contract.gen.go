@@ -21,6 +21,30 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AdminAiUseFeature.
+const (
+	ClothingAnalysis  AdminAiUseFeature = "clothing_analysis"
+	ColorAnalysis     AdminAiUseFeature = "color_analysis"
+	OutfitExplanation AdminAiUseFeature = "outfit_explanation"
+	StylistChat       AdminAiUseFeature = "stylist_chat"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiUseFeature enum.
+func (e AdminAiUseFeature) Valid() bool {
+	switch e {
+	case ClothingAnalysis:
+		return true
+	case ColorAnalysis:
+		return true
+	case OutfitExplanation:
+		return true
+	case StylistChat:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminRole.
 const (
 	Admin      AdminRole = "admin"
@@ -51,6 +75,81 @@ func (e AdminSignInStepStep) Valid() bool {
 	case Code:
 		return true
 	case Enrol:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminUserBlockReason.
+const (
+	AdminUserBlockReasonAbuse    AdminUserBlockReason = "abuse"
+	AdminUserBlockReasonOther    AdminUserBlockReason = "other"
+	AdminUserBlockReasonSecurity AdminUserBlockReason = "security"
+	AdminUserBlockReasonSpam     AdminUserBlockReason = "spam"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserBlockReason enum.
+func (e AdminUserBlockReason) Valid() bool {
+	switch e {
+	case AdminUserBlockReasonAbuse:
+		return true
+	case AdminUserBlockReasonOther:
+		return true
+	case AdminUserBlockReasonSecurity:
+		return true
+	case AdminUserBlockReasonSpam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminUserCardUserLastClient.
+const (
+	AdminUserCardUserLastClientMobile AdminUserCardUserLastClient = "mobile"
+	AdminUserCardUserLastClientWeb    AdminUserCardUserLastClient = "web"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserCardUserLastClient enum.
+func (e AdminUserCardUserLastClient) Valid() bool {
+	switch e {
+	case AdminUserCardUserLastClientMobile:
+		return true
+	case AdminUserCardUserLastClientWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminUserListPageSize.
+const (
+	N25 AdminUserListPageSize = 25
+)
+
+// Valid indicates whether the value is a known member of the AdminUserListPageSize enum.
+func (e AdminUserListPageSize) Valid() bool {
+	switch e {
+	case N25:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminUserStatus.
+const (
+	AdminUserStatusActive  AdminUserStatus = "active"
+	AdminUserStatusBlocked AdminUserStatus = "blocked"
+)
+
+// Valid indicates whether the value is a known member of the AdminUserStatus enum.
+func (e AdminUserStatus) Valid() bool {
+	switch e {
+	case AdminUserStatusActive:
+		return true
+	case AdminUserStatusBlocked:
 		return true
 	default:
 		return false
@@ -95,19 +194,19 @@ func (e ClientErrorReportKind) Valid() bool {
 
 // Defines values for ClientErrorReportPlatform.
 const (
-	Android ClientErrorReportPlatform = "android"
-	Ios     ClientErrorReportPlatform = "ios"
-	Web     ClientErrorReportPlatform = "web"
+	ClientErrorReportPlatformAndroid ClientErrorReportPlatform = "android"
+	ClientErrorReportPlatformIos     ClientErrorReportPlatform = "ios"
+	ClientErrorReportPlatformWeb     ClientErrorReportPlatform = "web"
 )
 
 // Valid indicates whether the value is a known member of the ClientErrorReportPlatform enum.
 func (e ClientErrorReportPlatform) Valid() bool {
 	switch e {
-	case Android:
+	case ClientErrorReportPlatformAndroid:
 		return true
-	case Ios:
+	case ClientErrorReportPlatformIos:
 		return true
-	case Web:
+	case ClientErrorReportPlatformWeb:
 		return true
 	default:
 		return false
@@ -1254,6 +1353,51 @@ func (e WardrobeItemPatchRequestSubcategory) Valid() bool {
 	}
 }
 
+// Defines values for ListAdminUsersParamsStatus.
+const (
+	ListAdminUsersParamsStatusActive  ListAdminUsersParamsStatus = "active"
+	ListAdminUsersParamsStatusAll     ListAdminUsersParamsStatus = "all"
+	ListAdminUsersParamsStatusBlocked ListAdminUsersParamsStatus = "blocked"
+)
+
+// Valid indicates whether the value is a known member of the ListAdminUsersParamsStatus enum.
+func (e ListAdminUsersParamsStatus) Valid() bool {
+	switch e {
+	case ListAdminUsersParamsStatusActive:
+		return true
+	case ListAdminUsersParamsStatusAll:
+		return true
+	case ListAdminUsersParamsStatusBlocked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListAdminUsersParamsJoined.
+const (
+	ListAdminUsersParamsJoinedAll  ListAdminUsersParamsJoined = "all"
+	ListAdminUsersParamsJoinedN30d ListAdminUsersParamsJoined = "30d"
+	ListAdminUsersParamsJoinedN7d  ListAdminUsersParamsJoined = "7d"
+	ListAdminUsersParamsJoinedN90d ListAdminUsersParamsJoined = "90d"
+)
+
+// Valid indicates whether the value is a known member of the ListAdminUsersParamsJoined enum.
+func (e ListAdminUsersParamsJoined) Valid() bool {
+	switch e {
+	case ListAdminUsersParamsJoinedAll:
+		return true
+	case ListAdminUsersParamsJoinedN30d:
+		return true
+	case ListAdminUsersParamsJoinedN7d:
+		return true
+	case ListAdminUsersParamsJoinedN90d:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoginParamsXAtlasClient.
 const (
 	LoginParamsXAtlasClientMobile LoginParamsXAtlasClient = "mobile"
@@ -1374,6 +1518,21 @@ func (e ListWardrobeItemsParamsCategory) Valid() bool {
 	}
 }
 
+// AdminAiUse defines model for AdminAiUse.
+type AdminAiUse struct {
+	DailyLimit int               `json:"dailyLimit"`
+	Feature    AdminAiUseFeature `json:"feature"`
+
+	// Last30Days Calls in the last 30 Tashkent days, today included.
+	Last30Days int `json:"last30Days"`
+
+	// Today Calls today (the Tashkent day).
+	Today int `json:"today"`
+}
+
+// AdminAiUseFeature defines model for AdminAiUse.Feature.
+type AdminAiUseFeature string
+
 // AdminCodeRequest defines model for AdminCodeRequest.
 type AdminCodeRequest struct {
 	// Code The 6-digit code from the authenticator app
@@ -1433,6 +1592,89 @@ type AdminSignInStep struct {
 
 // AdminSignInStepStep defines model for AdminSignInStep.Step.
 type AdminSignInStepStep string
+
+// AdminUserBlock defines model for AdminUserBlock.
+type AdminUserBlock struct {
+	At time.Time `json:"at"`
+
+	// By The e-mail of the admin who blocked; null when that admin was removed.
+	By     nullable.Nullable[string] `json:"by"`
+	Note   nullable.Nullable[string] `json:"note"`
+	Reason AdminUserBlockReason      `json:"reason"`
+}
+
+// AdminUserBlockReason defines model for AdminUserBlock.Reason.
+type AdminUserBlockReason string
+
+// AdminUserCard What an admin may see of a user (docs/plan/B8.md story 10). Never pictures, clothes, outfits' contents, messages, the colour profile's result, birth date, password or session details.
+type AdminUserCard struct {
+	// AiUse One entry per AI feature with a daily limit, in a fixed order.
+	AiUse []AdminAiUse `json:"aiUse"`
+
+	// Block Set while the user is blocked; null otherwise.
+	Block  nullable.Nullable[AdminUserBlock] `json:"block"`
+	Counts struct {
+		// ColorProfile Whether a colour profile exists (never its result).
+		ColorProfile bool `json:"colorProfile"`
+
+		// Conversations Stylist conversations.
+		Conversations int `json:"conversations"`
+		Items         int `json:"items"`
+		SavedOutfits  int `json:"savedOutfits"`
+	} `json:"counts"`
+	User struct {
+		CreatedAt time.Time `json:"createdAt"`
+		Email     string    `json:"email"`
+		Id        string    `json:"id"`
+
+		// LastActiveAt The last sign-in or session refresh; null when no session is left.
+		LastActiveAt nullable.Nullable[time.Time] `json:"lastActiveAt"`
+
+		// LastClient The kind of client of the last used session (ilova / veb); null when no session is left.
+		LastClient nullable.Nullable[AdminUserCardUserLastClient] `json:"lastClient"`
+		Name       nullable.Nullable[string]                      `json:"name"`
+
+		// Status Faol (active) or Bloklangan (blocked).
+		Status AdminUserStatus `json:"status"`
+	} `json:"user"`
+}
+
+// AdminUserCardUserLastClient defines model for AdminUserCard.User.LastClient.
+type AdminUserCardUserLastClient string
+
+// AdminUserList defines model for AdminUserList.
+type AdminUserList struct {
+	Page     int                   `json:"page"`
+	PageSize AdminUserListPageSize `json:"pageSize"`
+
+	// Total Users that match the filters, on every page.
+	Total int            `json:"total"`
+	Users []AdminUserRow `json:"users"`
+}
+
+// AdminUserListPageSize defines model for AdminUserList.PageSize.
+type AdminUserListPageSize int
+
+// AdminUserRow defines model for AdminUserRow.
+type AdminUserRow struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Email     string    `json:"email"`
+	Id        string    `json:"id"`
+
+	// Items Clothes in the wardrobe.
+	Items int `json:"items"`
+
+	// LastActiveAt The last sign-in or session refresh of the user; null when no session is left.
+	LastActiveAt nullable.Nullable[time.Time] `json:"lastActiveAt"`
+	Name         nullable.Nullable[string]    `json:"name"`
+	SavedOutfits int                          `json:"savedOutfits"`
+
+	// Status Faol (active) or Bloklangan (blocked).
+	Status AdminUserStatus `json:"status"`
+}
+
+// AdminUserStatus Faol (active) or Bloklangan (blocked).
+type AdminUserStatus string
 
 // AppSupportResponse defines model for AppSupportResponse.
 type AppSupportResponse struct {
@@ -2335,6 +2577,20 @@ type WebAuthResponse struct {
 	User SessionUser `json:"user"`
 }
 
+// ListAdminUsersParams defines parameters for ListAdminUsers.
+type ListAdminUsersParams struct {
+	Search *string                     `form:"search,omitempty" json:"search,omitempty"`
+	Status *ListAdminUsersParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+	Joined *ListAdminUsersParamsJoined `form:"joined,omitempty" json:"joined,omitempty"`
+	Page   *int                        `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListAdminUsersParamsStatus defines parameters for ListAdminUsers.
+type ListAdminUsersParamsStatus string
+
+// ListAdminUsersParamsJoined defines parameters for ListAdminUsers.
+type ListAdminUsersParamsJoined string
+
 // LoginParams defines parameters for Login.
 type LoginParams struct {
 	// XAtlasClient `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
@@ -2623,6 +2879,12 @@ type ServerInterface interface {
 	// ChangeAdminPassword Change the signed-in admin's password
 	// (POST /api/admin/v1/me/password)
 	ChangeAdminPassword(w http.ResponseWriter, r *http.Request)
+	// ListAdminUsers Users, newest first, 25 a page
+	// (GET /api/admin/v1/users)
+	ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams)
+	// GetAdminUser A user's card (audited)
+	// (GET /api/admin/v1/users/{id})
+	GetAdminUser(w http.ResponseWriter, r *http.Request, id string)
 	// GetHealth Liveness and database check
 	// (GET /api/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -2803,6 +3065,104 @@ func (siw *ServerInterfaceWrapper) ChangeAdminPassword(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ChangeAdminPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminUsersParams
+
+	// ------------- Optional query parameter "search" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "search", r.URL.Query(), &params.Search, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "search"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "search", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "joined" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "joined", r.URL.Query(), &params.Joined, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "joined"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "joined", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminUsers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminUser operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminUser(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminUser(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3795,6 +4155,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/auth/logout", wrapper.AdminLogout)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/me", wrapper.GetAdminMe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/me/password", wrapper.ChangeAdminPassword)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users", wrapper.ListAdminUsers)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users/{id}", wrapper.GetAdminUser)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/account", wrapper.DeleteAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/support", wrapper.GetAppSupport)
@@ -4300,6 +4662,148 @@ func (response ChangeAdminPassword429JSONResponse) VisitChangeAdminPasswordRespo
 type ChangeAdminPassword500JSONResponse ErrorResponse
 
 func (response ChangeAdminPassword500JSONResponse) VisitChangeAdminPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsersRequestObject struct {
+	Params ListAdminUsersParams
+}
+
+type ListAdminUsersResponseObject interface {
+	VisitListAdminUsersResponse(w http.ResponseWriter) error
+}
+
+type ListAdminUsers200JSONResponse AdminUserList
+
+func (response ListAdminUsers200JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsers400JSONResponse ErrorResponse
+
+func (response ListAdminUsers400JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsers401JSONResponse ErrorResponse
+
+func (response ListAdminUsers401JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminUsers500JSONResponse ErrorResponse
+
+func (response ListAdminUsers500JSONResponse) VisitListAdminUsersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUserRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetAdminUserResponseObject interface {
+	VisitGetAdminUserResponse(w http.ResponseWriter) error
+}
+
+type GetAdminUser200JSONResponse AdminUserCard
+
+func (response GetAdminUser200JSONResponse) VisitGetAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUser400JSONResponse ErrorResponse
+
+func (response GetAdminUser400JSONResponse) VisitGetAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUser401JSONResponse ErrorResponse
+
+func (response GetAdminUser401JSONResponse) VisitGetAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUser404JSONResponse ErrorResponse
+
+func (response GetAdminUser404JSONResponse) VisitGetAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUser500JSONResponse ErrorResponse
+
+func (response GetAdminUser500JSONResponse) VisitGetAdminUserResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -8132,6 +8636,12 @@ type StrictServerInterface interface {
 	// ChangeAdminPassword Change the signed-in admin's password
 	// (POST /api/admin/v1/me/password)
 	ChangeAdminPassword(ctx context.Context, request ChangeAdminPasswordRequestObject) (ChangeAdminPasswordResponseObject, error)
+	// ListAdminUsers Users, newest first, 25 a page
+	// (GET /api/admin/v1/users)
+	ListAdminUsers(ctx context.Context, request ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error)
+	// GetAdminUser A user's card (audited)
+	// (GET /api/admin/v1/users/{id})
+	GetAdminUser(ctx context.Context, request GetAdminUserRequestObject) (GetAdminUserResponseObject, error)
 	// GetHealth Liveness and database check
 	// (GET /api/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -8415,6 +8925,58 @@ func (sh *strictHandler) ChangeAdminPassword(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ChangeAdminPasswordResponseObject); ok {
 		if err := validResponse.VisitChangeAdminPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminUsers operation middleware
+func (sh *strictHandler) ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams) {
+	var request ListAdminUsersRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminUsers(ctx, request.(ListAdminUsersRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminUsers")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminUsersResponseObject); ok {
+		if err := validResponse.VisitListAdminUsersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminUser operation middleware
+func (sh *strictHandler) GetAdminUser(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetAdminUserRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminUser(ctx, request.(GetAdminUserRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminUser")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminUserResponseObject); ok {
+		if err := validResponse.VisitGetAdminUserResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

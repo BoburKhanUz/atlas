@@ -69,3 +69,5 @@ output-options:
     - adminLogout
     - getAdminMe
     - changeAdminPassword
+    - listAdminUsers
+    - getAdminUser
