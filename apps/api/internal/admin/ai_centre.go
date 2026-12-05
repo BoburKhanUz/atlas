@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/ai"
@@ -35,7 +34,37 @@ type aiPeriod struct {
 	days int
 }
 
-// AIPeriodKeys are the AI centre's periods.
+// window is a period on the clock now: [from, end) is the period, from
+// the first of its Tashkent days to the end of today (no record is later
+// than the clock); [prevFrom, prevTo) is the period before, as many days
+// back and as long as the period so far (today until now: yesterday until
+// the same time).
+type window struct {
+	now, from, end, prevFrom, prevTo time.Time
+}
+
+func windowOf(clock time.Time, days int) window {
+	now := clock.UTC()
+	local := now.In(tashkent)
+	today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, tashkent)
+	from := today.AddDate(0, 0, 1-days).UTC()
+	prevFrom := from.AddDate(0, 0, -days)
+	return window{
+		now: now, from: from, end: today.AddDate(0, 0, 1).UTC(),
+		prevFrom: prevFrom, prevTo: prevFrom.Add(now.Sub(from)),
+	}
+}
+
+// periodDays are the days of period (one of AIPeriodKeys).
+func periodDays(period string) (int, bool) {
+	i := slices.IndexFunc(aiPeriods, func(p aiPeriod) bool { return p.key == period })
+	if i < 0 {
+		return 0, false
+	}
+	return aiPeriods[i].days, true
+}
+
+// AIPeriodKeys are the periods of the AI centre and the dashboard.
 func AIPeriodKeys() []string {
 	keys := make([]string, 0, len(aiPeriods))
 	for _, p := range aiPeriods {
@@ -183,11 +212,10 @@ const (
 // starts as many days earlier and is as long as the period so far (today
 // until now: yesterday until the same time).
 func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, error) {
-	i := slices.IndexFunc(aiPeriods, func(p aiPeriod) bool { return p.key == period })
-	if i < 0 {
+	days, ok := periodDays(period)
+	if !ok {
 		return AICentre{}, fmt.Errorf("ai centre: unknown period %q", period)
 	}
-	days := aiPeriods[i].days
 	budget, err := s.budgets.MonthlyAIBudget(ctx)
 	if err != nil {
 		return AICentre{}, err
@@ -199,23 +227,17 @@ func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, er
 		if err != nil {
 			return fmt.Errorf("read the clock: %w", err)
 		}
-		now := clock.Time.UTC()
-		local := now.In(tashkent)
-		today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, tashkent)
-		out.From, out.To = today.AddDate(0, 0, 1-days).UTC(), now
-		// The period ends with today (no record is later than the clock).
-		end := today.AddDate(0, 0, 1)
-		current, err := figuresOf(ctx, q, out.From, end)
+		w := windowOf(clock.Time, days)
+		out.From, out.To = w.from, w.now
+		current, err := figuresOf(ctx, q, w.from, w.end)
 		if err != nil {
 			return err
 		}
-		// The period before: as many days back, until the same time.
-		before := out.From.AddDate(0, 0, -days)
-		previous, err := figuresOf(ctx, q, before, before.Add(out.To.Sub(out.From)))
+		previous, err := figuresOf(ctx, q, w.prevFrom, w.prevTo)
 		if err != nil {
 			return err
 		}
-		if out.Budget, err = monthBudget(ctx, q, local, budget); err != nil {
+		if out.Budget, err = monthBudget(ctx, q, w.now.In(tashkent), budget); err != nil {
 			return err
 		}
 		out.Totals, out.Previous = current.total, previous.total
@@ -294,7 +316,7 @@ func noCalls() AIFigures { return AIFigures{CostUSD: new(float64)} }
 
 func figuresOf(ctx context.Context, q *store.Queries, from, to time.Time) (periodFigures, error) {
 	rows, err := q.AdminAiFigures(ctx, store.AdminAiFiguresParams{
-		FromAt: pgtype.Timestamptz{Time: from.UTC(), Valid: true}, ToAt: pgtype.Timestamptz{Time: to.UTC(), Valid: true},
+		FromAt: instant(from), ToAt: instant(to),
 	})
 	if err != nil {
 		return periodFigures{}, fmt.Errorf("read the AI figures: %w", err)

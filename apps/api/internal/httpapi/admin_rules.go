@@ -78,9 +78,10 @@ func AdminPasswordBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
-// AdminAICentreQuery is the query of GET /api/admin/v1/ai: the period,
-// "7d" when absent.
-func AdminAICentreQuery(query url.Values) (url.Values, *apierr.Error) {
+// AdminPeriodQuery is the query of the pages that show a period (GET
+// /api/admin/v1/dashboard and /api/admin/v1/ai): the period, "7d" when
+// absent.
+func AdminPeriodQuery(query url.Values) (url.Values, *apierr.Error) {
 	v := &validation{issues: new([]apierr.Detail), members: map[string]json.RawMessage{}}
 	if values, ok := query["period"]; ok {
 		encoded, _ := json.Marshal(values[0]) // a string always encodes

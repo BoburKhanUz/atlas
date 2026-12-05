@@ -521,6 +521,268 @@
         ],
         "type": "object"
       },
+      "AdminDashboard": {
+        "additionalProperties": false,
+        "description": "The dashboard of a period (docs/plan/B8.md: Boshqaruv paneli). Counts and shares only. A count is 0 when nothing happened; a card whose counts are all 0 shows \"Hozircha ma’lumot yo‘q\" (story 18), as does a share or a previous count that cannot be measured (null).",
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/AdminDashboardActivity"
+          },
+          "ai": {
+            "additionalProperties": false,
+            "description": "The AI calls of the period and of the period before, as the AI centre counts them.",
+            "properties": {
+              "current": {
+                "$ref": "#/components/schemas/AdminAiFigures"
+              },
+              "previous": {
+                "$ref": "#/components/schemas/AdminAiFigures"
+              }
+            },
+            "required": [
+              "current",
+              "previous"
+            ],
+            "type": "object"
+          },
+          "budget": {
+            "$ref": "#/components/schemas/AdminAiBudget"
+          },
+          "corrections": {
+            "$ref": "#/components/schemas/AdminDashboardCorrections"
+          },
+          "period": {
+            "$ref": "#/components/schemas/AdminAiPeriod"
+          },
+          "series": {
+            "$ref": "#/components/schemas/AdminDashboardSeries"
+          },
+          "users": {
+            "$ref": "#/components/schemas/AdminDashboardUsers"
+          }
+        },
+        "required": [
+          "period",
+          "users",
+          "ai",
+          "series",
+          "budget",
+          "corrections",
+          "activity"
+        ],
+        "type": "object"
+      },
+      "AdminDashboardActivity": {
+        "additionalProperties": false,
+        "description": "What users did in the period (Faollik). Items, saved outfits and messages deleted since are not counted.",
+        "properties": {
+          "candidatesShown": {
+            "description": "Candidates the outfit generations of the period answered with (the outfit generation records, which start with B8.5).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "itemsAdded": {
+            "description": "Items added to wardrobes (Yuklangan rasmlar).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "savedOutfits": {
+            "description": "Outfits stored in the period that are saved now (an outfit has no time of saving: one stored unsaved and saved later counts in the period it was stored).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stylistMessages": {
+            "description": "Messages users sent to the stylist.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "itemsAdded",
+          "candidatesShown",
+          "savedOutfits",
+          "stylistMessages"
+        ],
+        "type": "object"
+      },
+      "AdminDashboardBucket": {
+        "additionalProperties": false,
+        "properties": {
+          "aiCalls": {
+            "description": "The AI calls of the bucket per part, always the four parts in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.",
+            "items": {
+              "$ref": "#/components/schemas/AdminDashboardPartCalls"
+            },
+            "type": "array"
+          },
+          "newUsers": {
+            "description": "Accounts created in the bucket.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "start": {
+            "description": "The bucket's first instant (a Tashkent hour or day).",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "newUsers",
+          "aiCalls"
+        ],
+        "type": "object"
+      },
+      "AdminDashboardCorrections": {
+        "additionalProperties": false,
+        "description": "The items added in the period that were analysed, and how many of them the user corrected (AI sifati: Foydalanuvchi tuzatgan).",
+        "properties": {
+          "analysedItems": {
+            "description": "Items added in the period that were analysed.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "correctedItems": {
+            "description": "Of those, items the user corrected.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "correctedShare": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "correctedItems / analysedItems; null when no item was analysed."
+          }
+        },
+        "required": [
+          "analysedItems",
+          "correctedItems",
+          "correctedShare"
+        ],
+        "type": "object"
+      },
+      "AdminDashboardPartCalls": {
+        "additionalProperties": false,
+        "properties": {
+          "calls": {
+            "description": "Calls recorded, each with its retries.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "feature": {
+            "enum": [
+              "clothing_analysis",
+              "outfit_explanation",
+              "stylist_chat",
+              "color_analysis"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "feature",
+          "calls"
+        ],
+        "type": "object"
+      },
+      "AdminDashboardSeries": {
+        "additionalProperties": false,
+        "description": "New users and AI calls per hour of today (from 00:00 to the current hour) or per Tashkent day of the period, oldest first; a bucket with nothing has zeros.",
+        "properties": {
+          "buckets": {
+            "items": {
+              "$ref": "#/components/schemas/AdminDashboardBucket"
+            },
+            "type": "array"
+          },
+          "unit": {
+            "description": "hour for today, day for 7d and 30d.",
+            "enum": [
+              "hour",
+              "day"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "unit",
+          "buckets"
+        ],
+        "type": "object"
+      },
+      "AdminDashboardUsers": {
+        "additionalProperties": false,
+        "description": "The accounts. A deleted account leaves nothing behind, so the change of the total is shown as the sign-ups of the period.",
+        "properties": {
+          "active": {
+            "additionalProperties": false,
+            "description": "Users who started or refreshed a session in the period (signed in, or used the app). A deleted account is not counted.",
+            "properties": {
+              "current": {
+                "description": "Users active in the period.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "previous": {
+                "anyOf": [
+                  {
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Users active in the period before; null for 30d: sessions replaced more than 30 days ago are deleted, so the 30 days before cannot be counted."
+              }
+            },
+            "required": [
+              "current",
+              "previous"
+            ],
+            "type": "object"
+          },
+          "newUsers": {
+            "additionalProperties": false,
+            "description": "Accounts created in the period and in the period before that still exist.",
+            "properties": {
+              "current": {
+                "description": "Accounts created in the period.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "previous": {
+                "description": "Accounts created in the period before.",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "current",
+              "previous"
+            ],
+            "type": "object"
+          },
+          "total": {
+            "description": "All accounts now, blocked ones included (the whole table, not bounded by the period).",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total",
+          "newUsers",
+          "active"
+        ],
+        "type": "object"
+      },
       "AdminDeleteUserRequest": {
         "additionalProperties": false,
         "properties": {
@@ -5206,6 +5468,89 @@
         "tags": [
           "admin"
         ]
+      }
+    },
+    "/api/admin/v1/dashboard": {
+      "get": {
+        "description": "The dashboard (Boshqaruv paneli) for a period of Tashkent days, today included (today, 7d, 30d), against the period just before it of the same length so far (as the AI centre counts): users, AI calls and cost, new users and AI calls per hour (today) or per day, the month's AI cost against the budget, the corrections of analysed items and the activity. Counts and shares only: no user, no text. The system status and the last audit entries have their own endpoints.",
+        "operationId": "getAdminDashboard",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "7d",
+              "enum": [
+                "today",
+                "7d",
+                "30d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminDashboard"
+                }
+              }
+            },
+            "description": "The dashboard"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: VALIDATION_ERROR",
+            "x-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Dashboard",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
       }
     },
     "/api/admin/v1/me": {

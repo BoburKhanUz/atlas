@@ -72,6 +72,7 @@ output-options:
     - listAdminUsers
     - getAdminUser
     - getAdminAiCentre
+    - getAdminDashboard
     - blockAdminUser
     - unblockAdminUser
     - deleteAdminUser

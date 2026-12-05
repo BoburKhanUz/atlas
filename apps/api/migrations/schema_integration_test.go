@@ -286,6 +286,14 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`table public."OutfitGeneration"`:                                       `r`,
 		`table public."OutfitGeneration_id_seq"`:                                `S`,
 	})
+	// 00007_dashboard_indexes: the dashboard's counts by creation time.
+	maps.Copy(want, map[string]string{
+		`index public."AiMessage_createdAt_idx"`:    `CREATE INDEX "AiMessage_createdAt_idx" ON public."AiMessage" USING btree ("createdAt")`,
+		`index public."Outfit_createdAt_idx"`:       `CREATE INDEX "Outfit_createdAt_idx" ON public."Outfit" USING btree ("createdAt")`,
+		`index public."Session_createdAt_idx"`:      `CREATE INDEX "Session_createdAt_idx" ON public."Session" USING btree ("createdAt")`,
+		`index public."User_createdAt_idx"`:         `CREATE INDEX "User_createdAt_idx" ON public."User" USING btree ("createdAt")`,
+		`index public."WardrobeItem_createdAt_idx"`: `CREATE INDEX "WardrobeItem_createdAt_idx" ON public."WardrobeItem" USING btree ("createdAt")`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -485,6 +493,38 @@ func TestTheOutfitGenerationMigrationKeepsTheAccountsAndRollsBack(t *testing.T) 
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User"`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("after the roll back: %d accounts (%v), want 1", n, err)
+	}
+}
+
+// 00007 adds indexes only: the rows stay, and rolling back leaves the
+// schema of 00006.
+func TestTheDashboardIndexMigrationKeepsTheRowsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 6)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now())`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 7); err != nil {
+		t.Fatalf("migrate up to 7: %v", err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User"`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("after 00007: %d accounts (%v), want 1", n, err)
+	}
+	if _, err := p.DownTo(ctx, 6); err != nil {
+		t.Fatalf("roll back to 00006: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 6))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User"`).Scan(&n); err != nil || n != 1 {
 		t.Errorf("after the roll back: %d accounts (%v), want 1", n, err)
 	}

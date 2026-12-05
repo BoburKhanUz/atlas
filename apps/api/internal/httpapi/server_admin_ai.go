@@ -11,12 +11,12 @@ import (
 )
 
 // GetAdminAiCentre is the AI centre of a period (story 19). The gate has
-// already put the query in canonical form (AdminAICentreQuery).
+// already put the query in canonical form (AdminPeriodQuery).
 func (s *Server) GetAdminAiCentre(ctx context.Context, request contract.GetAdminAiCentreRequestObject) (contract.GetAdminAiCentreResponseObject, error) {
 	if _, err := s.adminSignedIn(ctx); err != nil {
 		return nil, err
 	}
-	// The gate has put the period in every request (AdminAICentreQuery).
+	// The gate has put the period in every request (AdminPeriodQuery).
 	period := request.Params.Period
 	if period == nil {
 		return nil, errors.New("ai centre: the gate gave no period")

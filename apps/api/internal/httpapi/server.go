@@ -53,6 +53,8 @@ type Services struct {
 	AdminUsers *admin.UserActions
 	// AdminAI computes the admin panel's AI centre.
 	AdminAI *admin.AICentreService
+	// AdminDashboard computes the admin panel's dashboard.
+	AdminDashboard *admin.DashboardService
 	// Media signs and checks the image links; Images holds the images.
 	Media  *media.Signer
 	Images storage.Store

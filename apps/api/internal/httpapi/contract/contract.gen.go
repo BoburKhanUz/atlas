@@ -204,6 +204,48 @@ func (e AdminBlockRequestReason) Valid() bool {
 	}
 }
 
+// Defines values for AdminDashboardPartCallsFeature.
+const (
+	AdminDashboardPartCallsFeatureClothingAnalysis  AdminDashboardPartCallsFeature = "clothing_analysis"
+	AdminDashboardPartCallsFeatureColorAnalysis     AdminDashboardPartCallsFeature = "color_analysis"
+	AdminDashboardPartCallsFeatureOutfitExplanation AdminDashboardPartCallsFeature = "outfit_explanation"
+	AdminDashboardPartCallsFeatureStylistChat       AdminDashboardPartCallsFeature = "stylist_chat"
+)
+
+// Valid indicates whether the value is a known member of the AdminDashboardPartCallsFeature enum.
+func (e AdminDashboardPartCallsFeature) Valid() bool {
+	switch e {
+	case AdminDashboardPartCallsFeatureClothingAnalysis:
+		return true
+	case AdminDashboardPartCallsFeatureColorAnalysis:
+		return true
+	case AdminDashboardPartCallsFeatureOutfitExplanation:
+		return true
+	case AdminDashboardPartCallsFeatureStylistChat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminDashboardSeriesUnit.
+const (
+	Day  AdminDashboardSeriesUnit = "day"
+	Hour AdminDashboardSeriesUnit = "hour"
+)
+
+// Valid indicates whether the value is a known member of the AdminDashboardSeriesUnit enum.
+func (e AdminDashboardSeriesUnit) Valid() bool {
+	switch e {
+	case Day:
+		return true
+	case Hour:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminRole.
 const (
 	Admin      AdminRole = "admin"
@@ -1533,6 +1575,27 @@ func (e GetAdminAiCentreParamsPeriod) Valid() bool {
 	}
 }
 
+// Defines values for GetAdminDashboardParamsPeriod.
+const (
+	GetAdminDashboardParamsPeriodN30d  GetAdminDashboardParamsPeriod = "30d"
+	GetAdminDashboardParamsPeriodN7d   GetAdminDashboardParamsPeriod = "7d"
+	GetAdminDashboardParamsPeriodToday GetAdminDashboardParamsPeriod = "today"
+)
+
+// Valid indicates whether the value is a known member of the GetAdminDashboardParamsPeriod enum.
+func (e GetAdminDashboardParamsPeriod) Valid() bool {
+	switch e {
+	case GetAdminDashboardParamsPeriodN30d:
+		return true
+	case GetAdminDashboardParamsPeriodN7d:
+		return true
+	case GetAdminDashboardParamsPeriodToday:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAdminUsersParamsStatus.
 const (
 	ListAdminUsersParamsStatusActive  ListAdminUsersParamsStatus = "active"
@@ -1889,6 +1952,118 @@ type AdminBlockResponse struct {
 type AdminCodeRequest struct {
 	// Code The 6-digit code from the authenticator app
 	Code string `json:"code"`
+}
+
+// AdminDashboard The dashboard of a period (docs/plan/B8.md: Boshqaruv paneli). Counts and shares only. A count is 0 when nothing happened; a card whose counts are all 0 shows "Hozircha ma’lumot yo‘q" (story 18), as does a share or a previous count that cannot be measured (null).
+type AdminDashboard struct {
+	// Activity What users did in the period (Faollik). Items, saved outfits and messages deleted since are not counted.
+	Activity AdminDashboardActivity `json:"activity"`
+
+	// Ai The AI calls of the period and of the period before, as the AI centre counts them.
+	Ai struct {
+		// Current AI call records of a period (docs/plan/B8.md: AI call records, AI figures from the records). With no call the counts are 0 and the share and average null (the panel shows "Hozircha ma’lumot yo‘q").
+		Current AdminAiFigures `json:"current"`
+
+		// Previous AI call records of a period (docs/plan/B8.md: AI call records, AI figures from the records). With no call the counts are 0 and the share and average null (the panel shows "Hozircha ma’lumot yo‘q").
+		Previous AdminAiFigures `json:"previous"`
+	} `json:"ai"`
+
+	// Budget This month's AI cost against the monthly budget (the Tashkent calendar month). The budget only warns; it never stops the AI.
+	Budget AdminAiBudget `json:"budget"`
+
+	// Corrections The items added in the period that were analysed, and how many of them the user corrected (AI sifati: Foydalanuvchi tuzatgan).
+	Corrections AdminDashboardCorrections `json:"corrections"`
+	Period      AdminAiPeriod             `json:"period"`
+
+	// Series New users and AI calls per hour of today (from 00:00 to the current hour) or per Tashkent day of the period, oldest first; a bucket with nothing has zeros.
+	Series AdminDashboardSeries `json:"series"`
+
+	// Users The accounts. A deleted account leaves nothing behind, so the change of the total is shown as the sign-ups of the period.
+	Users AdminDashboardUsers `json:"users"`
+}
+
+// AdminDashboardActivity What users did in the period (Faollik). Items, saved outfits and messages deleted since are not counted.
+type AdminDashboardActivity struct {
+	// CandidatesShown Candidates the outfit generations of the period answered with (the outfit generation records, which start with B8.5).
+	CandidatesShown int `json:"candidatesShown"`
+
+	// ItemsAdded Items added to wardrobes (Yuklangan rasmlar).
+	ItemsAdded int `json:"itemsAdded"`
+
+	// SavedOutfits Outfits stored in the period that are saved now (an outfit has no time of saving: one stored unsaved and saved later counts in the period it was stored).
+	SavedOutfits int `json:"savedOutfits"`
+
+	// StylistMessages Messages users sent to the stylist.
+	StylistMessages int `json:"stylistMessages"`
+}
+
+// AdminDashboardBucket defines model for AdminDashboardBucket.
+type AdminDashboardBucket struct {
+	// AiCalls The AI calls of the bucket per part, always the four parts in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.
+	AiCalls []AdminDashboardPartCalls `json:"aiCalls"`
+
+	// NewUsers Accounts created in the bucket.
+	NewUsers int `json:"newUsers"`
+
+	// Start The bucket's first instant (a Tashkent hour or day).
+	Start time.Time `json:"start"`
+}
+
+// AdminDashboardCorrections The items added in the period that were analysed, and how many of them the user corrected (AI sifati: Foydalanuvchi tuzatgan).
+type AdminDashboardCorrections struct {
+	// AnalysedItems Items added in the period that were analysed.
+	AnalysedItems int `json:"analysedItems"`
+
+	// CorrectedItems Of those, items the user corrected.
+	CorrectedItems int `json:"correctedItems"`
+
+	// CorrectedShare correctedItems / analysedItems; null when no item was analysed.
+	CorrectedShare nullable.Nullable[float64] `json:"correctedShare"`
+}
+
+// AdminDashboardPartCalls defines model for AdminDashboardPartCalls.
+type AdminDashboardPartCalls struct {
+	// Calls Calls recorded, each with its retries.
+	Calls   int                            `json:"calls"`
+	Feature AdminDashboardPartCallsFeature `json:"feature"`
+}
+
+// AdminDashboardPartCallsFeature defines model for AdminDashboardPartCalls.Feature.
+type AdminDashboardPartCallsFeature string
+
+// AdminDashboardSeries New users and AI calls per hour of today (from 00:00 to the current hour) or per Tashkent day of the period, oldest first; a bucket with nothing has zeros.
+type AdminDashboardSeries struct {
+	Buckets []AdminDashboardBucket `json:"buckets"`
+
+	// Unit hour for today, day for 7d and 30d.
+	Unit AdminDashboardSeriesUnit `json:"unit"`
+}
+
+// AdminDashboardSeriesUnit hour for today, day for 7d and 30d.
+type AdminDashboardSeriesUnit string
+
+// AdminDashboardUsers The accounts. A deleted account leaves nothing behind, so the change of the total is shown as the sign-ups of the period.
+type AdminDashboardUsers struct {
+	// Active Users who started or refreshed a session in the period (signed in, or used the app). A deleted account is not counted.
+	Active struct {
+		// Current Users active in the period.
+		Current int `json:"current"`
+
+		// Previous Users active in the period before; null for 30d: sessions replaced more than 30 days ago are deleted, so the 30 days before cannot be counted.
+		Previous nullable.Nullable[int] `json:"previous"`
+	} `json:"active"`
+
+	// NewUsers Accounts created in the period and in the period before that still exist.
+	NewUsers struct {
+		// Current Accounts created in the period.
+		Current int `json:"current"`
+
+		// Previous Accounts created in the period before.
+		Previous int `json:"previous"`
+	} `json:"newUsers"`
+
+	// Total All accounts now, blocked ones included (the whole table, not bounded by the period).
+	Total int `json:"total"`
 }
 
 // AdminDeleteUserRequest defines model for AdminDeleteUserRequest.
@@ -2949,6 +3124,14 @@ type GetAdminAiCentreParams struct {
 // GetAdminAiCentreParamsPeriod defines parameters for GetAdminAiCentre.
 type GetAdminAiCentreParamsPeriod string
 
+// GetAdminDashboardParams defines parameters for GetAdminDashboard.
+type GetAdminDashboardParams struct {
+	Period *GetAdminDashboardParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
+// GetAdminDashboardParamsPeriod defines parameters for GetAdminDashboard.
+type GetAdminDashboardParamsPeriod string
+
 // ListAdminUsersParams defines parameters for ListAdminUsers.
 type ListAdminUsersParams struct {
 	// Search Part of the e-mail, matched in any case and literally (no wildcards); at least 3 characters after surrounding spaces are trimmed. Leave it out for no search.
@@ -3255,6 +3438,9 @@ type ServerInterface interface {
 	// AdminLogout Admin sign-out
 	// (POST /api/admin/v1/auth/logout)
 	AdminLogout(w http.ResponseWriter, r *http.Request)
+	// GetAdminDashboard Dashboard
+	// (GET /api/admin/v1/dashboard)
+	GetAdminDashboard(w http.ResponseWriter, r *http.Request, params GetAdminDashboardParams)
 	// GetAdminMe The signed-in admin
 	// (GET /api/admin/v1/me)
 	GetAdminMe(w http.ResponseWriter, r *http.Request)
@@ -3461,6 +3647,39 @@ func (siw *ServerInterfaceWrapper) AdminLogout(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminLogout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminDashboard operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminDashboard(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminDashboardParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminDashboard(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4656,6 +4875,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/auth/code", wrapper.AdminConfirmCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/auth/login", wrapper.AdminLogin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/auth/logout", wrapper.AdminLogout)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/dashboard", wrapper.GetAdminDashboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/me", wrapper.GetAdminMe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/me/password", wrapper.ChangeAdminPassword)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users", wrapper.ListAdminUsers)
@@ -5067,6 +5287,70 @@ func (response AdminLogout403JSONResponse) VisitAdminLogoutResponse(w http.Respo
 type AdminLogout500JSONResponse ErrorResponse
 
 func (response AdminLogout500JSONResponse) VisitAdminLogoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminDashboardRequestObject struct {
+	Params GetAdminDashboardParams
+}
+
+type GetAdminDashboardResponseObject interface {
+	VisitGetAdminDashboardResponse(w http.ResponseWriter) error
+}
+
+type GetAdminDashboard200JSONResponse AdminDashboard
+
+func (response GetAdminDashboard200JSONResponse) VisitGetAdminDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminDashboard400JSONResponse ErrorResponse
+
+func (response GetAdminDashboard400JSONResponse) VisitGetAdminDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminDashboard401JSONResponse ErrorResponse
+
+func (response GetAdminDashboard401JSONResponse) VisitGetAdminDashboardResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminDashboard500JSONResponse ErrorResponse
+
+func (response GetAdminDashboard500JSONResponse) VisitGetAdminDashboardResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -9657,6 +9941,9 @@ type StrictServerInterface interface {
 	// AdminLogout Admin sign-out
 	// (POST /api/admin/v1/auth/logout)
 	AdminLogout(ctx context.Context, request AdminLogoutRequestObject) (AdminLogoutResponseObject, error)
+	// GetAdminDashboard Dashboard
+	// (GET /api/admin/v1/dashboard)
+	GetAdminDashboard(ctx context.Context, request GetAdminDashboardRequestObject) (GetAdminDashboardResponseObject, error)
 	// GetAdminMe The signed-in admin
 	// (GET /api/admin/v1/me)
 	GetAdminMe(ctx context.Context, request GetAdminMeRequestObject) (GetAdminMeResponseObject, error)
@@ -9932,6 +10219,32 @@ func (sh *strictHandler) AdminLogout(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminLogoutResponseObject); ok {
 		if err := validResponse.VisitAdminLogoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminDashboard operation middleware
+func (sh *strictHandler) GetAdminDashboard(w http.ResponseWriter, r *http.Request, params GetAdminDashboardParams) {
+	var request GetAdminDashboardRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminDashboard(ctx, request.(GetAdminDashboardRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminDashboard")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminDashboardResponseObject); ok {
+		if err := validResponse.VisitGetAdminDashboardResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
