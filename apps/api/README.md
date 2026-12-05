@@ -45,12 +45,15 @@ Database, migrations, queries and jobs: `docs/architecture/backend.md#database`.
 ## Operator commands
 
 Two tools for the operator that read no configuration, no database and no network,
-and one that writes the demo account with the server's settings.
+one that writes the demo account with the server's settings, and one that creates or
+recovers an admin of the admin panel.
 
 ```bash
 go run ./cmd/lookly ai-digest <user id> [<user id> ...]    # each id's AI_ROLLOUT_ALLOWLIST digest, one per line
 go run ./cmd/lookly ai-monitor --input=api.log [--from=ISO] [--to=ISO] [--baseline=last-week.log] [--json]
 DEMO_EMAIL=... DEMO_PASSWORD=... go run -tags nodynamic ./cmd/lookly demo-seed --manifest <file> [--apply] [--reset]
+ADMIN_PASSWORD=... go run ./cmd/lookly admin create --email <e-mail> --name <name>
+ADMIN_PASSWORD=... go run ./cmd/lookly admin reset --email <e-mail>
 ```
 
 - `ai-digest`: the environment holds digests, never user ids (`docs/ai/rollout.md`).
@@ -63,6 +66,15 @@ DEMO_EMAIL=... DEMO_PASSWORD=... go run -tags nodynamic ./cmd/lookly demo-seed -
   without `--apply`; `--reset` replaces an existing demo wardrobe. It needs the server's
   configuration (database, storage) and refuses an invalid one; the password comes from
   `DEMO_PASSWORD` and is never printed. Exit 0 ok, 1 a failure, 2 usage or configuration.
+- `admin` (B8, `docs/plan/B8.md` stories 1 and 1a): the admin panel's way in from the
+  server. `create` adds a Super Admin (meant for the first one: the others are
+  invited from the panel; it refuses an e-mail that is already an admin's) and `reset` gives an admin a new password, re-enables them, ends
+  their sessions and asks for the authenticator again at the next sign-in. Both are
+  audited (`admin.created_by_command`, `admin.reset_by_command`). The password comes
+  from `ADMIN_PASSWORD` (at least 12 characters with a letter and a digit, at most 72
+  bytes) and is never printed; the authenticator is set at the first sign-in. It needs
+  the database only (`DATABASE_URL`). Exit 0 ok, 1 a failure, 2 usage or configuration.
+  On a server: `docs/deploy/staging.md`, "The first Super Admin".
 
 ## Check
 

@@ -1,5 +1,16 @@
+import { readFileSync } from 'fs'
+import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { budgetLevel, budgetPercent } from '@/lib/admin/budget'
+import { BUDGET_AMBER, BUDGET_RED, budgetLevel, budgetPercent } from '@/lib/admin/budget'
+
+describe('the thresholds', () => {
+  it('are the ones the server sends its warning e-mails at', () => {
+    const source = readFileSync(path.resolve(__dirname, '../../../../api/internal/admin/budget_warning.go'), 'utf8')
+    const found = /var budgetThresholds = \[\]int\{(\d+), (\d+)\}/.exec(source)
+    expect(found, 'budgetThresholds in budget_warning.go').not.toBeNull()
+    expect([Number(found![2]), Number(found![1])]).toEqual([BUDGET_AMBER, BUDGET_RED])
+  })
+})
 
 describe('budgetLevel', () => {
   it('is violet below 70%, amber from 70%, red from 90% of the budget', () => {

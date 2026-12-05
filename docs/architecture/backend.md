@@ -189,6 +189,21 @@ table with the contract's `security` fields for every route served.
    the Next.js validator pin this. Refresh and sign-out read a body in mobile mode only;
    in web mode the cookies carry everything and a body is not read at all.
 
+**The admin API (B8).** The routes under `/api/admin/v1` carry their own rules in the
+same table: the sign-in's first step and the invite are public, the code step needs a
+sign-in still waiting for its code (`adminSignIn`), every other route an admin session
+(`adminSession`) or a Super Admin's (`superAdminSession`, else 403 `FORBIDDEN`). The
+credential is only the `lookly_admin` cookie (HttpOnly, `Path=/api/admin`,
+SameSite=Strict, Secure where cookies are): an opaque token whose SHA-256 names an
+`AdminSession`, looked up with its admin on every request (5 minutes for the code,
+30 minutes without activity, 12 hours at most); a user's bearer token or cookies never
+count. The role is read there too, so a demotion counts from the next request; the changes
+to admins and a user's deletion also check the acting admin's locked row again in
+their own transaction (a settings save trusts the role the gate read). Every answer under `/api/admin/` is `Cache-Control: no-store`, and no
+admin route is refused to an old app version. A test holds the table to the
+contract's `x-admin-role` on every admin operation. A user's valid token whose session
+the block ended answers `ACCOUNT_BLOCKED`, not `UNAUTHORIZED`.
+
 The handler then finds the caller (`identityFrom`) and the request (`requestFrom`) in
 its context. Cookies are parsed as Next parses them (of several with one name the last
 counts, quotes are kept, values are percent-decoded), not as `net/http` does.
@@ -634,6 +649,35 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   path starting with `/` right after the host (the contract's pattern), or it is `null`. A Super Admin edits these, the support contacts and the AI budget with
   `admin.SettingsService` (B8.6): each value is checked with `appsettings.Valid`, the
   rule the reading applies, and every changed value is audited.
+- **Admin sign-in** (`admin.Auth`, B8.2): the e-mail and password (bcrypt; an
+  unknown, disabled or invited e-mail costs the same bcrypt work against a decoy
+  hash and gets the same answer), then the authenticator's code (RFC 6238, 6 digits,
+  one step either side, compared in constant time; each step used once). The secret
+  is sealed with AES-256-GCM under a key derived from `SESSION_ENC_KEY` and bound to
+  the admin's id. Failures count against `SignInPerEmail` and `SignInPerAddress`; the
+  sign-in's token is replaced when the code is accepted. Sign-in, sign-out, a password
+  change and the authenticator's set-up are audited.
+- **Users** (`admin.Service` list and card, `admin.UserActions`, B8.3): the list and
+  the card are counts and dates only (no picture, storage key, wardrobe item, message
+  or birth date; a test scans every admin read in the contract for seeded private
+  values). Opening a card is audited in the read's transaction. A block (both roles)
+  ends the user's session families with the reason `blocked` and marks the user in
+  one session-protocol transaction; an unblock (both roles) lifts the mark. A deletion
+  (Super Admin) needs the user's e-mail typed and a fresh authenticator code, both
+  checked in the deletion's transaction with the admin's row locked (which must still
+  be an enabled Super Admin's), and reuses the account deletion. Each action counts
+  against `UserActionsPerAdmin` and is audited in its own transaction.
+- **Dashboard and statistics** (`admin.DashboardService`, `admin.StatisticsService`,
+  B8.5): counts per period (today, 7 or 30 Tashkent days) with the period before, from
+  the rows' creation times, `UserActiveDay` and `OutfitGeneration`; wardrobe and outfit
+  figures are aggregates without personal identifiers.
+- **AI centre** (`admin.AICentreService`, B8.4): the AI call records (`AiCall`, one per
+  call: feature, provider, model, outcome, error code, time taken, tokens, cost; no
+  user text) by period, part and model, the last 20 failures, this month's cost
+  against the budget, and the server's AI settings (keys only as set or not, prompt
+  versions, daily limits). The worker's `ai_budget_check` e-mails every active Super
+  Admin once a month per threshold when the month's cost reaches 70% and 90% of the
+  budget (reaching 90% at once sends the 90% warning only; `admin/budget_warning.go`).
 - **Audit log** (`admin.Service.Audit`, `GET /api/admin/v1/audit`, both roles, B8.7b):
   50 entries a page, newest first, with the total and every admin for the filter, read
   in one snapshot; filters by admin, action, period (named, or custom Tashkent days)
@@ -784,6 +828,13 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
     2026-12-03) adds `User."birthDate"` (`date`, null; a CHECK holds it to 1900-01-01
     or later) and `LegalConsent."guardianConsent"` (`boolean`, not null, default false:
     the consents recorded before it confirmed being 18 or older instead).
+    The admin panel (B8) adds `00004_admin.sql` (`AdminUser`, `AdminSession`,
+    `AdminAuditLog`, `AiCall`, the user's block mark), `00005_ai_call_failures_index.sql`
+    (the AI centre's last failures), `00006_outfit_generations.sql` (`OutfitGeneration`:
+    when, whose, the occasion and how many candidates; no text),
+    `00007_dashboard_indexes.sql` (the period counts), `00008_active_days_saved_at.sql`
+    (`UserActiveDay`, one row per user and Tashkent day; `Outfit."savedAt"`) and
+    `00009_feedback_index.sql`. Each migration's header says what it adds and why.
 - **Schema equality**: `migrations/schema_integration_test.go` applies Prisma's
   migrations (the test data above; `prisma_history_test.go` holds them to
   `PrismaHistory`) and the Go baseline to two fresh databases and compares their catalogs:

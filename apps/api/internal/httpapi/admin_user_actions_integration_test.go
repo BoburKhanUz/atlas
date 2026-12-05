@@ -8,7 +8,9 @@
 package httpapi_test
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/url"
 	"slices"
@@ -19,6 +21,8 @@ import (
 	"lookly/internal/admin"
 	"lookly/internal/apierr"
 	"lookly/internal/dbtest"
+
+	"github.com/jackc/pgx/v5"
 )
 
 func (a *api) adminAction(token, userID, action string, body any) answer {
@@ -92,6 +96,12 @@ func TestBlockingAUserEndsTheirSessionsAndUnblockingLetsThemBack(t *testing.T) {
 	}
 	if r := a.lastAudit(admin.ActionUserBlocked); r.target != phone.email || r.adminEmail != adminEmail || r.ip != "198.51.100.7" {
 		t.Errorf("the audit entry: %+v", r)
+	}
+	// The entry's time is the block's own, the one the card shows.
+	var sameTime bool
+	if err := a.pool.QueryRow(context.Background(), `SELECT u."blockedAt" = l.at FROM "User" u, "AdminAuditLog" l
+WHERE u.email = $1 AND l.action = $2`, phone.email, admin.ActionUserBlocked).Scan(&sameTime); err != nil || !sameTime {
+		t.Errorf("the audit entry's time is the block's: %v %v", sameTime, err)
 	}
 
 	// Blocking again is a conflict and writes nothing.
@@ -327,4 +337,48 @@ func TestUserActionsAreLimitedPerAdmin(t *testing.T) {
 	// The limiter counts on the database clock.
 	dbtest.SetClock(t, a.pool, time.Now().Add(admin.UserActionsPerAdmin.Window+time.Minute))
 	a.is(a.adminBlock(token, id, map[string]any{"reason": "spam"}), http.StatusOK, "")
+}
+
+// A deletion's code is checked with the acting admin's row locked, and the
+// row must still be an enabled Super Admin's: after a demotion or a
+// disabling that committed once the gate saw the session, the code check
+// (in the deletion's transaction, so the deletion rolls back) answers 403
+// and leaves the code unused. Called directly: through HTTP the gate,
+// reading the row first, refuses before it.
+func TestADeletionsCodeNeedsAnEnabledSuperAdminUnderTheLock(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	a.newAdmin(adminEmail, adminPassword)
+	_, key := a.adminFirstSignIn(adminEmail, adminPassword)
+	var adminID string
+	if err := a.pool.QueryRow(context.Background(), `SELECT id FROM "AdminUser" WHERE email = $1`, adminEmail).Scan(&adminID); err != nil {
+		t.Fatal(err)
+	}
+	a.adminLater(30 * time.Second)
+	code := authenticatorCode(t, key, a.adminNow())
+	useCode := func() (bool, error) {
+		t.Helper()
+		var ok bool
+		err := pgx.BeginTxFunc(context.Background(), a.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+			var err error
+			ok, err = a.admin.UseCodeTx(context.Background(), tx, adminID, code)
+			return err
+		})
+		return ok, err
+	}
+	for name, change := range map[string]string{
+		"demoted":  `UPDATE "AdminUser" SET role = 'admin' WHERE id = $1`,
+		"disabled": `UPDATE "AdminUser" SET "disabledAt" = now() WHERE id = $1`,
+	} {
+		a.exec(change, adminID)
+		ok, err := useCode()
+		var refusal *apierr.Error
+		if ok || !errors.As(err, &refusal) || refusal.Code != apierr.Forbidden {
+			t.Errorf("%s: ok %v, err %v, want 403", name, ok, err)
+		}
+		a.exec(`UPDATE "AdminUser" SET role = 'super_admin', "disabledAt" = NULL WHERE id = $1`, adminID)
+	}
+	if ok, err := useCode(); !ok || err != nil {
+		t.Errorf("the code after the refusals: ok %v, err %v, want it unused and accepted", ok, err)
+	}
 }

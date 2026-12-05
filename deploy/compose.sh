@@ -23,8 +23,9 @@ export LOOKLY_VERSION
 # Compose lets a variable of the calling shell win over --env-file, so a stray
 # `export LOOKLY_ENV=development` (or COOKIE_SECURE=0, an AI key...) would reach
 # the server. It runs with an empty environment instead: only what docker itself
-# needs, the version, and the demo seed's two credentials (deploy/demo/README.md),
-# which `run -e DEMO_EMAIL -e DEMO_PASSWORD` passes on by name.
+# needs, the version, the demo seed's two credentials (deploy/demo/README.md),
+# which `run -e DEMO_EMAIL -e DEMO_PASSWORD` passes on by name, and the admin
+# command's password (docs/deploy/staging.md), passed on by `run -e ADMIN_PASSWORD`.
 set --  -f docker-compose.yml -f deploy/compose.server.yml --env-file deploy/server.env "$@"
 exec env -i \
   PATH="$PATH" HOME="${HOME:-/root}" LOOKLY_VERSION="$LOOKLY_VERSION" \
@@ -35,4 +36,5 @@ exec env -i \
   ${DOCKER_TLS_VERIFY:+DOCKER_TLS_VERIFY="$DOCKER_TLS_VERIFY"} \
   ${DEMO_EMAIL:+DEMO_EMAIL="$DEMO_EMAIL"} \
   ${DEMO_PASSWORD:+DEMO_PASSWORD="$DEMO_PASSWORD"} \
+  ${ADMIN_PASSWORD:+ADMIN_PASSWORD="$ADMIN_PASSWORD"} \
   docker compose "$@"

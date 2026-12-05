@@ -23,3 +23,24 @@ is the word users see in the app; code and API use the English term.
 | **Quota** | Kvota | Per-user daily limit of AI calls per feature (Tashkent day). | rate limit (that is a different mechanism) |
 | **Session family** | — | All refresh tokens descended from one login; reuse of an old token revokes the whole family. | token chain |
 | **Contract** | — | `docs/api/openapi.json`: the API every client and server must match exactly. | spec, schema (ambiguous) |
+
+## Admin panel (B8, W2)
+
+The admin panel's words. Its pages are in Uzbek like the app; code and the API use the
+English term.
+
+| Term | Uzbek (UI) | Meaning | Avoid |
+|---|---|---|---|
+| **Admin panel** | Admin panel | The website's pages under `/admin` for running Lookly (B8, W2); its own accounts, apart from users'. | back office, CMS |
+| **Admin** (role) | Admin | An admin account that reads the panel, blocks and unblocks users. Never a user account. | moderator, staff |
+| **Super Admin** | Super Admin | An admin who also deletes accounts, changes the settings and manages admins. The first one is made on the server (`lookly admin create`). | owner (a person, not a role), root |
+| **Invite** | Taklif | The e-mailed link (24 hours, single use) through which a new admin sets a password and an authenticator. | sign-up, registration |
+| **Two-factor authentication** | 2FA, autentifikator | The authenticator app's six-digit code (TOTP) asked after the password at every admin sign-in and for a deletion. | OTP, PIN |
+| **Block** | Bloklash | An admin's mark on a user (time, admin, reason, note): their sessions end and the API answers `ACCOUNT_BLOCKED`; the data stays. Lifted by unblocking (Blokdan chiqarish). | ban, suspend |
+| **Audit log** | Audit jurnali | Every admin action and server command: who, what, when, the target and the address. Kept 2 years. | history, activity log |
+| **AI call record** | — | One row per AI provider call (`AiCall`): part, provider, model, outcome, time taken, tokens, cost; no user and no text. Kept 13 months. | AI log |
+| **AI part** | Bo‘lim | Which feature an AI call served: clothing analysis, outfit explanation, stylist chat, colour analysis (`feature` in the API). | module |
+| **AI budget** | AI byudjeti | The monthly AI cost limit in dollars a Super Admin sets; warnings e-mailed at 70% and 90%. It never stops the AI. | quota (that is per user), cap |
+| **Outfit generation record** | — | One row per outfit generation that answered (`OutfitGeneration`): when, whose, the occasion, how many candidates; no text. | |
+| **Active day** | Faollik | A Tashkent day on which a user signed in or refreshed a session (`UserActiveDay`); active users are counted from these. | visit, login count |
+| **System status** | Tizim holati | The panel's page of the database, worker, storage, AI and versions, each with its state. | health page (that is `/api/health`) |

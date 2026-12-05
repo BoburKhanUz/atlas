@@ -1,6 +1,6 @@
 # 0012. Lookly is a mobile app only; the website is a landing page
 
-- Status: accepted
+- Status: accepted (amended by B8, 2026-12-05: the admin panel's cookie)
 - Date: 2026-11-28
 - Decided by: the owner
 
@@ -33,6 +33,10 @@ page that sends visitors to the stores.
   (sessions, uploads, outfits, stylist, colour profile, account deletion), and the
   phone journeys to the Flutter integration tests (M6). No journey loses its test.
 - Web session cookies (`atlas_at`, `atlas_rt`) remain for the admin panel only.
+  *Amended by B8 (2026-12-05):* the admin panel does not use them. Admins are not
+  users; they have their own HttpOnly cookie `lookly_admin` (path `/api/admin`,
+  SameSite=Strict), and the admin API refuses a user's cookies and tokens
+  (`docs/plan/B8.md`).
 - Done in B7.6 (docs/plan/B7.md). The retired pages, the old API and Prisma are in git
   history at **e57764f**, the last commit that has them.
 

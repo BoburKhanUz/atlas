@@ -76,6 +76,27 @@ curl -fsS "https://<ATLAS_DOMAIN>/api/health"
 
 Order: PostgreSQL starts; `migrate` makes or continues the schema and exits; the API and the worker start (each refuses to start when a secret, the storage, the mail or the AI configuration is invalid, and `deploy/compose.sh logs api` names the variable); the website starts; Caddy starts once the API and the website are healthy and obtains the certificate. The second command waits for the services that have a health check (the worker has none; older Compose versions refuse to wait for it). Certificate problems (DNS not pointing here, port 80 closed) show in `deploy/compose.sh logs caddy`. Caddy's `reverse_proxy` sets no response timeout by default and `deploy/Caddyfile` sets none, which ADR 0011 relies on: the garment analysis, the stylist and the outfit ranking wait for the AI provider inside the request (up to about 60 s), so the proxy's timeouts must stay above 60 s if any are ever added.
 
+### The first Super Admin
+
+The admin panel (`https://<ATLAS_DOMAIN>/admin`) has no sign-up: the first Super Admin
+is made on the server, and invites the other admins from the panel (Adminlar). Run it
+in the API's image with the server's settings, from the repository root; the password
+is passed through the environment (`-e ADMIN_PASSWORD` without a value), so it is never
+on a command line, in the shell history or the process list:
+
+```bash
+read -rs ADMIN_PASSWORD; export ADMIN_PASSWORD   # at least 12 characters, a letter and a digit
+deploy/compose.sh run --rm --no-deps -e ADMIN_PASSWORD api admin create --email <e-mail> --name "<name>"
+unset ADMIN_PASSWORD
+```
+
+Then sign in at `/admin/login` with that e-mail and password and connect an
+authenticator app (the page shows a QR code and the key). An admin who lost both the
+password and the authenticator is recovered the same way with
+`api admin reset --email <e-mail>`: a new password, the sessions ended, the
+authenticator set again at the next sign-in. Both commands are written to the audit
+log (`apps/api/README.md`, "Operator commands").
+
 ## 4. Check it (from a development machine)
 
 ```bash

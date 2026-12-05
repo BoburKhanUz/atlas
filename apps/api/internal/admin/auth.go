@@ -160,7 +160,13 @@ func (a *Auth) decoyHash() string {
 }
 
 func (a *Auth) take(ctx context.Context, hits ...ratelimit.Hit) error {
-	decision, err := a.limiter.Take(ctx, hits...)
+	return take(ctx, a.limiter, hits...)
+}
+
+// take counts one attempt against the limits; a limit that is used up
+// refuses with RATE_LIMITED and the time left until it lets one pass.
+func take(ctx context.Context, limiter Limiter, hits ...ratelimit.Hit) error {
+	decision, err := limiter.Take(ctx, hits...)
 	if err != nil {
 		return err
 	}
@@ -612,16 +618,21 @@ func (a *Auth) useCode(ctx context.Context, q *store.Queries, c codeCheck) error
 	return nil
 }
 
-// UseCodeTx checks a signed-in admin's authenticator code in the caller's
+// UseCodeTx checks a signed-in Super Admin's authenticator code in the caller's
 // transaction (an admin's deletion of an account, B8) and, when it matches,
 // uses it: the admin's row stays locked until the caller commits, and a
 // rolled-back caller leaves the code unused. ok is false for a wrong code
-// (or one already used); an authenticator reset meanwhile is 401.
+// (or one already used); an authenticator reset meanwhile is 401. The
+// locked row must still be an enabled Super Admin's (403): the gate saw
+// the session before a demotion or a disabling that committed since.
 func (a *Auth) UseCodeTx(ctx context.Context, tx pgx.Tx, adminID, code string) (ok bool, err error) {
 	q := store.New(tx)
 	u, err := q.AdminUserByIDForUpdate(ctx, adminID)
 	if err != nil {
 		return false, fmt.Errorf("lock the admin: %w", err)
+	}
+	if u.Role != string(SuperAdmin) || u.DisabledAt != nil {
+		return false, apierr.New(apierr.Forbidden)
 	}
 	c, err := a.checkCode(u, code, a.now().UTC())
 	if err != nil || !c.match {

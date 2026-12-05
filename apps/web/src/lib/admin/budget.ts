@@ -1,6 +1,15 @@
 export type BudgetLevel = 'violet' | 'amber' | 'red'
 
 /**
+ * The shares of the monthly budget (in percent) at which the server sends
+ * its warning e-mails (`budgetThresholds` in
+ * apps/api/internal/admin/budget_warning.go; a unit test keeps the two
+ * equal): the card turns amber and red there and marks them on its bar.
+ */
+export const BUDGET_AMBER = 70
+export const BUDGET_RED = 90
+
+/**
  * The budget card's state: violet below 70% of the budget, amber from 70%,
  * red from 90%. Worked out as the server's warning e-mails are
  * (apps/api/internal/admin/budget_warning.go): in whole millionths of a
@@ -12,8 +21,8 @@ export function budgetLevel(costUsd: number | null, budgetUsd: number | null): B
   if (costUsd === null || budgetUsd === null) return null
   const cost = Math.round(costUsd * 1e6)
   const limit = budgetUsd * 1e6
-  if (cost * 100 >= limit * 90) return 'red'
-  if (cost * 100 >= limit * 70) return 'amber'
+  if (cost * 100 >= limit * BUDGET_RED) return 'red'
+  if (cost * 100 >= limit * BUDGET_AMBER) return 'amber'
   return 'violet'
 }
 

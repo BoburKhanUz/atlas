@@ -223,14 +223,7 @@ func (s *Accounts) changeAccount(ctx context.Context, who Identity, id string, c
 
 // take counts one attempt at a change against ChangesPerAdmin.
 func (s *Accounts) take(ctx context.Context, who Identity) error {
-	decision, err := s.limiter.Take(ctx, ChangesPerAdmin.For(who.AdminID))
-	if err != nil {
-		return err
-	}
-	if !decision.Allowed {
-		return apierr.TooManyAttempts(decision.RetryAfter)
-	}
-	return nil
+	return take(ctx, s.limiter, ChangesPerAdmin.For(who.AdminID))
 }
 
 // asSuperAdmin runs fn in one transaction with the acting admin and the

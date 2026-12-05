@@ -11,10 +11,13 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"os"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"lookly/internal/contracttest"
 	"lookly/internal/dbtest"
 	"lookly/internal/platform"
 )
@@ -272,6 +275,63 @@ func noPrivateData(t *testing.T, what string, got answer, more ...string) {
 		if strings.Contains(string(got.raw), m) {
 			t.Errorf("%s carries the private value %q: %s", what, m, got.raw)
 		}
+	}
+}
+
+// No admin answer carries a user's private value (B8.md Testing): a user
+// with one of everything private, blocked and unblocked once so the audit
+// holds entries about them; then every admin read in the contract, its
+// {id} the user's, is scanned with the block and unblock answers. The list
+// comes from the contract, so a new read is scanned when it is added.
+func TestNoAdminAnswerCarriesAUsersPrivateData(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.signedInAdmin()
+	phone := a.mobileRegister(nil)
+	id := a.userID(phone.email)
+	a.seedPrivateLife(id)
+	for _, step := range []struct {
+		action string
+		body   any
+	}{{"block", map[string]any{"reason": "spam", "note": "eslatma"}}, {"unblock", map[string]any{}}} {
+		got := a.adminAction(token, id, step.action, step.body)
+		if got.status != http.StatusOK && got.status != http.StatusNoContent {
+			t.Fatalf("%s: %d %s", step.action, got.status, got.raw)
+		}
+		noPrivateData(t, step.action, got)
+	}
+
+	raw, err := os.ReadFile(contracttest.RepoPath("docs/api/openapi.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Paths map[string]map[string]struct {
+			Role string `json:"x-admin-role"`
+		} `json:"paths"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	param := regexp.MustCompile(`\{[^}]+\}`)
+	scanned := 0
+	for path, item := range doc.Paths {
+		op, ok := item["get"]
+		if !ok || !strings.HasPrefix(path, "/api/admin/") {
+			continue
+		}
+		if op.Role != "admin" && op.Role != "super_admin" {
+			continue // the sign-in's own steps
+		}
+		got := a.do(call{method: http.MethodGet, path: param.ReplaceAllString(path, url.PathEscape(id)), contract: path, cookies: adminCookies(token)})
+		if got.status != http.StatusOK {
+			t.Errorf("GET %s: %d %s, want 200 (an answer to scan)", path, got.status, got.raw)
+		}
+		noPrivateData(t, "GET "+path, got)
+		scanned++
+	}
+	if scanned < 10 {
+		t.Fatalf("only %d admin reads found in the contract", scanned)
 	}
 }
 

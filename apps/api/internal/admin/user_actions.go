@@ -90,14 +90,7 @@ func NewUserActions(cfg UserActionsConfig) *UserActions {
 
 // take counts one action of the admin against UserActionsPerAdmin.
 func (u *UserActions) take(ctx context.Context, who Identity) error {
-	decision, err := u.limiter.Take(ctx, UserActionsPerAdmin.For(who.AdminID))
-	if err != nil {
-		return err
-	}
-	if !decision.Allowed {
-		return apierr.TooManyAttempts(decision.RetryAfter)
-	}
-	return nil
+	return take(ctx, u.limiter, UserActionsPerAdmin.For(who.AdminID))
 }
 
 // lockUser locks the user the action is on (after the session families,
@@ -162,7 +155,7 @@ func (u *UserActions) Block(ctx context.Context, who Identity, userID, reason st
 		if note != nil {
 			details["note"] = *note
 		}
-		return audit(ctx, q, u.service.now(), Entry{
+		return audit(ctx, q, at, Entry{
 			AdminID: who.AdminID, AdminEmail: who.Email, Action: ActionUserBlocked,
 			TargetType: "user", TargetID: row.ID, TargetLabel: row.Email, Details: details, IP: who.IP,
 		})
@@ -196,7 +189,8 @@ func (u *UserActions) Unblock(ctx context.Context, who Identity, userID string) 
 }
 
 // Delete deletes a user's account (story 13; a Super Admin's, which the
-// gate checks) with the user's own deletion, once the typed e-mail matches
+// gate checks and the code's check checks again under the admin's row
+// lock) with the user's own deletion, once the typed e-mail matches
 // the user's (trimmed, in any case) and the code is the Super Admin's
 // authenticator's (owner decision, 2026-12-05: a stolen session alone
 // cannot delete). Both are checked in the deletion's transaction, after the

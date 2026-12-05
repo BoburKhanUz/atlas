@@ -65,12 +65,8 @@ func (s *SettingsService) save(ctx context.Context, who Identity, values map[str
 		keys = append(keys, key)
 	}
 	slices.Sort(keys)
-	decision, err := s.limiter.Take(ctx, ChangesPerAdmin.For(who.AdminID))
-	if err != nil {
+	if err := take(ctx, s.limiter, ChangesPerAdmin.For(who.AdminID)); err != nil {
 		return err
-	}
-	if !decision.Allowed {
-		return apierr.TooManyAttempts(decision.RetryAfter)
 	}
 	return pgx.BeginTxFunc(ctx, s.service.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)

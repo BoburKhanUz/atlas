@@ -231,7 +231,7 @@ test.describe('admin users', () => {
     const term = (region: typeof account, label: string) => region.locator('div').filter({ has: page.getByRole('term').filter({ hasText: new RegExp(`^${label}$`) }) })
     await expect(term(account, 'Ro‘yxatdan o‘tgan')).toContainText(dayTime(card.user.createdAt))
     await expect(term(account, 'Oxirgi faollik')).toContainText(card.user.lastActiveAt ? dayTime(card.user.lastActiveAt) : 'Ma’lumot yo‘q')
-    await expect(term(account, 'Oxirgi kirish')).toContainText(card.user.lastClient === 'mobile' ? 'Ilova' : card.user.lastClient === 'web' ? 'Veb' : 'Ma’lumot yo‘q')
+    await expect(term(account, 'Oxirgi kirish usuli')).toContainText(card.user.lastClient === 'mobile' ? 'Ilova' : card.user.lastClient === 'web' ? 'Veb' : 'Ma’lumot yo‘q')
     expect(card.user.lastClient).toBe('mobile') // registered as the phone app does
 
     const counts = page.getByRole('region', { name: 'Ko‘rsatkichlar' })

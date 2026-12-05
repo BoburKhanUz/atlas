@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { ChevronRight, Database, TriangleAlert } from 'lucide-react'
-import { budgetLevel, budgetPercent, type BudgetLevel } from '@/lib/admin/budget'
+import { BUDGET_AMBER, BUDGET_RED, budgetLevel, budgetPercent, type BudgetLevel } from '@/lib/admin/budget'
 import { formatPercent, formatUsd, monthName } from '@/lib/admin/format'
 import type { AiBudget } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
@@ -63,7 +63,7 @@ export function BudgetCard({ budget, canChange = false }: { budget: AiBudget; ca
                 className="relative h-3 rounded-full bg-secondary"
               >
                 <div className={cn('h-full rounded-full', fill[level])} style={{ width: `${Math.min(100, percent)}%` }} />
-                {[70, 90].map((mark) => (
+                {[BUDGET_AMBER, BUDGET_RED].map((mark) => (
                   <span key={mark} aria-hidden className="absolute -top-1 flex -translate-x-1/2 flex-col items-center" style={{ left: `${mark}%` }}>
                     <span className="h-5 border-l-2 border-dashed border-primary/60" />
                     <span className="mt-0.5 text-xs text-muted-foreground">{mark}%</span>

@@ -69,16 +69,24 @@ export function totpCode(key: string, step: number): string {
 
 const stepNow = () => Math.floor(Date.now() / 30_000)
 
+/** How much of this step must be left to send a code of the step before, which stops working when this step ends. */
+const OLD_STEP_MARGIN_MS = 10_000
+
 /**
  * A code the server takes now: a step later than the last one used, within
  * the one step of drift the server accepts; waits for the next step when
- * every such step was used.
+ * every such step was used. The step before is used only while at least
+ * OLD_STEP_MARGIN_MS of this one is left: its code stops working when this
+ * step ends, and a busy machine can take seconds to fill the form and send it.
  */
 export async function nextCode(admin: TestAdmin): Promise<string> {
   if (!admin.key) throw new Error(`${admin.email} has no authenticator yet`)
   for (;;) {
-    const now = stepNow()
-    const step = Math.max(now - 1, (admin.lastStep ?? -Infinity) + 1)
+    const ms = Date.now()
+    const now = Math.floor(ms / 30_000)
+    const left = (now + 1) * 30_000 - ms
+    const oldest = left >= OLD_STEP_MARGIN_MS ? now - 1 : now
+    const step = Math.max(oldest, (admin.lastStep ?? -Infinity) + 1)
     if (step <= now + 1) {
       admin.lastStep = step
       return totpCode(admin.key, step)
