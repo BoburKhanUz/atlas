@@ -146,13 +146,16 @@ test.describe('admin dashboard', () => {
   })
 
   test('the budget card: the share in a pill and on the bar, an amber box from 70% and a red box from 90%; an unknown cost', async ({ page }) => {
+    // [cost, share, the pill, the meter's value, the box]: the shown percent is cut, not rounded up, so it never reads 90% before the server warns
     const cases = [
-      [184, 0.46, null],
-      [280, 0.7, 'Oylik byudjetning 70% i ishlatildi'], // the server warns at exactly 70% too
-      [312, 0.78, 'Oylik byudjetning 70% i ishlatildi'],
-      [360, 0.9, 'Oylik byudjetning 90% i ishlatildi'],
-      [372, 0.93, 'Oylik byudjetning 90% i ishlatildi'],
-      [null, null, null], // story 21: the cost cannot be worked out
+      [184, 0.46, '46%', '46', null],
+      [279.85, 0.699625, '69,9%', '69', null],
+      [280, 0.7, '70%', '70', 'Oylik byudjetning 70% i ishlatildi'], // the server warns at exactly 70% too
+      [312, 0.78, '78%', '78', 'Oylik byudjetning 70% i ishlatildi'],
+      [359.85, 0.899625, '89,9%', '89', 'Oylik byudjetning 70% i ishlatildi'],
+      [360, 0.9, '90%', '90', 'Oylik byudjetning 90% i ishlatildi'],
+      [372, 0.93, '93%', '93', 'Oylik byudjetning 90% i ishlatildi'],
+      [null, null, null, null, null], // story 21: the cost cannot be worked out
     ] as const
     let shown: (typeof cases)[number] = cases[0]
     await page.route('**/api/admin/v1/dashboard*', async (route) => {
@@ -161,7 +164,7 @@ test.describe('admin dashboard', () => {
     })
     await openDashboard(page)
     for (const c of cases) {
-      const [costUsd, share, box] = c
+      const [costUsd, , pill, valueNow, box] = c
       if (c !== shown) {
         shown = c
         const answer = page.waitForResponse((r) => isDashboard(r))
@@ -170,14 +173,14 @@ test.describe('admin dashboard', () => {
       }
       const budget = page.getByRole('region', { name: /^AI xarajati \([a-z‘]+\)$/ })
       const meter = budget.getByRole('meter', { name: 'Byudjetning ishlatilgan qismi' })
-      if (costUsd === null || share === null) {
+      if (costUsd === null || pill === null) {
         await expect(budget).toContainText('Narx noma’lum / $400,00') // unknown, never $0
         await expect(budget).toContainText('Narxni hisoblash uchun ma’lumot yetarli emas')
         await expect(meter).toHaveCount(0)
       } else {
-        await expect(budget).toContainText(`$${costUsd},00 / $400,00`)
-        await expect(budget.locator('.rounded-full', { hasText: new RegExp(`^${Math.round(share * 100)}%$`) })).toHaveCount(1) // the pill
-        await expect(meter).toHaveAttribute('aria-valuenow', String(Math.round(share * 100)))
+        await expect(budget).toContainText(`$${costUsd.toFixed(2).replace('.', ',')} / $400,00`)
+        await expect(budget.getByTestId('budget-share')).toHaveText(pill)
+        await expect(meter).toHaveAttribute('aria-valuenow', valueNow)
       }
       await expect(budget).toContainText('70% va 90% da ogohlantirish yuboriladi')
       for (const text of ['Oylik byudjetning 70% i ishlatildi', 'Oylik byudjetning 90% i ishlatildi']) {
@@ -288,12 +291,20 @@ test.describe('admin dashboard', () => {
     const names = ['Jami foydalanuvchilar', 'Yangi foydalanuvchilar', 'Faol foydalanuvchilar', 'AI so‘rovlari', 'AI xarajati']
     const tops = async () => Promise.all(names.map(async (name) => (await page.getByRole('region', { name, exact: true }).boundingBox())!.y))
     expect(new Set(await tops()).size).toBe(1)
+    // no title runs out of its box, in the five-column rows (narrowest at 1400) and in the three-column ones
+    const uncut = async (width: number) => {
+      for (const name of names) {
+        const title = page.getByRole('heading', { level: 2, name, exact: true })
+        expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth), `${name} at ${width}`).toBe(true)
+      }
+    }
+    await uncut(1440)
+    await page.setViewportSize({ width: 1400, height: 900 })
+    await expect.poll(async () => new Set(await tops()).size).toBe(1)
+    await uncut(1400)
     await page.setViewportSize({ width: 1280, height: 900 })
     await expect.poll(async () => new Set(await tops()).size).toBe(2)
-    for (const name of names) {
-      const title = page.getByRole('heading', { level: 2, name, exact: true })
-      expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true)
-    }
+    await uncut(1280)
   })
 
   test('a period with nothing: each card says "Hozircha ma’lumot yo‘q", not zeros as if measured', async ({ page }) => {

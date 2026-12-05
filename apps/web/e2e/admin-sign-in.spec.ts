@@ -152,7 +152,8 @@ test.describe('admin sign-in', () => {
     // A tab still open on an older link gets the new one pasted in: only the fragment changes, the page takes the new token.
     await guest.goto('/admin/invite#token=an-older-link')
     await expect(guest.getByRole('heading', { name: 'Parol o‘rnating' })).toBeVisible()
-    expect(new URL(guest.url()).hash).toBe('')
+    // the page takes the token out of the address once it runs (after the heading is drawn): wait for it, as below
+    await expect.poll(() => new URL(guest.url()).hash).toBe('')
     await guest.evaluate((hash) => {
       window.location.hash = hash
     }, link.slice(link.indexOf('#')))

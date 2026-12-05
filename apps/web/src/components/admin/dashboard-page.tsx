@@ -34,7 +34,7 @@ import {
 import { auditTime, bucketLabel, formatChange, formatCount, formatPercent, formatSeconds, formatUsd, monthName, tashkentDay } from '@/lib/admin/format'
 import { AI_PART_LABELS, AUDIT_ACTION_LABELS, STATUS_STATE_LABELS, type AiPart, type StatusState } from '@/lib/admin/labels'
 import type { AdminAuditList, AdminDashboard, AdminSystemStatus, AuditEntry } from '@/lib/admin/types'
-import { budgetLevel, type BudgetLevel } from '@/lib/admin/budget'
+import { budgetLevel, budgetPercent, type BudgetLevel } from '@/lib/admin/budget'
 import { cn } from '@/lib/utils'
 import { AreaChart, StackedBarChart, type ChartSeries } from './charts'
 import { AdminPage, usePeriod } from './shell'
@@ -100,7 +100,8 @@ function Kpi({
   const id = useId()
   return (
     <section aria-labelledby={id} className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-5', className)}>
-      <div className="flex items-center gap-3">
+      {/* In the five-column row (from 1400 px) a title beside the icon would have about 100 px: the icon goes above it there. */}
+      <div className="flex items-center gap-3 wide:flex-col wide:items-start">
         <span aria-hidden className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary">
           <Icon className="size-6" strokeWidth={1.75} />
         </span>
@@ -220,7 +221,7 @@ function Note({ children }: { children: ReactNode }) {
 function BudgetCard({ d }: { d: AdminDashboard }) {
   const t = useTranslations('admin.dashboard')
   const { budget } = d
-  const share = budget.share
+  const percent = budgetPercent(budget.costUsd, budget.budgetUsd)
   const level = budgetLevel(budget.costUsd, budget.budgetUsd)
   const fill: Record<BudgetLevel, string> = { violet: 'bg-accent-bright', amber: 'bg-warning', red: 'bg-destructive' }
   const tone: Record<BudgetLevel, PillTone> = { violet: 'primary', amber: 'warning', red: 'danger' }
@@ -240,25 +241,25 @@ function BudgetCard({ d }: { d: AdminDashboard }) {
               {cost}
               <span className="text-2xl font-bold text-muted-foreground"> / {formatUsd(budget.budgetUsd)}</span>
             </p>
-            {level && share !== null && (
-              <Pill tone={tone[level]} className="text-base">
-                {formatPercent(share)}
+            {level && percent !== null && (
+              <Pill tone={tone[level]} className="text-base" testId="budget-share">
+                {formatPercent(percent / 100)}
               </Pill>
             )}
           </div>
           {budget.costUsd === null && <p className="text-sm text-muted-foreground">{t('costUnknownHint')}</p>}
-          {level && share !== null && (
+          {level && percent !== null && (
             <div className="pb-5">
               <div
                 role="meter"
                 aria-label={t('budgetBar')}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={Math.min(100, Math.round(share * 100))}
-                aria-valuetext={formatPercent(share)}
+                aria-valuenow={Math.min(100, Math.floor(percent))}
+                aria-valuetext={formatPercent(percent / 100)}
                 className="relative h-3 rounded-full bg-secondary"
               >
-                <div className={cn('h-full rounded-full', fill[level])} style={{ width: `${Math.min(1, share) * 100}%` }} />
+                <div className={cn('h-full rounded-full', fill[level])} style={{ width: `${Math.min(100, percent)}%` }} />
                 {[70, 90].map((mark) => (
                   <span key={mark} aria-hidden className="absolute -top-1 flex -translate-x-1/2 flex-col items-center" style={{ left: `${mark}%` }}>
                     <span className="h-5 border-l-2 border-dashed border-primary/60" />

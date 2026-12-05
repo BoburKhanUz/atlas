@@ -43,7 +43,7 @@ describe('monotonePath', () => {
   })
 
   it('flattens steep neighbouring tangents so a bend never passes the next point (the Fritsch–Carlson step)', () => {
-    // without the step, the second segment's first control point falls below the floor (y 200)
+    // without the step, the first segment's second control point falls below the floor (y 200)
     const d = monotonePath([
       [0, 200],
       [10, 199],

@@ -51,8 +51,12 @@ const PILL_TONES = {
 export type PillTone = keyof typeof PILL_TONES
 
 /** A small rounded tag: a state, a share, a change. */
-export function Pill({ tone, children, className }: { tone: PillTone; children: ReactNode; className?: string }) {
-  return <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-semibold', PILL_TONES[tone], className)}>{children}</span>
+export function Pill({ tone, children, className, testId }: { tone: PillTone; children: ReactNode; className?: string; testId?: string }) {
+  return (
+    <span data-testid={testId} className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-semibold', PILL_TONES[tone], className)}>
+      {children}
+    </span>
+  )
 }
 
 /** "Hozircha ma’lumot yo‘q" (story 18): nothing measured yet, not zeros as if measured. */
