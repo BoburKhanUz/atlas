@@ -22,7 +22,7 @@ func (s *Server) GetAdminDashboard(ctx context.Context, request contract.GetAdmi
 		return nil, err
 	}
 	out := contract.AdminDashboard{
-		Period: contract.AdminAiPeriod{Key: contract.AdminAiPeriodKey(d.Period), From: d.From.UTC(), To: d.To.UTC()},
+		Period: adminPeriod(d.Period, d.From, d.To),
 		Budget: contract.AdminAiBudget{
 			Month: d.Budget.Month, CostUsd: optionalNumber(d.Budget.CostUSD), BudgetUsd: optionalInt(d.Budget.BudgetUSD), Share: optionalNumber(d.Budget.Share),
 		},

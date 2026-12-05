@@ -848,6 +848,192 @@
         ],
         "type": "object"
       },
+      "AdminOutfitBucket": {
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "description": "The bucket's first instant (a Tashkent hour or day).",
+            "format": "date-time",
+            "type": "string"
+          },
+          "candidates": {
+            "description": "Candidates the generations of the bucket answered with.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "savedOutfits": {
+            "description": "Outfits last saved in the bucket and saved now.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "candidates",
+          "savedOutfits"
+        ],
+        "type": "object"
+      },
+      "AdminOutfitOccasion": {
+        "additionalProperties": false,
+        "properties": {
+          "occasion": {
+            "enum": [
+              "work",
+              "wedding",
+              "date",
+              "travel",
+              "casual",
+              "other"
+            ],
+            "type": "string"
+          },
+          "candidates": {
+            "description": "Candidates of the period's generations asked for the occasion.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "occasion",
+          "candidates"
+        ],
+        "type": "object"
+      },
+      "AdminOutfitStatistics": {
+        "additionalProperties": false,
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/AdminAiPeriod"
+          },
+          "candidates": {
+            "$ref": "#/components/schemas/AdminPeriodCount",
+            "description": "Obraz takliflari: candidates the outfit generations answered with (the outfit generation records, which start with B8.5)."
+          },
+          "savedOutfits": {
+            "$ref": "#/components/schemas/AdminPeriodCount",
+            "description": "Saqlangan obrazlar: outfits saved in the period and saved now; an outfit counts in the period it was last saved in (outfits saved before B8.5 count when they were stored)."
+          },
+          "savedShare": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Saqlash ulushi: savedOutfits.current / candidates.current; null when there was no candidate. Not capped (owner decision of 2026-12-05): a candidate shown in the period before and saved in this one can make it pass 1."
+          },
+          "likedShare": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yoqdi ulushi: feedback.liked / (feedback.liked + feedback.disliked); null when neither was given."
+          },
+          "feedback": {
+            "additionalProperties": false,
+            "properties": {
+              "liked": {
+                "description": "Yoqdi.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "disliked": {
+                "description": "Yoqmadi.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "saved": {
+                "description": "Saqlandi.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "rejected": {
+                "description": "Rad etildi.",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "liked",
+              "disliked",
+              "saved",
+              "rejected"
+            ],
+            "type": "object",
+            "description": "Fikrlar: the outfits that got each kind of feedback in the period; an outfit counts once per kind. Feedback goes with its outfit when the outfit is deleted."
+          },
+          "occasions": {
+            "additionalProperties": false,
+            "properties": {
+              "byOccasion": {
+                "description": "The catalog's 6 occasions in its order.",
+                "items": {
+                  "$ref": "#/components/schemas/AdminOutfitOccasion"
+                },
+                "type": "array"
+              },
+              "withoutOccasion": {
+                "description": "Candidates of generations asked for no occasion (Tadbir tanlanmagan; owner decision of 2026-12-05).",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "required": [
+              "byOccasion",
+              "withoutOccasion"
+            ],
+            "type": "object",
+            "description": "Tadbirlar bo‘yicha: the period's candidates per occasion asked for; with withoutOccasion they add up to candidates.current."
+          },
+          "series": {
+            "additionalProperties": false,
+            "properties": {
+              "unit": {
+                "description": "hour for today, day for 7d and 30d.",
+                "enum": [
+                  "hour",
+                  "day"
+                ],
+                "type": "string"
+              },
+              "buckets": {
+                "items": {
+                  "$ref": "#/components/schemas/AdminOutfitBucket"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "unit",
+              "buckets"
+            ],
+            "type": "object",
+            "description": "Candidates and saved outfits per hour of today (from 00:00 to the current hour) or per Tashkent day of the period, oldest first; a bucket with nothing has zeros."
+          }
+        },
+        "required": [
+          "period",
+          "candidates",
+          "savedOutfits",
+          "savedShare",
+          "likedShare",
+          "feedback",
+          "occasions",
+          "series"
+        ],
+        "type": "object",
+        "description": "The outfit statistics of a period (docs/plan/B8.md: Obrazlar statistikasi). Counts and shares only: no user, no outfit, no text. A count is 0 when nothing happened; a card whose counts are all 0, and a share that cannot be measured (null), shows \"Hozircha ma’lumot yo‘q\" (story 18)."
+      },
       "AdminPasswordRequest": {
         "properties": {
           "code": {
@@ -873,6 +1059,27 @@
           "code"
         ],
         "type": "object"
+      },
+      "AdminPeriodCount": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "description": "In the period.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "previous": {
+            "description": "In the period before, of the same length so far.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "current",
+          "previous"
+        ],
+        "type": "object",
+        "description": "A count of the period and of the period before it (as the AI centre counts the periods)."
       },
       "AdminProfile": {
         "additionalProperties": false,
@@ -1209,6 +1416,324 @@
           "blocked"
         ],
         "type": "string"
+      },
+      "AdminWardrobeBucket": {
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "description": "The bucket's first instant (a Tashkent hour or day).",
+            "format": "date-time",
+            "type": "string"
+          },
+          "itemsAdded": {
+            "description": "Items added in the bucket.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "itemsAdded"
+        ],
+        "type": "object"
+      },
+      "AdminWardrobeCategory": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "outerwear",
+              "shirt",
+              "pants",
+              "dress",
+              "shoes",
+              "bag",
+              "accessory"
+            ],
+            "type": "string"
+          },
+          "items": {
+            "description": "Items of the category.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "items / all items; null when there is no item."
+          }
+        },
+        "required": [
+          "category",
+          "items",
+          "share"
+        ],
+        "type": "object"
+      },
+      "AdminWardrobeColor": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "enum": [
+              "white",
+              "black",
+              "beige",
+              "gray",
+              "navy",
+              "blue",
+              "light_blue",
+              "green",
+              "olive",
+              "khaki",
+              "brown",
+              "tan",
+              "red",
+              "burgundy",
+              "pink",
+              "orange",
+              "yellow",
+              "purple",
+              "teal",
+              "cream",
+              "ivory",
+              "rust",
+              "mustard"
+            ],
+            "type": "string",
+            "description": "A catalog colour."
+          },
+          "items": {
+            "description": "Items whose main colour it is.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "items / the items with a colour; null when none has one."
+          }
+        },
+        "required": [
+          "color",
+          "items",
+          "share"
+        ],
+        "type": "object"
+      },
+      "AdminWardrobeColors": {
+        "additionalProperties": false,
+        "properties": {
+          "itemsWithColor": {
+            "description": "Items with at least one colour (the base of the shares).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "top": {
+            "description": "The most frequent main colours, at most 7, the most frequent first (equal counts in the catalog's order).",
+            "items": {
+              "$ref": "#/components/schemas/AdminWardrobeColor"
+            },
+            "maxItems": 7,
+            "type": "array"
+          },
+          "other": {
+            "additionalProperties": false,
+            "properties": {
+              "items": {
+                "description": "Items whose main colour is not in top (Boshqa).",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "share": {
+                "anyOf": [
+                  {
+                    "maximum": 1,
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "items / itemsWithColor; null when no item has a colour."
+              }
+            },
+            "required": [
+              "items",
+              "share"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "itemsWithColor",
+          "top",
+          "other"
+        ],
+        "type": "object",
+        "description": "Eng ko‘p ranglar: the items' main colour (the first, the one the outfit engine treats as dominant) across all wardrobes now. Each item counts once; an item without a colour is left out."
+      },
+      "AdminWardrobeCorrection": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "outerwear",
+              "shirt",
+              "pants",
+              "dress",
+              "shoes",
+              "bag",
+              "accessory"
+            ],
+            "type": "string"
+          },
+          "analysedItems": {
+            "description": "Items of the category added in the period that were analysed.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "correctedItems": {
+            "description": "Of those, items the user corrected.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "correctedShare": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "correctedItems / analysedItems; null when none was analysed."
+          }
+        },
+        "required": [
+          "category",
+          "analysedItems",
+          "correctedItems",
+          "correctedShare"
+        ],
+        "type": "object"
+      },
+      "AdminWardrobeStatistics": {
+        "additionalProperties": false,
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/AdminAiPeriod"
+          },
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "total": {
+                "description": "All items now (Jami kiyimlar), blocked accounts' included.",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "owners": {
+                "description": "Users with at least one item now (Kiyim qo‘shgan foydalanuvchilar).",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "averagePerOwner": {
+                "anyOf": [
+                  {
+                    "minimum": 1,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "total / owners (O‘rtacha garderob hajmi); null when nobody has an item."
+              },
+              "added": {
+                "$ref": "#/components/schemas/AdminPeriodCount",
+                "description": "Items added in the period (Yangi qo‘shilgan kiyimlar) that still exist."
+              }
+            },
+            "required": [
+              "total",
+              "owners",
+              "averagePerOwner",
+              "added"
+            ],
+            "type": "object",
+            "description": "The wardrobes' KPIs."
+          },
+          "categories": {
+            "description": "Toifalar bo‘yicha kiyimlar: all items now per category, always the catalog's 7 categories in its order.",
+            "items": {
+              "$ref": "#/components/schemas/AdminWardrobeCategory"
+            },
+            "type": "array"
+          },
+          "colors": {
+            "$ref": "#/components/schemas/AdminWardrobeColors"
+          },
+          "corrections": {
+            "description": "AI aniqlash sifati: per category, among the items added in the period that were analysed, the share the user corrected (the dashboard's Foydalanuvchi tuzatgan per category); always the 7 categories in the catalog's order.",
+            "items": {
+              "$ref": "#/components/schemas/AdminWardrobeCorrection"
+            },
+            "type": "array"
+          },
+          "series": {
+            "additionalProperties": false,
+            "properties": {
+              "unit": {
+                "description": "hour for today, day for 7d and 30d.",
+                "enum": [
+                  "hour",
+                  "day"
+                ],
+                "type": "string"
+              },
+              "buckets": {
+                "items": {
+                  "$ref": "#/components/schemas/AdminWardrobeBucket"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "unit",
+              "buckets"
+            ],
+            "type": "object",
+            "description": "Items added per hour of today (from 00:00 to the current hour) or per Tashkent day of the period, oldest first; a bucket with nothing has 0."
+          }
+        },
+        "required": [
+          "period",
+          "items",
+          "categories",
+          "colors",
+          "corrections",
+          "series"
+        ],
+        "type": "object",
+        "description": "The wardrobe statistics of a period (docs/plan/B8.md: Garderob statistikasi). Counts and shares only: no user, no picture, no item. The period bounds the new items, the corrections and the series; the totals, the categories and the colours are all wardrobes now (owner decision of 2026-12-05). A count is 0 when nothing happened; a card whose counts are all 0, and a share that cannot be measured (null), shows \"Hozircha ma’lumot yo‘q\" (story 18)."
       },
       "AppSupportResponse": {
         "additionalProperties": false,
@@ -5724,6 +6249,89 @@
         "x-admin-role": "admin"
       }
     },
+    "/api/admin/v1/outfits": {
+      "get": {
+        "description": "The outfit statistics (Obrazlar statistikasi) for a period of Tashkent days, today included (today, 7d, 30d), against the period just before it of the same length so far: the candidates generated, the outfits saved, the share saved, the feedback, the candidates per occasion, and the candidates and saved outfits per hour (today) or per day. Counts and shares only: no user, no outfit, no text.",
+        "operationId": "getAdminOutfitStatistics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "7d",
+              "enum": [
+                "today",
+                "7d",
+                "30d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminOutfitStatistics"
+                }
+              }
+            },
+            "description": "The outfit statistics"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: VALIDATION_ERROR",
+            "x-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Outfit statistics",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
+    },
     "/api/admin/v1/users": {
       "get": {
         "description": "Search by part of the e-mail (at least 3 characters), filter by status and by sign-up period (Tashkent days, today included).",
@@ -6425,6 +7033,89 @@
           }
         ],
         "summary": "Unblock a user",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
+    },
+    "/api/admin/v1/wardrobe": {
+      "get": {
+        "description": "The wardrobe statistics (Garderob statistikasi) for a period of Tashkent days, today included (today, 7d, 30d), against the period just before it of the same length so far: all items, owners and the average wardrobe now, the items added, the items per category and the main colours now, the corrections of analysed items per category, and the items added per hour (today) or per day. Counts and shares only: no user, no picture, no item.",
+        "operationId": "getAdminWardrobeStatistics",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "7d",
+              "enum": [
+                "today",
+                "7d",
+                "30d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminWardrobeStatistics"
+                }
+              }
+            },
+            "description": "The wardrobe statistics"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: VALIDATION_ERROR",
+            "x-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Wardrobe statistics",
         "tags": [
           "admin"
         ],

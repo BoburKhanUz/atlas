@@ -273,14 +273,15 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
 			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: a.analyzer, Limiter: limiter, Keys: keys, Log: log,
 		}),
-		Stylist:        newStylist(t, pool, keys, log, o.ai, o.aiAt, o.stylistDeadline),
-		Colors:         color.NewService(pool, a.processor, colorMonitor, aicalls.New(pool, log), quota.New(pool, colorMonitor, log), log),
-		Reports:        clienterrors.NewService(limiter, log),
-		Admin:          a.admin,
-		AdminUsers:     admin.NewUserActions(admin.UserActionsConfig{Service: a.admins, Limiter: limiter, Sessions: a.sessions, Accounts: users, Codes: a.admin}),
-		AdminAI:        admin.NewAICentre(pool, appsettings.New(pool, log), app.AdminAISettings(aiSettings)),
-		AdminDashboard: admin.NewDashboard(pool, appsettings.New(pool, log)),
-		CookieSecure:   o.cookieSecure, TrustProxy: o.trustProxy,
+		Stylist:         newStylist(t, pool, keys, log, o.ai, o.aiAt, o.stylistDeadline),
+		Colors:          color.NewService(pool, a.processor, colorMonitor, aicalls.New(pool, log), quota.New(pool, colorMonitor, log), log),
+		Reports:         clienterrors.NewService(limiter, log),
+		Admin:           a.admin,
+		AdminUsers:      admin.NewUserActions(admin.UserActionsConfig{Service: a.admins, Limiter: limiter, Sessions: a.sessions, Accounts: users, Codes: a.admin}),
+		AdminAI:         admin.NewAICentre(pool, appsettings.New(pool, log), app.AdminAISettings(aiSettings)),
+		AdminDashboard:  admin.NewDashboard(pool, appsettings.New(pool, log)),
+		AdminStatistics: admin.NewStatistics(pool),
+		CookieSecure:    o.cookieSecure, TrustProxy: o.trustProxy,
 	})
 	a.gate = &httpapi.Gate{Tokens: a.tokens, Sessions: a.sessions, Consent: consent, Users: users, Admins: a.admin, TrustProxy: o.trustProxy, HTTPSOnly: o.cookieSecure}
 	a.handler = httpapi.New(server, log, a.gate)

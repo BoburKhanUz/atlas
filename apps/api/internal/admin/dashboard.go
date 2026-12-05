@@ -144,10 +144,7 @@ func (s *DashboardService) Read(ctx context.Context, period string) (Dashboard, 
 // series are the period's buckets, oldest first: today's hours up to the
 // current one, or the period's days.
 func series(ctx context.Context, q *store.Queries, w window, days int) (string, []Bucket, error) {
-	unit, length, n := "day", 24*time.Hour, days
-	if days == 1 {
-		unit, length, n = "hour", time.Hour, w.now.In(tashkent).Hour()+1
-	}
+	unit, length, n := layout(w, days)
 	buckets := make([]Bucket, n)
 	parts := quota.Limited()
 	for i := range buckets {
@@ -184,6 +181,15 @@ func series(ctx context.Context, q *store.Queries, w window, days int) (string, 
 		buckets[r.Bucket].AICalls[j].Calls = int(r.Calls)
 	}
 	return unit, buckets, nil
+}
+
+// layout is how a period's series is cut: per hour of today up to the
+// current one, or per day of the period; the bucket's length and how many.
+func layout(w window, days int) (unit string, length time.Duration, n int) {
+	if days == 1 {
+		return "hour", time.Hour, w.now.In(tashkent).Hour() + 1
+	}
+	return "day", 24 * time.Hour, days
 }
 
 // instant is t for a timestamptz parameter.

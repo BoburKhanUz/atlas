@@ -26,7 +26,7 @@ func (s *Server) GetAdminAiCentre(ctx context.Context, request contract.GetAdmin
 		return nil, err
 	}
 	out := contract.AdminAiCentre{
-		Period:   contract.AdminAiPeriod{Key: contract.AdminAiPeriodKey(c.Period), From: c.From.UTC(), To: c.To.UTC()},
+		Period:   adminPeriod(c.Period, c.From, c.To),
 		Totals:   aiFigures(c.Totals),
 		Previous: aiFigures(c.Previous),
 		Parts:    []contract.AdminAiPart{}, Models: []contract.AdminAiModel{}, RecentFailures: []contract.AdminAiFailure{},

@@ -55,6 +55,8 @@ type Services struct {
 	AdminAI *admin.AICentreService
 	// AdminDashboard computes the admin panel's dashboard.
 	AdminDashboard *admin.DashboardService
+	// AdminStatistics computes the wardrobe and outfit statistics.
+	AdminStatistics *admin.StatisticsService
 	// Media signs and checks the image links; Images holds the images.
 	Media  *media.Signer
 	Images storage.Store

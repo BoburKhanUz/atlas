@@ -79,8 +79,8 @@ func AdminPasswordBody(raw []byte) ([]byte, *apierr.Error) {
 }
 
 // AdminPeriodQuery is the query of the pages that show a period (GET
-// /api/admin/v1/dashboard and /api/admin/v1/ai): the period, "7d" when
-// absent.
+// /api/admin/v1/dashboard, /ai, /wardrobe and /outfits): the period, "7d"
+// when absent.
 func AdminPeriodQuery(query url.Values) (url.Values, *apierr.Error) {
 	v := &validation{issues: new([]apierr.Detail), members: map[string]json.RawMessage{}}
 	if values, ok := query["period"]; ok {

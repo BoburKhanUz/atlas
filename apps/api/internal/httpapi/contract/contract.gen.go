@@ -230,16 +230,64 @@ func (e AdminDashboardPartCallsFeature) Valid() bool {
 
 // Defines values for AdminDashboardSeriesUnit.
 const (
-	Day  AdminDashboardSeriesUnit = "day"
-	Hour AdminDashboardSeriesUnit = "hour"
+	AdminDashboardSeriesUnitDay  AdminDashboardSeriesUnit = "day"
+	AdminDashboardSeriesUnitHour AdminDashboardSeriesUnit = "hour"
 )
 
 // Valid indicates whether the value is a known member of the AdminDashboardSeriesUnit enum.
 func (e AdminDashboardSeriesUnit) Valid() bool {
 	switch e {
-	case Day:
+	case AdminDashboardSeriesUnitDay:
 		return true
-	case Hour:
+	case AdminDashboardSeriesUnitHour:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminOutfitOccasionOccasion.
+const (
+	AdminOutfitOccasionOccasionCasual  AdminOutfitOccasionOccasion = "casual"
+	AdminOutfitOccasionOccasionDate    AdminOutfitOccasionOccasion = "date"
+	AdminOutfitOccasionOccasionOther   AdminOutfitOccasionOccasion = "other"
+	AdminOutfitOccasionOccasionTravel  AdminOutfitOccasionOccasion = "travel"
+	AdminOutfitOccasionOccasionWedding AdminOutfitOccasionOccasion = "wedding"
+	AdminOutfitOccasionOccasionWork    AdminOutfitOccasionOccasion = "work"
+)
+
+// Valid indicates whether the value is a known member of the AdminOutfitOccasionOccasion enum.
+func (e AdminOutfitOccasionOccasion) Valid() bool {
+	switch e {
+	case AdminOutfitOccasionOccasionCasual:
+		return true
+	case AdminOutfitOccasionOccasionDate:
+		return true
+	case AdminOutfitOccasionOccasionOther:
+		return true
+	case AdminOutfitOccasionOccasionTravel:
+		return true
+	case AdminOutfitOccasionOccasionWedding:
+		return true
+	case AdminOutfitOccasionOccasionWork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminOutfitStatisticsSeriesUnit.
+const (
+	AdminOutfitStatisticsSeriesUnitDay  AdminOutfitStatisticsSeriesUnit = "day"
+	AdminOutfitStatisticsSeriesUnitHour AdminOutfitStatisticsSeriesUnit = "hour"
+)
+
+// Valid indicates whether the value is a known member of the AdminOutfitStatisticsSeriesUnit enum.
+func (e AdminOutfitStatisticsSeriesUnit) Valid() bool {
+	switch e {
+	case AdminOutfitStatisticsSeriesUnitDay:
+		return true
+	case AdminOutfitStatisticsSeriesUnitHour:
 		return true
 	default:
 		return false
@@ -351,6 +399,171 @@ func (e AdminUserStatus) Valid() bool {
 	case AdminUserStatusActive:
 		return true
 	case AdminUserStatusBlocked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminWardrobeCategoryCategory.
+const (
+	AdminWardrobeCategoryCategoryAccessory AdminWardrobeCategoryCategory = "accessory"
+	AdminWardrobeCategoryCategoryBag       AdminWardrobeCategoryCategory = "bag"
+	AdminWardrobeCategoryCategoryDress     AdminWardrobeCategoryCategory = "dress"
+	AdminWardrobeCategoryCategoryOuterwear AdminWardrobeCategoryCategory = "outerwear"
+	AdminWardrobeCategoryCategoryPants     AdminWardrobeCategoryCategory = "pants"
+	AdminWardrobeCategoryCategoryShirt     AdminWardrobeCategoryCategory = "shirt"
+	AdminWardrobeCategoryCategoryShoes     AdminWardrobeCategoryCategory = "shoes"
+)
+
+// Valid indicates whether the value is a known member of the AdminWardrobeCategoryCategory enum.
+func (e AdminWardrobeCategoryCategory) Valid() bool {
+	switch e {
+	case AdminWardrobeCategoryCategoryAccessory:
+		return true
+	case AdminWardrobeCategoryCategoryBag:
+		return true
+	case AdminWardrobeCategoryCategoryDress:
+		return true
+	case AdminWardrobeCategoryCategoryOuterwear:
+		return true
+	case AdminWardrobeCategoryCategoryPants:
+		return true
+	case AdminWardrobeCategoryCategoryShirt:
+		return true
+	case AdminWardrobeCategoryCategoryShoes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminWardrobeColorColor.
+const (
+	AdminWardrobeColorColorBeige     AdminWardrobeColorColor = "beige"
+	AdminWardrobeColorColorBlack     AdminWardrobeColorColor = "black"
+	AdminWardrobeColorColorBlue      AdminWardrobeColorColor = "blue"
+	AdminWardrobeColorColorBrown     AdminWardrobeColorColor = "brown"
+	AdminWardrobeColorColorBurgundy  AdminWardrobeColorColor = "burgundy"
+	AdminWardrobeColorColorCream     AdminWardrobeColorColor = "cream"
+	AdminWardrobeColorColorGray      AdminWardrobeColorColor = "gray"
+	AdminWardrobeColorColorGreen     AdminWardrobeColorColor = "green"
+	AdminWardrobeColorColorIvory     AdminWardrobeColorColor = "ivory"
+	AdminWardrobeColorColorKhaki     AdminWardrobeColorColor = "khaki"
+	AdminWardrobeColorColorLightBlue AdminWardrobeColorColor = "light_blue"
+	AdminWardrobeColorColorMustard   AdminWardrobeColorColor = "mustard"
+	AdminWardrobeColorColorNavy      AdminWardrobeColorColor = "navy"
+	AdminWardrobeColorColorOlive     AdminWardrobeColorColor = "olive"
+	AdminWardrobeColorColorOrange    AdminWardrobeColorColor = "orange"
+	AdminWardrobeColorColorPink      AdminWardrobeColorColor = "pink"
+	AdminWardrobeColorColorPurple    AdminWardrobeColorColor = "purple"
+	AdminWardrobeColorColorRed       AdminWardrobeColorColor = "red"
+	AdminWardrobeColorColorRust      AdminWardrobeColorColor = "rust"
+	AdminWardrobeColorColorTan       AdminWardrobeColorColor = "tan"
+	AdminWardrobeColorColorTeal      AdminWardrobeColorColor = "teal"
+	AdminWardrobeColorColorWhite     AdminWardrobeColorColor = "white"
+	AdminWardrobeColorColorYellow    AdminWardrobeColorColor = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the AdminWardrobeColorColor enum.
+func (e AdminWardrobeColorColor) Valid() bool {
+	switch e {
+	case AdminWardrobeColorColorBeige:
+		return true
+	case AdminWardrobeColorColorBlack:
+		return true
+	case AdminWardrobeColorColorBlue:
+		return true
+	case AdminWardrobeColorColorBrown:
+		return true
+	case AdminWardrobeColorColorBurgundy:
+		return true
+	case AdminWardrobeColorColorCream:
+		return true
+	case AdminWardrobeColorColorGray:
+		return true
+	case AdminWardrobeColorColorGreen:
+		return true
+	case AdminWardrobeColorColorIvory:
+		return true
+	case AdminWardrobeColorColorKhaki:
+		return true
+	case AdminWardrobeColorColorLightBlue:
+		return true
+	case AdminWardrobeColorColorMustard:
+		return true
+	case AdminWardrobeColorColorNavy:
+		return true
+	case AdminWardrobeColorColorOlive:
+		return true
+	case AdminWardrobeColorColorOrange:
+		return true
+	case AdminWardrobeColorColorPink:
+		return true
+	case AdminWardrobeColorColorPurple:
+		return true
+	case AdminWardrobeColorColorRed:
+		return true
+	case AdminWardrobeColorColorRust:
+		return true
+	case AdminWardrobeColorColorTan:
+		return true
+	case AdminWardrobeColorColorTeal:
+		return true
+	case AdminWardrobeColorColorWhite:
+		return true
+	case AdminWardrobeColorColorYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminWardrobeCorrectionCategory.
+const (
+	AdminWardrobeCorrectionCategoryAccessory AdminWardrobeCorrectionCategory = "accessory"
+	AdminWardrobeCorrectionCategoryBag       AdminWardrobeCorrectionCategory = "bag"
+	AdminWardrobeCorrectionCategoryDress     AdminWardrobeCorrectionCategory = "dress"
+	AdminWardrobeCorrectionCategoryOuterwear AdminWardrobeCorrectionCategory = "outerwear"
+	AdminWardrobeCorrectionCategoryPants     AdminWardrobeCorrectionCategory = "pants"
+	AdminWardrobeCorrectionCategoryShirt     AdminWardrobeCorrectionCategory = "shirt"
+	AdminWardrobeCorrectionCategoryShoes     AdminWardrobeCorrectionCategory = "shoes"
+)
+
+// Valid indicates whether the value is a known member of the AdminWardrobeCorrectionCategory enum.
+func (e AdminWardrobeCorrectionCategory) Valid() bool {
+	switch e {
+	case AdminWardrobeCorrectionCategoryAccessory:
+		return true
+	case AdminWardrobeCorrectionCategoryBag:
+		return true
+	case AdminWardrobeCorrectionCategoryDress:
+		return true
+	case AdminWardrobeCorrectionCategoryOuterwear:
+		return true
+	case AdminWardrobeCorrectionCategoryPants:
+		return true
+	case AdminWardrobeCorrectionCategoryShirt:
+		return true
+	case AdminWardrobeCorrectionCategoryShoes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminWardrobeStatisticsSeriesUnit.
+const (
+	AdminWardrobeStatisticsSeriesUnitDay  AdminWardrobeStatisticsSeriesUnit = "day"
+	AdminWardrobeStatisticsSeriesUnitHour AdminWardrobeStatisticsSeriesUnit = "hour"
+)
+
+// Valid indicates whether the value is a known member of the AdminWardrobeStatisticsSeriesUnit enum.
+func (e AdminWardrobeStatisticsSeriesUnit) Valid() bool {
+	switch e {
+	case AdminWardrobeStatisticsSeriesUnitDay:
+		return true
+	case AdminWardrobeStatisticsSeriesUnitHour:
 		return true
 	default:
 		return false
@@ -1596,6 +1809,27 @@ func (e GetAdminDashboardParamsPeriod) Valid() bool {
 	}
 }
 
+// Defines values for GetAdminOutfitStatisticsParamsPeriod.
+const (
+	GetAdminOutfitStatisticsParamsPeriodN30d  GetAdminOutfitStatisticsParamsPeriod = "30d"
+	GetAdminOutfitStatisticsParamsPeriodN7d   GetAdminOutfitStatisticsParamsPeriod = "7d"
+	GetAdminOutfitStatisticsParamsPeriodToday GetAdminOutfitStatisticsParamsPeriod = "today"
+)
+
+// Valid indicates whether the value is a known member of the GetAdminOutfitStatisticsParamsPeriod enum.
+func (e GetAdminOutfitStatisticsParamsPeriod) Valid() bool {
+	switch e {
+	case GetAdminOutfitStatisticsParamsPeriodN30d:
+		return true
+	case GetAdminOutfitStatisticsParamsPeriodN7d:
+		return true
+	case GetAdminOutfitStatisticsParamsPeriodToday:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAdminUsersParamsStatus.
 const (
 	ListAdminUsersParamsStatusActive  ListAdminUsersParamsStatus = "active"
@@ -1635,6 +1869,27 @@ func (e ListAdminUsersParamsJoined) Valid() bool {
 	case ListAdminUsersParamsJoinedN7d:
 		return true
 	case ListAdminUsersParamsJoinedN90d:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GetAdminWardrobeStatisticsParamsPeriod.
+const (
+	GetAdminWardrobeStatisticsParamsPeriodN30d  GetAdminWardrobeStatisticsParamsPeriod = "30d"
+	GetAdminWardrobeStatisticsParamsPeriodN7d   GetAdminWardrobeStatisticsParamsPeriod = "7d"
+	GetAdminWardrobeStatisticsParamsPeriodToday GetAdminWardrobeStatisticsParamsPeriod = "today"
+)
+
+// Valid indicates whether the value is a known member of the GetAdminWardrobeStatisticsParamsPeriod enum.
+func (e GetAdminWardrobeStatisticsParamsPeriod) Valid() bool {
+	switch e {
+	case GetAdminWardrobeStatisticsParamsPeriodN30d:
+		return true
+	case GetAdminWardrobeStatisticsParamsPeriodN7d:
+		return true
+	case GetAdminWardrobeStatisticsParamsPeriodToday:
 		return true
 	default:
 		return false
@@ -2095,6 +2350,79 @@ type AdminMeResponse struct {
 	Admin AdminProfile `json:"admin"`
 }
 
+// AdminOutfitBucket defines model for AdminOutfitBucket.
+type AdminOutfitBucket struct {
+	// Candidates Candidates the generations of the bucket answered with.
+	Candidates int `json:"candidates"`
+
+	// SavedOutfits Outfits last saved in the bucket and saved now.
+	SavedOutfits int `json:"savedOutfits"`
+
+	// Start The bucket's first instant (a Tashkent hour or day).
+	Start time.Time `json:"start"`
+}
+
+// AdminOutfitOccasion defines model for AdminOutfitOccasion.
+type AdminOutfitOccasion struct {
+	// Candidates Candidates of the period's generations asked for the occasion.
+	Candidates int                         `json:"candidates"`
+	Occasion   AdminOutfitOccasionOccasion `json:"occasion"`
+}
+
+// AdminOutfitOccasionOccasion defines model for AdminOutfitOccasion.Occasion.
+type AdminOutfitOccasionOccasion string
+
+// AdminOutfitStatistics The outfit statistics of a period (docs/plan/B8.md: Obrazlar statistikasi). Counts and shares only: no user, no outfit, no text. A count is 0 when nothing happened; a card whose counts are all 0, and a share that cannot be measured (null), shows "Hozircha ma’lumot yo‘q" (story 18).
+type AdminOutfitStatistics struct {
+	// Candidates Obraz takliflari: candidates the outfit generations answered with (the outfit generation records, which start with B8.5).
+	Candidates AdminPeriodCount `json:"candidates"`
+
+	// Feedback Fikrlar: the outfits that got each kind of feedback in the period; an outfit counts once per kind. Feedback goes with its outfit when the outfit is deleted.
+	Feedback struct {
+		// Disliked Yoqmadi.
+		Disliked int `json:"disliked"`
+
+		// Liked Yoqdi.
+		Liked int `json:"liked"`
+
+		// Rejected Rad etildi.
+		Rejected int `json:"rejected"`
+
+		// Saved Saqlandi.
+		Saved int `json:"saved"`
+	} `json:"feedback"`
+
+	// LikedShare Yoqdi ulushi: feedback.liked / (feedback.liked + feedback.disliked); null when neither was given.
+	LikedShare nullable.Nullable[float64] `json:"likedShare"`
+
+	// Occasions Tadbirlar bo‘yicha: the period's candidates per occasion asked for; with withoutOccasion they add up to candidates.current.
+	Occasions struct {
+		// ByOccasion The catalog's 6 occasions in its order.
+		ByOccasion []AdminOutfitOccasion `json:"byOccasion"`
+
+		// WithoutOccasion Candidates of generations asked for no occasion (Tadbir tanlanmagan; owner decision of 2026-12-05).
+		WithoutOccasion int `json:"withoutOccasion"`
+	} `json:"occasions"`
+	Period AdminAiPeriod `json:"period"`
+
+	// SavedOutfits Saqlangan obrazlar: outfits saved in the period and saved now; an outfit counts in the period it was last saved in (outfits saved before B8.5 count when they were stored).
+	SavedOutfits AdminPeriodCount `json:"savedOutfits"`
+
+	// SavedShare Saqlash ulushi: savedOutfits.current / candidates.current; null when there was no candidate. Not capped (owner decision of 2026-12-05): a candidate shown in the period before and saved in this one can make it pass 1.
+	SavedShare nullable.Nullable[float64] `json:"savedShare"`
+
+	// Series Candidates and saved outfits per hour of today (from 00:00 to the current hour) or per Tashkent day of the period, oldest first; a bucket with nothing has zeros.
+	Series struct {
+		Buckets []AdminOutfitBucket `json:"buckets"`
+
+		// Unit hour for today, day for 7d and 30d.
+		Unit AdminOutfitStatisticsSeriesUnit `json:"unit"`
+	} `json:"series"`
+}
+
+// AdminOutfitStatisticsSeriesUnit hour for today, day for 7d and 30d.
+type AdminOutfitStatisticsSeriesUnit string
+
 // AdminPasswordRequest defines model for AdminPasswordRequest.
 type AdminPasswordRequest struct {
 	// Code The 6-digit code from the authenticator app
@@ -2103,6 +2431,15 @@ type AdminPasswordRequest struct {
 
 	// NewPassword At least 12 characters with a letter and a digit, at most 72 bytes
 	NewPassword string `json:"newPassword"`
+}
+
+// AdminPeriodCount A count of the period and of the period before it (as the AI centre counts the periods).
+type AdminPeriodCount struct {
+	// Current In the period.
+	Current int `json:"current"`
+
+	// Previous In the period before, of the same length so far.
+	Previous int `json:"previous"`
 }
 
 // AdminProfile defines model for AdminProfile.
@@ -2214,6 +2551,115 @@ type AdminUserRow struct {
 
 // AdminUserStatus Faol (active) or Bloklangan (blocked).
 type AdminUserStatus string
+
+// AdminWardrobeBucket defines model for AdminWardrobeBucket.
+type AdminWardrobeBucket struct {
+	// ItemsAdded Items added in the bucket.
+	ItemsAdded int `json:"itemsAdded"`
+
+	// Start The bucket's first instant (a Tashkent hour or day).
+	Start time.Time `json:"start"`
+}
+
+// AdminWardrobeCategory defines model for AdminWardrobeCategory.
+type AdminWardrobeCategory struct {
+	Category AdminWardrobeCategoryCategory `json:"category"`
+
+	// Items Items of the category.
+	Items int `json:"items"`
+
+	// Share items / all items; null when there is no item.
+	Share nullable.Nullable[float64] `json:"share"`
+}
+
+// AdminWardrobeCategoryCategory defines model for AdminWardrobeCategory.Category.
+type AdminWardrobeCategoryCategory string
+
+// AdminWardrobeColor defines model for AdminWardrobeColor.
+type AdminWardrobeColor struct {
+	// Color A catalog colour.
+	Color AdminWardrobeColorColor `json:"color"`
+
+	// Items Items whose main colour it is.
+	Items int `json:"items"`
+
+	// Share items / the items with a colour; null when none has one.
+	Share nullable.Nullable[float64] `json:"share"`
+}
+
+// AdminWardrobeColorColor A catalog colour.
+type AdminWardrobeColorColor string
+
+// AdminWardrobeColors Eng ko‘p ranglar: the items' main colour (the first, the one the outfit engine treats as dominant) across all wardrobes now. Each item counts once; an item without a colour is left out.
+type AdminWardrobeColors struct {
+	// ItemsWithColor Items with at least one colour (the base of the shares).
+	ItemsWithColor int `json:"itemsWithColor"`
+	Other          struct {
+		// Items Items whose main colour is not in top (Boshqa).
+		Items int `json:"items"`
+
+		// Share items / itemsWithColor; null when no item has a colour.
+		Share nullable.Nullable[float64] `json:"share"`
+	} `json:"other"`
+
+	// Top The most frequent main colours, at most 7, the most frequent first (equal counts in the catalog's order).
+	Top []AdminWardrobeColor `json:"top"`
+}
+
+// AdminWardrobeCorrection defines model for AdminWardrobeCorrection.
+type AdminWardrobeCorrection struct {
+	// AnalysedItems Items of the category added in the period that were analysed.
+	AnalysedItems int                             `json:"analysedItems"`
+	Category      AdminWardrobeCorrectionCategory `json:"category"`
+
+	// CorrectedItems Of those, items the user corrected.
+	CorrectedItems int `json:"correctedItems"`
+
+	// CorrectedShare correctedItems / analysedItems; null when none was analysed.
+	CorrectedShare nullable.Nullable[float64] `json:"correctedShare"`
+}
+
+// AdminWardrobeCorrectionCategory defines model for AdminWardrobeCorrection.Category.
+type AdminWardrobeCorrectionCategory string
+
+// AdminWardrobeStatistics The wardrobe statistics of a period (docs/plan/B8.md: Garderob statistikasi). Counts and shares only: no user, no picture, no item. The period bounds the new items, the corrections and the series; the totals, the categories and the colours are all wardrobes now (owner decision of 2026-12-05). A count is 0 when nothing happened; a card whose counts are all 0, and a share that cannot be measured (null), shows "Hozircha ma’lumot yo‘q" (story 18).
+type AdminWardrobeStatistics struct {
+	// Categories Toifalar bo‘yicha kiyimlar: all items now per category, always the catalog's 7 categories in its order.
+	Categories []AdminWardrobeCategory `json:"categories"`
+
+	// Colors Eng ko‘p ranglar: the items' main colour (the first, the one the outfit engine treats as dominant) across all wardrobes now. Each item counts once; an item without a colour is left out.
+	Colors AdminWardrobeColors `json:"colors"`
+
+	// Corrections AI aniqlash sifati: per category, among the items added in the period that were analysed, the share the user corrected (the dashboard's Foydalanuvchi tuzatgan per category); always the 7 categories in the catalog's order.
+	Corrections []AdminWardrobeCorrection `json:"corrections"`
+
+	// Items The wardrobes' KPIs.
+	Items struct {
+		// Added Items added in the period (Yangi qo‘shilgan kiyimlar) that still exist.
+		Added AdminPeriodCount `json:"added"`
+
+		// AveragePerOwner total / owners (O‘rtacha garderob hajmi); null when nobody has an item.
+		AveragePerOwner nullable.Nullable[float64] `json:"averagePerOwner"`
+
+		// Owners Users with at least one item now (Kiyim qo‘shgan foydalanuvchilar).
+		Owners int `json:"owners"`
+
+		// Total All items now (Jami kiyimlar), blocked accounts' included.
+		Total int `json:"total"`
+	} `json:"items"`
+	Period AdminAiPeriod `json:"period"`
+
+	// Series Items added per hour of today (from 00:00 to the current hour) or per Tashkent day of the period, oldest first; a bucket with nothing has 0.
+	Series struct {
+		Buckets []AdminWardrobeBucket `json:"buckets"`
+
+		// Unit hour for today, day for 7d and 30d.
+		Unit AdminWardrobeStatisticsSeriesUnit `json:"unit"`
+	} `json:"series"`
+}
+
+// AdminWardrobeStatisticsSeriesUnit hour for today, day for 7d and 30d.
+type AdminWardrobeStatisticsSeriesUnit string
 
 // AppSupportResponse defines model for AppSupportResponse.
 type AppSupportResponse struct {
@@ -3132,6 +3578,14 @@ type GetAdminDashboardParams struct {
 // GetAdminDashboardParamsPeriod defines parameters for GetAdminDashboard.
 type GetAdminDashboardParamsPeriod string
 
+// GetAdminOutfitStatisticsParams defines parameters for GetAdminOutfitStatistics.
+type GetAdminOutfitStatisticsParams struct {
+	Period *GetAdminOutfitStatisticsParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
+// GetAdminOutfitStatisticsParamsPeriod defines parameters for GetAdminOutfitStatistics.
+type GetAdminOutfitStatisticsParamsPeriod string
+
 // ListAdminUsersParams defines parameters for ListAdminUsers.
 type ListAdminUsersParams struct {
 	// Search Part of the e-mail, matched in any case and literally (no wildcards); at least 3 characters after surrounding spaces are trimmed. Leave it out for no search.
@@ -3146,6 +3600,14 @@ type ListAdminUsersParamsStatus string
 
 // ListAdminUsersParamsJoined defines parameters for ListAdminUsers.
 type ListAdminUsersParamsJoined string
+
+// GetAdminWardrobeStatisticsParams defines parameters for GetAdminWardrobeStatistics.
+type GetAdminWardrobeStatisticsParams struct {
+	Period *GetAdminWardrobeStatisticsParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
+// GetAdminWardrobeStatisticsParamsPeriod defines parameters for GetAdminWardrobeStatistics.
+type GetAdminWardrobeStatisticsParamsPeriod string
 
 // LoginParams defines parameters for Login.
 type LoginParams struct {
@@ -3447,6 +3909,9 @@ type ServerInterface interface {
 	// ChangeAdminPassword Change the signed-in admin's password
 	// (POST /api/admin/v1/me/password)
 	ChangeAdminPassword(w http.ResponseWriter, r *http.Request)
+	// GetAdminOutfitStatistics Outfit statistics
+	// (GET /api/admin/v1/outfits)
+	GetAdminOutfitStatistics(w http.ResponseWriter, r *http.Request, params GetAdminOutfitStatisticsParams)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams)
@@ -3462,6 +3927,9 @@ type ServerInterface interface {
 	// UnblockAdminUser Unblock a user
 	// (POST /api/admin/v1/users/{id}/unblock)
 	UnblockAdminUser(w http.ResponseWriter, r *http.Request, id string)
+	// GetAdminWardrobeStatistics Wardrobe statistics
+	// (GET /api/admin/v1/wardrobe)
+	GetAdminWardrobeStatistics(w http.ResponseWriter, r *http.Request, params GetAdminWardrobeStatisticsParams)
 	// GetHealth Liveness and database check
 	// (GET /api/health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -3717,6 +4185,39 @@ func (siw *ServerInterfaceWrapper) ChangeAdminPassword(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetAdminOutfitStatistics operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminOutfitStatistics(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminOutfitStatisticsParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminOutfitStatistics(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAdminUsers operation middleware
 func (siw *ServerInterfaceWrapper) ListAdminUsers(w http.ResponseWriter, r *http.Request) {
 
@@ -3884,6 +4385,39 @@ func (siw *ServerInterfaceWrapper) UnblockAdminUser(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UnblockAdminUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminWardrobeStatistics operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminWardrobeStatistics(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminWardrobeStatisticsParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminWardrobeStatistics(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4878,11 +5412,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/dashboard", wrapper.GetAdminDashboard)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/me", wrapper.GetAdminMe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/me/password", wrapper.ChangeAdminPassword)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/outfits", wrapper.GetAdminOutfitStatistics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users", wrapper.ListAdminUsers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users/{id}", wrapper.GetAdminUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/users/{id}/block", wrapper.BlockAdminUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/users/{id}/delete", wrapper.DeleteAdminUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/users/{id}/unblock", wrapper.UnblockAdminUser)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/wardrobe", wrapper.GetAdminWardrobeStatistics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/account", wrapper.DeleteAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/support", wrapper.GetAppSupport)
@@ -5527,6 +6063,70 @@ func (response ChangeAdminPassword500JSONResponse) VisitChangeAdminPasswordRespo
 	return err
 }
 
+type GetAdminOutfitStatisticsRequestObject struct {
+	Params GetAdminOutfitStatisticsParams
+}
+
+type GetAdminOutfitStatisticsResponseObject interface {
+	VisitGetAdminOutfitStatisticsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminOutfitStatistics200JSONResponse AdminOutfitStatistics
+
+func (response GetAdminOutfitStatistics200JSONResponse) VisitGetAdminOutfitStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOutfitStatistics400JSONResponse ErrorResponse
+
+func (response GetAdminOutfitStatistics400JSONResponse) VisitGetAdminOutfitStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOutfitStatistics401JSONResponse ErrorResponse
+
+func (response GetAdminOutfitStatistics401JSONResponse) VisitGetAdminOutfitStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminOutfitStatistics500JSONResponse ErrorResponse
+
+func (response GetAdminOutfitStatistics500JSONResponse) VisitGetAdminOutfitStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListAdminUsersRequestObject struct {
 	Params ListAdminUsersParams
 }
@@ -6112,6 +6712,70 @@ func (response UnblockAdminUser429JSONResponse) VisitUnblockAdminUserResponse(w 
 type UnblockAdminUser500JSONResponse ErrorResponse
 
 func (response UnblockAdminUser500JSONResponse) VisitUnblockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWardrobeStatisticsRequestObject struct {
+	Params GetAdminWardrobeStatisticsParams
+}
+
+type GetAdminWardrobeStatisticsResponseObject interface {
+	VisitGetAdminWardrobeStatisticsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminWardrobeStatistics200JSONResponse AdminWardrobeStatistics
+
+func (response GetAdminWardrobeStatistics200JSONResponse) VisitGetAdminWardrobeStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWardrobeStatistics400JSONResponse ErrorResponse
+
+func (response GetAdminWardrobeStatistics400JSONResponse) VisitGetAdminWardrobeStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWardrobeStatistics401JSONResponse ErrorResponse
+
+func (response GetAdminWardrobeStatistics401JSONResponse) VisitGetAdminWardrobeStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminWardrobeStatistics500JSONResponse ErrorResponse
+
+func (response GetAdminWardrobeStatistics500JSONResponse) VisitGetAdminWardrobeStatisticsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -9950,6 +10614,9 @@ type StrictServerInterface interface {
 	// ChangeAdminPassword Change the signed-in admin's password
 	// (POST /api/admin/v1/me/password)
 	ChangeAdminPassword(ctx context.Context, request ChangeAdminPasswordRequestObject) (ChangeAdminPasswordResponseObject, error)
+	// GetAdminOutfitStatistics Outfit statistics
+	// (GET /api/admin/v1/outfits)
+	GetAdminOutfitStatistics(ctx context.Context, request GetAdminOutfitStatisticsRequestObject) (GetAdminOutfitStatisticsResponseObject, error)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(ctx context.Context, request ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error)
@@ -9965,6 +10632,9 @@ type StrictServerInterface interface {
 	// UnblockAdminUser Unblock a user
 	// (POST /api/admin/v1/users/{id}/unblock)
 	UnblockAdminUser(ctx context.Context, request UnblockAdminUserRequestObject) (UnblockAdminUserResponseObject, error)
+	// GetAdminWardrobeStatistics Wardrobe statistics
+	// (GET /api/admin/v1/wardrobe)
+	GetAdminWardrobeStatistics(ctx context.Context, request GetAdminWardrobeStatisticsRequestObject) (GetAdminWardrobeStatisticsResponseObject, error)
 	// GetHealth Liveness and database check
 	// (GET /api/health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -10307,6 +10977,32 @@ func (sh *strictHandler) ChangeAdminPassword(w http.ResponseWriter, r *http.Requ
 	}
 }
 
+// GetAdminOutfitStatistics operation middleware
+func (sh *strictHandler) GetAdminOutfitStatistics(w http.ResponseWriter, r *http.Request, params GetAdminOutfitStatisticsParams) {
+	var request GetAdminOutfitStatisticsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminOutfitStatistics(ctx, request.(GetAdminOutfitStatisticsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminOutfitStatistics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminOutfitStatisticsResponseObject); ok {
+		if err := validResponse.VisitGetAdminOutfitStatisticsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAdminUsers operation middleware
 func (sh *strictHandler) ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams) {
 	var request ListAdminUsersRequestObject
@@ -10444,6 +11140,32 @@ func (sh *strictHandler) UnblockAdminUser(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UnblockAdminUserResponseObject); ok {
 		if err := validResponse.VisitUnblockAdminUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminWardrobeStatistics operation middleware
+func (sh *strictHandler) GetAdminWardrobeStatistics(w http.ResponseWriter, r *http.Request, params GetAdminWardrobeStatisticsParams) {
+	var request GetAdminWardrobeStatisticsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminWardrobeStatistics(ctx, request.(GetAdminWardrobeStatisticsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminWardrobeStatistics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminWardrobeStatisticsResponseObject); ok {
+		if err := validResponse.VisitGetAdminWardrobeStatisticsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

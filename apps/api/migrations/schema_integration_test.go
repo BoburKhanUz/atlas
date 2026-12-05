@@ -313,6 +313,8 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."UserActiveDay"`:                                   `0`,
 		`table public."UserActiveDay"`:                                  `r`,
 	})
+	// 00009_feedback_index: the outfit statistics' feedback by time.
+	want[`index public."OutfitFeedback_createdAt_idx"`] = `CREATE INDEX "OutfitFeedback_createdAt_idx" ON public."OutfitFeedback" USING btree ("createdAt")`
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -602,4 +604,44 @@ func TestTheActiveDaysMigrationStartsFromTheSessionsAndRollsBack(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "Outfit"`).Scan(&n); err != nil || n != 2 {
 		t.Errorf("after the roll back: %d outfits (%v), want 2", n, err)
 	}
+}
+
+// 00009 adds an index only: the feedback stays, and rolling back leaves
+// the schema of 00008.
+func TestTheFeedbackIndexMigrationKeepsTheRowsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 8)
+	for _, sql := range []string{
+		`INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now())`,
+		`INSERT INTO "Outfit" (id, "userId", "updatedAt") VALUES ('o1', 'u1', now())`,
+		`INSERT INTO "OutfitFeedback" (id, "userId", "outfitId", feedback) VALUES ('f1', 'u1', 'o1', 'liked')`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	feedback := func(when string) {
+		t.Helper()
+		var n int
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM "OutfitFeedback"`).Scan(&n); err != nil || n != 1 {
+			t.Errorf("%s: %d feedback rows (%v), want 1", when, n, err)
+		}
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 9); err != nil {
+		t.Fatalf("migrate up to 9: %v", err)
+	}
+	feedback("after 00009")
+	if _, err := p.DownTo(ctx, 8); err != nil {
+		t.Fatalf("roll back to 00008: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 8))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	feedback("after the roll back")
 }

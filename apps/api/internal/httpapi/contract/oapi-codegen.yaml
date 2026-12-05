@@ -73,6 +73,8 @@ output-options:
     - getAdminUser
     - getAdminAiCentre
     - getAdminDashboard
+    - getAdminWardrobeStatistics
+    - getAdminOutfitStatistics
     - blockAdminUser
     - unblockAdminUser
     - deleteAdminUser
