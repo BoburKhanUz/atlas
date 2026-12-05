@@ -140,7 +140,7 @@ func TestBlockAndUnblockRefusals(t *testing.T) {
 	before := len(a.adminAudit())
 	wantError(t, a.adminBlock(token, "yoq-foydalanuvchi", map[string]any{"reason": "spam"}), http.StatusNotFound, "NOT_FOUND", admin.MsgUserNotFound)
 	wantError(t, a.adminAction(token, "yoq-foydalanuvchi", "unblock", nil), http.StatusNotFound, "NOT_FOUND", admin.MsgUserNotFound)
-	wantError(t, a.adminAction(token, "yoq-foydalanuvchi", "delete", map[string]any{"email": "a@b.uz"}), http.StatusNotFound, "NOT_FOUND", admin.MsgUserNotFound)
+	wantError(t, a.adminAction(token, "yoq-foydalanuvchi", "delete", map[string]any{"email": "a@b.uz", "code": "123456"}), http.StatusNotFound, "NOT_FOUND", admin.MsgUserNotFound)
 	if n := len(a.adminAudit()); n != before {
 		t.Errorf("refusals wrote %d audit entries", n-before)
 	}
@@ -170,32 +170,66 @@ func TestBlockAndUnblockRefusals(t *testing.T) {
 	wantError(t, a.adminBlock(token, strings.Repeat("x", 65), map[string]any{"reason": "spam"}), http.StatusBadRequest, "VALIDATION_ERROR", "")
 }
 
-func TestASuperAdminDeletesAnAccountAfterTypingTheEmail(t *testing.T) {
+func TestASuperAdminDeletesAnAccountWithTheEmailAndACode(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{})
-	token := a.signedInAdmin()
+	a.newAdmin(adminEmail, adminPassword)
+	token, key := a.adminFirstSignIn(adminEmail, adminPassword)
 	phone := a.mobileRegister(nil)
 	id := a.userID(phone.email)
-
-	// A wrong e-mail: 400, nothing deleted, nothing queued or audited.
-	before := len(a.adminAudit())
-	got := a.adminAction(token, id, "delete", map[string]any{"email": "boshqa@lookly.uz"})
-	wantError(t, got, http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgEmailMismatch)
-	if paths := detailPaths(got); !slices.Equal(paths, []string{"email"}) {
-		t.Errorf("the detail paths %v", paths)
-	}
-	for name, body := range map[string]any{"no e-mail": map[string]any{}, "an empty e-mail": map[string]any{"email": ""}, "a number": map[string]any{"email": 5}} {
-		if got := a.adminAction(token, id, "delete", body); got.status != http.StatusBadRequest || got.body["error"] != admin.MsgEmailRequired {
-			t.Errorf("%s: %d %s, want 400 asking for the e-mail", name, got.status, got.raw)
+	// The sign-in's code is used: it does not delete.
+	used := a.adminAction(token, id, "delete", map[string]any{"email": phone.email, "code": authenticatorCode(t, key, a.adminNow())})
+	wantError(t, used, http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
+	a.adminLater(30 * time.Second)
+	code := authenticatorCode(t, key, a.adminNow())
+	del := func(email, code any) answer {
+		t.Helper()
+		body := map[string]any{}
+		if email != nil {
+			body["email"] = email
 		}
+		if code != nil {
+			body["code"] = code
+		}
+		return a.adminAction(token, id, "delete", body)
+	}
+
+	// Refusals: 400 naming what is wrong; nothing deleted, queued or
+	// audited, and the right code stays unused.
+	before := len(a.adminAudit())
+	for name, c := range map[string]struct {
+		got   answer
+		paths []string
+	}{
+		"a wrong e-mail":      {del("boshqa@lookly.uz", code), []string{"email"}},
+		"a wrong code":        {del(phone.email, otherCode(code)), []string{"code"}},
+		"both wrong":          {del("boshqa@lookly.uz", otherCode(code)), []string{"email", "code"}},
+		"no code":             {del(phone.email, nil), []string{"code"}},
+		"a code of five":      {del(phone.email, "12345"), []string{"code"}},
+		"no e-mail":           {del(nil, code), []string{"email"}},
+		"an empty e-mail":     {del("", code), []string{"email"}},
+		"an e-mail as number": {del(5, code), []string{"email"}},
+	} {
+		if c.got.status != http.StatusBadRequest || c.got.body["code"] != "VALIDATION_ERROR" || !slices.Equal(detailPaths(c.got), c.paths) {
+			t.Errorf("%s: %d %s, want 400 on %v", name, c.got.status, c.got.raw, c.paths)
+		}
+	}
+	if got := del("x@lookly.uz", otherCode(code)); got.body["error"] != admin.MsgEmailMismatch {
+		t.Errorf("the message: %s", got.raw)
+	}
+	if got := del(phone.email, otherCode(code)); got.body["error"] != admin.MsgWrongCode {
+		t.Errorf("the message: %s", got.raw)
+	}
+	if got := del(nil, code); got.body["error"] != admin.MsgEmailRequired {
+		t.Errorf("the message: %s", got.raw)
 	}
 	if !a.userExists(id) || len(a.queued("account_purge_images")) != 0 || len(a.adminAudit()) != before {
 		t.Fatalf("after refusals: exists %v, jobs %d, audit %v", a.userExists(id), len(a.queued("account_purge_images")), a.actions())
 	}
 
-	// The right e-mail, in another case and with spaces: deleted, as the
-	// user's own deletion does.
-	a.is(a.adminAction(token, id, "delete", map[string]any{"email": "  " + strings.ToUpper(phone.email) + " "}), http.StatusOK, "")
+	// The right e-mail, in another case and with spaces, and the code that
+	// the refusals left unused: deleted, as the user's own deletion does.
+	a.is(del("  "+strings.ToUpper(phone.email)+" ", code), http.StatusOK, "")
 	if a.userExists(id) {
 		t.Error("the account is still there")
 	}
@@ -210,13 +244,23 @@ func TestASuperAdminDeletesAnAccountAfterTypingTheEmail(t *testing.T) {
 		t.Errorf("the last audit entry: %+v", r)
 	}
 	wantError(t, a.adminCard(token, id), http.StatusNotFound, "NOT_FOUND", admin.MsgUserNotFound)
-	wantError(t, a.adminAction(token, id, "delete", map[string]any{"email": phone.email}), http.StatusNotFound, "NOT_FOUND", admin.MsgUserNotFound)
+	wantError(t, del(phone.email, code), http.StatusNotFound, "NOT_FOUND", admin.MsgUserNotFound)
+
+	// A code works once: the same code does not delete another account.
+	second := a.mobileRegister(nil)
+	got := a.adminAction(token, a.userID(second.email), "delete", map[string]any{"email": second.email, "code": code})
+	wantError(t, got, http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
+	if !a.userExists(a.userID(second.email)) {
+		t.Error("a used code deleted an account")
+	}
+	a.adminLater(30 * time.Second)
+	a.is(a.adminAction(token, a.userID(second.email), "delete", map[string]any{"email": second.email, "code": authenticatorCode(t, key, a.adminNow())}), http.StatusOK, "")
 
 	// An Admin cannot delete, even with the right e-mail.
 	other := a.mobileRegister(nil)
 	a.newAdminWithRole("helper@lookly.uz")
 	helper, _ := a.adminFirstSignIn("helper@lookly.uz", adminPassword)
-	wantError(t, a.adminAction(helper, a.userID(other.email), "delete", map[string]any{"email": other.email}), http.StatusForbidden, "FORBIDDEN", "")
+	wantError(t, a.adminAction(helper, a.userID(other.email), "delete", map[string]any{"email": other.email, "code": "123456"}), http.StatusForbidden, "FORBIDDEN", "")
 	// Refused for the role before the body is looked at.
 	wantError(t, a.adminAction(helper, a.userID(other.email), "delete", "not json"), http.StatusForbidden, "FORBIDDEN", "")
 	if !a.userExists(a.userID(other.email)) {
@@ -244,12 +288,12 @@ func TestUserActionsAreLimitedPerAdmin(t *testing.T) {
 	// Not counted: refused by the gate.
 	for range 5 {
 		wantError(t, a.adminBlock(token, id, map[string]any{"reason": "boring"}), http.StatusBadRequest, "VALIDATION_ERROR", "")
-		wantError(t, a.adminAction(helper, id, "delete", map[string]any{"email": "x@lookly.uz"}), http.StatusForbidden, "FORBIDDEN", "")
+		wantError(t, a.adminAction(helper, id, "delete", map[string]any{"email": "x@lookly.uz", "code": "123456"}), http.StatusForbidden, "FORBIDDEN", "")
 	}
 	// Counted: three refusals and 27 actions that succeed.
 	wantError(t, a.adminBlock(token, "yoq-foydalanuvchi", map[string]any{"reason": "spam"}), http.StatusNotFound, "NOT_FOUND", "")
 	wantError(t, a.adminAction(token, id, "unblock", nil), http.StatusConflict, "CONFLICT", "")
-	wantError(t, a.adminAction(token, id, "delete", map[string]any{"email": "x@lookly.uz"}), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgEmailMismatch)
+	wantError(t, a.adminAction(token, id, "delete", map[string]any{"email": "x@lookly.uz", "code": "123456"}), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgEmailMismatch)
 	for i := range 27 {
 		var got answer
 		if i%2 == 0 {
@@ -266,7 +310,7 @@ func TestUserActionsAreLimitedPerAdmin(t *testing.T) {
 	for _, got := range []answer{
 		a.adminAction(token, id, "unblock", nil),
 		a.adminBlock(token, id, map[string]any{"reason": "spam"}),
-		a.adminAction(token, id, "delete", map[string]any{"email": "x@lookly.uz"}),
+		a.adminAction(token, id, "delete", map[string]any{"email": "x@lookly.uz", "code": "123456"}),
 	} {
 		wantError(t, got, http.StatusTooManyRequests, "RATE_LIMITED", "")
 		if got.header.Get("Retry-After") == "" {

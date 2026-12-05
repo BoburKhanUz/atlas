@@ -270,7 +270,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Colors:       color.NewService(pool, a.processor, colorMonitor, quota.New(pool, colorMonitor, log), log),
 		Reports:      clienterrors.NewService(limiter, log),
 		Admin:        a.admin,
-		AdminUsers:   admin.NewUserActions(admin.UserActionsConfig{Service: a.admins, Limiter: limiter, Sessions: a.sessions, Accounts: users}),
+		AdminUsers:   admin.NewUserActions(admin.UserActionsConfig{Service: a.admins, Limiter: limiter, Sessions: a.sessions, Accounts: users, Codes: a.admin}),
 		CookieSecure: o.cookieSecure, TrustProxy: o.trustProxy,
 	})
 	a.gate = &httpapi.Gate{Tokens: a.tokens, Sessions: a.sessions, Consent: consent, Users: users, Admins: a.admin, TrustProxy: o.trustProxy, HTTPSOnly: o.cookieSecure}

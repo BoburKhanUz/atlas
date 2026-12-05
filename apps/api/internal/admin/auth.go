@@ -537,33 +537,24 @@ func (a *Auth) ChangePassword(ctx context.Context, who Identity, current, next, 
 				details = append([]apierr.Detail{{Path: "currentPassword", Message: MsgWrongPassword}}, details...)
 			}
 		}
-		if u.TotpSecret == nil || u.TotpConfirmedAt == nil {
-			// Reset by the server command since the gate let the request in:
-			// the session is over.
-			refusal = apierr.New(apierr.Unauthorized)
-			return nil
+		c, err := a.checkCode(u, code, now)
+		if err != nil {
+			var e *apierr.Error
+			if errors.As(err, &e) {
+				refusal = e
+				return nil
+			}
+			return err
 		}
-		secret, stale, ok := openSecret(u.TotpSecret, u.ID, a.keys)
-		if !ok {
-			return errSecretSealed(u.ID)
-		}
-		step, match := checkTOTP(secret, code, now, u.TotpLastStep)
-		if !match {
+		if !c.match {
 			details = append(details, apierr.Detail{Path: "code", Message: MsgWrongCode})
 		}
 		if len(details) > 0 {
 			refusal = apierr.Validation(details[0].Message, details...)
 			return nil
 		}
-		if n, err := q.UseAdminTotpStep(ctx, store.UseAdminTotpStepParams{ID: u.ID, Step: &step}); err != nil {
-			return fmt.Errorf("use the code: %w", err)
-		} else if n != 1 {
-			return fmt.Errorf("admin %s: the code's step could not be used under the row lock", u.ID)
-		}
-		if stale {
-			if err := q.ResealAdminTotp(ctx, store.ResealAdminTotpParams{ID: u.ID, Secret: sealSecret(secret, u.ID, a.keys)}); err != nil {
-				return fmt.Errorf("reseal the authenticator: %w", err)
-			}
+		if err := a.useCode(ctx, q, c); err != nil {
+			return err
 		}
 		if err := q.SetAdminPassword(ctx, store.SetAdminPasswordParams{ID: u.ID, PasswordHash: &hash}); err != nil {
 			return fmt.Errorf("store the password: %w", err)
@@ -578,4 +569,63 @@ func (a *Auth) ChangePassword(ctx context.Context, who Identity, current, next, 
 		return err
 	}
 	return refusal
+}
+
+// codeCheck is an admin's authenticator code checked against the admin's
+// row (read under its lock).
+type codeCheck struct {
+	adminID string
+	secret  []byte
+	step    int64
+	stale   bool // sealed under a decrypt-only key: reseal when used
+	match   bool
+}
+
+// checkCode checks a code of a signed-in admin against their row. An
+// authenticator reset by the server command since the gate let the request
+// in is 401: the session is over.
+func (a *Auth) checkCode(u store.AdminUser, code string, now time.Time) (codeCheck, error) {
+	if u.TotpSecret == nil || u.TotpConfirmedAt == nil {
+		return codeCheck{}, apierr.New(apierr.Unauthorized)
+	}
+	secret, stale, ok := openSecret(u.TotpSecret, u.ID, a.keys)
+	if !ok {
+		return codeCheck{}, errSecretSealed(u.ID)
+	}
+	step, match := checkTOTP(secret, code, now, u.TotpLastStep)
+	return codeCheck{adminID: u.ID, secret: secret, step: step, stale: stale, match: match}, nil
+}
+
+// useCode records a matching code's step, so the code works once, and
+// reseals a stale secret under the active key.
+func (a *Auth) useCode(ctx context.Context, q *store.Queries, c codeCheck) error {
+	if n, err := q.UseAdminTotpStep(ctx, store.UseAdminTotpStepParams{ID: c.adminID, Step: &c.step}); err != nil {
+		return fmt.Errorf("use the code: %w", err)
+	} else if n != 1 {
+		return fmt.Errorf("admin %s: the code's step could not be used under the row lock", c.adminID)
+	}
+	if c.stale {
+		if err := q.ResealAdminTotp(ctx, store.ResealAdminTotpParams{ID: c.adminID, Secret: sealSecret(c.secret, c.adminID, a.keys)}); err != nil {
+			return fmt.Errorf("reseal the authenticator: %w", err)
+		}
+	}
+	return nil
+}
+
+// UseCodeTx checks a signed-in admin's authenticator code in the caller's
+// transaction (an admin's deletion of an account, B8) and, when it matches,
+// uses it: the admin's row stays locked until the caller commits, and a
+// rolled-back caller leaves the code unused. ok is false for a wrong code
+// (or one already used); an authenticator reset meanwhile is 401.
+func (a *Auth) UseCodeTx(ctx context.Context, tx pgx.Tx, adminID, code string) (ok bool, err error) {
+	q := store.New(tx)
+	u, err := q.AdminUserByIDForUpdate(ctx, adminID)
+	if err != nil {
+		return false, fmt.Errorf("lock the admin: %w", err)
+	}
+	c, err := a.checkCode(u, code, a.now().UTC())
+	if err != nil || !c.match {
+		return false, err
+	}
+	return true, a.useCode(ctx, q, c)
 }

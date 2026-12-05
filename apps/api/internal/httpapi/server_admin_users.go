@@ -147,7 +147,7 @@ func (s *Server) DeleteAdminUser(ctx context.Context, request contract.DeleteAdm
 	if err != nil {
 		return nil, err
 	}
-	if err := s.s.AdminUsers.Delete(ctx, who, strings.TrimSpace(request.Id), request.Body.Email); err != nil {
+	if err := s.s.AdminUsers.Delete(ctx, who, strings.TrimSpace(request.Id), request.Body.Email, request.Body.Code); err != nil {
 		return nil, err
 	}
 	return contract.DeleteAdminUser200JSONResponse(contract.OkResponse{Ok: true}), nil

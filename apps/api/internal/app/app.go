@@ -188,7 +188,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Reports:       clienterrors.NewService(limiter, log),
 		Support:       appsettings.New(pool, log),
 		Admin:         admins,
-		AdminUsers:    admin.NewUserActions(admin.UserActionsConfig{Service: adminAccounts, Limiter: limiter, Sessions: sessions, Accounts: users}),
+		AdminUsers:    admin.NewUserActions(admin.UserActionsConfig{Service: adminAccounts, Limiter: limiter, Sessions: sessions, Accounts: users, Codes: admins}),
 		Media:         media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
 		Images:        images,
 		CookieSecure:  cfg.CookieSecure,

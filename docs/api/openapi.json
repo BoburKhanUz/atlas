@@ -100,10 +100,16 @@
             "maxLength": 254,
             "minLength": 1,
             "type": "string"
+          },
+          "code": {
+            "description": "The Super Admin's authenticator code: the deletion cannot be undone, so a stolen session alone cannot delete (owner decision, 2026-12-05). A code works once.",
+            "pattern": "^[0-9]{6}$",
+            "type": "string"
           }
         },
         "required": [
-          "email"
+          "email",
+          "code"
         ],
         "type": "object"
       },
@@ -5260,7 +5266,7 @@
     },
     "/api/admin/v1/users/{id}/delete": {
       "post": {
-        "description": "Deletes the account and everything it owns, as the user's own deletion does (pictures are removed by the background job); cannot be undone. The typed e-mail must be the user's (400 otherwise). An Admin is refused with 403. Block, unblock and delete together are limited to 30 an hour per admin (429); every attempt that reaches the user counts (404, 409, a wrong e-mail), the gate's own refusals (400 for a malformed request, 403) do not. Audited.",
+        "description": "Deletes the account and everything it owns, as the user's own deletion does (pictures are removed by the background job); cannot be undone. The typed e-mail must be the user's and the code the Super Admin's authenticator's (400 otherwise, with the wrong ones in details). An Admin is refused with 403. Block, unblock and delete together are limited to 30 an hour per admin (429); every attempt that reaches the user counts (404, 409, a wrong e-mail or code), the gate's own refusals (400 for a malformed request, 403) do not. Audited.",
         "operationId": "deleteAdminUser",
         "parameters": [
           {

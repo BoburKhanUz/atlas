@@ -1582,6 +1582,9 @@ type AdminCodeRequest struct {
 
 // AdminDeleteUserRequest defines model for AdminDeleteUserRequest.
 type AdminDeleteUserRequest struct {
+	// Code The Super Admin's authenticator code: the deletion cannot be undone, so a stolen session alone cannot delete (owner decision, 2026-12-05). A code works once.
+	Code string `json:"code"`
+
 	// Email The user's e-mail, typed by the Super Admin to confirm (any case).
 	Email string `json:"email"`
 }

@@ -59,12 +59,19 @@ type AccountDeleter interface {
 	DeleteAccountChecked(ctx context.Context, userID string, check func(ctx context.Context, tx pgx.Tx, t time.Time) error) error
 }
 
+// Codes checks and uses a signed-in admin's authenticator code in the
+// caller's transaction (Auth.UseCodeTx).
+type Codes interface {
+	UseCodeTx(ctx context.Context, tx pgx.Tx, adminID, code string) (bool, error)
+}
+
 // UserActions blocks, unblocks and deletes users (stories 11 to 14).
 type UserActions struct {
 	service  *Service
 	limiter  Limiter
 	sessions Sessions
 	accounts AccountDeleter
+	codes    Codes
 }
 
 // UserActionsConfig is what UserActions needs.
@@ -73,11 +80,12 @@ type UserActionsConfig struct {
 	Limiter  Limiter
 	Sessions Sessions
 	Accounts AccountDeleter
+	Codes    Codes
 }
 
 // NewUserActions is a UserActions.
 func NewUserActions(cfg UserActionsConfig) *UserActions {
-	return &UserActions{service: cfg.Service, limiter: cfg.Limiter, sessions: cfg.Sessions, accounts: cfg.Accounts}
+	return &UserActions{service: cfg.Service, limiter: cfg.Limiter, sessions: cfg.Sessions, accounts: cfg.Accounts, codes: cfg.Codes}
 }
 
 // take counts one action of the admin against UserActionsPerAdmin.
@@ -189,9 +197,14 @@ func (u *UserActions) Unblock(ctx context.Context, who Identity, userID string) 
 
 // Delete deletes a user's account (story 13; a Super Admin's, which the
 // gate checks) with the user's own deletion, once the typed e-mail matches
-// the user's (trimmed, in any case). The audit entry is written in the
-// deletion's transaction: there is one exactly when the account is gone.
-func (u *UserActions) Delete(ctx context.Context, who Identity, userID, typedEmail string) error {
+// the user's (trimmed, in any case) and the code is the Super Admin's
+// authenticator's (owner decision, 2026-12-05: a stolen session alone
+// cannot delete). Both are checked in the deletion's transaction, after the
+// user's session families and the user's row are locked and before the
+// admin's row is; a refusal rolls back, so the code stays unused. The
+// audit entry is written there too: there is one exactly when the account
+// is gone.
+func (u *UserActions) Delete(ctx context.Context, who Identity, userID, typedEmail, code string) error {
 	if err := u.take(ctx, who); err != nil {
 		return err
 	}
@@ -201,8 +214,19 @@ func (u *UserActions) Delete(ctx context.Context, who Identity, userID, typedEma
 		if err != nil {
 			return err
 		}
+		var details []apierr.Detail
 		if !strings.EqualFold(strings.TrimSpace(typedEmail), row.Email) {
-			return apierr.Validation(MsgEmailMismatch, apierr.Detail{Path: "email", Message: MsgEmailMismatch})
+			details = append(details, apierr.Detail{Path: "email", Message: MsgEmailMismatch})
+		}
+		ok, err := u.codes.UseCodeTx(ctx, tx, who.AdminID, code)
+		if err != nil {
+			return err
+		}
+		if !ok {
+			details = append(details, apierr.Detail{Path: "code", Message: MsgWrongCode})
+		}
+		if len(details) > 0 {
+			return apierr.Validation(details[0].Message, details...)
 		}
 		return audit(ctx, q, u.service.now(), Entry{
 			AdminID: who.AdminID, AdminEmail: who.Email, Action: ActionUserDeleted,

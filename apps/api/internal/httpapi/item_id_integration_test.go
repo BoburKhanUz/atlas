@@ -24,7 +24,7 @@ func TestAnIDTheDatabaseCannotHoldIsABadRequest(t *testing.T) {
 			{method: http.MethodGet, path: "/api/admin/v1/users/" + id, contract: "/api/admin/v1/users/{id}", cookies: adminCookies(admin)},
 			{path: "/api/admin/v1/users/" + id + "/block", contract: "/api/admin/v1/users/{id}/block", body: map[string]any{"reason": "spam"}, cookies: adminCookies(admin)},
 			{path: "/api/admin/v1/users/" + id + "/unblock", contract: "/api/admin/v1/users/{id}/unblock", cookies: adminCookies(admin)},
-			{path: "/api/admin/v1/users/" + id + "/delete", contract: "/api/admin/v1/users/{id}/delete", body: map[string]any{"email": "a@b.uz"}, cookies: adminCookies(admin)},
+			{path: "/api/admin/v1/users/" + id + "/delete", contract: "/api/admin/v1/users/{id}/delete", body: map[string]any{"email": "a@b.uz", "code": "123456"}, cookies: adminCookies(admin)},
 		} {
 			if c.method == "" {
 				c.method = http.MethodPost

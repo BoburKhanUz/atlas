@@ -139,8 +139,8 @@ func AdminBlockBody(raw []byte) ([]byte, *apierr.Error) {
 }
 
 // AdminDeleteUserBody is the body of POST /api/admin/v1/users/{id}/delete:
-// the e-mail the Super Admin typed to confirm (whether it is the user's is
-// the service's check).
+// the e-mail the Super Admin typed to confirm and their authenticator's
+// code (whether they are right is the service's check).
 func AdminDeleteUserBody(raw []byte) ([]byte, *apierr.Error) {
 	v, err := readObject(raw)
 	if err != nil {
@@ -148,7 +148,9 @@ func AdminDeleteUserBody(raw []byte) ([]byte, *apierr.Error) {
 	}
 	var out struct {
 		Email string `json:"email"`
+		Code  string `json:"code"`
 	}
 	out.Email, _ = v.text("email", textRule{typeMessage: admin.MsgEmailRequired, checks: []check{minLength(1, admin.MsgEmailRequired), maxLength(254, admin.MsgEmailMismatch)}})
+	out.Code, _ = v.text("code", adminCodeRule)
 	return v.result(out)
 }
