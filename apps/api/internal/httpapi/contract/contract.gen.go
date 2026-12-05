@@ -6479,6 +6479,30 @@ func (response ResetAdminAccountTwoFactor409JSONResponse) VisitResetAdminAccount
 	return err
 }
 
+type ResetAdminAccountTwoFactor429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ResetAdminAccountTwoFactor429JSONResponse struct {
+	Body    ErrorResponse
+	Headers ResetAdminAccountTwoFactor429ResponseHeaders
+}
+
+func (response ResetAdminAccountTwoFactor429JSONResponse) VisitResetAdminAccountTwoFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ResetAdminAccountTwoFactor500JSONResponse ErrorResponse
 
 func (response ResetAdminAccountTwoFactor500JSONResponse) VisitResetAdminAccountTwoFactorResponse(w http.ResponseWriter) error {
@@ -6581,6 +6605,30 @@ func (response DisableAdminAccount409JSONResponse) VisitDisableAdminAccountRespo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminAccount429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DisableAdminAccount429JSONResponse struct {
+	Body    ErrorResponse
+	Headers DisableAdminAccount429ResponseHeaders
+}
+
+func (response DisableAdminAccount429JSONResponse) VisitDisableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -6691,6 +6739,30 @@ func (response EnableAdminAccount409JSONResponse) VisitEnableAdminAccountRespons
 	return err
 }
 
+type EnableAdminAccount429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type EnableAdminAccount429JSONResponse struct {
+	Body    ErrorResponse
+	Headers EnableAdminAccount429ResponseHeaders
+}
+
+func (response EnableAdminAccount429JSONResponse) VisitEnableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type EnableAdminAccount500JSONResponse ErrorResponse
 
 func (response EnableAdminAccount500JSONResponse) VisitEnableAdminAccountResponse(w http.ResponseWriter) error {
@@ -6794,6 +6866,44 @@ func (response ChangeAdminAccountRole409JSONResponse) VisitChangeAdminAccountRol
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAdminAccountRole413JSONResponse ErrorResponse
+
+func (response ChangeAdminAccountRole413JSONResponse) VisitChangeAdminAccountRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAdminAccountRole429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ChangeAdminAccountRole429JSONResponse struct {
+	Body    ErrorResponse
+	Headers ChangeAdminAccountRole429ResponseHeaders
+}
+
+func (response ChangeAdminAccountRole429JSONResponse) VisitChangeAdminAccountRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }

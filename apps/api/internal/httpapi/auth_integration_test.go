@@ -181,6 +181,7 @@ type api struct {
 	sessions  *session.Service
 	gate      *httpapi.Gate
 	admins    *admin.Service
+	accounts  *admin.Accounts
 	admin     *admin.Auth
 	// adminShift moves the admin panel's clock ahead (adminLater).
 	adminShift *atomic.Int64
@@ -272,6 +273,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	// The admin panel's clock runs a shift ahead of the real one (adminLater).
 	a.adminShift = new(atomic.Int64)
 	a.admins = admin.New(admin.Config{Pool: pool, Hasher: a.hasher, Now: a.adminNow})
+	a.accounts = admin.NewAccounts(a.admins, limiter)
 	a.admin = admin.NewAuth(admin.AuthConfig{Service: a.admins, Limiter: limiter, Keys: admin.Keys{Active: key}, Log: log})
 	server := httpapi.NewServer(httpapi.Services{
 		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, Profile: profile.New(pool),
@@ -284,7 +286,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Colors:          color.NewService(pool, a.processor, colorMonitor, aicalls.New(pool, log), quota.New(pool, colorMonitor, log), log),
 		Reports:         clienterrors.NewService(limiter, log),
 		Admin:           a.admin,
-		AdminAccounts:   a.admins,
+		AdminAccounts:   a.accounts,
 		AdminUsers:      admin.NewUserActions(admin.UserActionsConfig{Service: a.admins, Limiter: limiter, Sessions: a.sessions, Accounts: users, Codes: a.admin}),
 		AdminAI:         admin.NewAICentre(pool, appsettings.New(pool, log), app.AdminAISettings(aiSettings)),
 		AdminDashboard:  admin.NewDashboard(pool, appsettings.New(pool, log)),

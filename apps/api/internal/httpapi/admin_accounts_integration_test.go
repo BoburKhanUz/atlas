@@ -4,6 +4,7 @@ package httpapi_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/url"
 	"strings"
@@ -12,6 +13,8 @@ import (
 	"time"
 
 	"lookly/internal/admin"
+	"lookly/internal/apierr"
+	"lookly/internal/dbtest"
 	"lookly/internal/httpapi"
 )
 
@@ -221,6 +224,13 @@ func TestTheAdminChangesAreRefused(t *testing.T) {
 	for _, body := range []any{map[string]any{}, map[string]any{"role": "owner"}, map[string]any{"role": nil}} {
 		a.is(a.adminAccountAction(token, id, "role", body), http.StatusBadRequest, "VALIDATION_ERROR")
 	}
+	// Behind the gate, the list checks the role again.
+	var e *apierr.Error
+	if _, err := a.accounts.List(context.Background(), admin.Identity{AdminID: id, Role: admin.Admin}); !errors.As(err, &e) || e.Code != apierr.Forbidden {
+		t.Errorf("an Admin's list: %v, want FORBIDDEN", err)
+	}
+	big := `{"role":"admin","x":"` + strings.Repeat("a", httpapi.DefaultBodyLimit) + `"}`
+	a.is(a.adminAccountAction(token, id, "role", big), http.StatusRequestEntityTooLarge, "PAYLOAD_TOO_LARGE")
 	if got := a.adminAccounts(token).body["admins"].([]any); len(got) != 2 {
 		t.Errorf("the refusals changed the admins: %v", got)
 	}
@@ -252,15 +262,23 @@ func TestTwoSuperAdminsActingOnEachOtherLeaveOne(t *testing.T) {
 				go func() {
 					defer wg.Done()
 					if action == "role" {
-						_, errs[i] = a.admins.ChangeRole(context.Background(), pair[0], pair[1].AdminID, admin.Admin)
+						_, errs[i] = a.accounts.ChangeRole(context.Background(), pair[0], pair[1].AdminID, admin.Admin)
 					} else {
-						_, errs[i] = a.admins.Disable(context.Background(), pair[0], pair[1].AdminID)
+						_, errs[i] = a.accounts.Disable(context.Background(), pair[0], pair[1].AdminID)
 					}
 				}()
 			}
 			wg.Wait()
 			if (errs[0] == nil) == (errs[1] == nil) {
 				t.Fatalf("%s: both or neither went through: %v", action, errs)
+			}
+			refused := errs[0]
+			if refused == nil {
+				refused = errs[1]
+			}
+			var e *apierr.Error
+			if !errors.As(refused, &e) || e.Code != apierr.Forbidden {
+				t.Fatalf("%s: the second was refused with %v, want FORBIDDEN", action, refused)
 			}
 			var left int
 			if err := a.pool.QueryRow(context.Background(), `SELECT count(*) FROM "AdminUser" WHERE role = 'super_admin' AND "disabledAt" IS NULL`).Scan(&left); err != nil {
@@ -272,4 +290,35 @@ func TestTwoSuperAdminsActingOnEachOtherLeaveOne(t *testing.T) {
 			a.exec(`UPDATE "AdminUser" SET role = 'super_admin', "disabledAt" = NULL`)
 		}
 	}
+}
+
+// The changes to admins count with the settings saves: 60 an hour per
+// admin. The 61st is refused with Retry-After and writes nothing; an hour
+// later the admin changes again.
+func TestAdminChangesAreLimitedWithTheSettingSaves(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.signedInAdmin()
+	id, _, _ := a.signedInSecond("helper@lookly.uz", admin.Admin)
+	for i := range 30 {
+		a.is(a.putSettings(token, "ai-budget", map[string]any{"monthlyBudgetUsd": 10 + i}), http.StatusOK, "")
+	}
+	for i := range 30 {
+		action := []string{"disable", "enable"}[i%2]
+		a.is(a.adminAccountAction(token, id, action, nil), http.StatusOK, "")
+	}
+	before := len(a.adminAudit())
+	got := a.adminAccountAction(token, id, "disable", nil)
+	wantError(t, got, http.StatusTooManyRequests, "RATE_LIMITED", "")
+	if got.header.Get("Retry-After") == "" {
+		t.Errorf("no Retry-After: %v", got.header)
+	}
+	if n := len(a.adminAudit()); n != before {
+		t.Errorf("a refused change wrote %d audit entries", n-before)
+	}
+	if got := a.accountRow(token, "helper@lookly.uz")["status"]; got != "active" {
+		t.Errorf("a refused change disabled the admin: %v", got)
+	}
+	dbtest.SetClock(t, a.pool, time.Now().Add(admin.ChangesPerAdmin.Window+time.Minute))
+	a.is(a.adminAccountAction(token, id, "disable", nil), http.StatusOK, "")
 }

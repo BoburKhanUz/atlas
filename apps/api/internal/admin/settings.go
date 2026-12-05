@@ -14,10 +14,10 @@ import (
 	"lookly/internal/store"
 )
 
-// ChangesPerAdmin limits the settings saves (and, from B8.7, the changes to
-// admins) together (docs/plan/B8.md: rate limits), so a stolen Super Admin session
-// cannot flood the audit log. Every save that reaches the service counts;
-// one the limit refuses writes no audit entry.
+// ChangesPerAdmin limits the settings saves and the changes to admins
+// (Accounts) together (docs/plan/B8.md: rate limits), so a stolen Super
+// Admin session cannot flood the audit log. Every save or change that
+// reaches the service counts; one the limit refuses writes no audit entry.
 var ChangesPerAdmin = ratelimit.Rule{Name: "admin-change:admin", Limit: 60, Window: time.Hour}
 
 // ActionSettingChanged is the audit log's action for a setting a Super

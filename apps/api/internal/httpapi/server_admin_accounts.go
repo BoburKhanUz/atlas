@@ -20,10 +20,11 @@ func adminAccountOf(a admin.Account) contract.AdminAccount {
 
 // ListAdminAccounts lists every admin.
 func (s *Server) ListAdminAccounts(ctx context.Context, _ contract.ListAdminAccountsRequestObject) (contract.ListAdminAccountsResponseObject, error) {
-	if _, err := s.adminSignedIn(ctx); err != nil {
+	who, err := s.adminSignedIn(ctx)
+	if err != nil {
 		return nil, err
 	}
-	accounts, err := s.s.AdminAccounts.Accounts(ctx)
+	accounts, err := s.s.AdminAccounts.List(ctx, who)
 	if err != nil {
 		return nil, err
 	}

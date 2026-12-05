@@ -64,7 +64,7 @@ type Services struct {
 	// AdminStatus reads the system status (Tizim holati).
 	AdminStatus *admin.SystemStatus
 	// AdminAccounts lists the admins and changes them for a Super Admin.
-	AdminAccounts *admin.Service
+	AdminAccounts *admin.Accounts
 	// Media signs and checks the image links; Images holds the images.
 	Media  *media.Signer
 	Images storage.Store

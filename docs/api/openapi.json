@@ -6419,7 +6419,7 @@
     },
     "/api/admin/v1/admins/{id}/2fa-reset": {
       "post": {
-        "description": "The authenticator is removed and the admin's sessions end; the next sign-in sets it again. Refused (409) on yourself and when it changes nothing (the last active Super Admin is therefore never disabled or demoted); an acting admin disabled or demoted meanwhile is refused (403). Audited.",
+        "description": "The authenticator is removed and the admin's sessions end; the next sign-in sets it again. Counts against the admin changes' limit, 60 an hour per admin together with the settings saves (429). Refused (409) on yourself and when it changes nothing; an acting admin disabled or demoted meanwhile is refused (403). Audited.",
         "operationId": "resetAdminAccountTwoFactor",
         "parameters": [
           {
@@ -6510,6 +6510,27 @@
               "CONFLICT"
             ]
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -6538,7 +6559,7 @@
     },
     "/api/admin/v1/admins/{id}/disable": {
       "post": {
-        "description": "The admin cannot sign in, and their sessions end. Admins are never deleted: the audit log refers to them. Refused (409) on yourself and when it changes nothing (the last active Super Admin is therefore never disabled or demoted); an acting admin disabled or demoted meanwhile is refused (403). Audited.",
+        "description": "The admin cannot sign in, and their sessions end. Admins are never deleted: the audit log refers to them. Counts against the admin changes' limit, 60 an hour per admin together with the settings saves (429). Refused (409) on yourself and when it changes nothing; an acting admin disabled or demoted meanwhile is refused (403). Only an enabled Super Admin acts and never on themselves, so the last one is never disabled. Audited.",
         "operationId": "disableAdminAccount",
         "parameters": [
           {
@@ -6629,6 +6650,27 @@
               "CONFLICT"
             ]
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -6657,7 +6699,7 @@
     },
     "/api/admin/v1/admins/{id}/enable": {
       "post": {
-        "description": "The admin can sign in again. Refused (409) on yourself and when it changes nothing (the last active Super Admin is therefore never disabled or demoted); an acting admin disabled or demoted meanwhile is refused (403). Audited.",
+        "description": "The admin can sign in again. Counts against the admin changes' limit, 60 an hour per admin together with the settings saves (429). Refused (409) on yourself and when it changes nothing; an acting admin disabled or demoted meanwhile is refused (403). Audited.",
         "operationId": "enableAdminAccount",
         "parameters": [
           {
@@ -6748,6 +6790,27 @@
               "CONFLICT"
             ]
           },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
           "500": {
             "content": {
               "application/json": {
@@ -6776,7 +6839,7 @@
     },
     "/api/admin/v1/admins/{id}/role": {
       "post": {
-        "description": "The admin's sessions end. Refused (409) on yourself and when it changes nothing (the last active Super Admin is therefore never disabled or demoted); an acting admin disabled or demoted meanwhile is refused (403). Audited.",
+        "description": "The admin's sessions end. Counts against the admin changes' limit, 60 an hour per admin together with the settings saves (429). Refused (409) on yourself and when it changes nothing; an acting admin disabled or demoted meanwhile is refused (403). Only an enabled Super Admin acts and never on themselves, so the last one is never demoted. Audited.",
         "operationId": "changeAdminAccountRole",
         "parameters": [
           {
@@ -6865,6 +6928,40 @@
             "description": "Error. code: CONFLICT",
             "x-error-codes": [
               "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
             ]
           },
           "500": {
