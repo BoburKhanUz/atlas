@@ -1,12 +1,16 @@
 package httpapi
 
 import (
+	"bytes"
 	"encoding/json"
+	"math"
 	"net/url"
 	"strconv"
+	"strings"
 
 	"lookly/internal/admin"
 	"lookly/internal/apierr"
+	"lookly/internal/appsettings"
 )
 
 // The admin panel's request bodies (B8). Like the app's bodies, a member
@@ -173,5 +177,105 @@ func AdminDeleteUserBody(raw []byte) ([]byte, *apierr.Error) {
 	}
 	out.Email, _ = v.text("email", textRule{typeMessage: admin.MsgEmailRequired, checks: []check{minLength(1, admin.MsgEmailRequired), maxLength(254, admin.MsgEmailMismatch)}})
 	out.Code, _ = v.text("code", adminCodeRule)
+	return v.result(out)
+}
+
+// Messages of the settings' values (Tizim sozlamalari).
+const (
+	msgSettingEmail      = "E-mail manzili noto‘g‘ri"
+	msgSettingTelegram   = "Telegram nomi 5–32 ta lotin harfi, raqam yoki _ dan iborat bo‘lsin"
+	msgSettingURL        = "Havola https:// bilan boshlanadigan to‘liq manzil bo‘lsin"
+	msgSettingGooglePlay = "Faqat Google Play havolasi qabul qilinadi (https://play.google.com/...)"
+	msgSettingAppStore   = "Faqat App Store havolasi qabul qilinadi (https://apps.apple.com/...)"
+	msgSettingBudget     = "Byudjet 1 dan 100 000 gacha butun son (dollar) bo‘lsin"
+)
+
+// setting reads a required member that is a string or null into out as
+// the value to store under key: trimmed; empty or null clears it (nil);
+// otherwise normalize (when given) and appsettings.Valid must take it.
+func (v *validation) setting(out map[string]any, name, key string, max int, message string, normalize func(string) string) {
+	raw, has := v.members[name]
+	if !has || isNull(raw) {
+		if !has {
+			v.report(name, message)
+		}
+		out[name] = nil
+		return
+	}
+	value, present := v.text(name, textRule{typeMessage: message, trim: true, checks: []check{maxLength(max, message)}})
+	if !present || utf16Length(value) > max {
+		return
+	}
+	if value == "" {
+		out[name] = nil
+		return
+	}
+	if normalize != nil {
+		value = normalize(value)
+	}
+	if !appsettings.Valid(key, value) {
+		v.report(name, message)
+		return
+	}
+	out[name] = value
+}
+
+// AdminSupportSettingsBody is the body of PUT
+// /api/admin/v1/settings/support: the three contacts (a leading "@" of the
+// Telegram username is dropped).
+func AdminSupportSettingsBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	v.setting(out, "email", appsettings.KeySupportEmail, 254, msgSettingEmail, nil)
+	v.setting(out, "telegram", appsettings.KeySupportTelegram, 33, msgSettingTelegram, func(s string) string { return strings.TrimPrefix(s, "@") })
+	v.setting(out, "faqUrl", appsettings.KeySupportFAQURL, 2048, msgSettingURL, nil)
+	return v.result(out)
+}
+
+// AdminStoreSettingsBody is the body of PUT /api/admin/v1/settings/stores:
+// the two store links, each on its store's own host.
+func AdminStoreSettingsBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	v.setting(out, "googlePlay", appsettings.KeyGooglePlayURL, 2048, msgSettingGooglePlay, nil)
+	v.setting(out, "appStore", appsettings.KeyAppStoreURL, 2048, msgSettingAppStore, nil)
+	return v.result(out)
+}
+
+// AdminAIBudgetSettingsBody is the body of PUT
+// /api/admin/v1/settings/ai-budget: a whole number of dollars, 1 to 100 000,
+// or null.
+func AdminAIBudgetSettingsBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	// Not validation.number: the member is required, and every way it can
+	// be wrong gets the one message the panel shows.
+	member, has := v.members["monthlyBudgetUsd"]
+	switch {
+	case !has:
+		v.report("monthlyBudgetUsd", msgSettingBudget)
+	case isNull(member):
+		out["monthlyBudgetUsd"] = nil
+	case kindOf(member) != "raqam":
+		v.report("monthlyBudgetUsd", msgSettingBudget)
+	default:
+		// A JSON number is always in ParseFloat's syntax; past the largest
+		// double it is an infinity, which the range refuses.
+		f, _ := strconv.ParseFloat(string(bytes.TrimSpace(member)), 64)
+		if f != math.Trunc(f) || f < appsettings.MinAIMonthlyBudget || f > appsettings.MaxAIMonthlyBudget {
+			v.report("monthlyBudgetUsd", msgSettingBudget)
+		} else {
+			out["monthlyBudgetUsd"] = int(f)
+		}
+	}
 	return v.result(out)
 }

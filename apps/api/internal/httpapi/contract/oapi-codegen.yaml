@@ -64,6 +64,7 @@ output-options:
     - getOpenApiDocument
     - getAppVersion
     - getAppSupport
+    - getAppLanding
     - adminLogin
     - adminConfirmCode
     - adminLogout
@@ -75,6 +76,10 @@ output-options:
     - getAdminDashboard
     - getAdminWardrobeStatistics
     - getAdminOutfitStatistics
+    - getAdminSettings
+    - putAdminSupportSettings
+    - putAdminStoreSettings
+    - putAdminAiBudgetSettings
     - blockAdminUser
     - unblockAdminUser
     - deleteAdminUser

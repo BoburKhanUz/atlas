@@ -8,6 +8,7 @@ part of 'serializers.dart';
 
 Serializers _$serializers =
     (Serializers().toBuilder()
+          ..add(AppLandingResponse.serializer)
           ..add(AppSupportResponse.serializer)
           ..add(AppVersionResponse.serializer)
           ..add(AuthResponse.serializer)

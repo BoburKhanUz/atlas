@@ -14,6 +14,7 @@ import 'package:built_value/iso_8601_date_time_serializer.dart';
 import 'package:atlas_api/src/date_serializer.dart';
 import 'package:atlas_api/src/model/date.dart';
 
+import 'package:atlas_api/src/model/app_landing_response.dart';
 import 'package:atlas_api/src/model/app_support_response.dart';
 import 'package:atlas_api/src/model/app_version_response.dart';
 import 'package:atlas_api/src/model/auth_response.dart';
@@ -110,6 +111,7 @@ import 'package:atlas_api/src/model/web_auth_response.dart';
 part 'serializers.g.dart';
 
 @SerializersFor([
+  AppLandingResponse,
   AppSupportResponse,
   AppVersionResponse,
   AuthResponse,

@@ -626,6 +626,13 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   characters. A missing row, or a stored value that fails its check, is `null`; the
   failing key (never the value) is logged at WARN. An app below the minimum version
   gets `426 APP_UPDATE_REQUIRED` here as on every route not exempt.
+- **Store links** (`GET /api/v1/app/landing`, no session, no version check,
+  `Cache-Control: no-store`): `{googlePlay, appStore}` for the website's landing page,
+  read from `AppSetting` (`store.googlePlayUrl`, `store.appStoreUrl`); each must be an
+  https URL as above whose host is exactly `play.google.com` or `apps.apple.com`, its
+  path starting with `/` right after the host (the contract's pattern), or it is `null`. A Super Admin edits these, the support contacts and the AI budget with
+  `admin.SettingsService` (B8.6): each value is checked with `appsettings.Valid`, the
+  rule the reading applies, and every changed value is audited.
 - **Monitoring** (`ai.Monitor`): the events `ai.call`, `ai.request` and `ai.quota`,
   one JSON log line each, the event's name as the message. Every event passes a
   whitelist per event: only known fields of the right kind, and a text only when it is

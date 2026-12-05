@@ -43,3 +43,38 @@ func (q *Queries) AppSettings(ctx context.Context, keys []string) ([]AppSettings
 	}
 	return items, nil
 }
+
+const deleteAppSetting = `-- name: DeleteAppSetting :exec
+DELETE FROM "AppSetting" WHERE key = $1
+`
+
+func (q *Queries) DeleteAppSetting(ctx context.Context, key string) error {
+	_, err := q.db.Exec(ctx, deleteAppSetting, key)
+	return err
+}
+
+const lockAppSettingsForChange = `-- name: LockAppSettingsForChange :exec
+LOCK TABLE "AppSetting" IN SHARE ROW EXCLUSIVE MODE
+`
+
+// Serializes the saves (B8.6), so each one's audit entry names the value it
+// replaced; reads are not blocked.
+func (q *Queries) LockAppSettingsForChange(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockAppSettingsForChange)
+	return err
+}
+
+const putAppSetting = `-- name: PutAppSetting :exec
+INSERT INTO "AppSetting" (key, value) VALUES ($1, $2)
+ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, "updatedAt" = now()
+`
+
+type PutAppSettingParams struct {
+	Key   string
+	Value string
+}
+
+func (q *Queries) PutAppSetting(ctx context.Context, arg PutAppSettingParams) error {
+	_, err := q.db.Exec(ctx, putAppSetting, arg.Key, arg.Value)
+	return err
+}

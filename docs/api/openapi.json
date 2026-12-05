@@ -56,6 +56,50 @@
         ],
         "type": "object"
       },
+      "AdminAiBudgetSetting": {
+        "additionalProperties": false,
+        "properties": {
+          "monthlyBudgetUsd": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The monthly AI budget in whole dollars; null when not set."
+          }
+        },
+        "required": [
+          "monthlyBudgetUsd"
+        ],
+        "type": "object"
+      },
+      "AdminAiBudgetSettingsRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "monthlyBudgetUsd": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A whole number of dollars, 1 to 100 000; null clears it."
+          }
+        },
+        "required": [
+          "monthlyBudgetUsd"
+        ],
+        "type": "object"
+      },
       "AdminAiCentre": {
         "additionalProperties": false,
         "description": "The AI centre (docs/plan/B8.md: AI markazi): figures of the period, computed on request from the AI call records.",
@@ -1119,6 +1163,27 @@
         ],
         "type": "string"
       },
+      "AdminSettings": {
+        "additionalProperties": false,
+        "description": "Tizim sozlamalari: the settings as served. A value that is not set, or whose stored form is not valid, is null.",
+        "properties": {
+          "support": {
+            "$ref": "#/components/schemas/AppSupportResponse"
+          },
+          "stores": {
+            "$ref": "#/components/schemas/AppLandingResponse"
+          },
+          "aiBudget": {
+            "$ref": "#/components/schemas/AdminAiBudgetSetting"
+          }
+        },
+        "required": [
+          "support",
+          "stores",
+          "aiBudget"
+        ],
+        "type": "object"
+      },
       "AdminSignInStep": {
         "additionalProperties": false,
         "description": "The password was right; the next step: a code (step code) or, at the first sign-in, adding the authenticator and confirming it with a code (step enrol, with enrolment)",
@@ -1136,6 +1201,89 @@
         },
         "required": [
           "step"
+        ],
+        "type": "object"
+      },
+      "AdminStoreSettingsRequest": {
+        "additionalProperties": false,
+        "description": "Both store links; each trimmed, and empty or null clears it. A link to any other site is refused.",
+        "properties": {
+          "googlePlay": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An https address on play.google.com."
+          },
+          "appStore": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "An https address on apps.apple.com."
+          }
+        },
+        "required": [
+          "googlePlay",
+          "appStore"
+        ],
+        "type": "object"
+      },
+      "AdminSupportSettingsRequest": {
+        "additionalProperties": false,
+        "description": "All three contacts; each trimmed, and empty or null clears it. Checked as the app's reading checks them.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The support e-mail address."
+          },
+          "telegram": {
+            "anyOf": [
+              {
+                "maxLength": 33,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Telegram username, 5 to 32 Latin letters, digits or _; a leading \"@\" is dropped."
+          },
+          "faqUrl": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The FAQ link: an absolute https URL."
+          }
+        },
+        "required": [
+          "email",
+          "telegram",
+          "faqUrl"
         ],
         "type": "object"
       },
@@ -1740,6 +1888,42 @@
         ],
         "type": "object",
         "description": "The wardrobe statistics of a period (docs/plan/B8.md: Garderob statistikasi). Counts and shares only: no user, no picture, no item. The period bounds the new items, the corrections and the series; the totals, the categories and the colours are all wardrobes now (owner decision of 2026-12-05). A count is 0 when nothing happened; a card whose counts are all 0, and a share that cannot be measured (null), shows \"Hozircha ma’lumot yo‘q\" (story 18)."
+      },
+      "AppLandingResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "appStore": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "pattern": "^https://apps\\.apple\\.com/[!-~]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The App Store link: an https address on apps.apple.com; null when not set (the landing page then shows \"Tez kunda\")."
+          },
+          "googlePlay": {
+            "anyOf": [
+              {
+                "maxLength": 2048,
+                "pattern": "^https://play\\.google\\.com/[!-~]*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Google Play link: an https address on play.google.com; null when not set (the landing page then shows \"Tez kunda\")."
+          }
+        },
+        "required": [
+          "googlePlay",
+          "appStore"
+        ],
+        "type": "object"
       },
       "AppSupportResponse": {
         "additionalProperties": false,
@@ -6338,6 +6522,435 @@
         "x-admin-role": "admin"
       }
     },
+    "/api/admin/v1/settings": {
+      "get": {
+        "description": "Tizim sozlamalari: the support contacts, the store links and the monthly AI budget. An Admin reads them; only a Super Admin changes them.",
+        "operationId": "getAdminSettings",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "The settings"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Settings",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
+    },
+    "/api/admin/v1/settings/ai-budget": {
+      "put": {
+        "description": "Saves the monthly AI budget the AI centre, the dashboard and the budget warnings read. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429); every save that reaches the service counts. Each value that changes writes an audit entry with the old and the new value; a save that changes nothing writes none.",
+        "operationId": "putAdminAiBudgetSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminAiBudgetSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Saved: all the settings as now served"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Save the AI budget",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/settings/stores": {
+      "put": {
+        "description": "Saves the store links the landing page shows (GET /api/v1/app/landing answers with them at once). A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429); every save that reaches the service counts. Each value that changes writes an audit entry with the old and the new value; a save that changes nothing writes none.",
+        "operationId": "putAdminStoreSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminStoreSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Saved: all the settings as now served"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Save the store links",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/settings/support": {
+      "put": {
+        "description": "Saves the support contacts the app shows (GET /api/v1/app/support answers with them at once). A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429); every save that reaches the service counts. Each value that changes writes an audit entry with the old and the new value; a save that changes nothing writes none.",
+        "operationId": "putAdminSupportSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSupportSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Saved: all the settings as now served"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Save the support contacts",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
     "/api/admin/v1/users": {
       "get": {
         "description": "Search by part of the e-mail (at least 3 characters), filter by status and by sign-up period (Tashkent days, today included).",
@@ -7265,6 +7878,42 @@
         "summary": "Delete the account and all its data and images",
         "tags": [
           "account"
+        ]
+      }
+    },
+    "/api/v1/app/landing": {
+      "get": {
+        "description": "The store links of the website's landing page; the owner edits them in the admin panel, and the answer changes at once (never cached). A link that is not set, or whose stored form is not valid, is null. Not used by the mobile app, so no app version is refused.",
+        "operationId": "getAppLanding",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppLandingResponse"
+                }
+              }
+            },
+            "description": "The store links"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "The store links the landing page shows",
+        "tags": [
+          "service"
         ]
       }
     },

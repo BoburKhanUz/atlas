@@ -21,6 +21,7 @@ export 'package:atlas_api/src/api/stylist_api.dart';
 export 'package:atlas_api/src/api/wardrobe_api.dart';
 export 'package:atlas_api/src/api/weather_api.dart';
 
+export 'package:atlas_api/src/model/app_landing_response.dart';
 export 'package:atlas_api/src/model/app_support_response.dart';
 export 'package:atlas_api/src/model/app_version_response.dart';
 export 'package:atlas_api/src/model/auth_response.dart';

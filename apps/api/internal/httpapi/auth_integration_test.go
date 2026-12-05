@@ -281,6 +281,8 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		AdminAI:         admin.NewAICentre(pool, appsettings.New(pool, log), app.AdminAISettings(aiSettings)),
 		AdminDashboard:  admin.NewDashboard(pool, appsettings.New(pool, log)),
 		AdminStatistics: admin.NewStatistics(pool),
+		AdminSettings:   admin.NewSettings(a.admins, limiter, appsettings.New(pool, log)),
+		Settings:        appsettings.New(pool, log),
 		CookieSecure:    o.cookieSecure, TrustProxy: o.trustProxy,
 	})
 	a.gate = &httpapi.Gate{Tokens: a.tokens, Sessions: a.sessions, Consent: consent, Users: users, Admins: a.admin, TrustProxy: o.trustProxy, HTTPSOnly: o.cookieSecure}
@@ -399,6 +401,9 @@ func (a *api) do(c call) answer {
 	}
 	if strings.HasPrefix(c.path, "/api/admin/") {
 		wantCache = "no-store" // nothing the admin API answers is kept
+	}
+	if (c.path == "/api/v1/app/support" || c.path == "/api/v1/app/landing") && w.Code == http.StatusOK {
+		wantCache = "no-store" // a value the owner saves shows at once
 	}
 	if c.path == "/api/v1/openapi.json" && w.Code == http.StatusOK {
 		wantCache = "public, max-age=300" // the contract may be cached a while

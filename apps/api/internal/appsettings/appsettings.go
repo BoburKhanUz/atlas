@@ -1,8 +1,9 @@
 // Package appsettings reads the app's settings that the owner edits in the
-// admin panel (B8): for now the support contacts the app's "About and help"
-// screen shows (GET /api/v1/app/support). Every value is checked when it is
-// read: one that is not valid is served as not set, and logged, never
-// passed on as stored.
+// admin panel (B8): the support contacts the app's "About and help" screen
+// shows (GET /api/v1/app/support), the store links of the landing page (GET
+// /api/v1/app/landing) and the monthly AI budget. Every value is checked
+// when it is read: one that is not valid is served as not set, and logged,
+// never passed on as stored. A save checks it with the same rule (Valid).
 package appsettings
 
 import (
@@ -13,6 +14,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 
 	"lookly/internal/platform"
 	"lookly/internal/store"
@@ -29,6 +31,39 @@ const (
 // by a Super Admin in B8.6): absent means not set.
 const KeyAIMonthlyBudget = "ai.monthlyBudgetUsd"
 
+// The keys of the landing page's store links (B8.6).
+const (
+	KeyGooglePlayURL = "store.googlePlayUrl"
+	KeyAppStoreURL   = "store.appStoreUrl"
+)
+
+// The hosts a store link must be on: the store's own address.
+const (
+	GooglePlayHost = "play.google.com"
+	AppStoreHost   = "apps.apple.com"
+)
+
+// Valid reports whether value may be stored under key: the rule the read
+// side applies to it. An unknown key is never valid.
+func Valid(key, value string) bool {
+	switch key {
+	case KeySupportEmail:
+		return validEmail(value)
+	case KeySupportTelegram:
+		return telegramUsername.MatchString(value)
+	case KeySupportFAQURL:
+		return validHTTPSURL(value)
+	case KeyGooglePlayURL:
+		return validStoreURL(value, GooglePlayHost)
+	case KeyAppStoreURL:
+		return validStoreURL(value, AppStoreHost)
+	case KeyAIMonthlyBudget:
+		_, ok := MonthlyAIBudgetFrom(value)
+		return ok
+	}
+	return false
+}
+
 // The monthly AI budget's range in dollars (docs/plan/B8.md: AI byudjeti).
 const (
 	MinAIMonthlyBudget = 1
@@ -37,6 +72,10 @@ const (
 
 // monthlyBudget is a budget as stored: digits only, no sign or leading zero.
 var monthlyBudget = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
+
+// MonthlyAIBudgetValue is a budget in dollars as stored (MonthlyAIBudgetFrom
+// reads it back).
+func MonthlyAIBudgetValue(dollars int) string { return strconv.Itoa(dollars) }
 
 // MonthlyAIBudgetFrom is a stored budget's value; ok is false when it is not
 // a whole number of 1 to 100 000 dollars.
@@ -77,26 +116,12 @@ func SupportKeys() []string {
 // A key without a value is not set; a value that is not valid is not set
 // either and its key is named in invalid (sorted).
 func SupportFrom(values map[string]string) (s Support, invalid []string) {
-	for _, field := range []struct {
-		key   string
-		valid func(string) bool
-		into  **string
-	}{
-		{KeySupportEmail, validEmail, &s.Email},
-		{KeySupportTelegram, telegramUsername.MatchString, &s.Telegram},
-		{KeySupportFAQURL, validHTTPSURL, &s.FAQURL},
-	} {
-		v, ok := values[field.key]
-		switch {
-		case !ok:
-		case field.valid(v):
-			*field.into = &v
-		default:
-			invalid = append(invalid, field.key)
-		}
+	s = Support{
+		Email:    validOf(values, KeySupportEmail, &invalid),
+		Telegram: validOf(values, KeySupportTelegram, &invalid),
+		FAQURL:   validOf(values, KeySupportFAQURL, &invalid),
 	}
-	slices.Sort(invalid)
-	return s, invalid
+	return s, sorted(invalid)
 }
 
 func validEmail(s string) bool {
@@ -119,6 +144,60 @@ func validHTTPSURL(s string) bool {
 	return err == nil && u.Scheme == "https" && u.Hostname() != "" && u.User == nil && u.Opaque == ""
 }
 
+// validStoreURL: an https URL as validHTTPSURL takes it, on exactly the
+// store's host, without a port, its path starting right after the host
+// (the contract's pattern; the landing page checks the same).
+func validStoreURL(s, host string) bool {
+	if !validHTTPSURL(s) || !strings.HasPrefix(s, "https://"+host+"/") {
+		return false
+	}
+	u, err := url.Parse(s)
+	return err == nil && u.Host == host
+}
+
+// Stores are the landing page's store links; nil when not set (or not
+// valid).
+type Stores struct {
+	GooglePlay *string
+	AppStore   *string
+}
+
+// StoreKeys are the keys Stores is read from, sorted.
+func StoreKeys() []string { return []string{KeyAppStoreURL, KeyGooglePlayURL} }
+
+// StoresFrom reads the store links from stored values (key → value), as
+// SupportFrom reads the contacts.
+func StoresFrom(values map[string]string) (s Stores, invalid []string) {
+	return Stores{GooglePlay: validOf(values, KeyGooglePlayURL, &invalid), AppStore: validOf(values, KeyAppStoreURL, &invalid)}, sorted(invalid)
+}
+
+// validOf is the value of key when it is set and valid; nil otherwise, and
+// the key is added to invalid when it is set but not valid.
+func validOf(values map[string]string, key string, invalid *[]string) *string {
+	v, ok := values[key]
+	switch {
+	case !ok:
+		return nil
+	case Valid(key, v):
+		return &v
+	default:
+		*invalid = append(*invalid, key)
+		return nil
+	}
+}
+
+func sorted(keys []string) []string {
+	slices.Sort(keys)
+	return keys
+}
+
+// Settings are all the settings the admin panel shows.
+type Settings struct {
+	Support         Support
+	Stores          Stores
+	MonthlyAIBudget *int
+}
+
 // Service reads the settings from the database.
 type Service struct {
 	q   *store.Queries
@@ -130,38 +209,84 @@ func New(db store.DBTX, log *slog.Logger) *Service {
 	return &Service{q: store.New(db), log: log}
 }
 
-// MonthlyAIBudget reads the monthly AI budget in dollars; nil when not set.
-// A stored value that is not valid is logged (its key) and served as not set.
-func (s *Service) MonthlyAIBudget(ctx context.Context) (*int, error) {
-	rows, err := s.q.AppSettings(ctx, []string{KeyAIMonthlyBudget})
+// values reads the stored values of keys (key → value).
+func (s *Service) values(ctx context.Context, keys []string) (map[string]string, error) {
+	rows, err := s.q.AppSettings(ctx, keys)
 	if err != nil {
-		return nil, fmt.Errorf("read the AI budget: %w", err)
-	}
-	if len(rows) == 0 {
-		return nil, nil
-	}
-	dollars, ok := MonthlyAIBudgetFrom(rows[0].Value)
-	if !ok {
-		s.log.WarnContext(ctx, "app setting: the stored value is not valid, served as not set", "key", KeyAIMonthlyBudget)
-		return nil, nil
-	}
-	return &dollars, nil
-}
-
-// Support reads the support contacts. A stored value that is not valid is
-// logged (its key, not the value) and served as not set.
-func (s *Service) Support(ctx context.Context) (Support, error) {
-	rows, err := s.q.AppSettings(ctx, SupportKeys())
-	if err != nil {
-		return Support{}, fmt.Errorf("read the support settings: %w", err)
+		return nil, err
 	}
 	values := make(map[string]string, len(rows))
 	for _, r := range rows {
 		values[r.Key] = r.Value
 	}
-	support, invalid := SupportFrom(values)
-	for _, key := range invalid {
+	return values, nil
+}
+
+// logInvalid logs each key whose stored value is not valid (the key, not
+// the value).
+func (s *Service) logInvalid(ctx context.Context, keys []string) {
+	for _, key := range keys {
 		s.log.WarnContext(ctx, "app setting: the stored value is not valid, served as not set", "key", key)
 	}
+}
+
+// budgetFrom is the stored budget; nil when not set, or not valid (logged).
+func (s *Service) budgetFrom(ctx context.Context, values map[string]string) *int {
+	v, ok := values[KeyAIMonthlyBudget]
+	if !ok {
+		return nil
+	}
+	dollars, ok := MonthlyAIBudgetFrom(v)
+	if !ok {
+		s.logInvalid(ctx, []string{KeyAIMonthlyBudget})
+		return nil
+	}
+	return &dollars
+}
+
+// MonthlyAIBudget reads the monthly AI budget in dollars; nil when not set.
+// A stored value that is not valid is logged (its key) and served as not set.
+func (s *Service) MonthlyAIBudget(ctx context.Context) (*int, error) {
+	values, err := s.values(ctx, []string{KeyAIMonthlyBudget})
+	if err != nil {
+		return nil, fmt.Errorf("read the AI budget: %w", err)
+	}
+	return s.budgetFrom(ctx, values), nil
+}
+
+// Support reads the support contacts. A stored value that is not valid is
+// logged (its key, not the value) and served as not set.
+func (s *Service) Support(ctx context.Context) (Support, error) {
+	values, err := s.values(ctx, SupportKeys())
+	if err != nil {
+		return Support{}, fmt.Errorf("read the support settings: %w", err)
+	}
+	support, invalid := SupportFrom(values)
+	s.logInvalid(ctx, invalid)
 	return support, nil
+}
+
+// Stores reads the landing page's store links, as Support reads the
+// contacts.
+func (s *Service) Stores(ctx context.Context) (Stores, error) {
+	values, err := s.values(ctx, StoreKeys())
+	if err != nil {
+		return Stores{}, fmt.Errorf("read the store links: %w", err)
+	}
+	stores, invalid := StoresFrom(values)
+	s.logInvalid(ctx, invalid)
+	return stores, nil
+}
+
+// All reads every setting the admin panel shows, in one query.
+func (s *Service) All(ctx context.Context) (Settings, error) {
+	keys := append(append(SupportKeys(), StoreKeys()...), KeyAIMonthlyBudget)
+	values, err := s.values(ctx, keys)
+	if err != nil {
+		return Settings{}, fmt.Errorf("read the settings: %w", err)
+	}
+	support, invalidSupport := SupportFrom(values)
+	stores, invalidStores := StoresFrom(values)
+	s.logInvalid(ctx, append(invalidSupport, invalidStores...))
+	return Settings{Support: support, Stores: stores, MonthlyAIBudget: s.budgetFrom(ctx, values)}, nil
 }

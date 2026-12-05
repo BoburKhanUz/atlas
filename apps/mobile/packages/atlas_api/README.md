@@ -87,6 +87,7 @@ Class | Method | HTTP request | Description
 [*ProfileApi*](doc/ProfileApi.md) | [**getColorProfile**](doc/ProfileApi.md#getcolorprofile) | **GET** /api/v1/color-profile | The current colour profile (one per user). undertone: warm, neutral_warm, neutral, neutral_cool, cool or unknown; season null when no season is supported; hair/eye colour null when not measurable; confidences 0–1 (overall ≤ 0.8), null for profiles from before Phase 4.3.
 [*ProfileApi*](doc/ProfileApi.md) | [**getProfile**](doc/ProfileApi.md#getprofile) | **GET** /api/v1/profile | Profile and style preferences
 [*ProfileApi*](doc/ProfileApi.md) | [**updateProfile**](doc/ProfileApi.md#updateprofile) | **PATCH** /api/v1/profile | Update name, profile fields or preferences
+[*ServiceApi*](doc/ServiceApi.md) | [**getAppLanding**](doc/ServiceApi.md#getapplanding) | **GET** /api/v1/app/landing | The store links the landing page shows
 [*ServiceApi*](doc/ServiceApi.md) | [**getAppSupport**](doc/ServiceApi.md#getappsupport) | **GET** /api/v1/app/support | The support contacts the app shows (e-mail, Telegram, FAQ link)
 [*ServiceApi*](doc/ServiceApi.md) | [**getAppVersion**](doc/ServiceApi.md#getappversion) | **GET** /api/v1/app/version | The oldest mobile app version the server still serves (the app asks at every start)
 [*ServiceApi*](doc/ServiceApi.md) | [**getHealth**](doc/ServiceApi.md#gethealth) | **GET** /api/health | Liveness and database check
@@ -105,6 +106,7 @@ Class | Method | HTTP request | Description
 
 ## Documentation For Models
 
+ - [AppLandingResponse](doc/AppLandingResponse.md)
  - [AppSupportResponse](doc/AppSupportResponse.md)
  - [AppVersionResponse](doc/AppVersionResponse.md)
  - [AuthResponse](doc/AuthResponse.md)

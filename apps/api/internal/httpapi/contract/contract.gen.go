@@ -2031,6 +2031,18 @@ type AdminAiBudget struct {
 	Share nullable.Nullable[float64] `json:"share"`
 }
 
+// AdminAiBudgetSetting defines model for AdminAiBudgetSetting.
+type AdminAiBudgetSetting struct {
+	// MonthlyBudgetUsd The monthly AI budget in whole dollars; null when not set.
+	MonthlyBudgetUsd nullable.Nullable[int] `json:"monthlyBudgetUsd"`
+}
+
+// AdminAiBudgetSettingsRequest defines model for AdminAiBudgetSettingsRequest.
+type AdminAiBudgetSettingsRequest struct {
+	// MonthlyBudgetUsd A whole number of dollars, 1 to 100 000; null clears it.
+	MonthlyBudgetUsd nullable.Nullable[int] `json:"monthlyBudgetUsd"`
+}
+
 // AdminAiCentre The AI centre (docs/plan/B8.md: AI markazi): figures of the period, computed on request from the AI call records.
 type AdminAiCentre struct {
 	// Budget This month's AI cost against the monthly budget (the Tashkent calendar month). The budget only warns; it never stops the AI.
@@ -2456,6 +2468,13 @@ type AdminProfile struct {
 // AdminRole defines model for AdminRole.
 type AdminRole string
 
+// AdminSettings Tizim sozlamalari: the settings as served. A value that is not set, or whose stored form is not valid, is null.
+type AdminSettings struct {
+	AiBudget AdminAiBudgetSetting `json:"aiBudget"`
+	Stores   AppLandingResponse   `json:"stores"`
+	Support  AppSupportResponse   `json:"support"`
+}
+
 // AdminSignInStep The password was right; the next step: a code (step code) or, at the first sign-in, adding the authenticator and confirming it with a code (step enrol, with enrolment)
 type AdminSignInStep struct {
 	// Enrolment The authenticator to add at the first sign-in: the text key and the otpauth URI the QR code shows
@@ -2465,6 +2484,27 @@ type AdminSignInStep struct {
 
 // AdminSignInStepStep defines model for AdminSignInStep.Step.
 type AdminSignInStepStep string
+
+// AdminStoreSettingsRequest Both store links; each trimmed, and empty or null clears it. A link to any other site is refused.
+type AdminStoreSettingsRequest struct {
+	// AppStore An https address on apps.apple.com.
+	AppStore nullable.Nullable[string] `json:"appStore"`
+
+	// GooglePlay An https address on play.google.com.
+	GooglePlay nullable.Nullable[string] `json:"googlePlay"`
+}
+
+// AdminSupportSettingsRequest All three contacts; each trimmed, and empty or null clears it. Checked as the app's reading checks them.
+type AdminSupportSettingsRequest struct {
+	// Email The support e-mail address.
+	Email nullable.Nullable[string] `json:"email"`
+
+	// FaqUrl The FAQ link: an absolute https URL.
+	FaqUrl nullable.Nullable[string] `json:"faqUrl"`
+
+	// Telegram The Telegram username, 5 to 32 Latin letters, digits or _; a leading "@" is dropped.
+	Telegram nullable.Nullable[string] `json:"telegram"`
+}
 
 // AdminUserBlock defines model for AdminUserBlock.
 type AdminUserBlock struct {
@@ -2660,6 +2700,15 @@ type AdminWardrobeStatistics struct {
 
 // AdminWardrobeStatisticsSeriesUnit hour for today, day for 7d and 30d.
 type AdminWardrobeStatisticsSeriesUnit string
+
+// AppLandingResponse defines model for AppLandingResponse.
+type AppLandingResponse struct {
+	// AppStore The App Store link: an https address on apps.apple.com; null when not set (the landing page then shows "Tez kunda").
+	AppStore nullable.Nullable[string] `json:"appStore"`
+
+	// GooglePlay The Google Play link: an https address on play.google.com; null when not set (the landing page then shows "Tez kunda").
+	GooglePlay nullable.Nullable[string] `json:"googlePlay"`
+}
 
 // AppSupportResponse defines model for AppSupportResponse.
 type AppSupportResponse struct {
@@ -3705,6 +3754,15 @@ type AdminLoginJSONRequestBody = AdminLoginRequest
 // ChangeAdminPasswordJSONRequestBody defines body for ChangeAdminPassword for application/json ContentType.
 type ChangeAdminPasswordJSONRequestBody = AdminPasswordRequest
 
+// PutAdminAiBudgetSettingsJSONRequestBody defines body for PutAdminAiBudgetSettings for application/json ContentType.
+type PutAdminAiBudgetSettingsJSONRequestBody = AdminAiBudgetSettingsRequest
+
+// PutAdminStoreSettingsJSONRequestBody defines body for PutAdminStoreSettings for application/json ContentType.
+type PutAdminStoreSettingsJSONRequestBody = AdminStoreSettingsRequest
+
+// PutAdminSupportSettingsJSONRequestBody defines body for PutAdminSupportSettings for application/json ContentType.
+type PutAdminSupportSettingsJSONRequestBody = AdminSupportSettingsRequest
+
 // BlockAdminUserJSONRequestBody defines body for BlockAdminUser for application/json ContentType.
 type BlockAdminUserJSONRequestBody = AdminBlockRequest
 
@@ -3912,6 +3970,18 @@ type ServerInterface interface {
 	// GetAdminOutfitStatistics Outfit statistics
 	// (GET /api/admin/v1/outfits)
 	GetAdminOutfitStatistics(w http.ResponseWriter, r *http.Request, params GetAdminOutfitStatisticsParams)
+	// GetAdminSettings Settings
+	// (GET /api/admin/v1/settings)
+	GetAdminSettings(w http.ResponseWriter, r *http.Request)
+	// PutAdminAiBudgetSettings Save the AI budget
+	// (PUT /api/admin/v1/settings/ai-budget)
+	PutAdminAiBudgetSettings(w http.ResponseWriter, r *http.Request)
+	// PutAdminStoreSettings Save the store links
+	// (PUT /api/admin/v1/settings/stores)
+	PutAdminStoreSettings(w http.ResponseWriter, r *http.Request)
+	// PutAdminSupportSettings Save the support contacts
+	// (PUT /api/admin/v1/settings/support)
+	PutAdminSupportSettings(w http.ResponseWriter, r *http.Request)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams)
@@ -3936,6 +4006,9 @@ type ServerInterface interface {
 	// DeleteAccount Delete the account and all its data and images
 	// (DELETE /api/v1/account)
 	DeleteAccount(w http.ResponseWriter, r *http.Request)
+	// GetAppLanding The store links the landing page shows
+	// (GET /api/v1/app/landing)
+	GetAppLanding(w http.ResponseWriter, r *http.Request)
 	// GetAppSupport The support contacts the app shows (e-mail, Telegram, FAQ link)
 	// (GET /api/v1/app/support)
 	GetAppSupport(w http.ResponseWriter, r *http.Request)
@@ -4218,6 +4291,62 @@ func (siw *ServerInterfaceWrapper) GetAdminOutfitStatistics(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// GetAdminSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminAiBudgetSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminAiBudgetSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminAiBudgetSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminStoreSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminStoreSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminStoreSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminSupportSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminSupportSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminSupportSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAdminUsers operation middleware
 func (siw *ServerInterfaceWrapper) ListAdminUsers(w http.ResponseWriter, r *http.Request) {
 
@@ -4446,6 +4575,20 @@ func (siw *ServerInterfaceWrapper) DeleteAccount(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAppLanding operation middleware
+func (siw *ServerInterfaceWrapper) GetAppLanding(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAppLanding(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5413,6 +5556,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/me", wrapper.GetAdminMe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/me/password", wrapper.ChangeAdminPassword)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/outfits", wrapper.GetAdminOutfitStatistics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/settings", wrapper.GetAdminSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/ai-budget", wrapper.PutAdminAiBudgetSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/stores", wrapper.PutAdminStoreSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/support", wrapper.PutAdminSupportSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users", wrapper.ListAdminUsers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users/{id}", wrapper.GetAdminUser)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/users/{id}/block", wrapper.BlockAdminUser)
@@ -5421,6 +5568,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/wardrobe", wrapper.GetAdminWardrobeStatistics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/account", wrapper.DeleteAccount)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/landing", wrapper.GetAppLanding)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/support", wrapper.GetAppSupport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/version", wrapper.GetAppVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/login", wrapper.Login)
@@ -6116,6 +6264,403 @@ func (response GetAdminOutfitStatistics401JSONResponse) VisitGetAdminOutfitStati
 type GetAdminOutfitStatistics500JSONResponse ErrorResponse
 
 func (response GetAdminOutfitStatistics500JSONResponse) VisitGetAdminOutfitStatisticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminSettingsRequestObject struct {
+}
+
+type GetAdminSettingsResponseObject interface {
+	VisitGetAdminSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminSettings200JSONResponse AdminSettings
+
+func (response GetAdminSettings200JSONResponse) VisitGetAdminSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminSettings401JSONResponse ErrorResponse
+
+func (response GetAdminSettings401JSONResponse) VisitGetAdminSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminSettings500JSONResponse ErrorResponse
+
+func (response GetAdminSettings500JSONResponse) VisitGetAdminSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAiBudgetSettingsRequestObject struct {
+	Body *PutAdminAiBudgetSettingsJSONRequestBody
+}
+
+type PutAdminAiBudgetSettingsResponseObject interface {
+	VisitPutAdminAiBudgetSettingsResponse(w http.ResponseWriter) error
+}
+
+type PutAdminAiBudgetSettings200JSONResponse AdminSettings
+
+func (response PutAdminAiBudgetSettings200JSONResponse) VisitPutAdminAiBudgetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAiBudgetSettings400JSONResponse ErrorResponse
+
+func (response PutAdminAiBudgetSettings400JSONResponse) VisitPutAdminAiBudgetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAiBudgetSettings401JSONResponse ErrorResponse
+
+func (response PutAdminAiBudgetSettings401JSONResponse) VisitPutAdminAiBudgetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAiBudgetSettings403JSONResponse ErrorResponse
+
+func (response PutAdminAiBudgetSettings403JSONResponse) VisitPutAdminAiBudgetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAiBudgetSettings413JSONResponse ErrorResponse
+
+func (response PutAdminAiBudgetSettings413JSONResponse) VisitPutAdminAiBudgetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAiBudgetSettings429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminAiBudgetSettings429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminAiBudgetSettings429ResponseHeaders
+}
+
+func (response PutAdminAiBudgetSettings429JSONResponse) VisitPutAdminAiBudgetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAiBudgetSettings500JSONResponse ErrorResponse
+
+func (response PutAdminAiBudgetSettings500JSONResponse) VisitPutAdminAiBudgetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminStoreSettingsRequestObject struct {
+	Body *PutAdminStoreSettingsJSONRequestBody
+}
+
+type PutAdminStoreSettingsResponseObject interface {
+	VisitPutAdminStoreSettingsResponse(w http.ResponseWriter) error
+}
+
+type PutAdminStoreSettings200JSONResponse AdminSettings
+
+func (response PutAdminStoreSettings200JSONResponse) VisitPutAdminStoreSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminStoreSettings400JSONResponse ErrorResponse
+
+func (response PutAdminStoreSettings400JSONResponse) VisitPutAdminStoreSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminStoreSettings401JSONResponse ErrorResponse
+
+func (response PutAdminStoreSettings401JSONResponse) VisitPutAdminStoreSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminStoreSettings403JSONResponse ErrorResponse
+
+func (response PutAdminStoreSettings403JSONResponse) VisitPutAdminStoreSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminStoreSettings413JSONResponse ErrorResponse
+
+func (response PutAdminStoreSettings413JSONResponse) VisitPutAdminStoreSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminStoreSettings429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminStoreSettings429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminStoreSettings429ResponseHeaders
+}
+
+func (response PutAdminStoreSettings429JSONResponse) VisitPutAdminStoreSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminStoreSettings500JSONResponse ErrorResponse
+
+func (response PutAdminStoreSettings500JSONResponse) VisitPutAdminStoreSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSupportSettingsRequestObject struct {
+	Body *PutAdminSupportSettingsJSONRequestBody
+}
+
+type PutAdminSupportSettingsResponseObject interface {
+	VisitPutAdminSupportSettingsResponse(w http.ResponseWriter) error
+}
+
+type PutAdminSupportSettings200JSONResponse AdminSettings
+
+func (response PutAdminSupportSettings200JSONResponse) VisitPutAdminSupportSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSupportSettings400JSONResponse ErrorResponse
+
+func (response PutAdminSupportSettings400JSONResponse) VisitPutAdminSupportSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSupportSettings401JSONResponse ErrorResponse
+
+func (response PutAdminSupportSettings401JSONResponse) VisitPutAdminSupportSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSupportSettings403JSONResponse ErrorResponse
+
+func (response PutAdminSupportSettings403JSONResponse) VisitPutAdminSupportSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSupportSettings413JSONResponse ErrorResponse
+
+func (response PutAdminSupportSettings413JSONResponse) VisitPutAdminSupportSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSupportSettings429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminSupportSettings429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminSupportSettings429ResponseHeaders
+}
+
+func (response PutAdminSupportSettings429JSONResponse) VisitPutAdminSupportSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminSupportSettings500JSONResponse ErrorResponse
+
+func (response PutAdminSupportSettings500JSONResponse) VisitPutAdminSupportSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -6916,6 +7461,41 @@ func (response DeleteAccount426JSONResponse) VisitDeleteAccountResponse(w http.R
 type DeleteAccount500JSONResponse ErrorResponse
 
 func (response DeleteAccount500JSONResponse) VisitDeleteAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppLandingRequestObject struct {
+}
+
+type GetAppLandingResponseObject interface {
+	VisitGetAppLandingResponse(w http.ResponseWriter) error
+}
+
+type GetAppLanding200JSONResponse AppLandingResponse
+
+func (response GetAppLanding200JSONResponse) VisitGetAppLandingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppLanding500JSONResponse ErrorResponse
+
+func (response GetAppLanding500JSONResponse) VisitGetAppLandingResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -10617,6 +11197,18 @@ type StrictServerInterface interface {
 	// GetAdminOutfitStatistics Outfit statistics
 	// (GET /api/admin/v1/outfits)
 	GetAdminOutfitStatistics(ctx context.Context, request GetAdminOutfitStatisticsRequestObject) (GetAdminOutfitStatisticsResponseObject, error)
+	// GetAdminSettings Settings
+	// (GET /api/admin/v1/settings)
+	GetAdminSettings(ctx context.Context, request GetAdminSettingsRequestObject) (GetAdminSettingsResponseObject, error)
+	// PutAdminAiBudgetSettings Save the AI budget
+	// (PUT /api/admin/v1/settings/ai-budget)
+	PutAdminAiBudgetSettings(ctx context.Context, request PutAdminAiBudgetSettingsRequestObject) (PutAdminAiBudgetSettingsResponseObject, error)
+	// PutAdminStoreSettings Save the store links
+	// (PUT /api/admin/v1/settings/stores)
+	PutAdminStoreSettings(ctx context.Context, request PutAdminStoreSettingsRequestObject) (PutAdminStoreSettingsResponseObject, error)
+	// PutAdminSupportSettings Save the support contacts
+	// (PUT /api/admin/v1/settings/support)
+	PutAdminSupportSettings(ctx context.Context, request PutAdminSupportSettingsRequestObject) (PutAdminSupportSettingsResponseObject, error)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(ctx context.Context, request ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error)
@@ -10641,6 +11233,9 @@ type StrictServerInterface interface {
 	// DeleteAccount Delete the account and all its data and images
 	// (DELETE /api/v1/account)
 	DeleteAccount(ctx context.Context, request DeleteAccountRequestObject) (DeleteAccountResponseObject, error)
+	// GetAppLanding The store links the landing page shows
+	// (GET /api/v1/app/landing)
+	GetAppLanding(ctx context.Context, request GetAppLandingRequestObject) (GetAppLandingResponseObject, error)
 	// GetAppSupport The support contacts the app shows (e-mail, Telegram, FAQ link)
 	// (GET /api/v1/app/support)
 	GetAppSupport(ctx context.Context, request GetAppSupportRequestObject) (GetAppSupportResponseObject, error)
@@ -11003,6 +11598,123 @@ func (sh *strictHandler) GetAdminOutfitStatistics(w http.ResponseWriter, r *http
 	}
 }
 
+// GetAdminSettings operation middleware
+func (sh *strictHandler) GetAdminSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminSettings(ctx, request.(GetAdminSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminSettingsResponseObject); ok {
+		if err := validResponse.VisitGetAdminSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminAiBudgetSettings operation middleware
+func (sh *strictHandler) PutAdminAiBudgetSettings(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminAiBudgetSettingsRequestObject
+
+	var body PutAdminAiBudgetSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminAiBudgetSettings(ctx, request.(PutAdminAiBudgetSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminAiBudgetSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminAiBudgetSettingsResponseObject); ok {
+		if err := validResponse.VisitPutAdminAiBudgetSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminStoreSettings operation middleware
+func (sh *strictHandler) PutAdminStoreSettings(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminStoreSettingsRequestObject
+
+	var body PutAdminStoreSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminStoreSettings(ctx, request.(PutAdminStoreSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminStoreSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminStoreSettingsResponseObject); ok {
+		if err := validResponse.VisitPutAdminStoreSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminSupportSettings operation middleware
+func (sh *strictHandler) PutAdminSupportSettings(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminSupportSettingsRequestObject
+
+	var body PutAdminSupportSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminSupportSettings(ctx, request.(PutAdminSupportSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminSupportSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminSupportSettingsResponseObject); ok {
+		if err := validResponse.VisitPutAdminSupportSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAdminUsers operation middleware
 func (sh *strictHandler) ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams) {
 	var request ListAdminUsersRequestObject
@@ -11214,6 +11926,30 @@ func (sh *strictHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteAccountResponseObject); ok {
 		if err := validResponse.VisitDeleteAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAppLanding operation middleware
+func (sh *strictHandler) GetAppLanding(w http.ResponseWriter, r *http.Request) {
+	var request GetAppLandingRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAppLanding(ctx, request.(GetAppLandingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAppLanding")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppLandingResponseObject); ok {
+		if err := validResponse.VisitGetAppLandingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -45,8 +45,10 @@ type Services struct {
 	Stylist  *stylist.Service
 	Colors   *color.Service
 	Reports  *clienterrors.Service
-	// Support reads the support contacts the owner edits (GetAppSupport).
-	Support *appsettings.Service
+	// Settings reads the values the owner edits in the admin panel: the
+	// support contacts (GetAppSupport), the store links (GetAppLanding) and
+	// the monthly AI budget.
+	Settings *appsettings.Service
 	// Admin signs the admin panel's admins in (B8).
 	Admin *admin.Auth
 	// AdminUsers blocks, unblocks and deletes users for the admin panel.
@@ -57,6 +59,8 @@ type Services struct {
 	AdminDashboard *admin.DashboardService
 	// AdminStatistics computes the wardrobe and outfit statistics.
 	AdminStatistics *admin.StatisticsService
+	// AdminSettings changes the settings' values (Tizim sozlamalari).
+	AdminSettings *admin.SettingsService
 	// Media signs and checks the image links; Images holds the images.
 	Media  *media.Signer
 	Images storage.Store
@@ -150,19 +154,17 @@ func (r appVersionResponse) VisitGetAppVersionResponse(w http.ResponseWriter) er
 // the same for everyone and hold no account data. Never cached: the owner's
 // edits show at once.
 func (s *Server) GetAppSupport(ctx context.Context, _ contract.GetAppSupportRequestObject) (contract.GetAppSupportResponseObject, error) {
-	support, err := s.s.Support.Support(ctx)
+	support, err := s.s.Settings.Support(ctx)
 	if err != nil {
 		return nil, err
 	}
-	nullOr := func(v *string) nullable.Nullable[string] {
-		if v == nil {
-			return nullable.NewNullNullable[string]()
-		}
-		return nullable.NewNullableWithValue(*v)
+	return appSupportResponse{body: supportOf(support)}, nil
+}
+
+func supportOf(support appsettings.Support) contract.AppSupportResponse {
+	return contract.AppSupportResponse{
+		Email: optionalText(support.Email), Telegram: optionalText(support.Telegram), FaqUrl: optionalText(support.FAQURL),
 	}
-	return appSupportResponse{body: contract.AppSupportResponse{
-		Email: nullOr(support.Email), Telegram: nullOr(support.Telegram), FaqUrl: nullOr(support.FAQURL),
-	}}, nil
 }
 
 type appSupportResponse struct{ body contract.AppSupportResponse }

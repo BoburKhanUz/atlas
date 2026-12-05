@@ -193,3 +193,73 @@ func TestAMonthlyAIBudgetIsAWholeNumberOfOneTo100000Dollars(t *testing.T) {
 		}
 	}
 }
+
+func TestAStoreLinkMustBeAnHTTPSAddressOnItsStoresOwnHost(t *testing.T) {
+	t.Parallel()
+	gp := "https://play.google.com/store/apps/details?id=uz.lookly.app"
+	as := "https://apps.apple.com/uz/app/lookly/id6740000000"
+	for _, c := range []struct {
+		googlePlay, appStore string
+		served               bool
+	}{
+		{gp, as, true},
+		{"https://play.google.com/", "https://apps.apple.com/", true},
+		{"http://play.google.com/x", "http://apps.apple.com/x", false},
+		{"https://play.google.com.evil.uz/x", "https://apps.apple.com.evil.uz/x", false},
+		{"https://evil.uz/play.google.com", "https://evil.uz/apps.apple.com", false},
+		{"https://play.google.com:8443/x", "https://apps.apple.com:443/x", false},
+		{"https://user@play.google.com/x", "https://user@apps.apple.com/x", false},
+		{"https://PLAY.GOOGLE.COM/x", "https://APPS.APPLE.COM/x", false},
+		{as, gp, false}, // each store's link in the other's place
+		{"play.google.com/x", "apps.apple.com/x", false},
+		// The contract's pattern: the path's "/" right after the host.
+		{"https://play.google.com", "https://apps.apple.com", false},
+		{"https://play.google.com?id=x", "https://apps.apple.com?id=x", false},
+		{"https://play.google.com#top", "https://apps.apple.com#top", false},
+		{"", "", false},
+	} {
+		s, invalid := appsettings.StoresFrom(map[string]string{
+			appsettings.KeyGooglePlayURL: c.googlePlay, appsettings.KeyAppStoreURL: c.appStore,
+		})
+		if c.served {
+			if value(s.GooglePlay) != c.googlePlay || value(s.AppStore) != c.appStore || len(invalid) != 0 {
+				t.Errorf("%q, %q: %+v %v, want both as is", c.googlePlay, c.appStore, s, invalid)
+			}
+		} else if s.GooglePlay != nil || s.AppStore != nil || !slices.Equal(invalid, []string{"store.appStoreUrl", "store.googlePlayUrl"}) {
+			t.Errorf("%q, %q: %+v %v, want both null and named", c.googlePlay, c.appStore, s, invalid)
+		}
+		if got := appsettings.Valid(appsettings.KeyGooglePlayURL, c.googlePlay); got != c.served {
+			t.Errorf("Valid(googlePlay, %q) = %t", c.googlePlay, got)
+		}
+	}
+	if s, invalid := appsettings.StoresFrom(nil); s.GooglePlay != nil || s.AppStore != nil || len(invalid) != 0 {
+		t.Errorf("nothing stored: %+v %v", s, invalid)
+	}
+	if got := appsettings.StoreKeys(); !slices.Equal(got, []string{"store.appStoreUrl", "store.googlePlayUrl"}) {
+		t.Errorf("StoreKeys %v", got)
+	}
+}
+
+func TestValidChecksEachKeyByItsOwnRule(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		key, value string
+		want       bool
+	}{
+		{appsettings.KeySupportEmail, "support@lookly.uz", true},
+		{appsettings.KeySupportEmail, "support", false},
+		{appsettings.KeySupportTelegram, "lookly_uz", true},
+		{appsettings.KeySupportTelegram, "@lookly_uz", false},
+		{appsettings.KeySupportFAQURL, "https://lookly.uz/#savollar", true},
+		{appsettings.KeySupportFAQURL, "http://lookly.uz/", false},
+		{appsettings.KeyAppStoreURL, "https://apps.apple.com/app/id1", true},
+		{appsettings.KeyAppStoreURL, "https://play.google.com/x", false},
+		{appsettings.KeyAIMonthlyBudget, "50", true},
+		{appsettings.KeyAIMonthlyBudget, "0", false},
+		{"support.other", "anything", false}, // an unknown key is never valid
+	} {
+		if got := appsettings.Valid(c.key, c.value); got != c.want {
+			t.Errorf("Valid(%s, %q) = %t, want %t", c.key, c.value, got, c.want)
+		}
+	}
+}

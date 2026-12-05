@@ -187,6 +187,7 @@ var routes = map[string]routeRule{
 	"GET /api/v1/openapi.json":               {access: public, versionExempt: true},
 	"GET /api/v1/app/version":                {access: public, versionExempt: true}, // tells an old app what it needs
 	"GET /api/v1/app/support":                {access: public},                      // the "About and help" contacts: the same for everyone
+	"GET /api/v1/app/landing":                {access: public, versionExempt: true}, // the website's store links
 
 	// The admin panel (B8): its sign-in is public, the rest needs the admin
 	// cookie of a signed-in admin. The panel is a web page, not the mobile
@@ -201,6 +202,10 @@ var routes = map[string]routeRule{
 	"GET /api/admin/v1/ai":                  {access: adminSession, query: AdminPeriodQuery, versionExempt: true},
 	"GET /api/admin/v1/wardrobe":            {access: adminSession, query: AdminPeriodQuery, versionExempt: true},
 	"GET /api/admin/v1/outfits":             {access: adminSession, query: AdminPeriodQuery, versionExempt: true},
+	"GET /api/admin/v1/settings":            {access: adminSession, versionExempt: true},
+	"PUT /api/admin/v1/settings/support":    {access: superAdminSession, body: AdminSupportSettingsBody, versionExempt: true},
+	"PUT /api/admin/v1/settings/stores":     {access: superAdminSession, body: AdminStoreSettingsBody, versionExempt: true},
+	"PUT /api/admin/v1/settings/ai-budget":  {access: superAdminSession, body: AdminAIBudgetSettingsBody, versionExempt: true},
 	"GET /api/admin/v1/users/{id}":          {access: adminSession, itemID: true, versionExempt: true},
 	"POST /api/admin/v1/users/{id}/block":   {access: adminSession, itemID: true, body: AdminBlockBody, versionExempt: true},
 	"POST /api/admin/v1/users/{id}/unblock": {access: adminSession, itemID: true, versionExempt: true},
