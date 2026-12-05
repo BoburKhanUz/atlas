@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatChange,
   formatCount,
+  formatDecimal,
   formatPercent,
   formatSeconds,
   formatUsd,
@@ -34,6 +35,13 @@ describe('admin number and time formats (docs/plan/B8.md: "1 232", Tashkent time
     expect(formatPercent(0.0049)).toBe('0,5%')
     expect(formatPercent(0.0004)).toBe('0%')
     expect(formatPercent(12.34)).toBe(`1${nb}234%`)
+  })
+
+  it('a figure with at most one decimal, a decimal comma: an average wardrobe of 9 870 items over 908 owners', () => {
+    expect(formatDecimal(9870 / 908)).toBe('10,9')
+    expect(formatDecimal(1)).toBe('1')
+    expect(formatDecimal(2.95)).toBe('3')
+    expect(formatDecimal(1234.56)).toBe(`1${nb}234,6`)
   })
 
   it('the change against the period before; none when the period before had nothing', () => {

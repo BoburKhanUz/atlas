@@ -192,3 +192,60 @@ export function StackedBarChart({ title, series, buckets }: { title: string; ser
     </figure>
   )
 }
+
+/**
+ * Several series as lines over the same buckets (Obrazlar: candidates and saved outfits, which are not parts of one
+ * whole, so they are not stacked); the first has the soft area under it, the legend gives each series' total.
+ */
+export function LinesChart({ title, series, buckets }: { title: string; series: ChartSeries[]; buckets: ChartBucket[] }) {
+  const t = useTranslations('admin.dashboard')
+  const gradient = useId()
+  const { ticks, y } = axis(Math.max(0, ...buckets.flatMap((b) => b.values)))
+  const x = (i: number) => LEFT + 10 + (buckets.length <= 1 ? (PLOT_W - 20) / 2 : (i / (buckets.length - 1)) * (PLOT_W - 20))
+  const floor = y(0)
+  const every = labelEvery(buckets.length)
+  const lines = series.map((_, s) => buckets.map((b, i) => [x(i), y(b.values[s] ?? 0)] as [number, number]))
+  const totals = series.map((_, s) => buckets.reduce((a, b) => a + (b.values[s] ?? 0), 0))
+  const first = lines[0] ?? []
+  const area = first.length > 1 ? `${monotonePath(first)} L${first[first.length - 1][0]},${floor} L${first[0][0]},${floor} Z` : ''
+  return (
+    <figure className="flex flex-col gap-3">
+      <svg aria-hidden viewBox={`0 0 ${WIDTH} ${HEIGHT}`} className="h-auto w-full overflow-visible">
+        <defs>
+          <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor={series[0]?.color} stopOpacity={0.25} />
+            <stop offset="1" stopColor={series[0]?.color} stopOpacity={0.02} />
+          </linearGradient>
+        </defs>
+        <Grid ticks={ticks} y={y} />
+        {area && <path d={area} fill={`url(#${gradient})`} />}
+        {series.map((s, k) => (
+          <path key={s.key} d={monotonePath(lines[k])} fill="none" stroke={s.color} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />
+        ))}
+        {buckets.map((b, i) => (
+          <g key={b.key} data-bucket={b.key}>
+            <title>{`${b.label}: ${b.values.map((v, s) => `${series[s].label} ${formatCount(v)}`).join(', ')}`}</title>
+            {series.map((s, k) => (
+              <circle key={s.key} cx={lines[k][i][0]} cy={lines[k][i][1]} r={3.5} fill="var(--card)" stroke={s.color} strokeWidth={2.5} />
+            ))}
+            {i % every === 0 && (
+              <text x={x(i)} y={HEIGHT - 6} textAnchor="middle" fontSize={FONT} fill="var(--muted-foreground)">
+                {b.label}
+              </text>
+            )}
+          </g>
+        ))}
+      </svg>
+      <ul className="flex flex-wrap gap-x-6 gap-y-2 text-[13px]">
+        {series.map((s, i) => (
+          <li key={s.key} className="flex items-center gap-2">
+            <span aria-hidden className="h-1 w-4 shrink-0 rounded-full" style={{ background: s.color }} />
+            <span>{s.label}</span>
+            <span className="font-semibold">{formatCount(totals[i])}</span>
+          </li>
+        ))}
+      </ul>
+      <FiguresTable title={title} series={series} buckets={buckets} />
+    </figure>
+  )
+}

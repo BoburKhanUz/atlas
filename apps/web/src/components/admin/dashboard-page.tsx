@@ -1,12 +1,9 @@
 'use client'
 
-import { useId, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import {
   Activity,
-  ArrowDownRight,
-  ArrowRight,
-  ArrowUpRight,
   BarChart3,
   Bookmark,
   Clock,
@@ -31,12 +28,13 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
-import { auditTime, bucketLabel, formatChange, formatCount, formatPercent, formatSeconds, formatUsd, monthName, tashkentDay } from '@/lib/admin/format'
+import { auditTime, bucketLabel, formatCount, formatPercent, formatSeconds, formatUsd, monthName, tashkentDay } from '@/lib/admin/format'
 import { AI_PART_LABELS, AUDIT_ACTION_LABELS, STATUS_STATE_LABELS, type AiPart, type StatusState } from '@/lib/admin/labels'
 import type { AdminAuditList, AdminDashboard, AdminSystemStatus, AuditEntry } from '@/lib/admin/types'
 import { budgetLevel, budgetPercent, type BudgetLevel } from '@/lib/admin/budget'
 import { cn } from '@/lib/utils'
 import { AreaChart, StackedBarChart, type ChartSeries } from './charts'
+import { ChangePill, Kpi } from './kpi'
 import { AdminPage, usePeriod } from './shell'
 import { CARD, Card, EmptyState, LoadError, NoData, Pill, Skeleton, type PillTone } from './ui'
 import { useAdminData } from './use-admin-data'
@@ -67,63 +65,6 @@ const STATE_DOT: Record<StatusState, string> = {
 
 const STATE_TONE: Record<StatusState, PillTone> = { ok: 'success', slow: 'warning', down: 'danger', unknown: 'muted' }
 
-function ChangePill({ current, previous, tone }: { current: number; previous: number; tone?: PillTone }) {
-  const change = formatChange(current, previous)
-  if (!change) return null
-  const Icon = change.direction === 'up' ? ArrowUpRight : change.direction === 'down' ? ArrowDownRight : ArrowRight
-  const byDirection: PillTone = change.direction === 'up' ? 'success' : change.direction === 'down' ? 'danger' : 'muted'
-  return (
-    <Pill tone={tone ?? byDirection} className="px-2 text-[13px]">
-      <Icon aria-hidden className="size-3.5" strokeWidth={2.5} />
-      {change.text}
-    </Pill>
-  )
-}
-
-function Kpi({
-  title,
-  icon: Icon,
-  empty,
-  value,
-  change,
-  caption,
-  className,
-}: {
-  title: string
-  icon: LucideIcon
-  empty: boolean
-  value: ReactNode
-  change?: ReactNode
-  caption?: ReactNode
-  className?: string
-}) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className={cn(CARD, 'flex min-w-0 flex-col gap-3 p-5', className)}>
-      {/* In the five-column row (from 1400 px) a title beside the icon would have about 100 px: the icon goes above it there. */}
-      <div className="flex items-center gap-3 wide:flex-col wide:items-start">
-        <span aria-hidden className="inline-flex size-12 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary">
-          <Icon className="size-6" strokeWidth={1.75} />
-        </span>
-        <h2 id={id} className="min-w-0 text-[15px] font-semibold leading-snug">
-          {title}
-        </h2>
-      </div>
-      {empty ? (
-        <NoData className="py-1.5" />
-      ) : (
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <p className="text-[30px] font-extrabold leading-tight tracking-tight">{value}</p>
-            {change}
-          </div>
-          {caption && <p className="text-[13px] text-muted-foreground">{caption}</p>}
-        </div>
-      )}
-    </section>
-  )
-}
-
 function Kpis({ d }: { d: AdminDashboard }) {
   const t = useTranslations('admin.dashboard')
   const { users, ai } = d
@@ -131,8 +72,9 @@ function Kpis({ d }: { d: AdminDashboard }) {
   const noCalls = ai.current.calls === 0 && ai.previous.calls === 0
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 wide:grid-cols-5">
-      <Kpi title={t('totalUsers')} icon={Users} empty={users.total === 0} value={formatCount(users.total)} caption={t('inPeriod', { count: formatCount(users.newUsers.current) })} />
+      <Kpi iconAboveWide title={t('totalUsers')} icon={Users} empty={users.total === 0} value={formatCount(users.total)} caption={t('inPeriod', { count: formatCount(users.newUsers.current) })} />
       <Kpi
+        iconAboveWide
         title={t('newUsers')}
         icon={UserPlus}
         empty={users.newUsers.current === 0 && users.newUsers.previous === 0}
@@ -141,6 +83,7 @@ function Kpis({ d }: { d: AdminDashboard }) {
         caption={t('previous', { value: formatCount(users.newUsers.previous) })}
       />
       <Kpi
+        iconAboveWide
         title={t('activeUsers')}
         icon={Activity}
         empty={users.active.current === 0 && users.active.previous === 0}
@@ -149,6 +92,7 @@ function Kpis({ d }: { d: AdminDashboard }) {
         caption={t('previous', { value: formatCount(users.active.previous) })}
       />
       <Kpi
+        iconAboveWide
         title={t('aiCalls')}
         icon={Sparkles}
         empty={noCalls}
@@ -158,6 +102,7 @@ function Kpis({ d }: { d: AdminDashboard }) {
       />
       {/* No call in either period: no data (the server reads such a cost as 0). Story 21: a cost it cannot work out is unknown, never $0. */}
       <Kpi
+        iconAboveWide
         title={t('aiCost')}
         icon={Wallet}
         className="sm:col-span-2 wide:col-span-1"

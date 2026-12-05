@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { ArrowLeft, CreditCard, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Users, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, CreditCard, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded } from '@/lib/admin/api'
 import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
@@ -25,6 +25,8 @@ type NavItem = { href: string; key: string; icon: LucideIcon }
 const NAV: NavItem[] = [
   { href: '/admin', key: 'dashboard', icon: LayoutGrid },
   { href: '/admin/users', key: 'users', icon: Users },
+  { href: '/admin/wardrobe', key: 'wardrobe', icon: Shirt },
+  { href: '/admin/outfits', key: 'outfits', icon: Images },
 ]
 
 const AdminContext = createContext<AdminProfile | null>(null)

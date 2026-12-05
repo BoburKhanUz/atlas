@@ -3,6 +3,7 @@
  * Admin* schemas), written out by hand: the browser suite checks every
  * answer the pages receive against the contract (e2e/fixtures.ts).
  */
+import type { CatalogColor, Category, Occasion } from './catalog'
 import type { AiPart, AdminRole, AuditAction, BlockReason, ClientKind, StatusState, UserStatus } from './labels'
 
 export type Period = 'today' | '7d' | '30d'
@@ -89,4 +90,26 @@ export type AdminUserCard = {
   counts: { items: number; savedOutfits: number; candidatesShown: number; conversations: number; colorProfile: boolean }
   aiUse: { feature: AiPart; today: number; dailyLimit: number; last30Days: number }[]
   block: AdminUserBlock | null
+}
+
+/** GET /wardrobe: counts and shares only, never a user, a picture or an item. */
+export type AdminWardrobeStatistics = {
+  period: { key: Period; from: string; to: string }
+  items: { total: number; owners: number; averagePerOwner: number | null; added: PeriodCount }
+  categories: { category: Category; items: number; share: number | null }[]
+  colors: { itemsWithColor: number; top: { color: CatalogColor; items: number; share: number | null }[]; other: { items: number; share: number | null } }
+  corrections: { category: Category; analysedItems: number; correctedItems: number; correctedShare: number | null }[]
+  series: { unit: 'hour' | 'day'; buckets: { start: string; itemsAdded: number }[] }
+}
+
+/** GET /outfits: counts and shares only. */
+export type AdminOutfitStatistics = {
+  period: { key: Period; from: string; to: string }
+  candidates: PeriodCount
+  savedOutfits: PeriodCount
+  savedShare: number | null
+  likedShare: number | null
+  feedback: { liked: number; disliked: number; saved: number; rejected: number }
+  occasions: { byOccasion: { occasion: Occasion; candidates: number }[]; withoutOccasion: number }
+  series: { unit: 'hour' | 'day'; buckets: { start: string; candidates: number; savedOutfits: number }[] }
 }

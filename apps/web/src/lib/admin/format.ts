@@ -26,6 +26,11 @@ function decimal(n: number, places: number): string {
   return n < 0 && text !== '0' ? `−${text}` : text
 }
 
+/** A figure with at most `places` decimals: "10,9". */
+export function formatDecimal(n: number, places = 1): string {
+  return decimal(n, places)
+}
+
 /** A share (0..1, or more) as a percent with one decimal: "12,5%". */
 export function formatPercent(share: number): string {
   return `${decimal(share * 100, 1)}%`

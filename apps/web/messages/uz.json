@@ -183,7 +183,9 @@
       "nav": {
         "dashboard": "Boshqaruv paneli",
         "users": "Foydalanuvchilar",
-        "payments": "Obuna va to‘lovlar"
+        "payments": "Obuna va to‘lovlar",
+        "wardrobe": "Garderob statistikasi",
+        "outfits": "Obrazlar statistikasi"
       },
       "period": {
         "label": "Davr",
@@ -328,6 +330,45 @@
       "backToList": "Foydalanuvchilarga qaytish",
       "blockedDone": "Foydalanuvchi bloklandi",
       "unblockedDone": "Foydalanuvchi blokdan chiqarildi"
+    },
+    "wardrobe": {
+      "title": "Garderob statistikasi",
+      "private": "Shaxsiy kiyimlar ko‘rsatilmaydi",
+      "total": "Jami kiyimlar",
+      "owners": "Kiyim qo‘shgan foydalanuvchilar",
+      "ownersCaption": "Kamida bitta kiyimi bor",
+      "average": "O‘rtacha garderob hajmi",
+      "averageValue": "{value} ta",
+      "averageCaption": "Bir foydalanuvchiga",
+      "added": "Yangi qo‘shilgan kiyimlar",
+      "categories": "Toifalar bo‘yicha kiyimlar",
+      "colors": "Eng ko‘p ranglar",
+      "otherColor": "Boshqa",
+      "colorsCentre": "kiyim",
+      "quality": "AI aniqlash sifati",
+      "qualityNote": "Foydalanuvchilar tomonidan tuzatilgan aniqlashlar ulushi",
+      "category": "Toifa",
+      "correctedShare": "Tuzatilgan ulush",
+      "chart": "Garderobdagi kiyimlar",
+      "chartLabel": "Qo‘shilgan kiyimlar",
+      "noShare": "Ma’lumot yo‘q"
+    },
+    "outfits": {
+      "title": "Obrazlar statistikasi",
+      "candidates": "Obraz takliflari",
+      "saved": "Saqlangan obrazlar",
+      "savedShare": "Saqlash ulushi",
+      "savedShareNote": "Qo‘lda tuzilgan obrazlar ham kiradi: 100% dan oshishi mumkin",
+      "likedShare": "Yoqdi ulushi",
+      "likedShareNote": "Yoqdi va Yoqmadi baholari orasida",
+      "feedback": "Fikrlar",
+      "liked": "Yoqdi",
+      "disliked": "Yoqmadi",
+      "savedFeedback": "Saqlandi",
+      "rejected": "Rad etildi",
+      "occasions": "Tadbirlar bo‘yicha",
+      "noOccasion": "Tadbir tanlanmagan",
+      "chart": "Obrazlar"
     }
   }
 }
