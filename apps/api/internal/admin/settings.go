@@ -56,6 +56,9 @@ func (s *SettingsService) Save(ctx context.Context, who Identity, values map[str
 func (s *SettingsService) save(ctx context.Context, who Identity, values map[string]*string) error {
 	keys := make([]string, 0, len(values))
 	for key, v := range values {
+		if !appsettings.Known(key) {
+			return fmt.Errorf("settings: %q is not a setting", key)
+		}
 		if v != nil && !appsettings.Valid(key, *v) {
 			return fmt.Errorf("settings: the value of %q is not valid", key)
 		}

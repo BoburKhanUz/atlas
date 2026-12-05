@@ -258,6 +258,9 @@ func TestValidChecksEachKeyByItsOwnRule(t *testing.T) {
 		{appsettings.KeyAIMonthlyBudget, "0", false},
 		{"support.other", "anything", false}, // an unknown key is never valid
 	} {
+		if known := appsettings.Known(c.key); known != (c.key != "support.other") {
+			t.Errorf("Known(%s) = %t", c.key, known)
+		}
 		if got := appsettings.Valid(c.key, c.value); got != c.want {
 			t.Errorf("Valid(%s, %q) = %t, want %t", c.key, c.value, got, c.want)
 		}

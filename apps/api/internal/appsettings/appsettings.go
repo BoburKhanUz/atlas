@@ -73,6 +73,11 @@ const (
 // monthlyBudget is a budget as stored: digits only, no sign or leading zero.
 var monthlyBudget = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
 
+// Known says whether key is one of the settings the owner edits.
+func Known(key string) bool {
+	return slices.Contains(SupportKeys(), key) || slices.Contains(StoreKeys(), key) || key == KeyAIMonthlyBudget
+}
+
 // MonthlyAIBudgetValue is a budget in dollars as stored (MonthlyAIBudgetFrom
 // reads it back).
 func MonthlyAIBudgetValue(dollars int) string { return strconv.Itoa(dollars) }
@@ -146,7 +151,7 @@ func validHTTPSURL(s string) bool {
 
 // validStoreURL: an https URL as validHTTPSURL takes it, on exactly the
 // store's host, without a port, its path starting right after the host
-// (the contract's pattern; the landing page checks the same).
+// (the contract's pattern; the landing page checks the host again).
 func validStoreURL(s, host string) bool {
 	if !validHTTPSURL(s) || !strings.HasPrefix(s, "https://"+host+"/") {
 		return false
