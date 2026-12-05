@@ -27,6 +27,9 @@ const nextConfig: NextConfig = {
       // is set per request in src/proxy.ts.
       // The reset link carries a one-time token: never send it on as a referrer.
       { source: "/reset-password", headers: [{ key: "Referrer-Policy", value: "no-referrer" }] },
+      // The admin panel (docs/plan/B8.md) stays out of search engines.
+      { source: "/admin", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
+      { source: "/admin/:path*", headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] },
     ];
   },
 };

@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import {
+  formatChange,
+  formatCount,
+  formatPercent,
+  formatSeconds,
+  formatUsd,
+  bucketLabel,
+  monthName,
+  tashkentDateTime,
+} from '@/lib/admin/format'
+
+const nb = ' ' // the thousands separator: a space that never breaks a number across lines
+
+describe('admin number and time formats (docs/plan/B8.md: "1 232", Tashkent time)', () => {
+  it('counts get a space between thousands', () => {
+    expect(formatCount(0)).toBe('0')
+    expect(formatCount(7)).toBe('7')
+    expect(formatCount(999)).toBe('999')
+    expect(formatCount(1000)).toBe(`1${nb}000`)
+    expect(formatCount(1232)).toBe(`1${nb}232`)
+    expect(formatCount(28420)).toBe(`28${nb}420`)
+    expect(formatCount(1234567)).toBe(`1${nb}234${nb}567`)
+  })
+
+  it('shares are percents with one decimal place, a decimal comma, no trailing ,0', () => {
+    expect(formatPercent(0)).toBe('0%')
+    expect(formatPercent(1)).toBe('100%')
+    expect(formatPercent(0.125)).toBe('12,5%')
+    expect(formatPercent(1 / 3)).toBe('33,3%')
+    expect(formatPercent(0.0049)).toBe('0,5%')
+    expect(formatPercent(0.0004)).toBe('0%')
+    expect(formatPercent(12.34)).toBe(`1${nb}234%`)
+  })
+
+  it('the change against the period before; none when the period before had nothing', () => {
+    expect(formatChange(110, 100)).toEqual({ text: '+10%', direction: 'up' })
+    expect(formatChange(90, 100)).toEqual({ text: '−10%', direction: 'down' })
+    expect(formatChange(100, 100)).toEqual({ text: '0%', direction: 'flat' })
+    expect(formatChange(1, 3)).toEqual({ text: '−66,7%', direction: 'down' })
+    expect(formatChange(5, 0)).toBeNull()
+    expect(formatChange(0, 0)).toBeNull()
+  })
+
+  it('dollars with cents, a decimal comma and the thousands space', () => {
+    expect(formatUsd(0)).toBe('$0,00')
+    expect(formatUsd(12.3456)).toBe('$12,35')
+    expect(formatUsd(0.004)).toBe('$0,00')
+    expect(formatUsd(0.005)).toBe('$0,01')
+    expect(formatUsd(1234.5)).toBe(`$1${nb}234,50`)
+    expect(formatUsd(99.999)).toBe('$100,00')
+  })
+
+  it('milliseconds as seconds with one decimal place', () => {
+    expect(formatSeconds(0)).toBe('0 s')
+    expect(formatSeconds(1234)).toBe('1,2 s')
+    expect(formatSeconds(950)).toBe('1 s')
+    expect(formatSeconds(12_000)).toBe('12 s')
+  })
+
+  it('times in Tashkent (UTC+5, no daylight saving)', () => {
+    expect(tashkentDateTime('2026-12-05T09:03:00Z')).toBe('05.12.2026 14:03')
+    expect(tashkentDateTime('2026-12-31T19:00:00Z')).toBe('01.01.2027 00:00') // the next day already in Tashkent
+    expect(tashkentDateTime('2026-06-15T23:59:59.999Z')).toBe('16.06.2026 04:59')
+  })
+
+  it("chart labels: the hour for today's buckets, the day and month for the others", () => {
+    expect(bucketLabel('2026-12-05T09:00:00Z', 'hour')).toBe('14:00')
+    expect(bucketLabel('2026-12-04T19:00:00Z', 'hour')).toBe('00:00')
+    expect(bucketLabel('2026-12-04T19:00:00Z', 'day')).toBe('5-dek') // a Tashkent day starts at 19:00 UTC
+    expect(bucketLabel('2026-01-01T19:00:00Z', 'day')).toBe('2-yan')
+    expect(bucketLabel('2026-11-28T19:00:00Z', 'day')).toBe('29-noy')
+  })
+
+  it('month names', () => {
+    expect(monthName('2026-01')).toBe('yanvar')
+    expect(monthName('2026-05')).toBe('may')
+    expect(monthName('2026-12')).toBe('dekabr')
+  })
+})

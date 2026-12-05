@@ -125,5 +125,122 @@
       "subject": "Hisobni o‘chirish",
       "note": "Hisob sizniki ekanini bilish uchun so‘rov hisob ochilgan email manzilidan kelishi kerak. Parolingizni hech qachon yozmang: biz uni so‘ramaymiz."
     }
+  },
+  "admin": {
+    "metaTitle": "Admin panel",
+    "errors": {
+      "tooManyAttempts": "Juda ko‘p urinish. {minutes} daqiqadan so‘ng qayta urinib ko‘ring.",
+      "passwordsDiffer": "Parollar bir xil emas.",
+      "codeFormat": "Kod 6 ta raqamdan iborat bo‘lsin.",
+      "inviteInvalid": "Taklif havolasi yaroqsiz yoki muddati tugagan. Super Admindan taklifni qayta yuborishni so‘rang.",
+      "sessionEnded": "Seans tugadi, qayta kiring",
+      "loadFailed": "Ma’lumotlarni yuklab bo‘lmadi",
+      "retry": "Qayta urinish",
+      "noData": "Hozircha ma’lumot yo‘q",
+      "loading": "Yuklanmoqda…"
+    },
+    "signIn": {
+      "title": "Admin panelga kirish",
+      "subtitle": "Admin",
+      "email": "E-mail",
+      "password": "Parol",
+      "submit": "Kirish",
+      "codeTitle": "Ikki bosqichli tasdiqlash",
+      "codeHint": "Autentifikator ilovasidagi 6 xonali kodni kiriting.",
+      "codeLabel": "Tasdiqlash kodi",
+      "confirm": "Tasdiqlash",
+      "startOver": "Boshqa hisob bilan kirish"
+    },
+    "enrol": {
+      "title": "Autentifikatorni ulang",
+      "intro": "Har kirishda parol bilan birga telefoningizdagi autentifikator ilovasi bergan kod so‘raladi.",
+      "step1": "Telefoningizda autentifikator ilovasini oching (Google Authenticator, Microsoft Authenticator va boshqalar).",
+      "step2": "QR kodni skanerlang yoki matn kalitini qo‘lda kiriting.",
+      "step3": "Ilova ko‘rsatgan 6 xonali kodni kiriting.",
+      "qrLabel": "Autentifikator uchun QR kod",
+      "keyLabel": "Matn kaliti",
+      "codeLabel": "Kodni kiriting",
+      "confirm": "Tasdiqlash"
+    },
+    "invite": {
+      "title": "Parol o‘rnating",
+      "intro": "Lookly admin paneliga taklif qilindingiz. Parol o‘rnating, so‘ng autentifikator ilovasini ulang.",
+      "rule": "Kamida 12 belgi, harf va raqam bilan.",
+      "password": "Yangi parol",
+      "repeat": "Parolni takrorlang",
+      "submit": "Parolni saqlash",
+      "toSignIn": "Kirish sahifasiga o‘tish"
+    },
+    "shell": {
+      "menu": "Asosiy menyu",
+      "menuButton": "Menyu",
+      "closeMenu": "Menyuni yopish",
+      "brandTag": "Admin",
+      "twoFactor": "2FA yoqilgan",
+      "changePassword": "Parolni o‘zgartirish",
+      "signOut": "Chiqish",
+      "soon": "Tez kunda",
+      "nav": {
+        "dashboard": "Boshqaruv paneli",
+        "payments": "Obuna va to‘lovlar"
+      },
+      "period": {
+        "label": "Davr",
+        "today": "Bugun",
+        "7d": "7 kun",
+        "30d": "30 kun"
+      }
+    },
+    "password": {
+      "title": "Parolni o‘zgartirish",
+      "intro": "Yangi parol kamida 12 belgidan iborat bo‘lsin, harf va raqam bilan. Boshqa qurilmalardagi seanslaringiz yakunlanadi.",
+      "current": "Joriy parol",
+      "new": "Yangi parol",
+      "repeat": "Parolni takrorlang",
+      "code": "Tasdiqlash kodi",
+      "submit": "Parolni saqlash",
+      "done": "Parol o‘zgartirildi."
+    },
+    "dashboard": {
+      "title": "Boshqaruv paneli",
+      "totalUsers": "Jami foydalanuvchilar",
+      "newUsers": "Yangi foydalanuvchilar",
+      "activeUsers": "Faol foydalanuvchilar",
+      "aiCalls": "AI so‘rovlari",
+      "aiCost": "AI xarajati",
+      "inPeriod": "+{count} shu davrda",
+      "previous": "Oldingi davr: {value}",
+      "costUnknown": "Narx noma’lum",
+      "costUnknownHint": "Narxni hisoblash uchun ma’lumot yetarli emas",
+      "titleWithPeriod": "{title} · {period}",
+      "budgetTitle": "AI xarajati · {month}",
+      "budgetOf": "{cost} / {budget}",
+      "budgetUnset": "Byudjet belgilanmagan",
+      "budgetUnsetHint": "Super Admin byudjetni Tizim sozlamalarida belgilaydi.",
+      "budgetWarnings": "70% va 90% da ogohlantirish yuboriladi",
+      "budgetBar": "Byudjetning ishlatilgan qismi",
+      "quality": "AI sifati",
+      "failures": "Xatolar",
+      "avgLatency": "O‘rtacha javob",
+      "corrected": "Foydalanuvchi tuzatgan",
+      "activity": "Faollik",
+      "itemsAdded": "Yuklangan rasmlar",
+      "candidates": "Yaratilgan obraz takliflari",
+      "savedOutfits": "Saqlangan obrazlar",
+      "stylistMessages": "Stilist xabarlari",
+      "health": "Tizim holati",
+      "api": "API",
+      "database": "Ma’lumotlar bazasi",
+      "worker": "Fon ishlari",
+      "storage": "Fayl ombori",
+      "openai": "OpenAI",
+      "recent": "So‘nggi amallar",
+      "chartTotal": "Jami: {total}",
+      "chartTable": "{title}: har bir oraliq bo‘yicha",
+      "when": "Vaqt",
+      "count": "Soni",
+      "actorCommand": "Server buyrug‘i",
+      "actorServer": "Server"
+    }
   }
 }

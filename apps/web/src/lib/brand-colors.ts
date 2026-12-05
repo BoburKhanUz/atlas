@@ -13,5 +13,10 @@ export const BRAND = {
   success: '#166534',
   error: '#B42318',
   ink: '#1F1147',
-  onAccent: '#FFFFFF'
+  onAccent: '#FFFFFF',
+  warning: '#92400E',
+  warningSoft: '#FEF3E2',
+  errorSoft: '#FDECEA',
+  successSoft: '#E8F8EE',
+  skeleton: '#ECE9F3'
 } as const

@@ -1,0 +1,25 @@
+import { readFileSync } from 'fs'
+import path from 'path'
+import { describe, expect, it } from 'vitest'
+import { AUDIT_ACTION_LABELS, AI_PART_LABELS, STATUS_STATE_LABELS, ROLE_LABELS } from '@/lib/admin/labels'
+
+// Every value the contract can send has its Uzbek label, so a new value without one fails here.
+const contract = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../docs/api/openapi.json'), 'utf8'))
+const schemas = contract.components.schemas
+const enumOf = (name: string): string[] => schemas[name].enum
+
+describe('the panel names every value the contract sends', () => {
+  it('audit actions', () => {
+    expect(Object.keys(AUDIT_ACTION_LABELS).sort()).toEqual([...enumOf('AdminAuditAction')].sort())
+  })
+  it('AI parts, in the order of the charts', () => {
+    expect(Object.keys(AI_PART_LABELS)).toEqual(schemas.AdminAiPart.properties.feature.enum)
+    expect(Object.values(AI_PART_LABELS)).toEqual(['Kiyim tahlili', 'Obraz tushuntirishi', 'Stilist suhbati', 'Rang tahlili'])
+  })
+  it('status states and roles', () => {
+    expect(STATUS_STATE_LABELS).toEqual({ ok: 'Ishlayapti', slow: 'Sekin', down: 'Ishlamayapti', unknown: 'Ma’lumot yo‘q' })
+    expect(Object.keys(STATUS_STATE_LABELS).sort()).toEqual([...enumOf('AdminStatusState')].sort())
+    expect(ROLE_LABELS).toEqual({ super_admin: 'Super Admin', admin: 'Admin' })
+    expect(Object.keys(ROLE_LABELS).sort()).toEqual([...enumOf('AdminRole')].sort())
+  })
+})

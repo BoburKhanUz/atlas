@@ -41,6 +41,11 @@ export interface BrandColors {
   error: string
   ink: string
   onAccent: string
+  warning: string
+  warningSoft: string
+  errorSoft: string
+  successSoft: string
+  skeleton: string
 }
 const NAMES: (keyof BrandColors)[] = [
   'background',
@@ -56,6 +61,11 @@ const NAMES: (keyof BrandColors)[] = [
   'error',
   'ink',
   'onAccent',
+  'warning',
+  'warningSoft',
+  'errorSoft',
+  'successSoft',
+  'skeleton',
 ]
 
 /** Reads `static const name = Color(0xFFRRGGBB);` (opaque colours only). */
@@ -82,6 +92,12 @@ const CSS_VARIABLES: Record<string, keyof BrandColors> = {
   '--secondary': 'accentSoft',
   '--border': 'hairline',
   '--destructive': 'error',
+  '--accent-bright': 'accentBright',
+  '--warning': 'warning',
+  '--warning-soft': 'warningSoft',
+  '--destructive-soft': 'errorSoft',
+  '--success-soft': 'successSoft',
+  '--skeleton': 'skeleton',
 }
 
 export function withBrandVariables(css: string, c: BrandColors): string {

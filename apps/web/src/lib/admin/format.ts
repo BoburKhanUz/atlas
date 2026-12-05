@@ -1,0 +1,80 @@
+/**
+ * Number and time formats of the admin panel (docs/plan/B8.md, Page map):
+ * a space between thousands ("1 232", a no-break space so a number never
+ * wraps), a decimal comma, and Tashkent time (UTC+5 all year, no daylight
+ * saving) whatever the computer's own time zone.
+ */
+const NB = ' '
+const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000
+const MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentabr', 'oktabr', 'noyabr', 'dekabr']
+const MONTHS_SHORT = ['yan', 'fev', 'mar', 'apr', 'may', 'iyn', 'iyl', 'avg', 'sen', 'okt', 'noy', 'dek']
+
+const group = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, NB)
+
+/** A whole count: "28 420". */
+export function formatCount(n: number): string {
+  return (n < 0 ? '−' : '') + group(String(Math.round(Math.abs(n))))
+}
+
+/** A number with at most `places` decimals, a decimal comma and no trailing zeros: "12,5", "100". */
+function decimal(n: number, places: number): string {
+  const factor = 10 ** places
+  // Rounded half up on the decimal value (toFixed alone rounds 0.95 down: 0.95 is 0.9499… in binary).
+  const [whole, fraction = ''] = (Math.round(Math.abs(n) * factor + 1e-9) / factor).toFixed(places).split('.')
+  const kept = fraction.replace(/0+$/, '')
+  const text = group(whole) + (kept ? `,${kept}` : '')
+  return n < 0 && text !== '0' ? `−${text}` : text
+}
+
+/** A share (0..1, or more) as a percent with one decimal: "12,5%". */
+export function formatPercent(share: number): string {
+  return `${decimal(share * 100, 1)}%`
+}
+
+export type Change = { text: string; direction: 'up' | 'down' | 'flat' }
+
+/** The change against the period before, or null when the period before had nothing (no base to compare with). */
+export function formatChange(current: number, previous: number): Change | null {
+  if (previous <= 0) return null
+  const change = (current - previous) / previous
+  const text = decimal(change * 100, 1)
+  if (text === '0') return { text: '0%', direction: 'flat' }
+  return change > 0 ? { text: `+${text}%`, direction: 'up' } : { text: `${text}%`, direction: 'down' }
+}
+
+/** Dollars with cents: "$1 234,50". */
+export function formatUsd(usd: number): string {
+  const cents = Math.round(usd * 100 + 1e-9)
+  const whole = Math.floor(cents / 100)
+  return `$${group(String(whole))},${String(cents % 100).padStart(2, '0')}`
+}
+
+/** Milliseconds as seconds with one decimal: "1,2 s". */
+export function formatSeconds(ms: number): string {
+  return `${decimal(ms / 1000, 1)} s`
+}
+
+/** The parts of a moment's Tashkent wall clock. */
+function tashkent(iso: string) {
+  const d = new Date(new Date(iso).getTime() + TASHKENT_OFFSET_MS)
+  return { year: d.getUTCFullYear(), month: d.getUTCMonth(), day: d.getUTCDate(), hour: d.getUTCHours(), minute: d.getUTCMinutes() }
+}
+
+const two = (n: number) => String(n).padStart(2, '0')
+
+/** "05.12.2026 14:03", Tashkent time. */
+export function tashkentDateTime(iso: string): string {
+  const t = tashkent(iso)
+  return `${two(t.day)}.${two(t.month + 1)}.${t.year} ${two(t.hour)}:${two(t.minute)}`
+}
+
+/** A chart bucket's label: the Tashkent hour ("14:00") or day ("5-dek"). */
+export function bucketLabel(start: string, unit: 'hour' | 'day'): string {
+  const t = tashkent(start)
+  return unit === 'hour' ? `${two(t.hour)}:00` : `${t.day}-${MONTHS_SHORT[t.month]}`
+}
+
+/** The name of a "YYYY-MM" month: "dekabr". */
+export function monthName(month: string): string {
+  return MONTHS[Number(month.slice(5, 7)) - 1] ?? month
+}

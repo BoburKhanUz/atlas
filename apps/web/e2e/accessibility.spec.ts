@@ -6,7 +6,7 @@ import { expect, test } from './fixtures'
  * and AA rules), at a computer's width and a phone's. A finding fails the test with
  * its rule, its help text and the elements it found; nothing is excluded.
  */
-const PAGES = ['/', '/privacy', '/terms', '/delete-account', '/reset-password?token=e2e', '/no-such-page']
+const PAGES = ['/', '/privacy', '/terms', '/delete-account', '/reset-password?token=e2e', '/no-such-page', '/admin/login', '/admin/invite#token=e2e']
 const WIDTHS = [
   { name: 'desktop', width: 1280, height: 900 },
   { name: 'phone', width: 360, height: 780 },

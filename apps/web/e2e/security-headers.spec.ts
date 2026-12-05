@@ -4,7 +4,7 @@ import { expect, test } from './fixtures'
 // API's are the Go server's (apps/api).
 test.describe('security headers of the pages', () => {
   test('nosniff, no framing, referrer policy, no x-powered-by', async ({ request }) => {
-    for (const path of ['/', '/privacy', '/terms', '/delete-account', '/reset-password']) {
+    for (const path of ['/', '/privacy', '/terms', '/delete-account', '/reset-password', '/admin', '/admin/login', '/admin/invite']) {
       const res = await request.get(path, { maxRedirects: 0 })
       expect(res.status(), path).toBe(200)
       const headers = res.headers()
@@ -29,6 +29,15 @@ test.describe('security headers of the pages', () => {
     expect(res.headers()['referrer-policy']).toBe('no-referrer')
   })
 
+  test('the admin pages are kept out of search engines; the others are not', async ({ request }) => {
+    for (const path of ['/admin', '/admin/login', '/admin/invite', '/admin/password']) {
+      expect((await request.get(path)).headers()['x-robots-tag'], path).toBe('noindex, nofollow')
+    }
+    for (const path of ['/', '/privacy', '/terms']) {
+      expect((await request.get(path)).headers()['x-robots-tag'], path).toBeUndefined()
+    }
+  })
+
   test('the nonce is new on every request', async ({ request }) => {
     const nonce = async () => /'nonce-([^']+)'/.exec((await request.get('/')).headers()['content-security-policy'] ?? '')?.[1]
     const [a, b] = [await nonce(), await nonce()]
@@ -42,7 +51,7 @@ test.describe('security headers of the pages', () => {
       ;(window as unknown as { __csp: string[] }).__csp = seen
       document.addEventListener('securitypolicyviolation', (e) => seen.push(`${e.violatedDirective} ${e.blockedURI}`))
     })
-    for (const path of ['/', '/privacy', '/terms', '/reset-password?token=e2e', '/no-such-page']) {
+    for (const path of ['/', '/privacy', '/terms', '/reset-password?token=e2e', '/no-such-page', '/admin/login', '/admin/invite#token=e2e']) {
       await page.goto(path)
       await page.waitForLoadState('networkidle')
       expect(await page.evaluate(() => (window as unknown as { __csp: string[] }).__csp), path).toEqual([])

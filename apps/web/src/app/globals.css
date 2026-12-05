@@ -39,6 +39,12 @@
   --color-card: var(--card);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
+  --color-success-soft: var(--success-soft);
+  --color-accent-bright: var(--accent-bright);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-skeleton: var(--skeleton);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -60,6 +66,12 @@
   --secondary: #EEE7FF;
   --border: #E5E0EF;
   --destructive: #B42318;
+  --accent-bright: #7C3AED;
+  --warning: #92400E;
+  --warning-soft: #FEF3E2;
+  --destructive-soft: #FDECEA;
+  --success-soft: #E8F8EE;
+  --skeleton: #ECE9F3;
   /* Everything below follows the brand colours or is a web-only tone. */
   --card-foreground: var(--foreground);
   --popover: var(--card);

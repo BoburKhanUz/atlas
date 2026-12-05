@@ -1,0 +1,216 @@
+import AxeBuilder from '@axe-core/playwright'
+import type { Page, Response } from '@playwright/test'
+import { expect, test } from './fixtures'
+import { signedInSuperAdmin } from './admin-helpers'
+import { registerViaApi, uniqueUser } from './helpers'
+
+// The dashboard (docs/plan/B8.md: Boshqaruv paneli, stories 15, 18, 30): every figure shown is the API's.
+type Figures = { calls: number; costUsd: number | null; failureShare: number | null; avgLatencyMs: number | null }
+type Dashboard = {
+  period: { key: string }
+  users: { total: number; newUsers: { current: number; previous: number }; active: { current: number; previous: number } }
+  ai: { current: Figures; previous: Figures }
+  series: { unit: string; buckets: { start: string; newUsers: number; aiCalls: { feature: string; calls: number }[] }[] }
+  budget: { month: string; costUsd: number | null; budgetUsd: number | null; share: number | null }
+  corrections: { analysedItems: number; correctedItems: number; correctedShare: number | null }
+  activity: { itemsAdded: number; candidatesShown: number; savedOutfits: number; stylistMessages: number }
+}
+type Status = Record<'api' | 'database' | 'worker' | 'storage' | 'openai', { state: string }>
+type Actor = { kind: string; name: string | null; email: string }
+type Audit = { entries: { actor: Actor }[] }
+
+/** "1 232": the panel's thousands separator, worked out here apart from the page's code. */
+const spaced = (n: number) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+const isDashboard = (r: Response, period = '7d') => {
+  const url = new URL(r.url())
+  return url.pathname === '/api/admin/v1/dashboard' && (url.searchParams.get('period') ?? '7d') === period
+}
+/** Who made an entry, as the panel names them: an admin by name, the server command and the worker by what they are. */
+const who = (a: Actor) => (a.kind === 'admin' ? (a.name ?? a.email) : a.kind === 'command' ? 'Server buyrug‘i' : a.kind === 'server' ? 'Server' : a.email)
+const STATE = { ok: 'Ishlayapti', slow: 'Sekin', down: 'Ishlamayapti', unknown: 'Ma’lumot yo‘q' } as Record<string, string>
+
+async function openDashboard(page: Page) {
+  const dashboard = page.waitForResponse((r) => isDashboard(r))
+  const status = page.waitForResponse((r) => r.url().endsWith('/api/admin/v1/status'))
+  const audit = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/admin/v1/audit')
+  await signedInSuperAdmin(page, 'dash')
+  return {
+    dashboard: (await (await dashboard).json()) as Dashboard,
+    status: (await (await status).json()) as Status,
+    audit: (await (await audit).json()) as Audit,
+  }
+}
+
+test.describe('admin dashboard', () => {
+  test('the KPIs, the charts, the budget, quality, activity, the status and the last actions are the API answers', async ({ page, request }) => {
+    await registerViaApi(request, uniqueUser('dash')) // at least one sign-up in the period
+    const { dashboard: d, status, audit } = await openDashboard(page)
+    expect(d.users.newUsers.current).toBeGreaterThan(0)
+    await expect(page.getByRole('button', { name: '7 kun' })).toHaveAttribute('aria-pressed', 'true')
+
+    const card = (name: string) => page.getByRole('region', { name, exact: true })
+    await expect(card('Jami foydalanuvchilar')).toContainText(spaced(d.users.total))
+    await expect(card('Jami foydalanuvchilar')).toContainText(`+${spaced(d.users.newUsers.current)} shu davrda`)
+    // a KPI whose period and period before both counted nothing has no data yet (story 18)
+    const kpi = async (name: string, current: number, previous: number) =>
+      expect(card(name)).toContainText(current + previous === 0 ? 'Hozircha ma’lumot yo‘q' : spaced(current))
+    await kpi('Yangi foydalanuvchilar', d.users.newUsers.current, d.users.newUsers.previous)
+    await kpi('Faol foydalanuvchilar', d.users.active.current, d.users.active.previous)
+    await kpi('AI so‘rovlari', d.ai.current.calls, d.ai.previous.calls)
+    // no call in either period: no data, whatever the cost reads (the server sends 0 for no call)
+    const cost = d.ai.current.costUsd
+    if (d.ai.current.calls + d.ai.previous.calls === 0) await expect(card('AI xarajati')).toContainText('Hozircha ma’lumot yo‘q')
+    else if (cost === null) await expect(card('AI xarajati')).toContainText('Narx noma’lum')
+    else await expect(card('AI xarajati')).toContainText(`$${cost.toFixed(2).replace('.', ',')}`)
+
+    // the charts: one bar (group) per bucket, titles follow the period
+    await expect(card('Yangi foydalanuvchilar · 7 kun').locator('[data-bucket]')).toHaveCount(d.series.buckets.length)
+    // (the mock AI of the e2e run makes no call for these users: the stacked chart is checked below with calls put in)
+    const anyCall = d.series.buckets.some((b) => b.aiCalls.some((c) => c.calls > 0))
+    await expect(card('AI so‘rovlari · 7 kun').locator('[data-bucket]')).toHaveCount(anyCall ? d.series.buckets.length : 0)
+
+    // this month's cost against the budget: the KPI's word with the month ("AI xarajati · dekabr")
+    const budget = page.getByRole('region', { name: /^AI xarajati · [a-z‘]+$/ })
+    // the warnings line belongs to a set budget: without one no warning is sent
+    if (d.budget.budgetUsd === null) {
+      await expect(budget).toContainText('Byudjet belgilanmagan')
+      await expect(budget).not.toContainText('70% va 90% da ogohlantirish yuboriladi')
+    } else {
+      await expect(budget).toContainText(`$${spaced(d.budget.budgetUsd)},00`)
+      await expect(budget).toContainText('70% va 90% da ogohlantirish yuboriladi')
+    }
+
+    const activity = card('Faollik · 7 kun')
+    const counts = [d.activity.itemsAdded, d.activity.candidatesShown, d.activity.savedOutfits, d.activity.stylistMessages]
+    if (counts.every((n) => n === 0)) await expect(activity).toContainText('Hozircha ma’lumot yo‘q')
+    else for (const n of counts) await expect(activity).toContainText(spaced(n))
+
+    const health = card('Tizim holati')
+    for (const [key, label] of [['api', 'API'], ['database', 'Ma’lumotlar bazasi'], ['worker', 'Fon ishlari'], ['storage', 'Fayl ombori'], ['openai', 'OpenAI']] as const) {
+      await expect(health.getByRole('listitem').filter({ hasText: label })).toContainText(STATE[status[key].state])
+    }
+
+    const recent = card('So‘nggi amallar').getByRole('listitem')
+    await expect(recent).toHaveCount(Math.min(5, audit.entries.length))
+    for (const [i, e] of audit.entries.slice(0, 5).entries()) await expect(recent.nth(i)).toContainText(who(e.actor))
+  })
+
+  test('the period switch asks the API for that period and keeps it in the address', async ({ page }) => {
+    await openDashboard(page)
+    for (const [label, key, title] of [['Bugun', 'today', 'Bugun'], ['30 kun', '30d', '30 kun']] as const) {
+      const answer = page.waitForResponse((r) => isDashboard(r, key))
+      await page.getByRole('button', { name: label }).click()
+      const d = (await (await answer).json()) as Dashboard
+      expect(d.period.key).toBe(key)
+      expect(new URL(page.url()).searchParams.get('period')).toBe(key)
+      await expect(page.getByRole('button', { name: label })).toHaveAttribute('aria-pressed', 'true')
+      await expect(page.getByRole('region', { name: `Yangi foydalanuvchilar · ${title}` }).locator('[data-bucket]')).toHaveCount(d.series.buckets.length)
+      expect(d.series.unit).toBe(key === 'today' ? 'hour' : 'day')
+    }
+  })
+
+  test('the AI chart stacks the four parts per bucket, with each part named and counted', async ({ page }) => {
+    await page.route('**/api/admin/v1/dashboard*', async (route) => {
+      const real = (await (await route.fetch()).json()) as Dashboard
+      // calls put into the real answer: bucket i has i+1 of the first part, 2 of the second, none of the third, 1 of the fourth
+      const buckets = real.series.buckets.map((b, i) => ({ ...b, aiCalls: b.aiCalls.map((c, p) => ({ ...c, calls: [i + 1, 2, 0, 1][p] })) }))
+      await route.fulfill({ json: { ...real, series: { ...real.series, buckets } }, headers: { 'cache-control': 'no-store' } })
+    })
+    const { dashboard: d } = await openDashboard(page)
+    const n = d.series.buckets.length
+    const chart = page.getByRole('region', { name: 'AI so‘rovlari · 7 kun', exact: true })
+    await expect(chart.locator('[data-bucket]')).toHaveCount(n)
+    await expect(chart.locator('[data-bucket]').first().locator('rect')).toHaveCount(3) // a part with no call draws nothing
+    const legend = chart.getByRole('listitem')
+    await expect(legend).toHaveText([
+      `Kiyim tahlili${spaced((n * (n + 1)) / 2)}`,
+      `Obraz tushuntirishi${spaced(2 * n)}`,
+      'Stilist suhbati0',
+      `Rang tahlili${spaced(n)}`,
+    ])
+    await expect(chart).toContainText(`Jami: ${spaced((n * (n + 1)) / 2 + 3 * n)}`)
+  })
+
+  test('a period with nothing: each card says "Hozircha ma’lumot yo‘q", not zeros as if measured', async ({ page }) => {
+    await page.route('**/api/admin/v1/dashboard*', async (route) => {
+      const real = (await (await route.fetch()).json()) as Dashboard
+      // the figures the server sends for a period with no call (cost 0, not unknown)
+      const zero: Figures & Record<string, unknown> = { calls: 0, failures: 0, failureShare: null, avgLatencyMs: null, inputTokens: 0, outputTokens: 0, costUsd: 0 }
+      const empty: Dashboard = {
+        ...real,
+        users: { total: 0, newUsers: { current: 0, previous: 0 }, active: { current: 0, previous: 0 } },
+        ai: { current: zero, previous: zero },
+        series: { ...real.series, buckets: real.series.buckets.map((b) => ({ ...b, newUsers: 0, aiCalls: b.aiCalls.map((c) => ({ ...c, calls: 0 })) })) },
+        corrections: { analysedItems: 0, correctedItems: 0, correctedShare: null },
+        activity: { itemsAdded: 0, candidatesShown: 0, savedOutfits: 0, stylistMessages: 0 },
+      }
+      await route.fulfill({ json: empty, headers: { 'cache-control': 'no-store' } })
+    })
+    await page.route('**/api/admin/v1/audit*', (route) => route.fulfill({ json: { entries: [], page: 1, pageSize: 50, total: 0, admins: [] }, headers: { 'cache-control': 'no-store' } }))
+    await openDashboard(page)
+    const kpis = ['Jami foydalanuvchilar', 'Yangi foydalanuvchilar', 'Faol foydalanuvchilar', 'AI so‘rovlari', 'AI xarajati']
+    for (const name of [...kpis, 'Yangi foydalanuvchilar · 7 kun', 'AI so‘rovlari · 7 kun', 'AI sifati', 'Faollik · 7 kun', 'So‘nggi amallar']) {
+      const card = page.getByRole('region', { name, exact: true })
+      await expect(card, name).toContainText('Hozircha ma’lumot yo‘q')
+      await expect(card.locator('[data-bucket]'), name).toHaveCount(0)
+    }
+  })
+
+  test('a failed dashboard answer: its cards offer "Qayta urinish"; the status and the last actions still show', async ({ page }) => {
+    let failures = 1
+    await page.route('**/api/admin/v1/dashboard*', async (route) => {
+      if (failures-- > 0) {
+        await route.fulfill({ status: 500, json: { error: 'Serverda xatolik yuz berdi. Keyinroq qayta urinib ko‘ring.', code: 'INTERNAL', requestId: 'e2e' } })
+      } else {
+        await route.continue()
+      }
+    })
+    const { status } = await openDashboard(page)
+    const failed = page.getByRole('main').getByRole('alert').filter({ hasText: 'Ma’lumotlarni yuklab bo‘lmadi' })
+    await expect(failed).toHaveCount(1) // one message for the cards of the one answer
+    await expect(page.getByRole('region', { name: 'Tizim holati' })).toContainText(STATE[status.api.state])
+    await expect(page.getByRole('region', { name: 'So‘nggi amallar' }).getByRole('listitem').first()).toBeVisible()
+
+    const again = page.waitForResponse((r) => isDashboard(r) && r.status() === 200)
+    await failed.getByRole('button', { name: 'Qayta urinish' }).click()
+    await again
+    await expect(failed).toHaveCount(0)
+    await expect(page.getByRole('region', { name: 'Jami foydalanuvchilar', exact: true })).toBeVisible()
+  })
+
+  test('at 768 px the menu folds into a button; open, it holds the focus and the page behind is out of reach', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1000 })
+    await openDashboard(page)
+    const menu = page.getByRole('navigation', { name: 'Asosiy menyu' })
+    await expect(menu).toBeHidden()
+    const toggle = page.getByRole('button', { name: 'Menyu', exact: true })
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    await toggle.click()
+    await expect(menu).toBeVisible()
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true')
+    const dialog = page.getByRole('dialog', { name: 'Asosiy menyu' })
+    await expect(dialog).toHaveAttribute('aria-modal', 'true')
+    await expect(dialog.getByRole('button', { name: 'Menyuni yopish' })).toBeFocused() // the focus went into the menu
+    const behindInert = () => page.locator('main').evaluate((el) => el.closest('[inert]') !== null)
+    expect(await behindInert()).toBe(true) // the page behind takes no focus or click
+    for (let i = 0; i < 8; i++) {
+      await page.keyboard.press('Tab')
+      expect(await dialog.evaluate((el) => el.contains(document.activeElement))).toBe(true)
+    }
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+    await expect(toggle).toBeFocused() // back to the button that opened it
+    expect(await behindInert()).toBe(false)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true) // no sideways scroll
+  })
+
+  for (const width of [1440, 1280, 768]) {
+    test(`at ${width} px the dashboard has no WCAG A/AA violation`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 })
+      await openDashboard(page)
+      await page.waitForLoadState('networkidle')
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+      expect(violations.map((v) => `${v.id}: ${v.help} — ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
+    })
+  }
+})

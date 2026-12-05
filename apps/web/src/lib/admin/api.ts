@@ -1,0 +1,95 @@
+/**
+ * The browser's calls to the Go admin API (`/api/admin/v1`, docs/plan/B8.md)
+ * on the same origin. The session is the HttpOnly admin cookie, sent by the
+ * browser on same-origin requests only (it is limited to /api/admin and
+ * SameSite=Strict); the page never sees it. Answers are never cached.
+ *
+ * Refusals are thrown as AdminApiError with the server's Uzbek words. A 401
+ * on a signed-in request means the session ended (30 idle minutes, 12 hours,
+ * a disabled admin): the panel is told through onSessionEnded and shows the
+ * sign-in page. The sign-in steps' own 401s are answers to show, not an
+ * ended session.
+ */
+import { createTranslator } from 'next-intl'
+import uzMessages from '../../../messages/uz.json'
+import type { AdminMeResponse } from './types'
+
+const tErrors = createTranslator({ locale: 'uz', messages: uzMessages, namespace: 'errors' })
+const tAdmin = createTranslator({ locale: 'uz', messages: uzMessages, namespace: 'admin.errors' })
+
+const BASE = '/api/admin/v1'
+
+export class AdminApiError extends Error {
+  readonly code: string
+  readonly status: number
+  constructor(message: string, code: string, status: number) {
+    super(message)
+    this.name = 'AdminApiError'
+    this.code = code
+    this.status = status
+  }
+}
+
+let sessionEnded: (() => void) | null = null
+
+/** Sets (or, with null, clears) what the panel does when a signed-in request answers 401. */
+export function onSessionEnded(handler: (() => void) | null) {
+  sessionEnded = handler
+}
+
+async function readBody(res: Response): Promise<unknown> {
+  const text = await res.text()
+  if (!text) return null
+  try {
+    return JSON.parse(text)
+  } catch {
+    return null
+  }
+}
+
+function refusal(res: Response, body: unknown): AdminApiError {
+  const envelope = body && typeof body === 'object' ? (body as Record<string, unknown>) : null
+  const code = typeof envelope?.code === 'string' ? envelope.code : `HTTP_${res.status}`
+  let message = typeof envelope?.error === 'string' && envelope.error ? envelope.error : tErrors('request', { status: res.status })
+  if (res.status === 429) {
+    const seconds = Number(res.headers.get('retry-after'))
+    if (Number.isFinite(seconds) && seconds > 0) message = tAdmin('tooManyAttempts', { minutes: Math.ceil(seconds / 60) })
+  }
+  return new AdminApiError(message, code, res.status)
+}
+
+async function call<T>(method: string, path: string, body?: unknown, reportEnded = true): Promise<T> {
+  let res: Response
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      method,
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new AdminApiError(tErrors('network'), 'NETWORK_ERROR', 0)
+  }
+  const data = await readBody(res)
+  if (!res.ok) {
+    if (res.status === 401 && reportEnded && !path.startsWith('/auth/')) sessionEnded?.()
+    throw refusal(res, data)
+  }
+  return data as T
+}
+
+/** The signed-in admin: the panel's first question. Its 401 means no session yet, which is not an ended one, so only the caller hears it. */
+export function adminMe(): Promise<AdminMeResponse> {
+  return call<AdminMeResponse>('GET', '/me', undefined, false)
+}
+
+/** GETs an admin API path ("/dashboard?period=7d"). */
+export function adminGet<T>(path: string): Promise<T> {
+  return call<T>('GET', path)
+}
+
+/** Sends a JSON body (or, for an operation that takes none, nothing) to an admin API path. */
+export function adminSend<T>(method: 'POST' | 'PUT', path: string, body?: unknown): Promise<T> {
+  return call<T>(method, path, body)
+}
