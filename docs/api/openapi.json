@@ -991,7 +991,8 @@
               "RESET_TOKEN_INVALID",
               "PASSWORD_RESET_UNAVAILABLE",
               "CONSENT_REQUIRED",
-              "APP_UPDATE_REQUIRED"
+              "APP_UPDATE_REQUIRED",
+              "ACCOUNT_BLOCKED"
             ],
             "type": "string"
           },
@@ -3991,7 +3992,7 @@
     }
   },
   "info": {
-    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) on every request; when the server has a minimum app version, a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md).",
+    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) on every request; when the server has a minimum app version, a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked.",
     "title": "ATLAS API",
     "version": "0.2.1"
   },
@@ -4574,9 +4575,10 @@
                 }
               }
             },
-            "description": "Error. code: FORBIDDEN",
+            "description": "Error. code: FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -4789,6 +4791,19 @@
             "description": "Error. code: UNAUTHORIZED",
             "x-error-codes": [
               "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "ACCOUNT_BLOCKED"
             ]
           },
           "413": {
@@ -5013,6 +5028,19 @@
             "description": "Error. code: UNAUTHORIZED",
             "x-error-codes": [
               "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -5395,6 +5423,19 @@
               "SESSION_REVOKED"
             ]
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "ACCOUNT_BLOCKED"
+            ]
+          },
           "413": {
             "content": {
               "application/json": {
@@ -5719,10 +5760,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "426": {
@@ -5799,9 +5841,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED",
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
             "x-error-codes": [
-              "CONSENT_REQUIRED"
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "426": {
@@ -5914,10 +5957,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "413": {
@@ -6144,9 +6188,10 @@
                 }
               }
             },
-            "description": "Error. code: FORBIDDEN",
+            "description": "Error. code: FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "413": {
@@ -6407,9 +6452,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED",
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
             "x-error-codes": [
-              "CONSENT_REQUIRED"
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "426": {
@@ -6510,10 +6556,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "413": {
@@ -6629,10 +6676,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "413": {
@@ -6769,10 +6817,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -6886,9 +6935,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED",
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
             "x-error-codes": [
-              "CONSENT_REQUIRED"
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -7013,10 +7063,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -7156,10 +7207,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -7264,9 +7316,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED",
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
             "x-error-codes": [
-              "CONSENT_REQUIRED"
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -7380,10 +7433,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "413": {
@@ -7519,10 +7573,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -7691,9 +7746,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED",
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
             "x-error-codes": [
-              "CONSENT_REQUIRED"
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "426": {
@@ -7796,9 +7852,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED",
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
             "x-error-codes": [
-              "CONSENT_REQUIRED"
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -7944,9 +8001,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED",
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
             "x-error-codes": [
-              "CONSENT_REQUIRED"
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "426": {
@@ -8082,10 +8140,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -8307,10 +8366,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -8424,9 +8484,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED",
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
             "x-error-codes": [
-              "CONSENT_REQUIRED"
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -8551,10 +8612,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "FORBIDDEN"
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "404": {
@@ -8694,9 +8756,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED",
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
             "x-error-codes": [
-              "CONSENT_REQUIRED"
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
             ]
           },
           "426": {

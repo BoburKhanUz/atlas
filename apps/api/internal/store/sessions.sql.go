@@ -305,6 +305,7 @@ SELECT EXISTS (
     JOIN "SessionFamily" f ON f."id" = s."familyId"
    WHERE s."id" = $1 AND s."userId" = $2
      AND f."revokedAt" IS NULL
+     AND NOT EXISTS (SELECT 1 FROM "User" u WHERE u."id" = s."userId" AND u."blockedAt" IS NOT NULL)
      AND (s."revokedAt" IS NULL OR s."replacedById" IS NOT NULL)
 ) AS alive
 `
@@ -316,9 +317,12 @@ type SessionIsAliveParams struct {
 
 // Whether an access token's session still stands, checked on every
 // authenticated request: its family is not revoked (sign-out, reuse, expiry,
-// password reset), and the session itself is live or was only rotated. A
-// rotated session's access token stays good until it expires, so requests
-// in flight during a refresh are not refused.
+// password reset, block), and the session itself is live or was only
+// rotated. A rotated session's access token stays good until it expires, so
+// requests in flight during a refresh are not refused. A blocked user has no
+// live session, even one a sign-in started while the block was committed
+// (only the mark is checked: an account deleted mid-request is the
+// handlers' "not found", not a dead session).
 func (q *Queries) SessionIsAlive(ctx context.Context, arg SessionIsAliveParams) (bool, error) {
 	row := q.db.QueryRow(ctx, sessionIsAlive, arg.ID, arg.UserID)
 	var alive bool

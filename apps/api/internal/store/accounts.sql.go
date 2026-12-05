@@ -288,7 +288,7 @@ func (q *Queries) SetPasswordHash(ctx context.Context, arg SetPasswordHashParams
 
 const userByEmail = `-- name: UserByEmail :one
 
-SELECT "id", "email", "name", "passwordHash" FROM "User" WHERE "email" = $1
+SELECT "id", "email", "name", "passwordHash", "blockedAt" FROM "User" WHERE "email" = $1
 `
 
 type UserByEmailRow struct {
@@ -296,6 +296,7 @@ type UserByEmailRow struct {
 	Email        string
 	Name         *string
 	PasswordHash string
+	BlockedAt    *time.Time
 }
 
 // Accounts (internal/accounts): registration, sign-in, the signed-in user.
@@ -309,6 +310,7 @@ func (q *Queries) UserByEmail(ctx context.Context, email string) (UserByEmailRow
 		&i.Email,
 		&i.Name,
 		&i.PasswordHash,
+		&i.BlockedAt,
 	)
 	return i, err
 }
@@ -334,4 +336,16 @@ func (q *Queries) UserByID(ctx context.Context, id string) (UserByIDRow, error) 
 		&i.CreatedAt,
 	)
 	return i, err
+}
+
+const userIsBlocked = `-- name: UserIsBlocked :one
+SELECT EXISTS (SELECT 1 FROM "User" WHERE "id" = $1 AND "blockedAt" IS NOT NULL) AS blocked
+`
+
+// Whether an account is blocked by an admin (B8); false for no account.
+func (q *Queries) UserIsBlocked(ctx context.Context, id string) (bool, error) {
+	row := q.db.QueryRow(ctx, userIsBlocked, id)
+	var blocked bool
+	err := row.Scan(&blocked)
+	return blocked, err
 }

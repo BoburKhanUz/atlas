@@ -81,6 +81,8 @@ const (
 	reasonReuse         = "reuse"
 	reasonExpired       = "expired"
 	reasonPasswordReset = "password_reset"
+	// ReasonBlocked: an admin blocked the account (B8).
+	ReasonBlocked = "blocked"
 )
 
 // User is the account a session belongs to.
@@ -245,6 +247,20 @@ func (s *Service) Refresh(ctx context.Context, refreshToken string, o RefreshOpt
 			return nil
 		} else if err != nil {
 			return fmt.Errorf("lock session: %w", err)
+		}
+
+		// A blocked account (B8) refreshes nothing; a family the block did
+		// not reach (a sign-in committed at the same moment) ends now.
+		blocked, err := q.UserIsBlocked(ctx, current.UserId)
+		if err != nil {
+			return fmt.Errorf("look up the block: %w", err)
+		}
+		if blocked {
+			refusal = apierr.AccountBlocked
+			if family.RevokedAt != nil {
+				return nil
+			}
+			return revokeFamily(ctx, q, family.ID, t, ReasonBlocked)
 		}
 
 		var legacyCutoverAt *time.Time
@@ -509,13 +525,19 @@ func LockUserFamilies(ctx context.Context, tx pgx.Tx, userID string) error {
 // order, so two such calls for one user never deadlock. It returns how many
 // were revoked.
 func RevokeUserFamilies(ctx context.Context, tx pgx.Tx, userID string, t time.Time) (int, error) {
+	return RevokeUserFamiliesFor(ctx, tx, userID, t, reasonPasswordReset)
+}
+
+// RevokeUserFamiliesFor is RevokeUserFamilies with the reason stored
+// (ReasonBlocked for a block).
+func RevokeUserFamiliesFor(ctx context.Context, tx pgx.Tx, userID string, t time.Time, reason string) (int, error) {
 	q := store.New(tx)
 	families, err := q.LockLiveSessionFamiliesOfUser(ctx, userID)
 	if err != nil {
 		return 0, fmt.Errorf("lock the user's session families: %w", err)
 	}
 	for _, id := range families {
-		if err := revokeFamily(ctx, q, id, t, reasonPasswordReset); err != nil {
+		if err := revokeFamily(ctx, q, id, t, reason); err != nil {
 			return 0, err
 		}
 	}

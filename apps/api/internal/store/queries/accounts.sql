@@ -3,7 +3,11 @@
 -- the caller, times from the database clock in UTC.
 
 -- name: UserByEmail :one
-SELECT "id", "email", "name", "passwordHash" FROM "User" WHERE "email" = $1;
+SELECT "id", "email", "name", "passwordHash", "blockedAt" FROM "User" WHERE "email" = $1;
+
+-- name: UserIsBlocked :one
+-- Whether an account is blocked by an admin (B8); false for no account.
+SELECT EXISTS (SELECT 1 FROM "User" WHERE "id" = $1 AND "blockedAt" IS NOT NULL) AS blocked;
 
 -- name: UserByID :one
 SELECT "id", "email", "name", "createdAt" FROM "User" WHERE "id" = $1;

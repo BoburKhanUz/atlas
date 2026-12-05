@@ -318,9 +318,10 @@ void main() {
           'PASSWORD_RESET_UNAVAILABLE',
           'CONSENT_REQUIRED',
           'APP_UPDATE_REQUIRED',
+          'ACCOUNT_BLOCKED',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 33); // 32 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 34); // 33 contract codes + unknown_default_open_api
     });
   });
 }

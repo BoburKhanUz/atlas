@@ -52,9 +52,11 @@ type Gate struct {
 	Consent interface {
 		ConsentRequired(ctx context.Context, userID string) (bool, error)
 	}
-	// Users says whether an account still exists (see goneIsNotFound).
+	// Users says whether an account still exists (see goneIsNotFound) and
+	// whether it is blocked.
 	Users interface {
 		Exists(ctx context.Context, userID string) (bool, error)
+		Blocked(ctx context.Context, userID string) (bool, error)
 	}
 	// Admins finds the signed-in admin of an admin session token (the
 	// admin panel's routes, B8).
@@ -264,6 +266,17 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 		}
 		if rule.access != public && !rule.access.isAdmin() {
 			id, ok, orphan, err := g.authenticate(r)
+			if err == nil && !ok && orphan != "" && rule.access != sessionOptional {
+				// A valid token whose session is gone: a block (B8) says so.
+				blocked, berr := g.Users.Blocked(ctx, orphan)
+				switch {
+				case berr != nil:
+					err = berr
+				case blocked:
+					WriteError(w, r, apierr.New(apierr.AccountBlocked))
+					return
+				}
+			}
 			switch {
 			case err != nil:
 				WriteError(w, r, err)

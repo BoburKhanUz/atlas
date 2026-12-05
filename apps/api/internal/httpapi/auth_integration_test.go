@@ -309,11 +309,10 @@ type answer struct {
 // list for the operation: the cross-site guard applies to every write (the
 // contract lists FORBIDDEN only where a session is required), and starting a
 // session can find the store busy. Their bodies are still checked against
-// the error schema. docs/plan/B2.md records the gap.
+// the error schema. docs/plan/B2.md records the gap. (Sign-in and refresh
+// document 403 since B8, for ACCOUNT_BLOCKED.)
 var knownContractGaps = map[string]bool{
-	"POST /api/v1/auth/login 403":    true,
 	"POST /api/v1/auth/register 403": true,
-	"POST /api/v1/auth/refresh 403":  true,
 	"POST /api/v1/auth/login 503":    true,
 	"POST /api/v1/auth/register 503": true,
 	// B3: the same guard on the two public writes of the password reset.

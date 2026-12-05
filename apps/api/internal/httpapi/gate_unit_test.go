@@ -28,9 +28,15 @@ type sessionsSaying struct {
 func (s sessionsSaying) Alive(context.Context, string, string) (bool, error) { return s.alive, s.err }
 
 type usersSaying struct {
-	exists bool
-	err    error
-	asked  *int
+	exists     bool
+	err        error
+	asked      *int
+	blocked    bool
+	blockedErr error
+}
+
+func (u usersSaying) Blocked(context.Context, string) (bool, error) {
+	return u.blocked, u.blockedErr
 }
 
 func (u usersSaying) Exists(context.Context, string) (bool, error) {
@@ -68,6 +74,10 @@ func TestTheGateWhenTheStoreFailsOrTheAccountIsGone(t *testing.T) {
 		{"session check fails", "GET /api/v1/profile", token, sessionsSaying{err: broken}, usersSaying{}, http.StatusInternalServerError, "INTERNAL", 0},
 		{"session check fails, deletion route", "DELETE /api/v1/account", token, sessionsSaying{err: broken}, usersSaying{}, http.StatusInternalServerError, "INTERNAL", 0},
 		{"live session, deletion route", "DELETE /api/v1/account", token, sessionsSaying{alive: true}, usersSaying{exists: false}, http.StatusNoContent, "", 0},
+		{"blocked account", "GET /api/v1/profile", token, sessionsSaying{}, usersSaying{exists: true, blocked: true}, http.StatusForbidden, "ACCOUNT_BLOCKED", 0},
+		{"blocked account, deletion route", "DELETE /api/v1/account", token, sessionsSaying{}, usersSaying{exists: true, blocked: true}, http.StatusForbidden, "ACCOUNT_BLOCKED", 0},
+		{"block look-up fails", "GET /api/v1/profile", token, sessionsSaying{}, usersSaying{blockedErr: broken}, http.StatusInternalServerError, "INTERNAL", 0},
+		{"blocked account, expired token", "GET /api/v1/profile", expired, sessionsSaying{}, usersSaying{blocked: true}, http.StatusUnauthorized, "UNAUTHORIZED", 0},
 	} {
 		asked := 0
 		c.users.asked = &asked

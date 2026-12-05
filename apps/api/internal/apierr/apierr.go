@@ -46,6 +46,7 @@ const (
 	PasswordResetUnavailable Code = "PASSWORD_RESET_UNAVAILABLE"
 	ConsentRequired          Code = "CONSENT_REQUIRED"
 	AppUpdateRequired        Code = "APP_UPDATE_REQUIRED"
+	AccountBlocked           Code = "ACCOUNT_BLOCKED"
 )
 
 type entry struct {
@@ -90,11 +91,13 @@ var table = map[Code]entry{
 	PasswordResetUnavailable: {http.StatusServiceUnavailable, "Parolni tiklash hozircha ishlamayapti. Keyinroq qayta urinib ko‘ring."},
 	ConsentRequired:          {http.StatusForbidden, "Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling."},
 	AppUpdateRequired:        {http.StatusUpgradeRequired, "Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang."},
+	// Owner decision D5 (docs/plan/B8.md); the app adds the support contacts.
+	AccountBlocked: {http.StatusForbidden, "Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing."},
 }
 
 // order is the contract's order (for Codes).
 var order = []Code{
-	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired,
+	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired, AccountBlocked,
 }
 
 // Codes returns every code, in the contract's order.

@@ -73,14 +73,18 @@ SELECT "id" FROM "SessionFamily" WHERE "userId" = $1 AND "revokedAt" IS NULL ORD
 -- name: SessionIsAlive :one
 -- Whether an access token's session still stands, checked on every
 -- authenticated request: its family is not revoked (sign-out, reuse, expiry,
--- password reset), and the session itself is live or was only rotated. A
--- rotated session's access token stays good until it expires, so requests
--- in flight during a refresh are not refused.
+-- password reset, block), and the session itself is live or was only
+-- rotated. A rotated session's access token stays good until it expires, so
+-- requests in flight during a refresh are not refused. A blocked user has no
+-- live session, even one a sign-in started while the block was committed
+-- (only the mark is checked: an account deleted mid-request is the
+-- handlers' "not found", not a dead session).
 SELECT EXISTS (
   SELECT 1
     FROM "Session" s
     JOIN "SessionFamily" f ON f."id" = s."familyId"
    WHERE s."id" = sqlc.arg(id) AND s."userId" = sqlc.arg(user_id)
      AND f."revokedAt" IS NULL
+     AND NOT EXISTS (SELECT 1 FROM "User" u WHERE u."id" = s."userId" AND u."blockedAt" IS NOT NULL)
      AND (s."revokedAt" IS NULL OR s."replacedById" IS NOT NULL)
 ) AS alive;

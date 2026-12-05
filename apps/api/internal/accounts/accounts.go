@@ -270,6 +270,12 @@ func (s *Service) Login(ctx context.Context, in LoginInput, c Client) (session.U
 		return session.User{}, session.Issued{}, apierr.With(apierr.Unauthorized, MsgInvalidCredentials)
 	}
 
+	// A blocked account (B8) is told so, but only after the right password:
+	// the e-mail alone reveals nothing. The attempt stays counted.
+	if row.BlockedAt != nil {
+		return session.User{}, session.Issued{}, apierr.New(apierr.AccountBlocked)
+	}
+
 	// The attempt succeeded: it is not counted. Earlier failures stay.
 	if err := s.limiter.Refund(ctx, hits...); err != nil {
 		s.log.WarnContext(ctx, "sign-in: the attempt could not be given back to the rate limiter", "err", err.Error())
@@ -338,6 +344,16 @@ func (s *Service) Exists(ctx context.Context, userID string) (bool, error) {
 	default:
 		return false, fmt.Errorf("look up the user: %w", err)
 	}
+}
+
+// Blocked reports whether an admin blocked the account (false when there is
+// no account).
+func (s *Service) Blocked(ctx context.Context, userID string) (bool, error) {
+	blocked, err := store.New(s.pool).UserIsBlocked(ctx, userID)
+	if err != nil {
+		return false, fmt.Errorf("look up the block: %w", err)
+	}
+	return blocked, nil
 }
 
 // Me returns the user of an authenticated request.
