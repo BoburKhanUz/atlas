@@ -113,9 +113,9 @@ export function Field({ label, hint, className, ...input }: { label: string; hin
       </label>
       <input
         id={id}
-        aria-describedby={hintId}
-        className="h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none transition-[box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:opacity-60"
+        className="h-11 w-full rounded-lg border border-input bg-card px-3 text-base outline-none transition-[box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 disabled:opacity-60 aria-invalid:border-destructive"
         {...input}
+        aria-describedby={[hintId, input['aria-describedby']].filter(Boolean).join(' ') || undefined}
       />
       {hint && (
         <p id={hintId} className="text-sm text-muted-foreground">

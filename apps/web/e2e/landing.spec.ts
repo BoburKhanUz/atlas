@@ -4,6 +4,7 @@ import { createHmac, randomUUID } from 'node:crypto'
 import type { APIRequestContext, PlaywrightWorkerArgs, TestInfo } from '@playwright/test'
 import { contractViolation } from '../api-e2e/contract'
 import { expect, test } from './fixtures'
+import { signedInSuperAdmin as signedInOnPanel } from './admin-helpers'
 
 /**
  * The landing page (docs/plan/W0.md): public, built to the approved mockup, with the
@@ -171,6 +172,31 @@ test.describe('store badges', () => {
 
     // Both cleared: every badge waits.
     await putStores(request, { googlePlay: null, appStore: null })
+    await page.goto(LANDING)
+    await expect(page.getByText('Tez kunda')).toHaveCount(4)
+    await expect(page.locator('a[href*="play.google.com"], a[href*="apps.apple.com"]')).toHaveCount(0)
+  })
+
+  test('the links a Super Admin saves in Tizim sozlamalari reach the landing page; cleared there, "Tez kunda" is back', async ({ page }) => {
+    const googlePlay = 'https://play.google.com/store/apps/details?id=uz.lookly.app'
+    const appStore = 'https://apps.apple.com/uz/app/lookly/id6740000000'
+    await signedInOnPanel(page, 'landing-panel')
+    const stores = page.getByRole('main').getByRole('region', { name: 'Landing sahifa', exact: true })
+    const saveStores = async (play: string, apple: string) => {
+      await page.goto('/admin/settings')
+      await stores.getByLabel('Google Play havolasi', { exact: true }).fill(play)
+      await stores.getByLabel('App Store havolasi', { exact: true }).fill(apple)
+      await stores.getByRole('button', { name: 'Saqlash' }).click()
+      await expect(stores.getByRole('status')).toHaveText('Saqlandi')
+    }
+
+    await saveStores(googlePlay, appStore)
+    await page.goto(LANDING)
+    await expect(page.locator(`a[href="${googlePlay}"]`)).toHaveCount(2)
+    await expect(page.locator(`a[href="${appStore}"]`)).toHaveCount(2)
+    await expect(page.getByText('Tez kunda')).toHaveCount(0)
+
+    await saveStores('', '')
     await page.goto(LANDING)
     await expect(page.getByText('Tez kunda')).toHaveCount(4)
     await expect(page.locator('a[href*="play.google.com"], a[href*="apps.apple.com"]')).toHaveCount(0)

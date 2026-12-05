@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import { adminGet } from '@/lib/admin/api'
+import { adminGet, errorText } from '@/lib/admin/api'
 
 export type Loaded<T> = { state: 'loading' } | { state: 'error'; message: string; status: number } | { state: 'ready'; data: T }
 
@@ -26,7 +26,7 @@ export function useAdminData<T>(path: string): { result: Loaded<T>; retry: () =>
       (err) => {
         if (!alive || err?.status === 401) return
         const status = typeof err?.status === 'number' ? err.status : 0
-        setLoaded({ key, path, result: { state: 'error', message: err instanceof Error ? err.message : String(err), status } })
+        setLoaded({ key, path, result: { state: 'error', message: errorText(err), status } })
       },
     )
     return () => {

@@ -62,6 +62,13 @@ export type AuditEntry = {
   ip: string | null
 }
 
+/** Tizim sozlamalari as served: a value not set, or stored in a form that is not valid, is null. */
+export type AdminSettings = {
+  support: { email: string | null; telegram: string | null; faqUrl: string | null }
+  stores: { googlePlay: string | null; appStore: string | null }
+  aiBudget: { monthlyBudgetUsd: number | null }
+}
+
 export type AdminAuditList = {
   entries: AuditEntry[]
   page: number

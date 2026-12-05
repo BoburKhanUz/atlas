@@ -4,7 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { Ban, BarChart3, CircleCheck, Sparkles, Trash2, UserRound, type LucideIcon } from 'lucide-react'
-import { AdminApiError, adminSend } from '@/lib/admin/api'
+import { AdminApiError, adminSend, errorText } from '@/lib/admin/api'
 import { formatCount, tashkentDateTime } from '@/lib/admin/format'
 import { AI_PART_LABELS, BLOCK_REASON_LABELS, CLIENT_LABELS, USER_STATUS_LABELS, type BlockReason } from '@/lib/admin/labels'
 import type { AdminUserBlock, AdminUserCard } from '@/lib/admin/types'
@@ -26,8 +26,6 @@ import { useAdminData } from './use-admin-data'
 
 const NOTE_MAX = 500
 const REASONS = Object.keys(BLOCK_REASON_LABELS) as BlockReason[]
-
-const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 function Line({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -82,7 +80,7 @@ function BlockDialog({ userId, open, onClose, onOutcome }: { userId: string; ope
       if (err instanceof AdminApiError && err.status === 409) {
         close()
         onOutcome({ conflict: err.message })
-      } else setError(message(err))
+      } else setError(errorText(err))
     }
   }
   return (
@@ -159,7 +157,7 @@ function UnblockDialog({ userId, open, onClose, onOutcome }: { userId: string; o
       if (err instanceof AdminApiError && err.status === 409) {
         close()
         onOutcome({ conflict: err.message })
-      } else setError(message(err))
+      } else setError(errorText(err))
     }
   }
   return (
@@ -201,7 +199,7 @@ function DeleteDialog({ userId, email, open, onClose, onDeleted }: { userId: str
       close()
       onDeleted()
     } catch (err) {
-      setError(message(err))
+      setError(errorText(err))
     } finally {
       setBusy(false)
     }

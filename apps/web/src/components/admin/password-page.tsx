@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { useTranslations } from 'next-intl'
-import { adminSend } from '@/lib/admin/api'
+import { adminSend, errorText } from '@/lib/admin/api'
 import { cn } from '@/lib/utils'
 import { AdminPage } from './shell'
 import { CARD, Field, FormDone, FormError, PrimaryButton } from './ui'
@@ -39,7 +39,7 @@ export function PasswordPage() {
       setCode('')
       setDone(true)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(errorText(err))
     } finally {
       setBusy(false)
     }

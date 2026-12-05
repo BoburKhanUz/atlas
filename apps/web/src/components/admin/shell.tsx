@@ -4,8 +4,8 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Activity, ArrowLeft, FileText, CreditCard, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
-import { adminMe, adminSend, onSessionEnded } from '@/lib/admin/api'
+import { Activity, ArrowLeft, FileText, CreditCard, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
+import { adminMe, adminSend, onSessionEnded, errorText } from '@/lib/admin/api'
 import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
 import type { AdminProfile, Period } from '@/lib/admin/types'
@@ -30,6 +30,7 @@ const NAV: NavItem[] = [
 ]
 // After Obuna va to‘lovlar.
 const NAV_AFTER: NavItem[] = [
+  { href: '/admin/settings', key: 'settings', icon: Settings },
   { href: '/admin/status', key: 'status', icon: Activity },
   { href: '/admin/audit', key: 'audit', icon: FileText },
 ]
@@ -59,7 +60,7 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
       await adminSend('POST', '/auth/logout')
       router.replace('/admin/login')
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      setError(errorText(err))
     }
   }
 
@@ -163,7 +164,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         if (!alive) return
         // No session yet: the sign-in page, without "Seans tugadi".
         if (err?.status === 401) router.replace(signInPath(here()))
-        else setFailure(err instanceof Error ? err.message : String(err))
+        else setFailure(errorText(err))
       },
     )
     return () => {

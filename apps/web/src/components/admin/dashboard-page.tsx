@@ -172,7 +172,15 @@ function BudgetCard({ d }: { d: AdminDashboard }) {
         <div className="flex flex-col gap-1">
           <p className="text-[32px] font-extrabold leading-tight tracking-tight">{cost}</p>
           <p className="font-semibold">{t('budgetUnset')}</p>
-          <p className="text-sm text-muted-foreground">{t('budgetUnsetHint')}</p>
+          <p className="text-sm text-muted-foreground">
+            {t.rich('budgetUnsetHint', {
+              link: (chunks) => (
+                <Link href="/admin/settings#ai-budget" className="font-semibold text-primary hover:underline">
+                  {chunks}
+                </Link>
+              ),
+            })}
+          </p>
         </div>
       ) : (
         <div className="flex flex-col gap-3">

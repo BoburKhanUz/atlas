@@ -79,6 +79,11 @@ async function call<T>(method: string, path: string, body?: unknown, reportEnded
   return data as T
 }
 
+/** A failure's words for the page: an AdminApiError's are the server's (or the network's) Uzbek message. */
+export function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err)
+}
+
 /** The signed-in admin: the panel's first question. Its 401 means no session yet, which is not an ended one, so only the caller hears it. */
 export function adminMe(): Promise<AdminMeResponse> {
   return call<AdminMeResponse>('GET', '/me', undefined, false)
