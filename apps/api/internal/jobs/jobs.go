@@ -171,6 +171,16 @@ func (w *budgetCheckWorker) Timeout(*river.Job[BudgetCheckArgs]) time.Duration {
 	return 2 * time.Minute
 }
 
+// Scheduled are the jobs NewClient runs on a schedule, with their
+// intervals, for the system status.
+func Scheduled() []admin.ScheduledJob {
+	return []admin.ScheduledJob{
+		{Kind: CleanupArgs{}.Kind(), Interval: CleanupInterval},
+		{Kind: SweepArgs{}.Kind(), Interval: SweepInterval},
+		{Kind: BudgetCheckArgs{}.Kind(), Interval: BudgetCheckInterval},
+	}
+}
+
 // Workers are the services the jobs call.
 type Workers struct {
 	Cleanup     *maintenance.Service

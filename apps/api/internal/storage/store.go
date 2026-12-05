@@ -70,3 +70,19 @@ func ContentType(key string) string {
 		return "image/jpeg"
 	}
 }
+
+// CheckOf is the check the system status runs on a store: the local
+// directory is written to, the R2 bucket asked for one object's listing.
+// nil for any other store: it cannot be checked.
+func CheckOf(s Store) func(context.Context) error {
+	switch v := s.(type) {
+	case *Local:
+		return v.Check
+	case *R2:
+		return func(ctx context.Context) error {
+			_, err := v.Check(ctx)
+			return err
+		}
+	}
+	return nil
+}

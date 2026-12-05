@@ -441,6 +441,51 @@ func (e AdminSignInStepStep) Valid() bool {
 	}
 }
 
+// Defines values for AdminStatusJobKind.
+const (
+	AiBudgetCheck      AdminStatusJobKind = "ai_budget_check"
+	MaintenanceCleanup AdminStatusJobKind = "maintenance_cleanup"
+	StorageSweep       AdminStatusJobKind = "storage_sweep"
+)
+
+// Valid indicates whether the value is a known member of the AdminStatusJobKind enum.
+func (e AdminStatusJobKind) Valid() bool {
+	switch e {
+	case AiBudgetCheck:
+		return true
+	case MaintenanceCleanup:
+		return true
+	case StorageSweep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminStatusState.
+const (
+	AdminStatusStateDown    AdminStatusState = "down"
+	AdminStatusStateOk      AdminStatusState = "ok"
+	AdminStatusStateSlow    AdminStatusState = "slow"
+	AdminStatusStateUnknown AdminStatusState = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the AdminStatusState enum.
+func (e AdminStatusState) Valid() bool {
+	switch e {
+	case AdminStatusStateDown:
+		return true
+	case AdminStatusStateOk:
+		return true
+	case AdminStatusStateSlow:
+		return true
+	case AdminStatusStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminUserBlockReason.
 const (
 	AdminUserBlockReasonAbuse    AdminUserBlockReason = "abuse"
@@ -2685,6 +2730,24 @@ type AdminSignInStep struct {
 // AdminSignInStepStep defines model for AdminSignInStep.Step.
 type AdminSignInStepStep string
 
+// AdminStatusJob A scheduled job: ok when it last succeeded within twice its interval; unknown with no success while the worker just started; else down.
+type AdminStatusJob struct {
+	IntervalMinutes int `json:"intervalMinutes"`
+
+	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check.
+	Kind          AdminStatusJobKind           `json:"kind"`
+	LastSuccessAt nullable.Nullable[time.Time] `json:"lastSuccessAt"`
+
+	// State A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
+	State AdminStatusState `json:"state"`
+}
+
+// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check.
+type AdminStatusJobKind string
+
+// AdminStatusState A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
+type AdminStatusState string
+
 // AdminStoreSettingsRequest Both store links; each trimmed, and empty or null clears it. A link to any other site is refused.
 type AdminStoreSettingsRequest struct {
 	// AppStore An https address on apps.apple.com.
@@ -2704,6 +2767,72 @@ type AdminSupportSettingsRequest struct {
 
 	// Telegram The Telegram username, 5 to 32 Latin letters, digits or _; a leading "@" is dropped.
 	Telegram nullable.Nullable[string] `json:"telegram"`
+}
+
+// AdminSystemStatus The system status (docs/plan/B8.md, Tizim holati).
+type AdminSystemStatus struct {
+	// Api The API: always ok (it answered), its build version and when it started.
+	Api struct {
+		StartedAt time.Time `json:"startedAt"`
+
+		// State A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
+		State   AdminStatusState `json:"state"`
+		Version string           `json:"version"`
+	} `json:"api"`
+	CheckedAt time.Time `json:"checkedAt"`
+
+	// Database The database ping (2 s limit): over 200 ms slow, failing down (pingMs null).
+	Database struct {
+		PingMs nullable.Nullable[int] `json:"pingMs"`
+
+		// State A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
+		State AdminStatusState `json:"state"`
+	} `json:"database"`
+	Jobs []AdminStatusJob `json:"jobs"`
+
+	// Openai The last 15 minutes of OpenAI calls, the cancelled ones left out: none unknown, all of at least 3 failed down, over 20% failed or a median over 15 s slow.
+	Openai struct {
+		Calls    int                    `json:"calls"`
+		Failed   int                    `json:"failed"`
+		MedianMs nullable.Nullable[int] `json:"medianMs"`
+
+		// State A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
+		State AdminStatusState `json:"state"`
+	} `json:"openai"`
+
+	// Queue Jobs waiting to run, waiting to retry, and failed for good in the last 24 hours.
+	Queue struct {
+		Failed24h int `json:"failed24h"`
+		Retrying  int `json:"retrying"`
+		Waiting   int `json:"waiting"`
+	} `json:"queue"`
+
+	// Storage The image storage check (10 s limit), kept 60 seconds: over 2 s slow, failing down (checkMs null).
+	Storage struct {
+		CheckMs   nullable.Nullable[int] `json:"checkMs"`
+		CheckedAt time.Time              `json:"checkedAt"`
+
+		// State A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
+		State AdminStatusState `json:"state"`
+	} `json:"storage"`
+
+	// Versions The versions.
+	Versions struct {
+		// MinAppVersion The oldest mobile app version served; null: every version.
+		MinAppVersion nullable.Nullable[string] `json:"minAppVersion"`
+
+		// Schema The last applied migration's number.
+		Schema int    `json:"schema"`
+		Server string `json:"server"`
+	} `json:"versions"`
+
+	// Worker The worker: down when no River leader holds a lease that ended less than 2 minutes ago, or a scheduled job is down.
+	Worker struct {
+		LeaderUntil nullable.Nullable[time.Time] `json:"leaderUntil"`
+
+		// State A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
+		State AdminStatusState `json:"state"`
+	} `json:"worker"`
 }
 
 // AdminUserBlock defines model for AdminUserBlock.
@@ -4208,6 +4337,9 @@ type ServerInterface interface {
 	// PutAdminSupportSettings Save the support contacts
 	// (PUT /api/admin/v1/settings/support)
 	PutAdminSupportSettings(w http.ResponseWriter, r *http.Request)
+	// GetAdminStatus The system status
+	// (GET /api/admin/v1/status)
+	GetAdminStatus(w http.ResponseWriter, r *http.Request)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams)
@@ -4675,6 +4807,20 @@ func (siw *ServerInterfaceWrapper) PutAdminSupportSettings(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutAdminSupportSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminStatus operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminStatus(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminStatus(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5941,6 +6087,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/wardrobe/items/{id}", wrapper.GetWardrobeItem)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/wardrobe/items/{id}", wrapper.UpdateWardrobeItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/weather/current", wrapper.GetCurrentWeather)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/status", wrapper.GetAdminStatus)
 
 	return m
 }
@@ -7063,6 +7210,55 @@ func (response PutAdminSupportSettings429JSONResponse) VisitPutAdminSupportSetti
 type PutAdminSupportSettings500JSONResponse ErrorResponse
 
 func (response PutAdminSupportSettings500JSONResponse) VisitPutAdminSupportSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminStatusRequestObject struct {
+}
+
+type GetAdminStatusResponseObject interface {
+	VisitGetAdminStatusResponse(w http.ResponseWriter) error
+}
+
+type GetAdminStatus200JSONResponse AdminSystemStatus
+
+func (response GetAdminStatus200JSONResponse) VisitGetAdminStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminStatus401JSONResponse ErrorResponse
+
+func (response GetAdminStatus401JSONResponse) VisitGetAdminStatusResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminStatus500JSONResponse ErrorResponse
+
+func (response GetAdminStatus500JSONResponse) VisitGetAdminStatusResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -11614,6 +11810,9 @@ type StrictServerInterface interface {
 	// PutAdminSupportSettings Save the support contacts
 	// (PUT /api/admin/v1/settings/support)
 	PutAdminSupportSettings(ctx context.Context, request PutAdminSupportSettingsRequestObject) (PutAdminSupportSettingsResponseObject, error)
+	// GetAdminStatus The system status
+	// (GET /api/admin/v1/status)
+	GetAdminStatus(ctx context.Context, request GetAdminStatusRequestObject) (GetAdminStatusResponseObject, error)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(ctx context.Context, request ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error)
@@ -12139,6 +12338,30 @@ func (sh *strictHandler) PutAdminSupportSettings(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutAdminSupportSettingsResponseObject); ok {
 		if err := validResponse.VisitPutAdminSupportSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminStatus operation middleware
+func (sh *strictHandler) GetAdminStatus(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminStatusRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminStatus(ctx, request.(GetAdminStatusRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminStatus")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminStatusResponseObject); ok {
+		if err := validResponse.VisitGetAdminStatusResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -209,3 +209,22 @@ func (l *Local) List(ctx context.Context, fn func(Object) error) error {
 	}
 	return nil
 }
+
+// Check writes and removes a small file at the top of the directory (where
+// no listing looks): whether the directory is there and can be written.
+func (l *Local) Check(ctx context.Context) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(l.root, ".check-*")
+	if err != nil {
+		return fmt.Errorf("storage: the directory cannot be written: %w", err)
+	}
+	_, werr := f.Write([]byte("ok"))
+	cerr := f.Close()
+	rerr := os.Remove(f.Name())
+	if err := errors.Join(werr, cerr, rerr); err != nil {
+		return fmt.Errorf("storage: the directory cannot be written: %w", err)
+	}
+	return nil
+}

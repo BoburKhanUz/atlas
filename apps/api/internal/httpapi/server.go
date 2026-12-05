@@ -61,6 +61,8 @@ type Services struct {
 	AdminStatistics *admin.StatisticsService
 	// AdminSettings changes the settings' values (Tizim sozlamalari).
 	AdminSettings *admin.SettingsService
+	// AdminStatus reads the system status (Tizim holati).
+	AdminStatus *admin.SystemStatus
 	// Media signs and checks the image links; Images holds the images.
 	Media  *media.Signer
 	Images storage.Store

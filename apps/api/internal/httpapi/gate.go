@@ -200,6 +200,7 @@ var routes = map[string]routeRule{
 	"GET /api/admin/v1/users":               {access: adminSession, query: AdminUsersQuery, versionExempt: true},
 	"GET /api/admin/v1/audit":               {access: adminSession, query: AdminAuditQuery, versionExempt: true},
 	"GET /api/admin/v1/dashboard":           {access: adminSession, query: AdminPeriodQuery, versionExempt: true},
+	"GET /api/admin/v1/status":              {access: adminSession, versionExempt: true},
 	"GET /api/admin/v1/ai":                  {access: adminSession, query: AdminPeriodQuery, versionExempt: true},
 	"GET /api/admin/v1/wardrobe":            {access: adminSession, query: AdminPeriodQuery, versionExempt: true},
 	"GET /api/admin/v1/outfits":             {access: adminSession, query: AdminPeriodQuery, versionExempt: true},

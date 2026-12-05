@@ -35,6 +35,7 @@ import (
 	"lookly/internal/ai"
 	"lookly/internal/aicalls"
 	"lookly/internal/appsettings"
+	"lookly/internal/appversion"
 	"lookly/internal/auth"
 	"lookly/internal/clienterrors"
 	"lookly/internal/color"
@@ -199,16 +200,28 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		AdminDashboard:  admin.NewDashboard(pool, settings),
 		AdminStatistics: admin.NewStatistics(pool),
 		AdminSettings:   admin.NewSettings(adminAccounts, limiter, settings),
-		Media:           media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
-		Images:          images,
-		CookieSecure:    cfg.CookieSecure,
-		TrustProxy:      cfg.TrustProxy,
-		MinAppVersion:   cfg.MinAppVersion,
+		AdminStatus: admin.NewSystemStatus(admin.SystemStatusConfig{
+			Pool: pool, Storage: storage.CheckOf(images), Jobs: jobs.Scheduled(),
+			Version: version, StartedAt: time.Now(), MinAppVersion: minAppVersionText(cfg.MinAppVersion),
+		}),
+		Media:         media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
+		Images:        images,
+		CookieSecure:  cfg.CookieSecure,
+		TrustProxy:    cfg.TrustProxy,
+		MinAppVersion: cfg.MinAppVersion,
 	})
 	return httpapi.New(server, log, &httpapi.Gate{
 		Tokens: tokens, Sessions: sessions, Consent: consent, Users: users, Admins: admins, TrustProxy: cfg.TrustProxy, HTTPSOnly: cfg.CookieSecure,
 		MinAppVersion: cfg.MinAppVersion,
 	}), nil
+}
+
+// minAppVersionText is the oldest app version served, "" for every one.
+func minAppVersionText(v *appversion.Version) string {
+	if v == nil {
+		return ""
+	}
+	return v.String()
 }
 
 // weatherProvider is who the configuration says is asked for the weather.

@@ -550,3 +550,23 @@ func TestNewR2RefusesIncompleteSettings(t *testing.T) {
 		}
 	}
 }
+
+// The system status checks the bucket as the start-up does, without the
+// permanent mark.
+func TestTheStatusChecksTheBucket(t *testing.T) {
+	t.Parallel()
+	_, server := newFakeS3(t)
+	check := CheckOf(newTestR2(t, server.URL, nil))
+	if check == nil {
+		t.Fatal("the R2 store has no check")
+	}
+	if err := check(context.Background()); err != nil {
+		t.Fatalf("a good bucket: %v", err)
+	}
+	if err := CheckOf(newTestR2(t, server.URL, func(c *R2Config) { c.Bucket = "another-bucket" }))(context.Background()); err == nil {
+		t.Error("a missing bucket passes the check")
+	}
+	if CheckOf(nil) != nil {
+		t.Error("no store has a check")
+	}
+}

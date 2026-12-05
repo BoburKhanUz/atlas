@@ -5967,6 +5967,253 @@
           "user"
         ],
         "type": "object"
+      },
+      "AdminStatusState": {
+        "type": "string",
+        "enum": [
+          "ok",
+          "slow",
+          "down",
+          "unknown"
+        ],
+        "description": "A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q)."
+      },
+      "AdminStatusJob": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "intervalMinutes",
+          "lastSuccessAt",
+          "state"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "maintenance_cleanup",
+              "storage_sweep",
+              "ai_budget_check"
+            ],
+            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check."
+          },
+          "intervalMinutes": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "lastSuccessAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AdminStatusState"
+          }
+        },
+        "description": "A scheduled job: ok when it last succeeded within twice its interval; unknown with no success while the worker just started; else down."
+      },
+      "AdminSystemStatus": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "checkedAt",
+          "api",
+          "database",
+          "worker",
+          "storage",
+          "openai",
+          "jobs",
+          "queue",
+          "versions"
+        ],
+        "properties": {
+          "checkedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "api": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "version",
+              "startedAt"
+            ],
+            "properties": {
+              "state": {
+                "$ref": "#/components/schemas/AdminStatusState"
+              },
+              "version": {
+                "type": "string"
+              },
+              "startedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "description": "The API: always ok (it answered), its build version and when it started."
+          },
+          "database": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "pingMs"
+            ],
+            "properties": {
+              "state": {
+                "$ref": "#/components/schemas/AdminStatusState"
+              },
+              "pingMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "description": "The database ping (2 s limit): over 200 ms slow, failing down (pingMs null)."
+          },
+          "worker": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "leaderUntil"
+            ],
+            "properties": {
+              "state": {
+                "$ref": "#/components/schemas/AdminStatusState"
+              },
+              "leaderUntil": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "description": "The worker: down when no River leader holds a lease that ended less than 2 minutes ago, or a scheduled job is down."
+          },
+          "storage": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "checkMs",
+              "checkedAt"
+            ],
+            "properties": {
+              "state": {
+                "$ref": "#/components/schemas/AdminStatusState"
+              },
+              "checkMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              },
+              "checkedAt": {
+                "type": "string",
+                "format": "date-time"
+              }
+            },
+            "description": "The image storage check (10 s limit), kept 60 seconds: over 2 s slow, failing down (checkMs null)."
+          },
+          "openai": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "calls",
+              "failed",
+              "medianMs"
+            ],
+            "properties": {
+              "state": {
+                "$ref": "#/components/schemas/AdminStatusState"
+              },
+              "calls": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "medianMs": {
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 0
+              }
+            },
+            "description": "The last 15 minutes of OpenAI calls, the cancelled ones left out: none unknown, all of at least 3 failed down, over 20% failed or a median over 15 s slow."
+          },
+          "jobs": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/AdminStatusJob"
+            }
+          },
+          "queue": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "waiting",
+              "retrying",
+              "failed24h"
+            ],
+            "properties": {
+              "waiting": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "retrying": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "failed24h": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "description": "Jobs waiting to run, waiting to retry, and failed for good in the last 24 hours."
+          },
+          "versions": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "server",
+              "schema",
+              "minAppVersion"
+            ],
+            "properties": {
+              "server": {
+                "type": "string"
+              },
+              "schema": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The last applied migration's number."
+              },
+              "minAppVersion": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The oldest mobile app version served; null: every version."
+              }
+            },
+            "description": "The versions."
+          }
+        },
+        "description": "The system status (docs/plan/B8.md, Tizim holati)."
       }
     },
     "securitySchemes": {
@@ -12474,6 +12721,60 @@
         "tags": [
           "weather"
         ]
+      }
+    },
+    "/api/admin/v1/status": {
+      "get": {
+        "description": "The state of the API, the database, the worker and its scheduled jobs, the image storage and OpenAI, the job queue and the versions (docs/plan/B8.md, Tizim holati), for both roles. The storage check is kept 60 seconds; OpenAI is judged from its calls, never by making one.",
+        "operationId": "getAdminStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSystemStatus"
+                }
+              }
+            },
+            "description": "The system status"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "The system status",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
       }
     }
   },

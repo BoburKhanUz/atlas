@@ -157,6 +157,13 @@ type apiOptions struct {
 	rankingBudget, rankingAttempt time.Duration
 	// stylistDeadline replaces the stylist's time limit when not zero.
 	stylistDeadline time.Duration
+	// The system status: statusPing replaces the database ping,
+	// statusStorage the storage check, statusClock the clock that times
+	// them; minAppVersion is the oldest app version served.
+	statusPing    admin.Pinger
+	statusStorage func(context.Context) error
+	statusClock   func() time.Time
+	minAppVersion string
 }
 
 // api is the server on its own database.
@@ -282,12 +289,29 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		AdminDashboard:  admin.NewDashboard(pool, appsettings.New(pool, log)),
 		AdminStatistics: admin.NewStatistics(pool),
 		AdminSettings:   admin.NewSettings(a.admins, limiter, appsettings.New(pool, log)),
+		AdminStatus:     admin.NewSystemStatus(statusConfig(pool, a.images, o)),
 		Settings:        appsettings.New(pool, log),
 		CookieSecure:    o.cookieSecure, TrustProxy: o.trustProxy,
 	})
 	a.gate = &httpapi.Gate{Tokens: a.tokens, Sessions: a.sessions, Consent: consent, Users: users, Admins: a.admin, TrustProxy: o.trustProxy, HTTPSOnly: o.cookieSecure}
 	a.handler = httpapi.New(server, log, a.gate)
 	return a
+}
+
+// statusStarted is when the test servers say they started.
+var statusStarted = time.Date(2026, 12, 1, 7, 30, 0, 0, time.UTC)
+
+// statusConfig is the system status of a test server: its images' check
+// unless the options replace it.
+func statusConfig(pool *pgxpool.Pool, images storage.Store, o apiOptions) admin.SystemStatusConfig {
+	check := storage.CheckOf(images)
+	if o.statusStorage != nil {
+		check = o.statusStorage
+	}
+	return admin.SystemStatusConfig{
+		Pool: pool, Ping: o.statusPing, Storage: check, Jobs: jobs.Scheduled(),
+		Version: "test", StartedAt: statusStarted, MinAppVersion: o.minAppVersion, Clock: o.statusClock,
+	}
 }
 
 func (a *api) logs() string {

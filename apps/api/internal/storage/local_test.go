@@ -161,3 +161,35 @@ func TestDeleteOwnerStopsWithItsContext(t *testing.T) {
 		t.Error("a cancelled purge removed the images")
 	}
 }
+
+// The system status's check of the directory writes a file and leaves
+// nothing behind; a directory that is gone fails it.
+func TestTheLocalCheckWritesAndLeavesNothing(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	images, err := storage.NewLocal(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := storage.CheckOf(images)
+	if check == nil {
+		t.Fatal("the local store has no check")
+	}
+	if err := check(context.Background()); err != nil {
+		t.Fatalf("a writable directory: %v", err)
+	}
+	if left, _ := os.ReadDir(root); len(left) != 0 {
+		t.Errorf("the check left %v", left)
+	}
+	if err := os.Remove(root); err != nil {
+		t.Fatal(err)
+	}
+	if err := check(context.Background()); err == nil {
+		t.Error("a directory that is gone passes the check")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := images.Check(ctx); err == nil {
+		t.Error("a cancelled check passes")
+	}
+}

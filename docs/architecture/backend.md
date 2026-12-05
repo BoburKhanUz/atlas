@@ -639,6 +639,16 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   and a target's whole e-mail (lowercased, so the label index serves it). The maker's
   kind (`admin`, `command`, `server`, `unknown`) is taken from the entry's admin and
   action, never from its e-mail text. Reading the log writes nothing.
+- **System status** (`admin.SystemStatus`, `GET /api/admin/v1/status`, both roles,
+  B8.7c): the database ping (2 s limit), the image storage check
+  (`storage.CheckOf`: the local directory is written to, the R2 bucket asked for one
+  object; kept 60 s, one at a time, not cut short when a request goes away), and one
+  snapshot of River's leader and jobs, the last 15 minutes of OpenAI call records and
+  goose's last applied migration. River's and goose's tables are not in the
+  migrations, so `internal/store/foreign` declares the columns read, for sqlc only;
+  the integration tests run the queries against the real tables. The scheduled jobs
+  and their intervals come from `jobs.Scheduled`. The thresholds are in
+  `docs/plan/B8.md` (Tizim holati).
 - **Monitoring** (`ai.Monitor`): the events `ai.call`, `ai.request` and `ai.quota`,
   one JSON log line each, the event's name as the message. Every event passes a
   whitelist per event: only known fields of the right kind, and a text only when it is

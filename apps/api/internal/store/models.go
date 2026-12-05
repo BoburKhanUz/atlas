@@ -129,6 +129,12 @@ type ColorProfile struct {
 	SecondaryConfidence *float64
 }
 
+type GooseDbVersion struct {
+	ID        int32
+	VersionID int64
+	IsApplied bool
+}
+
 type IdempotencyKey struct {
 	ID             string
 	UserId         string
@@ -203,6 +209,19 @@ type RateLimitBucket struct {
 	Key     string
 	Count   int32
 	ResetAt time.Time
+}
+
+type RiverRiverJob struct {
+	ID          int64
+	State       string
+	Kind        string
+	FinalizedAt *time.Time
+}
+
+type RiverRiverLeader struct {
+	ElectedAt time.Time
+	ExpiresAt time.Time
+	Name      string
 }
 
 type Session struct {

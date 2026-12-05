@@ -1,10 +1,11 @@
-# Typed queries from SQL (sqlc). The schema is the migrations directory;
-# generated code goes to internal/store and is committed. Run
-# scripts/generate.sh (CI fails when it is stale).
+# Typed queries from SQL (sqlc). The schema is the migrations directory,
+# and the few columns of River's and goose's tables the system status reads
+# (internal/store/foreign); generated code goes to internal/store and is
+# committed. Run scripts/generate.sh (CI fails when it is stale).
 version: "2"
 sql:
   - engine: postgresql
-    schema: migrations
+    schema: [migrations, internal/store/foreign]
     queries: internal/store/queries
     gen:
       go:
