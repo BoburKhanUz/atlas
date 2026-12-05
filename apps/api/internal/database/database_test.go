@@ -47,6 +47,26 @@ func TestThePoolUsesTheConfiguredSize(t *testing.T) {
 	}
 }
 
+// Queries compare atlas_now(), a UTC timestamp without a zone, with
+// timestamptz columns; PostgreSQL converts it in the session's time zone. A
+// server set to another zone would move every such cutoff by hours, so the
+// pool pins its sessions to UTC whatever the server or the URL says.
+func TestThePoolsSessionsRunInUTC(t *testing.T) {
+	t.Parallel()
+	cfg, err := config.Load(configtest.Getenv(map[string]string{"DATABASE_URL": "postgresql://u@127.0.0.1:1/db?timezone=Asia/Tashkent"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pool, err := database.Open(context.Background(), cfg) // lazy: no connection is made
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	if got := pool.Config().ConnConfig.RuntimeParams["timezone"]; got != "UTC" {
+		t.Errorf("timezone %q, want UTC", got)
+	}
+}
+
 func TestDescribeNeverShowsConnectionDetails(t *testing.T) {
 	t.Parallel()
 	cfg, err := config.Load(configtest.Getenv(map[string]string{"DATABASE_URL": "postgresql://secretuser:s3cret-pass@127.0.0.1:1/proddb"}))

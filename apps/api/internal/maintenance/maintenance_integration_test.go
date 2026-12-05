@@ -141,6 +141,8 @@ func TestCleanupRemovesOnlyWhatIsDead(t *testing.T) {
 	// Proof of consent and quota history, however old, are not cleanup's business.
 	d.exec(`INSERT INTO "LegalConsent" ("id","userId","version","ageConfirmed","acceptedAt") VALUES ('lc','mu','2026-01-01',true,$1)`, at(-400*day))
 	d.exec(`INSERT INTO "AiUsage" ("id","userId","feature","day","count","updatedAt") VALUES ('au','mu','stylist','2025-01-01',3,$1)`, at(-400*day))
+	// Outfit generation records go with the account, never by age (B8.5).
+	d.exec(`INSERT INTO "OutfitGeneration" (at, "userId", occasion, outfits) VALUES ($1, 'mu', NULL, 3)`, at(-400*day))
 
 	report, err := service(d).Cleanup(context.Background())
 	if err != nil {
@@ -181,6 +183,9 @@ func TestCleanupRemovesOnlyWhatIsDead(t *testing.T) {
 		if got := d.ids(`SELECT string_agg("id", ',') FROM "` + table + `"`); got != want {
 			t.Errorf("%s: %q left, want %q", table, got, want)
 		}
+	}
+	if got := d.ids(`SELECT count(*)::text FROM "OutfitGeneration"`); got != "1" {
+		t.Errorf("outfit generation records left: %s, want 1", got)
 	}
 	again, err := service(d).Cleanup(context.Background())
 	if err != nil {
@@ -529,4 +534,135 @@ func TestOldActiveDaysAreDeleted(t *testing.T) {
 	if got := d.ids(`SELECT string_agg(day::text, ',' ORDER BY day) FROM "UserActiveDay"`); got != "2026-09-02,2026-11-02" {
 		t.Errorf("active days left: %s", got)
 	}
+}
+
+// The admin panel's records (docs/plan/B8.md): audit entries are kept 2 years
+// (owner decision D4), AI call records 13 months, and an admin session 30 days
+// after it ended (revoked, or expired, whichever came first). On 1 December
+// 2026 (UTC) the oldest kept are an entry of 1 December 2024, a record of 1
+// November 2025 and a session that ended on 1 November 2026. The cleanup runs
+// through a connection whose time zone is not UTC: the cutoffs must not move.
+func TestOldAdminRecordsAreDeleted(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	d.exec(`INSERT INTO "AdminUser" (id, email, name, role) VALUES ('ad', 'ad@test.local', 'Ad', 'super_admin')`)
+
+	auditKept, auditGone := time.Date(2024, 12, 1, 0, 0, 0, 0, time.UTC), time.Date(2024, 11, 30, 23, 59, 59, 0, time.UTC)
+	d.exec(`INSERT INTO "AdminAuditLog" (at, "adminId", "adminEmail", action) VALUES
+		($1, 'ad', 'ad@test.local', 'kept'), ($2, 'ad', 'ad@test.local', 'gone'), ($3, NULL, 'server', 'recent')`,
+		auditKept, auditGone, now.Add(-time.Hour))
+
+	callKept, callGone := time.Date(2025, 11, 1, 0, 0, 0, 0, time.UTC), time.Date(2025, 10, 31, 23, 59, 59, 0, time.UTC)
+	d.exec(`INSERT INTO "AiCall" (at, feature, provider, model, outcome, "latencyMs") VALUES
+		($1, 'kept', 'openai', 'm', 'ok', 1), ($2, 'gone', 'openai', 'm', 'ok', 1), ($3, 'recent', 'openai', 'm', 'ok', 1)`,
+		callKept, callGone, now.Add(-time.Hour))
+
+	ago := func(days int) time.Time { return now.Add(-time.Duration(days) * day) }
+	revoked := func(id string, at time.Time) {
+		d.adminSession(id, "active", at.Add(-time.Hour), at.Add(11*time.Hour), &at)
+	}
+	expired := func(id, stage string, at time.Time, lasted time.Duration) {
+		d.adminSession(id, stage, at.Add(-lasted), at, nil)
+	}
+	revoked("revoked-31-days-ago", ago(31))
+	revoked("revoked-30-days-ago", ago(30))
+	revoked("revoked-29-days-ago", ago(29))
+	expired("expired-31-days-ago", "active", ago(31), 12*time.Hour)
+	expired("expired-30-days-ago", "active", ago(30), 12*time.Hour)
+	expired("expired-29-days-ago", "active", ago(29), 12*time.Hour)
+	// A sign-in abandoned at its code step (5 minutes to answer).
+	expired("sign-in-31-days-ago", "code", ago(31), 5*time.Minute)
+	// Revoked by a later "sign out everywhere": it had ended when it expired.
+	d.adminSession("expired-31-revoked-10-days-ago", "active", ago(31).Add(-12*time.Hour), ago(31), ptr(ago(10)))
+	d.adminSession("live", "active", now.Add(-time.Hour), now.Add(11*time.Hour), nil)
+
+	dbtest.SetClock(t, d.pool, now)
+	report, err := maintenance.New(d.inZone("America/Los_Angeles")).Cleanup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.OldAuditEntries != 1 || report.OldAICalls != 1 || report.EndedAdminSessions != 4 {
+		t.Errorf("report %+v", report)
+	}
+	if got := d.ids(`SELECT string_agg(action, ',' ORDER BY action) FROM "AdminAuditLog"`); got != "kept,recent" {
+		t.Errorf("audit entries left: %s", got)
+	}
+	if got := d.ids(`SELECT string_agg(feature, ',' ORDER BY feature) FROM "AiCall"`); got != "kept,recent" {
+		t.Errorf("AI call records left: %s", got)
+	}
+	want := "expired-29-days-ago,expired-30-days-ago,live,revoked-29-days-ago,revoked-30-days-ago"
+	if got := d.ids(`SELECT string_agg(id, ',' ORDER BY id) FROM "AdminSession"`); got != want {
+		t.Errorf("admin sessions left: %s\nwant %s", got, want)
+	}
+	// The admin stays: admins are disabled, never deleted.
+	if got := d.ids(`SELECT string_agg(id, ',') FROM "AdminUser"`); got != "ad" {
+		t.Errorf("admins left: %s", got)
+	}
+}
+
+// A revocation or a sign-in step may hold an ended admin session ("sign out
+// everywhere" also updates sessions that had expired): the cleanup leaves that
+// row to the next run instead of waiting for it.
+func TestCleanupSkipsAnAdminSessionSomeoneHolds(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	now := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	d.exec(`INSERT INTO "AdminUser" (id, email, name, role) VALUES ('ad', 'ad@test.local', 'Ad', 'admin')`)
+	ended := now.Add(-31 * day)
+	d.adminSession("held", "active", ended.Add(-12*time.Hour), ended, nil)
+	d.adminSession("free", "active", ended.Add(-12*time.Hour), ended, nil)
+	dbtest.SetClock(t, d.pool, now)
+
+	ctx := context.Background()
+	holder, err := d.pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Released below; this only covers an early t.Fatal (an error then is moot).
+	defer func() { _ = holder.Rollback(ctx) }()
+	if _, err := holder.Exec(ctx, `SELECT id FROM "AdminSession" WHERE id = 'held' FOR UPDATE`); err != nil {
+		t.Fatal(err)
+	}
+
+	started := time.Now()
+	report, err := maintenance.New(d.pool, maintenance.WithLockTimeout(300*time.Millisecond)).Cleanup(ctx)
+	if err != nil {
+		t.Fatalf("the cleanup waited for the held session: %v", err)
+	}
+	if took := time.Since(started); took > 3*time.Second {
+		t.Errorf("took %s", took)
+	}
+	if report.EndedAdminSessions != 1 {
+		t.Errorf("report %+v", report)
+	}
+	if err := holder.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := d.ids(`SELECT string_agg(id, ',') FROM "AdminSession"`); got != "held" {
+		t.Errorf("admin sessions left: %s", got)
+	}
+}
+
+// adminSession inserts an admin session of 'ad' (its token hash is its id).
+func (d db) adminSession(id, stage string, created, expires time.Time, revoked *time.Time) {
+	d.t.Helper()
+	d.exec(`INSERT INTO "AdminSession" (id, "adminId", "tokenHash", stage, "createdAt", "lastSeenAt", "expiresAt", "revokedAt")
+		VALUES ($1, 'ad', convert_to($1, 'UTF8'), $2, $3, $3, $4, $5)`, id, stage, created, expires, revoked)
+}
+
+// inZone is a second pool on the same database whose sessions run in zone.
+func (d db) inZone(zone string) *pgxpool.Pool {
+	d.t.Helper()
+	cfg, err := pgxpool.ParseConfig(dbtest.URL(d.pool))
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	cfg.ConnConfig.RuntimeParams["timezone"] = zone
+	pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	d.t.Cleanup(pool.Close)
+	return pool
 }

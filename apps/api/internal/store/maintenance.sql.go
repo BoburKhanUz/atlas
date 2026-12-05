@@ -65,6 +65,29 @@ func (q *Queries) DeleteDeadFamilies(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteEndedAdminSessions = `-- name: DeleteEndedAdminSessions :execrows
+DELETE FROM "AdminSession"
+ WHERE id IN (
+   SELECT id FROM "AdminSession"
+    WHERE LEAST("revokedAt", "expiresAt") < (atlas_now() - interval '30 days') AT TIME ZONE 'UTC'
+    ORDER BY id
+      FOR UPDATE SKIP LOCKED)
+`
+
+// Admin sessions 30 days after they ended: revoked, or expired, whichever
+// came first (LEAST skips a NULL revocation; "sign out everywhere" also
+// revokes sessions that had already expired). A session that ended by being
+// idle counts from its expiry, at most 11.5 hours later. SKIP LOCKED: a
+// session a sign-in step or a revocation holds is left to the next run, so
+// the cleanup never waits for a row while it holds another.
+func (q *Queries) DeleteEndedAdminSessions(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteEndedAdminSessions)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteExpiredIdempotencyKeys = `-- name: DeleteExpiredIdempotencyKeys :execrows
 DELETE FROM "IdempotencyKey" WHERE "expiresAt" <= atlas_now()
 `
@@ -121,6 +144,20 @@ func (q *Queries) DeleteExpiredWeatherCache(ctx context.Context) (int64, error) 
 	return result.RowsAffected(), nil
 }
 
+const deleteOldAICalls = `-- name: DeleteOldAICalls :execrows
+DELETE FROM "AiCall" WHERE at < (atlas_now() - interval '13 months') AT TIME ZONE 'UTC'
+`
+
+// AI call records are kept 13 months (docs/plan/B8.md): a year of the AI
+// centre's figures and the month before it. Only ever added, as the audit log.
+func (q *Queries) DeleteOldAICalls(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldAICalls)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteOldActiveDays = `-- name: DeleteOldActiveDays :execrows
 DELETE FROM "UserActiveDay" WHERE "day" < (atlas_now() + interval '5 hours')::date - 61
 `
@@ -129,6 +166,22 @@ DELETE FROM "UserActiveDay" WHERE "day" < (atlas_now() + interval '5 hours')::da
 // dashboard's 30 kun and the 30 days before it.
 func (q *Queries) DeleteOldActiveDays(ctx context.Context) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteOldActiveDays)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteOldAdminAuditEntries = `-- name: DeleteOldAdminAuditEntries :execrows
+DELETE FROM "AdminAuditLog" WHERE at < (atlas_now() - interval '2 years') AT TIME ZONE 'UTC'
+`
+
+// The admin audit log is kept 2 years (owner decision D4, docs/plan/B8.md).
+// Entries are only ever added, so nothing else holds these rows. The cutoff
+// is worked out on the UTC clock and converted explicitly (atlas_now() is a
+// UTC timestamp without a zone): the connection's time zone never moves it.
+func (q *Queries) DeleteOldAdminAuditEntries(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldAdminAuditEntries)
 	if err != nil {
 		return 0, err
 	}

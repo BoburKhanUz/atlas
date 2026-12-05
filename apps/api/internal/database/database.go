@@ -28,6 +28,10 @@ func Open(ctx context.Context, cfg config.Config) (*pgxpool.Pool, error) {
 	pc.MaxConns = cfg.DBMaxConns
 	pc.ConnConfig.ConnectTimeout = ConnectTimeout
 	pc.ConnConfig.RuntimeParams["application_name"] = "lookly"
+	// Queries compare atlas_now(), a UTC timestamp without a zone, with
+	// timestamptz columns, which PostgreSQL does in the session's time zone:
+	// every session runs in UTC, whatever the server's or the URL's setting.
+	pc.ConnConfig.RuntimeParams["timezone"] = "UTC"
 	return pgxpool.NewWithConfig(ctx, pc)
 }
 

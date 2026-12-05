@@ -1,7 +1,8 @@
 // Package maintenance removes data nothing needs any more, on a schedule
 // (the worker runs Cleanup hourly). The rules are the manual Node script's
 // (docs/architecture/sessions.md "Operations"), plus expired idempotency keys,
-// weather cache rows and rate-limit windows; the queries are in
+// weather cache rows, rate-limit windows, old active days and the admin
+// panel's old records (docs/plan/B8.md); the queries are in
 // internal/store/queries.
 package maintenance
 
@@ -35,6 +36,9 @@ type Report struct {
 	ExpiredWeatherRows          int64
 	ExpiredRateLimitBuckets     int64
 	OldActiveDays               int64
+	OldAuditEntries             int64
+	OldAICalls                  int64
+	EndedAdminSessions          int64
 }
 
 // LogValue writes the counts as one log group.
@@ -49,6 +53,9 @@ func (r Report) LogValue() slog.Value {
 		slog.Int64("expiredWeatherRows", r.ExpiredWeatherRows),
 		slog.Int64("expiredRateLimitBuckets", r.ExpiredRateLimitBuckets),
 		slog.Int64("oldActiveDays", r.OldActiveDays),
+		slog.Int64("oldAuditEntries", r.OldAuditEntries),
+		slog.Int64("oldAICalls", r.OldAICalls),
+		slog.Int64("endedAdminSessions", r.EndedAdminSessions),
 	)
 }
 
@@ -120,6 +127,18 @@ func (s *Service) Cleanup(ctx context.Context) (Report, error) {
 			}},
 			{"delete old active days", func() (err error) {
 				r.OldActiveDays, err = q.DeleteOldActiveDays(ctx)
+				return err
+			}},
+			{"delete old admin audit entries", func() (err error) {
+				r.OldAuditEntries, err = q.DeleteOldAdminAuditEntries(ctx)
+				return err
+			}},
+			{"delete old AI call records", func() (err error) {
+				r.OldAICalls, err = q.DeleteOldAICalls(ctx)
+				return err
+			}},
+			{"delete ended admin sessions", func() (err error) {
+				r.EndedAdminSessions, err = q.DeleteEndedAdminSessions(ctx)
 				return err
 			}},
 			// Last: the buckets it locks stay locked until the commit, and a

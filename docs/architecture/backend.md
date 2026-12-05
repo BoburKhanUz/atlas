@@ -643,7 +643,9 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
 ## Process
 
 - `lookly serve` validates the configuration, opens the pgx pool (lazily: the server
-  starts while the database is down, and health reports it), and serves with these
+  starts while the database is down, and health reports it; every connection runs in
+  UTC, so a cutoff from `atlas_now()` never moves with the server's time zone), and
+  serves with these
   limits: header 5 s, read 30 s, write 60 s, idle 120 s, headers ≤ 16 KB. SIGINT or
   SIGTERM stops accepting connections and lets running requests finish within
   `LOOKLY_SHUTDOWN_GRACE`. After it, the remaining connections are closed, which cancels
@@ -776,11 +778,15 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
   - reset links: deleted once expired.
 
   It also deletes active days older than 62 Tashkent days (B8.5, the dashboard's
-  active users), expired idempotency keys, weather cache rows and ended rate-limit
-  windows (last, and with `SKIP LOCKED`, so a sign-in never waits long for a bucket and
-  the two cannot deadlock; tested). Consent records and quota history are never deleted. Each run logs its counts (`cleanup done`). A busy
-  table makes the run give up and retry, instead of blocking sign-ins. Orphaned media
-  files are the storage sweep's (`storage_sweep`, above).
+  active users), the admin panel's old records (B8.7: audit entries after 2 years, AI
+  call records after 13 months, admin sessions 30 days after they were revoked or
+  expired, the sessions with `SKIP LOCKED`, every cutoff on the UTC clock), expired
+  idempotency keys, weather cache rows and ended rate-limit windows (last, and with
+  `SKIP LOCKED`, so a sign-in never waits long for a bucket and the two cannot
+  deadlock; tested). Consent records and quota history are never deleted. Each run
+  logs its counts (`cleanup done`). A busy table makes the run give up and retry,
+  instead of blocking sign-ins. Orphaned media files are the storage sweep's
+  (`storage_sweep`, above).
 
 ## Tests and CI
 
