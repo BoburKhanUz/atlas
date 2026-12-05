@@ -1,6 +1,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { Manrope } from 'next/font/google'
+import { connection } from 'next/server'
 import { getTranslations } from 'next-intl/server'
 import { CalendarDays, ChevronDown, CircleCheck, Globe, Lock, Menu, Palette, Shirt, Sparkles } from 'lucide-react'
 import { StoreBadges } from '@/components/landing/store-badges'
@@ -10,13 +11,16 @@ import { fetchStoreLinks } from '@/lib/landing/store-links'
 /**
  * The landing page (docs/plan/W0.md), built to the owner's mockup
  * (apps/web/design/landing-*.png) with the app's palette and font. No session;
- * the one API call is the store links (fetchStoreLinks), read on the server.
+ * the one API call is the store links (fetchStoreLinks), read on the server for
+ * every request (connection(): never rendered once at build time, so a saved link
+ * shows at once).
  */
 const manrope = Manrope({ subsets: ['latin', 'latin-ext'], display: 'swap' })
 
 const SECTIONS = { features: 'imkoniyatlar', how: 'qanday-ishlaydi', faq: 'savollar', download: 'yuklab-olish' } as const
 
 export async function LandingPage() {
+  await connection()
   const [t, storeLinks] = await Promise.all([getTranslations('landing'), fetchStoreLinks()])
   const badgeLabels = { googlePlay: t('stores.googlePlay'), appStore: t('stores.appStore'), soon: t('stores.soon') }
   const navLinks = [

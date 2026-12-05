@@ -179,6 +179,12 @@ jobs:
           docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" up -d --no-build
           docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" up -d --no-build --wait api web caddy
           python3 -I -B deploy/check-stack.py http://127.0.0.1:3000 --outbox-volume ci_mail-outbox
+      # The landing page reads the store links from the API inside the Compose
+      # network (LOOKLY_API_INTERNAL_URL); a wrong address would only show
+      # "Tez kunda" forever, so it is checked from inside the website's container.
+      - name: The website reaches the API inside the stack
+        run: |
+          docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" exec -T web node -e "$(cat deploy/check-web-api.js)"
       - name: Logs of the stack
         if: failure()
         run: docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" logs --no-color --tail 200

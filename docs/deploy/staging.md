@@ -1,6 +1,6 @@
 # Staging server runbook
 
-Status: **not provisioned yet** (owner decision 2026-11-28: the deployment to the VPS is a later stage). The stack below was run locally on 2026-11-28 with the files of this repository: `lookly migrate`, the API, the worker, the website and Caddy, checked through Caddy by `deploy/check-stack.py` (also run by CI on every push), and a backup and restore. HTTPS on a real domain and the phone against it are not checked yet. The staging contract is in [`docs/ai/staging.md`](../ai/staging.md); every variable is described in [`deploy/server.env.example`](../../deploy/server.env.example) and [`.env.example`](../../.env.example).
+Status: **not provisioned yet** (owner decision 2026-11-28: the deployment to the VPS is a later stage). The stack below was run locally on 2026-11-28 with the files of this repository: `lookly migrate`, the API, the worker, the website and Caddy, checked through Caddy by `deploy/check-stack.py` (also run by CI on every push), and a backup and restore. HTTPS on a real domain and the phone against it are not checked yet. The staging contract is in [`docs/ai/staging.md`](../ai/staging.md); every variable an operator sets is described in [`deploy/server.env.example`](../../deploy/server.env.example) and [`.env.example`](../../.env.example) (the website's `LOOKLY_API_INTERNAL_URL` is fixed in `docker-compose.yml`).
 
 The stack (`docker-compose.yml`): PostgreSQL 16; `migrate` (the Go image, `lookly migrate`, once per start); `api` (`lookly serve`); `worker` (`lookly worker`: reset mail, the purge of a deleted account's images, the hourly cleanup and storage sweep); `web` (the website: landing page, legal pages, the reset-link page; the landing page reads its store links from `http://api:8080`, so its badges say "Tez kunda" while the API is down); `caddy`, the only published service, which sends `/api/*` to the API and everything else to the website.
 
@@ -13,6 +13,7 @@ Files:
 | `deploy/server.env.example` | Settings template with the AI configuration (OpenAI only, owner decision 2026-11-27); copied to `deploy/server.env` (git-ignored) on the server |
 | `deploy/compose.sh` | `docker compose` with the base file, the overlay and `deploy/server.env`; refuses a `LOOKLY_ENV` other than `staging` or `production` and stamps the images with the checked-out commit (shown by `/api/health`) |
 | `deploy/check-stack.py` | Checks a running stack through Caddy: routing, security headers, sign-up, an upload and its signed image, a reset request; it creates and deletes one test account, and refuses an address other than this machine without `--remote` |
+| `deploy/check-web-api.js` | Run inside the website's container (CI's docker job): checks that the website reaches the API at `LOOKLY_API_INTERNAL_URL`, where the landing page reads its store links |
 | `deploy/backup.sh` | Database dump and images archive into `deploy/backups/<UTC time>/` (git-ignored, readable by the owner of the files only) |
 
 ## What the owner provides

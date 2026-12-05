@@ -1,14 +1,15 @@
+import AxeBuilder from '@axe-core/playwright'
 import { execFileSync } from 'node:child_process'
 import { createHmac, randomUUID } from 'node:crypto'
-import type { APIRequestContext } from '@playwright/test'
+import type { APIRequestContext, PlaywrightWorkerArgs, TestInfo } from '@playwright/test'
 import { contractViolation } from '../api-e2e/contract'
 import { expect, test } from './fixtures'
 
 /**
  * The landing page (docs/plan/W0.md): public, built to the approved mockup, with the
  * store badges in their "Tez kunda" state until a Super Admin sets the links (B8.6).
- * The tests of this file run in order in one worker: one of them sets the links and
- * clears them again.
+ * The store-badge tests run in order in one worker: they clear the links before they
+ * start and after they end, whatever an earlier run on the same database left.
  */
 const LANDING = '/'
 
@@ -41,11 +42,31 @@ async function signedInSuperAdmin(request: APIRequestContext): Promise<void> {
   expect(code.status(), await code.text()).toBe(200)
 }
 
-async function putStores(request: APIRequestContext, links: { googlePlay: string | null; appStore: string | null }) {
+type Links = { googlePlay: string | null; appStore: string | null }
+
+/** Saves the store links, then checks the public answer the landing page reads now carries them. */
+async function putStores(request: APIRequestContext, links: Links) {
   const answer = await request.put('/api/admin/v1/settings/stores', { data: links })
   const body = await answer.json()
   expect(answer.status(), JSON.stringify(body)).toBe(200)
   expect(contractViolation('PUT', '/api/admin/v1/settings/stores', answer.status(), answer.headers()['content-type'] ?? '', body)).toBeNull()
+
+  const landing = await request.get('/api/v1/app/landing')
+  const served = await landing.json()
+  expect(landing.status(), JSON.stringify(served)).toBe(200)
+  expect(contractViolation('GET', '/api/v1/app/landing', landing.status(), landing.headers()['content-type'] ?? '', served)).toBeNull()
+  expect(served).toEqual(links)
+}
+
+/** Clears both links as a new Super Admin, in a request context of its own (it outlives a test that timed out). */
+async function clearStores({ playwright }: PlaywrightWorkerArgs, testInfo: TestInfo) {
+  const request = await playwright.request.newContext({ baseURL: testInfo.project.use.baseURL })
+  try {
+    await signedInSuperAdmin(request)
+    await putStores(request, { googlePlay: null, appStore: null })
+  } finally {
+    await request.dispose()
+  }
 }
 
 test.describe('landing page', () => {
@@ -69,43 +90,6 @@ test.describe('landing page', () => {
     // No web version of the app (ADR 0012).
     await expect(page.getByText('Brauzerda ochish')).toHaveCount(0)
     await expect(page).toHaveTitle(/Lookly/)
-  })
-
-  test('while no store link is set, the badges say "Tez kunda" and link nowhere', async ({ page }) => {
-    await page.goto(LANDING)
-    // Two places (hero, banner) × two stores.
-    await expect(page.getByText('Tez kunda')).toHaveCount(4)
-    await expect(page.getByRole('img', { name: 'Google Play orqali oling' })).toHaveCount(2)
-    // The badges' own words: Apple gives none in Uzbek.
-    await expect(page.getByRole('img', { name: 'Download on the App Store' })).toHaveCount(2)
-    await expect(page.locator('a[href*="play.google.com"], a[href*="apps.apple.com"]')).toHaveCount(0)
-  })
-
-  test('the links a Super Admin saves lead the badges to the stores, and clearing them brings "Tez kunda" back', async ({ page, request }) => {
-    const googlePlay = 'https://play.google.com/store/apps/details?id=uz.lookly.app'
-    const appStore = 'https://apps.apple.com/uz/app/lookly/id6740000000'
-    await signedInSuperAdmin(request)
-    await putStores(request, { googlePlay, appStore })
-    try {
-      await page.goto(LANDING)
-      // Two places (hero, banner) × two stores, each a link to its store.
-      await expect(page.locator(`a[href="${googlePlay}"]`)).toHaveCount(2)
-      await expect(page.locator(`a[href="${appStore}"]`)).toHaveCount(2)
-      await expect(page.getByText('Tez kunda')).toHaveCount(0)
-      await expect(page.locator(`a[href="${googlePlay}"]`).first().getByRole('img', { name: 'Google Play orqali oling' })).toBeVisible()
-
-      // One link cleared: that badge waits again.
-      await putStores(request, { googlePlay, appStore: null })
-      await page.goto(LANDING)
-      await expect(page.locator(`a[href="${googlePlay}"]`)).toHaveCount(2)
-      await expect(page.locator('a[href*="apps.apple.com"]')).toHaveCount(0)
-      await expect(page.getByText('Tez kunda')).toHaveCount(2)
-    } finally {
-      await putStores(request, { googlePlay: null, appStore: null })
-    }
-    await page.goto(LANDING)
-    await expect(page.getByText('Tez kunda')).toHaveCount(4)
-    await expect(page.locator('a[href*="play.google.com"], a[href*="apps.apple.com"]')).toHaveCount(0)
   })
 
   test('the header leads to the sections, the footer to the legal pages', async ({ page }) => {
@@ -145,5 +129,50 @@ test.describe('landing page', () => {
     const menu = page.getByRole('navigation', { name: 'Menyu' })
     await menu.getByRole('link', { name: 'Qanday ishlaydi' }).click()
     await expect(page).toHaveURL(`${LANDING}#qanday-ishlaydi`)
+  })
+})
+
+test.describe('store badges', () => {
+  test.describe.configure({ mode: 'serial' })
+  test.beforeAll(clearStores)
+  test.afterAll(clearStores)
+
+  test('while no store link is set, the badges say "Tez kunda" and link nowhere', async ({ page }) => {
+    await page.goto(LANDING)
+    // Two places (hero, banner) × two stores.
+    await expect(page.getByText('Tez kunda')).toHaveCount(4)
+    await expect(page.getByRole('img', { name: 'Google Play orqali oling' })).toHaveCount(2)
+    // The badges' own words: Apple gives none in Uzbek.
+    await expect(page.getByRole('img', { name: 'Download on the App Store' })).toHaveCount(2)
+    await expect(page.locator('a[href*="play.google.com"], a[href*="apps.apple.com"]')).toHaveCount(0)
+  })
+
+  test('the links a Super Admin saves lead the badges to the stores, and clearing them brings "Tez kunda" back', async ({ page, request }) => {
+    const googlePlay = 'https://play.google.com/store/apps/details?id=uz.lookly.app'
+    const appStore = 'https://apps.apple.com/uz/app/lookly/id6740000000'
+    await signedInSuperAdmin(request)
+    await putStores(request, { googlePlay, appStore })
+    await page.goto(LANDING)
+    // Two places (hero, banner) × two stores, each a link to its store.
+    await expect(page.locator(`a[href="${googlePlay}"]`)).toHaveCount(2)
+    await expect(page.locator(`a[href="${appStore}"]`)).toHaveCount(2)
+    await expect(page.getByText('Tez kunda')).toHaveCount(0)
+    await expect(page.locator(`a[href="${googlePlay}"]`).first().getByRole('img', { name: 'Google Play orqali oling' })).toBeVisible()
+    // The badges as links pass the same WCAG A/AA rules as the rest of the page.
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()
+    expect(violations.map((v) => `${v.id}: ${v.help}`), 'axe findings with the links set').toEqual([])
+
+    // One link cleared: that badge waits again.
+    await putStores(request, { googlePlay, appStore: null })
+    await page.goto(LANDING)
+    await expect(page.locator(`a[href="${googlePlay}"]`)).toHaveCount(2)
+    await expect(page.locator('a[href*="apps.apple.com"]')).toHaveCount(0)
+    await expect(page.getByText('Tez kunda')).toHaveCount(2)
+
+    // Both cleared: every badge waits.
+    await putStores(request, { googlePlay: null, appStore: null })
+    await page.goto(LANDING)
+    await expect(page.getByText('Tez kunda')).toHaveCount(4)
+    await expect(page.locator('a[href*="play.google.com"], a[href*="apps.apple.com"]')).toHaveCount(0)
   })
 })

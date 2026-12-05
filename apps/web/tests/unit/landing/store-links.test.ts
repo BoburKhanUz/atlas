@@ -27,6 +27,8 @@ describe('fetchStoreLinks', () => {
     const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit]
     expect(url).toBe('http://api:8080/api/v1/app/landing')
     expect(init.cache).toBe('no-store')
+    // An internal answer never sends the web server on to another address.
+    expect(init.redirect).toBe('error')
     expect(init.signal).toBeInstanceOf(AbortSignal)
   })
 
@@ -57,6 +59,25 @@ describe('fetchStoreLinks', () => {
     }
   })
 
+  it('the log names the cause: an answer that is not JSON, or the network error’s code', async () => {
+    const notJSON = { warn: vi.fn() }
+    await fetchStoreLinks({ base: 'http://api:8080', fetch: answering(200, '<html>'), log: notJSON })
+    expect(JSON.stringify(notJSON.warn.mock.calls)).toContain('not JSON')
+
+    const refused = { warn: vi.fn() }
+    const cause = Object.assign(new Error('connect ECONNREFUSED 10.0.0.7:8080'), { code: 'ECONNREFUSED' })
+    await fetchStoreLinks({ base: 'http://api:8080', fetch: vi.fn(async () => { throw new TypeError('fetch failed', { cause }) }), log: refused })
+    const logged = JSON.stringify(refused.warn.mock.calls)
+    expect(logged).toContain('ECONNREFUSED')
+    expect(logged).not.toContain('10.0.0.7')
+
+    // The timeout running out while the body arrives is the API not answering, not bad JSON.
+    const slowBody = { warn: vi.fn() }
+    const stalled = { ok: true, status: 200, json: async () => { throw new DOMException('timed out', 'TimeoutError') } } as unknown as Response
+    expect(await fetchStoreLinks({ base: 'http://api:8080', fetch: vi.fn(async () => stalled), log: slowBody })).toEqual(NONE)
+    expect(slowBody.warn.mock.calls).toEqual([['store links: the API did not answer:', 'TimeoutError']])
+  })
+
   it('a slow API is given up on after the timeout', async () => {
     const fetch = vi.fn((_url: string, init: RequestInit) => new Promise<Response>((_resolve, reject) => {
       init.signal?.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
@@ -77,8 +98,18 @@ describe('storeLink', () => {
       'https://play.google.com:8443/x',
       'https://user@play.google.com/x',
       'https://PLAY.GOOGLE.COM/x',
+      'https://play.google.com/x y',
+      'https://play.google.com/x\n',
+      'https://play.google.com/ü',
     ]) {
       expect(storeLink(bad, 'play.google.com'), bad).toBeNull()
     }
+  })
+
+  it('takes at most 2048 characters, as the API does', () => {
+    const prefix = 'https://apps.apple.com/'
+    const longest = prefix + 'a'.repeat(2048 - prefix.length)
+    expect(storeLink(longest, 'apps.apple.com')).toBe(longest)
+    expect(storeLink(longest + 'a', 'apps.apple.com')).toBeNull()
   })
 })
