@@ -282,6 +282,20 @@ test.describe('admin dashboard', () => {
     await expect(items.nth(3)).toContainText('stranger@example.com (noma’lum) · Kirish muvaffaqiyatsiz')
   })
 
+  test('the five KPIs share one row from 1400 px; at 1280 px they take two rows and no title is cut', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await openDashboard(page)
+    const names = ['Jami foydalanuvchilar', 'Yangi foydalanuvchilar', 'Faol foydalanuvchilar', 'AI so‘rovlari', 'AI xarajati']
+    const tops = async () => Promise.all(names.map(async (name) => (await page.getByRole('region', { name, exact: true }).boundingBox())!.y))
+    expect(new Set(await tops()).size).toBe(1)
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await expect.poll(async () => new Set(await tops()).size).toBe(2)
+    for (const name of names) {
+      const title = page.getByRole('heading', { level: 2, name, exact: true })
+      expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth), name).toBe(true)
+    }
+  })
+
   test('a period with nothing: each card says "Hozircha ma’lumot yo‘q", not zeros as if measured', async ({ page }) => {
     await page.route('**/api/admin/v1/dashboard*', async (route) => {
       const real = (await (await route.fetch()).json()) as Dashboard

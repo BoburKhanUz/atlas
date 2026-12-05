@@ -129,7 +129,7 @@ function Kpis({ d }: { d: AdminDashboard }) {
   const cost = ai.current.costUsd
   const noCalls = ai.current.calls === 0 && ai.previous.calls === 0
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[1400px]:grid-cols-5">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 wide:grid-cols-5">
       <Kpi title={t('totalUsers')} icon={Users} empty={users.total === 0} value={formatCount(users.total)} caption={t('inPeriod', { count: formatCount(users.newUsers.current) })} />
       <Kpi
         title={t('newUsers')}
@@ -159,7 +159,7 @@ function Kpis({ d }: { d: AdminDashboard }) {
       <Kpi
         title={t('aiCost')}
         icon={Wallet}
-        className="sm:col-span-2 min-[1400px]:col-span-1"
+        className="sm:col-span-2 wide:col-span-1"
         empty={noCalls}
         value={cost === null ? t('costUnknown') : formatUsd(cost)}
         change={cost !== null && ai.previous.costUsd !== null ? <ChangePill current={cost} previous={ai.previous.costUsd} tone="primary" /> : undefined}
@@ -448,7 +448,7 @@ export function DashboardPage() {
       {result.state === 'loading' && (
         <div aria-busy="true" className="flex flex-col gap-4">
           <p className="sr-only">{t('errors.loading')}</p>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 min-[1400px]:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 wide:grid-cols-5">
             {[0, 1, 2, 3, 4].map((i) => (
               <Skeleton key={i} className="h-32 rounded-[20px]" />
             ))}
