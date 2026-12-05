@@ -77,18 +77,21 @@ type Block struct {
 // dates, never pictures, clothes, messages, the colour profile's result,
 // birth date or session details beyond the kind of client last used.
 type UserCard struct {
-	ID            string
-	Email         string
-	Name          *string
-	CreatedAt     time.Time
-	LastActiveAt  *time.Time
-	LastClient    string // "mobile", "web" or "" when no session is left
-	Items         int
-	SavedOutfits  int
-	Conversations int
-	ColorProfile  bool
-	AIUse         []AIUse
-	Block         *Block
+	ID           string
+	Email        string
+	Name         *string
+	CreatedAt    time.Time
+	LastActiveAt *time.Time
+	LastClient   string // "mobile", "web" or "" when no session is left
+	Items        int
+	SavedOutfits int
+	// CandidatesShown are the candidates the user's outfit generations
+	// answered with (the records start with B8.5).
+	CandidatesShown int
+	Conversations     int
+	ColorProfile      bool
+	AIUse             []AIUse
+	Block             *Block
 }
 
 // ListUsers is a page of users, newest first, and how many match, read in
@@ -159,7 +162,7 @@ func (s *Service) UserCard(ctx context.Context, who Identity, userID string) (Us
 		}
 		card = UserCard{
 			ID: row.ID, Email: row.Email, Name: row.Name, CreatedAt: row.CreatedAt, LastActiveAt: lastActive(row.LastUsedAt, row.LastSessionAt),
-			Items: int(row.Items), SavedOutfits: int(row.SavedOutfits), Conversations: int(row.Conversations),
+			Items: int(row.Items), SavedOutfits: int(row.SavedOutfits), CandidatesShown: int(row.CandidatesShown), Conversations: int(row.Conversations),
 			ColorProfile: row.ColorProfile, AIUse: aiUse(use),
 		}
 		if row.LastClient != nil && (*row.LastClient == "mobile" || *row.LastClient == "web") {

@@ -43,6 +43,7 @@ SELECT u."id", u."email", u."name", u."createdAt",
        u."blockedAt", u."blockedReason", u."blockedNote", a."email" AS blocked_by,
        (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,
        (SELECT count(*) FROM "Outfit" o WHERE o."userId" = u."id" AND o."isSaved")::int AS saved_outfits,
+       (SELECT COALESCE(sum(g."outfits"), 0) FROM "OutfitGeneration" g WHERE g."userId" = u."id")::int AS candidates_shown,
        (SELECT count(*) FROM "AiConversation" c WHERE c."userId" = u."id")::int AS conversations,
        EXISTS (SELECT 1 FROM "ColorProfile" p WHERE p."userId" = u."id") AS color_profile,
        ls."lastUsedAt" AS last_used_at, ls."createdAt" AS last_session_at, lf."clientType" AS last_client

@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"lookly/internal/database"
 	"lookly/internal/engine"
 	"lookly/internal/ratelimit"
 	"lookly/internal/store"
@@ -124,7 +125,8 @@ type read struct {
 }
 
 // Generate makes outfits from the user's wardrobe for the request's
-// occasion and weather. Nothing is stored.
+// occasion and weather. The outfits are not stored; a record says that the
+// generation answered and with how many (record).
 func (s *Service) Generate(ctx context.Context, userID string, request GenerateRequest) (Generated, error) {
 	allowed, err := s.limiter.Take(ctx, GeneratePerUser.For(userID))
 	if err != nil {
@@ -185,6 +187,7 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 			problem = engine.NothingSuitable
 		}
 		generated.Message = problem.Message()
+		s.record(ctx, userID, request.Occasion, 0)
 		return generated, nil
 	}
 
@@ -201,7 +204,27 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 		}
 		generated.Outfits = append(generated.Outfits, outfit)
 	}
+	s.record(ctx, userID, request.Occasion, len(generated.Outfits))
 	return generated, nil
+}
+
+// recordTimeout bounds the write of a generation's record: it runs inside
+// the request.
+const recordTimeout = 2 * time.Second
+
+// record writes the record of a generation that answered, with how many
+// candidates (the admin panel's statistics). The outfits were made whatever became of the
+// request, so the write does not stop when the request's context does; one
+// that fails is logged and the user still has the outfits.
+func (s *Service) record(ctx context.Context, userID string, occasion *string, candidates int) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
+	defer cancel()
+	err := store.New(s.pool).InsertOutfitGeneration(ctx, store.InsertOutfitGenerationParams{
+		UserID: userID, Occasion: occasion, Outfits: int32(candidates),
+	})
+	if err != nil {
+		s.log.ErrorContext(ctx, "outfits: the outfit generation record could not be written", "err", database.Describe(err))
+	}
 }
 
 // load reads the wardrobe, the preferences, the colour profile and the

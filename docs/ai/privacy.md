@@ -60,6 +60,7 @@ The weather service (Open-Meteo) receives coordinates **rounded to 2 decimals (â
 - **Stylist conversations** are stored in `AiMessage` (user text, the resolved answer, and metadata without prompts). Deleting the account cascades.
 - **Clothing analysis** stores the validated attributes and analysis metadata (provider, model, version, raw confidences). It never stores the provider payload.
 - **Outfit AI** output is not stored, except the explanation when the user saves an outfit.
+- **Outfit generation records** (`OutfitGeneration`, B8.5; `apps/api/internal/outfits`) hold one row per outfit generation that answered: time, the user's id, the occasion asked for (a catalog id or none) and how many candidates it answered with. No text and nothing of the candidates. Unlike the AI call records they carry the user's id (the admin user card counts them per user), so they are deleted with the account and have no shorter time limit. The privacy policy's list of collected data does not name them yet (an owner decision, raised 2026-12-05).
 - **Evaluation artefacts** (`scripts/ai-eval`) contain synthetic data only and must be written outside the repository; the scripts refuse a path inside it.
 
 ## Provider data handling (official documentation, read 2026-10-06)

@@ -1975,6 +1975,9 @@ type AdminUserCard struct {
 	// Block Set while the user is blocked; null otherwise.
 	Block  nullable.Nullable[AdminUserBlock] `json:"block"`
 	Counts struct {
+		// CandidatesShown Candidates (generated outfits) the user's outfit generations answered with: the card's "Obraz takliflari". Counted from the generation records, which started with B8.5: generations before that are not counted.
+		CandidatesShown int `json:"candidatesShown"`
+
 		// ColorProfile Whether a colour profile exists (never its result).
 		ColorProfile bool `json:"colorProfile"`
 

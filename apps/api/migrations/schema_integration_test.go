@@ -267,6 +267,25 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 	maps.Copy(want, map[string]string{
 		`index public."AiCall_failed_at_idx"`: `CREATE INDEX "AiCall_failed_at_idx" ON public."AiCall" USING btree (at DESC, id DESC) WHERE (outcome <> 'ok'::text)`,
 	})
+	// 00006_outfit_generations: a record of each outfit generation, and the
+	// stylist conversations found by their user.
+	maps.Copy(want, map[string]string{
+		`column public."OutfitGeneration"."userId"`:                             `text not null`,
+		`column public."OutfitGeneration".at`:                                   `timestamp with time zone not null default now()`,
+		`column public."OutfitGeneration".id`:                                   `bigint not null identity a`,
+		`column public."OutfitGeneration".occasion`:                             `text`,
+		`column public."OutfitGeneration".outfits`:                              `integer not null`,
+		`constraint public."OutfitGeneration"."OutfitGeneration_outfits_check"`: `CHECK ((outfits >= 0))`,
+		`constraint public."OutfitGeneration"."OutfitGeneration_pkey"`:          `PRIMARY KEY (id)`,
+		`constraint public."OutfitGeneration"."OutfitGeneration_userId_fkey"`:   `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`index public."AiConversation_userId_idx"`:                              `CREATE INDEX "AiConversation_userId_idx" ON public."AiConversation" USING btree ("userId")`,
+		`index public."OutfitGeneration_at_idx"`:                                `CREATE INDEX "OutfitGeneration_at_idx" ON public."OutfitGeneration" USING btree (at)`,
+		`index public."OutfitGeneration_pkey"`:                                  `CREATE UNIQUE INDEX "OutfitGeneration_pkey" ON public."OutfitGeneration" USING btree (id)`,
+		`index public."OutfitGeneration_userId_idx"`:                            `CREATE INDEX "OutfitGeneration_userId_idx" ON public."OutfitGeneration" USING btree ("userId")`,
+		`rows public."OutfitGeneration"`:                                        `0`,
+		`table public."OutfitGeneration"`:                                       `r`,
+		`table public."OutfitGeneration_id_seq"`:                                `S`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -406,6 +425,63 @@ func TestTheAdminMigrationKeepsTheAccountsAndRollsBack(t *testing.T) {
 		return catalog
 	}
 	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 3))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User"`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("after the roll back: %d accounts (%v), want 1", n, err)
+	}
+}
+
+// 00006 adds the outfit generation records: an account keeps its data; a
+// record goes with its account; a negative count is refused; rolling back
+// leaves the schema of 00005.
+func TestTheOutfitGenerationMigrationKeepsTheAccountsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 5)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now()), ('u2', 'two@test.local', 'x', now())`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 6); err != nil {
+		t.Fatalf("migrate up to 6: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "OutfitGeneration" ("userId", occasion, outfits) VALUES ('u1', 'work', 3), ('u1', NULL, 0), ('u2', 'date', 2)`); err != nil {
+		t.Fatalf("valid records refused: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "OutfitGeneration" ("userId", outfits) VALUES ('u1', -1)`); err == nil || !strings.Contains(err.Error(), "OutfitGeneration_outfits_check") {
+		t.Errorf("a negative count: err %v, want OutfitGeneration_outfits_check to refuse it", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "OutfitGeneration" ("userId", outfits) VALUES ('nobody', 1)`); err == nil || !strings.Contains(err.Error(), "OutfitGeneration_userId_fkey") {
+		t.Errorf("an unknown user: err %v, want OutfitGeneration_userId_fkey to refuse it", err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM "User" WHERE id = 'u1'`); err != nil {
+		t.Fatal(err)
+	}
+	var left []string
+	rows, err := pool.Query(ctx, `SELECT "userId" FROM "OutfitGeneration" ORDER BY id`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		left = append(left, id)
+	}
+	if err := rows.Err(); err != nil || !slices.Equal(left, []string{"u2"}) {
+		t.Errorf("after deleting u1 the records of %v are left (%v), want u2's only", left, err)
+	}
+	if _, err := p.DownTo(ctx, 5); err != nil {
+		t.Fatalf("roll back to 00005: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 5))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 	var n int

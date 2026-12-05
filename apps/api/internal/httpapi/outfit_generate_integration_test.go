@@ -3,6 +3,7 @@
 package httpapi_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -618,4 +619,87 @@ func TestGenerationNeedsASessionConsentAndASoundBodyInThatOrder(t *testing.T) {
 	cookies := map[string]string{"atlas_at": web.at}
 	a.is(a.do(call{path: generatePath, cookies: cookies, body: map[string]any{}, headers: map[string]string{"Origin": "https://evil.example"}}), http.StatusForbidden, "FORBIDDEN")
 	a.is(a.do(call{path: generatePath, cookies: cookies, body: map[string]any{}, headers: map[string]string{"Origin": "http://app.example.uz"}}), http.StatusOK, "")
+}
+
+// generations are the outfit generation records, oldest first, as
+// "user occasion outfits time" (time in UTC).
+func (a *api) generations() []string {
+	a.t.Helper()
+	rows, err := a.pool.Query(context.Background(),
+		`SELECT "userId", COALESCE(occasion, '-'), outfits, at FROM "OutfitGeneration" ORDER BY id`)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var user, occasion string
+		var outfits int
+		var at time.Time
+		if err := rows.Scan(&user, &occasion, &outfits, &at); err != nil {
+			a.t.Fatal(err)
+		}
+		out = append(out, fmt.Sprintf("%s %s %d %s", user, occasion, outfits, at.UTC().Format(time.RFC3339)))
+	}
+	if err := rows.Err(); err != nil {
+		a.t.Fatal(err)
+	}
+	return out
+}
+
+// Each generation that answers leaves a record (B8.5): whose, when, the
+// occasion asked for and how many candidates it answered with; one that is
+// refused leaves none.
+func TestEachGenerationIsRecordedWithoutItsCandidates(t *testing.T) {
+	t.Parallel()
+	a, m, user := wearer(t, apiOptions{})
+	at := outfitT0.Format(time.RFC3339)
+	a.is(a.do(generateCall(m, map[string]any{"occasion": "work", "topN": 2})), http.StatusOK, "")
+	a.is(a.do(generateCall(m, map[string]any{})), http.StatusOK, "")
+	// Refused by the gate: not a generation.
+	a.is(a.do(generateCall(m, map[string]any{"topN": 9})), http.StatusBadRequest, "VALIDATION_ERROR")
+	// An empty wardrobe answers, with no outfits.
+	empty := a.mobileRegister(nil)
+	a.is(a.do(generateCall(empty, map[string]any{"occasion": "date"})), http.StatusOK, "")
+	later := outfitT0.Add(90 * time.Minute)
+	dbtest.SetClock(t, a.pool, later)
+	a.is(a.do(generateCall(m, map[string]any{"occasion": "casual", "seed": 4})), http.StatusOK, "")
+	want := []string{
+		user + " work 2 " + at,
+		user + " - 3 " + at,
+		a.userID(empty.email) + " date 0 " + at,
+		user + " casual 3 " + later.Format(time.RFC3339),
+	}
+	if got := a.generations(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("records\n got %q\nwant %q", got, want)
+	}
+	// Refused for too many generations: not recorded either.
+	a.exec(`UPDATE "RateLimitBucket" SET count = 1000`)
+	a.is(a.do(generateCall(m, map[string]any{})), http.StatusTooManyRequests, "RATE_LIMITED")
+	if got := a.generations(); len(got) != len(want) {
+		t.Fatalf("a refused generation was recorded: %q", got)
+	}
+	// The candidates themselves are not stored.
+	if n := query[int](a, `SELECT count(*) FROM "Outfit"`); n != 0 {
+		t.Errorf("%d outfits were stored", n)
+	}
+}
+
+// A record that cannot be written is logged and the user still has the
+// outfits.
+func TestAGenerationRecordThatCannotBeWrittenDoesNotFailTheGeneration(t *testing.T) {
+	t.Parallel()
+	a, m, _ := wearer(t, apiOptions{})
+	a.exec(`ALTER TABLE "OutfitGeneration" RENAME TO "OutfitGenerationGone"`)
+	got := a.do(generateCall(m, map[string]any{"occasion": "work"}))
+	if got.status != http.StatusOK || len(outfitIDs(got)) == 0 {
+		t.Fatalf("%d %s, want the outfits", got.status, got.raw)
+	}
+	logs := a.logs()
+	if !strings.Contains(logs, "outfit generation record could not be written") {
+		t.Fatalf("not logged:\n%s", logs)
+	}
+	if strings.Contains(logs, m.email) {
+		t.Error("the log names the user's e-mail")
+	}
 }

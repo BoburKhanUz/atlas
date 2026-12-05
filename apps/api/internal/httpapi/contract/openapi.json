@@ -747,6 +747,11 @@
           "counts": {
             "additionalProperties": false,
             "properties": {
+              "candidatesShown": {
+                "description": "Candidates (generated outfits) the user's outfit generations answered with: the card's \"Obraz takliflari\". Counted from the generation records, which started with B8.5: generations before that are not counted.",
+                "minimum": 0,
+                "type": "integer"
+              },
               "colorProfile": {
                 "description": "Whether a colour profile exists (never its result).",
                 "type": "boolean"
@@ -768,6 +773,7 @@
             "required": [
               "items",
               "savedOutfits",
+              "candidatesShown",
               "conversations",
               "colorProfile"
             ],

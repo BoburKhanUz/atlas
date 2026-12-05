@@ -174,6 +174,14 @@ type OutfitFeedback struct {
 	CreatedAt time.Time
 }
 
+type OutfitGeneration struct {
+	ID       int64
+	At       time.Time
+	UserId   string
+	Occasion *string
+	Outfits  int32
+}
+
 type OutfitItem struct {
 	ID             string
 	OutfitId       string

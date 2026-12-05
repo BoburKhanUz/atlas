@@ -67,7 +67,8 @@ func (s *Server) GetAdminUser(ctx context.Context, request contract.GetAdminUser
 	} else {
 		out.User.LastClient = nullable.NewNullNullable[contract.AdminUserCardUserLastClient]()
 	}
-	out.Counts.Items, out.Counts.SavedOutfits, out.Counts.Conversations, out.Counts.ColorProfile = c.Items, c.SavedOutfits, c.Conversations, c.ColorProfile
+	out.Counts.Items, out.Counts.SavedOutfits, out.Counts.CandidatesShown = c.Items, c.SavedOutfits, c.CandidatesShown
+	out.Counts.Conversations, out.Counts.ColorProfile = c.Conversations, c.ColorProfile
 	out.AiUse = make([]contract.AdminAiUse, 0, len(c.AIUse))
 	for _, u := range c.AIUse {
 		out.AiUse = append(out.AiUse, contract.AdminAiUse{Feature: contract.AdminAiUseFeature(u.Feature), Today: u.Today, DailyLimit: u.DailyLimit, Last30Days: u.Last30Days})

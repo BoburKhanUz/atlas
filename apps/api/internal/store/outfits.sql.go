@@ -201,6 +201,25 @@ func (q *Queries) InsertOutfitFeedback(ctx context.Context, arg InsertOutfitFeed
 	return i, err
 }
 
+const insertOutfitGeneration = `-- name: InsertOutfitGeneration :exec
+INSERT INTO "OutfitGeneration" ("at", "userId", "occasion", "outfits")
+VALUES (atlas_now() AT TIME ZONE 'UTC', $1, $2, $3)
+`
+
+type InsertOutfitGenerationParams struct {
+	UserID   string
+	Occasion *string
+	Outfits  int32
+}
+
+// One generation that answered (B8.5): whose, the occasion asked for and
+// how many candidates it answered with; nothing of the candidates. atlas_now() is the
+// UTC wall clock; "at" is timestamptz, so it is read as UTC.
+func (q *Queries) InsertOutfitGeneration(ctx context.Context, arg InsertOutfitGenerationParams) error {
+	_, err := q.db.Exec(ctx, insertOutfitGeneration, arg.UserID, arg.Occasion, arg.Outfits)
+	return err
+}
+
 const insertOutfitItem = `-- name: InsertOutfitItem :one
 INSERT INTO "OutfitItem" ("id", "outfitId", "wardrobeItemId", "role", "createdAt")
 VALUES ($1, $2, $3, $4,

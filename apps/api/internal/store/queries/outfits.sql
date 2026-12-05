@@ -101,3 +101,10 @@ RETURNING *;
 -- name: SetOutfitSaved :exec
 UPDATE "Outfit" SET "isSaved" = sqlc.arg(is_saved), "updatedAt" = atlas_now()
  WHERE "id" = sqlc.arg(id) AND "userId" = sqlc.arg(user_id);
+
+-- name: InsertOutfitGeneration :exec
+-- One generation that answered (B8.5): whose, the occasion asked for and
+-- how many candidates it answered with; nothing of the candidates. atlas_now() is the
+-- UTC wall clock; "at" is timestamptz, so it is read as UTC.
+INSERT INTO "OutfitGeneration" ("at", "userId", "occasion", "outfits")
+VALUES (atlas_now() AT TIME ZONE 'UTC', sqlc.arg(user_id), sqlc.narg(occasion), sqlc.arg(outfits));

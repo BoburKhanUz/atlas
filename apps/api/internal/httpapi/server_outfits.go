@@ -17,7 +17,8 @@ import (
 )
 
 // GenerateOutfits: outfits from the caller's wardrobe for the occasion and
-// the weather. The gate's body rule has judged the body. Nothing is stored.
+// the weather. The gate's body rule has judged the body. The outfits are not
+// stored; the service records that they were made (B8.5).
 func (s *Server) GenerateOutfits(ctx context.Context, request contract.GenerateOutfitsRequestObject) (contract.GenerateOutfitsResponseObject, error) {
 	id, ok := identityFrom(ctx)
 	if !ok {

@@ -285,6 +285,10 @@ func TestAUserCardShowsCountsAndIsAudited(t *testing.T) {
 	id := a.userID(phone.email)
 	a.seedPrivateLife(id)
 	a.exec(`INSERT INTO "Outfit" (id, "userId", "isSaved", "updatedAt") VALUES ($1, $2, false, now())`, platform.NewID(), id)
+	// Candidates of two generations of this user (one showed none), and
+	// another user's, which are not this user's.
+	other := a.insertUser("boshqa@misol.uz", noon)
+	a.exec(`INSERT INTO "OutfitGeneration" ("userId", occasion, outfits) VALUES ($1, 'work', 3), ($1, NULL, 0), ($1, 'date', 2), ($2, 'work', 5)`, id, other)
 
 	got := a.adminCard(token, id)
 	if got.status != http.StatusOK {
@@ -296,7 +300,8 @@ func TestAUserCardShowsCountsAndIsAudited(t *testing.T) {
 		t.Errorf("user: %v", user)
 	}
 	counts := object(t, got.body, "counts")
-	if counts["items"] != float64(1) || counts["savedOutfits"] != float64(1) || counts["conversations"] != float64(1) || counts["colorProfile"] != true {
+	if counts["items"] != float64(1) || counts["savedOutfits"] != float64(1) || counts["candidatesShown"] != float64(5) ||
+		counts["conversations"] != float64(1) || counts["colorProfile"] != true {
 		t.Errorf("counts: %v", counts)
 	}
 	wantUse := `[{"dailyLimit":50,"feature":"clothing_analysis","last30Days":0,"today":0},` +
@@ -366,7 +371,7 @@ func TestAUserCardShowsCountsAndIsAudited(t *testing.T) {
 	if v, ok := user["lastActiveAt"]; !ok || v != nil || user["lastClient"] != nil {
 		t.Errorf("no session: %v", user)
 	}
-	if c := compactJSON(t, empty.body["counts"]); c != `{"colorProfile":false,"conversations":0,"items":0,"savedOutfits":0}` {
+	if c := compactJSON(t, empty.body["counts"]); c != `{"candidatesShown":0,"colorProfile":false,"conversations":0,"items":0,"savedOutfits":0}` {
 		t.Errorf("no counts: %s", c)
 	}
 	for _, u := range empty.body["aiUse"].([]any) {
