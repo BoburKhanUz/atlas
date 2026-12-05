@@ -45,6 +45,8 @@
   --color-warning-soft: var(--warning-soft);
   --color-destructive-soft: var(--destructive-soft);
   --color-skeleton: var(--skeleton);
+  --color-lilac: var(--lilac);
+  --color-gold: var(--gold);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -72,6 +74,8 @@
   --destructive-soft: #FDECEA;
   --success-soft: #E8F8EE;
   --skeleton: #ECE9F3;
+  --lilac: #F4EEFF;
+  --gold: #FCD47A;
   /* Everything below follows the brand colours or is a web-only tone. */
   --card-foreground: var(--foreground);
   --popover: var(--card);

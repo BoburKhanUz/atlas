@@ -18,5 +18,7 @@ export const BRAND = {
   warningSoft: '#FEF3E2',
   errorSoft: '#FDECEA',
   successSoft: '#E8F8EE',
-  skeleton: '#ECE9F3'
+  skeleton: '#ECE9F3',
+  lilac: '#F4EEFF',
+  reviewBadge: '#FCD47A'
 } as const

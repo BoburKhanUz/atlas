@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { CreditCard, KeyRound, LayoutDashboard, LogOut, Menu, ShieldCheck, X, type LucideIcon } from 'lucide-react'
+import { CreditCard, KeyRound, LayoutGrid, LogOut, Menu, ShieldCheck, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded } from '@/lib/admin/api'
 import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
@@ -22,17 +22,22 @@ import { LoadError, Skeleton } from './ui'
 
 type NavItem = { href: string; key: string; icon: LucideIcon }
 // The menu in the design's order; Adminlar is the Super Admin's.
-const NAV: NavItem[] = [{ href: '/admin', key: 'dashboard', icon: LayoutDashboard }]
+const NAV: NavItem[] = [{ href: '/admin', key: 'dashboard', icon: LayoutGrid }]
 
 /** The address being shown, for coming back to it. */
 const here = () => `${window.location.pathname}${window.location.search}`
 
-function Brand() {
+/** The page behind the panel: the design's soft lavender wash. */
+export const BACKDROP = 'bg-[linear-gradient(135deg,var(--lilac)_0%,var(--background)_45%,var(--secondary)_100%)]'
+
+/** The mark, the name and the "Admin" tag (the approved design's top left). */
+export function Brand() {
   const t = useTranslations('admin.shell')
   return (
-    <p className="flex items-center gap-2">
-      <span className="text-2xl font-extrabold tracking-tight text-primary">Lookly</span>
-      <span className="rounded-md bg-secondary px-2 py-0.5 text-sm font-semibold text-primary">{t('brandTag')}</span>
+    <p className="flex items-center gap-2.5">
+      <img src="/logo.png" alt="" width={36} height={36} className="size-9 rounded-[10px]" />
+      <span className="text-[22px] font-extrabold tracking-tight text-primary">Lookly</span>
+      <span className="rounded-full bg-secondary px-2.5 py-0.5 text-sm font-semibold text-primary">{t('brandTag')}</span>
     </p>
   )
 }
@@ -54,7 +59,7 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
     }
   }
 
-  const itemClass = 'flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-medium transition-colors'
+  const itemClass = 'flex min-h-12 items-center gap-3 rounded-2xl px-3 text-base font-medium transition-colors'
   return (
     <div className="flex h-full flex-col gap-6">
       <Brand />
@@ -66,9 +71,9 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
                 href={href}
                 onClick={onNavigate}
                 aria-current={isCurrent(href) ? 'page' : undefined}
-                className={cn(itemClass, isCurrent(href) ? 'bg-secondary text-primary' : 'text-foreground hover:bg-secondary/60')}
+                className={cn(itemClass, isCurrent(href) ? 'bg-secondary font-bold text-primary' : 'text-foreground hover:bg-secondary/60')}
               >
-                <Icon aria-hidden className="size-5 shrink-0" />
+                <Icon aria-hidden className="size-[22px] shrink-0" strokeWidth={1.75} />
                 {t(`nav.${key}`)}
               </Link>
             </li>
@@ -76,30 +81,38 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
           <li>
             {/* Payments come with B11: shown, not usable. */}
             <span role="link" aria-disabled="true" className={cn(itemClass, 'cursor-not-allowed text-muted-foreground')}>
-              <CreditCard aria-hidden className="size-5 shrink-0" />
+              <CreditCard aria-hidden className="size-[22px] shrink-0" strokeWidth={1.75} />
               <span className="whitespace-nowrap">{t('nav.payments')}</span>
-              <span className="ml-auto whitespace-nowrap rounded-md bg-secondary px-1.5 py-0.5 text-xs font-semibold text-primary">{t('soon')}</span>
+              <span className="ml-auto whitespace-nowrap rounded-md bg-skeleton px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{t('soon')}</span>
             </span>
           </li>
         </ul>
       </nav>
-      <div data-testid="admin-me" className="flex flex-col gap-3 rounded-2xl border border-border bg-background p-4">
-        <div className="min-w-0">
-          <p className="truncate font-semibold">{admin.name}</p>
-          <p className="truncate text-sm text-muted-foreground">{ROLE_LABELS[admin.role]}</p>
+      <div data-testid="admin-me" className="flex flex-col gap-2 border-t border-border/70 pt-4">
+        <div className="flex min-w-0 items-center gap-3">
+          <span
+            aria-hidden
+            className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-bright),var(--primary))] text-lg font-bold text-primary-foreground"
+          >
+            {initial(admin.name)}
+          </span>
+          <div className="min-w-0">
+            <p className="truncate font-bold">{admin.name}</p>
+            <p className="truncate text-sm text-muted-foreground">{ROLE_LABELS[admin.role]}</p>
+          </div>
         </div>
         {admin.twoFactor && (
-          <p className="inline-flex w-fit items-center gap-1.5 rounded-md bg-success-soft px-2 py-1 text-xs font-semibold text-success">
+          <p className="ml-[3.75rem] inline-flex w-fit items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-[13px] font-semibold text-success">
             <ShieldCheck aria-hidden className="size-4" />
             {t('twoFactor')}
           </p>
         )}
-        <Link href="/admin/password" onClick={onNavigate} className="inline-flex min-h-11 items-center gap-2 text-sm font-medium text-primary hover:underline">
-          <KeyRound aria-hidden className="size-4" />
+        <Link href="/admin/password" onClick={onNavigate} className="inline-flex min-h-11 items-center gap-3 px-1 text-[15px] font-medium text-primary hover:underline">
+          <KeyRound aria-hidden className="size-5" strokeWidth={1.75} />
           {t('changePassword')}
         </Link>
-        <button type="button" onClick={signOut} className="inline-flex min-h-11 items-center gap-2 text-left text-sm font-medium text-destructive hover:underline">
-          <LogOut aria-hidden className="size-4" />
+        <button type="button" onClick={signOut} className="-mt-1 inline-flex min-h-11 items-center gap-3 px-1 text-left text-[15px] font-medium text-foreground hover:underline">
+          <LogOut aria-hidden className="size-5" strokeWidth={1.75} />
           {t('signOut')}
         </button>
         {error && (
@@ -111,6 +124,9 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
     </div>
   )
 }
+
+/** The avatar's letter: the name's first letter, upper case (Uzbek rules, so "i" stays "I"). */
+const initial = (name: string) => Array.from(name.trim())[0]?.toLocaleUpperCase('uz') ?? ''
 
 /** The elements of the folded menu that take the focus, in order. */
 const focusable = (root: HTMLElement) => Array.from(root.querySelectorAll<HTMLElement>('a[href], button:not([disabled])'))
@@ -208,9 +224,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }
   if (!admin) {
     return (
-      <main aria-busy="true" className="flex min-h-screen gap-6 p-6">
+      <main aria-busy="true" className={cn('flex min-h-screen gap-6 p-4', BACKDROP)}>
         <p className="sr-only">{tErr('loading')}</p>
-        <Skeleton className="hidden h-[calc(100vh-3rem)] w-64 lg:block" />
+        <Skeleton className="hidden h-[calc(100vh-2rem)] w-72 rounded-[24px] lg:block" />
         <div className="flex flex-1 flex-col gap-4">
           <Skeleton className="h-10 w-72" />
           <Skeleton className="h-32" />
@@ -221,8 +237,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-background lg:flex">
-      <header inert={open} className="flex items-center justify-between border-b border-border bg-card px-4 py-3 lg:hidden">
+    <div className={cn('min-h-screen lg:flex', BACKDROP)}>
+      <header inert={open} className="flex items-center justify-between border-b border-border/70 bg-card/90 px-4 py-3 backdrop-blur lg:hidden">
         <Brand />
         <button
           ref={toggle}
@@ -237,8 +253,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </button>
       </header>
       {open && <div aria-hidden className="fixed inset-0 z-30 bg-foreground/40 lg:hidden" onClick={close} />}
-      {/* The menu's background runs the page's whole height; the menu stays in view while the page scrolls. */}
-      <div className="lg:w-72 lg:shrink-0 lg:border-r lg:border-border lg:bg-card">
+      {/* The design's floating menu card; it stays in view while the page scrolls. */}
+      <div className="lg:w-[19rem] lg:shrink-0 lg:py-4 lg:pl-4">
         <aside
           id="admin-menu"
           ref={panel}
@@ -247,7 +263,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           aria-label={open ? t('menu') : undefined}
           className={cn(
             'z-40 w-72 shrink-0 border-r border-border bg-card p-5',
-            'lg:sticky lg:top-0 lg:block lg:h-screen lg:overflow-y-auto lg:border-r-0',
+            'lg:sticky lg:top-4 lg:block lg:h-[calc(100vh-2rem)] lg:overflow-y-auto lg:rounded-[24px] lg:border lg:border-border/70 lg:shadow-[0_8px_24px_rgb(91_33_182/0.07)]',
             open ? 'fixed inset-y-0 left-0 block overflow-y-auto' : 'hidden',
           )}
         >
@@ -276,7 +292,7 @@ export function usePeriod(): Period {
 }
 
 /** A page of the panel: the top bar (title, the period switch where the page has one) and the content. */
-export function AdminPage({ title, withPeriod = false, children }: { title: string; withPeriod?: boolean; children: ReactNode }) {
+export function AdminPage({ title, subtitle, withPeriod = false, children }: { title: string; subtitle?: string; withPeriod?: boolean; children: ReactNode }) {
   const t = useTranslations('admin.shell')
   const router = useRouter()
   const pathname = usePathname()
@@ -288,18 +304,21 @@ export function AdminPage({ title, withPeriod = false, children }: { title: stri
     router.push(`${pathname}?${next.toString()}`)
   }
   return (
-    <main className="flex flex-col gap-6 px-4 py-6 sm:px-6 lg:px-8">
+    <main className="flex flex-col gap-5 px-4 py-6 sm:px-6 lg:py-5 lg:pl-6 lg:pr-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-[28px]">{title}</h1>
+        <div className="min-w-0">
+          <h1 className="text-[28px] font-extrabold leading-tight tracking-tight sm:text-[34px]">{title}</h1>
+          {subtitle && <p className="mt-0.5 text-[15px] text-muted-foreground">{subtitle}</p>}
+        </div>
         {withPeriod && (
-          <div role="group" aria-label={t('period.label')} className="inline-flex rounded-xl border border-border bg-card p-1">
+          <div role="group" aria-label={t('period.label')} className="inline-flex rounded-full border border-border/70 bg-card p-1 shadow-[0_4px_14px_rgb(91_33_182/0.06)]">
             {PERIODS.map((p) => (
               <button
                 key={p}
                 type="button"
                 aria-pressed={period === p}
                 onClick={() => choose(p)}
-                className={cn('min-h-10 rounded-lg px-4 text-sm font-semibold transition-colors', period === p ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-secondary')}
+                className={cn('min-h-10 rounded-full px-5 text-[15px] font-semibold transition-colors', period === p ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-secondary')}
               >
                 {t(`period.${p}`)}
               </button>

@@ -78,3 +78,21 @@ export function bucketLabel(start: string, unit: 'hour' | 'day'): string {
 export function monthName(month: string): string {
   return MONTHS[Number(month.slice(5, 7)) - 1] ?? month
 }
+
+const WEEKDAYS = ['Yakshanba', 'Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba']
+
+/** The Tashkent day under a page's title: "Juma, 4-dekabr". */
+export function tashkentDay(now: Date): string {
+  const d = new Date(now.getTime() + TASHKENT_OFFSET_MS)
+  return `${WEEKDAYS[d.getUTCDay()]}, ${d.getUTCDate()}-${MONTHS[d.getUTCMonth()]}`
+}
+
+/** When an audit entry was made, Tashkent time: "10:42" today, "04.12 23:59" earlier this year, the full date before. */
+export function auditTime(iso: string, now: Date): string {
+  const t = tashkent(iso)
+  const n = tashkent(now.toISOString())
+  const clock = `${two(t.hour)}:${two(t.minute)}`
+  if (t.year !== n.year) return tashkentDateTime(iso)
+  if (t.month === n.month && t.day === n.day) return clock
+  return `${two(t.day)}.${two(t.month + 1)} ${clock}`
+}

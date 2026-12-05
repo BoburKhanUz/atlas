@@ -7,8 +7,10 @@ import { useTranslations } from 'next-intl'
 import { AdminApiError, adminSend } from '@/lib/admin/api'
 import { returnPath } from '@/lib/admin/return-path'
 import type { AdminEnrolment, AdminMeResponse, AdminSignInStep } from '@/lib/admin/types'
+import { cn } from '@/lib/utils'
 import { QrCode } from './qr-code'
-import { Field, FormError, PrimaryButton } from './ui'
+import { BACKDROP, Brand } from './shell'
+import { CARD, Field, FormError, PrimaryButton } from './ui'
 
 /**
  * The panel's sign-in (docs/plan/B8.md: Kirish, stories 2–6) and the invite
@@ -20,15 +22,13 @@ const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 /** The centred frame of the sign-in and invite pages. */
 function AuthFrame({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
-  const t = useTranslations('admin.signIn')
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
-      <div className="surface-card w-full max-w-md p-6 sm:p-8">
-        <p className="mb-6 flex items-center gap-2">
-          <span className="text-2xl font-extrabold tracking-tight text-primary">Lookly</span>
-          <span className="rounded-md bg-secondary px-2 py-0.5 text-sm font-semibold text-primary">{t('subtitle')}</span>
-        </p>
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+    <main className={cn('flex min-h-screen items-center justify-center px-4 py-10', BACKDROP)}>
+      <div className={cn(CARD, 'w-full max-w-md p-6 sm:p-8')}>
+        <div className="mb-6">
+          <Brand />
+        </div>
+        <h1 className="text-[26px] font-extrabold tracking-tight">{title}</h1>
         {intro && <p className="mt-2 text-sm text-muted-foreground">{intro}</p>}
         <div className="mt-6">{children}</div>
       </div>
@@ -44,18 +44,7 @@ function sixDigits(value: string): string | null {
 
 /** A code field: digits, the phone's one-time-code suggestion, six at most. */
 function CodeField({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
-  return (
-    <Field
-      label={label}
-      name="code"
-      inputMode="numeric"
-      autoComplete="one-time-code"
-      maxLength={7}
-      required
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-    />
-  )
+  return <Field label={label} name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={7} required value={value} onChange={(e) => onChange(e.target.value)} />
 }
 
 /** The text key in groups of four, easier to type into an authenticator. */

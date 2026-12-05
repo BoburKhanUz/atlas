@@ -46,6 +46,8 @@ export interface BrandColors {
   errorSoft: string
   successSoft: string
   skeleton: string
+  lilac: string
+  reviewBadge: string
 }
 const NAMES: (keyof BrandColors)[] = [
   'background',
@@ -66,6 +68,8 @@ const NAMES: (keyof BrandColors)[] = [
   'errorSoft',
   'successSoft',
   'skeleton',
+  'lilac',
+  'reviewBadge',
 ]
 
 /** Reads `static const name = Color(0xFFRRGGBB);` (opaque colours only). */
@@ -98,6 +102,8 @@ const CSS_VARIABLES: Record<string, keyof BrandColors> = {
   '--destructive-soft': 'errorSoft',
   '--success-soft': 'successSoft',
   '--skeleton': 'skeleton',
+  '--lilac': 'lilac',
+  '--gold': 'reviewBadge',
 }
 
 export function withBrandVariables(css: string, c: BrandColors): string {

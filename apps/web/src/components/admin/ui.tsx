@@ -6,17 +6,38 @@ import { ChartNoAxesColumn, RotateCw, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
-/** The panel's card: a titled region (its title is its accessible name). */
-export function Card({ title, children, className }: { title: string; children: ReactNode; className?: string }) {
+/** The panel's card surface (the approved design: white, round, a soft violet shadow). */
+export const CARD = 'rounded-[20px] border border-border/70 bg-card shadow-[0_8px_24px_rgb(91_33_182/0.07),0_1px_3px_rgb(31_17_71/0.04)]'
+
+/** The panel's card: a titled region (its title is its accessible name), with the design's icon before the title. */
+export function Card({ title, icon: Icon, children, className }: { title: string; icon?: LucideIcon; children: ReactNode; className?: string }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className={cn('surface-card flex h-full min-w-0 flex-col gap-4 p-5', className)}>
-      <h2 id={id} className="text-base font-semibold leading-snug">
-        {title}
-      </h2>
+    <section aria-labelledby={id} className={cn(CARD, 'flex h-full min-w-0 flex-col gap-4 p-5', className)}>
+      <div className="flex min-w-0 items-center gap-2.5">
+        {Icon && <Icon aria-hidden className="size-6 shrink-0 text-primary" strokeWidth={1.75} />}
+        <h2 id={id} className="text-[17px] font-bold leading-snug tracking-tight">
+          {title}
+        </h2>
+      </div>
       {children}
     </section>
   )
+}
+
+const PILL_TONES = {
+  success: 'bg-success-soft text-success',
+  warning: 'bg-warning-soft text-warning',
+  danger: 'bg-destructive-soft text-destructive',
+  primary: 'bg-secondary text-primary',
+  muted: 'bg-skeleton text-muted-foreground',
+} as const
+
+export type PillTone = keyof typeof PILL_TONES
+
+/** A small rounded tag: a state, a share, a change. */
+export function Pill({ tone, children, className }: { tone: PillTone; children: ReactNode; className?: string }) {
+  return <span className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-semibold', PILL_TONES[tone], className)}>{children}</span>
 }
 
 /** "Hozircha ma’lumot yo‘q" (story 18): nothing measured yet, not zeros as if measured. */
@@ -61,12 +82,7 @@ export function Skeleton({ className }: { className?: string }) {
 }
 
 /** A labelled text field of the panel's forms; its error is read with it. */
-export function Field({
-  label,
-  hint,
-  className,
-  ...input
-}: { label: string; hint?: string } & ComponentProps<'input'>) {
+export function Field({ label, hint, className, ...input }: { label: string; hint?: string } & ComponentProps<'input'>) {
   const id = useId()
   const hintId = hint ? `${id}-hint` : undefined
   return (

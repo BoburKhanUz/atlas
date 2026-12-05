@@ -8,6 +8,8 @@ import {
   bucketLabel,
   monthName,
   tashkentDateTime,
+  tashkentDay,
+  auditTime,
 } from '@/lib/admin/format'
 
 const nb = ' ' // the thousands separator: a space that never breaks a number across lines
@@ -76,5 +78,20 @@ describe('admin number and time formats (docs/plan/B8.md: "1 232", Tashkent time
     expect(monthName('2026-01')).toBe('yanvar')
     expect(monthName('2026-05')).toBe('may')
     expect(monthName('2026-12')).toBe('dekabr')
+  })
+
+  it('names the Tashkent day under the page title: weekday and date', () => {
+    expect(tashkentDay(new Date('2026-12-04T10:00:00Z'))).toBe('Juma, 4-dekabr')
+    expect(tashkentDay(new Date('2026-12-05T18:59:00Z'))).toBe('Shanba, 5-dekabr')
+    expect(tashkentDay(new Date('2026-12-05T19:00:00Z'))).toBe('Yakshanba, 6-dekabr') // midnight in Tashkent
+    expect(tashkentDay(new Date('2026-11-30T12:00:00Z'))).toBe('Dushanba, 30-noyabr')
+  })
+
+  it('times an audit entry: the clock today, the date before, the year in another year (Tashkent)', () => {
+    const now = new Date('2026-12-05T09:00:00Z') // 14:00 in Tashkent
+    expect(auditTime('2026-12-05T05:42:00Z', now)).toBe('10:42')
+    expect(auditTime('2026-12-04T19:00:00Z', now)).toBe('00:00') // already 5 December in Tashkent
+    expect(auditTime('2026-12-04T18:59:00Z', now)).toBe('04.12 23:59')
+    expect(auditTime('2025-12-31T10:00:00Z', now)).toBe('31.12.2025 15:00')
   })
 })
