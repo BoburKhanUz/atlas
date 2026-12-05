@@ -299,9 +299,17 @@ func TestInvitesAreRefused(t *testing.T) {
 	a.is(a.adminAccountAction(token, off, "disable", nil), http.StatusOK, "")
 	wantError(t, a.adminAccountAction(token, off, "invite", nil), http.StatusConflict, "CONFLICT", admin.MsgInviteToDisabled)
 
-	// The invite page: a disabled admin's link, an unknown one, bodies.
+	// The invite page: a disabled admin's link, also once they are enabled
+	// again (disabling ended it); an unknown one, before a password that
+	// breaks the rule; bodies.
+	wantError(t, a.acceptInvite(map[string]any{"token": offLink, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
+	if row := a.accountRow(token, "off@lookly.uz"); row["inviteExpiresAt"] != nil {
+		t.Errorf("a disabled admin still has an invite link: %v", row)
+	}
+	a.is(a.adminAccountAction(token, off, "enable", nil), http.StatusOK, "")
 	wantError(t, a.acceptInvite(map[string]any{"token": offLink, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
 	wantError(t, a.acceptInvite(map[string]any{"token": strings.Repeat("A", 43), "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
+	wantError(t, a.acceptInvite(map[string]any{"token": strings.Repeat("A", 43), "password": "qisqa1"}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
 	for name, body := range map[string]any{
 		"no token":        map[string]any{"password": invitedPassword},
 		"a long token":    map[string]any{"token": strings.Repeat("A", 201), "password": invitedPassword},
@@ -321,8 +329,32 @@ func TestInvitesAreRefused(t *testing.T) {
 	for _, r := range a.adminAudit()[before:] {
 		refused = append(refused, r.action)
 	}
-	if !sameList(refused, admin.ActionAdded, admin.ActionAdded, admin.ActionDisabled) {
-		t.Errorf("the audit entries: %v, want only the two admins added and the disable", refused)
+	if !sameList(refused, admin.ActionAdded, admin.ActionAdded, admin.ActionDisabled, admin.ActionEnabled) {
+		t.Errorf("the audit entries: %v, want only the two admins added, the disable and the enable", refused)
+	}
+}
+
+// An acting Super Admin demoted or disabled after the gate let them in
+// adds nobody (the service checks again, under the lock).
+func TestAnActingAdminNoLongerASuperAdminAddsNobody(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	a.signedInAdmin()
+	me := a.adminIDOf(adminEmail)
+	who := admin.Identity{AdminID: me, Email: adminEmail, Role: admin.SuperAdmin}
+	for what, change := range map[string]string{
+		"demoted":  `UPDATE "AdminUser" SET role = 'admin' WHERE id = $1`,
+		"disabled": `UPDATE "AdminUser" SET role = 'super_admin', "disabledAt" = now() WHERE id = $1`,
+	} {
+		a.exec(change, me)
+		_, err := a.accounts.Add(context.Background(), who, "yangi@lookly.uz", "Yangi", admin.Admin)
+		var e *apierr.Error
+		if !errors.As(err, &e) || e.Code != apierr.Forbidden {
+			t.Errorf("%s: %v, want FORBIDDEN", what, err)
+		}
+	}
+	if n := query[int](a, `SELECT count(*) FROM "AdminUser" WHERE email = 'yangi@lookly.uz'`); n != 0 || len(a.queued("admin_invite_mail")) != 0 {
+		t.Errorf("added %d admins, queued %v", n, a.queued("admin_invite_mail"))
 	}
 }
 
@@ -393,6 +425,19 @@ func TestTheInvitePageIsLimitedPerAddress(t *testing.T) {
 	a.is(got, http.StatusTooManyRequests, apierr.RateLimited)
 	a.adminClient = "203.0.113.10"
 	a.is(a.acceptInvite(map[string]any{"token": strings.Repeat("B", 43), "password": invitedPassword}), http.StatusNotFound, apierr.NotFound)
+}
+
+// Without a trusted proxy the address is not known: every attempt counts
+// against one shared limit.
+func TestTheInvitePageIsLimitedWithoutAnAddress(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	for i := range admin.InviteShared.Limit {
+		if got := a.acceptInvite(map[string]any{"token": strings.Repeat("C", 43), "password": invitedPassword}); got.status != http.StatusNotFound {
+			t.Fatalf("attempt %d: %d %s", i+1, got.status, got.raw)
+		}
+	}
+	a.is(a.acceptInvite(map[string]any{"token": strings.Repeat("C", 43), "password": invitedPassword}), http.StatusTooManyRequests, apierr.RateLimited)
 }
 
 func TestTheInviteMailerSendsOnlyWhatStillHolds(t *testing.T) {

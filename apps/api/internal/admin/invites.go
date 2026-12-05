@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 
 	"lookly/internal/apierr"
 	"lookly/internal/mail"
@@ -42,10 +41,14 @@ const (
 // (decision D2).
 const InviteTTL = 24 * time.Hour
 
-// InvitePerAddress bounds the invite page's attempts from one address. The
-// link's 32 random bytes cannot be guessed; the limit keeps the password
-// hashing it costs in check.
-var InvitePerAddress = ratelimit.Rule{Name: "admin-invite:address", Limit: 10, Window: 15 * time.Minute}
+// InvitePerAddress bounds the invite page's attempts from one address, and
+// InviteShared everyone's when the address is not known (no trusted proxy
+// names it). The link's 32 random bytes cannot be guessed; the limits keep
+// the lookups and the password hashing in check.
+var (
+	InvitePerAddress = ratelimit.Rule{Name: "admin-invite:address", Limit: 10, Window: 15 * time.Minute}
+	InviteShared     = ratelimit.Rule{Name: "admin-invite:shared", Limit: 30, Window: 15 * time.Minute}
+)
 
 // InviteQueue queues the invite e-mails: inside the transaction that adds
 // the admin or asks again, so the job exists if and only if it commits.
@@ -72,8 +75,7 @@ func (s *Accounts) Add(ctx context.Context, who Identity, rawEmail, rawName stri
 	err := s.asSuperAdmin(ctx, who, nil, func(tx pgx.Tx, q *store.Queries, _ map[string]store.AdminUser, now time.Time) error {
 		id := platform.NewID()
 		err := q.CreateAdminUser(ctx, store.CreateAdminUserParams{ID: id, Email: email, Name: name, Role: string(role)})
-		var pg *pgconn.PgError
-		if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "AdminUser_email_key" {
+		if emailTaken(err) {
 			return apierr.With(apierr.Conflict, MsgAdminExists)
 		} else if err != nil {
 			return fmt.Errorf("add the admin: %w", err)
@@ -125,26 +127,26 @@ func (s *Accounts) ResendInvite(ctx context.Context, who Identity, id string) (A
 // admin cookie. A link that is unknown, expired, used, replaced or of a
 // disabled admin is refused alike (404).
 func (a *Auth) AcceptInvite(ctx context.Context, link, password string, addr netip.Addr, hasAddr bool) (Step, string, error) {
-	ip := ""
+	ip, hit := "", InviteShared.For("all")
 	if hasAddr {
-		ip = addr.String()
-		if err := a.take(ctx, InvitePerAddress.For(ratelimit.AddressSubject(addr))); err != nil {
-			return Step{}, "", err
-		}
+		ip, hit = addr.String(), InvitePerAddress.For(ratelimit.AddressSubject(addr))
+	}
+	if err := a.take(ctx, hit); err != nil {
+		return Step{}, "", err
+	}
+	// The link first: an expired one is told before the password's rule.
+	checked := a.now().UTC()
+	byInvite := store.AdminByInviteParams{InviteHash: tokenHash(link), Now: &checked}
+	if _, err := store.New(a.pool).AdminByInvite(ctx, byInvite); errors.Is(err, pgx.ErrNoRows) {
+		return Step{}, "", apierr.With(apierr.NotFound, MsgInviteInvalid)
+	} else if err != nil {
+		return Step{}, "", fmt.Errorf("look up the invite: %w", err)
 	}
 	if !AcceptablePassword(password) {
 		return Step{}, "", apierr.Validation(MsgNewPassword, apierr.Detail{Path: "password", Message: MsgNewPassword})
 	}
-	invalid := apierr.With(apierr.NotFound, MsgInviteInvalid)
-	checked := a.now().UTC()
-	byInvite := store.AdminByInviteParams{InviteHash: tokenHash(link), Now: &checked}
 	// bcrypt is slow: only for a working link, and before the transaction,
 	// which then finds the link still working.
-	if _, err := store.New(a.pool).AdminByInvite(ctx, byInvite); errors.Is(err, pgx.ErrNoRows) {
-		return Step{}, "", invalid
-	} else if err != nil {
-		return Step{}, "", fmt.Errorf("look up the invite: %w", err)
-	}
 	hash, err := a.hasher.Hash(password)
 	if err != nil {
 		return Step{}, "", fmt.Errorf("hash the password: %w", err)
@@ -182,7 +184,7 @@ func (a *Auth) AcceptInvite(ctx context.Context, link, password string, addr net
 		return Step{}, "", err
 	}
 	if gone {
-		return Step{}, "", invalid
+		return Step{}, "", apierr.With(apierr.NotFound, MsgInviteInvalid)
 	}
 	return step, token, nil
 }

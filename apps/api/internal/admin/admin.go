@@ -157,6 +157,12 @@ func optional(s string) *string {
 	return &s
 }
 
+// emailTaken: the insert failed because an admin has the e-mail.
+func emailTaken(err error) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "AdminUser_email_key"
+}
+
 // CreateSuperAdmin adds a Super Admin with a password (the server command:
 // the first admin, docs/plan/B8.md story 1). The authenticator is set at the
 // first sign-in. The inputs must already be normal (NormalEmail, NormalName)
@@ -177,8 +183,7 @@ func (s *Service) CreateSuperAdmin(ctx context.Context, email, name, password st
 		if err := q.CreateAdminUser(ctx, store.CreateAdminUserParams{
 			ID: id, Email: email, Name: name, Role: string(SuperAdmin), PasswordHash: &hash,
 		}); err != nil {
-			var pg *pgconn.PgError
-			if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "AdminUser_email_key" {
+			if emailTaken(err) {
 				return ErrAdminExists // created at the same moment by another run
 			}
 			return fmt.Errorf("create the admin: %w", err)

@@ -1562,7 +1562,7 @@
       },
       "AdminSignInStep": {
         "additionalProperties": false,
-        "description": "The password was right; the next step: a code (step code) or, at the first sign-in, adding the authenticator and confirming it with a code (step enrol, with enrolment)",
+        "description": "The password was right (or, on the invite page, set); the next step: a code (step code) or, at the first sign-in, adding the authenticator and confirming it with a code (step enrol, with enrolment)",
         "properties": {
           "enrolment": {
             "$ref": "#/components/schemas/AdminEnrolment"
@@ -6745,7 +6745,7 @@
     },
     "/api/admin/v1/admins/{id}/disable": {
       "post": {
-        "description": "The admin cannot sign in, and their sessions end. Admins are never deleted: the audit log refers to them. Counts against the admin changes' limit, 60 an hour per admin together with the settings saves (429). Refused (409) on yourself and when it changes nothing; an acting admin disabled or demoted meanwhile is refused (403). Only an enabled Super Admin acts and never on themselves, so the last one is never disabled. Audited.",
+        "description": "The admin cannot sign in, and their sessions and invite link end. Admins are never deleted: the audit log refers to them. Counts against the admin changes' limit, 60 an hour per admin together with the settings saves (429). Refused (409) on yourself and when it changes nothing; an acting admin disabled or demoted meanwhile is refused (403). Only an enabled Super Admin acts and never on themselves, so the last one is never disabled. Audited.",
         "operationId": "disableAdminAccount",
         "parameters": [
           {
@@ -7560,7 +7560,7 @@
     },
     "/api/admin/v1/auth/code": {
       "post": {
-        "description": "Needs the sign-in started by adminLogin. A wrong code is 400 VALIDATION_ERROR; the fifth wrong code ends the sign-in (401). At the first sign-in the code confirms the new authenticator. A code is accepted once. Every code counts against adminLogin's limits like a password (a right one is given back), so knowing the password gives no more guesses.",
+        "description": "Needs the sign-in started by adminLogin or acceptAdminInvite. A wrong code is 400 VALIDATION_ERROR; the fifth wrong code ends the sign-in (401). At the first sign-in the code confirms the new authenticator. A code is accepted once. Every code counts against adminLogin's limits like a password (a right one is given back), so knowing the password gives no more guesses.",
         "operationId": "adminConfirmCode",
         "requestBody": {
           "content": {
@@ -7693,7 +7693,7 @@
     },
     "/api/admin/v1/auth/invite": {
       "post": {
-        "description": "The invite page's step (decision D2): sets the invited admin's password and starts a sign-in (5 minutes) at the enrolment step in the lookly_admin cookie, which /auth/code finishes. The link works once, for 24 hours. A link that is unknown, expired, used, replaced or of a disabled admin is 404. Limited per address (10 in 15 minutes).",
+        "description": "The invite page's step (decision D2): sets the invited admin's password and starts a sign-in (5 minutes) at the enrolment step in the lookly_admin cookie, which /auth/code finishes. The link works once, for 24 hours. A link that is unknown, expired, used, replaced or of a disabled admin is 404. Limited per address (10 in 15 minutes); when the address is not known, all such attempts share one limit (30 in 15 minutes).",
         "operationId": "acceptAdminInvite",
         "requestBody": {
           "content": {
@@ -7821,7 +7821,7 @@
     },
     "/api/admin/v1/auth/login": {
       "post": {
-        "description": "Starts a sign-in (5 minutes) in the lookly_admin cookie. A wrong password and an unknown, disabled or not yet invited e-mail get the same 401. Limited per e-mail (5 failures in 15 minutes) and per address (20).",
+        "description": "Starts a sign-in (5 minutes) in the lookly_admin cookie. A wrong password and an unknown or disabled e-mail and one invited that has no password yet get the same 401. Limited per e-mail (5 failures in 15 minutes) and per address (20).",
         "operationId": "adminLogin",
         "requestBody": {
           "content": {

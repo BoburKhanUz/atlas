@@ -661,7 +661,8 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   with the settings saves, locks the acting admin and the admin acted on in id
   order, refuses an acting admin who is no longer an enabled Super Admin (403) and
   any change on oneself (409), ends the sessions on a role change either way, a
-  disable and a 2FA reset (pending sign-ins included), and writes its audit entry in
+  disable and a 2FA reset (pending sign-ins included), ends the invite link on a
+  disable, and writes its audit entry in
   the same transaction. Since only an enabled Super Admin acts and never on
   themselves, the last one cannot be disabled or demoted.
 - **Invites** (`admin.Accounts.Add`, `ResendInvite`; `admin.Auth.AcceptInvite`;
@@ -671,7 +672,8 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   enabled Super Admin) and are refused while the server sends no mail. The worker
   makes the link: 32 random bytes, only their SHA-256 in `inviteHash`, 24 hours in
   `inviteExpiresAt`, `<site>/admin/invite#token=…`. `POST /api/admin/v1/auth/invite`
-  (public, `InvitePerAddress`) finds the admin by the hash (unexpired, no password,
+  (public, `InvitePerAddress`, or `InviteShared` without an address) finds the admin
+  by the hash (unexpired, no password,
   enabled), hashes the password outside the transaction, then locks the row and
   checks the link again, sets the password, clears the invite, makes a pending
   authenticator and starts an enrolment sign-in that `/auth/code` finishes.

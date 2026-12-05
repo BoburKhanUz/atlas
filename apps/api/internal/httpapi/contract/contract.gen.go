@@ -2838,7 +2838,7 @@ type AdminSettings struct {
 	Support  AppSupportResponse   `json:"support"`
 }
 
-// AdminSignInStep The password was right; the next step: a code (step code) or, at the first sign-in, adding the authenticator and confirming it with a code (step enrol, with enrolment)
+// AdminSignInStep The password was right (or, on the invite page, set); the next step: a code (step code) or, at the first sign-in, adding the authenticator and confirming it with a code (step enrol, with enrolment)
 type AdminSignInStep struct {
 	// Enrolment The authenticator to add at the first sign-in: the text key and the otpauth URI the QR code shows
 	Enrolment *AdminEnrolment     `json:"enrolment,omitempty"`

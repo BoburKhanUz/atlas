@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/http/cookiejar"
@@ -20,10 +21,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/app"
 	"lookly/internal/config/configtest"
+	"lookly/internal/jobs"
 	"lookly/internal/legal"
 	"lookly/internal/media"
 )
@@ -228,6 +231,64 @@ func TestAPasswordResetThroughTheQueueAndTheWorker(t *testing.T) {
 	}
 	if !strings.Contains(worker.stdout.String(), "password reset link sent") {
 		t.Errorf("the worker's log does not say that a link was sent:\n%s", worker.stdout.String())
+	}
+}
+
+// An admin invite through everything that is wired in production: the job
+// in the queue, the worker makes the link and writes the message (to the
+// outbox), the server's invite step takes the link.
+func TestAnAdminInviteThroughTheQueueAndTheWorker(t *testing.T) {
+	// Not parallel: see TestAPasswordResetThroughTheQueueAndTheWorker.
+	pool := schemaDB(t)
+	migrateRiver(t, pool)
+	outbox := filepath.Join(t.TempDir(), "outbox")
+	mail := map[string]string{"MAIL_TRANSPORT": "outbox", "MAIL_OUTBOX_DIR": outbox, "PUBLIC_BASE_URL": "http://127.0.0.1:3100"}
+	call, stdout := startServer(t, pool, mail)
+	worker := startWorker(t, pool, mail)
+
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `INSERT INTO "AdminUser" (id, email, name, role) VALUES ('inv-1', 'invited@test.local', 'Taklif', 'admin')`); err != nil {
+		t.Fatal(err)
+	}
+	queue, err := jobs.NewQueue(pool, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { return queue.InviteMailTx(ctx, tx, "inv-1") }); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "the invite job to finish", func() bool {
+		return count(t, pool, `SELECT count(*) FROM river.river_job WHERE kind = 'admin_invite_mail' AND state = 'completed'`) == 1
+	})
+	files, err := os.ReadDir(outbox)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("%d messages in the outbox (%v), want one", len(files), err)
+	}
+	raw, err := os.ReadFile(filepath.Join(outbox, files[0].Name()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var message struct{ To, Text, Subject string }
+	if err := json.Unmarshal(raw, &message); err != nil {
+		t.Fatal(err)
+	}
+	link := regexp.MustCompile(`http://127\.0\.0\.1:3100/admin/invite#token=([A-Za-z0-9_-]{43})`).FindStringSubmatch(message.Text)
+	if message.To != "invited@test.local" || message.Subject != "Lookly: admin paneliga taklif" || link == nil {
+		t.Fatalf("message %+v", message)
+	}
+	status, body := call(http.MethodPost, "/api/admin/v1/auth/invite", `{"token":"`+link[1]+`","password":"Yangi-admin-2026"}`)
+	if status != http.StatusOK || body["step"] != "enrol" {
+		t.Fatalf("the invite step: %d %v", status, body)
+	}
+	for _, log := range []string{stdout.String(), worker.stdout.String()} {
+		for _, secret := range []string{"test.local", "Yangi-admin-2026", link[1]} {
+			if strings.Contains(log, secret) {
+				t.Errorf("a log holds %q", secret)
+			}
+		}
+	}
+	if !strings.Contains(worker.stdout.String(), "admin invite sent") {
+		t.Errorf("the worker's log does not say that the invite was sent:\n%s", worker.stdout.String())
 	}
 }
 

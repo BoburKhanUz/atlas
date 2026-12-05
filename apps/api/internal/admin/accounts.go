@@ -129,8 +129,9 @@ func (s *Accounts) ChangeRole(ctx context.Context, who Identity, id string, role
 	})
 }
 
-// Disable stops the admin from signing in and ends their sessions; admins
-// are never deleted, since the audit log refers to them.
+// Disable stops the admin from signing in, ends their sessions and their
+// invite link (enabling them again does not bring it back); admins are
+// never deleted, since the audit log refers to them.
 func (s *Accounts) Disable(ctx context.Context, who Identity, id string) (Account, error) {
 	return s.changeAccount(ctx, who, id, func(_ pgx.Tx, q *store.Queries, target store.AdminUser, now time.Time) (string, map[string]any, error) {
 		if target.DisabledAt != nil {
@@ -138,6 +139,9 @@ func (s *Accounts) Disable(ctx context.Context, who Identity, id string) (Accoun
 		}
 		if err := q.SetAdminDisabled(ctx, store.SetAdminDisabledParams{ID: target.ID, DisabledAt: &now}); err != nil {
 			return "", nil, fmt.Errorf("disable the admin: %w", err)
+		}
+		if err := q.ClearAdminInvite(ctx, target.ID); err != nil {
+			return "", nil, fmt.Errorf("end the invite link: %w", err)
 		}
 		ended, err := endSessions(ctx, q, target.ID, now)
 		return ActionDisabled, map[string]any{"sessionsEnded": ended}, err
