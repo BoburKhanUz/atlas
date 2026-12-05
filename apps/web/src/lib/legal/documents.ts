@@ -80,6 +80,7 @@ const PRIVACY: LegalDocument = {
       paragraphs: [
         'Ma’lumotlaringiz hisobingiz mavjud bo‘lguncha saqlanadi. Kiyim, obraz va rang profilini istalgan vaqtda alohida o‘chirishingiz mumkin. Stilist suhbatlarini hozircha alohida o‘chirib bo‘lmaydi: ular hisob bilan birga o‘chiriladi.',
         'Hisobni o‘chirsangiz, barcha ma’lumotlaringiz va rasmlaringiz darhol o‘chiriladi. Zaxira nusxalardan ular [zaxira nusxalar saqlanish muddati] ichida o‘chib ketadi.',
+        'Bitta istisno: administratorlar hisobingiz bilan qilgan amallar (hisob kartasini ochish, hisobni cheklash, cheklovni olish yoki o‘chirish) xavfsizlik uchun administratorlar amallari jurnaliga email manzilingiz bilan yoziladi. Bu yozuvlar hisob o‘chirilgandan keyin ham 2 yil saqlanadi, so‘ng o‘chiriladi.',
         'Parolni tiklash havolasi 60 daqiqa amal qiladi va ishlatilgach o‘chiriladi. Xizmat jurnallari, jumladan xatolar haqidagi hisobotlar, [jurnallar saqlanish muddati] saqlanadi.',
       ],
     },
