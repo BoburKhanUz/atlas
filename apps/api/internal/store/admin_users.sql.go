@@ -245,7 +245,7 @@ func (q *Queries) ListAdminUsers(ctx context.Context, arg ListAdminUsersParams) 
 }
 
 const lockUserForAdmin = `-- name: LockUserForAdmin :one
-SELECT u."id", u."email", u."blockedAt" FROM "User" u WHERE u."id" = $1 FOR UPDATE
+SELECT u."id", u."email", u."blockedAt" FROM "User" u WHERE u."id" = $1 FOR NO KEY UPDATE
 `
 
 type LockUserForAdminRow struct {
@@ -256,6 +256,9 @@ type LockUserForAdminRow struct {
 
 // The user an admin acts on, locked until the transaction ends (after the
 // user's session families, as every transaction that touches sessions).
+// NO KEY UPDATE: block and unblock change no key, so the user's own writes
+// to rows that refer to them (sessions, usage) do not wait (a deletion
+// takes the stronger lock itself).
 func (q *Queries) LockUserForAdmin(ctx context.Context, id string) (LockUserForAdminRow, error) {
 	row := q.db.QueryRow(ctx, lockUserForAdmin, id)
 	var i LockUserForAdminRow

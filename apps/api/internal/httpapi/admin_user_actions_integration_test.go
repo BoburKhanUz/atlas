@@ -32,21 +32,27 @@ func (a *api) adminBlock(token, userID string, body any) answer {
 	return a.adminAction(token, userID, "block", body)
 }
 
-// auditDetails is the details of the last audit entry with that action.
-func (a *api) auditDetails(action string) map[string]any {
+// lastAudit is the last audit entry with that action.
+func (a *api) lastAudit(action string) auditRow {
 	a.t.Helper()
 	rows := a.adminAudit()
 	for i := len(rows) - 1; i >= 0; i-- {
 		if rows[i].action == action {
-			var out map[string]any
-			if err := json.Unmarshal([]byte(rows[i].details), &out); err != nil {
-				a.t.Fatal(err)
-			}
-			return out
+			return rows[i]
 		}
 	}
 	a.t.Fatalf("no audit entry %s in %v", action, a.actions())
-	return nil
+	return auditRow{}
+}
+
+// auditDetails is the details of the last audit entry with that action.
+func (a *api) auditDetails(action string) map[string]any {
+	a.t.Helper()
+	var out map[string]any
+	if err := json.Unmarshal([]byte(a.lastAudit(action).details), &out); err != nil {
+		a.t.Fatal(err)
+	}
+	return out
 }
 
 func TestBlockingAUserEndsTheirSessionsAndUnblockingLetsThemBack(t *testing.T) {
@@ -84,8 +90,7 @@ func TestBlockingAUserEndsTheirSessionsAndUnblockingLetsThemBack(t *testing.T) {
 	if details["reason"] != "abuse" || details["note"] != "Haqoratli xabarlar" || details["sessionsEnded"] != float64(1) {
 		t.Errorf("the audit details: %v", details)
 	}
-	last := a.adminAudit()
-	if r := last[len(last)-2]; r.target != phone.email || r.adminEmail != adminEmail || r.ip != "198.51.100.7" {
+	if r := a.lastAudit(admin.ActionUserBlocked); r.target != phone.email || r.adminEmail != adminEmail || r.ip != "198.51.100.7" {
 		t.Errorf("the audit entry: %+v", r)
 	}
 
@@ -179,9 +184,9 @@ func TestASuperAdminDeletesAnAccountAfterTypingTheEmail(t *testing.T) {
 	if paths := detailPaths(got); !slices.Equal(paths, []string{"email"}) {
 		t.Errorf("the detail paths %v", paths)
 	}
-	for name, body := range map[string]any{"no e-mail": map[string]any{}, "an empty e-mail": map[string]any{"email": ""}} {
-		if got := a.adminAction(token, id, "delete", body); got.status != http.StatusBadRequest || got.body["code"] != "VALIDATION_ERROR" {
-			t.Errorf("%s: %d %s", name, got.status, got.raw)
+	for name, body := range map[string]any{"no e-mail": map[string]any{}, "an empty e-mail": map[string]any{"email": ""}, "a number": map[string]any{"email": 5}} {
+		if got := a.adminAction(token, id, "delete", body); got.status != http.StatusBadRequest || got.body["error"] != admin.MsgEmailRequired {
+			t.Errorf("%s: %d %s, want 400 asking for the e-mail", name, got.status, got.raw)
 		}
 	}
 	if !a.userExists(id) || len(a.queued("account_purge_images")) != 0 || len(a.adminAudit()) != before {
@@ -202,7 +207,7 @@ func TestASuperAdminDeletesAnAccountAfterTypingTheEmail(t *testing.T) {
 	}
 	rows := a.adminAudit()
 	if r := rows[len(rows)-1]; r.action != admin.ActionUserDeleted || r.target != phone.email || r.adminEmail != adminEmail {
-		t.Errorf("the audit entry: %+v", r)
+		t.Errorf("the last audit entry: %+v", r)
 	}
 	wantError(t, a.adminCard(token, id), http.StatusNotFound, "NOT_FOUND", admin.MsgUserNotFound)
 	wantError(t, a.adminAction(token, id, "delete", map[string]any{"email": phone.email}), http.StatusNotFound, "NOT_FOUND", admin.MsgUserNotFound)
@@ -212,6 +217,8 @@ func TestASuperAdminDeletesAnAccountAfterTypingTheEmail(t *testing.T) {
 	a.newAdminWithRole("helper@lookly.uz")
 	helper, _ := a.adminFirstSignIn("helper@lookly.uz", adminPassword)
 	wantError(t, a.adminAction(helper, a.userID(other.email), "delete", map[string]any{"email": other.email}), http.StatusForbidden, "FORBIDDEN", "")
+	// Refused for the role before the body is looked at.
+	wantError(t, a.adminAction(helper, a.userID(other.email), "delete", "not json"), http.StatusForbidden, "FORBIDDEN", "")
 	if !a.userExists(a.userID(other.email)) {
 		t.Error("an Admin deleted an account")
 	}
@@ -220,9 +227,12 @@ func TestASuperAdminDeletesAnAccountAfterTypingTheEmail(t *testing.T) {
 	a.is(a.adminAction(helper, a.userID(other.email), "unblock", nil), http.StatusOK, "")
 }
 
-// Block, unblock and delete together: 30 an hour per admin. The 31st is
-// refused with Retry-After and writes no audit entry; another admin still
-// acts, and an hour later the first one does again.
+// Block, unblock and delete together: 30 an hour per admin. Every attempt
+// that reaches the user counts, the refused ones (404, 409, a wrong e-mail)
+// included; the gate's own refusals (a malformed request, an Admin on
+// delete) do not. The 31st is refused with Retry-After and writes no audit
+// entry; another admin still acts, and an hour later the first one does
+// again.
 func TestUserActionsAreLimitedPerAdmin(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{})
@@ -231,7 +241,16 @@ func TestUserActionsAreLimitedPerAdmin(t *testing.T) {
 	helper, _ := a.adminFirstSignIn("helper@lookly.uz", adminPassword)
 	id := a.userID(a.webLogin().email)
 
-	for i := range 30 {
+	// Not counted: refused by the gate.
+	for range 5 {
+		wantError(t, a.adminBlock(token, id, map[string]any{"reason": "boring"}), http.StatusBadRequest, "VALIDATION_ERROR", "")
+		wantError(t, a.adminAction(helper, id, "delete", map[string]any{"email": "x@lookly.uz"}), http.StatusForbidden, "FORBIDDEN", "")
+	}
+	// Counted: three refusals and 27 actions that succeed.
+	wantError(t, a.adminBlock(token, "yoq-foydalanuvchi", map[string]any{"reason": "spam"}), http.StatusNotFound, "NOT_FOUND", "")
+	wantError(t, a.adminAction(token, id, "unblock", nil), http.StatusConflict, "CONFLICT", "")
+	wantError(t, a.adminAction(token, id, "delete", map[string]any{"email": "x@lookly.uz"}), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgEmailMismatch)
+	for i := range 27 {
 		var got answer
 		if i%2 == 0 {
 			got = a.adminBlock(token, id, map[string]any{"reason": "spam"})
@@ -239,13 +258,14 @@ func TestUserActionsAreLimitedPerAdmin(t *testing.T) {
 			got = a.adminAction(token, id, "unblock", nil)
 		}
 		if got.status != http.StatusOK {
-			t.Fatalf("action %d: %d %s", i+1, got.status, got.raw)
+			t.Fatalf("counted attempt %d: %d %s", i+4, got.status, got.raw)
 		}
 	}
+	// Now blocked (27 actions, the last a block); the 31st attempt is refused.
 	before := len(a.adminAudit())
 	for _, got := range []answer{
-		a.adminBlock(token, id, map[string]any{"reason": "spam"}),
 		a.adminAction(token, id, "unblock", nil),
+		a.adminBlock(token, id, map[string]any{"reason": "spam"}),
 		a.adminAction(token, id, "delete", map[string]any{"email": "x@lookly.uz"}),
 	} {
 		wantError(t, got, http.StatusTooManyRequests, "RATE_LIMITED", "")
@@ -256,15 +276,11 @@ func TestUserActionsAreLimitedPerAdmin(t *testing.T) {
 	if n := len(a.adminAudit()); n != before {
 		t.Errorf("refused actions wrote %d audit entries", n-before)
 	}
-	// Reading is not limited; the other admin is not.
+	// Reading is not limited; the other admin, whose refusals did not
+	// count, still acts.
 	a.is(a.adminCard(token, id), http.StatusOK, "")
-	got := a.adminBlock(helper, id, map[string]any{"reason": "spam"})
-	if got.status != http.StatusOK && got.status != http.StatusConflict {
-		t.Errorf("another admin: %d %s", got.status, got.raw)
-	}
+	a.is(a.adminAction(helper, id, "unblock", nil), http.StatusOK, "")
 	// The limiter counts on the database clock.
 	dbtest.SetClock(t, a.pool, time.Now().Add(admin.UserActionsPerAdmin.Window+time.Minute))
-	if got := a.adminAction(token, id, "unblock", nil); got.status != http.StatusOK && got.status != http.StatusConflict {
-		t.Errorf("an hour later: %d %s", got.status, got.raw)
-	}
+	a.is(a.adminBlock(token, id, map[string]any{"reason": "spam"}), http.StatusOK, "")
 }

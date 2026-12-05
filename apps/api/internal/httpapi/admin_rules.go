@@ -149,6 +149,6 @@ func AdminDeleteUserBody(raw []byte) ([]byte, *apierr.Error) {
 	var out struct {
 		Email string `json:"email"`
 	}
-	out.Email, _ = v.text("email", textRule{typeMessage: admin.MsgEmailMismatch, checks: []check{minLength(1, admin.MsgEmailMismatch), maxLength(254, admin.MsgEmailMismatch)}})
+	out.Email, _ = v.text("email", textRule{typeMessage: admin.MsgEmailRequired, checks: []check{minLength(1, admin.MsgEmailRequired), maxLength(254, admin.MsgEmailMismatch)}})
 	return v.result(out)
 }

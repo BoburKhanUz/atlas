@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"lookly/internal/accounts"
 	"lookly/internal/admin"
@@ -333,7 +334,9 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 		}
 		if rule.itemID {
 			raw, err := url.PathUnescape(idSegment(info.route, r.URL.EscapedPath()))
-			if err != nil {
+			// PostgreSQL holds neither a NUL nor bytes that are not UTF-8 in
+			// text: such an id is malformed, not a database error.
+			if err != nil || !utf8.ValidString(raw) || strings.ContainsRune(raw, 0) {
 				WriteError(w, r, apierr.New(apierr.BadRequest))
 				return
 			}

@@ -49,7 +49,7 @@
                 "type": "null"
               }
             ],
-            "description": "The admin's note, trimmed; empty or null for none."
+            "description": "The admin's note; trimmed, then at most 500 characters. Empty or null for none."
           },
           "reason": {
             "description": "Spam, Qoidabuzarlik (abuse), Xavfsizlik (security) or Boshqa (other).",
@@ -5076,7 +5076,7 @@
     },
     "/api/admin/v1/users/{id}/block": {
       "post": {
-        "description": "Ends every session of the user at once (reason \"blocked\"); from then sign-in, refresh and every request of theirs answer 403 ACCOUNT_BLOCKED. Their data stays. Block, unblock and delete together are limited to 30 an hour per admin (429). Audited.",
+        "description": "Ends every session of the user at once (reason \"blocked\"); from then sign-in, refresh and every request of theirs answer 403 ACCOUNT_BLOCKED. Their data stays. Block, unblock and delete together are limited to 30 an hour per admin (429); every attempt that reaches the user counts (404, 409, a wrong e-mail), the gate's own refusals (400 for a malformed request, 403) do not. Audited.",
         "operationId": "blockAdminUser",
         "parameters": [
           {
@@ -5177,6 +5177,19 @@
               "CONFLICT"
             ]
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
           "429": {
             "content": {
               "application/json": {
@@ -5247,7 +5260,7 @@
     },
     "/api/admin/v1/users/{id}/delete": {
       "post": {
-        "description": "Deletes the account and everything it owns, as the user's own deletion does (pictures are removed by the background job); cannot be undone. The typed e-mail must be the user's (400 otherwise). An Admin is refused with 403. Block, unblock and delete together are limited to 30 an hour per admin (429). Audited.",
+        "description": "Deletes the account and everything it owns, as the user's own deletion does (pictures are removed by the background job); cannot be undone. The typed e-mail must be the user's (400 otherwise). An Admin is refused with 403. Block, unblock and delete together are limited to 30 an hour per admin (429); every attempt that reaches the user counts (404, 409, a wrong e-mail), the gate's own refusals (400 for a malformed request, 403) do not. Audited.",
         "operationId": "deleteAdminUser",
         "parameters": [
           {
@@ -5335,6 +5348,19 @@
               "NOT_FOUND"
             ]
           },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
           "429": {
             "content": {
               "application/json": {
@@ -5405,7 +5431,7 @@
     },
     "/api/admin/v1/users/{id}/unblock": {
       "post": {
-        "description": "The user can sign in again; the sessions the block ended stay ended. Block, unblock and delete together are limited to 30 an hour per admin (429). Audited.",
+        "description": "The user can sign in again; the sessions the block ended stay ended. Block, unblock and delete together are limited to 30 an hour per admin (429); every attempt that reaches the user counts (404, 409, a wrong e-mail), the gate's own refusals (400 for a malformed request, 403) do not. Audited.",
         "operationId": "unblockAdminUser",
         "parameters": [
           {

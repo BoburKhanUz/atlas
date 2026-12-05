@@ -70,7 +70,10 @@ SELECT g."feature",
 -- name: LockUserForAdmin :one
 -- The user an admin acts on, locked until the transaction ends (after the
 -- user's session families, as every transaction that touches sessions).
-SELECT u."id", u."email", u."blockedAt" FROM "User" u WHERE u."id" = sqlc.arg(id) FOR UPDATE;
+-- NO KEY UPDATE: block and unblock change no key, so the user's own writes
+-- to rows that refer to them (sessions, usage) do not wait (a deletion
+-- takes the stronger lock itself).
+SELECT u."id", u."email", u."blockedAt" FROM "User" u WHERE u."id" = sqlc.arg(id) FOR NO KEY UPDATE;
 
 -- name: BlockUser :exec
 UPDATE "User"

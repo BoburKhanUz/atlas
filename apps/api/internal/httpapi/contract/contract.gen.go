@@ -1559,7 +1559,7 @@ type AdminAiUseFeature string
 
 // AdminBlockRequest defines model for AdminBlockRequest.
 type AdminBlockRequest struct {
-	// Note The admin's note, trimmed; empty or null for none.
+	// Note The admin's note; trimmed, then at most 500 characters. Empty or null for none.
 	Note nullable.Nullable[string] `json:"note,omitempty"`
 
 	// Reason Spam, Qoidabuzarlik (abuse), Xavfsizlik (security) or Boshqa (other).
@@ -5052,6 +5052,20 @@ func (response BlockAdminUser409JSONResponse) VisitBlockAdminUserResponse(w http
 	return err
 }
 
+type BlockAdminUser413JSONResponse ErrorResponse
+
+func (response BlockAdminUser413JSONResponse) VisitBlockAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type BlockAdminUser429ResponseHeaders struct {
 	RetryAfter *string
 }
@@ -5189,6 +5203,20 @@ func (response DeleteAdminUser404JSONResponse) VisitDeleteAdminUserResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteAdminUser413JSONResponse ErrorResponse
+
+func (response DeleteAdminUser413JSONResponse) VisitDeleteAdminUserResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
 	_, err := buf.WriteTo(w)
 	return err
 }

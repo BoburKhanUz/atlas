@@ -18,8 +18,10 @@ import (
 
 // UserActionsPerAdmin limits block, unblock and delete together (story 14),
 // so a stolen admin session cannot empty the service in minutes. Every
-// attempt counts, refused ones included; an attempt the limit refuses
-// writes no audit entry.
+// attempt that reaches the service counts, the refused ones (404, 409, a
+// wrong e-mail) included; the gate's own refusals (a malformed request, an
+// Admin on a Super Admin route) never get here. An attempt the limit
+// refuses writes no audit entry.
 var UserActionsPerAdmin = ratelimit.Rule{Name: "admin-user-action:admin", Limit: 30, Window: time.Hour}
 
 // The audit log's actions on users.
@@ -34,6 +36,7 @@ const (
 	MsgAlreadyBlocked = "Foydalanuvchi allaqachon bloklangan"
 	MsgNotBlocked     = "Foydalanuvchi bloklanmagan"
 	MsgEmailMismatch  = "E-mail foydalanuvchinikiga mos kelmadi"
+	MsgEmailRequired  = "Tasdiqlash uchun foydalanuvchining e-mailini kiriting"
 )
 
 // BlockReasons are the reasons an admin picks from (Spam, Qoidabuzarlik,
@@ -102,9 +105,9 @@ func lockUser(ctx context.Context, q *store.Queries, userID string) (store.LockU
 	return row, nil
 }
 
-// NormalNote is a block's note as stored: trimmed, without NUL; nil when
+// normalNote is a block's note as stored: trimmed, without NUL; nil when
 // nothing is left.
-func NormalNote(note *string) *string {
+func normalNote(note *string) *string {
 	if note == nil {
 		return nil
 	}
@@ -127,7 +130,7 @@ func (u *UserActions) Block(ctx context.Context, who Identity, userID, reason st
 	if err := u.take(ctx, who); err != nil {
 		return Block{}, err
 	}
-	note = NormalNote(note)
+	note = normalNote(note)
 	var block Block
 	err := u.sessions.InTransaction(ctx, func(tx pgx.Tx, t time.Time) error {
 		ended, err := session.RevokeUserFamiliesFor(ctx, tx, userID, t, session.ReasonBlocked)

@@ -408,6 +408,12 @@ func TestAnAdminSeesUsersButNothingPrivate(t *testing.T) {
 		t.Fatalf("the Admin's card: %d %s", card.status, card.raw)
 	}
 	noPrivateData(t, "the card", card, hash)
+	// The block's answer and its audit entry carry the block only.
+	block := a.adminAction(helper, id, "block", map[string]any{"reason": "abuse", "note": "Izoh"})
+	if block.status != http.StatusOK {
+		t.Fatalf("the Admin's block: %d %s", block.status, block.raw)
+	}
+	noPrivateData(t, "the block", block, hash)
 	for _, r := range a.adminAudit() {
 		for _, m := range append([]string{hash}, privateMarkers...) {
 			if strings.Contains(r.details+r.target, m) {
