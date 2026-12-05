@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { AUDIT_ACTION_LABELS, AI_PART_LABELS, BLOCK_REASON_LABELS, CLIENT_LABELS, STATUS_STATE_LABELS, ROLE_LABELS, USER_STATUS_LABELS } from '@/lib/admin/labels'
+import { AUDIT_ACTION_LABELS, AI_PART_LABELS, BLOCK_REASON_LABELS, CLIENT_LABELS, JOB_LABELS, STATUS_STATE_LABELS, ROLE_LABELS, USER_STATUS_LABELS } from '@/lib/admin/labels'
 
 // Every value the contract can send has its Uzbek label, so a new value without one fails here.
 const contract = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../docs/api/openapi.json'), 'utf8'))
@@ -15,6 +15,10 @@ describe('the panel names every value the contract sends', () => {
   it('AI parts, in the order of the charts', () => {
     expect(Object.keys(AI_PART_LABELS)).toEqual(schemas.AdminAiPart.properties.feature.enum)
     expect(Object.values(AI_PART_LABELS)).toEqual(['Kiyim tahlili', 'Obraz tushuntirishi', 'Stilist suhbati', 'Rang tahlili'])
+  })
+  it('scheduled jobs, as docs/plan/B8.md words them', () => {
+    expect(JOB_LABELS).toEqual({ maintenance_cleanup: 'Eski yozuvlarni tozalash', storage_sweep: 'Keraksiz rasmlarni tozalash', ai_budget_check: 'AI byudjetini tekshirish' })
+    expect(Object.keys(JOB_LABELS).sort()).toEqual([...schemas.AdminStatusJob.properties.kind.enum].sort())
   })
   it('status states and roles', () => {
     expect(STATUS_STATE_LABELS).toEqual({ ok: 'Ishlayapti', slow: 'Sekin', down: 'Ishlamayapti', unknown: 'Ma’lumot yo‘q' })

@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { ArrowLeft, CreditCard, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeft, CreditCard, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded } from '@/lib/admin/api'
 import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
@@ -28,6 +28,8 @@ const NAV: NavItem[] = [
   { href: '/admin/wardrobe', key: 'wardrobe', icon: Shirt },
   { href: '/admin/outfits', key: 'outfits', icon: Images },
 ]
+// After Obuna va to‘lovlar.
+const NAV_AFTER: NavItem[] = [{ href: '/admin/status', key: 'status', icon: Activity }]
 
 const AdminContext = createContext<AdminProfile | null>(null)
 
@@ -59,24 +61,25 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
   }
 
   const itemClass = 'flex min-h-12 items-center gap-3 rounded-2xl px-3 text-base font-medium transition-colors'
+  const navLink = ({ href, key, icon: Icon }: NavItem) => (
+    <li key={href}>
+      <Link
+        href={href}
+        onClick={onNavigate}
+        aria-current={isCurrent(href) ? 'page' : undefined}
+        className={cn(itemClass, isCurrent(href) ? 'bg-secondary font-bold text-primary' : 'text-foreground hover:bg-secondary/60')}
+      >
+        <Icon aria-hidden className="size-[22px] shrink-0" strokeWidth={1.75} />
+        {t(`nav.${key}`)}
+      </Link>
+    </li>
+  )
   return (
     <div className="flex h-full flex-col gap-6">
       <Brand />
       <nav aria-label={t('menu')} className="flex-1">
         <ul className="flex flex-col gap-1">
-          {NAV.map(({ href, key, icon: Icon }) => (
-            <li key={href}>
-              <Link
-                href={href}
-                onClick={onNavigate}
-                aria-current={isCurrent(href) ? 'page' : undefined}
-                className={cn(itemClass, isCurrent(href) ? 'bg-secondary font-bold text-primary' : 'text-foreground hover:bg-secondary/60')}
-              >
-                <Icon aria-hidden className="size-[22px] shrink-0" strokeWidth={1.75} />
-                {t(`nav.${key}`)}
-              </Link>
-            </li>
-          ))}
+          {NAV.map(navLink)}
           <li>
             {/* Payments come with B11: shown, not usable. */}
             <span role="link" aria-disabled="true" className={cn(itemClass, 'cursor-not-allowed text-muted-foreground')}>
@@ -85,6 +88,7 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
               <span className="ml-auto whitespace-nowrap rounded-md bg-skeleton px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{t('soon')}</span>
             </span>
           </li>
+          {NAV_AFTER.map(navLink)}
         </ul>
       </nav>
       <div data-testid="admin-me" className="flex flex-col gap-2 border-t border-border/70 pt-4">

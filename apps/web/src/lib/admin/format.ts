@@ -54,6 +54,11 @@ export function formatUsd(usd: number): string {
   return `$${group(String(whole))},${String(cents % 100).padStart(2, '0')}`
 }
 
+/** A scheduled job's interval: "Har 15 daqiqada", whole hours as "Har 6 soatda". */
+export function formatInterval(minutes: number): string {
+  return minutes >= 60 && minutes % 60 === 0 ? `Har ${minutes / 60} soatda` : `Har ${minutes} daqiqada`
+}
+
 /** Milliseconds as seconds with one decimal: "1,2 s". */
 export function formatSeconds(ms: number): string {
   return `${decimal(ms / 1000, 1)} s`

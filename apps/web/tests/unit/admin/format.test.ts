@@ -3,6 +3,7 @@ import {
   formatChange,
   formatCount,
   formatDecimal,
+  formatInterval,
   formatPercent,
   formatSeconds,
   formatUsd,
@@ -67,6 +68,15 @@ describe('admin number and time formats (docs/plan/B8.md: "1 232", Tashkent time
     expect(formatSeconds(1234)).toBe('1,2 s')
     expect(formatSeconds(950)).toBe('1 s')
     expect(formatSeconds(12_000)).toBe('12 s')
+  })
+
+  it('a scheduled job’s interval: minutes below an hour, whole hours as hours', () => {
+    expect(formatInterval(1)).toBe('Har 1 daqiqada')
+    expect(formatInterval(15)).toBe('Har 15 daqiqada')
+    expect(formatInterval(60)).toBe('Har 1 soatda')
+    expect(formatInterval(90)).toBe('Har 90 daqiqada')
+    expect(formatInterval(360)).toBe('Har 6 soatda')
+    expect(formatInterval(1440)).toBe('Har 24 soatda')
   })
 
   it('times in Tashkent (UTC+5, no daylight saving)', () => {

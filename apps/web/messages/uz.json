@@ -185,7 +185,8 @@
         "users": "Foydalanuvchilar",
         "payments": "Obuna va to‘lovlar",
         "wardrobe": "Garderob statistikasi",
-        "outfits": "Obrazlar statistikasi"
+        "outfits": "Obrazlar statistikasi",
+        "status": "Tizim holati"
       },
       "period": {
         "label": "Davr",
@@ -368,6 +369,43 @@
       "occasions": "Tadbirlar bo‘yicha",
       "noOccasion": "Tadbir tanlanmagan",
       "chart": "Obrazlar"
+    },
+    "status": {
+      "title": "Tizim holati",
+      "refresh": "Yangilash",
+      "autoRefresh": "Har 30 soniyada yangilanadi",
+      "checkedAt": "Tekshirildi: {time}",
+      "api": "API",
+      "database": "Ma’lumotlar bazasi",
+      "worker": "Fon ishlari",
+      "storage": "Fayl ombori",
+      "openai": "OpenAI",
+      "version": "Versiya: {version}",
+      "startedAt": "Ishga tushgan: {time}",
+      "ping": "Javob vaqti: {value} ms",
+      "noAnswer": "Javob yo‘q",
+      "leaderUntil": "Yetakchi: {time} gacha",
+      "noLeader": "Yetakchi yo‘q",
+      "storageCheck": "Tekshiruv: {value} ms",
+      "storageCheckedAt": "Tekshirilgan: {time}",
+      "openaiCalls": "So‘nggi 15 daqiqa: {calls} so‘rov, {failed} xato",
+      "openaiMedian": "Mediana: {value} ms",
+      "openaiNone": "So‘nggi 15 daqiqada so‘rov yo‘q",
+      "jobs": "Rejali ishlar",
+      "job": "Ish",
+      "interval": "Oraliq",
+      "lastSuccess": "Oxirgi muvaffaqiyatli",
+      "state": "Holat",
+      "never": "Hali bajarilmagan",
+      "queue": "Navbat",
+      "waiting": "Kutmoqda",
+      "retrying": "Qayta urinilmoqda",
+      "failed24h": "Xato (24 soat)",
+      "versions": "Versiyalar",
+      "server": "Server",
+      "schema": "Ma’lumotlar bazasi sxemasi",
+      "minApp": "Ilovaning eng eski versiyasi",
+      "notSet": "Belgilanmagan"
     }
   }
 }

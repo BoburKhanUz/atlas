@@ -37,6 +37,7 @@ import { AreaChart, StackedBarChart, type ChartSeries } from './charts'
 import { ChangePill, Kpi } from './kpi'
 import { AdminPage, usePeriod } from './shell'
 import { CARD, Card, EmptyState, LoadError, NoData, Pill, Skeleton, type PillTone } from './ui'
+import { STATE_DOT, STATE_TONE } from './state'
 import { useAdminData } from './use-admin-data'
 
 /**
@@ -55,15 +56,6 @@ const PART_COLORS: Record<AiPart, string> = {
   stylist_chat: 'var(--gold)',
   color_analysis: 'var(--success)',
 }
-
-const STATE_DOT: Record<StatusState, string> = {
-  ok: 'bg-success',
-  slow: 'bg-warning',
-  down: 'bg-destructive',
-  unknown: 'bg-muted-foreground',
-}
-
-const STATE_TONE: Record<StatusState, PillTone> = { ok: 'success', slow: 'warning', down: 'danger', unknown: 'muted' }
 
 function Kpis({ d }: { d: AdminDashboard }) {
   const t = useTranslations('admin.dashboard')

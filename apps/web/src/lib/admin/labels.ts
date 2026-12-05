@@ -14,6 +14,14 @@ export const AI_PART_LABELS = {
 } as const
 export type AiPart = keyof typeof AI_PART_LABELS
 
+/** The scheduled jobs (AdminStatusJob.kind), as docs/plan/B8.md: Tizim holati words them. */
+export const JOB_LABELS = {
+  maintenance_cleanup: 'Eski yozuvlarni tozalash',
+  storage_sweep: 'Keraksiz rasmlarni tozalash',
+  ai_budget_check: 'AI byudjetini tekshirish',
+} as const
+export type JobKind = keyof typeof JOB_LABELS
+
 export const STATUS_STATE_LABELS = { ok: 'Ishlayapti', slow: 'Sekin', down: 'Ishlamayapti', unknown: 'Ma’lumot yo‘q' } as const
 export type StatusState = keyof typeof STATUS_STATE_LABELS
 

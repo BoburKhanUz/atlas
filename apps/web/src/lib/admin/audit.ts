@@ -1,0 +1,64 @@
+import { formatUsd, monthName } from './format'
+import { BLOCK_REASON_LABELS, ROLE_LABELS, type AuditAction } from './labels'
+
+/**
+ * The audit log's Tafsilot and Obyekt in Uzbek (docs/plan/B8.md: Audit
+ * jurnali). The details are what apps/api/internal/admin records for each
+ * action; a key the panel does not know yet is shown as sent, so a newer
+ * server never hides a detail.
+ */
+
+const SIGN_IN_FAILURE: Record<string, string> = {
+  unknown_or_disabled: 'Bunday faol admin yo‘q',
+  password: 'Parol noto‘g‘ri',
+  codes: 'Kod noto‘g‘ri',
+}
+
+/** The settings, named as Tizim sozlamalari names them. */
+const SETTING_LABELS: Record<string, string> = {
+  'support.email': 'Qo‘llab-quvvatlash e-mail',
+  'support.telegram': 'Telegram',
+  'support.faqUrl': 'Savol-javob havolasi',
+  'store.googlePlayUrl': 'Google Play havolasi',
+  'store.appStoreUrl': 'App Store havolasi',
+  'ai.monthlyBudgetUsd': 'AI byudjeti',
+}
+
+export function settingLabel(key: string): string {
+  return SETTING_LABELS[key] ?? key
+}
+
+const label = <T extends Record<string, string>>(labels: T, value: unknown): string => (typeof value === 'string' && value in labels ? labels[value as keyof T] : String(value))
+const shown = (value: unknown): string => (typeof value === 'string' ? value : JSON.stringify(value))
+const orUnset = (value: unknown): string => (value === null || value === undefined ? 'belgilanmagan' : shown(value))
+
+export function auditDetails(action: AuditAction, details: Record<string, unknown>): string[] {
+  const lines: string[] = []
+  const rest = { ...details }
+  const take = (key: string) => {
+    const value = rest[key]
+    delete rest[key]
+    return value
+  }
+
+  if (action === 'admin.sign_in_failed' && 'reason' in rest) lines.push(label(SIGN_IN_FAILURE, take('reason')))
+  if (action === 'user.blocked' && 'reason' in rest) lines.push(`Sabab: ${label(BLOCK_REASON_LABELS, take('reason'))}`)
+  if ('note' in rest) {
+    const note = take('note')
+    if (note !== null) lines.push(`Izoh: ${shown(note)}`)
+  }
+  if ('from' in rest && 'to' in rest) lines.push(`${label(ROLE_LABELS, take('from'))} → ${label(ROLE_LABELS, take('to'))}`)
+  if ('role' in rest) lines.push(`Rol: ${label(ROLE_LABELS, take('role'))}`)
+  if (action === 'setting.changed' && 'old' in rest && 'new' in rest) lines.push(`${orUnset(take('old'))} → ${orUnset(take('new'))}`)
+  if (action === 'ai.budget_warning_sent' && ['month', 'threshold', 'costUsd', 'budgetUsd'].every((k) => k in rest)) {
+    const month = take('month')
+    const threshold = take('threshold')
+    const cost = take('costUsd')
+    const budget = take('budgetUsd')
+    const name = monthName(String(month))
+    lines.push(`${name.charAt(0).toUpperCase()}${name.slice(1)}: ${shown(threshold)}% (${formatUsd(Number(cost))} / ${formatUsd(Number(budget))})`)
+  }
+  if ('sessionsEnded' in rest) lines.push(`Tugatilgan seanslar: ${shown(take('sessionsEnded'))}`)
+  for (const [key, value] of Object.entries(rest)) lines.push(`${key}: ${shown(value)}`)
+  return lines
+}
