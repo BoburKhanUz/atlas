@@ -48,6 +48,7 @@ const PRIVACY: LegalDocument = {
         '• Stilist suhbatlari: stilistga yozgan xabarlaringiz va unga berilgan javoblar.',
         '• Rang profili: selfi asosida hisoblangan natija (fasl, ton va ranglar). Selfi faqat tahlil paytida serverda ishlanadi, hech qayerga yuborilmaydi va saqlanmaydi.',
         '• Joylashuv: ob-havo uchun ruxsat bersangiz, taxminiy joylashuvingiz (taxminan 1 km aniqlikkacha yaxlitlanadi) yoki siz tanlagan shahar. Joylashuv serverda hisobingizga bog‘lab saqlanmaydi; tanlagan shahringiz faqat qurilmangizda saqlanadi.',
+        '• Faollik kunlari: ilovadan qaysi kunlari foydalanganingiz (har kunning birinchi kirish vaqti). Bu faqat umumiy statistika uchun ishlatiladi va 62 kundan keyin o‘chiriladi.',
         '• Texnik ma’lumotlar: kirish sessiyalari (qurilma nomi, ilova yoki brauzer turi). IP manzilingiz faqat suiiste’molni cheklash uchun vaqtincha ishlatiladi va saqlanmaydi. Xizmat jurnallariga xabarlaringiz, rasmlaringiz va email manzilingiz yozilmaydi.',
         '• Xatolar haqidagi hisobotlar: ilovada yoki veb-sahifada xato yuz bersa, uning texnik tavsifi (xato turi va matni, ilova versiyasi, qurilma va tizim turi, ochiq ekran) bizning serverimizga yuboriladi va xizmat jurnaliga yoziladi. Hisobotdan email manzillari, tokenlar va havola parametrlari olib tashlanadi; u hisobingizga bog‘lanmaydi va uchinchi tomonga berilmaydi.',
       ],

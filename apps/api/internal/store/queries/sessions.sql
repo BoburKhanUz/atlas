@@ -38,6 +38,14 @@ INSERT INTO "Session" ("id", "userId", "familyId", "tokenHash", "createdAt", "la
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(family_id), sqlc.arg(token_hash), sqlc.arg(at), sqlc.arg(at), sqlc.arg(expires_at),
         sqlc.narg(user_agent), sqlc.narg(device_name));
 
+-- name: RecordActiveDay :exec
+-- The user used the app at "at" (a new session: a sign-in or a refresh):
+-- the Tashkent day is recorded once, with its first time (B8.5, the
+-- dashboard's active users; kept 62 days).
+INSERT INTO "UserActiveDay" ("userId", "day", "firstAt")
+VALUES (sqlc.arg(user_id), (sqlc.arg(at)::timestamp + interval '5 hours')::date, sqlc.arg(at)::timestamp AT TIME ZONE 'UTC')
+ON CONFLICT ("userId", "day") DO NOTHING;
+
 -- name: MarkSessionRotated :exec
 -- The presented session becomes a rotated one: revoked, pointing at its
 -- successor, holding the successor's token encrypted for a grace replay.

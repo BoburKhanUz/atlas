@@ -121,6 +121,20 @@ func (q *Queries) DeleteExpiredWeatherCache(ctx context.Context) (int64, error) 
 	return result.RowsAffected(), nil
 }
 
+const deleteOldActiveDays = `-- name: DeleteOldActiveDays :execrows
+DELETE FROM "UserActiveDay" WHERE "day" < (atlas_now() + interval '5 hours')::date - 61
+`
+
+// Active days are kept 62 Tashkent days, today included: enough for the
+// dashboard's 30 kun and the 30 days before it.
+func (q *Queries) DeleteOldActiveDays(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldActiveDays)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteOldRotatedSessions = `-- name: DeleteOldRotatedSessions :execrows
 DELETE FROM "Session"
  WHERE "id" IN (

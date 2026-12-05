@@ -768,7 +768,8 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
   - rotated sessions and families dead for 30 days: deleted;
   - reset links: deleted once expired.
 
-  It also deletes expired idempotency keys, weather cache rows and ended rate-limit
+  It also deletes active days older than 62 Tashkent days (B8.5, the dashboard's
+  active users), expired idempotency keys, weather cache rows and ended rate-limit
   windows (last, and with `SKIP LOCKED`, so a sign-in never waits long for a bucket and
   the two cannot deadlock; tested). Consent records and quota history are never deleted. Each run logs its counts (`cleanup done`). A busy
   table makes the run give up and retry, instead of blocking sign-ins. Orphaned media

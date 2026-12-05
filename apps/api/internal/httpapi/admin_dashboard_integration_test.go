@@ -24,15 +24,13 @@ func (a *api) adminDashboard(token string, query url.Values) answer {
 	return a.do(call{method: http.MethodGet, path: path, contract: "/api/admin/v1/dashboard", cookies: adminCookies(token), headers: a.adminHeaders()})
 }
 
-// insertSession adds a session (in a family of its own) started at the
-// given time, as a sign-in or a refresh writes one.
-func (a *api) insertSession(userID string, created time.Time) {
+// insertActiveDay records that the user used the app at the given time,
+// as a sign-in or a refresh does: the Tashkent day and its first time.
+func (a *api) insertActiveDay(userID string, at time.Time) {
 	a.t.Helper()
-	family := platform.NewID()
-	a.exec(`INSERT INTO "SessionFamily" (id, "userId", "clientType", "createdAt", "absoluteExpiresAt") VALUES ($1, $2, 'mobile', $3, $4)`,
-		family, userID, created.UTC(), created.Add(90*24*time.Hour).UTC())
-	a.exec(`INSERT INTO "Session" (id, "userId", "familyId", "tokenHash", "createdAt", "expiresAt") VALUES ($1, $2, $3, $4, $5, $6)`,
-		platform.NewID(), userID, family, platform.NewID(), created.UTC(), created.Add(30*24*time.Hour).UTC())
+	a.exec(`INSERT INTO "UserActiveDay" ("userId", day, "firstAt") VALUES ($1, $2::date, $3)
+		ON CONFLICT ("userId", day) DO UPDATE SET "firstAt" = LEAST("UserActiveDay"."firstAt", EXCLUDED."firstAt")`,
+		userID, at.In(tashkentZone).Format("2006-01-02"), at.UTC())
 }
 
 // insertDashboardItem adds a wardrobe item added at the given time; analysed says
@@ -47,10 +45,16 @@ func (a *api) insertDashboardItem(userID string, created time.Time, analysed, co
 		platform.NewID(), userID, corrected, created.UTC(), analyzedAt)
 }
 
-func (a *api) insertOutfit(userID string, created time.Time, saved bool) {
+// insertOutfit adds an outfit stored at the given time and, when savedAt
+// is not zero, saved then.
+func (a *api) insertOutfit(userID string, created, savedAt time.Time) {
 	a.t.Helper()
-	a.exec(`INSERT INTO "Outfit" (id, "userId", "isSaved", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $4)`,
-		platform.NewID(), userID, saved, created.UTC())
+	var at any
+	if !savedAt.IsZero() {
+		at = savedAt.UTC()
+	}
+	a.exec(`INSERT INTO "Outfit" (id, "userId", "isSaved", "savedAt", "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $5)`,
+		platform.NewID(), userID, at != nil, at, created.UTC())
 }
 
 func (a *api) insertGeneration(userID string, at time.Time, candidates int) {
@@ -92,13 +96,15 @@ func TestTheDashboardCountsThePeriodsRecords(t *testing.T) {
 	u5 := a.insertUser("u5@misol.uz", at(3, 1, 0))
 	u6 := a.insertUser("u6@misol.uz", at(8, 1, 0))
 	u7 := a.insertUser("u7@misol.uz", at(40, 1, 0))
-	// Sessions: u1 twice today (one user), u5 yesterday before noon, u6
-	// ten days ago, u7 twenty days ago.
-	a.insertSession(u1, at(0, 2, 0))
-	a.insertSession(u1, at(0, 3, 0))
-	a.insertSession(u5, at(1, 10, 0))
-	a.insertSession(u6, at(10, 1, 0))
-	a.insertSession(u7, at(20, 1, 0))
+	// Active: u1 twice today (one user), u5 yesterday before noon, u6 ten
+	// days ago, u7 twenty days ago and (in the 30 days before 30 kun)
+	// forty-five days ago.
+	a.insertActiveDay(u1, at(0, 2, 0))
+	a.insertActiveDay(u1, at(0, 3, 0))
+	a.insertActiveDay(u5, at(1, 10, 0))
+	a.insertActiveDay(u6, at(10, 1, 0))
+	a.insertActiveDay(u7, at(20, 1, 0))
+	a.insertActiveDay(u7, at(45, 1, 0))
 	a.seedAICalls(
 		aiCall{at(0, 1, 30), "stylist_chat", "openai", "gpt-5-mini", "ok", "", 1000, 1000, 200, "0.004"},
 		aiCall{at(0, 1, 40), "clothing_analysis", "openai", "gpt-5", "error", "rate_limited", 200, 0, 0, ""},
@@ -115,9 +121,11 @@ func TestTheDashboardCountsThePeriodsRecords(t *testing.T) {
 	a.insertGeneration(u1, at(0, 5, 0), 3)
 	a.insertGeneration(u5, at(3, 5, 0), 2)
 	a.insertGeneration(u6, at(10, 5, 0), 5)
-	a.insertOutfit(u1, at(0, 6, 0), true)
-	a.insertOutfit(u1, at(0, 6, 30), false) // not saved: not counted
-	a.insertOutfit(u5, at(3, 6, 0), true)
+	a.insertOutfit(u1, at(0, 6, 0), at(0, 6, 0))
+	a.insertOutfit(u1, at(0, 6, 30), time.Time{}) // not saved: not counted
+	a.insertOutfit(u5, at(3, 6, 0), at(3, 6, 0))
+	// Stored forty days ago, saved today: today's.
+	a.insertOutfit(u7, at(40, 2, 0), at(0, 8, 0))
 	a.insertMessage(u1, "user", at(0, 7, 0))
 	a.insertMessage(u1, "assistant", at(0, 7, 1)) // the stylist's: not counted
 	a.insertMessage(u5, "user", at(3, 7, 0))
@@ -181,7 +189,7 @@ func TestTheDashboardCountsThePeriodsRecords(t *testing.T) {
 	if want := corrections(2, 1, 0.5); section(t, day, "corrections") != want {
 		t.Errorf("today's corrections %s, want %s", section(t, day, "corrections"), want)
 	}
-	if want := activity(3, 3, 1, 1); section(t, day, "activity") != want {
+	if want := activity(3, 3, 2, 1); section(t, day, "activity") != want {
 		t.Errorf("today's activity %s, want %s", section(t, day, "activity"), want)
 	}
 	// The budget card is the AI centre's.
@@ -222,15 +230,15 @@ func TestTheDashboardCountsThePeriodsRecords(t *testing.T) {
 	if want := corrections(3, 2, 2.0/3); section(t, week, "corrections") != want {
 		t.Errorf("the week's corrections %s, want %s", section(t, week, "corrections"), want)
 	}
-	if want := activity(4, 5, 2, 2); section(t, week, "activity") != want {
+	if want := activity(4, 5, 3, 2); section(t, week, "activity") != want {
 		t.Errorf("the week's activity %s, want %s", section(t, week, "activity"), want)
 	}
 
-	// 30 kun: the 30 days before cannot be counted for active users.
+	// 30 kun against the 30 days before until the same time.
 	month := a.adminDashboard(token, url.Values{"period": {"30d"}})
 	a.is(month, http.StatusOK, "")
-	// New: u1 to u6; before: u7. Active: u1, u5, u6, u7; before: unknown.
-	if want := users(7, 6, 1, 4, nil); section(t, month, "users") != want {
+	// New: u1 to u6; before: u7. Active: u1, u5, u6, u7; before: u7.
+	if want := users(7, 6, 1, 4, 1); section(t, month, "users") != want {
 		t.Errorf("the month's users %s, want %s", section(t, month, "users"), want)
 	}
 	series := month.body["series"].(map[string]any)
@@ -244,7 +252,7 @@ func TestTheDashboardCountsThePeriodsRecords(t *testing.T) {
 	if want := corrections(4, 2, 0.5); section(t, month, "corrections") != want {
 		t.Errorf("the month's corrections %s, want %s", section(t, month, "corrections"), want)
 	}
-	if want := activity(5, 10, 2, 2); section(t, month, "activity") != want {
+	if want := activity(5, 10, 3, 2); section(t, month, "activity") != want {
 		t.Errorf("the month's activity %s, want %s", section(t, month, "activity"), want)
 	}
 }
@@ -352,10 +360,10 @@ func TestTheDashboardCountsBlockedAccountsAndNotDeletedOnes(t *testing.T) {
 	token := a.signedInAdmin()
 	morning := noon.Add(-3 * time.Hour)
 	blocked := a.insertUser("blocked@misol.uz", morning)
-	a.insertSession(blocked, morning)
+	a.insertActiveDay(blocked, morning)
 	a.exec(`UPDATE "User" SET "blockedAt" = $2, "blockedReason" = 'spam' WHERE id = $1`, blocked, morning.Add(time.Hour).UTC())
 	gone := a.insertUser("gone@misol.uz", morning)
-	a.insertSession(gone, morning)
+	a.insertActiveDay(gone, morning)
 	a.exec(`DELETE FROM "User" WHERE id = $1`, gone)
 	got := a.adminDashboard(token, url.Values{"period": {"today"}})
 	a.is(got, http.StatusOK, "")

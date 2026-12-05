@@ -61,12 +61,15 @@ WITH b AS (
 SELECT (SELECT count(*) FROM "User")::int AS users_total,
        (SELECT count(*) FROM "User" u, b WHERE u."createdAt" >= b.f AND u."createdAt" < b.t)::int AS users_new,
        (SELECT count(*) FROM "User" u, b WHERE u."createdAt" >= b.pf AND u."createdAt" < b.pt)::int AS users_new_previous,
-       (SELECT count(DISTINCT s."userId") FROM "Session" s, b WHERE s."createdAt" >= b.f AND s."createdAt" < b.t)::int AS users_active,
-       (SELECT count(DISTINCT s."userId") FROM "Session" s, b WHERE s."createdAt" >= b.pf AND s."createdAt" < b.pt)::int AS users_active_previous,
+       (SELECT count(DISTINCT d."userId") FROM "UserActiveDay" d
+         WHERE d."firstAt" >= $1::timestamptz AND d."firstAt" < $2::timestamptz)::int AS users_active,
+       (SELECT count(DISTINCT d."userId") FROM "UserActiveDay" d
+         WHERE d."firstAt" >= $3::timestamptz AND d."firstAt" < $4::timestamptz)::int AS users_active_previous,
        i.added AS items_added, i.analysed AS items_analysed, i.corrected AS items_corrected,
        (SELECT COALESCE(sum(g."outfits"), 0) FROM "OutfitGeneration" g
          WHERE g."at" >= $1::timestamptz AND g."at" < $2::timestamptz)::int AS candidates_shown,
-       (SELECT count(*) FROM "Outfit" o, b WHERE o."createdAt" >= b.f AND o."createdAt" < b.t AND o."isSaved")::int AS saved_outfits,
+       (SELECT count(*) FROM "Outfit" o
+         WHERE o."savedAt" >= $1::timestamptz AND o."savedAt" < $2::timestamptz)::int AS saved_outfits,
        (SELECT count(*) FROM "AiMessage" m, b WHERE m."createdAt" >= b.f AND m."createdAt" < b.t AND m."role" = 'user')::int AS stylist_messages
   FROM (SELECT count(*)::int AS added,
                (count(*) FILTER (WHERE w."analyzedAt" IS NOT NULL))::int AS analysed,
@@ -100,11 +103,12 @@ type AdminDashboardCountsRow struct {
 // the old tables hold the UTC wall clock ("timestamp without time zone"),
 // so the bounds are turned into it for them. Counts only: no user, no text.
 // The counts of [from, to) and of the period before, [prev_from, prev_to).
-// A user is active when a session of theirs started in the period (a
-// sign-in or a refresh writes one). An item is analysed when its analysis
-// ran; corrected when the user corrected it since. An outfit has no time
-// of saving: the saved outfits are those stored in the period that are
-// saved now. "users_total" is every account, so it reads the whole table.
+// A user is active when a first time of a day of theirs is in the period
+// (a sign-in or a refresh records it; every period starts at a Tashkent
+// midnight, so that is exactly "used the app in the period"). An item is analysed when its analysis
+// ran; corrected when the user corrected it since. A saved outfit counts in
+// the period it was last saved in. "users_total" is every account, so it
+// reads the whole table.
 func (q *Queries) AdminDashboardCounts(ctx context.Context, arg AdminDashboardCountsParams) (AdminDashboardCountsRow, error) {
 	row := q.db.QueryRow(ctx, adminDashboardCounts,
 		arg.FromAt,

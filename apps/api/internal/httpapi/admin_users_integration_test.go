@@ -151,7 +151,7 @@ func TestTheAdminUserListSearchesFiltersAndPages(t *testing.T) {
 	// A row: counts and dates; the registered user's last activity is its session.
 	a.exec(`INSERT INTO "WardrobeItem" (id, "userId", category, "updatedAt") VALUES ($1, $2, 'shirt', now()), ($3, $2, 'pants', now())`,
 		platform.NewID(), ids[0], platform.NewID())
-	a.exec(`INSERT INTO "Outfit" (id, "userId", "isSaved", "updatedAt") VALUES ($1, $2, true, now()), ($3, $2, false, now())`,
+	a.exec(`INSERT INTO "Outfit" (id, "userId", "isSaved", "savedAt", "updatedAt") VALUES ($1, $2, true, now(), now()), ($3, $2, false, NULL, now())`,
 		platform.NewID(), ids[0], platform.NewID())
 	first := a.adminUsers(token, url.Values{"search": {"list-00"}}).body["users"].([]any)[0].(map[string]any)
 	if first["items"] != float64(2) || first["savedOutfits"] != float64(1) || first["status"] != "active" ||
@@ -225,8 +225,8 @@ func (a *api) seedPrivateLife(userID string) {
 	a.exec(`INSERT INTO "WardrobeItem" (id, "userId", category, subcategory, material, colors, pattern, style, fit, season, "correctionLog", confidences, "updatedAt")
 	        VALUES ($1, $2, 'shirt', 'maxfiy-kiyim-turi', 'maxfiy-material', '["maxfiy-kiyim-rangi"]', 'maxfiy-naqsh', 'maxfiy-uslub', 'maxfiy-bichim', '["maxfiy-mavsum"]', '["maxfiy-tuzatish"]', '{"x":"maxfiy-ishonch"}', now())`, item, userID)
 	a.exec(`INSERT INTO "WardrobeImage" (id, "wardrobeItemId", "storageKey", "thumbnailKey", "displayKey", sha256) VALUES ($1, $2, 'maxfiy-rasm-kaliti', 'maxfiy-eskiz-kaliti', 'maxfiy-korinish-kaliti', 'maxfiy-xesh')`, platform.NewID(), item)
-	a.exec(`INSERT INTO "Outfit" (id, "userId", name, explanation, occasion, "reasonsJson", "weatherSnapshot", "isSaved", "updatedAt")
-	        VALUES ($1, $2, 'maxfiy-obraz-nomi', 'maxfiy-obraz-izohi', 'maxfiy-tadbir', '["maxfiy-sabablar"]', '{"x":"maxfiy-ob-havo"}', true, now())`, outfit, userID)
+	a.exec(`INSERT INTO "Outfit" (id, "userId", name, explanation, occasion, "reasonsJson", "weatherSnapshot", "isSaved", "savedAt", "updatedAt")
+	        VALUES ($1, $2, 'maxfiy-obraz-nomi', 'maxfiy-obraz-izohi', 'maxfiy-tadbir', '["maxfiy-sabablar"]', '{"x":"maxfiy-ob-havo"}', true, now(), now())`, outfit, userID)
 	a.exec(`INSERT INTO "OutfitItem" (id, "outfitId", "wardrobeItemId", role) VALUES ($1, $2, $3, 'maxfiy-rol')`, platform.NewID(), outfit, item)
 	a.exec(`INSERT INTO "OutfitFeedback" (id, "userId", "outfitId", feedback, note) VALUES ($1, $2, $3, 'like', 'maxfiy-fikr')`, platform.NewID(), userID, outfit)
 	a.exec(`INSERT INTO "AiConversation" (id, "userId", title, "contextJson", "updatedAt") VALUES ($1, $2, 'maxfiy-suhbat-nomi', '{"x":"maxfiy-suhbat-konteksti"}', now())`, conv, userID)

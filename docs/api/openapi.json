@@ -523,7 +523,7 @@
       },
       "AdminDashboard": {
         "additionalProperties": false,
-        "description": "The dashboard of a period (docs/plan/B8.md: Boshqaruv paneli). Counts and shares only. A count is 0 when nothing happened; a card whose counts are all 0 shows \"Hozircha ma’lumot yo‘q\" (story 18), as does a share or a previous count that cannot be measured (null).",
+        "description": "The dashboard of a period (docs/plan/B8.md: Boshqaruv paneli). Counts and shares only. A count is 0 when nothing happened; a card whose counts are all 0 shows \"Hozircha ma’lumot yo‘q\" (story 18), as does a share that cannot be measured (null).",
         "properties": {
           "activity": {
             "$ref": "#/components/schemas/AdminDashboardActivity"
@@ -587,7 +587,7 @@
             "type": "integer"
           },
           "savedOutfits": {
-            "description": "Outfits stored in the period that are saved now (an outfit has no time of saving: one stored unsaved and saved later counts in the period it was stored).",
+            "description": "Outfits saved in the period and saved now: an outfit counts in the period it was last saved in (outfits saved before B8.5 count when they were stored).",
             "minimum": 0,
             "type": "integer"
           },
@@ -723,7 +723,7 @@
         "properties": {
           "active": {
             "additionalProperties": false,
-            "description": "Users who started or refreshed a session in the period (signed in, or used the app). A deleted account is not counted.",
+            "description": "Users who used the app in the period: a sign-in or a refresh records the Tashkent day with its first time, kept 62 days. A deleted account is not counted.",
             "properties": {
               "current": {
                 "description": "Users active in the period.",
@@ -731,16 +731,9 @@
                 "type": "integer"
               },
               "previous": {
-                "anyOf": [
-                  {
-                    "minimum": 0,
-                    "type": "integer"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ],
-                "description": "Users active in the period before; null for 30d: sessions replaced more than 30 days ago are deleted, so the 30 days before cannot be counted."
+                "description": "Users active in the period before.",
+                "minimum": 0,
+                "type": "integer"
               }
             },
             "required": [

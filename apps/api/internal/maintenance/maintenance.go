@@ -34,6 +34,7 @@ type Report struct {
 	ExpiredIdempotencyKeys      int64
 	ExpiredWeatherRows          int64
 	ExpiredRateLimitBuckets     int64
+	OldActiveDays               int64
 }
 
 // LogValue writes the counts as one log group.
@@ -47,6 +48,7 @@ func (r Report) LogValue() slog.Value {
 		slog.Int64("expiredIdempotencyKeys", r.ExpiredIdempotencyKeys),
 		slog.Int64("expiredWeatherRows", r.ExpiredWeatherRows),
 		slog.Int64("expiredRateLimitBuckets", r.ExpiredRateLimitBuckets),
+		slog.Int64("oldActiveDays", r.OldActiveDays),
 	)
 }
 
@@ -114,6 +116,10 @@ func (s *Service) Cleanup(ctx context.Context) (Report, error) {
 			}},
 			{"delete expired weather rows", func() (err error) {
 				r.ExpiredWeatherRows, err = q.DeleteExpiredWeatherCache(ctx)
+				return err
+			}},
+			{"delete old active days", func() (err error) {
+				r.OldActiveDays, err = q.DeleteOldActiveDays(ctx)
 				return err
 			}},
 			// Last: the buckets it locks stay locked until the commit, and a

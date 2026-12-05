@@ -1954,7 +1954,7 @@ type AdminCodeRequest struct {
 	Code string `json:"code"`
 }
 
-// AdminDashboard The dashboard of a period (docs/plan/B8.md: Boshqaruv paneli). Counts and shares only. A count is 0 when nothing happened; a card whose counts are all 0 shows "Hozircha ma’lumot yo‘q" (story 18), as does a share or a previous count that cannot be measured (null).
+// AdminDashboard The dashboard of a period (docs/plan/B8.md: Boshqaruv paneli). Counts and shares only. A count is 0 when nothing happened; a card whose counts are all 0 shows "Hozircha ma’lumot yo‘q" (story 18), as does a share that cannot be measured (null).
 type AdminDashboard struct {
 	// Activity What users did in the period (Faollik). Items, saved outfits and messages deleted since are not counted.
 	Activity AdminDashboardActivity `json:"activity"`
@@ -1990,7 +1990,7 @@ type AdminDashboardActivity struct {
 	// ItemsAdded Items added to wardrobes (Yuklangan rasmlar).
 	ItemsAdded int `json:"itemsAdded"`
 
-	// SavedOutfits Outfits stored in the period that are saved now (an outfit has no time of saving: one stored unsaved and saved later counts in the period it was stored).
+	// SavedOutfits Outfits saved in the period and saved now: an outfit counts in the period it was last saved in (outfits saved before B8.5 count when they were stored).
 	SavedOutfits int `json:"savedOutfits"`
 
 	// StylistMessages Messages users sent to the stylist.
@@ -2044,13 +2044,13 @@ type AdminDashboardSeriesUnit string
 
 // AdminDashboardUsers The accounts. A deleted account leaves nothing behind, so the change of the total is shown as the sign-ups of the period.
 type AdminDashboardUsers struct {
-	// Active Users who started or refreshed a session in the period (signed in, or used the app). A deleted account is not counted.
+	// Active Users who used the app in the period: a sign-in or a refresh records the Tashkent day with its first time, kept 62 days. A deleted account is not counted.
 	Active struct {
 		// Current Users active in the period.
 		Current int `json:"current"`
 
-		// Previous Users active in the period before; null for 30d: sessions replaced more than 30 days ago are deleted, so the 30 days before cannot be counted.
-		Previous nullable.Nullable[int] `json:"previous"`
+		// Previous Users active in the period before.
+		Previous int `json:"previous"`
 	} `json:"active"`
 
 	// NewUsers Accounts created in the period and in the period before that still exist.

@@ -163,6 +163,7 @@ type Outfit struct {
 	IsSaved         bool
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	SavedAt         *time.Time
 }
 
 type OutfitFeedback struct {
@@ -248,6 +249,12 @@ type User struct {
 	BlockedBy     *string
 	BlockedReason *string
 	BlockedNote   *string
+}
+
+type UserActiveDay struct {
+	UserId  string
+	Day     pgtype.Date
+	FirstAt time.Time
 }
 
 type UserPreferences struct {

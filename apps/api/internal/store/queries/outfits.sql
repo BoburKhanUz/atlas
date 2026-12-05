@@ -40,9 +40,10 @@ SELECT "id", "category" FROM "WardrobeItem"
 
 -- name: InsertOutfit :one
 INSERT INTO "Outfit" ("id", "userId", "name", "occasion", "weatherSnapshot", "score", "reasonsJson", "explanation", "isSaved",
-                      "createdAt", "updatedAt")
+                      "savedAt", "createdAt", "updatedAt")
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.narg(name), sqlc.narg(occasion), sqlc.arg(weather_snapshot), sqlc.narg(score),
-        sqlc.arg(reasons_json), sqlc.narg(explanation), sqlc.arg(is_saved), atlas_now(), atlas_now())
+        sqlc.arg(reasons_json), sqlc.narg(explanation), sqlc.arg(is_saved),
+        CASE WHEN sqlc.arg(is_saved)::boolean THEN atlas_now() AT TIME ZONE 'UTC' END, atlas_now(), atlas_now())
 RETURNING *;
 
 -- name: InsertOutfitItem :one
@@ -81,9 +82,14 @@ SELECT oi."id", oi."outfitId", oi."wardrobeItemId", oi."role",
 -- name: UpdateOutfit :one
 -- Changes what is given: is_saved when it is not NULL, the name (to a text
 -- or to NULL) when set_name is true. The row's updatedAt moves either way,
--- as Prisma moved it.
+-- as Prisma moved it. savedAt is the time of the last save: set when the
+-- outfit becomes saved, kept while it stays saved, cleared when it is not.
 UPDATE "Outfit"
    SET "isSaved"   = COALESCE(sqlc.narg(is_saved)::boolean, "isSaved"),
+       "savedAt"   = CASE WHEN sqlc.narg(is_saved)::boolean IS NULL THEN "savedAt"
+                          WHEN NOT sqlc.narg(is_saved)::boolean THEN NULL
+                          WHEN "isSaved" THEN "savedAt"
+                          ELSE atlas_now() AT TIME ZONE 'UTC' END,
        "name"      = CASE WHEN sqlc.arg(set_name)::boolean THEN sqlc.narg(name) ELSE "name" END,
        "updatedAt" = atlas_now()
  WHERE "id" = sqlc.arg(id) AND "userId" = sqlc.arg(user_id)
@@ -99,7 +105,12 @@ VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(outfit_id), sqlc.arg(feedback)
 RETURNING *;
 
 -- name: SetOutfitSaved :exec
-UPDATE "Outfit" SET "isSaved" = sqlc.arg(is_saved), "updatedAt" = atlas_now()
+-- savedAt as in UpdateOutfit.
+UPDATE "Outfit" SET "isSaved" = sqlc.arg(is_saved),
+       "savedAt" = CASE WHEN NOT sqlc.arg(is_saved)::boolean THEN NULL
+                        WHEN "isSaved" THEN "savedAt"
+                        ELSE atlas_now() AT TIME ZONE 'UTC' END,
+       "updatedAt" = atlas_now()
  WHERE "id" = sqlc.arg(id) AND "userId" = sqlc.arg(user_id);
 
 -- name: InsertOutfitGeneration :exec

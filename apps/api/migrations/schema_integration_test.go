@@ -294,6 +294,25 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`index public."User_createdAt_idx"`:         `CREATE INDEX "User_createdAt_idx" ON public."User" USING btree ("createdAt")`,
 		`index public."WardrobeItem_createdAt_idx"`: `CREATE INDEX "WardrobeItem_createdAt_idx" ON public."WardrobeItem" USING btree ("createdAt")`,
 	})
+	// 00008_active_days_saved_at: the active days, when an outfit was
+	// saved; the creation-time indexes of "Session" and "Outfit" go.
+	delete(want, `index public."Session_createdAt_idx"`)
+	delete(want, `index public."Outfit_createdAt_idx"`)
+	maps.Copy(want, map[string]string{
+		`column public."Outfit"."savedAt"`:                              `timestamp with time zone`,
+		`column public."UserActiveDay"."firstAt"`:                       `timestamp with time zone not null`,
+		`column public."UserActiveDay"."userId"`:                        `text not null`,
+		`column public."UserActiveDay".day`:                             `date not null`,
+		`constraint public."Outfit"."Outfit_savedAt_check"`:             `CHECK (("isSaved" = ("savedAt" IS NOT NULL)))`,
+		`constraint public."UserActiveDay"."UserActiveDay_pkey"`:        `PRIMARY KEY ("userId", day)`,
+		`constraint public."UserActiveDay"."UserActiveDay_userId_fkey"`: `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`index public."Outfit_savedAt_idx"`:                             `CREATE INDEX "Outfit_savedAt_idx" ON public."Outfit" USING btree ("savedAt")`,
+		`index public."UserActiveDay_day_idx"`:                          `CREATE INDEX "UserActiveDay_day_idx" ON public."UserActiveDay" USING btree (day)`,
+		`index public."UserActiveDay_firstAt_idx"`:                      `CREATE INDEX "UserActiveDay_firstAt_idx" ON public."UserActiveDay" USING btree ("firstAt")`,
+		`index public."UserActiveDay_pkey"`:                             `CREATE UNIQUE INDEX "UserActiveDay_pkey" ON public."UserActiveDay" USING btree ("userId", day)`,
+		`rows public."UserActiveDay"`:                                   `0`,
+		`table public."UserActiveDay"`:                                  `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -527,5 +546,60 @@ func TestTheDashboardIndexMigrationKeepsTheRowsAndRollsBack(t *testing.T) {
 	}
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User"`).Scan(&n); err != nil || n != 1 {
 		t.Errorf("after the roll back: %d accounts (%v), want 1", n, err)
+	}
+}
+
+// 00008 starts the active days from the sessions (one per user and
+// Tashkent day, with its first time) and gives the saved outfits the time
+// they were stored; rolling back leaves the schema of 00007 and the rows.
+func TestTheActiveDaysMigrationStartsFromTheSessionsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 7)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	exec(`INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'one@test.local', 'x', now()), ('u2', 'two@test.local', 'x', now())`)
+	exec(`INSERT INTO "SessionFamily" (id, "userId", "createdAt", "absoluteExpiresAt") VALUES ('f1', 'u1', now(), now() + interval '90 days'), ('f2', 'u2', now(), now() + interval '90 days')`)
+	// u1: 18:00 and 20:00 UTC on 1 November are 23:00 on the 1st and 01:00
+	// on the 2nd in Tashkent; 21:00 is later on the 2nd. u2: once.
+	exec(`INSERT INTO "Session" (id, "userId", "familyId", "tokenHash", "createdAt", "expiresAt") VALUES
+		('s1', 'u1', 'f1', 'h1', '2026-11-01 18:00', now()), ('s2', 'u1', 'f1', 'h2', '2026-11-01 21:00', now()),
+		('s3', 'u1', 'f1', 'h3', '2026-11-01 20:00', now()), ('s4', 'u2', 'f2', 'h4', '2026-11-03 06:00', now())`)
+	exec(`INSERT INTO "Outfit" (id, "userId", "isSaved", "createdAt", "updatedAt") VALUES
+		('o1', 'u1', true, '2026-10-20 08:00', now()), ('o2', 'u1', false, '2026-10-21 08:00', now())`)
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 8); err != nil {
+		t.Fatalf("migrate up to 8: %v", err)
+	}
+	var days, saved string
+	if err := pool.QueryRow(ctx, `SELECT string_agg("userId" || ' ' || day::text || ' ' || to_char("firstAt" AT TIME ZONE 'UTC', 'HH24:MI'), ', ' ORDER BY "userId", day) FROM "UserActiveDay"`).Scan(&days); err != nil {
+		t.Fatal(err)
+	}
+	if want := "u1 2026-11-01 18:00, u1 2026-11-02 20:00, u2 2026-11-03 06:00"; days != want {
+		t.Errorf("active days %q, want %q", days, want)
+	}
+	if err := pool.QueryRow(ctx, `SELECT string_agg(id || ' ' || COALESCE(to_char("savedAt" AT TIME ZONE 'UTC', 'MM-DD HH24:MI'), '-'), ', ' ORDER BY id) FROM "Outfit"`).Scan(&saved); err != nil {
+		t.Fatal(err)
+	}
+	if want := "o1 10-20 08:00, o2 -"; saved != want {
+		t.Errorf("save times %q, want %q", saved, want)
+	}
+	if _, err := p.DownTo(ctx, 7); err != nil {
+		t.Fatalf("roll back to 00007: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 7))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "Outfit"`).Scan(&n); err != nil || n != 2 {
+		t.Errorf("after the roll back: %d outfits (%v), want 2", n, err)
 	}
 }

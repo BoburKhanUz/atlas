@@ -191,6 +191,9 @@ func (s *Service) Start(ctx context.Context, user User, o StartOptions) (Issued,
 		}); err != nil {
 			return fmt.Errorf("create session: %w", err)
 		}
+		if err := q.RecordActiveDay(ctx, store.RecordActiveDayParams{UserID: user.ID, At: t}); err != nil {
+			return fmt.Errorf("record the active day: %w", err)
+		}
 		accessToken, accessExpiresAt := s.mintAccess(user, sessionID, t, absolute)
 		issued = Issued{
 			SessionID: sessionID, FamilyID: familyID, IssuedAt: t,
@@ -338,6 +341,9 @@ func (s *Service) rotate(ctx context.Context, q *store.Queries, t time.Time, fam
 		At: t, ExpiresAt: expiresAt, UserAgent: agent, DeviceName: current.DeviceName,
 	}); err != nil {
 		return Refreshed{}, "", fmt.Errorf("create successor session: %w", err)
+	}
+	if err := q.RecordActiveDay(ctx, store.RecordActiveDayParams{UserID: current.UserId, At: t}); err != nil {
+		return Refreshed{}, "", fmt.Errorf("record the active day: %w", err)
 	}
 	if err := q.MarkSessionRotated(ctx, store.MarkSessionRotatedParams{
 		ID: current.ID, At: t, SuccessorID: nextID,

@@ -508,3 +508,25 @@ func TestCleanupAndRateLimitedAttemptsDoNotDeadlock(t *testing.T) {
 		t.Error("the cleanup never deleted a bucket: the test did not exercise the race")
 	}
 }
+
+// Active days are kept 62 Tashkent days, today included: at 00:30 on 2
+// November in Tashkent (19:30 UTC on the 1st) the 2nd of September is the
+// oldest kept, the 1st is deleted.
+func TestOldActiveDaysAreDeleted(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	now := time.Date(2026, 11, 1, 19, 30, 0, 0, time.UTC)
+	d.exec(`INSERT INTO "UserActiveDay" ("userId", day, "firstAt") VALUES
+		('mu', '2026-09-01', '2026-09-01T03:00:00Z'), ('mu', '2026-09-02', '2026-09-02T03:00:00Z'), ('mu', '2026-11-02', $1)`, now)
+	dbtest.SetClock(t, d.pool, now)
+	report, err := service(d).Cleanup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.OldActiveDays != 1 {
+		t.Errorf("report %+v", report)
+	}
+	if got := d.ids(`SELECT string_agg(day::text, ',' ORDER BY day) FROM "UserActiveDay"`); got != "2026-09-02,2026-11-02" {
+		t.Errorf("active days left: %s", got)
+	}
+}

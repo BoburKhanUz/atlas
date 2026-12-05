@@ -650,7 +650,7 @@ func TestFeedbackWaitsForAChangeOfTheOutfit(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = change.Rollback(ctx) }()
-	if _, err := change.Exec(ctx, `UPDATE "Outfit" SET "isSaved" = true WHERE "id" = $1`, id); err != nil {
+	if _, err := change.Exec(ctx, `UPDATE "Outfit" SET "isSaved" = true, "savedAt" = now() WHERE "id" = $1`, id); err != nil {
 		t.Fatal(err)
 	}
 	given := make(chan answer, 1)

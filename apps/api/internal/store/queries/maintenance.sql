@@ -63,6 +63,11 @@ DELETE FROM "IdempotencyKey" WHERE "expiresAt" <= atlas_now();
 -- name: DeleteExpiredWeatherCache :execrows
 DELETE FROM "WeatherCache" WHERE "expiresAt" <= atlas_now();
 
+-- name: DeleteOldActiveDays :execrows
+-- Active days are kept 62 Tashkent days, today included: enough for the
+-- dashboard's 30 kun and the 30 days before it.
+DELETE FROM "UserActiveDay" WHERE "day" < (atlas_now() + interval '5 hours')::date - 61;
+
 -- name: DeleteExpiredRateLimitBuckets :execrows
 -- Windows that have ended. SKIP LOCKED: a bucket an attempt is using right
 -- now is left to the next run, so the cleanup never waits for a row while it

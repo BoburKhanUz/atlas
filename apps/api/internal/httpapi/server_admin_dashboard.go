@@ -37,7 +37,7 @@ func (s *Server) GetAdminDashboard(ctx context.Context, request contract.GetAdmi
 	}
 	out.Users.Total = d.Users.Total
 	out.Users.NewUsers.Current, out.Users.NewUsers.Previous = d.Users.New.Current, d.Users.New.Previous
-	out.Users.Active.Current, out.Users.Active.Previous = d.Users.Active.Current, optionalInt(d.Users.Active.Previous)
+	out.Users.Active.Current, out.Users.Active.Previous = d.Users.Active.Current, d.Users.Active.Previous
 	out.Ai.Current, out.Ai.Previous = aiFigures(d.AI), aiFigures(d.Previous)
 	for _, b := range d.Series {
 		bucket := contract.AdminDashboardBucket{Start: b.Start.UTC(), NewUsers: b.NewUsers, AiCalls: []contract.AdminDashboardPartCalls{}}

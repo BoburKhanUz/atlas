@@ -21,19 +21,11 @@ import (
 // Count is a count of the period and of the period before.
 type Count struct{ Current, Previous int }
 
-// ActiveUsers are the users active in the period and in the period
-// before. Previous is nil when it cannot be counted: sessions replaced
-// more than 30 days ago are deleted, so the 30 days before 30 kun are gone.
-type ActiveUsers struct {
-	Current  int
-	Previous *int
-}
-
 // DashboardUsers are the accounts: all now, the new ones, the active ones.
 type DashboardUsers struct {
 	Total  int
 	New    Count
-	Active ActiveUsers
+	Active Count // users who used the app (their active days)
 }
 
 // Bucket is an hour or a day of the series: its first instant, the
@@ -88,10 +80,6 @@ func NewDashboard(pool *pgxpool.Pool, budgets Budgets) *DashboardService {
 	return &DashboardService{pool: pool, budgets: budgets}
 }
 
-// activeHistoryDays is how far back sessions are kept for certain: the
-// cleanup deletes sessions replaced more than 30 days ago.
-const activeHistoryDays = 30
-
 // Read is the dashboard of period (one of AIPeriodKeys), on the database
 // clock, read in one snapshot. Today is shown per hour up to the current
 // one; the other periods per day.
@@ -122,11 +110,7 @@ func (s *DashboardService) Read(ctx context.Context, period string) (Dashboard, 
 		out.Users = DashboardUsers{
 			Total:  int(counts.UsersTotal),
 			New:    Count{Current: int(counts.UsersNew), Previous: int(counts.UsersNewPrevious)},
-			Active: ActiveUsers{Current: int(counts.UsersActive)},
-		}
-		if w.now.Sub(w.prevFrom) <= activeHistoryDays*24*time.Hour {
-			previous := int(counts.UsersActivePrevious)
-			out.Users.Active.Previous = &previous
+			Active: Count{Current: int(counts.UsersActive), Previous: int(counts.UsersActivePrevious)},
 		}
 		out.Corrections = Corrections{Analysed: int(counts.ItemsAnalysed), Corrected: int(counts.ItemsCorrected)}
 		if counts.ItemsAnalysed > 0 {

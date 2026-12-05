@@ -265,6 +265,25 @@ func (q *Queries) MarkSessionRotated(ctx context.Context, arg MarkSessionRotated
 	return err
 }
 
+const recordActiveDay = `-- name: RecordActiveDay :exec
+INSERT INTO "UserActiveDay" ("userId", "day", "firstAt")
+VALUES ($1, ($2::timestamp + interval '5 hours')::date, $2::timestamp AT TIME ZONE 'UTC')
+ON CONFLICT ("userId", "day") DO NOTHING
+`
+
+type RecordActiveDayParams struct {
+	UserID string
+	At     time.Time
+}
+
+// The user used the app at "at" (a new session: a sign-in or a refresh):
+// the Tashkent day is recorded once, with its first time (B8.5, the
+// dashboard's active users; kept 62 days).
+func (q *Queries) RecordActiveDay(ctx context.Context, arg RecordActiveDayParams) error {
+	_, err := q.db.Exec(ctx, recordActiveDay, arg.UserID, arg.At)
+	return err
+}
+
 const revokeSessionFamily = `-- name: RevokeSessionFamily :exec
 UPDATE "SessionFamily" SET "revokedAt" = $1::timestamp, "revokeReason" = $2::text
  WHERE "id" = $3 AND "revokedAt" IS NULL
