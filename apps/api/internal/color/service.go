@@ -27,7 +27,8 @@ import (
 // Disclaimer is shown with every colour profile.
 const Disclaimer = "Bu taxminiy styling tavsiyasi — tibbiy yoki ilmiy xulosa emas. Natija yorug‘lik va kameraga bog‘liq."
 
-// Provider names the analysis in the monitoring: no model is asked.
+// Provider names the analysis in the monitoring and the AI call records: no
+// model is asked.
 const Provider = "deterministic"
 
 // ErrNoUser: the account was deleted while the selfie was analysed.
@@ -51,7 +52,8 @@ type QuotaError struct{ RetryAfter time.Duration }
 
 func (e *QuotaError) Error() string { return "color: the day's analyses are used up" }
 
-// CallMonitor is told about each analysis (*ai.Monitor).
+// CallMonitor is told about each analysis: the monitoring (*ai.Monitor)
+// and the AI call records (*aicalls.Recorder).
 type CallMonitor interface {
 	RecordCall(ctx context.Context, record ai.CallRecord)
 }
@@ -61,13 +63,16 @@ type Service struct {
 	pool     *pgxpool.Pool
 	pictures Pictures
 	monitor  CallMonitor
+	records  CallMonitor
 	quotas   Quotas
 	log      *slog.Logger
 }
 
-// NewService returns the service.
-func NewService(pool *pgxpool.Pool, pictures Pictures, monitor CallMonitor, quotas Quotas, log *slog.Logger) *Service {
-	return &Service{pool: pool, pictures: pictures, monitor: monitor, quotas: quotas, log: log}
+// NewService returns the service. The monitoring is told of every
+// analysis and every file refused; the records (B8.4) only of the analyses
+// counted against the day's, so a refused file is no free way to fill them.
+func NewService(pool *pgxpool.Pool, pictures Pictures, monitor, records CallMonitor, quotas Quotas, log *slog.Logger) *Service {
+	return &Service{pool: pool, pictures: pictures, monitor: monitor, records: records, quotas: quotas, log: log}
 }
 
 // Profile is a stored colour profile with what the selfie gave the user
@@ -92,10 +97,15 @@ type Profile struct {
 // reported not stored is given back.
 func (s *Service) Analyze(ctx context.Context, userID string, file []byte) (profile Profile, err error) {
 	started := time.Now()
+	counted := false
 	record := func(outcome string) {
-		s.monitor.RecordCall(ctx, ai.CallRecord{
+		call := ai.CallRecord{
 			Feature: ai.ColorAnalysis, Provider: Provider, Model: Version, Outcome: outcome, Latency: time.Since(started), Attempts: 1,
-		})
+		}
+		s.monitor.RecordCall(ctx, call)
+		if counted {
+			s.records.RecordCall(ctx, call)
+		}
 	}
 	// What the picture's header says is judged first: a file that is no
 	// picture we take is refused without being counted (as the upload); the
@@ -114,6 +124,7 @@ func (s *Service) Analyze(ctx context.Context, userID string, file []byte) (prof
 	if !charge.Allowed {
 		return Profile{}, &QuotaError{RetryAfter: charge.RetryAfter}
 	}
+	counted = true
 	defer func() {
 		switch {
 		case errors.Is(err, imaging.ErrBusy):

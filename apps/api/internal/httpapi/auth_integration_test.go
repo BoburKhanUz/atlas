@@ -268,7 +268,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: a.analyzer, Limiter: limiter, Keys: keys, Log: log,
 		}),
 		Stylist:      newStylist(t, pool, keys, log, o.ai, o.aiAt, o.stylistDeadline),
-		Colors:       color.NewService(pool, a.processor, ai.Recorders{colorMonitor, aicalls.New(pool, log)}, quota.New(pool, colorMonitor, log), log),
+		Colors:       color.NewService(pool, a.processor, colorMonitor, aicalls.New(pool, log), quota.New(pool, colorMonitor, log), log),
 		Reports:      clienterrors.NewService(limiter, log),
 		Admin:        a.admin,
 		AdminUsers:   admin.NewUserActions(admin.UserActionsConfig{Service: a.admins, Limiter: limiter, Sessions: a.sessions, Accounts: users, Codes: a.admin}),

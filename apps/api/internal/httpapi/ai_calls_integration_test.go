@@ -80,19 +80,25 @@ func TestTheMockLeavesNoRecord(t *testing.T) {
 	}
 }
 
-// Each colour analysis (the app's own, no model asked) leaves a record:
-// one that made a profile and one whose file was no picture. No tokens and
-// no cost.
-func TestEachColourAnalysisLeavesARecord(t *testing.T) {
+// Each colour analysis (the app's own, no model asked) that counts against
+// the day's leaves a record: one that made a profile and one whose selfie
+// showed too little skin. No tokens and no cost. A file its header refuses
+// is not counted and leaves none (no free way to fill the records).
+func TestEachCountedColourAnalysisLeavesARecord(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadColor(t)
 	a := newAPI(t, apiOptions{})
 	m := a.mobileRegister(nil)
-	a.is(a.do(analyzeCall(t, m, filePart("selfie.png", "image/png", selfiePNG(t, g, "largest")))), http.StatusOK, "")
 	a.is(a.do(analyzeCall(t, m, filePart("s.png", "image/png", []byte("not a picture at all")))), http.StatusUnprocessableEntity, "INVALID_IMAGE")
+	a.is(a.do(analyzeCall(t, m, filePart("selfie.png", "image/png", selfiePNG(t, g, "largest")))), http.StatusOK, "")
+	a.is(a.do(analyzeCall(t, m, filePart("s.png", "image/png", selfiePNG(t, g, "skin in two cells, under the central share")))), http.StatusUnprocessableEntity, "SKIN_NOT_VISIBLE")
 	want := "[map[costUsd:<nil> errorCode:<nil> feature:color_analysis inputTokens:<nil> model:color-analysis-v2 outcome:ok outputTokens:<nil> provider:deterministic]" +
-		" map[costUsd:<nil> errorCode:error feature:color_analysis inputTokens:<nil> model:color-analysis-v2 outcome:error outputTokens:<nil> provider:deterministic]]"
+		" map[costUsd:<nil> errorCode:invalid_request feature:color_analysis inputTokens:<nil> model:color-analysis-v2 outcome:error outputTokens:<nil> provider:deterministic]]"
 	if got := fmt.Sprint(aiCalls(t, a)); got != want {
 		t.Errorf("records:\n%s\nwant:\n%s", got, want)
+	}
+	// The monitoring still sees the refused file (as the Next.js server's).
+	if !strings.Contains(a.logs(), `"feature":"color_analysis","provider":"deterministic","model":"color-analysis-v2","outcome":"error"`) {
+		t.Errorf("the refused file is not told to the monitoring: %s", a.logs())
 	}
 }

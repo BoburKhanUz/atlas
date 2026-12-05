@@ -207,9 +207,13 @@ func TestTokenCountsAreRoundedAndHeldToTheColumn(t *testing.T) {
 		Feature: ai.StylistChat, Provider: "openai", Model: "gpt-5-mini", Outcome: "ok",
 		Usage: ai.Usage{InputTokens: f(899.6), OutputTokens: f(5e12)},
 	})
+	aicalls.New(pool, slog.New(slog.DiscardHandler)).RecordCall(context.Background(), ai.CallRecord{
+		Feature: ai.StylistChat, Provider: "openai", Model: "gpt-5-mini", Outcome: "ok",
+		Usage: ai.Usage{InputTokens: f(899.4), OutputTokens: f(0)},
+	})
 	got := rows(context.Background(), t, pool)
-	if len(got) != 1 || got[0].inputTokens == nil || *got[0].inputTokens != 900 || got[0].outputTokens == nil || *got[0].outputTokens != 2147483647 {
-		t.Fatalf("records %+v, want 900 in and 2147483647 out", got)
+	if len(got) != 2 || *got[0].inputTokens != 900 || *got[0].outputTokens != 2147483647 || *got[1].inputTokens != 899 || *got[1].outputTokens != 0 {
+		t.Fatalf("records %+v, want 900/2147483647 and 899/0", got)
 	}
 }
 
@@ -224,6 +228,10 @@ func TestAHeldUpWriteGivesUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+	// Should the write not give up, the lock is let go after 6 s and the
+	// test fails on the time taken instead of hanging.
+	release := time.AfterFunc(6*time.Second, func() { _ = tx.Rollback(ctx) })
+	defer release.Stop()
 	if _, err := tx.Exec(ctx, `LOCK TABLE "AiCall" IN ACCESS EXCLUSIVE MODE`); err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +242,7 @@ func TestAHeldUpWriteGivesUp(t *testing.T) {
 	if took := time.Since(started); took < 1500*time.Millisecond || took > 4*time.Second {
 		t.Errorf("the held-up write took %s, want about 2 s", took)
 	}
-	if !strings.Contains(log.String(), "ai call record could not be written") {
+	if !strings.Contains(log.String(), "ai call record could not be written") || !strings.Contains(log.String(), `"err":"timed out"`) {
 		t.Errorf("not logged:\n%s", log.String())
 	}
 }

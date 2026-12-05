@@ -56,8 +56,9 @@ func (r *Recorder) RecordCall(ctx context.Context, record ai.CallRecord) {
 	if !fields.Success {
 		params.Outcome = OutcomeError
 		code := fields.ErrorCode
-		// The provider client calls any ended context "cancelled"; one the
-		// feature's own time limit ended is a timeout, not the user leaving.
+		// The provider client calls any ended context "cancelled"; one a time
+		// limit of ours ended (the feature's or the request's) is a timeout,
+		// not the user leaving. The monitoring's line keeps the client's word.
 		if code == string(ai.Cancelled) && errors.Is(ctx.Err(), context.DeadlineExceeded) {
 			code = string(ai.Timeout)
 		}

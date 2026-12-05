@@ -90,7 +90,7 @@ func TestTheDaysAnalysesAreCountedBeforeThePictureIsRead(t *testing.T) {
 		{"the account is gone", quotas{fails: fmt.Errorf("quota: charge: %w", &pgconn.PgError{Code: "23503"})}, nil, func(err error) bool { return errors.Is(err, color.ErrNoUser) }, 0, nil},
 	} {
 		q, p := c.quotas, &pictures{err: c.pictures}
-		s := color.NewService(nil, p, monitor{}, &q, slog.New(slog.DiscardHandler))
+		s := color.NewService(nil, p, monitor{}, monitor{}, &q, slog.New(slog.DiscardHandler))
 		_, err := s.Analyze(context.Background(), "u1", picture(t, 300, 300))
 		if !c.want(err) || p.asked != c.asked || len(q.refunds) != len(c.refundedAs) {
 			t.Errorf("%s: err %v, picture read %d times, refunds %v", c.name, err, p.asked, q.refunds)
@@ -115,7 +115,7 @@ func TestAFileItsHeaderRefusesIsNotCounted(t *testing.T) {
 		{"too small", picture(t, 200, 300), imaging.ErrDimensions},
 	} {
 		q, p := quotas{allowed: true}, &pictures{}
-		s := color.NewService(nil, p, monitor{}, &q, slog.New(slog.DiscardHandler))
+		s := color.NewService(nil, p, monitor{}, monitor{}, &q, slog.New(slog.DiscardHandler))
 		if _, err := s.Analyze(context.Background(), "u1", c.file); !errors.Is(err, c.want) || q.charged != 0 || p.asked != 0 {
 			t.Errorf("%s: err %v, %d charged, picture read %d times", c.name, err, q.charged, p.asked)
 		}
