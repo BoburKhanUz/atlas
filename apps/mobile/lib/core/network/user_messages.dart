@@ -14,6 +14,10 @@ abstract final class UserMessages {
   static const unexpectedError = 'Nimadir noto‘g‘ri ketdi. Qayta urinib ko‘ring.';
   static const generic = 'Nimadir xato ketdi. Qayta urinib ko‘ring.';
   static const signInRequired = 'Davom etish uchun tizimga kiring.';
+
+  /// An admin blocked the account (docs/plan/B8.md, D5); the sign-in screen
+  /// shows the support contacts with it.
+  static const accountBlocked = 'Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing.';
   static const secureStorage =
       'Sessiyani qurilmada xavfsiz saqlab bo‘lmadi. Qayta urinib ko‘ring yoki qurilmani qayta ishga tushiring.';
 
@@ -28,6 +32,7 @@ abstract final class UserMessages {
     SignedOutReason.rejected => 'Sessiya tugadi. Iltimos, qayta kiring.',
     SignedOutReason.storageUnavailable => 'Saqlangan sessiyani o‘qib bo‘lmadi. Iltimos, qayta kiring.',
     SignedOutReason.accountDeleted => 'Hisobingiz o‘chirildi.',
+    SignedOutReason.blocked => accountBlocked,
   };
 
   static String forHttp(ApiHttpFailure f) {
@@ -66,6 +71,7 @@ abstract final class UserMessages {
       ApiErrorCode.passwordResetUnavailable => 'Parolni tiklash hozircha ishlamayapti. Keyinroq qayta urinib ko‘ring.',
       ApiErrorCode.consentRequired => 'Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling.',
       ApiErrorCode.appUpdateRequired => 'Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang.',
+      ApiErrorCode.accountBlocked => accountBlocked,
       ApiErrorCode.unknown => null,
     };
     if (specific != null) return specific;

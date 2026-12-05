@@ -131,6 +131,10 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   /// session ends). A request remembers the generation it was sent with.
   int get generation => _generation;
 
+  /// Incremented every time a session starts or ends (not on a refresh). A
+  /// request remembers the session it was sent in.
+  int get sessionEpoch => _sessionEpoch;
+
   /// Cancelled when the session ends: authenticated requests still running
   /// with the old token are abandoned.
   CancelToken get requestCancelToken => _requests;
@@ -331,6 +335,21 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   /// this.
   Future<void> endAfterAccountDeletion() =>
       _endLocally(const Unauthenticated(SignedOutReason.accountDeleted), SignedOutReason.accountDeleted);
+
+  /// A request of the session sent in [sentEpoch] was answered 403
+  /// ACCOUNT_BLOCKED: an admin blocked the account and the server already
+  /// ended its sessions. Ends the session here too, without calling the
+  /// server, and returns the failure the request gets. With no session
+  /// left (another answer ended it first, or the user signed out) the
+  /// request ends with it, as after a 401. Null when a later session is
+  /// active: the answer says nothing about it (another account may be
+  /// signed in by now).
+  Future<ApiFailure?> endBlocked({required int sentEpoch}) async {
+    if (_tokens == null) return SessionEndedFailure(_endReason);
+    if (sentEpoch != _sessionEpoch) return null;
+    await _endLocally(const SessionExpired(SignedOutReason.blocked), SignedOutReason.blocked);
+    return const SessionEndedFailure(SignedOutReason.blocked);
+  }
 
   /// POST /api/v1/auth/logout with `{ refreshToken }` (revokes the whole
   /// session family). One retry on SESSION_BUSY. Never throws.

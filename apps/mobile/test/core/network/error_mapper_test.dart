@@ -43,6 +43,7 @@ const _contract = <(String, int, ApiErrorKind, bool)>[
   ('PASSWORD_RESET_UNAVAILABLE', 503, ApiErrorKind.server, true),
   ('CONSENT_REQUIRED', 403, ApiErrorKind.consentRequired, false),
   ('APP_UPDATE_REQUIRED', 426, ApiErrorKind.updateRequired, false),
+  ('ACCOUNT_BLOCKED', 403, ApiErrorKind.accountBlocked, false),
 ];
 
 Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> headers = const {}}) => Response<dynamic>(
@@ -53,7 +54,7 @@ Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> hea
 );
 
 void main() {
-  test('the mapper knows exactly the 32 contract codes', () {
+  test('the mapper knows exactly the 33 contract codes', () {
     expect(
       ApiErrorCode.values.where((c) => c != ApiErrorCode.unknown).map((c) => c.wire).toSet(),
       _contract.map((c) => c.$1).toSet(),

@@ -1,4 +1,4 @@
-import 'package:atlas_mobile/features/about/data/app_support.dart';
+import 'package:atlas_mobile/core/support/app_support.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// The app opens these links outside itself, so it takes only the kinds the

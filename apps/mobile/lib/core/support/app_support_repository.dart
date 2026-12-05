@@ -1,4 +1,4 @@
-import '../../../core/network/api_client.dart';
+import '../network/api_client.dart';
 import 'app_support.dart';
 
 /// Reads how to reach Lookly (`GET /api/v1/app/support`, public).

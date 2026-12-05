@@ -7,8 +7,9 @@ import '../../../core/config/app_version.dart';
 import '../../../core/config/build_info.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/legal/legal_document_kind.dart';
-import '../../../core/links/link_launcher.dart';
-import '../../../core/logging/app_log.dart';
+import '../../../core/support/app_support.dart';
+import '../../../core/support/providers.dart';
+import '../../../core/support/support_links.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_mark.dart';
@@ -16,8 +17,6 @@ import '../../../core/widgets/lookly_settings_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart';
-import '../data/app_support.dart';
-import '../providers.dart';
 
 /// "Ilova haqida" (the owner's mockup `design/m5-about.jpg`, in the approved
 /// screens' style): the mark, the app's version, how to reach Lookly (as the
@@ -33,20 +32,7 @@ class AboutScreen extends ConsumerWidget {
     final version = AppVersion.tryParse(atlasAppVersion)?.toString();
     final bottom = MediaQuery.paddingOf(context).bottom;
 
-    Future<void> open(Uri link) async {
-      bool opened;
-      try {
-        opened = await ref.read(linkLauncherProvider)(link);
-      } on Object catch (error) {
-        // The type only: the link itself holds the support address.
-        AppLog.warn('a support link did not open (${error.runtimeType})');
-        opened = false;
-      }
-      if (!opened && context.mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(const SnackBar(content: Text('Havolani ochib bo‘lmadi. Keyinroq urinib ko‘ring.')));
-      }
-    }
+    Future<void> open(Uri link) => openSupportLink(context, ref, link);
 
     return Scaffold(
       backgroundColor: AtlasColors.background,
@@ -162,18 +148,20 @@ class _HelpCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final rows = [
-      if (support.telegramLink case final link?) ('about.telegram', LucideGlyph.send, 'Telegram orqali yozish', link),
-      if (support.emailLink case final link?) ('about.email', LucideGlyph.mail, 'Email orqali yozish', link),
-      if (support.faqLink case final link?) ('about.faq', LucideGlyph.circleHelp, 'Ko‘p so‘raladigan savollar', link),
-    ];
+    final rows = supportLinks(support);
     return Padding(
       padding: const EdgeInsets.only(bottom: AtlasCards.gap),
       child: _Section(
         title: 'Yordam',
         children: [
-          for (final (i, (key, glyph, label, link)) in rows.indexed)
-            LooklySettingsRow(key: Key(key), glyph: glyph, label: label, divider: i > 0, onTap: () => onOpen(link)),
+          for (final (i, row) in rows.indexed)
+            LooklySettingsRow(
+              key: Key('about.${row.name}'),
+              glyph: row.glyph,
+              label: row.label,
+              divider: i > 0,
+              onTap: () => onOpen(row.link),
+            ),
         ],
       ),
     );

@@ -475,6 +475,30 @@ void main() {
       expect(p.c.read(accountMaybeDeletedProvider), isTrue);
       expect(left(p).keys, containsAll(LocalUserData.keysFor('u1')), reason: 'not confirmed: not cleared');
     });
+
+    for (final (where, script) in [
+      ('the delete', (SessionHarness h) => h.backend.script(P.account, [JsonReply(403, errorBody('ACCOUNT_BLOCKED'))])),
+      (
+        'the refresh before it',
+        (SessionHarness h) {
+          h.backend.script(P.account, [JsonReply(401, errorBody('UNAUTHORIZED'))]);
+          h.backend.script(P.refresh, [JsonReply(403, errorBody('ACCOUNT_BLOCKED'))]);
+        },
+      ),
+    ]) {
+      test(
+        'a blocked account ($where answers ACCOUNT_BLOCKED): refused, not "may be deleted"; signed out as blocked',
+        () async {
+          final (p, d) = await start();
+          script(p.h);
+          await d.delete(typed: 'O‘CHIRISH');
+          expect(of(p).phase, DeletePhase.failed, reason: 'the account exists: it is blocked');
+          expect(p.c.read(accountMaybeDeletedProvider), isFalse);
+          expect(p.h.session.state, const SessionExpired(SignedOutReason.blocked));
+          expect(left(p).keys, containsAll(LocalUserData.keysFor('u1')), reason: 'nothing was deleted');
+        },
+      );
+    }
   });
 
   test('session: endAfterAccountDeletion clears the tokens without /auth/logout', () async {

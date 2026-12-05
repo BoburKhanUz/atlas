@@ -21,6 +21,13 @@ sealed class ApiFailure implements Exception {
   /// How long the server asked us to wait, if it did.
   Duration? get retryAfter => null;
 
+  /// An admin blocked the account: the 403 ACCOUNT_BLOCKED answer itself, or
+  /// the session it ended. The account exists; the user cannot use it.
+  bool get isAccountBlocked => switch (this) {
+    ApiHttpFailure(code: ApiErrorCode.accountBlocked) || SessionEndedFailure(reason: SignedOutReason.blocked) => true,
+    _ => false,
+  };
+
   @override
   String toString() => '$runtimeType(${describe()})';
 

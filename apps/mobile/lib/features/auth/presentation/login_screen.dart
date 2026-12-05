@@ -9,6 +9,7 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/network/user_messages.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
+import '../../../core/support/support_contacts.dart';
 import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_mark.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
@@ -29,6 +30,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _password = TextEditingController();
   String? _error;
 
+  /// [_error] is a refusal because the account is blocked: the notice
+  /// shows the support contacts (docs/plan/B8.md, D5). Set with [_error].
+  bool _blocked = false;
+
   @override
   void dispose() {
     _email.dispose();
@@ -47,7 +52,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       // A sign-in is already running.
     } catch (error, stack) {
       final f = failureOf(error, stack);
-      if (mounted) setState(() => _error = authFailureMessage(f));
+      if (mounted) {
+        setState(() {
+          _error = authFailureMessage(f);
+          _blocked = f.isAccountBlocked;
+        });
+      }
     }
   }
 
@@ -61,17 +71,27 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     };
     // After an account deletion that could not be confirmed, the session
     // ended: say honestly that the account may be gone.
-    final notice = ref.watch(accountMaybeDeletedProvider)
+    final maybeDeleted = ref.watch(accountMaybeDeletedProvider);
+    final notice = maybeDeleted
         ? 'Hisobingiz o‘chirilgan bo‘lishi mumkin. Kira olmasangiz, u o‘chirilgan.'
         : UserMessages.forSignedOut(reason);
+    // A blocked account is told how to reach support.
+    const contacts = Padding(
+      padding: EdgeInsets.only(top: AtlasSpacing.xxs),
+      child: SupportContactLinks(keyPrefix: 'login.support'),
+    );
     return AuthFormScaffold(
       leading: LooklyMark(size: AuthFormScaffold.compact(context) ? 56 : 88),
       title: 'Xush kelibsiz',
       subtitle: 'Hisobingizga kiring — garderobingiz va obrazlaringiz sizni kutmoqda.',
       notice: _error != null
-          ? AuthNotice(message: _error!)
+          ? AuthNotice(message: _error!, footer: _blocked ? contacts : null)
           : notice != null
-          ? AuthNotice(message: notice, tone: AuthNoticeTone.info)
+          ? AuthNotice(
+              message: notice,
+              tone: AuthNoticeTone.info,
+              footer: !maybeDeleted && reason == SignedOutReason.blocked ? contacts : null,
+            )
           : null,
       formKey: _form,
       fields: [

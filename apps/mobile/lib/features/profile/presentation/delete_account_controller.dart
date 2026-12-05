@@ -69,6 +69,12 @@ class DeleteAccountController extends Notifier<DeleteAccountState> {
         await _confirmed(userId); // already gone = deleted
         return;
       }
+      if (f.isAccountBlocked) {
+        // An admin blocked the account: it exists and nothing was deleted.
+        // The session ended; the sign-in screen says so, with the contacts.
+        if (ref.mounted) state = DeleteAccountState(phase: DeletePhase.failed, failure: f);
+        return;
+      }
       if (f is SessionEndedFailure) {
         // The session cannot be renewed — after a lost answer this can mean
         // the deletion went through (it deletes every session). Nothing

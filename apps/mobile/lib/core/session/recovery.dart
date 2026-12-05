@@ -108,6 +108,7 @@ SignedOutReason signedOutReasonFor(ApiErrorCode code) => switch (code) {
   ApiErrorCode.sessionRevoked || ApiErrorCode.invalidToken => SignedOutReason.revoked,
   ApiErrorCode.refreshReused => SignedOutReason.reused,
   ApiErrorCode.clientMismatch => SignedOutReason.clientMismatch,
+  ApiErrorCode.accountBlocked => SignedOutReason.blocked,
   _ => SignedOutReason.rejected,
 };
 

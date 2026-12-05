@@ -315,10 +315,14 @@ enum AuthNoticeTone { error, info, success }
 
 /// An inline message above the form (session ended, request failed, link sent).
 class AuthNotice extends StatelessWidget {
-  const AuthNotice({super.key, required this.message, this.tone = AuthNoticeTone.error});
+  const AuthNotice({super.key, required this.message, this.tone = AuthNoticeTone.error, this.footer});
 
   final String message;
   final AuthNoticeTone tone;
+
+  /// Under the message, in the same box (e.g. the support contacts of a
+  /// blocked account).
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -339,7 +343,13 @@ class AuthNotice extends StatelessWidget {
             LucideIcon(glyph, size: 20, color: foreground),
             const SizedBox(width: AtlasSpacing.xs),
             Expanded(
-              child: Text(message, style: TextStyle(color: foreground)),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(message, style: TextStyle(color: foreground)),
+                  ?footer,
+                ],
+              ),
             ),
           ],
         ),

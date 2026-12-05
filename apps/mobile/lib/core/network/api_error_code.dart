@@ -33,6 +33,7 @@ enum ApiErrorCode {
   passwordResetUnavailable('PASSWORD_RESET_UNAVAILABLE', ApiErrorKind.server),
   consentRequired('CONSENT_REQUIRED', ApiErrorKind.consentRequired),
   appUpdateRequired('APP_UPDATE_REQUIRED', ApiErrorKind.updateRequired),
+  accountBlocked('ACCOUNT_BLOCKED', ApiErrorKind.accountBlocked),
   unknown('', ApiErrorKind.unknown);
 
   const ApiErrorCode(this.wire, this.kind);
@@ -95,6 +96,13 @@ enum ApiErrorKind {
   /// 426 APP_UPDATE_REQUIRED: this app is older than the server serves;
   /// nothing works until the user updates it (the update screen).
   updateRequired(retryable: false),
+
+  /// 403 ACCOUNT_BLOCKED: an admin blocked the account. At sign-in it is the
+  /// answer; at refresh or on a request of the session it ends the session
+  /// like a terminal code ([SignedOutReason.blocked]: tokens deleted, no
+  /// retry, no logout call). It is not one of the recovery vectors'
+  /// `terminalCodes`, which are the 401 answers of the refresh.
+  accountBlocked(retryable: false),
   unknown(retryable: false);
 
   const ApiErrorKind({required this.retryable});

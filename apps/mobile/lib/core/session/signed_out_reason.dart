@@ -31,4 +31,8 @@ enum SignedOutReason {
 
   /// The user deleted their account (DELETE /api/v1/account confirmed).
   accountDeleted,
+
+  /// 403 ACCOUNT_BLOCKED: an admin blocked the account and ended its
+  /// sessions (docs/plan/B8.md, D5).
+  blocked,
 }

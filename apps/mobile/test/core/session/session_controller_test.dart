@@ -539,4 +539,120 @@ void main() {
       expect(h.kv.values, isEmpty);
     });
   });
+
+  group('blocked account (403 ACCOUNT_BLOCKED)', () {
+    const blockedText = 'Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing.';
+
+    test('sign-in: the blocked text, nothing stored, still signed out', () async {
+      final h = SessionHarness();
+      await h.session.restore();
+      h.backend.script(P.login, [JsonReply(403, errorBody('ACCOUNT_BLOCKED', error: 'Hisobingiz bloklangan'))]);
+      await expectLater(
+        h.session.login(email: 'a@test.local', password: 'right-pw'),
+        throwsA(
+          isA<ApiHttpFailure>()
+              .having((f) => f.code, 'code', ApiErrorCode.accountBlocked)
+              .having((f) => f.retryable, 'retryable', isFalse)
+              .having((f) => f.userMessage, 'userMessage', blockedText),
+        ),
+      );
+      expect(h.session.state, const Unauthenticated());
+      expect(h.kv.values, isEmpty);
+      expect(h.backend.calls(P.refresh), 0);
+    });
+
+    test('a request of the session: tokens deleted, signed out as blocked, no refresh, no logout', () async {
+      final h = SessionHarness(stored: pair(1));
+      await h.session.restore();
+      h.backend.script(P.me, [JsonReply(403, errorBody('ACCOUNT_BLOCKED'))]);
+      final result = await h.tryMe();
+      expect(result, isA<SessionEndedFailure>().having((f) => f.reason, 'reason', SignedOutReason.blocked));
+      expect((result as ApiFailure).userMessage, blockedText);
+      expect(h.session.state, const SessionExpired(SignedOutReason.blocked));
+      expect(h.kv.values, isEmpty);
+      expect(await h.session.currentAccessToken(), isNull);
+      expect(h.backend.calls(P.refresh), 0);
+      expect(h.backend.calls(P.logout), 0);
+      // Later authenticated requests are not sent at all.
+      expect(await h.tryMe(), isA<SessionEndedFailure>());
+      expect(h.backend.calls(P.me), 1);
+    });
+
+    test('the refresh: tokens deleted, signed out as blocked, no second refresh, no logout', () async {
+      final h = SessionHarness(stored: pair(1));
+      await h.session.restore();
+      h.backend.script(P.me, [JsonReply(401, errorBody('UNAUTHORIZED'))]);
+      h.backend.script(P.refresh, [JsonReply(403, errorBody('ACCOUNT_BLOCKED'))]);
+      final result = await h.tryMe();
+      expect(result, isA<SessionEndedFailure>().having((f) => f.reason, 'reason', SignedOutReason.blocked));
+      expect(h.session.state, const SessionExpired(SignedOutReason.blocked));
+      expect(h.kv.values, isEmpty);
+      expect(h.backend.calls(P.refresh), 1);
+      expect(h.backend.calls(P.logout), 0);
+    });
+
+    test('the refresh before a request (access token expired): signed out as blocked, request not sent', () async {
+      final h = SessionHarness(stored: pair(1));
+      await h.session.restore();
+      h.advance(const Duration(minutes: 20));
+      h.backend.script(P.refresh, [JsonReply(403, errorBody('ACCOUNT_BLOCKED'))]);
+      final result = await h.tryMe();
+      expect(result, isA<SessionEndedFailure>().having((f) => f.reason, 'reason', SignedOutReason.blocked));
+      expect(h.session.state, const SessionExpired(SignedOutReason.blocked));
+      expect(h.backend.calls(P.me), 0);
+      expect(h.backend.calls(P.logout), 0);
+    });
+
+    test('several requests refused at once: each ends as "session ended (blocked)"', () async {
+      final h = SessionHarness(stored: pair(1));
+      await h.session.restore();
+      final gate = Gate();
+      h.backend.gates[P.me] = gate;
+      h.backend.script(P.me, [JsonReply(403, errorBody('ACCOUNT_BLOCKED'))]);
+      // Their own cancel tokens: the session's end does not abandon them.
+      Future<Object> call() => h.client
+          .call((api) => api.getAuthApi().getMe(cancelToken: CancelToken()))
+          .then<Object>((r) => r, onError: (Object e) => e);
+      final pending = [call(), call(), call()];
+      await pumpEventQueue();
+      gate.open();
+      final results = await Future.wait(pending);
+      for (final r in results) {
+        expect(r, isA<SessionEndedFailure>().having((f) => f.reason, 'reason', SignedOutReason.blocked));
+      }
+      expect(h.session.state, const SessionExpired(SignedOutReason.blocked));
+    });
+
+    test('at startup: the refresh answers blocked → signed out as blocked', () async {
+      final h = SessionHarness(stored: pair(1, accessTtl: Duration.zero));
+      h.backend.script(P.refresh, [JsonReply(403, errorBody('ACCOUNT_BLOCKED'))]);
+      await h.session.restore();
+      expect(h.session.state, const SessionExpired(SignedOutReason.blocked));
+      expect(h.kv.values, isEmpty);
+    });
+
+    test('an answer to a request of an earlier session leaves the current session alone', () async {
+      final h = SessionHarness(stored: pair(1));
+      await h.session.restore();
+      final gate = Gate();
+      h.backend.gates[P.me] = gate;
+      h.backend.script(P.me, [JsonReply(403, errorBody('ACCOUNT_BLOCKED'))]);
+      h.backend.script(P.logout, [
+        JsonReply(200, {'ok': true}),
+      ]);
+      // A request with its own cancel token is not abandoned at sign-out.
+      final pending = h.client
+          .call((api) => api.getAuthApi().getMe(cancelToken: CancelToken()))
+          .then<Object>((r) => r, onError: (Object e) => e);
+      await pumpEventQueue();
+      await h.session.logout();
+      h.backend.script(P.login, [JsonReply(200, pairJson(2))]);
+      await h.session.login(email: 'b@test.local', password: 'other-pw');
+      gate.open();
+      final result = await pending;
+      expect(result, isA<ApiHttpFailure>().having((f) => f.code, 'code', ApiErrorCode.accountBlocked));
+      expect(h.session.state, isA<Authenticated>());
+      expect(h.kv.stored?.refreshToken, refresh(2));
+    });
+  });
 }

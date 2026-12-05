@@ -95,7 +95,11 @@ Errors use the shared contract `{ error, code, requestId }`. Retryable:
 left untouched. Terminal (`INVALID_TOKEN`, `SESSION_EXPIRED`,
 `SESSION_REVOKED`, `REFRESH_REUSED`, `CLIENT_MISMATCH`): web cookies are
 cleared; clients discard their tokens and show login. Clients never call
-logout because a refresh failed.
+logout because a refresh failed. A blocked account (B8) is answered 403
+`ACCOUNT_BLOCKED` at sign-in (after a right password), at refresh and on every
+request that needs a session; blocking ended its sessions already. The mobile app
+treats it like a terminal code with its own reason and shows the support contacts
+(`docs/architecture/mobile-app.md`, "A blocked account").
 
 ## Client recovery
 

@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 
+import '../network/error_mapper.dart';
 import '../network/interceptors.dart';
 import 'recovery.dart';
 import 'session_controller.dart';
@@ -10,7 +11,10 @@ import 'session_controller.dart';
 /// * a 401 on a Bearer request starts (or joins) a recovery episode, then
 ///   the request is re-sent once with the new token;
 /// * when recovery ends the session, the request fails with
-///   `SessionEndedFailure` and the app returns to sign-in.
+///   `SessionEndedFailure` and the app returns to sign-in;
+/// * a 403 ACCOUNT_BLOCKED on a Bearer request ends the session at once
+///   (no refresh, no logout call) and the request fails with
+///   `SessionEndedFailure(blocked)`.
 ///
 /// Only operations the contract marks with `bearerAuth` are touched; login,
 /// register, refresh and logout use a separate Dio.
@@ -21,6 +25,9 @@ class AtlasSessionInterceptor extends Interceptor {
   final Dio _dio;
 
   static const generationKey = 'atlas.sessionGeneration';
+
+  /// The session (not the token pair) the request was sent in.
+  static const epochKey = 'atlas.sessionEpoch';
 
   /// The race-path probe (sent from inside an episode): never waits for, or
   /// starts, another episode.
@@ -39,6 +46,7 @@ class AtlasSessionInterceptor extends Interceptor {
       }
     }
     options.extra[generationKey] = _session.generation;
+    options.extra[epochKey] = _session.sessionEpoch;
     options.cancelToken ??= _session.requestCancelToken;
     handler.next(options);
   }
@@ -46,6 +54,13 @@ class AtlasSessionInterceptor extends Interceptor {
   @override
   Future<void> onError(DioException err, ErrorInterceptorHandler handler) async {
     final o = err.requestOptions;
+    if (_isBlocked(err)) {
+      final ended = await _session.endBlocked(sentEpoch: (o.extra[epochKey] as int?) ?? -1);
+      if (ended == null) return handler.next(err);
+      return handler.next(
+        DioException(requestOptions: o, response: err.response, type: DioExceptionType.badResponse, error: ended),
+      );
+    }
     if (err.response?.statusCode != 401 ||
         !AtlasBearerInterceptor.requiresBearer(o) ||
         o.extra[probeKey] == true ||
@@ -70,6 +85,11 @@ class AtlasSessionInterceptor extends Interceptor {
     }
     if (outcome is Response<dynamic>) return handler.resolve(outcome);
     handler.next(outcome as DioException);
+  }
+
+  static bool _isBlocked(DioException err) {
+    if (err.response?.statusCode != 403 || !AtlasBearerInterceptor.requiresBearer(err.requestOptions)) return false;
+    return ApiErrorMapper.fromResponse(err.response).isAccountBlocked;
   }
 
   /// Re-sends [original] once (the Bearer interceptor adds the current
