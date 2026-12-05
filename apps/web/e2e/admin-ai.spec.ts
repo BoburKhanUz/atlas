@@ -42,14 +42,18 @@ const fig = (calls: number, failures: number, avgLatencyMs: number | null, input
   costUsd,
 })
 
+const COLOR_MODEL = 'color-analysis-v2'
+
 /**
  * Figures worked out by hand. The four parts add up to the totals: 500 + 400 + 300 + 50 = 1 250 calls, 10 + 6 + 9 + 0 = 25 failures
- * (2%), 60 000 + 40 000 + 20 000 = 120 000 tokens in, 20 000 + 15 000 + 10 000 = 45 000 out, $6 + $4 + $2.50 = $12.50.
+ * (2%), 60 000 + 40 000 + 20 000 = 120 000 tokens in, 20 000 + 15 000 + 10 000 = 45 000 out, $6 + $4 + $2.50 = $12.50; the average
+ * time (500·3 000 + 400·1 500 + 300·2 100 + 50·400) / 1 250 = 2 200 ms, of the OpenAI model (the first three parts) 2 730 000 / 1 200 = 2 275 ms.
+ * The colour analysis is the app's own: its model is the analysis' version, as Go sends it.
  */
 function sample(real: Centre): Centre {
   return {
     ...real,
-    totals: fig(1250, 25, 2340, 120_000, 45_000, 12.5),
+    totals: fig(1250, 25, 2200, 120_000, 45_000, 12.5),
     previous: fig(1000, 30, 2000, 100_000, 40_000, 10),
     parts: [
       { feature: 'clothing_analysis', figures: fig(500, 10, 3000, 60_000, 20_000, 6) },
@@ -58,8 +62,8 @@ function sample(real: Centre): Centre {
       { feature: 'color_analysis', figures: fig(50, 0, 400, 0, 0, 0) },
     ],
     models: [
-      { provider: 'openai', model: 'gpt-4.1-mini', figures: fig(1200, 25, 2420, 120_000, 45_000, 12.5) },
-      { provider: 'deterministic', model: '', figures: fig(50, 0, 400, 0, 0, 0) },
+      { provider: 'openai', model: 'gpt-4.1-mini', figures: fig(1200, 25, 2275, 120_000, 45_000, 12.5) },
+      { provider: 'deterministic', model: COLOR_MODEL, figures: fig(50, 0, 400, 0, 0, 0) },
     ],
     recentFailures: [
       { at: '2026-12-01T10:15:00Z', feature: 'stylist_chat', provider: 'openai', model: 'gpt-4.1-mini', outcome: 'timeout', errorCode: 'timeout', latencyMs: 30_000 },
@@ -72,7 +76,7 @@ function sample(real: Centre): Centre {
         { feature: 'clothing_analysis', provider: 'openai', model: 'gpt-4.1-mini' },
         { feature: 'outfit_explanation', provider: 'openai', model: 'gpt-4.1-mini' },
         { feature: 'stylist_chat', provider: 'openai', model: 'gpt-4.1-mini' },
-        { feature: 'color_analysis', provider: 'deterministic', model: '' },
+        { feature: 'color_analysis', provider: 'deterministic', model: COLOR_MODEL },
       ],
       keys: [
         { provider: 'openai', set: true },
@@ -104,11 +108,7 @@ async function openCentre(page: Page, label = 'ai') {
 }
 
 const card = (page: Page, name: string) => page.getByRole('main').getByRole('region', { name, exact: true })
-const section = (page: Page, name: string) =>
-  card(page, 'Sozlamalar')
-    .locator('div')
-    .filter({ has: page.getByRole('heading', { level: 3, name, exact: true }) })
-    .last()
+const section = (page: Page, name: string) => card(page, 'Sozlamalar').getByRole('group', { name, exact: true })
 const BUDGET = /^AI xarajati \([a-z‘]+\)$/
 
 test.describe('admin AI centre', () => {
@@ -129,6 +129,10 @@ test.describe('admin AI centre', () => {
     await expect(section(page, 'Prompt versiyalari').getByRole('definition')).toHaveText([v.stylist, v.clothingAnalysis, v.outfitRanking, v.outfitEngine, v.colorAnalysis])
     await expect(section(page, 'Kunlik limit (bir foydalanuvchiga)').getByRole('definition')).toHaveText(c.settings.dailyLimits.map((l) => `Kuniga ${spaced(l.limit)} ta`))
     if (c.settings.keys.length === 0) await expect(section(page, 'API kalitlari')).toContainText('Haqiqiy provayder ishlatilmaydi')
+    else {
+      await expect(section(page, 'API kalitlari').getByRole('term')).toHaveText(c.settings.keys.map((k) => PROVIDER_NAMES[k.provider] ?? k.provider))
+      await expect(section(page, 'API kalitlari').getByRole('definition')).toHaveText(c.settings.keys.map((k) => (k.set ? 'Kalit o‘rnatilgan' : 'Kalit o‘rnatilmagan')))
+    }
 
     const answer = page.waitForResponse((r) => isCentre(r, 'today'))
     await page.getByRole('button', { name: 'Bugun' }).click()
@@ -148,9 +152,9 @@ test.describe('admin AI centre', () => {
     await expect(card(page, 'Tokenlar (kirish / chiqish)')).toContainText('Oldingi davr: 100 000 / 40 000')
     await expect(card(page, 'Xarajat')).toContainText('$12,50')
     await expect(card(page, 'Xarajat')).toContainText('Oldingi davr: $10,00')
-    await expect(card(page, 'Xatolar ulushi')).toContainText('2%')
-    await expect(card(page, 'Xatolar ulushi')).toContainText('25 ta xato, 1 250 ta so‘rovdan')
-    await expect(card(page, 'O‘rtacha javob vaqti')).toContainText('2,3 s')
+    await expect(card(page, 'Xatolar ulushi').getByText('2%', { exact: true })).toBeVisible()
+    await expect(card(page, 'Xatolar ulushi')).toContainText('25 ta xato; bekor qilingan so‘rovlar hisoblanmaydi')
+    await expect(card(page, 'O‘rtacha javob vaqti').getByText('2,2 s', { exact: true })).toBeVisible()
     await expect(card(page, 'O‘rtacha javob vaqti')).toContainText('Oldingi davr: 2 s')
 
     const parts = card(page, 'Bo‘limlar bo‘yicha').getByRole('table', { name: 'Bo‘limlar bo‘yicha' })
@@ -166,8 +170,8 @@ test.describe('admin AI centre', () => {
     await expect(row(parts, 'Rang tahlili')).toHaveText(['50', '0 (0%)', '0,4 s', '0 / 0', '$0,00'])
 
     const models = card(page, 'Modellar bo‘yicha').getByRole('table')
-    await expect(models.getByRole('rowheader')).toHaveText(['gpt-4.1-miniOpenAI', '—Ilovaning o‘zi'])
-    await expect(row(models, 'gpt-4.1-mini')).toHaveText(['1 200', '25 (2,1%)', '2,4 s', '120 000 / 45 000', '$12,50'])
+    await expect(models.getByRole('rowheader')).toHaveText(['gpt-4.1-miniOpenAI', 'color-analysis-v2Ilovaning o‘zi'])
+    await expect(row(models, 'gpt-4.1-mini')).toHaveText(['1 200', '25 (2,1%)', '2,3 s', '120 000 / 45 000', '$12,50'])
 
     // newest first, in Tashkent time (UTC+5); a code the panel has no words for is shown as sent
     const failures = card(page, 'So‘nggi xatolar').getByRole('row')
@@ -178,7 +182,12 @@ test.describe('admin AI centre', () => {
     await expect(budget).toContainText('$12,50 / $100,00')
     await expect(budget.getByTestId('budget-share')).toHaveText('12,5%')
 
-    await expect(section(page, 'Bo‘limlar va modellar').getByRole('definition')).toHaveText(['OpenAI · gpt-4.1-mini', 'OpenAI · gpt-4.1-mini', 'OpenAI · gpt-4.1-mini', 'Ilovaning o‘zi'])
+    await expect(section(page, 'Bo‘limlar va modellar').getByRole('definition')).toHaveText([
+      'OpenAI · gpt-4.1-mini',
+      'OpenAI · gpt-4.1-mini',
+      'OpenAI · gpt-4.1-mini',
+      'Ilovaning o‘zi · color-analysis-v2',
+    ])
     await expect(section(page, 'API kalitlari').getByRole('term')).toHaveText(['OpenAI', 'Gemini'])
     await expect(section(page, 'API kalitlari').getByRole('definition')).toHaveText(['Kalit o‘rnatilgan', 'Kalit o‘rnatilmagan'])
     await expect(section(page, 'Kunlik limit (bir foydalanuvchiga)').getByRole('definition')).toHaveText(['Kuniga 1 500 ta', 'Kuniga 30 ta', 'Kuniga 20 ta', 'Kuniga 5 ta'])
@@ -205,12 +214,39 @@ test.describe('admin AI centre', () => {
       .filter({ has: page.getByRole('rowheader', { name: 'Kiyim tahlili' }) })
       .getByRole('cell')
     await expect(parts).toHaveText(['0', '0', NONE, '0 / 0', NONE])
+    expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations).toEqual([])
+  })
+
+  test('nothing now but calls before: the count is 0 against the period before; all calls cancelled: no failure share; an earlier cost unknown', async ({ page }) => {
+    let now = fig(0, 0, null, 0, 0, 0)
+    await serve(page, (real) => ({ ...real, totals: now, previous: fig(40, 2, 1800, 4000, 1500, null) }))
+    await openCentre(page, 'ai-before')
+    await expect(card(page, 'So‘rovlar').getByText('0', { exact: true })).toBeVisible()
+    await expect(card(page, 'So‘rovlar')).toContainText('−100%')
+    await expect(card(page, 'So‘rovlar')).toContainText('Oldingi davr: 40')
+    await expect(card(page, 'Xarajat').getByText('$0,00', { exact: true })).toBeVisible()
+    await expect(card(page, 'Xarajat')).toContainText('Oldingi davr: Narx noma’lum')
+    await expect(card(page, 'Xatolar ulushi')).toContainText(NONE)
+    await expect(card(page, 'O‘rtacha javob vaqti')).toContainText(NONE)
+
+    // five calls, all cancelled (the users left): calls counted, no share and no time measured
+    now = { calls: 5, failures: 0, failureShare: null, avgLatencyMs: null, inputTokens: 0, outputTokens: 0, costUsd: 0 }
+    await page.reload()
+    await expect(card(page, 'So‘rovlar').getByText('5', { exact: true })).toBeVisible()
+    await expect(card(page, 'Xatolar ulushi')).toContainText(NONE)
+    await expect(card(page, 'Xatolar ulushi')).not.toContainText('%')
+    await expect(card(page, 'O‘rtacha javob vaqti')).toContainText(NONE)
   })
 
   test('a cost the server cannot work out is "Narx noma’lum", never $0', async ({ page }) => {
     await serve(page, (real) => {
       const s = sample(real)
-      return { ...s, totals: { ...s.totals, costUsd: null }, parts: s.parts.map((p) => (p.feature === 'stylist_chat' ? { ...p, figures: { ...p.figures, costUsd: null } } : p)) }
+      return {
+        ...s,
+        totals: { ...s.totals, costUsd: null },
+        parts: s.parts.map((p) => (p.feature === 'stylist_chat' ? { ...p, figures: { ...p.figures, costUsd: null } } : p)),
+        models: s.models.map((m) => (m.provider === 'openai' ? { ...m, figures: { ...m.figures, costUsd: null } } : m)),
+      }
     })
     await openCentre(page, 'ai-cost')
     await expect(card(page, 'Xarajat')).toContainText('Narx noma’lum')
@@ -221,25 +257,33 @@ test.describe('admin AI centre', () => {
       .filter({ has: page.getByRole('rowheader', { name: 'Stilist suhbati' }) })
       .getByRole('cell')
     await expect(row.last()).toHaveText('Narx noma’lum')
+    const model = card(page, 'Modellar bo‘yicha')
+      .getByRole('row')
+      .filter({ has: page.getByRole('rowheader', { name: 'gpt-4.1-mini' }) })
+      .getByRole('cell')
+    await expect(model.last()).toHaveText('Narx noma’lum')
   })
 
-  test('a Super Admin goes from a set budget to its setting; without a budget the card says who sets it', async ({ page }) => {
-    let budgetUsd: number | null = 100
-    await serve(page, (real) => {
-      const s = sample(real)
-      return { ...s, budget: { ...s.budget, budgetUsd, share: budgetUsd === null ? null : s.budget.share } }
-    })
+  test('a Super Admin goes from the budget to its setting, set or not; the red box from 90%; the dashboard’s card has no such link', async ({ page }) => {
+    let budget$: Centre['budget'] = { month: '', costUsd: 95, budgetUsd: 100, share: 0.95 }
+    await serve(page, (real) => ({ ...sample(real), budget: { ...budget$, month: real.budget.month } }))
     await openCentre(page, 'ai-budget')
     const budget = page.getByRole('region', { name: BUDGET })
+    await expect(budget.getByTestId('budget-share')).toHaveText('95%')
+    await expect(budget).toContainText('Oylik byudjetning 90% i ishlatildi')
     await budget.getByRole('link', { name: 'Byudjetni o‘zgartirish' }).click()
     await expect(page).toHaveURL(/\/admin\/settings#ai-budget$/)
     await expect(page.getByRole('main').getByRole('region', { name: 'AI byudjeti', exact: true })).toBeVisible()
 
-    budgetUsd = null
+    budget$ = { month: '', costUsd: 12.5, budgetUsd: null, share: null }
     await page.goto('/admin/ai')
     await expect(budget).toContainText('Byudjet belgilanmagan')
-    await expect(budget.getByRole('link', { name: 'Byudjetni o‘zgartirish' })).toHaveCount(0)
     await expect(budget.getByRole('link', { name: 'Tizim sozlamalarida' })).toHaveAttribute('href', '/admin/settings#ai-budget')
+    await expect(budget.getByRole('link', { name: 'Byudjetni o‘zgartirish' })).toHaveAttribute('href', '/admin/settings#ai-budget')
+
+    await page.goto('/admin')
+    await expect(budget).toBeVisible()
+    await expect(budget.getByRole('link', { name: 'Byudjetni o‘zgartirish' })).toHaveCount(0)
   })
 
   test('an Admin sees the same figures but no way to change the budget', async ({ page }) => {
@@ -279,6 +323,12 @@ test.describe('admin AI centre', () => {
         expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth), `${name} at ${width}`).toBe(true)
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `width ${width}`).toBeLessThanOrEqual(width)
+      if (width >= 1280) {
+        for (const name of ['Bo‘limlar bo‘yicha', 'Modellar bo‘yicha', 'So‘nggi xatolar']) {
+          const group = card(page, name).getByRole('group', { name })
+          expect(await group.evaluate((el) => el.scrollWidth <= el.clientWidth), `${name} fits at ${width}`).toBe(true)
+        }
+      }
       expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations, `axe at ${width}`).toEqual([])
     }
     // at 390 px the parts' table is wider than its card: its group scrolls and takes the keyboard's focus

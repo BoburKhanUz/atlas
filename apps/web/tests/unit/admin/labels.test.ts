@@ -9,6 +9,7 @@ import {
   BLOCK_REASON_LABELS,
   CLIENT_LABELS,
   JOB_LABELS,
+  labelOf,
   STATUS_STATE_LABELS,
   ROLE_LABELS,
   USER_STATUS_LABELS,
@@ -24,12 +25,24 @@ describe('the panel names every value the contract sends', () => {
     const source = readFileSync(path.resolve(__dirname, '../../../../api/internal/ai/errors.go'), 'utf8')
     const kinds = [...source.matchAll(/^\s+\w+\s+Kind = "([a-z_]+)"/gm)].map((m) => m[1])
     expect(kinds.length).toBeGreaterThan(5)
-    expect(Object.keys(AI_ERROR_LABELS).sort()).toEqual([...kinds].sort())
+    // and the plain "error" of a failure that is not the provider's (client.go: Outcome "error")
+    expect(readFileSync(path.resolve(__dirname, '../../../../api/internal/ai/client.go'), 'utf8')).toContain('record.Outcome = "error"')
+    expect(Object.keys(AI_ERROR_LABELS).sort()).toEqual([...kinds, 'error'].sort())
     expect(AI_ERROR_LABELS.timeout).toBe('Vaqt tugadi')
   })
+  it('a code with no label is shown as sent, even one named like an object property', () => {
+    expect(labelOf(AI_ERROR_LABELS, 'timeout')).toBe('Vaqt tugadi')
+    expect(labelOf(AI_ERROR_LABELS, 'new_kind')).toBe('new_kind')
+    expect(labelOf(AI_ERROR_LABELS, 'constructor')).toBe('constructor')
+  })
   it('AI providers: the ones a part can use, as AdminAiRoute.provider lists them', () => {
-    expect(AI_PROVIDER_LABELS).toEqual({ openai: 'OpenAI', gemini: 'Gemini', mock: 'Sinov (mock)', deterministic: 'Ilovaning o‘zi' })
-    for (const p of Object.keys(AI_PROVIDER_LABELS)) expect(schemas.AdminAiRoute.properties.provider.description).toContain(p)
+    // "openai, gemini, mock, or deterministic for the colour analysis …": the lower-case words before "for"
+    const listed = schemas.AdminAiRoute.properties.provider.description
+      .split(' for ')[0]
+      .match(/[a-z]+/g)
+      .filter((w: string) => w !== 'or')
+    expect(Object.keys(AI_PROVIDER_LABELS).sort()).toEqual([...listed].sort())
+    expect(AI_PROVIDER_LABELS.deterministic).toBe('Ilovaning o‘zi')
   })
   it('audit actions', () => {
     expect(Object.keys(AUDIT_ACTION_LABELS).sort()).toEqual([...enumOf('AdminAuditAction')].sort())

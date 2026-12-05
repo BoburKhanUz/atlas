@@ -1,10 +1,10 @@
 'use client'
 
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Boxes, CircleCheck, Clock, Coins, Cpu, KeyRound, Layers, Settings2, Sparkles, TriangleAlert, Wallet } from 'lucide-react'
 import { formatCount, formatPercent, formatSeconds, formatUsd, tashkentDateTime, tashkentDay } from '@/lib/admin/format'
-import { AI_ERROR_LABELS, AI_PART_LABELS, AI_PROVIDER_LABELS } from '@/lib/admin/labels'
+import { AI_ERROR_LABELS, AI_PART_LABELS, AI_PROVIDER_LABELS, labelOf } from '@/lib/admin/labels'
 import type { AdminAiCentre, AiFigures } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
 import { BudgetCard } from './budget-card'
@@ -21,7 +21,7 @@ import { useAdminData } from './use-admin-data'
  * /ai?period) fills every card.
  */
 
-const provider = (p: string) => AI_PROVIDER_LABELS[p] ?? p
+const provider = (p: string) => labelOf(AI_PROVIDER_LABELS, p)
 
 function Kpis({ c }: { c: AdminAiCentre }) {
   const t = useTranslations('admin.ai')
@@ -50,7 +50,7 @@ function Kpis({ c }: { c: AdminAiCentre }) {
         icon={TriangleAlert}
         empty={now.failureShare === null}
         value={now.failureShare === null ? null : formatPercent(now.failureShare)}
-        caption={t('failureCount', { failures: formatCount(now.failures), calls: formatCount(now.calls) })}
+        caption={t('failureCount', { failures: formatCount(now.failures) })}
       />
       <Kpi
         iconAboveWide
@@ -84,7 +84,8 @@ function FiguresTable({ title, first, rows }: { title: string; first: string; ro
   const none = <NoData className="justify-end text-sm" />
   return (
     <Scroll label={title}>
-      <table aria-label={title} className="w-full min-w-[44rem] border-collapse text-left text-[15px]">
+      <table className="w-full min-w-[44rem] border-collapse text-left text-[15px]">
+        <caption className="sr-only">{title}</caption>
         <thead>
           <tr className="border-b border-border/70 text-sm text-muted-foreground">
             <th scope="col" className={TH}>
@@ -139,11 +140,10 @@ const ModelName = ({ p, model }: { p: string; model: string }) => (
 
 function Models({ c }: { c: AdminAiCentre }) {
   const t = useTranslations('admin.ai')
-  const te = useTranslations('admin.errors')
   return (
     <Card title={t('models')} icon={Cpu}>
       {c.models.length === 0 ? (
-        <p className="text-muted-foreground">{te('noData')}</p>
+        <NoData className="text-base" />
       ) : (
         <FiguresTable
           title={t('models')}
@@ -167,7 +167,8 @@ function Failures({ c }: { c: AdminAiCentre }) {
         </p>
       ) : (
         <Scroll label={t('recentFailures')}>
-          <table aria-label={t('recentFailures')} className="w-full min-w-[44rem] border-collapse text-left text-[15px]">
+          <table className="w-full min-w-[44rem] border-collapse text-left text-[15px]">
+            <caption className="sr-only">{t('recentFailures')}</caption>
             <thead>
               <tr className="border-b border-border/70 text-sm text-muted-foreground">
                 {(['at', 'part', 'model', 'code', 'duration'] as const).map((col) => (
@@ -187,7 +188,7 @@ function Failures({ c }: { c: AdminAiCentre }) {
                   </td>
                   <td className={TD}>
                     <span className="flex flex-col">
-                      <span>{AI_ERROR_LABELS[f.errorCode] ?? f.errorCode}</span>
+                      <span>{labelOf(AI_ERROR_LABELS, f.errorCode)}</span>
                       <code className="text-sm text-muted-foreground">{f.errorCode}</code>
                     </span>
                   </td>
@@ -203,9 +204,10 @@ function Failures({ c }: { c: AdminAiCentre }) {
 }
 
 function Section({ icon: Icon, title, children }: { icon: typeof KeyRound; title: string; children: ReactNode }) {
+  const id = useId()
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <h3 className="flex items-center gap-2 text-[15px] font-bold">
+    <div role="group" aria-labelledby={id} className="flex min-w-0 flex-col gap-2">
+      <h3 id={id} className="flex items-center gap-2 text-[15px] font-bold">
         <Icon aria-hidden className="size-5 text-primary" strokeWidth={1.75} />
         {title}
       </h3>
@@ -289,10 +291,9 @@ export function AiCentrePage() {
       {result.state === 'ready' && (
         <>
           <Kpis c={result.data} />
-          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-            <Parts c={result.data} />
-            <BudgetCard budget={result.data.budget} canChange={superAdmin} />
-          </div>
+          {/* Each table takes the full width: at 1280 and 1440 px its six columns fit without scrolling (beside the budget they would not). */}
+          <Parts c={result.data} />
+          <BudgetCard budget={result.data.budget} canChange={superAdmin} />
           <Models c={result.data} />
           <Failures c={result.data} />
           <Settings c={result.data} />

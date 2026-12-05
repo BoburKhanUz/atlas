@@ -421,7 +421,7 @@
       "tokens": "Tokenlar (kirish / chiqish)",
       "cost": "Xarajat",
       "failureShare": "Xatolar ulushi",
-      "failureCount": "{failures} ta xato, {calls} ta so‘rovdan",
+      "failureCount": "{failures} ta xato; bekor qilingan so‘rovlar hisoblanmaydi",
       "avgLatency": "O‘rtacha javob vaqti",
       "parts": "Bo‘limlar bo‘yicha",
       "models": "Modellar bo‘yicha",

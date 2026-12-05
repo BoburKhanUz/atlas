@@ -1,29 +1,18 @@
 'use client'
 
-import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { ChevronRight, Database, Info, TriangleAlert } from 'lucide-react'
+import { ChevronRight, Database, TriangleAlert } from 'lucide-react'
 import { budgetLevel, budgetPercent, type BudgetLevel } from '@/lib/admin/budget'
 import { formatPercent, formatUsd, monthName } from '@/lib/admin/format'
 import type { AiBudget } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
-import { Card, Pill, type PillTone } from './ui'
-
-/** A small grey line with an info icon under a card's figures. */
-export function Note({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 text-[13px] text-muted-foreground">
-      <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <span>{children}</span>
-    </p>
-  )
-}
+import { Card, Note, Pill, type PillTone } from './ui'
 
 /**
  * This month's AI cost against the monthly budget (Boshqaruv paneli and AI markazi): violet below 70%, amber from 70%,
  * red from 90% (lib/admin/budget), the marks at 70% and 90%. `canChange` (a Super Admin on AI markazi) adds the way to
- * the budget's setting.
+ * the budget's setting, set or not (docs/plan/B8.md: AI markazi).
  */
 export function BudgetCard({ budget, canChange = false }: { budget: AiBudget; canChange?: boolean }) {
   const t = useTranslations('admin.dashboard')
@@ -92,7 +81,7 @@ export function BudgetCard({ budget, canChange = false }: { budget: AiBudget; ca
           <Note>{t('budgetWarnings')}</Note>
         </div>
       )}
-      {canChange && budget.budgetUsd !== null && (
+      {canChange && (
         <Link href="/admin/settings#ai-budget" className="mt-auto inline-flex min-h-11 items-center gap-1 self-start font-semibold text-primary hover:underline">
           {t('budgetChange')}
           <ChevronRight aria-hidden className="size-4" />

@@ -27,15 +27,20 @@ export const AI_ERROR_LABELS: Record<string, string> = {
   content_filtered: 'Kontent filtri',
   cancelled: 'Bekor qilindi',
   provider_error: 'Provayder xatosi',
+  // apps/api/internal/ai/client.go: a failure that is not the provider's (the server's own).
+  error: 'Ichki xato',
 }
 
-/** Who answers a part (AdminAiRoute.provider): the colour analysis is the app's own, without a model. */
+/** Who answers a part (AdminAiRoute.provider): the colour analysis is the app's own (its model is the analysis' version). */
 export const AI_PROVIDER_LABELS: Record<string, string> = {
   openai: 'OpenAI',
   gemini: 'Gemini',
   mock: 'Sinov (mock)',
   deterministic: 'Ilovaning o‘zi',
 }
+
+/** A code's label, or the code as sent when the panel has none (never one of Object's own properties). */
+export const labelOf = (labels: Record<string, string>, code: string): string => (Object.hasOwn(labels, code) ? labels[code] : code)
 
 /** The scheduled jobs (AdminStatusJob.kind), as docs/plan/B8.md: Tizim holati words them. */
 export const JOB_LABELS = {

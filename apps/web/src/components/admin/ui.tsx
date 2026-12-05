@@ -2,7 +2,7 @@
 
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { ChartNoAxesColumn, RotateCw, type LucideIcon } from 'lucide-react'
+import { ChartNoAxesColumn, Info, RotateCw, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -56,6 +56,16 @@ export function Pill({ tone, children, className, testId }: { tone: PillTone; ch
     <span data-testid={testId} className={cn('inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-0.5 text-sm font-semibold', PILL_TONES[tone], className)}>
       {children}
     </span>
+  )
+}
+
+/** A small grey line with an info icon under a card's figures. */
+export function Note({ children }: { children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-2 text-[13px] text-muted-foreground">
+      <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span>{children}</span>
+    </p>
   )
 }
 

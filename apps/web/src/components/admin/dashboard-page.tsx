@@ -9,12 +9,10 @@ import {
   ChevronRight,
   Bookmark,
   Clock,
-  Database,
   FileText,
   Gauge,
   History,
   Image as ImageIcon,
-  Info,
   Layers,
   MessageCircle,
   Server,
@@ -30,17 +28,16 @@ import {
   Wallet,
   type LucideIcon,
 } from 'lucide-react'
-import { auditTime, bucketLabel, formatCount, formatPercent, formatSeconds, formatUsd, monthName, tashkentDay } from '@/lib/admin/format'
-import { AI_PART_LABELS, AUDIT_ACTION_LABELS, STATUS_STATE_LABELS, type AiPart, type StatusState } from '@/lib/admin/labels'
+import { auditTime, bucketLabel, formatCount, formatPercent, formatSeconds, formatUsd, tashkentDay } from '@/lib/admin/format'
+import { AI_PART_LABELS, AUDIT_ACTION_LABELS, STATUS_STATE_LABELS, type AiPart } from '@/lib/admin/labels'
 import type { AdminAuditList, AdminDashboard, AdminSystemStatus, AuditEntry } from '@/lib/admin/types'
 import { actorName } from '@/lib/admin/audit'
-import { budgetLevel, budgetPercent, type BudgetLevel } from '@/lib/admin/budget'
 import { cn } from '@/lib/utils'
 import { AreaChart, StackedBarChart, type ChartSeries } from './charts'
 import { ChangePill, Kpi } from './kpi'
 import { AdminPage, usePeriod } from './shell'
-import { CARD, Card, EmptyState, LoadError, NoData, Pill, Skeleton, type PillTone } from './ui'
-import { BudgetCard, Note } from './budget-card'
+import { BudgetCard } from './budget-card'
+import { Card, EmptyState, LoadError, NoData, Note, Pill, Skeleton } from './ui'
 import { STATE_DOT, STATE_TONE } from './state'
 import { useAdminData } from './use-admin-data'
 
@@ -148,9 +145,6 @@ function Charts({ d, periodName }: { d: AdminDashboard; periodName: string }) {
     </div>
   )
 }
-
-/** A line of small print with the design's (i) before it. */
-
 
 function Row({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
   return (
