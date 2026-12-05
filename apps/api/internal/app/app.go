@@ -153,6 +153,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	// configuration names.
 	monitor := ai.NewMonitor(log, string(cfg.Env))
 	records := aicalls.New(pool, log)
+	settings := appsettings.New(pool, log)
 	quotas := quota.New(pool, monitor, log)
 	models, err := ai.NewClient(cfg.AI, ai.DefaultAddresses, ai.Recorders{monitor, records})
 	if err != nil {
@@ -191,10 +192,10 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		}),
 		Colors:        color.NewService(pool, pictures, monitor, records, quotas, log),
 		Reports:       clienterrors.NewService(limiter, log),
-		Support:       appsettings.New(pool, log),
+		Support:       settings,
 		Admin:         admins,
 		AdminUsers:    admin.NewUserActions(admin.UserActionsConfig{Service: adminAccounts, Limiter: limiter, Sessions: sessions, Accounts: users, Codes: admins}),
-		AdminAI:       admin.NewAICentre(pool, appsettings.New(pool, log), AdminAISettings(cfg.AI)),
+		AdminAI:       admin.NewAICentre(pool, settings, AdminAISettings(cfg.AI)),
 		Media:         media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
 		Images:        images,
 		CookieSecure:  cfg.CookieSecure,

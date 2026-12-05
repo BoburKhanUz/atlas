@@ -14,6 +14,7 @@ import (
 
 	"lookly/internal/ai"
 	"lookly/internal/config"
+	"lookly/internal/platform"
 	"lookly/internal/quota"
 	"lookly/internal/store"
 )
@@ -22,16 +23,31 @@ import (
 // records): figures computed on request from the AI call records, in
 // periods of Tashkent days.
 
-// tashkent is the calendar the periods and the budget's month count in
-// (Uzbekistan keeps UTC+5 all year).
-var tashkent = time.FixedZone("UTC+5", 5*60*60)
+// tashkent is the calendar the periods and the budget's month count in.
+var tashkent = time.FixedZone("UTC+5", int(platform.TashkentOffset/time.Second))
 
-// AIPeriods are the AI centre's periods: their days, today included.
-var AIPeriods = map[string]int{"today": 1, "7d": 7, "30d": 30}
+// aiPeriods are the AI centre's periods, in AIPeriodKeys' order, with
+// their days, today included.
+var aiPeriods = []aiPeriod{{"today", 1}, {"7d", 7}, {"30d", 30}}
+
+type aiPeriod struct {
+	key  string
+	days int
+}
+
+// AIPeriodKeys are the AI centre's periods.
+func AIPeriodKeys() []string {
+	keys := make([]string, 0, len(aiPeriods))
+	for _, p := range aiPeriods {
+		keys = append(keys, p.key)
+	}
+	return keys
+}
 
 // AIFigures are the records of a period. FailureShare and AvgLatencyMs are
 // nil with no call left to count; CostUSD is nil when the cost is unknown
-// (a successful call of a real provider without prices), never 0 then.
+// (a successful call of a real provider without a cost: no prices, or no
+// token counts reported), never 0 then.
 type AIFigures struct {
 	Calls, Failures           int
 	FailureShare              *float64
@@ -103,31 +119,20 @@ type AISettings struct {
 // NewAISettings are the settings of cfg; color is the colour analysis's
 // provider and model (the app's own analysis, no model asked).
 func NewAISettings(cfg config.AI, color AIRoute, prompts PromptVersions) AISettings {
-	type route struct {
-		feature              ai.Feature
-		provider, model, key string
-	}
-	routes := []route{
-		{ai.ClothingAnalysis, cfg.Vision.Provider, cfg.Vision.Model, cfg.Vision.APIKey},
-		{ai.OutfitExplanation, cfg.Outfit.Provider, cfg.Outfit.Model, cfg.Outfit.APIKey},
-		{ai.StylistChat, cfg.Stylist.Provider, cfg.Stylist.Model, cfg.Stylist.APIKey},
-	}
-	out := AISettings{Routes: []AIRoute{}, Keys: []AIKey{}, Prompts: prompts, DailyLimits: []AILimit{}}
-	for _, r := range routes {
-		out.Routes = append(out.Routes, AIRoute{Feature: r.feature, Provider: r.provider, Model: r.model})
-		if r.provider != config.AIGemini && r.provider != config.AIOpenAI {
-			continue
-		}
-		// A provider's key is set when every part that asks it has one.
-		i := slices.IndexFunc(out.Keys, func(k AIKey) bool { return k.Provider == r.provider })
-		if i < 0 {
-			out.Keys = append(out.Keys, AIKey{Provider: r.provider, Set: r.key != ""})
-		} else if r.key == "" {
-			out.Keys[i].Set = false
-		}
+	out := AISettings{
+		Routes: []AIRoute{
+			{Feature: ai.ClothingAnalysis, Provider: cfg.Vision.Provider, Model: cfg.Vision.Model},
+			{Feature: ai.OutfitExplanation, Provider: cfg.Outfit.Provider, Model: cfg.Outfit.Model},
+			{Feature: ai.StylistChat, Provider: cfg.Stylist.Provider, Model: cfg.Stylist.Model},
+		},
+		Keys: []AIKey{}, Prompts: prompts, DailyLimits: []AILimit{},
 	}
 	color.Feature = ai.ColorAnalysis
 	out.Routes = append(out.Routes, color)
+	// Each provider a part may be switched to says whether its key is set.
+	for _, provider := range cfg.Approved {
+		out.Keys = append(out.Keys, AIKey{Provider: provider, Set: cfg.KeySet[provider]})
+	}
 	for _, f := range quota.Limited() {
 		if limit, ok := quota.Limit(f); ok {
 			out.DailyLimits = append(out.DailyLimits, AILimit{Feature: f, Limit: limit})
@@ -173,13 +178,16 @@ const (
 	levelTotal = 7
 )
 
-// Read is the AI centre of period (a key of AIPeriods), on the database
-// clock that stamped the records, read in one snapshot.
+// Read is the AI centre of period (one of AIPeriodKeys), on the database
+// clock that stamped the records, read in one snapshot. The period before
+// starts as many days earlier and is as long as the period so far (today
+// until now: yesterday until the same time).
 func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, error) {
-	days, ok := AIPeriods[period]
-	if !ok {
+	i := slices.IndexFunc(aiPeriods, func(p aiPeriod) bool { return p.key == period })
+	if i < 0 {
 		return AICentre{}, fmt.Errorf("ai centre: unknown period %q", period)
 	}
+	days := aiPeriods[i].days
 	budget, err := s.budgets.MonthlyAIBudget(ctx)
 	if err != nil {
 		return AICentre{}, err
@@ -201,7 +209,9 @@ func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, er
 		if err != nil {
 			return err
 		}
-		previous, err := figuresOf(ctx, q, out.From.AddDate(0, 0, -days), out.From)
+		// The period before: as many days back, until the same time.
+		before := out.From.AddDate(0, 0, -days)
+		previous, err := figuresOf(ctx, q, before, before.Add(out.To.Sub(out.From)))
 		if err != nil {
 			return err
 		}
@@ -234,7 +244,7 @@ func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, er
 		return nil
 	})
 	if err != nil {
-		return AICentre{}, err
+		return AICentre{}, fmt.Errorf("ai centre: %w", err)
 	}
 	return out, nil
 }

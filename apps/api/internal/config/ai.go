@@ -87,6 +87,9 @@ type AI struct {
 	Stylist, Outfit AIRoute
 	// Approved are the real providers allowed for any role, sorted.
 	Approved []string
+	// KeySet says, for each real provider, whether its key variable holds a
+	// key a role would accept (asked by a role or not); never the key.
+	KeySet map[string]bool
 	// MockInProduction: a deployed server runs with an acknowledged mock.
 	MockInProduction bool
 	Rollout          AIRollout
@@ -431,7 +434,12 @@ func loadAI(deployed bool, value func(string) (string, bool)) (AI, *aiRefusal) {
 		}
 		return r
 	}
-	ai := AI{LLM: llm, Stylist: route(stylistRoute), Outfit: route(outfitRoute), Approved: approved}
+	ai := AI{LLM: llm, Stylist: route(stylistRoute), Outfit: route(outfitRoute), Approved: approved, KeySet: map[string]bool{}}
+	// Set as a role would accept it: present, with no whitespace.
+	for provider, variable := range aiKeys {
+		key := get(variable)
+		ai.KeySet[provider] = key != "" && !strings.ContainsFunc(key, platform.IsJSWhiteSpace)
+	}
 
 	allowMock := get("AI_ALLOW_MOCK_IN_PRODUCTION") == "1"
 	ai.Vision = vision // for UsesMock

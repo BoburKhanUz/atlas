@@ -13,8 +13,8 @@ SELECT (atlas_now() AT TIME ZONE 'UTC')::timestamptz AS now;
 -- The records of [from, to) per part (level 3), per provider and model
 -- (level 4) and in all (level 7: always one row, zeros when empty).
 -- unpriced counts the successful calls of a real provider that carry no
--- cost (its prices are not configured): while any exist the cost is
--- unknown.
+-- cost (its prices are not configured, or it reported no token counts):
+-- while any exist the cost is unknown.
 WITH c AS (
   SELECT r."feature", r."provider", r."model", r."latencyMs", r."inputTokens", r."outputTokens", r."costUsd",
          r."errorCode" IS NOT DISTINCT FROM 'cancelled' AS cancelled,

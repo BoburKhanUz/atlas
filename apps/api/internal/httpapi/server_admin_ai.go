@@ -2,6 +2,7 @@ package httpapi
 
 import (
 	"context"
+	"errors"
 
 	"github.com/oapi-codegen/nullable"
 
@@ -15,11 +16,12 @@ func (s *Server) GetAdminAiCentre(ctx context.Context, request contract.GetAdmin
 	if _, err := s.adminSignedIn(ctx); err != nil {
 		return nil, err
 	}
-	period := "7d"
-	if p := request.Params.Period; p != nil {
-		period = string(*p)
+	// The gate has put the period in every request (AdminAICentreQuery).
+	period := request.Params.Period
+	if period == nil {
+		return nil, errors.New("ai centre: the gate gave no period")
 	}
-	c, err := s.s.AdminAI.Read(ctx, period)
+	c, err := s.s.AdminAI.Read(ctx, string(*period))
 	if err != nil {
 		return nil, err
 	}

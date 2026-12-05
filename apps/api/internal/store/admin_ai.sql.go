@@ -60,8 +60,8 @@ type AdminAiFiguresRow struct {
 // The records of [from, to) per part (level 3), per provider and model
 // (level 4) and in all (level 7: always one row, zeros when empty).
 // unpriced counts the successful calls of a real provider that carry no
-// cost (its prices are not configured): while any exist the cost is
-// unknown.
+// cost (its prices are not configured, or it reported no token counts):
+// while any exist the cost is unknown.
 func (q *Queries) AdminAiFigures(ctx context.Context, arg AdminAiFiguresParams) ([]AdminAiFiguresRow, error) {
 	rows, err := q.db.Query(ctx, adminAiFigures, arg.FromAt, arg.ToAt)
 	if err != nil {

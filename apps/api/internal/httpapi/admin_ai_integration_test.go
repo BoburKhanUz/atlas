@@ -6,11 +6,15 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/url"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"lookly/internal/admin"
 	"lookly/internal/config"
+	"lookly/internal/contracttest"
 )
 
 // The AI centre (B8.4, docs/plan/B8.md: AI markazi): its figures against
@@ -231,10 +235,19 @@ func TestTheAICentreShowsTheSettingsNeverAKey(t *testing.T) {
 	t.Parallel()
 	settings := testAI(t)
 	settings.Stylist = config.AIRoute{Provider: config.AIOpenAI, Model: "gpt-stylist-test", APIKey: "fake-openai-key-never-shown", Timeout: 5 * time.Second, Source: "AI_STYLIST"}
+	// Each approved provider says whether its key is set: OpenAI's is,
+	// Gemini's is not.
+	settings.Approved = []string{config.AIGemini, config.AIOpenAI}
+	settings.KeySet = map[string]bool{config.AIGemini: false, config.AIOpenAI: true}
 	a := newAPI(t, apiOptions{ai: &settings})
 	token := a.signedInAdmin()
+	// A user's private life is nowhere in the answer (the plan's privacy
+	// check of every admin answer; the AI centre reads no user table).
+	phone := a.mobileRegister(nil)
+	a.seedPrivateLife(a.userID(phone.email))
 	got := a.adminAI(token, nil)
 	a.is(got, http.StatusOK, "")
+	noPrivateData(t, "the AI centre", got, phone.email)
 	want := jsonOf(t, map[string]any{
 		"routes": []any{
 			map[string]any{"feature": "clothing_analysis", "provider": "mock", "model": "mock"},
@@ -242,7 +255,7 @@ func TestTheAICentreShowsTheSettingsNeverAKey(t *testing.T) {
 			map[string]any{"feature": "stylist_chat", "provider": "openai", "model": "gpt-stylist-test"},
 			map[string]any{"feature": "color_analysis", "provider": "deterministic", "model": "color-analysis-v2"},
 		},
-		"keys":           []any{map[string]any{"provider": "openai", "set": true}},
+		"keys":           []any{map[string]any{"provider": "gemini", "set": false}, map[string]any{"provider": "openai", "set": true}},
 		"promptVersions": map[string]any{"stylist": "v2", "clothingAnalysis": "v2", "outfitRanking": "v2", "outfitEngine": "outfit-engine-v2", "colorAnalysis": "color-analysis-v2"},
 		"dailyLimits": []any{
 			map[string]any{"feature": "clothing_analysis", "limit": 50},
@@ -269,6 +282,38 @@ func TestTheAICentreRefusesABadPeriodAndAnyoneSignedOut(t *testing.T) {
 			t.Errorf("period %q: %d %s, want 400 VALIDATION_ERROR", bad, got.status, got.raw)
 		}
 	}
+	// The gate's periods are the contract's: each answers (the answer's
+	// period is checked against the contract's list) and none is missing.
+	raw, err := os.ReadFile(contracttest.RepoPath("docs/api/openapi.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Components struct {
+			Schemas map[string]json.RawMessage `json:"schemas"`
+		} `json:"components"`
+	}
+	var period struct {
+		Properties struct {
+			Key struct {
+				Enum []string `json:"enum"`
+			} `json:"key"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(raw, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(doc.Components.Schemas["AdminAiPeriod"], &period); err != nil {
+		t.Fatal(err)
+	}
+	if contract := period.Properties.Key.Enum; !slices.Equal(contract, admin.AIPeriodKeys()) {
+		t.Errorf("the contract's periods %v, the gate's %v", contract, admin.AIPeriodKeys())
+	}
+	for _, key := range admin.AIPeriodKeys() {
+		if got := a.adminAI(token, url.Values{"period": {key}}); got.status != http.StatusOK {
+			t.Errorf("period %q: %d %s", key, got.status, got.raw)
+		}
+	}
 	if got := a.adminAI("", nil); got.status != http.StatusUnauthorized {
 		t.Errorf("signed out: %d %s", got.status, got.raw)
 	}
@@ -276,5 +321,88 @@ func TestTheAICentreRefusesABadPeriodAndAnyoneSignedOut(t *testing.T) {
 	m := a.mobileRegister(nil)
 	if got := a.do(call{method: http.MethodGet, path: "/api/admin/v1/ai", mobile: true, bearer: m.accessToken}); got.status != http.StatusUnauthorized {
 		t.Errorf("a user: %d %s", got.status, got.raw)
+	}
+}
+
+// The periods are [from, to): a record at a period's first instant is in
+// it, one a microsecond before is not. The period before starts as many
+// days earlier and is as long as the period so far: today until noon is
+// compared with yesterday until noon. An Admin (not only a Super Admin)
+// reads it.
+func TestTheAICentrePeriodsAreHalfOpenAndTheSameLength(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	noon := a.databaseAtNoon()
+	a.newAdmin(adminEmail, adminPassword)
+	a.newAdminWithRole("helper@lookly.uz")
+	token, _ := a.adminFirstSignIn("helper@lookly.uz", adminPassword)
+	today := noon.Add(-12 * time.Hour)
+	weekFrom := today.AddDate(0, 0, -6)
+	ok := func(at time.Time, latency int) aiCall {
+		return aiCall{at, "stylist_chat", "openai", "gpt-5-mini", "ok", "", latency, 10, 10, "0.001"}
+	}
+	a.seedAICalls(
+		ok(today, 100),                                     // today's first instant: today
+		ok(today.Add(-time.Microsecond), 200),              // yesterday's last: yesterday, after noon
+		ok(today.Add(-12*time.Hour), 300),                  // yesterday at noon: not before it
+		ok(today.Add(-12*time.Hour-time.Microsecond), 400), // yesterday just before noon
+		ok(today.Add(-24*time.Hour), 500),                  // yesterday's first instant
+		ok(weekFrom, 600),                                  // the week's first instant
+		ok(weekFrom.Add(-time.Microsecond), 700),           // after the week before's noon
+		ok(weekFrom.AddDate(0, 0, -7), 800),                // the week before's first instant
+	)
+
+	day := a.adminAI(token, url.Values{"period": {"today"}})
+	a.is(day, http.StatusOK, "")
+	calls := func(got answer, part string) any { return got.body[part].(map[string]any)["calls"] }
+	avg := func(got answer, part string) any { return got.body[part].(map[string]any)["avgLatencyMs"] }
+	// Today: 100. Yesterday until noon: 400 and 500.
+	if calls(day, "totals") != 1.0 || avg(day, "totals") != 100.0 || calls(day, "previous") != 2.0 || avg(day, "previous") != 450.0 {
+		t.Errorf("today %v, yesterday until noon %v", day.body["totals"], day.body["previous"])
+	}
+
+	// The week (6.5 days so far): 100 to 600. The week before until the
+	// same time: 800 (700 is after its noon).
+	week := a.adminAI(token, nil)
+	a.is(week, http.StatusOK, "")
+	if calls(week, "totals") != 6.0 || calls(week, "previous") != 1.0 || avg(week, "previous") != 800.0 {
+		t.Errorf("the week %v, the week before %v", week.body["totals"], week.body["previous"])
+	}
+}
+
+// The last failures are the 20 newest, with the same failure rule as the
+// figures: a colour analysis's unusable picture (invalid_request, error)
+// and a cancelled call are not failures.
+func TestTheAICentreListsTheLast20Failures(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	noon := a.databaseAtNoon()
+	token := a.signedInAdmin()
+	var calls []aiCall
+	for i := range 21 { // i minutes before noon, latency i
+		calls = append(calls, aiCall{noon.Add(-time.Duration(i+1) * time.Minute), "stylist_chat", "openai", "gpt-5-mini", "error", "server", i, 0, 0, ""})
+	}
+	calls = append(calls,
+		aiCall{noon.Add(-10 * time.Second), "color_analysis", "deterministic", "color-analysis-v2", "error", "error", 5, 0, 0, ""},
+		aiCall{noon.Add(-20 * time.Second), "color_analysis", "deterministic", "color-analysis-v2", "error", "invalid_request", 5, 0, 0, ""},
+		aiCall{noon.Add(-30 * time.Second), "stylist_chat", "openai", "gpt-5-mini", "error", "cancelled", 5, 0, 0, ""},
+	)
+	a.seedAICalls(calls...)
+
+	got := a.adminAI(token, url.Values{"period": {"today"}})
+	a.is(got, http.StatusOK, "")
+	failures := got.body["recentFailures"].([]any)
+	if len(failures) != 20 {
+		t.Fatalf("%d failures, want 20: %s", len(failures), got.raw)
+	}
+	for i, f := range failures {
+		if m := f.(map[string]any); m["errorCode"] != "server" || m["latencyMs"] != float64(i) {
+			t.Errorf("failure %d: %v, want the stylist's %d minutes before noon", i, m, i+1)
+		}
+	}
+	// 24 calls, 21 failures of the 23 not cancelled.
+	totals := got.body["totals"].(map[string]any)
+	if totals["calls"] != 24.0 || totals["failures"] != 21.0 || totals["failureShare"] != 21.0/23 {
+		t.Errorf("totals %v", totals)
 	}
 }

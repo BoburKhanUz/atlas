@@ -87,7 +87,7 @@ func AdminAICentreQuery(query url.Values) (url.Values, *apierr.Error) {
 		v.members["period"] = encoded
 	}
 	section := map[string]any{}
-	v.choice(section, "period", []string{"today", "7d", "30d"}, false)
+	v.choice(section, "period", admin.AIPeriodKeys(), false)
 	if issues := *v.issues; len(issues) > 0 {
 		return nil, apierr.Validation(issues[0].Message, issues[:min(len(issues), 20)]...)
 	}

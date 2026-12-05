@@ -82,7 +82,7 @@
           },
           "previous": {
             "$ref": "#/components/schemas/AdminAiFigures",
-            "description": "The same figures for the period of the same length just before."
+            "description": "The same figures for the period just before, as long as the period so far: today until now is compared with yesterday until the same time."
           },
           "recentFailures": {
             "description": "The last 20 failed calls (any time), newest first.",
@@ -191,7 +191,7 @@
                 "type": "null"
               }
             ],
-            "description": "The sum of the known costs, in dollars; null (\"unknown\", never 0) while a successful call of a real provider has no cost because its prices are not configured on the server. Failed calls and colour analyses cost nothing."
+            "description": "The sum of the known costs, in dollars; null (\"unknown\", never 0) while a successful call of a real provider has no cost: its prices are not configured on the server, or the provider reported no token counts. Failed calls and colour analyses cost nothing."
           },
           "failureShare": {
             "anyOf": [
@@ -380,7 +380,7 @@
             "type": "array"
           },
           "keys": {
-            "description": "Each real provider a part uses, and whether its key is configured.",
+            "description": "Each real provider a part may use (the approved providers), and whether its key is configured on the server (\"Kalit o‘rnatilgan\" / \"Kalit o‘rnatilmagan\").",
             "items": {
               "$ref": "#/components/schemas/AdminAiKey"
             },
@@ -4803,7 +4803,7 @@
   "paths": {
     "/api/admin/v1/ai": {
       "get": {
-        "description": "The AI centre for a period of Tashkent days, today included (today, 7d, 30d), against the period of the same length before; the month's cost against the budget; the last failures; the AI settings.",
+        "description": "The AI centre for a period of Tashkent days, today included (today, 7d, 30d), against the period just before it of the same length so far; the month's cost against the budget; the last failures; the AI settings.",
         "operationId": "getAdminAiCentre",
         "parameters": [
           {

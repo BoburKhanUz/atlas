@@ -1725,7 +1725,7 @@ type AdminAiCentre struct {
 	Parts  []AdminAiPart `json:"parts"`
 	Period AdminAiPeriod `json:"period"`
 
-	// Previous The same figures for the period of the same length just before.
+	// Previous The same figures for the period just before, as long as the period so far: today until now is compared with yesterday until the same time.
 	Previous AdminAiFigures `json:"previous"`
 
 	// RecentFailures The last 20 failed calls (any time), newest first.
@@ -1763,7 +1763,7 @@ type AdminAiFigures struct {
 	// Calls Calls recorded, each with its retries.
 	Calls int `json:"calls"`
 
-	// CostUsd The sum of the known costs, in dollars; null ("unknown", never 0) while a successful call of a real provider has no cost because its prices are not configured on the server. Failed calls and colour analyses cost nothing.
+	// CostUsd The sum of the known costs, in dollars; null ("unknown", never 0) while a successful call of a real provider has no cost: its prices are not configured on the server, or the provider reported no token counts. Failed calls and colour analyses cost nothing.
 	CostUsd nullable.Nullable[float64] `json:"costUsd"`
 
 	// FailureShare failures / (calls − cancelled); null when no call is left to count.
@@ -1839,7 +1839,7 @@ type AdminAiSettings struct {
 	// DailyLimits Calls per user and Tashkent day, per part, in the order of AdminAiCentre.parts.
 	DailyLimits []AdminAiLimit `json:"dailyLimits"`
 
-	// Keys Each real provider a part uses, and whether its key is configured.
+	// Keys Each real provider a part may use (the approved providers), and whether its key is configured on the server ("Kalit o‘rnatilgan" / "Kalit o‘rnatilmagan").
 	Keys           []AdminAiKey `json:"keys"`
 	PromptVersions struct {
 		ClothingAnalysis string `json:"clothingAnalysis"`

@@ -139,3 +139,32 @@ func TestTheAIKeysAreNeverPrinted(t *testing.T) {
 		}
 	}
 }
+
+// Whether each real provider's key is set is known without the key (the AI
+// centre's "Kalit o‘rnatilgan"), also for a provider no part asks.
+func TestTheAIKnowsWhichKeysAreSet(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name string
+		vars map[string]string
+		want map[string]bool
+	}{
+		{"the mock everywhere, no key", map[string]string{"LOOKLY_ENV": "development", "AI_ALLOW_MOCK_IN_PRODUCTION": "<unset>"},
+			map[string]bool{"gemini": false, "openai": false}},
+		{"OpenAI asked, its key set", map[string]string{"LOOKLY_ENV": "development", "AI_ALLOW_MOCK_IN_PRODUCTION": "<unset>",
+			"AI_LLM_PROVIDER": "openai", "AI_LLM_MODEL": "gpt-test", "OPENAI_API_KEY": "fake-openai-key"},
+			map[string]bool{"gemini": false, "openai": true}},
+		{"a key no part asks", map[string]string{"LOOKLY_ENV": "development", "AI_ALLOW_MOCK_IN_PRODUCTION": "<unset>", "GEMINI_API_KEY": "fake-gemini-key"},
+			map[string]bool{"gemini": true, "openai": false}},
+		{"a key with whitespace, which no role would accept", map[string]string{"LOOKLY_ENV": "development", "AI_ALLOW_MOCK_IN_PRODUCTION": "<unset>", "OPENAI_API_KEY": "fake openai key"},
+			map[string]bool{"gemini": false, "openai": false}},
+	} {
+		got, err := config.Load(env(with(c.vars)))
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if !reflect.DeepEqual(got.AI.KeySet, c.want) {
+			t.Errorf("%s: keys set %v, want %v", c.name, got.AI.KeySet, c.want)
+		}
+	}
+}

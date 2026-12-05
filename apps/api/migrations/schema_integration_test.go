@@ -263,6 +263,10 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`table public."AiCall"`:                                              `r`,
 		`table public."AiCall_id_seq"`:                                       `S`,
 	})
+	// 00005_ai_call_failures_index: the AI centre's last failed calls.
+	maps.Copy(want, map[string]string{
+		`index public."AiCall_failed_at_idx"`: `CREATE INDEX "AiCall_failed_at_idx" ON public."AiCall" USING btree (at DESC, id DESC) WHERE (outcome <> 'ok'::text)`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
