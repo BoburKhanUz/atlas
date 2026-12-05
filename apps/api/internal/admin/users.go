@@ -88,10 +88,10 @@ type UserCard struct {
 	// CandidatesShown are the candidates the user's outfit generations
 	// answered with (the records start with B8.5).
 	CandidatesShown int
-	Conversations     int
-	ColorProfile      bool
-	AIUse             []AIUse
-	Block             *Block
+	Conversations   int
+	ColorProfile    bool
+	AIUse           []AIUse
+	Block           *Block
 }
 
 // ListUsers is a page of users, newest first, and how many match, read in
