@@ -8,7 +8,7 @@ import (
 	"lookly/internal/httpapi/contract"
 )
 
-// The Adminlar page (B8.7d); the gate lets only a Super Admin here.
+// The Adminlar page (B8.7d, B8.7e); the gate lets only a Super Admin here.
 
 func adminAccountOf(a admin.Account) contract.AdminAccount {
 	return contract.AdminAccount{
@@ -77,6 +77,31 @@ func (s *Server) ResetAdminAccountTwoFactor(ctx context.Context, request contrac
 		return nil, err
 	}
 	return contract.ResetAdminAccountTwoFactor200JSONResponse(a), nil
+}
+
+// AddAdminAccount adds an admin and queues their invite.
+func (s *Server) AddAdminAccount(ctx context.Context, request contract.AddAdminAccountRequestObject) (contract.AddAdminAccountResponseObject, error) {
+	who, err := s.adminSignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	b := request.Body
+	a, err := s.s.AdminAccounts.Add(ctx, who, b.Email, b.Name, admin.Role(b.Role))
+	if err != nil {
+		return nil, err
+	}
+	return contract.AddAdminAccount200JSONResponse(contract.AdminAccountResponse{Admin: adminAccountOf(a)}), nil
+}
+
+// ResendAdminInvite sends an admin's invite again.
+func (s *Server) ResendAdminInvite(ctx context.Context, request contract.ResendAdminInviteRequestObject) (contract.ResendAdminInviteResponseObject, error) {
+	a, err := s.changeAdminAccount(ctx, request.Id, func(who admin.Identity, id string) (admin.Account, error) {
+		return s.s.AdminAccounts.ResendInvite(ctx, who, id)
+	})
+	if err != nil {
+		return nil, err
+	}
+	return contract.ResendAdminInvite200JSONResponse(a), nil
 }
 
 // changeAdminAccount runs a change for the signed-in Super Admin and

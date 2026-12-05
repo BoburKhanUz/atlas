@@ -315,11 +315,12 @@ library only.
 |---|---|---|---|
 | `maintenance_cleanup` | the worker, hourly and at start | removes expired rows (B1) | 3 |
 | `password_reset_mail` | a reset request | makes a link and e-mails it; carries a user id or nothing | 4 |
+| `admin_invite_mail` | adding an admin or sending the invite again, in its transaction (B8.7e) | makes the admin's invite link (24 hours, once; it replaces any earlier one) and e-mails it (`admin.InviteMailer`); nothing for an admin no longer invited or disabled; a link not sent is ended; without mail it logs and stops | 4 |
 | `account_purge_images` | an account deletion, in its transaction | removes `users/<id>` from the storage directory | River's default (25, over about three weeks) |
 | `storage_sweep` | the worker, hourly and at start | removes stored image files no image row names and older than an hour (`wardrobe.Sweeper`), each asked about once more just before it is removed; removes nothing and fails when it finds more of them than it may remove (by its own rule as many as the known files, at most 1000, always up to 50; or `STORAGE_SWEEP_MAX_REMOVALS` when that is set) or when the database holds no image row at all; names we never make are logged, never removed | 3 |
 | `ai_budget_check` | the worker, every 15 minutes and at start | compares this Tashkent month's AI cost with the budget (`admin.BudgetWarner`, B8.4); at 70% or 90% e-mails each active Super Admin the warning of the highest threshold reached, once a month per threshold, each e-mail audited (`ai.budget_warning_sent`); one check at a time (an advisory lock); a warning not sent is tried at the next check; sends nothing (and logs it) without mail or while the cost is unknown | 3 |
 
-Job rows hold user ids, never addresses or tokens. River keeps finished jobs for a day.
+Job rows hold user and admin ids, never addresses or tokens. River keeps finished jobs for a day.
 
 ## Storage
 
@@ -663,6 +664,17 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   disable and a 2FA reset (pending sign-ins included), and writes its audit entry in
   the same transaction. Since only an enabled Super Admin acts and never on
   themselves, the last one cannot be disabled or demoted.
+- **Invites** (`admin.Accounts.Add`, `ResendInvite`; `admin.Auth.AcceptInvite`;
+  B8.7e, decision D2): adding an admin creates them with no password and queues
+  `admin_invite_mail` in the same transaction; sending again ends the earlier link
+  at once and queues another. Both run as the changes above (limit, locks, an
+  enabled Super Admin) and are refused while the server sends no mail. The worker
+  makes the link: 32 random bytes, only their SHA-256 in `inviteHash`, 24 hours in
+  `inviteExpiresAt`, `<site>/admin/invite#token=…`. `POST /api/admin/v1/auth/invite`
+  (public, `InvitePerAddress`) finds the admin by the hash (unexpired, no password,
+  enabled), hashes the password outside the transaction, then locks the row and
+  checks the link again, sets the password, clears the invite, makes a pending
+  authenticator and starts an enrolment sign-in that `/auth/code` finishes.
 - **Monitoring** (`ai.Monitor`): the events `ai.call`, `ai.request` and `ai.quota`,
   one JSON log line each, the event's name as the message. Every event passes a
   whitelist per event: only known fields of the right kind, and a text only when it is

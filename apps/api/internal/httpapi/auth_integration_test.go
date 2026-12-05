@@ -273,7 +273,11 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	// The admin panel's clock runs a shift ahead of the real one (adminLater).
 	a.adminShift = new(atomic.Int64)
 	a.admins = admin.New(admin.Config{Pool: pool, Hasher: a.hasher, Now: a.adminNow})
-	a.accounts = admin.NewAccounts(a.admins, limiter)
+	inviteQueue, ok := queue.(admin.InviteQueue)
+	if !ok {
+		t.Fatalf("the queue %T does not queue invites", queue)
+	}
+	a.accounts = admin.NewAccounts(admin.AccountsConfig{Service: a.admins, Limiter: limiter, Queue: inviteQueue, MailEnabled: !o.mailDisabled})
 	a.admin = admin.NewAuth(admin.AuthConfig{Service: a.admins, Limiter: limiter, Keys: admin.Keys{Active: key}, Log: log})
 	server := httpapi.NewServer(httpapi.Services{
 		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, Profile: profile.New(pool),

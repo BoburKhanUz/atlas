@@ -38,16 +38,30 @@ const (
 	AccountStatusInvited  = "invited"
 )
 
-// Accounts lists the admins and changes them for a Super Admin (B8.7d).
+// Accounts lists the admins, adds them and changes them for a Super Admin
+// (B8.7d, B8.7e).
 type Accounts struct {
-	service *Service
-	limiter Limiter
+	service     *Service
+	limiter     Limiter
+	queue       InviteQueue
+	mailEnabled bool
 }
 
-// NewAccounts is an Accounts; the changes count against ChangesPerAdmin,
-// together with the settings saves.
-func NewAccounts(service *Service, limiter Limiter) *Accounts {
-	return &Accounts{service: service, limiter: limiter}
+// AccountsConfig configures Accounts.
+type AccountsConfig struct {
+	Service *Service
+	// Limiter counts the changes against ChangesPerAdmin, together with
+	// the settings saves.
+	Limiter Limiter
+	// Queue queues the invite e-mails.
+	Queue InviteQueue
+	// MailEnabled: e-mail can be sent. Without it no invite is sent.
+	MailEnabled bool
+}
+
+// NewAccounts is an Accounts.
+func NewAccounts(c AccountsConfig) *Accounts {
+	return &Accounts{service: c.Service, limiter: c.Limiter, queue: c.Queue, mailEnabled: c.MailEnabled}
 }
 
 // Account is an admin as the Adminlar page shows it. TwoFactor is enabled
@@ -103,7 +117,7 @@ func (s *Accounts) List(ctx context.Context, who Identity) ([]Account, error) {
 
 // ChangeRole gives the admin another role and ends their sessions.
 func (s *Accounts) ChangeRole(ctx context.Context, who Identity, id string, role Role) (Account, error) {
-	return s.changeAccount(ctx, who, id, func(q *store.Queries, target store.AdminUser, now time.Time) (string, map[string]any, error) {
+	return s.changeAccount(ctx, who, id, func(_ pgx.Tx, q *store.Queries, target store.AdminUser, now time.Time) (string, map[string]any, error) {
 		if target.Role == string(role) {
 			return "", nil, apierr.With(apierr.Conflict, MsgSameRole)
 		}
@@ -118,7 +132,7 @@ func (s *Accounts) ChangeRole(ctx context.Context, who Identity, id string, role
 // Disable stops the admin from signing in and ends their sessions; admins
 // are never deleted, since the audit log refers to them.
 func (s *Accounts) Disable(ctx context.Context, who Identity, id string) (Account, error) {
-	return s.changeAccount(ctx, who, id, func(q *store.Queries, target store.AdminUser, now time.Time) (string, map[string]any, error) {
+	return s.changeAccount(ctx, who, id, func(_ pgx.Tx, q *store.Queries, target store.AdminUser, now time.Time) (string, map[string]any, error) {
 		if target.DisabledAt != nil {
 			return "", nil, apierr.With(apierr.Conflict, MsgAlreadyDisabled)
 		}
@@ -132,7 +146,7 @@ func (s *Accounts) Disable(ctx context.Context, who Identity, id string) (Accoun
 
 // Enable lets a disabled admin sign in again.
 func (s *Accounts) Enable(ctx context.Context, who Identity, id string) (Account, error) {
-	return s.changeAccount(ctx, who, id, func(q *store.Queries, target store.AdminUser, _ time.Time) (string, map[string]any, error) {
+	return s.changeAccount(ctx, who, id, func(_ pgx.Tx, q *store.Queries, target store.AdminUser, _ time.Time) (string, map[string]any, error) {
 		if target.DisabledAt == nil {
 			return "", nil, apierr.With(apierr.Conflict, MsgNotDisabled)
 		}
@@ -146,7 +160,7 @@ func (s *Accounts) Enable(ctx context.Context, who Identity, id string) (Account
 // ResetTwoFactor removes the admin's authenticator, so the next sign-in
 // sets it again, and ends their sessions.
 func (s *Accounts) ResetTwoFactor(ctx context.Context, who Identity, id string) (Account, error) {
-	return s.changeAccount(ctx, who, id, func(q *store.Queries, target store.AdminUser, now time.Time) (string, map[string]any, error) {
+	return s.changeAccount(ctx, who, id, func(_ pgx.Tx, q *store.Queries, target store.AdminUser, now time.Time) (string, map[string]any, error) {
 		if target.TotpConfirmedAt == nil {
 			return "", nil, apierr.With(apierr.Conflict, MsgTwoFactorNotSet)
 		}
@@ -160,51 +174,30 @@ func (s *Accounts) ResetTwoFactor(ctx context.Context, who Identity, id string) 
 
 // accountChange changes the admin acted on in the caller's transaction and
 // gives the audit entry's action and details.
-type accountChange func(q *store.Queries, target store.AdminUser, now time.Time) (action string, details map[string]any, err error)
+type accountChange func(tx pgx.Tx, q *store.Queries, target store.AdminUser, now time.Time) (action string, details map[string]any, err error)
 
-// changeAccount runs a Super Admin's change to another admin in one
-// transaction. Every attempt counts against ChangesPerAdmin first (one the
-// limit refuses writes nothing); then both admins are locked; the acting one must still be an
-// enabled Super Admin (403), the other must exist (404); the change and
-// its audit entry are written together. This is what keeps a Super Admin:
-// only an enabled one acts, never on themselves, so the last one cannot be
-// disabled or demoted, and two acting on each other at once wait for each
-// other's lock and the second is refused.
+// changeAccount runs a Super Admin's change to another admin: it counts
+// against ChangesPerAdmin first (an attempt the limit refuses writes
+// nothing), is refused on yourself, and then runs in asSuperAdmin with the
+// admin acted on, who must exist (404); the change and its audit entry are
+// written together. This is what keeps a Super Admin: only an enabled one
+// acts, never on themselves, so the last one cannot be disabled or demoted,
+// and two acting on each other at once wait for each other's lock and the
+// second is refused.
 func (s *Accounts) changeAccount(ctx context.Context, who Identity, id string, change accountChange) (Account, error) {
-	decision, err := s.limiter.Take(ctx, ChangesPerAdmin.For(who.AdminID))
-	if err != nil {
+	if err := s.take(ctx, who); err != nil {
 		return Account{}, err
-	}
-	if !decision.Allowed {
-		return Account{}, apierr.TooManyAttempts(decision.RetryAfter)
 	}
 	if id == who.AdminID {
 		return Account{}, apierr.With(apierr.Conflict, MsgNotOnYourself)
 	}
 	var out Account
-	err = pgx.BeginTxFunc(ctx, s.service.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		rows, err := q.LockAdminAccounts(ctx, []string{who.AdminID, id})
-		if err != nil {
-			return fmt.Errorf("lock the admins: %w", err)
-		}
-		var actor, target *store.AdminUser
-		for i := range rows {
-			switch rows[i].ID {
-			case who.AdminID:
-				actor = &rows[i]
-			case id:
-				target = &rows[i]
-			}
-		}
-		if actor == nil || actor.Role != string(SuperAdmin) || actor.DisabledAt != nil {
-			return apierr.New(apierr.Forbidden)
-		}
-		if target == nil {
+	err := s.asSuperAdmin(ctx, who, []string{id}, func(tx pgx.Tx, q *store.Queries, locked map[string]store.AdminUser, now time.Time) error {
+		target, ok := locked[id]
+		if !ok {
 			return apierr.With(apierr.NotFound, MsgAdminNotFound)
 		}
-		now := s.service.now().UTC()
-		action, details, err := change(q, *target, now)
+		action, details, err := change(tx, q, target, now)
 		if err != nil {
 			return err
 		}
@@ -222,6 +215,40 @@ func (s *Accounts) changeAccount(ctx context.Context, who Identity, id string, c
 		return Account{}, err
 	}
 	return out, nil
+}
+
+// take counts one attempt at a change against ChangesPerAdmin.
+func (s *Accounts) take(ctx context.Context, who Identity) error {
+	decision, err := s.limiter.Take(ctx, ChangesPerAdmin.For(who.AdminID))
+	if err != nil {
+		return err
+	}
+	if !decision.Allowed {
+		return apierr.TooManyAttempts(decision.RetryAfter)
+	}
+	return nil
+}
+
+// asSuperAdmin runs fn in one transaction with the acting admin and the
+// others locked (in id order); the acting one must still be an enabled
+// Super Admin (403). locked holds the rows found, the acting admin's too.
+func (s *Accounts) asSuperAdmin(ctx context.Context, who Identity, others []string, fn func(tx pgx.Tx, q *store.Queries, locked map[string]store.AdminUser, now time.Time) error) error {
+	return pgx.BeginTxFunc(ctx, s.service.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		rows, err := q.LockAdminAccounts(ctx, append([]string{who.AdminID}, others...))
+		if err != nil {
+			return fmt.Errorf("lock the admins: %w", err)
+		}
+		locked := make(map[string]store.AdminUser, len(rows))
+		for _, r := range rows {
+			locked[r.ID] = r
+		}
+		actor, ok := locked[who.AdminID]
+		if !ok || actor.Role != string(SuperAdmin) || actor.DisabledAt != nil {
+			return apierr.New(apierr.Forbidden)
+		}
+		return fn(tx, q, locked, s.service.now().UTC())
+	})
 }
 
 // endSessions ends every session of the admin.

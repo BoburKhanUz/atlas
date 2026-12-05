@@ -195,7 +195,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Reports:         clienterrors.NewService(limiter, log),
 		Settings:        settings,
 		Admin:           admins,
-		AdminAccounts:   admin.NewAccounts(adminAccounts, limiter),
+		AdminAccounts:   admin.NewAccounts(admin.AccountsConfig{Service: adminAccounts, Limiter: limiter, Queue: queue, MailEnabled: cfg.Mail.Enabled()}),
 		AdminUsers:      admin.NewUserActions(admin.UserActionsConfig{Service: adminAccounts, Limiter: limiter, Sessions: sessions, Accounts: users, Codes: admins}),
 		AdminAI:         admin.NewAICentre(pool, settings, AdminAISettings(cfg.AI)),
 		AdminDashboard:  admin.NewDashboard(pool, settings),
@@ -406,6 +406,7 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 	client, err := jobs.NewClient(pool, log, jobs.Workers{
 		Cleanup:     maintenance.New(pool),
 		ResetMailer: accounts.NewResetMailer(pool, sender, cfg.LinkOrigin(), log),
+		Invites:     admin.NewInviteMailer(admin.New(admin.Config{Pool: pool}), sender, cfg.LinkOrigin(), log),
 		Storage:     images,
 		Sweeper:     wardrobe.NewSweeper(pool, images, log, nil, cfg.SweepMaxRemovals),
 		Budget:      admin.NewBudgetWarner(centre, pool, sender, log),

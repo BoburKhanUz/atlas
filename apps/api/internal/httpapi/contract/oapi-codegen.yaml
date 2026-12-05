@@ -67,6 +67,7 @@ output-options:
     - getAppLanding
     - adminLogin
     - adminConfirmCode
+    - acceptAdminInvite
     - adminLogout
     - getAdminMe
     - changeAdminPassword
@@ -76,6 +77,8 @@ output-options:
     - disableAdminAccount
     - enableAdminAccount
     - resetAdminAccountTwoFactor
+    - addAdminAccount
+    - resendAdminInvite
     - listAdminAudit
     - listAdminUsers
     - getAdminUser

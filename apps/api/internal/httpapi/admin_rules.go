@@ -265,6 +265,41 @@ func AdminRoleBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
+// AdminAddBody is the body of POST /api/admin/v1/admins: the e-mail, the
+// name (trimmed; the service drops NUL and checks it again) and the role.
+func AdminAddBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	out["email"], _ = v.text("email", textRule{typeMessage: msgInvalidEmail, checks: []check{email(msgInvalidEmail), maxLength(254, msgInvalidEmail)}})
+	out["name"], _ = v.text("name", textRule{typeMessage: admin.MsgAdminName, trim: true, checks: []check{minLength(1, admin.MsgAdminName), maxLength(admin.MaxNameLength, admin.MsgAdminName)}})
+	roles := []string{string(admin.SuperAdmin), string(admin.Admin)}
+	if _, has := v.members["role"]; has {
+		v.choice(out, "role", roles, false)
+	} else {
+		v.report("role", msgNotOneOf(roles))
+	}
+	return v.result(out)
+}
+
+// AdminInviteBody is the body of POST /api/admin/v1/auth/invite. The new
+// password's own rule (admin.AcceptablePassword) is the service's.
+func AdminInviteBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Token    string `json:"token"`
+		Password string `json:"password"`
+	}
+	out.Token, _ = v.text("token", textRule{typeMessage: admin.MsgInviteInvalid, checks: []check{minLength(1, admin.MsgInviteInvalid), maxLength(200, admin.MsgInviteInvalid)}})
+	out.Password, _ = v.text("password", textRule{typeMessage: admin.MsgNewPassword, checks: []check{minLength(1, admin.MsgNewPassword), maxLength(200, admin.MsgNewPassword)}})
+	return v.result(out)
+}
+
 // AdminDeleteUserBody is the body of POST /api/admin/v1/users/{id}/delete:
 // the e-mail the Super Admin typed to confirm and their authenticator's
 // code (whether they are right is the service's check).

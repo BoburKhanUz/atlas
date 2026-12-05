@@ -10,6 +10,67 @@ import (
 	"time"
 )
 
+const acceptAdminInvite = `-- name: AcceptAdminInvite :exec
+UPDATE "AdminUser" SET "passwordHash" = $1, "inviteHash" = NULL, "inviteExpiresAt" = NULL
+ WHERE id = $2
+`
+
+type AcceptAdminInviteParams struct {
+	PasswordHash *string
+	ID           string
+}
+
+// The invited admin's password; the link is used up.
+func (q *Queries) AcceptAdminInvite(ctx context.Context, arg AcceptAdminInviteParams) error {
+	_, err := q.db.Exec(ctx, acceptAdminInvite, arg.PasswordHash, arg.ID)
+	return err
+}
+
+const adminByInvite = `-- name: AdminByInvite :one
+SELECT id, email, name, role, "passwordHash", "totpSecret", "totpConfirmedAt", "totpLastStep", "inviteHash", "inviteExpiresAt", "disabledAt", "createdAt", "lastLoginAt" FROM "AdminUser"
+ WHERE "inviteHash" = $1 AND "inviteExpiresAt" > $2
+   AND "passwordHash" IS NULL AND "disabledAt" IS NULL
+   FOR UPDATE
+`
+
+type AdminByInviteParams struct {
+	InviteHash []byte
+	Now        *time.Time
+}
+
+// The admin a working invite link belongs to: unexpired, not yet accepted,
+// enabled. FOR UPDATE: accepting it is one transaction.
+func (q *Queries) AdminByInvite(ctx context.Context, arg AdminByInviteParams) (AdminUser, error) {
+	row := q.db.QueryRow(ctx, adminByInvite, arg.InviteHash, arg.Now)
+	var i AdminUser
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.Role,
+		&i.PasswordHash,
+		&i.TotpSecret,
+		&i.TotpConfirmedAt,
+		&i.TotpLastStep,
+		&i.InviteHash,
+		&i.InviteExpiresAt,
+		&i.DisabledAt,
+		&i.CreatedAt,
+		&i.LastLoginAt,
+	)
+	return i, err
+}
+
+const clearAdminInvite = `-- name: ClearAdminInvite :exec
+UPDATE "AdminUser" SET "inviteHash" = NULL, "inviteExpiresAt" = NULL WHERE id = $1
+`
+
+// The admin's invite link stops working (sent again: a new one follows).
+func (q *Queries) ClearAdminInvite(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, clearAdminInvite, id)
+	return err
+}
+
 const clearAdminTotp = `-- name: ClearAdminTotp :exec
 UPDATE "AdminUser" SET "totpSecret" = NULL, "totpConfirmedAt" = NULL, "totpLastStep" = NULL WHERE id = $1
 `
@@ -17,6 +78,16 @@ UPDATE "AdminUser" SET "totpSecret" = NULL, "totpConfirmedAt" = NULL, "totpLastS
 // The authenticator is removed: the next sign-in sets it again.
 func (q *Queries) ClearAdminTotp(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, clearAdminTotp, id)
+	return err
+}
+
+const dropAdminInvite = `-- name: DropAdminInvite :exec
+UPDATE "AdminUser" SET "inviteHash" = NULL, "inviteExpiresAt" = NULL WHERE "inviteHash" = $1
+`
+
+// A link that was never sent stops working, unless a newer one replaced it.
+func (q *Queries) DropAdminInvite(ctx context.Context, inviteHash []byte) error {
+	_, err := q.db.Exec(ctx, dropAdminInvite, inviteHash)
 	return err
 }
 
@@ -116,6 +187,27 @@ type SetAdminDisabledParams struct {
 func (q *Queries) SetAdminDisabled(ctx context.Context, arg SetAdminDisabledParams) error {
 	_, err := q.db.Exec(ctx, setAdminDisabled, arg.DisabledAt, arg.ID)
 	return err
+}
+
+const setAdminInvite = `-- name: SetAdminInvite :execrows
+UPDATE "AdminUser" SET "inviteHash" = $1, "inviteExpiresAt" = $2
+ WHERE id = $3 AND "passwordHash" IS NULL AND "disabledAt" IS NULL
+`
+
+type SetAdminInviteParams struct {
+	InviteHash []byte
+	ExpiresAt  *time.Time
+	ID         string
+}
+
+// The worker's new link for an admin still invited and enabled; it
+// replaces any earlier one.
+func (q *Queries) SetAdminInvite(ctx context.Context, arg SetAdminInviteParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setAdminInvite, arg.InviteHash, arg.ExpiresAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const setAdminRole = `-- name: SetAdminRole :exec

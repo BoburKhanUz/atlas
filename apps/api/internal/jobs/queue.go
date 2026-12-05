@@ -14,6 +14,7 @@ import (
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 
 	"lookly/internal/accounts"
+	"lookly/internal/admin"
 )
 
 // resetMailMaxAttempts bounds the attempts at one reset mail: River's
@@ -48,6 +49,39 @@ func (w *resetMailWorker) Work(ctx context.Context, job *river.Job[ResetMailArgs
 
 // Timeout bounds one attempt (River cancels it after this).
 func (w *resetMailWorker) Timeout(*river.Job[ResetMailArgs]) time.Duration { return time.Minute }
+
+// inviteMailMaxAttempts bounds the attempts at one invite e-mail, as the
+// reset mail's: an invite that cannot leave in a few minutes is better
+// sent again from the Adminlar page than late.
+const inviteMailMaxAttempts = 4
+
+// InviteMailArgs is the job that makes an admin's invite link and e-mails
+// it (B8.7e). It carries the admin's id only: the link is made by the job
+// and never stored in the queue.
+type InviteMailArgs struct {
+	AdminID string `json:"adminId"`
+}
+
+// Kind names the job in River's tables.
+func (InviteMailArgs) Kind() string { return "admin_invite_mail" }
+
+// InsertOpts are the job's own defaults.
+func (InviteMailArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: inviteMailMaxAttempts}
+}
+
+type inviteMailWorker struct {
+	river.WorkerDefaults[InviteMailArgs]
+	mailer *admin.InviteMailer
+}
+
+// Work makes and sends one link. An error makes River retry it with backoff.
+func (w *inviteMailWorker) Work(ctx context.Context, job *river.Job[InviteMailArgs]) error {
+	return w.mailer.Send(ctx, job.Args.AdminID)
+}
+
+// Timeout bounds one attempt (River cancels it after this).
+func (w *inviteMailWorker) Timeout(*river.Job[InviteMailArgs]) time.Duration { return time.Minute }
 
 // PurgeImagesArgs is the job that removes everything stored for a user
 // whose account was deleted. It is queued in the deletion's transaction and
@@ -112,6 +146,13 @@ func (q *Queue) ResetMail(ctx context.Context, userID string) error {
 // user: the job exists if and only if tx commits.
 func (q *Queue) PurgeImagesTx(ctx context.Context, tx pgx.Tx, userID string) error {
 	_, err := q.client.InsertTx(ctx, tx, PurgeImagesArgs{UserID: userID}, nil)
+	return explain(err)
+}
+
+// InviteMailTx queues, inside tx, the making and sending of an admin's
+// invite link: the job exists if and only if tx commits.
+func (q *Queue) InviteMailTx(ctx context.Context, tx pgx.Tx, adminID string) error {
+	_, err := q.client.InsertTx(ctx, tx, InviteMailArgs{AdminID: adminID}, nil)
 	return explain(err)
 }
 

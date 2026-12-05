@@ -53,6 +53,18 @@ func (s *Server) AdminLogin(ctx context.Context, request contract.AdminLoginRequ
 	return adminWithCookie{cookie: adminCookie(token, int(admin.SignInTTL.Seconds()), s.s.CookieSecure), body: body}, nil
 }
 
+// AcceptAdminInvite sets an invited admin's password and starts the sign-in
+// at the enrolment step.
+func (s *Server) AcceptAdminInvite(ctx context.Context, request contract.AcceptAdminInviteRequestObject) (contract.AcceptAdminInviteResponseObject, error) {
+	addr, hasAddr := ClientAddr(requestFrom(ctx), s.s.TrustProxy)
+	step, token, err := s.s.Admin.AcceptInvite(ctx, request.Body.Token, request.Body.Password, addr, hasAddr)
+	if err != nil {
+		return nil, err
+	}
+	body := contract.AdminSignInStep{Step: contract.Enrol, Enrolment: &contract.AdminEnrolment{Key: step.Enrolment.Key, Uri: step.Enrolment.URI}}
+	return adminWithCookie{cookie: adminCookie(token, int(admin.SignInTTL.Seconds()), s.s.CookieSecure), body: body}, nil
+}
+
 // AdminConfirmCode finishes the sign-in with the authenticator's code.
 func (s *Server) AdminConfirmCode(ctx context.Context, request contract.AdminConfirmCodeRequestObject) (contract.AdminConfirmCodeResponseObject, error) {
 	r := requestFrom(ctx)
@@ -114,6 +126,9 @@ func (r adminWithCookie) visit(w http.ResponseWriter) error {
 
 func (r adminWithCookie) VisitAdminLoginResponse(w http.ResponseWriter) error { return r.visit(w) }
 func (r adminWithCookie) VisitAdminConfirmCodeResponse(w http.ResponseWriter) error {
+	return r.visit(w)
+}
+func (r adminWithCookie) VisitAcceptAdminInviteResponse(w http.ResponseWriter) error {
 	return r.visit(w)
 }
 func (r adminWithCookie) VisitAdminLogoutResponse(w http.ResponseWriter) error { return r.visit(w) }

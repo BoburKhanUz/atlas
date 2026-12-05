@@ -194,6 +194,7 @@ var routes = map[string]routeRule{
 	// app: no route of it is refused to an old app version.
 	"POST /api/admin/v1/auth/login":            {access: public, body: AdminLoginBody, versionExempt: true},
 	"POST /api/admin/v1/auth/code":             {access: adminSignIn, body: AdminCodeBody, versionExempt: true},
+	"POST /api/admin/v1/auth/invite":           {access: public, body: AdminInviteBody, versionExempt: true},
 	"POST /api/admin/v1/auth/logout":           {access: public, versionExempt: true},
 	"GET /api/admin/v1/me":                     {access: adminSession, versionExempt: true},
 	"POST /api/admin/v1/me/password":           {access: adminSession, body: AdminPasswordBody, versionExempt: true},
@@ -213,10 +214,12 @@ var routes = map[string]routeRule{
 	"POST /api/admin/v1/users/{id}/unblock":    {access: adminSession, itemID: true, versionExempt: true},
 	"POST /api/admin/v1/users/{id}/delete":     {access: superAdminSession, itemID: true, body: AdminDeleteUserBody, versionExempt: true},
 	"GET /api/admin/v1/admins":                 {access: superAdminSession, versionExempt: true},
+	"POST /api/admin/v1/admins":                {access: superAdminSession, body: AdminAddBody, versionExempt: true},
 	"POST /api/admin/v1/admins/{id}/role":      {access: superAdminSession, itemID: true, body: AdminRoleBody, versionExempt: true},
 	"POST /api/admin/v1/admins/{id}/disable":   {access: superAdminSession, itemID: true, versionExempt: true},
 	"POST /api/admin/v1/admins/{id}/enable":    {access: superAdminSession, itemID: true, versionExempt: true},
 	"POST /api/admin/v1/admins/{id}/2fa-reset": {access: superAdminSession, itemID: true, versionExempt: true},
+	"POST /api/admin/v1/admins/{id}/invite":    {access: superAdminSession, itemID: true, versionExempt: true},
 }
 
 type adminKey struct{}

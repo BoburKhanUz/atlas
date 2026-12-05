@@ -20,6 +20,7 @@ func AuditActions() []string {
 	return []string{
 		ActionCreatedByCommand, ActionResetByCommand, ActionSignedIn, ActionSignInFailed, ActionSignedOut,
 		ActionTwoFactorSet, ActionPasswordChanged, ActionRoleChanged, ActionDisabled, ActionEnabled, ActionTwoFactorReset,
+		ActionAdded, ActionInviteResent, ActionInviteAccepted,
 		ActionBudgetWarningSent, ActionSettingChanged,
 		ActionUserBlocked, ActionUserUnblocked, ActionUserDeleted, ActionUserCardOpened,
 	}
