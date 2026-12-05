@@ -95,8 +95,9 @@ type StatusOpenAICallsRow struct {
 }
 
 // The OpenAI calls since a time, the cancelled ones left out: how many, how
-// many failed (as the AI centre's "Xatolar" counts a failure) and their
-// median time in milliseconds, a half rounded up (-1 with none).
+// many failed (as the AI centre's "Xatolar" counts a failure: the same rule
+// as admin_ai.sql, tied to it by a test) and their median time in
+// milliseconds, a half rounded up (-1 with none).
 func (q *Queries) StatusOpenAICalls(ctx context.Context, since pgtype.Timestamptz) (StatusOpenAICallsRow, error) {
 	row := q.db.QueryRow(ctx, statusOpenAICalls, since)
 	var i StatusOpenAICallsRow
@@ -109,6 +110,7 @@ SELECT count(*) FILTER (WHERE state = 'available')::int AS waiting,
        count(*) FILTER (WHERE state = 'retryable')::int AS retrying,
        count(*) FILTER (WHERE state = 'discarded' AND finalized_at >= $1::timestamptz)::int AS failed
   FROM river.river_job
+ WHERE state IN ('available', 'retryable', 'discarded')
 `
 
 type StatusQueueRow struct {

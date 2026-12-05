@@ -202,7 +202,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		AdminSettings:   admin.NewSettings(adminAccounts, limiter, settings),
 		AdminStatus: admin.NewSystemStatus(admin.SystemStatusConfig{
 			Pool: pool, Storage: storage.CheckOf(images), Jobs: jobs.Scheduled(),
-			Version: version, StartedAt: time.Now(), MinAppVersion: minAppVersionText(cfg.MinAppVersion),
+			Version: version, StartedAt: time.Now(), MinAppVersion: minAppVersionText(cfg.MinAppVersion), Log: log,
 		}),
 		Media:         media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
 		Images:        images,

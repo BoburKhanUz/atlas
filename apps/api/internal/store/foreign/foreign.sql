@@ -3,7 +3,11 @@
 -- never run. River's tables are made by `lookly migrate river`, goose's by
 -- `lookly migrate`. Only the columns read are declared: the integration
 -- tests run those queries against the real tables, so a column River or
--- goose renames fails there.
+-- goose renames fails there. river_job.state is River's enum river_job_state,
+-- declared as text: compare it with literals, as River's own queries do (a
+-- text parameter would not compare with the enum). sqlc also emits models
+-- for these tables (RiverRiverJob, RiverRiverLeader, GooseDbVersion); no
+-- code uses them.
 
 CREATE SCHEMA river;
 

@@ -171,14 +171,43 @@ func (w *budgetCheckWorker) Timeout(*river.Job[BudgetCheckArgs]) time.Duration {
 	return 2 * time.Minute
 }
 
+// periodicJob is a job the worker runs on a schedule, from its start.
+type periodicJob struct {
+	interval time.Duration
+	args     func() (river.JobArgs, *river.InsertOpts)
+}
+
+// periodic are the scheduled jobs: NewClient runs them and Scheduled lists
+// them for the system status, from this one list.
+var periodic = []periodicJob{
+	{CleanupInterval, func() (river.JobArgs, *river.InsertOpts) {
+		// Not unique on purpose: a job left "running" by a killed worker
+		// must not block the next one. Two cleanups at once are safe: they
+		// lock the dead families in the same order and skip each other's
+		// session rows; the second finds nothing to do.
+		return CleanupArgs{}, &river.InsertOpts{MaxAttempts: cleanupMaxAttempts}
+	}},
+	{SweepInterval, func() (river.JobArgs, *river.InsertOpts) {
+		// Not unique, as the cleanup: two sweeps at once find the same
+		// orphans, and removing a file twice is no error.
+		return SweepArgs{}, &river.InsertOpts{MaxAttempts: sweepMaxAttempts}
+	}},
+	{BudgetCheckInterval, func() (river.JobArgs, *river.InsertOpts) {
+		// Not unique, as the cleanup: a check that finds another running
+		// leaves it to that one.
+		return BudgetCheckArgs{}, &river.InsertOpts{MaxAttempts: budgetCheckMaxAttempts}
+	}},
+}
+
 // Scheduled are the jobs NewClient runs on a schedule, with their
 // intervals, for the system status.
 func Scheduled() []admin.ScheduledJob {
-	return []admin.ScheduledJob{
-		{Kind: CleanupArgs{}.Kind(), Interval: CleanupInterval},
-		{Kind: SweepArgs{}.Kind(), Interval: SweepInterval},
-		{Kind: BudgetCheckArgs{}.Kind(), Interval: BudgetCheckInterval},
+	out := make([]admin.ScheduledJob, len(periodic))
+	for i, p := range periodic {
+		args, _ := p.args()
+		out[i] = admin.ScheduledJob{Kind: args.Kind(), Interval: p.interval}
 	}
+	return out
 }
 
 // Workers are the services the jobs call.
@@ -209,41 +238,19 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 		return nil, err
 	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Schema:  Schema,
-		Logger:  log,
-		Queues:  map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}},
-		Workers: workers,
-		PeriodicJobs: []*river.PeriodicJob{
-			river.NewPeriodicJob(
-				river.PeriodicInterval(CleanupInterval),
-				func() (river.JobArgs, *river.InsertOpts) {
-					// Not unique on purpose: a job left "running" by a killed
-					// worker must not block the next one. Two cleanups at once
-					// are safe: they lock the dead families in the same order
-					// and skip each other's session rows; the second finds
-					// nothing to do.
-					return CleanupArgs{}, &river.InsertOpts{MaxAttempts: cleanupMaxAttempts}
-				},
-				&river.PeriodicJobOpts{RunOnStart: true},
-			),
-			river.NewPeriodicJob(
-				river.PeriodicInterval(SweepInterval),
-				func() (river.JobArgs, *river.InsertOpts) {
-					// Not unique, as the cleanup: two sweeps at once find the
-					// same orphans, and removing a file twice is no error.
-					return SweepArgs{}, &river.InsertOpts{MaxAttempts: sweepMaxAttempts}
-				},
-				&river.PeriodicJobOpts{RunOnStart: true},
-			),
-			river.NewPeriodicJob(
-				river.PeriodicInterval(BudgetCheckInterval),
-				func() (river.JobArgs, *river.InsertOpts) {
-					// Not unique, as the cleanup: a check that finds another
-					// running leaves it to that one.
-					return BudgetCheckArgs{}, &river.InsertOpts{MaxAttempts: budgetCheckMaxAttempts}
-				},
-				&river.PeriodicJobOpts{RunOnStart: true},
-			),
-		},
+		Schema:       Schema,
+		Logger:       log,
+		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}},
+		Workers:      workers,
+		PeriodicJobs: periodicJobs(),
 	})
+}
+
+// periodicJobs are the scheduled jobs as River runs them.
+func periodicJobs() []*river.PeriodicJob {
+	out := make([]*river.PeriodicJob, len(periodic))
+	for i, p := range periodic {
+		out[i] = river.NewPeriodicJob(river.PeriodicInterval(p.interval), p.args, &river.PeriodicJobOpts{RunOnStart: true})
+	}
+	return out
 }

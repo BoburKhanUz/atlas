@@ -2807,7 +2807,7 @@ type AdminSystemStatus struct {
 		Waiting   int `json:"waiting"`
 	} `json:"queue"`
 
-	// Storage The image storage check (10 s limit), kept 60 seconds: over 2 s slow, failing down (checkMs null).
+	// Storage The image storage check (10 s limit), kept 60 seconds: over 2 s slow, failing or no answer in 10 s down (checkMs null); unknown for a storage with no check (checkMs null).
 	Storage struct {
 		CheckMs   nullable.Nullable[int] `json:"checkMs"`
 		CheckedAt time.Time              `json:"checkedAt"`

@@ -6121,7 +6121,7 @@
                 "format": "date-time"
               }
             },
-            "description": "The image storage check (10 s limit), kept 60 seconds: over 2 s slow, failing down (checkMs null)."
+            "description": "The image storage check (10 s limit), kept 60 seconds: over 2 s slow, failing or no answer in 10 s down (checkMs null); unknown for a storage with no check (checkMs null)."
           },
           "openai": {
             "type": "object",

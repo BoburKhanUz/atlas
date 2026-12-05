@@ -642,13 +642,18 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
 - **System status** (`admin.SystemStatus`, `GET /api/admin/v1/status`, both roles,
   B8.7c): the database ping (2 s limit), the image storage check
   (`storage.CheckOf`: the local directory is written to, the R2 bucket asked for one
-  object; kept 60 s, one at a time, not cut short when a request goes away), and one
+  object; kept 60 s; one check at a time that every request waits for, run on its
+  own so a request that goes away stops waiting without cutting it short; a storage
+  that does not answer in 10 s is down, and is not called again until that call
+  ends; a failed ping or check is logged with its cause), and one
   snapshot of River's leader and jobs, the last 15 minutes of OpenAI call records and
   goose's last applied migration. River's and goose's tables are not in the
   migrations, so `internal/store/foreign` declares the columns read, for sqlc only;
   the integration tests run the queries against the real tables. The scheduled jobs
-  and their intervals come from `jobs.Scheduled`. The thresholds are in
-  `docs/plan/B8.md` (Tizim holati).
+  and their intervals come from `jobs.Scheduled`, built from the same list River
+  schedules. Without River's tables (before River's migrations, which `lookly
+  migrate` runs) the request fails with 500. The thresholds are in `docs/plan/B8.md`
+  (Tizim holati).
 - **Monitoring** (`ai.Monitor`): the events `ai.call`, `ai.request` and `ai.quota`,
   one JSON log line each, the event's name as the message. Every event passes a
   whitelist per event: only known fields of the right kind, and a text only when it is
@@ -767,7 +772,9 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
   to the baseline plus exactly the objects and rows the later migrations declare, so a
   new migration lists what it adds there.
 - **Queries** (`internal/store`, sqlc v1.31.1): SQL in `internal/store/queries/*.sql`,
-  typed Go generated over the migrations and committed (`scripts/generate.sh`).
+  typed Go generated over the migrations (and `internal/store/foreign`, the columns
+  of River's and goose's tables the system status reads) and committed
+  (`scripts/generate.sh`).
   Timestamps are Prisma's `timestamp(3)` without time zone holding UTC: `time.Time` in
   UTC. Nullable columns are pointers. Times that decide security or retention are
   compared with the database clock `atlas_now()`, as the Node session protocol did.

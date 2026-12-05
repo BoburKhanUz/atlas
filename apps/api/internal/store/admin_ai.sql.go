@@ -105,7 +105,8 @@ SELECT (atlas_now() AT TIME ZONE 'UTC')::timestamptz AS now
 // records. A failed call is outcome timeout or error, except the error code
 // cancelled (the user left) and a colour analysis's invalid_request or error
 // (a selfie or picture that could not be used); the same rule is in both
-// queries below.
+// queries below and in StatusOpenAICalls (system_status.sql), which a test
+// ties to the AI centre's count.
 // The database clock (atlas_now() is the UTC wall clock), as an instant.
 func (q *Queries) AdminAiNow(ctx context.Context) (pgtype.Timestamptz, error) {
 	row := q.db.QueryRow(ctx, adminAiNow)

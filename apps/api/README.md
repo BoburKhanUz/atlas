@@ -80,7 +80,8 @@ go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
 - A query: edit `internal/store/queries/*.sql`, run `scripts/generate.sh`.
 - The schema: add a goose migration in `migrations/` (the next number; never edit an
-  applied one, ADR 0007) and run `scripts/generate.sh` (sqlc reads the migrations).
+  applied one, ADR 0007) and run `scripts/generate.sh` (sqlc reads the migrations, and
+  `internal/store/foreign` for the tables River and goose own).
   Prisma's migrations, kept in `testdata/prisma` for the tests, never change.
 
 ## Golden vectors

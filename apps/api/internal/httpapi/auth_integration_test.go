@@ -289,7 +289,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		AdminDashboard:  admin.NewDashboard(pool, appsettings.New(pool, log)),
 		AdminStatistics: admin.NewStatistics(pool),
 		AdminSettings:   admin.NewSettings(a.admins, limiter, appsettings.New(pool, log)),
-		AdminStatus:     admin.NewSystemStatus(statusConfig(pool, a.images, o)),
+		AdminStatus:     admin.NewSystemStatus(statusConfig(pool, a.images, log, o)),
 		Settings:        appsettings.New(pool, log),
 		CookieSecure:    o.cookieSecure, TrustProxy: o.trustProxy,
 	})
@@ -303,14 +303,14 @@ var statusStarted = time.Date(2026, 12, 1, 7, 30, 0, 0, time.UTC)
 
 // statusConfig is the system status of a test server: its images' check
 // unless the options replace it.
-func statusConfig(pool *pgxpool.Pool, images storage.Store, o apiOptions) admin.SystemStatusConfig {
+func statusConfig(pool *pgxpool.Pool, images storage.Store, log *slog.Logger, o apiOptions) admin.SystemStatusConfig {
 	check := storage.CheckOf(images)
 	if o.statusStorage != nil {
 		check = o.statusStorage
 	}
 	return admin.SystemStatusConfig{
 		Pool: pool, Ping: o.statusPing, Storage: check, Jobs: jobs.Scheduled(),
-		Version: "test", StartedAt: statusStarted, MinAppVersion: o.minAppVersion, Clock: o.statusClock,
+		Version: "test", StartedAt: statusStarted, MinAppVersion: o.minAppVersion, Clock: o.statusClock, Log: log,
 	}
 }
 

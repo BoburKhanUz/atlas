@@ -2,7 +2,9 @@ package admin
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -63,15 +65,30 @@ type SystemStatusConfig struct {
 	// Clock times the ping and the storage check and keeps the check's
 	// result; nil: time.Now.
 	Clock func() time.Time
+	// Log hears why the ping or the storage check failed (required).
+	Log *slog.Logger
 }
 
 // SystemStatus reads the system status.
 type SystemStatus struct {
 	cfg SystemStatusConfig
-	// mu holds the storage check's last result, and one check at a time.
-	mu      sync.Mutex
+	mu  sync.Mutex
+	// checked: last is the storage check's last result, which ran at lastAt
+	// (with the monotonic reading, so a clock set back keeps no result).
 	checked bool
-	storage StorageStatus
+	last    StorageStatus
+	lastAt  time.Time
+	// flight is the check running now, which every request waits for.
+	flight *storageFlight
+	// calling: the storage has not answered a call yet, even past the
+	// check's limit.
+	calling bool
+}
+
+// storageFlight is one storage check; result is set before done closes.
+type storageFlight struct {
+	done   chan struct{}
+	result StorageStatus
 }
 
 // NewSystemStatus returns the system status over cfg.
@@ -215,6 +232,7 @@ func (s *SystemStatus) ping(ctx context.Context) DatabaseStatus {
 	defer cancel()
 	start := s.cfg.Clock()
 	if err := s.cfg.Ping.Ping(ctx); err != nil {
+		s.cfg.Log.Warn("system status: the database ping failed", "err", err.Error())
 		return DatabaseStatus{State: StateDown}
 	}
 	took := s.cfg.Clock().Sub(start)
@@ -226,27 +244,47 @@ func (s *SystemStatus) ping(ctx context.Context) DatabaseStatus {
 	return DatabaseStatus{State: state, PingMs: &ms}
 }
 
-// checkStorage runs the storage check, or gives its result of the last
-// 60 seconds; one check runs at a time, so the page cannot flood the
-// storage.
+// checkStorage gives the storage check's result of the last 60 seconds, or
+// waits for a new one. One check runs at a time, so the page cannot flood
+// the storage; it runs on its own, not cut short when a request goes away,
+// and its result is kept for the next ones. A request that goes away stops
+// waiting (unknown).
 func (s *SystemStatus) checkStorage(ctx context.Context) StorageStatus {
 	s.mu.Lock()
-	defer s.mu.Unlock()
 	now := s.cfg.Clock()
-	if s.checked && now.Sub(s.storage.CheckedAt) < storageKept {
-		return s.storage
+	if s.checked && now.Sub(s.lastAt) < storageKept {
+		defer s.mu.Unlock()
+		return s.last
 	}
-	result := StorageStatus{State: StateUnknown, CheckedAt: now.UTC()}
+	f := s.flight
+	if f == nil {
+		f = &storageFlight{done: make(chan struct{})}
+		s.flight = f
+		go s.runCheck(context.WithoutCancel(ctx), f, now)
+	}
+	s.mu.Unlock()
+	select {
+	case <-f.done:
+		return f.result
+	case <-ctx.Done():
+		return StorageStatus{State: StateUnknown, CheckedAt: now.UTC()}
+	}
+}
+
+// runCheck checks the storage once from start: failing, or no answer in
+// 10 s, is down (checkMs null); over 2 s slow. With no check: unknown.
+func (s *SystemStatus) runCheck(ctx context.Context, f *storageFlight, start time.Time) {
+	result := StorageStatus{State: StateUnknown, CheckedAt: start.UTC()}
 	if s.cfg.Storage != nil {
-		// Not cut short when the request goes away: the result is kept
-		// for the next ones, who may be waiting for it.
-		checkCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), storageCheckLimit)
-		err := s.cfg.Storage(checkCtx)
-		cancel()
-		took := s.cfg.Clock().Sub(now)
+		err := s.callStorage(ctx)
+		took := s.cfg.Clock().Sub(start)
+		if err == nil && took > storageCheckLimit {
+			err = fmt.Errorf("the storage answered after %s, over its limit of %s", took, storageCheckLimit)
+		}
 		switch {
 		case err != nil:
 			result.State = StateDown
+			s.cfg.Log.Warn("system status: the storage check failed", "err", err.Error())
 		case took > storageSlow:
 			result.State = StateSlow
 		default:
@@ -257,8 +295,40 @@ func (s *SystemStatus) checkStorage(ctx context.Context) StorageStatus {
 			result.CheckMs = &ms
 		}
 	}
-	s.checked, s.storage = true, result
-	return result
+	f.result = result
+	s.mu.Lock()
+	s.checked, s.last, s.lastAt, s.flight = true, result, start, nil
+	s.mu.Unlock()
+	close(f.done)
+}
+
+// callStorage calls the storage within the check's limit. A call that has
+// not answered by then is left to end on its own, and no other is made
+// while it runs, so a hung storage holds one call at most.
+func (s *SystemStatus) callStorage(ctx context.Context) error {
+	s.mu.Lock()
+	if s.calling {
+		s.mu.Unlock()
+		return errors.New("the storage has not answered the last check yet")
+	}
+	s.calling = true
+	s.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, storageCheckLimit)
+	defer cancel()
+	answered := make(chan error, 1)
+	go func() {
+		err := s.cfg.Storage(ctx)
+		s.mu.Lock()
+		s.calling = false
+		s.mu.Unlock()
+		answered <- err
+	}()
+	select {
+	case err := <-answered:
+		return err
+	case <-ctx.Done():
+		return fmt.Errorf("no answer in %s: %w", storageCheckLimit, ctx.Err())
+	}
 }
 
 // jobStates: a job is ok when it succeeded within twice its interval;

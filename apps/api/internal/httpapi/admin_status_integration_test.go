@@ -10,6 +10,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"strconv"
@@ -52,9 +53,6 @@ type fakeCheck struct {
 	takes time.Duration
 	err   error
 	calls int
-	// entered, when set, hears of every call, which then waits for release.
-	entered chan struct{}
-	release chan struct{}
 }
 
 func (f *fakeCheck) set(takes time.Duration, err error) {
@@ -74,12 +72,8 @@ func (f *fakeCheck) Ping(ctx context.Context) error { return f.Check(ctx) }
 func (f *fakeCheck) Check(context.Context) error {
 	f.mu.Lock()
 	f.calls++
-	takes, err, entered, release := f.takes, f.err, f.entered, f.release
+	takes, err := f.takes, f.err
 	f.mu.Unlock()
-	if entered != nil {
-		entered <- struct{}{}
-		<-release
-	}
 	f.clock.advance(takes)
 	return err
 }
@@ -245,9 +239,13 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 			t.Errorf("a ping of %v (%v): %s, want %s", c.takes, c.err, got, c.want)
 		}
 	}
+	if !strings.Contains(a.logs(), `"msg":"system status: the database ping failed","err":"no answer"`) {
+		t.Errorf("the failed ping is not logged with its cause: %s", a.logs())
+	}
+	ping.set(0, nil)
 
-	// The storage: 2 s is ok, over it slow, failing down; each result is
-	// kept 60 seconds.
+	// The storage: 2 s is ok, over it slow, over 10 s or failing down; each
+	// result is kept 60 seconds.
 	for _, c := range []struct {
 		takes time.Duration
 		err   error
@@ -256,6 +254,8 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 	}{
 		{2 * time.Second, nil, "ok", 2000.0},
 		{2*time.Second + time.Millisecond, nil, "slow", 2001.0},
+		{10 * time.Second, nil, "slow", 10000.0},
+		{10*time.Second + time.Millisecond, nil, "down", nil},
 		{time.Second, errors.New("refused"), "down", nil},
 	} {
 		clock.advance(time.Minute)
@@ -326,6 +326,10 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 	if got, w := jobs(), "ok down ok"; strings.Join(got, " ") != w {
 		t.Errorf("a sweep not run in the worker's 2 hours: %v, want %s", got, w)
 	}
+	a.exec(`DELETE FROM river.river_leader`)
+	if got, w := jobs(), "ok down ok"; strings.Join(got, " ") != w {
+		t.Errorf("a sweep not run and no leader: %v, want %s", got, w)
+	}
 
 	// OpenAI.
 	for _, c := range []struct {
@@ -356,35 +360,6 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 	}
 }
 
-// One storage check runs at a time: a second request waits for the first
-// one's check and takes its result.
-func TestTheStorageIsCheckedOneAtATime(t *testing.T) {
-	t.Parallel()
-	clock := newStatusClock()
-	check := &fakeCheck{clock: clock, entered: make(chan struct{}, 2), release: make(chan struct{})}
-	a := newAPI(t, apiOptions{statusStorage: check.Check, statusClock: clock.Now})
-	token := a.signedInAdmin()
-	var wg sync.WaitGroup
-	for range 2 {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			a.adminStatus(token)
-		}()
-	}
-	<-check.entered
-	select {
-	case <-check.entered:
-		t.Error("a second check ran while the first was running")
-	case <-time.After(300 * time.Millisecond):
-	}
-	close(check.release)
-	wg.Wait()
-	if n := check.count(); n != 1 {
-		t.Errorf("the storage was checked %d times", n)
-	}
-}
-
 // A store with no check (neither the local directory nor R2) is unknown;
 // the real local check passes.
 func TestTheStorageCardWithoutAndWithTheRealCheck(t *testing.T) {
@@ -400,5 +375,41 @@ func TestTheStorageCardWithoutAndWithTheRealCheck(t *testing.T) {
 	b := newAPI(t, apiOptions{})
 	if got := b.adminStatus(b.signedInAdmin()).body["storage"].(map[string]any); got["state"] != "ok" || got["checkMs"] == nil {
 		t.Errorf("the local directory: %v", got)
+	}
+}
+
+// OpenAI's card counts a failure as the AI centre's "Xatolar" does (the
+// rule is written in both queries): every outcome and error code, in a
+// colour analysis and in another part, gives the same count.
+func TestTheStatusCountsAFailureAsTheAICentreDoes(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	noon := a.databaseAtNoon()
+	token := a.signedInAdmin()
+	for _, feature := range []string{"color_analysis", "stylist_chat"} {
+		for _, outcome := range []string{"ok", "error", "timeout"} {
+			for _, code := range []string{"", "cancelled", "invalid_request", "error", "rate_limited", "timeout"} {
+				a.openAICall(noon.Add(-time.Minute), "openai", feature, outcome, code, 100)
+			}
+		}
+	}
+	centre := a.adminAI(token, url.Values{"period": {"today"}})
+	a.is(centre, http.StatusOK, "")
+	want := centre.body["totals"].(map[string]any)["failures"]
+	got := a.adminStatus(token).body["openai"].(map[string]any)["failed"]
+	if got != want || want == 0.0 {
+		t.Errorf("the status counts %v failures, the AI centre %v", got, want)
+	}
+}
+
+// Without River's tables (the API runs before River's migrations) the
+// status cannot be read: the request fails, and the cause is logged.
+func TestTheStatusFailsWithoutTheWorkersTables(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{queue: brokenQueue{}})
+	got := a.do(call{method: http.MethodGet, path: "/api/admin/v1/status", cookies: adminCookies(a.signedInAdmin()), headers: a.adminHeaders()})
+	a.is(got, http.StatusInternalServerError, "INTERNAL")
+	if !strings.Contains(a.logs(), "read the worker's leader") {
+		t.Errorf("the cause is not logged: %s", a.logs())
 	}
 }

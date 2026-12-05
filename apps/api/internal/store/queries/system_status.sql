@@ -17,12 +17,14 @@ SELECT kind, max(finalized_at)::timestamptz AS last_success
 SELECT count(*) FILTER (WHERE state = 'available')::int AS waiting,
        count(*) FILTER (WHERE state = 'retryable')::int AS retrying,
        count(*) FILTER (WHERE state = 'discarded' AND finalized_at >= sqlc.arg(failed_since)::timestamptz)::int AS failed
-  FROM river.river_job;
+  FROM river.river_job
+ WHERE state IN ('available', 'retryable', 'discarded');
 
 -- name: StatusOpenAICalls :one
 -- The OpenAI calls since a time, the cancelled ones left out: how many, how
--- many failed (as the AI centre's "Xatolar" counts a failure) and their
--- median time in milliseconds, a half rounded up (-1 with none).
+-- many failed (as the AI centre's "Xatolar" counts a failure: the same rule
+-- as admin_ai.sql, tied to it by a test) and their median time in
+-- milliseconds, a half rounded up (-1 with none).
 SELECT count(*)::int AS calls,
        count(*) FILTER (WHERE r."outcome" <> 'ok'
                         AND NOT (r."feature" = 'color_analysis' AND r."errorCode" IN ('invalid_request', 'error')))::int AS failed,
