@@ -35,6 +35,8 @@ import (
 	"lookly/internal/ai"
 	"lookly/internal/aicalls"
 	"lookly/internal/apierr"
+	"lookly/internal/app"
+	"lookly/internal/appsettings"
 	"lookly/internal/auth"
 	"lookly/internal/clienterrors"
 	"lookly/internal/color"
@@ -255,6 +257,10 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	weatherService := weather.New(pool, forecasts, limiter, log)
 	a.analyzer = newAnalyzer(t, pool, a.processor, log, o.ai, o.aiAt)
 	keys := idempotency.New(pool)
+	aiSettings := testAI(t)
+	if o.ai != nil {
+		aiSettings = *o.ai
+	}
 	colorMonitor := ai.NewMonitor(log, "test")
 	// The admin panel's clock runs a shift ahead of the real one (adminLater).
 	a.adminShift = new(atomic.Int64)
@@ -272,6 +278,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Reports:      clienterrors.NewService(limiter, log),
 		Admin:        a.admin,
 		AdminUsers:   admin.NewUserActions(admin.UserActionsConfig{Service: a.admins, Limiter: limiter, Sessions: a.sessions, Accounts: users, Codes: a.admin}),
+		AdminAI:      admin.NewAICentre(pool, appsettings.New(pool, log), app.AdminAISettings(aiSettings)),
 		CookieSecure: o.cookieSecure, TrustProxy: o.trustProxy,
 	})
 	a.gate = &httpapi.Gate{Tokens: a.tokens, Sessions: a.sessions, Consent: consent, Users: users, Admins: a.admin, TrustProxy: o.trustProxy, HTTPSOnly: o.cookieSecure}

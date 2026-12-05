@@ -179,3 +179,17 @@ func TestMissingSettingsAreNullAndAllThreeAreRead(t *testing.T) {
 		t.Errorf("SupportKeys %v", got)
 	}
 }
+
+func TestAMonthlyAIBudgetIsAWholeNumberOfOneTo100000Dollars(t *testing.T) {
+	t.Parallel()
+	for stored, want := range map[string]int{"1": 1, "10": 10, "99999": 99999, "100000": 100000} {
+		if got, ok := appsettings.MonthlyAIBudgetFrom(stored); !ok || got != want {
+			t.Errorf("%q: %d %t, want %d", stored, got, ok, want)
+		}
+	}
+	for _, stored := range []string{"", "0", "-5", "+5", "007", "100001", "999999", "12.5", "1e3", " 10", "10 ", "ten", "١٠"} {
+		if got, ok := appsettings.MonthlyAIBudgetFrom(stored); ok {
+			t.Errorf("%q: served as %d, want not valid", stored, got)
+		}
+	}
+}

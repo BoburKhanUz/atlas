@@ -1,6 +1,435 @@
 {
   "components": {
     "schemas": {
+      "AdminAiBudget": {
+        "additionalProperties": false,
+        "description": "This month's AI cost against the monthly budget (the Tashkent calendar month). The budget only warns; it never stops the AI.",
+        "properties": {
+          "budgetUsd": {
+            "anyOf": [
+              {
+                "maximum": 100000,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The monthly budget in whole dollars; null when not set (\"Byudjet belgilanmagan\")."
+          },
+          "costUsd": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The month's known cost; null when unknown (see AdminAiFigures.costUsd)."
+          },
+          "month": {
+            "description": "YYYY-MM",
+            "pattern": "^[0-9]{4}-[0-9]{2}$",
+            "type": "string"
+          },
+          "share": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "costUsd / budgetUsd (above 1 past the budget); null when either is null. The panel's marks: 0.7 and 0.9."
+          }
+        },
+        "required": [
+          "month",
+          "costUsd",
+          "budgetUsd",
+          "share"
+        ],
+        "type": "object"
+      },
+      "AdminAiCentre": {
+        "additionalProperties": false,
+        "description": "The AI centre (docs/plan/B8.md: AI markazi): figures of the period, computed on request from the AI call records.",
+        "properties": {
+          "budget": {
+            "$ref": "#/components/schemas/AdminAiBudget"
+          },
+          "models": {
+            "description": "Each provider and model with calls in the period, the most calls first.",
+            "items": {
+              "$ref": "#/components/schemas/AdminAiModel"
+            },
+            "type": "array"
+          },
+          "parts": {
+            "description": "Always the four parts, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.",
+            "items": {
+              "$ref": "#/components/schemas/AdminAiPart"
+            },
+            "type": "array"
+          },
+          "period": {
+            "$ref": "#/components/schemas/AdminAiPeriod"
+          },
+          "previous": {
+            "$ref": "#/components/schemas/AdminAiFigures",
+            "description": "The same figures for the period of the same length just before."
+          },
+          "recentFailures": {
+            "description": "The last 20 failed calls (any time), newest first.",
+            "items": {
+              "$ref": "#/components/schemas/AdminAiFailure"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "settings": {
+            "$ref": "#/components/schemas/AdminAiSettings"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AdminAiFigures"
+          }
+        },
+        "required": [
+          "period",
+          "totals",
+          "previous",
+          "parts",
+          "models",
+          "recentFailures",
+          "budget",
+          "settings"
+        ],
+        "type": "object"
+      },
+      "AdminAiFailure": {
+        "additionalProperties": false,
+        "description": "A failed call: no user, no prompt, no answer.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "errorCode": {
+            "type": "string"
+          },
+          "feature": {
+            "enum": [
+              "clothing_analysis",
+              "outfit_explanation",
+              "stylist_chat",
+              "color_analysis"
+            ],
+            "type": "string"
+          },
+          "latencyMs": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "outcome": {
+            "enum": [
+              "timeout",
+              "error"
+            ],
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "at",
+          "feature",
+          "provider",
+          "model",
+          "outcome",
+          "errorCode",
+          "latencyMs"
+        ],
+        "type": "object"
+      },
+      "AdminAiFigures": {
+        "additionalProperties": false,
+        "description": "AI call records of a period (docs/plan/B8.md: AI call records, AI figures from the records). With no call the counts are 0 and the share and average null (the panel shows \"Hozircha ma’lumot yo‘q\").",
+        "properties": {
+          "avgLatencyMs": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Average time taken of the calls, cancelled ones left out, rounded to the millisecond; null when none."
+          },
+          "calls": {
+            "description": "Calls recorded, each with its retries.",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "costUsd": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The sum of the known costs, in dollars; null (\"unknown\", never 0) while a successful call of a real provider has no cost because its prices are not configured on the server. Failed calls and colour analyses cost nothing."
+          },
+          "failureShare": {
+            "anyOf": [
+              {
+                "maximum": 1,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "failures / (calls − cancelled); null when no call is left to count."
+          },
+          "failures": {
+            "description": "Failed calls: outcome timeout or error, except the error code cancelled (the user left) and a colour analysis's invalid_request or error (a selfie or picture that could not be used).",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "inputTokens": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "outputTokens": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "calls",
+          "failures",
+          "failureShare",
+          "avgLatencyMs",
+          "inputTokens",
+          "outputTokens",
+          "costUsd"
+        ],
+        "type": "object"
+      },
+      "AdminAiKey": {
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "set": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "provider",
+          "set"
+        ],
+        "type": "object"
+      },
+      "AdminAiLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "feature": {
+            "enum": [
+              "clothing_analysis",
+              "outfit_explanation",
+              "stylist_chat",
+              "color_analysis"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "feature",
+          "limit"
+        ],
+        "type": "object"
+      },
+      "AdminAiModel": {
+        "additionalProperties": false,
+        "properties": {
+          "figures": {
+            "$ref": "#/components/schemas/AdminAiFigures"
+          },
+          "model": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model",
+          "figures"
+        ],
+        "type": "object"
+      },
+      "AdminAiPart": {
+        "additionalProperties": false,
+        "properties": {
+          "feature": {
+            "enum": [
+              "clothing_analysis",
+              "outfit_explanation",
+              "stylist_chat",
+              "color_analysis"
+            ],
+            "type": "string"
+          },
+          "figures": {
+            "$ref": "#/components/schemas/AdminAiFigures"
+          }
+        },
+        "required": [
+          "feature",
+          "figures"
+        ],
+        "type": "object"
+      },
+      "AdminAiPeriod": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "description": "The first Tashkent day's start.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "key": {
+            "enum": [
+              "today",
+              "7d",
+              "30d"
+            ],
+            "type": "string"
+          },
+          "to": {
+            "description": "Now (the database clock).",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "AdminAiRoute": {
+        "additionalProperties": false,
+        "properties": {
+          "feature": {
+            "enum": [
+              "clothing_analysis",
+              "outfit_explanation",
+              "stylist_chat",
+              "color_analysis"
+            ],
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "provider": {
+            "description": "openai, gemini, mock, or deterministic for the colour analysis (the app's own, no model asked).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "feature",
+          "provider",
+          "model"
+        ],
+        "type": "object"
+      },
+      "AdminAiSettings": {
+        "additionalProperties": false,
+        "description": "The server's AI settings, read only. Never a key.",
+        "properties": {
+          "dailyLimits": {
+            "description": "Calls per user and Tashkent day, per part, in the order of AdminAiCentre.parts.",
+            "items": {
+              "$ref": "#/components/schemas/AdminAiLimit"
+            },
+            "type": "array"
+          },
+          "keys": {
+            "description": "Each real provider a part uses, and whether its key is configured.",
+            "items": {
+              "$ref": "#/components/schemas/AdminAiKey"
+            },
+            "type": "array"
+          },
+          "promptVersions": {
+            "additionalProperties": false,
+            "properties": {
+              "clothingAnalysis": {
+                "type": "string"
+              },
+              "colorAnalysis": {
+                "type": "string"
+              },
+              "outfitEngine": {
+                "type": "string"
+              },
+              "outfitRanking": {
+                "type": "string"
+              },
+              "stylist": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "stylist",
+              "clothingAnalysis",
+              "outfitRanking",
+              "outfitEngine",
+              "colorAnalysis"
+            ],
+            "type": "object"
+          },
+          "routes": {
+            "description": "One per part, in the order of AdminAiCentre.parts.",
+            "items": {
+              "$ref": "#/components/schemas/AdminAiRoute"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "routes",
+          "keys",
+          "promptVersions",
+          "dailyLimits"
+        ],
+        "type": "object"
+      },
       "AdminAiUse": {
         "additionalProperties": false,
         "properties": {
@@ -4372,6 +4801,89 @@
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
   "paths": {
+    "/api/admin/v1/ai": {
+      "get": {
+        "description": "The AI centre for a period of Tashkent days, today included (today, 7d, 30d), against the period of the same length before; the month's cost against the budget; the last failures; the AI settings.",
+        "operationId": "getAdminAiCentre",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "7d",
+              "enum": [
+                "today",
+                "7d",
+                "30d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAiCentre"
+                }
+              }
+            },
+            "description": "The AI centre"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: VALIDATION_ERROR",
+            "x-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "AI centre",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
+    },
     "/api/admin/v1/auth/code": {
       "post": {
         "description": "Needs the sign-in started by adminLogin. A wrong code is 400 VALIDATION_ERROR; the fifth wrong code ends the sign-in (401). At the first sign-in the code confirms the new authenticator. A code is accepted once. Every code counts against adminLogin's limits like a password (a right one is given back), so knowing the password gives no more guesses.",

@@ -40,6 +40,7 @@ import (
 	"lookly/internal/color"
 	"lookly/internal/config"
 	"lookly/internal/database"
+	"lookly/internal/engine"
 	"lookly/internal/health"
 	"lookly/internal/httpapi"
 	"lookly/internal/idempotency"
@@ -193,6 +194,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Support:       appsettings.New(pool, log),
 		Admin:         admins,
 		AdminUsers:    admin.NewUserActions(admin.UserActionsConfig{Service: adminAccounts, Limiter: limiter, Sessions: sessions, Accounts: users, Codes: admins}),
+		AdminAI:       admin.NewAICentre(pool, appsettings.New(pool, log), AdminAISettings(cfg.AI)),
 		Media:         media.NewSigner(cfg.MediaSigningSecret, cfg.MediaURLTTL, cfg.PublicBaseURL),
 		Images:        images,
 		CookieSecure:  cfg.CookieSecure,
@@ -527,4 +529,14 @@ func reachable(ctx context.Context, pool *pgxpool.Pool, stderr io.Writer) bool {
 		return false
 	}
 	return true
+}
+
+// AdminAISettings are the AI settings the admin panel's AI centre shows:
+// each part's provider and model, whether the keys are set, the prompt and
+// analysis versions, and the daily limits.
+func AdminAISettings(cfg config.AI) admin.AISettings {
+	return admin.NewAISettings(cfg, admin.AIRoute{Provider: color.Provider, Model: color.Version}, admin.PromptVersions{
+		Stylist: stylist.PromptVersion, ClothingAnalysis: vision.AnalysisVersion,
+		OutfitRanking: engine.RankingVersion, OutfitEngine: engine.Version, ColorAnalysis: color.Version,
+	})
 }

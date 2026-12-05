@@ -51,6 +51,8 @@ type Services struct {
 	Admin *admin.Auth
 	// AdminUsers blocks, unblocks and deletes users for the admin panel.
 	AdminUsers *admin.UserActions
+	// AdminAI computes the admin panel's AI centre.
+	AdminAI *admin.AICentreService
 	// Media signs and checks the image links; Images holds the images.
 	Media  *media.Signer
 	Images storage.Store

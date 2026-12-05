@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 
 	"lookly/internal/platform"
 	"lookly/internal/store"
@@ -23,6 +24,32 @@ const (
 	KeySupportTelegram = "support.telegram"
 	KeySupportFAQURL   = "support.faqUrl"
 )
+
+// KeyAIMonthlyBudget is the monthly AI budget in whole dollars (B8.4; set
+// by a Super Admin in B8.6): absent means not set.
+const KeyAIMonthlyBudget = "ai.monthlyBudgetUsd"
+
+// The monthly AI budget's range in dollars (docs/plan/B8.md: AI byudjeti).
+const (
+	MinAIMonthlyBudget = 1
+	MaxAIMonthlyBudget = 100000
+)
+
+// monthlyBudget is a budget as stored: digits only, no sign or leading zero.
+var monthlyBudget = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
+
+// MonthlyAIBudgetFrom is a stored budget's value; ok is false when it is not
+// a whole number of 1 to 100 000 dollars.
+func MonthlyAIBudgetFrom(value string) (dollars int, ok bool) {
+	if !monthlyBudget.MatchString(value) {
+		return 0, false
+	}
+	n, err := strconv.Atoi(value)
+	if err != nil || n < MinAIMonthlyBudget || n > MaxAIMonthlyBudget {
+		return 0, false
+	}
+	return n, true
+}
 
 // Limits of the values (the contract's AppSupportResponse says the same).
 const (
@@ -101,6 +128,24 @@ type Service struct {
 // New returns a Service over the database.
 func New(db store.DBTX, log *slog.Logger) *Service {
 	return &Service{q: store.New(db), log: log}
+}
+
+// MonthlyAIBudget reads the monthly AI budget in dollars; nil when not set.
+// A stored value that is not valid is logged (its key) and served as not set.
+func (s *Service) MonthlyAIBudget(ctx context.Context) (*int, error) {
+	rows, err := s.q.AppSettings(ctx, []string{KeyAIMonthlyBudget})
+	if err != nil {
+		return nil, fmt.Errorf("read the AI budget: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	dollars, ok := MonthlyAIBudgetFrom(rows[0].Value)
+	if !ok {
+		s.log.WarnContext(ctx, "app setting: the stored value is not valid, served as not set", "key", KeyAIMonthlyBudget)
+		return nil, nil
+	}
+	return &dollars, nil
 }
 
 // Support reads the support contacts. A stored value that is not valid is

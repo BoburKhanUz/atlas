@@ -21,24 +21,159 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AdminAiFailureFeature.
+const (
+	AdminAiFailureFeatureClothingAnalysis  AdminAiFailureFeature = "clothing_analysis"
+	AdminAiFailureFeatureColorAnalysis     AdminAiFailureFeature = "color_analysis"
+	AdminAiFailureFeatureOutfitExplanation AdminAiFailureFeature = "outfit_explanation"
+	AdminAiFailureFeatureStylistChat       AdminAiFailureFeature = "stylist_chat"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiFailureFeature enum.
+func (e AdminAiFailureFeature) Valid() bool {
+	switch e {
+	case AdminAiFailureFeatureClothingAnalysis:
+		return true
+	case AdminAiFailureFeatureColorAnalysis:
+		return true
+	case AdminAiFailureFeatureOutfitExplanation:
+		return true
+	case AdminAiFailureFeatureStylistChat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiFailureOutcome.
+const (
+	Error   AdminAiFailureOutcome = "error"
+	Timeout AdminAiFailureOutcome = "timeout"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiFailureOutcome enum.
+func (e AdminAiFailureOutcome) Valid() bool {
+	switch e {
+	case Error:
+		return true
+	case Timeout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiLimitFeature.
+const (
+	AdminAiLimitFeatureClothingAnalysis  AdminAiLimitFeature = "clothing_analysis"
+	AdminAiLimitFeatureColorAnalysis     AdminAiLimitFeature = "color_analysis"
+	AdminAiLimitFeatureOutfitExplanation AdminAiLimitFeature = "outfit_explanation"
+	AdminAiLimitFeatureStylistChat       AdminAiLimitFeature = "stylist_chat"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiLimitFeature enum.
+func (e AdminAiLimitFeature) Valid() bool {
+	switch e {
+	case AdminAiLimitFeatureClothingAnalysis:
+		return true
+	case AdminAiLimitFeatureColorAnalysis:
+		return true
+	case AdminAiLimitFeatureOutfitExplanation:
+		return true
+	case AdminAiLimitFeatureStylistChat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiPartFeature.
+const (
+	AdminAiPartFeatureClothingAnalysis  AdminAiPartFeature = "clothing_analysis"
+	AdminAiPartFeatureColorAnalysis     AdminAiPartFeature = "color_analysis"
+	AdminAiPartFeatureOutfitExplanation AdminAiPartFeature = "outfit_explanation"
+	AdminAiPartFeatureStylistChat       AdminAiPartFeature = "stylist_chat"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiPartFeature enum.
+func (e AdminAiPartFeature) Valid() bool {
+	switch e {
+	case AdminAiPartFeatureClothingAnalysis:
+		return true
+	case AdminAiPartFeatureColorAnalysis:
+		return true
+	case AdminAiPartFeatureOutfitExplanation:
+		return true
+	case AdminAiPartFeatureStylistChat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiPeriodKey.
+const (
+	AdminAiPeriodKeyN30d  AdminAiPeriodKey = "30d"
+	AdminAiPeriodKeyN7d   AdminAiPeriodKey = "7d"
+	AdminAiPeriodKeyToday AdminAiPeriodKey = "today"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiPeriodKey enum.
+func (e AdminAiPeriodKey) Valid() bool {
+	switch e {
+	case AdminAiPeriodKeyN30d:
+		return true
+	case AdminAiPeriodKeyN7d:
+		return true
+	case AdminAiPeriodKeyToday:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiRouteFeature.
+const (
+	AdminAiRouteFeatureClothingAnalysis  AdminAiRouteFeature = "clothing_analysis"
+	AdminAiRouteFeatureColorAnalysis     AdminAiRouteFeature = "color_analysis"
+	AdminAiRouteFeatureOutfitExplanation AdminAiRouteFeature = "outfit_explanation"
+	AdminAiRouteFeatureStylistChat       AdminAiRouteFeature = "stylist_chat"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiRouteFeature enum.
+func (e AdminAiRouteFeature) Valid() bool {
+	switch e {
+	case AdminAiRouteFeatureClothingAnalysis:
+		return true
+	case AdminAiRouteFeatureColorAnalysis:
+		return true
+	case AdminAiRouteFeatureOutfitExplanation:
+		return true
+	case AdminAiRouteFeatureStylistChat:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminAiUseFeature.
 const (
-	ClothingAnalysis  AdminAiUseFeature = "clothing_analysis"
-	ColorAnalysis     AdminAiUseFeature = "color_analysis"
-	OutfitExplanation AdminAiUseFeature = "outfit_explanation"
-	StylistChat       AdminAiUseFeature = "stylist_chat"
+	AdminAiUseFeatureClothingAnalysis  AdminAiUseFeature = "clothing_analysis"
+	AdminAiUseFeatureColorAnalysis     AdminAiUseFeature = "color_analysis"
+	AdminAiUseFeatureOutfitExplanation AdminAiUseFeature = "outfit_explanation"
+	AdminAiUseFeatureStylistChat       AdminAiUseFeature = "stylist_chat"
 )
 
 // Valid indicates whether the value is a known member of the AdminAiUseFeature enum.
 func (e AdminAiUseFeature) Valid() bool {
 	switch e {
-	case ClothingAnalysis:
+	case AdminAiUseFeatureClothingAnalysis:
 		return true
-	case ColorAnalysis:
+	case AdminAiUseFeatureColorAnalysis:
 		return true
-	case OutfitExplanation:
+	case AdminAiUseFeatureOutfitExplanation:
 		return true
-	case StylistChat:
+	case AdminAiUseFeatureStylistChat:
 		return true
 	default:
 		return false
@@ -1377,6 +1512,27 @@ func (e WardrobeItemPatchRequestSubcategory) Valid() bool {
 	}
 }
 
+// Defines values for GetAdminAiCentreParamsPeriod.
+const (
+	GetAdminAiCentreParamsPeriodN30d  GetAdminAiCentreParamsPeriod = "30d"
+	GetAdminAiCentreParamsPeriodN7d   GetAdminAiCentreParamsPeriod = "7d"
+	GetAdminAiCentreParamsPeriodToday GetAdminAiCentreParamsPeriod = "today"
+)
+
+// Valid indicates whether the value is a known member of the GetAdminAiCentreParamsPeriod enum.
+func (e GetAdminAiCentreParamsPeriod) Valid() bool {
+	switch e {
+	case GetAdminAiCentreParamsPeriodN30d:
+		return true
+	case GetAdminAiCentreParamsPeriodN7d:
+		return true
+	case GetAdminAiCentreParamsPeriodToday:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAdminUsersParamsStatus.
 const (
 	ListAdminUsersParamsStatusActive  ListAdminUsersParamsStatus = "active"
@@ -1540,6 +1696,161 @@ func (e ListWardrobeItemsParamsCategory) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AdminAiBudget This month's AI cost against the monthly budget (the Tashkent calendar month). The budget only warns; it never stops the AI.
+type AdminAiBudget struct {
+	// BudgetUsd The monthly budget in whole dollars; null when not set ("Byudjet belgilanmagan").
+	BudgetUsd nullable.Nullable[int] `json:"budgetUsd"`
+
+	// CostUsd The month's known cost; null when unknown (see AdminAiFigures.costUsd).
+	CostUsd nullable.Nullable[float64] `json:"costUsd"`
+
+	// Month YYYY-MM
+	Month string `json:"month"`
+
+	// Share costUsd / budgetUsd (above 1 past the budget); null when either is null. The panel's marks: 0.7 and 0.9.
+	Share nullable.Nullable[float64] `json:"share"`
+}
+
+// AdminAiCentre The AI centre (docs/plan/B8.md: AI markazi): figures of the period, computed on request from the AI call records.
+type AdminAiCentre struct {
+	// Budget This month's AI cost against the monthly budget (the Tashkent calendar month). The budget only warns; it never stops the AI.
+	Budget AdminAiBudget `json:"budget"`
+
+	// Models Each provider and model with calls in the period, the most calls first.
+	Models []AdminAiModel `json:"models"`
+
+	// Parts Always the four parts, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.
+	Parts  []AdminAiPart `json:"parts"`
+	Period AdminAiPeriod `json:"period"`
+
+	// Previous The same figures for the period of the same length just before.
+	Previous AdminAiFigures `json:"previous"`
+
+	// RecentFailures The last 20 failed calls (any time), newest first.
+	RecentFailures []AdminAiFailure `json:"recentFailures"`
+
+	// Settings The server's AI settings, read only. Never a key.
+	Settings AdminAiSettings `json:"settings"`
+
+	// Totals AI call records of a period (docs/plan/B8.md: AI call records, AI figures from the records). With no call the counts are 0 and the share and average null (the panel shows "Hozircha ma’lumot yo‘q").
+	Totals AdminAiFigures `json:"totals"`
+}
+
+// AdminAiFailure A failed call: no user, no prompt, no answer.
+type AdminAiFailure struct {
+	At        time.Time             `json:"at"`
+	ErrorCode string                `json:"errorCode"`
+	Feature   AdminAiFailureFeature `json:"feature"`
+	LatencyMs int                   `json:"latencyMs"`
+	Model     string                `json:"model"`
+	Outcome   AdminAiFailureOutcome `json:"outcome"`
+	Provider  string                `json:"provider"`
+}
+
+// AdminAiFailureFeature defines model for AdminAiFailure.Feature.
+type AdminAiFailureFeature string
+
+// AdminAiFailureOutcome defines model for AdminAiFailure.Outcome.
+type AdminAiFailureOutcome string
+
+// AdminAiFigures AI call records of a period (docs/plan/B8.md: AI call records, AI figures from the records). With no call the counts are 0 and the share and average null (the panel shows "Hozircha ma’lumot yo‘q").
+type AdminAiFigures struct {
+	// AvgLatencyMs Average time taken of the calls, cancelled ones left out, rounded to the millisecond; null when none.
+	AvgLatencyMs nullable.Nullable[int] `json:"avgLatencyMs"`
+
+	// Calls Calls recorded, each with its retries.
+	Calls int `json:"calls"`
+
+	// CostUsd The sum of the known costs, in dollars; null ("unknown", never 0) while a successful call of a real provider has no cost because its prices are not configured on the server. Failed calls and colour analyses cost nothing.
+	CostUsd nullable.Nullable[float64] `json:"costUsd"`
+
+	// FailureShare failures / (calls − cancelled); null when no call is left to count.
+	FailureShare nullable.Nullable[float64] `json:"failureShare"`
+
+	// Failures Failed calls: outcome timeout or error, except the error code cancelled (the user left) and a colour analysis's invalid_request or error (a selfie or picture that could not be used).
+	Failures     int `json:"failures"`
+	InputTokens  int `json:"inputTokens"`
+	OutputTokens int `json:"outputTokens"`
+}
+
+// AdminAiKey defines model for AdminAiKey.
+type AdminAiKey struct {
+	Provider string `json:"provider"`
+	Set      bool   `json:"set"`
+}
+
+// AdminAiLimit defines model for AdminAiLimit.
+type AdminAiLimit struct {
+	Feature AdminAiLimitFeature `json:"feature"`
+	Limit   int                 `json:"limit"`
+}
+
+// AdminAiLimitFeature defines model for AdminAiLimit.Feature.
+type AdminAiLimitFeature string
+
+// AdminAiModel defines model for AdminAiModel.
+type AdminAiModel struct {
+	// Figures AI call records of a period (docs/plan/B8.md: AI call records, AI figures from the records). With no call the counts are 0 and the share and average null (the panel shows "Hozircha ma’lumot yo‘q").
+	Figures  AdminAiFigures `json:"figures"`
+	Model    string         `json:"model"`
+	Provider string         `json:"provider"`
+}
+
+// AdminAiPart defines model for AdminAiPart.
+type AdminAiPart struct {
+	Feature AdminAiPartFeature `json:"feature"`
+
+	// Figures AI call records of a period (docs/plan/B8.md: AI call records, AI figures from the records). With no call the counts are 0 and the share and average null (the panel shows "Hozircha ma’lumot yo‘q").
+	Figures AdminAiFigures `json:"figures"`
+}
+
+// AdminAiPartFeature defines model for AdminAiPart.Feature.
+type AdminAiPartFeature string
+
+// AdminAiPeriod defines model for AdminAiPeriod.
+type AdminAiPeriod struct {
+	// From The first Tashkent day's start.
+	From time.Time        `json:"from"`
+	Key  AdminAiPeriodKey `json:"key"`
+
+	// To Now (the database clock).
+	To time.Time `json:"to"`
+}
+
+// AdminAiPeriodKey defines model for AdminAiPeriod.Key.
+type AdminAiPeriodKey string
+
+// AdminAiRoute defines model for AdminAiRoute.
+type AdminAiRoute struct {
+	Feature AdminAiRouteFeature `json:"feature"`
+	Model   string              `json:"model"`
+
+	// Provider openai, gemini, mock, or deterministic for the colour analysis (the app's own, no model asked).
+	Provider string `json:"provider"`
+}
+
+// AdminAiRouteFeature defines model for AdminAiRoute.Feature.
+type AdminAiRouteFeature string
+
+// AdminAiSettings The server's AI settings, read only. Never a key.
+type AdminAiSettings struct {
+	// DailyLimits Calls per user and Tashkent day, per part, in the order of AdminAiCentre.parts.
+	DailyLimits []AdminAiLimit `json:"dailyLimits"`
+
+	// Keys Each real provider a part uses, and whether its key is configured.
+	Keys           []AdminAiKey `json:"keys"`
+	PromptVersions struct {
+		ClothingAnalysis string `json:"clothingAnalysis"`
+		ColorAnalysis    string `json:"colorAnalysis"`
+		OutfitEngine     string `json:"outfitEngine"`
+		OutfitRanking    string `json:"outfitRanking"`
+		Stylist          string `json:"stylist"`
+	} `json:"promptVersions"`
+
+	// Routes One per part, in the order of AdminAiCentre.parts.
+	Routes []AdminAiRoute `json:"routes"`
 }
 
 // AdminAiUse defines model for AdminAiUse.
@@ -2627,6 +2938,14 @@ type WebAuthResponse struct {
 	User SessionUser `json:"user"`
 }
 
+// GetAdminAiCentreParams defines parameters for GetAdminAiCentre.
+type GetAdminAiCentreParams struct {
+	Period *GetAdminAiCentreParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
+// GetAdminAiCentreParamsPeriod defines parameters for GetAdminAiCentre.
+type GetAdminAiCentreParamsPeriod string
+
 // ListAdminUsersParams defines parameters for ListAdminUsers.
 type ListAdminUsersParams struct {
 	// Search Part of the e-mail, matched in any case and literally (no wildcards); at least 3 characters after surrounding spaces are trimmed. Leave it out for no search.
@@ -2921,6 +3240,9 @@ func (t *ColorProfileResponse) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// GetAdminAiCentre AI centre
+	// (GET /api/admin/v1/ai)
+	GetAdminAiCentre(w http.ResponseWriter, r *http.Request, params GetAdminAiCentreParams)
 	// AdminConfirmCode Admin sign-in, step 2: the authenticator's code
 	// (POST /api/admin/v1/auth/code)
 	AdminConfirmCode(w http.ResponseWriter, r *http.Request)
@@ -3069,6 +3391,39 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// GetAdminAiCentre operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminAiCentre(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminAiCentreParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminAiCentre(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // AdminConfirmCode operation middleware
 func (siw *ServerInterfaceWrapper) AdminConfirmCode(w http.ResponseWriter, r *http.Request) {
@@ -4294,6 +4649,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai", wrapper.GetAdminAiCentre)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/auth/code", wrapper.AdminConfirmCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/auth/login", wrapper.AdminLogin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/auth/logout", wrapper.AdminLogout)
@@ -4342,6 +4698,70 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/weather/current", wrapper.GetCurrentWeather)
 
 	return m
+}
+
+type GetAdminAiCentreRequestObject struct {
+	Params GetAdminAiCentreParams
+}
+
+type GetAdminAiCentreResponseObject interface {
+	VisitGetAdminAiCentreResponse(w http.ResponseWriter) error
+}
+
+type GetAdminAiCentre200JSONResponse AdminAiCentre
+
+func (response GetAdminAiCentre200JSONResponse) VisitGetAdminAiCentreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAiCentre400JSONResponse ErrorResponse
+
+func (response GetAdminAiCentre400JSONResponse) VisitGetAdminAiCentreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAiCentre401JSONResponse ErrorResponse
+
+func (response GetAdminAiCentre401JSONResponse) VisitGetAdminAiCentreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAiCentre500JSONResponse ErrorResponse
+
+func (response GetAdminAiCentre500JSONResponse) VisitGetAdminAiCentreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type AdminConfirmCodeRequestObject struct {
@@ -9222,6 +9642,9 @@ func (response GetCurrentWeather500JSONResponse) VisitGetCurrentWeatherResponse(
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// GetAdminAiCentre AI centre
+	// (GET /api/admin/v1/ai)
+	GetAdminAiCentre(ctx context.Context, request GetAdminAiCentreRequestObject) (GetAdminAiCentreResponseObject, error)
 	// AdminConfirmCode Admin sign-in, step 2: the authenticator's code
 	// (POST /api/admin/v1/auth/code)
 	AdminConfirmCode(ctx context.Context, request AdminConfirmCodeRequestObject) (AdminConfirmCodeResponseObject, error)
@@ -9399,6 +9822,32 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// GetAdminAiCentre operation middleware
+func (sh *strictHandler) GetAdminAiCentre(w http.ResponseWriter, r *http.Request, params GetAdminAiCentreParams) {
+	var request GetAdminAiCentreRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminAiCentre(ctx, request.(GetAdminAiCentreRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminAiCentre")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminAiCentreResponseObject); ok {
+		if err := validResponse.VisitGetAdminAiCentreResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // AdminConfirmCode operation middleware

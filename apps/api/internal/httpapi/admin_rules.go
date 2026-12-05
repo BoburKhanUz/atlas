@@ -78,6 +78,26 @@ func AdminPasswordBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
+// AdminAICentreQuery is the query of GET /api/admin/v1/ai: the period,
+// "7d" when absent.
+func AdminAICentreQuery(query url.Values) (url.Values, *apierr.Error) {
+	v := &validation{issues: new([]apierr.Detail), members: map[string]json.RawMessage{}}
+	if values, ok := query["period"]; ok {
+		encoded, _ := json.Marshal(values[0]) // a string always encodes
+		v.members["period"] = encoded
+	}
+	section := map[string]any{}
+	v.choice(section, "period", []string{"today", "7d", "30d"}, false)
+	if issues := *v.issues; len(issues) > 0 {
+		return nil, apierr.Validation(issues[0].Message, issues[:min(len(issues), 20)]...)
+	}
+	period, ok := section["period"].(string)
+	if !ok {
+		period = "7d"
+	}
+	return url.Values{"period": {period}}, nil
+}
+
 // msgAdminSearch: a search shorter than three characters would list
 // almost everyone by a fragment of their address.
 const msgAdminSearch = "Qidirish uchun kamida 3 ta belgi kiriting"

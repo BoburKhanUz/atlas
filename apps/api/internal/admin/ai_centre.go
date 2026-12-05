@@ -1,0 +1,298 @@
+package admin
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"lookly/internal/ai"
+	"lookly/internal/config"
+	"lookly/internal/quota"
+	"lookly/internal/store"
+)
+
+// The AI centre (B8.4, docs/plan/B8.md: AI markazi, AI figures from the
+// records): figures computed on request from the AI call records, in
+// periods of Tashkent days.
+
+// tashkent is the calendar the periods and the budget's month count in
+// (Uzbekistan keeps UTC+5 all year).
+var tashkent = time.FixedZone("UTC+5", 5*60*60)
+
+// AIPeriods are the AI centre's periods: their days, today included.
+var AIPeriods = map[string]int{"today": 1, "7d": 7, "30d": 30}
+
+// AIFigures are the records of a period. FailureShare and AvgLatencyMs are
+// nil with no call left to count; CostUSD is nil when the cost is unknown
+// (a successful call of a real provider without prices), never 0 then.
+type AIFigures struct {
+	Calls, Failures           int
+	FailureShare              *float64
+	AvgLatencyMs              *int
+	InputTokens, OutputTokens int64
+	CostUSD                   *float64
+}
+
+// AIPart is the figures of one part of the app.
+type AIPart struct {
+	Feature ai.Feature
+	Figures AIFigures
+}
+
+// AIModel is the figures of one provider and model.
+type AIModel struct {
+	Provider, Model string
+	Figures         AIFigures
+}
+
+// AIFailure is a failed call: no user, no text.
+type AIFailure struct {
+	At                                           time.Time
+	Feature, Provider, Model, Outcome, ErrorCode string
+	LatencyMs                                    int
+}
+
+// AIBudget is the Tashkent month's cost against the monthly budget. Share
+// is nil when the cost is unknown or no budget is set.
+type AIBudget struct {
+	Month     string // YYYY-MM
+	CostUSD   *float64
+	BudgetUSD *int
+	Share     *float64
+}
+
+// AIRoute is the provider and model a part asks.
+type AIRoute struct {
+	Feature         ai.Feature
+	Provider, Model string
+}
+
+// AIKey says whether a real provider's key is configured (never the key).
+type AIKey struct {
+	Provider string
+	Set      bool
+}
+
+// PromptVersions are the versions of the prompts and analyses the AI
+// centre shows.
+type PromptVersions struct {
+	Stylist, ClothingAnalysis, OutfitRanking, OutfitEngine, ColorAnalysis string
+}
+
+// AILimit is a part's calls per user and Tashkent day.
+type AILimit struct {
+	Feature ai.Feature
+	Limit   int
+}
+
+// AISettings are the server's AI settings as the AI centre shows them.
+type AISettings struct {
+	Routes      []AIRoute
+	Keys        []AIKey
+	Prompts     PromptVersions
+	DailyLimits []AILimit
+}
+
+// NewAISettings are the settings of cfg; color is the colour analysis's
+// provider and model (the app's own analysis, no model asked).
+func NewAISettings(cfg config.AI, color AIRoute, prompts PromptVersions) AISettings {
+	type route struct {
+		feature              ai.Feature
+		provider, model, key string
+	}
+	routes := []route{
+		{ai.ClothingAnalysis, cfg.Vision.Provider, cfg.Vision.Model, cfg.Vision.APIKey},
+		{ai.OutfitExplanation, cfg.Outfit.Provider, cfg.Outfit.Model, cfg.Outfit.APIKey},
+		{ai.StylistChat, cfg.Stylist.Provider, cfg.Stylist.Model, cfg.Stylist.APIKey},
+	}
+	out := AISettings{Routes: []AIRoute{}, Keys: []AIKey{}, Prompts: prompts, DailyLimits: []AILimit{}}
+	for _, r := range routes {
+		out.Routes = append(out.Routes, AIRoute{Feature: r.feature, Provider: r.provider, Model: r.model})
+		if r.provider != config.AIGemini && r.provider != config.AIOpenAI {
+			continue
+		}
+		// A provider's key is set when every part that asks it has one.
+		i := slices.IndexFunc(out.Keys, func(k AIKey) bool { return k.Provider == r.provider })
+		if i < 0 {
+			out.Keys = append(out.Keys, AIKey{Provider: r.provider, Set: r.key != ""})
+		} else if r.key == "" {
+			out.Keys[i].Set = false
+		}
+	}
+	color.Feature = ai.ColorAnalysis
+	out.Routes = append(out.Routes, color)
+	for _, f := range quota.Limited() {
+		if limit, ok := quota.Limit(f); ok {
+			out.DailyLimits = append(out.DailyLimits, AILimit{Feature: f, Limit: limit})
+		}
+	}
+	return out
+}
+
+// AICentre is the AI centre of a period.
+type AICentre struct {
+	Period         string
+	From, To       time.Time
+	Totals         AIFigures
+	Previous       AIFigures
+	Parts          []AIPart
+	Models         []AIModel
+	RecentFailures []AIFailure
+	Budget         AIBudget
+	Settings       AISettings
+}
+
+// Budgets reads the monthly AI budget (*appsettings.Service).
+type Budgets interface {
+	MonthlyAIBudget(ctx context.Context) (*int, error)
+}
+
+// AICentreService computes the AI centre.
+type AICentreService struct {
+	pool     *pgxpool.Pool
+	budgets  Budgets
+	settings AISettings
+}
+
+// NewAICentre is an AICentreService.
+func NewAICentre(pool *pgxpool.Pool, budgets Budgets, settings AISettings) *AICentreService {
+	return &AICentreService{pool: pool, budgets: budgets, settings: settings}
+}
+
+// figureLevels are the levels of store.AdminAiFigures' rows.
+const (
+	levelPart  = 3
+	levelModel = 4
+	levelTotal = 7
+)
+
+// Read is the AI centre of period (a key of AIPeriods), on the database
+// clock that stamped the records, read in one snapshot.
+func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, error) {
+	days, ok := AIPeriods[period]
+	if !ok {
+		return AICentre{}, fmt.Errorf("ai centre: unknown period %q", period)
+	}
+	budget, err := s.budgets.MonthlyAIBudget(ctx)
+	if err != nil {
+		return AICentre{}, err
+	}
+	out := AICentre{Period: period, Settings: s.settings}
+	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		clock, err := q.AdminAiNow(ctx)
+		if err != nil {
+			return fmt.Errorf("read the clock: %w", err)
+		}
+		now := clock.Time.UTC()
+		local := now.In(tashkent)
+		today := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, tashkent)
+		out.From, out.To = today.AddDate(0, 0, 1-days).UTC(), now
+		// The period ends with today (no record is later than the clock).
+		end := today.AddDate(0, 0, 1)
+		current, err := figuresOf(ctx, q, out.From, end)
+		if err != nil {
+			return err
+		}
+		previous, err := figuresOf(ctx, q, out.From.AddDate(0, 0, -days), out.From)
+		if err != nil {
+			return err
+		}
+		monthStart := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, tashkent)
+		month, err := figuresOf(ctx, q, monthStart, monthStart.AddDate(0, 1, 0))
+		if err != nil {
+			return err
+		}
+		out.Totals, out.Previous = current.total, previous.total
+		out.Models = current.models
+		out.Parts = []AIPart{}
+		for _, f := range quota.Limited() {
+			out.Parts = append(out.Parts, AIPart{Feature: f, Figures: current.parts[f]})
+		}
+		out.Budget = AIBudget{Month: monthStart.Format("2006-01"), CostUSD: month.total.CostUSD, BudgetUSD: budget}
+		if month.total.CostUSD != nil && budget != nil {
+			share := *month.total.CostUSD / float64(*budget)
+			out.Budget.Share = &share
+		}
+		failures, err := q.AdminAiRecentFailures(ctx)
+		if err != nil {
+			return fmt.Errorf("read the last failures: %w", err)
+		}
+		out.RecentFailures = []AIFailure{}
+		for _, r := range failures {
+			out.RecentFailures = append(out.RecentFailures, AIFailure{
+				At: r.At.UTC(), Feature: r.Feature, Provider: r.Provider, Model: r.Model, Outcome: r.Outcome, ErrorCode: r.ErrorCode, LatencyMs: int(r.LatencyMs),
+			})
+		}
+		return nil
+	})
+	if err != nil {
+		return AICentre{}, err
+	}
+	return out, nil
+}
+
+// periodFigures are a period's figures in all, per part and per model (the
+// most calls first).
+type periodFigures struct {
+	total  AIFigures
+	parts  map[ai.Feature]AIFigures
+	models []AIModel
+}
+
+// noCalls are the figures of no call: nothing spent, nothing to average.
+func noCalls() AIFigures { return AIFigures{CostUSD: new(float64)} }
+
+func figuresOf(ctx context.Context, q *store.Queries, from, to time.Time) (periodFigures, error) {
+	rows, err := q.AdminAiFigures(ctx, store.AdminAiFiguresParams{
+		FromAt: pgtype.Timestamptz{Time: from.UTC(), Valid: true}, ToAt: pgtype.Timestamptz{Time: to.UTC(), Valid: true},
+	})
+	if err != nil {
+		return periodFigures{}, fmt.Errorf("read the AI figures: %w", err)
+	}
+	out := periodFigures{total: noCalls(), parts: map[ai.Feature]AIFigures{}, models: []AIModel{}}
+	for _, f := range quota.Limited() {
+		out.parts[f] = noCalls()
+	}
+	for _, r := range rows {
+		figures, err := figuresFrom(r)
+		if err != nil {
+			return periodFigures{}, err
+		}
+		switch r.Level {
+		case levelTotal:
+			out.total = figures
+		case levelPart:
+			out.parts[ai.Feature(r.Feature)] = figures
+		case levelModel:
+			out.models = append(out.models, AIModel{Provider: r.Provider, Model: r.Model, Figures: figures})
+		}
+	}
+	return out, nil
+}
+
+// figuresFrom are a row's figures: the share and the average over the
+// calls not cancelled; the cost unknown while any call is unpriced.
+func figuresFrom(r store.AdminAiFiguresRow) (AIFigures, error) {
+	f := AIFigures{Calls: int(r.Calls), Failures: int(r.Failures), InputTokens: r.InputTokens, OutputTokens: r.OutputTokens}
+	if counted := r.Calls - r.Cancelled; counted > 0 {
+		share := float64(r.Failures) / float64(counted)
+		avg := int(math.Round(float64(r.LatencyMsSum) / float64(counted)))
+		f.FailureShare, f.AvgLatencyMs = &share, &avg
+	}
+	if r.Unpriced == 0 {
+		cost, err := strconv.ParseFloat(r.CostUsd, 64)
+		if err != nil {
+			return AIFigures{}, fmt.Errorf("read the AI cost %q: %w", r.CostUsd, err)
+		}
+		f.CostUSD = &cost
+	}
+	return f, nil
+}
