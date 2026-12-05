@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Activity, ArrowLeft, CreditCard, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeft, FileText, CreditCard, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded } from '@/lib/admin/api'
 import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
@@ -29,7 +29,10 @@ const NAV: NavItem[] = [
   { href: '/admin/outfits', key: 'outfits', icon: Images },
 ]
 // After Obuna va to‘lovlar.
-const NAV_AFTER: NavItem[] = [{ href: '/admin/status', key: 'status', icon: Activity }]
+const NAV_AFTER: NavItem[] = [
+  { href: '/admin/status', key: 'status', icon: Activity },
+  { href: '/admin/audit', key: 'audit', icon: FileText },
+]
 
 const AdminContext = createContext<AdminProfile | null>(null)
 

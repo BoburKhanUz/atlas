@@ -1,5 +1,8 @@
+import { createTranslator } from 'next-intl'
+import uzMessages from '../../../messages/uz.json'
 import { formatUsd, monthName } from './format'
 import { BLOCK_REASON_LABELS, ROLE_LABELS, type AuditAction } from './labels'
+import type { AuditEntry } from './types'
 
 /**
  * The audit log's Tafsilot and Obyekt in Uzbek (docs/plan/B8.md: Audit
@@ -7,6 +10,39 @@ import { BLOCK_REASON_LABELS, ROLE_LABELS, type AuditAction } from './labels'
  * action; a key the panel does not know yet is shown as sent, so a newer
  * server never hides a detail.
  */
+
+const tDashboard = createTranslator({ locale: 'uz', messages: uzMessages, namespace: 'admin.dashboard' })
+
+/** Who made an entry, as So‘nggi amallar and Audit jurnali name them: an admin by name (else e-mail), the server command, the server itself, or an address that is no admin's. */
+export function actorName(a: AuditEntry['actor']): string {
+  if (a.kind === 'admin') return a.name ?? a.email
+  if (a.kind === 'command') return tDashboard('actorCommand')
+  if (a.kind === 'server') return tDashboard('actorServer')
+  return tDashboard('actorUnknown', { email: a.email })
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const DAY_MS = 86_400_000
+/** The longest date range the audit log is asked for (the API's limit, B8.7b). */
+export const MAX_AUDIT_DAYS = 731
+
+/** A calendar day's midnight (UTC) in milliseconds; null for anything but a real YYYY-MM-DD day (2026-02-30 is none). */
+function dayOf(text: string): number | null {
+  if (!DATE.test(text)) return null
+  const ms = Date.parse(`${text}T00:00:00Z`)
+  return Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== text ? null : ms
+}
+
+/** A date range's mistake as the API would refuse it, or null: both days needed, "Gacha" not before "Dan", at most 731 days apart. */
+export function rangeError(from: string, to: string): 'datesMissing' | 'datesOrder' | 'datesTooLong' | null {
+  const start = dayOf(from)
+  const end = dayOf(to)
+  if (start === null || end === null) return 'datesMissing'
+  const days = (end - start) / DAY_MS
+  if (days < 0) return 'datesOrder'
+  if (days > MAX_AUDIT_DAYS) return 'datesTooLong'
+  return null
+}
 
 const SIGN_IN_FAILURE: Record<string, string> = {
   unknown_or_disabled: 'Bunday faol admin yo‘q',

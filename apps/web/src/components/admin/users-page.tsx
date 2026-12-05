@@ -1,14 +1,15 @@
 'use client'
 
-import { useState, type FormEvent, type ReactNode } from 'react'
+import type { FormEvent } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { ChevronLeft, ChevronRight, Search, SearchX } from 'lucide-react'
+import { Search } from 'lucide-react'
 import { formatCount, tashkentDate, tashkentDateTime } from '@/lib/admin/format'
 import { USER_STATUS_LABELS } from '@/lib/admin/labels'
 import type { AdminUserList } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
+import { FilterSelect, Nobody, Pager, lastPage, pageOf, pick, useListAddress, useTypedText } from './list'
 import { AdminPage } from './shell'
 import { CARD, LoadError, Pill, PrimaryButton, Skeleton } from './ui'
 import { useAdminData } from './use-admin-data'
@@ -30,17 +31,6 @@ type Joined = (typeof JOINED)[number]
 const PAGE_SIZE = 25
 const MIN_SEARCH = 3
 
-/** The address's value when it is one of `allowed`, else the first. */
-function pick<T extends string>(value: string | null, allowed: readonly T[]): T {
-  return allowed.includes(value as T) ? (value as T) : allowed[0]
-}
-
-/** The page of the address: a whole number from 1, else 1. */
-function pageOf(value: string | null): number {
-  const n = Number(value)
-  return Number.isInteger(n) && n >= 1 && n <= 10000 ? n : 1
-}
-
 function useFilters() {
   const params = useSearchParams()
   const search = (params.get('search') ?? '').trim()
@@ -52,25 +42,6 @@ function useFilters() {
     joined: pick<Joined>(params.get('joined'), JOINED),
     page: pageOf(params.get('page')),
   }
-}
-
-function FilterSelect<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
-  return (
-    <label className="flex min-w-0 flex-col gap-1.5 text-sm font-medium">
-      {label}
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value as T)}
-        className="h-11 rounded-xl border border-input bg-card px-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
 }
 
 function UsersTable({ list }: { list: AdminUserList }) {
@@ -119,49 +90,10 @@ function UsersTable({ list }: { list: AdminUserList }) {
   )
 }
 
-const lastPage = (list: AdminUserList) => Math.max(1, Math.ceil(list.total / PAGE_SIZE))
-
-function Nobody({ children }: { children: ReactNode }) {
-  return (
-    <div className="flex flex-col items-center gap-3 px-5 py-12 text-center">
-      <span aria-hidden className="inline-flex size-12 items-center justify-center rounded-2xl bg-secondary text-primary">
-        <SearchX className="size-6" />
-      </span>
-      {children}
-    </div>
-  )
-}
-
-function Pager({ list, onPage }: { list: AdminUserList; onPage: (page: number) => void }) {
-  const t = useTranslations('admin.users')
-  const from = (list.page - 1) * PAGE_SIZE + 1
-  const to = from + list.users.length - 1
-  const last = lastPage(list)
-  if (list.users.length === 0 && list.total <= PAGE_SIZE) return null // nothing to page through
-  const button =
-    'inline-flex min-h-11 items-center gap-1.5 rounded-full border border-border/70 bg-card px-4 text-[15px] font-semibold hover:bg-secondary disabled:pointer-events-none disabled:opacity-50'
-  return (
-    <nav aria-label={t('pages')} className="flex flex-wrap items-center justify-between gap-3 px-1">
-      <p className="text-sm text-muted-foreground">{list.users.length > 0 ? t('range', { from: formatCount(from), to: formatCount(to), total: formatCount(list.total) }) : null}</p>
-      {list.total > PAGE_SIZE && (
-        <div className="flex gap-2">
-          <button type="button" className={button} disabled={list.page <= 1} onClick={() => onPage(list.page - 1)}>
-            <ChevronLeft aria-hidden className="size-4" />
-            {t('previous')}
-          </button>
-          <button type="button" className={button} disabled={list.page >= last} onClick={() => onPage(list.page + 1)}>
-            {t('next')}
-            <ChevronRight aria-hidden className="size-4" />
-          </button>
-        </div>
-      )}
-    </nav>
-  )
-}
-
 function Results({ path, onPage }: { path: string; onPage: (page: number) => void }) {
   const t = useTranslations('admin.users')
   const tErr = useTranslations('admin.errors')
+  const tl = useTranslations('admin.list')
   const { result, retry } = useAdminData<AdminUserList>(path)
   if (result.state === 'loading') {
     return (
@@ -182,8 +114,8 @@ function Results({ path, onPage }: { path: string; onPage: (page: number) => voi
           // A page past the last one (the list got shorter since, or an old link): the users are on an earlier page.
           <Nobody>
             <p className="font-semibold">{t('pastEnd', { total: formatCount(list.total) })}</p>
-            <PrimaryButton type="button" variant="outline" onClick={() => onPage(lastPage(list))}>
-              {t('lastPage')}
+            <PrimaryButton type="button" variant="outline" onClick={() => onPage(lastPage(list.total, PAGE_SIZE))}>
+              {tl('lastPage')}
             </PrimaryButton>
           </Nobody>
         ) : list.users.length === 0 ? (
@@ -194,36 +126,22 @@ function Results({ path, onPage }: { path: string; onPage: (page: number) => voi
           <UsersTable list={list} />
         )}
       </div>
-      <Pager list={list} onPage={onPage} />
+      <Pager page={list.page} pageSize={PAGE_SIZE} shown={list.users.length} total={list.total} onPage={onPage} />
     </>
   )
 }
 
 export function UsersPage() {
   const t = useTranslations('admin.users')
-  const router = useRouter()
-  const pathname = usePathname()
-  const params = useSearchParams()
   const f = useFilters()
+  const go = useListAddress({ status: 'all', joined: 'all' })
   // The box keeps what was typed; the address (and so the list) changes on "Qidirish".
-  const [typed, setTyped] = useState<{ for: string; text: string } | null>(null)
-  const text = typed?.for === f.search ? typed.text : f.search
-
-  const go = (changes: Record<string, string | null>) => {
-    const next = new URLSearchParams(params.toString())
-    for (const [key, value] of Object.entries(changes)) {
-      if (value === null || value === '' || value === 'all') next.delete(key)
-      else next.set(key, value)
-    }
-    if (!('page' in changes)) next.delete('page') // a new search or filter starts from page 1
-    const query = next.toString()
-    router.push(query ? `${pathname}?${query}` : pathname)
-  }
+  const search = useTypedText(f.search)
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    setTyped(null)
-    go({ search: text.trim() })
+    search.clear()
+    go({ search: search.text.trim() })
   }
 
   const query = new URLSearchParams()
@@ -245,12 +163,12 @@ export function UsersPage() {
               <input
                 id="users-search"
                 type="search"
-                value={text}
+                value={search.text}
                 maxLength={254}
                 placeholder={t('searchPlaceholder')}
                 aria-invalid={f.searchTooShort || undefined}
                 aria-describedby={f.searchTooShort ? 'users-search-short' : undefined}
-                onChange={(e) => setTyped({ for: f.search, text: e.target.value })}
+                onChange={(e) => search.type(e.target.value)}
                 className="h-11 w-full rounded-xl border border-input bg-card pl-11 pr-3 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30 aria-invalid:border-destructive"
               />
             </div>

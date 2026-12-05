@@ -186,7 +186,8 @@
         "payments": "Obuna va to‘lovlar",
         "wardrobe": "Garderob statistikasi",
         "outfits": "Obrazlar statistikasi",
-        "status": "Tizim holati"
+        "status": "Tizim holati",
+        "audit": "Audit jurnali"
       },
       "period": {
         "label": "Davr",
@@ -248,7 +249,8 @@
       "when": "Vaqt",
       "actorCommand": "Server buyrug‘i",
       "actorServer": "Server (avtomatik)",
-      "actorUnknown": "{email} (noma’lum)"
+      "actorUnknown": "{email} (noma’lum)",
+      "seeAll": "Hammasini ko‘rish"
     },
     "users": {
       "title": "Foydalanuvchilar",
@@ -274,13 +276,8 @@
         "status": "Holat"
       },
       "none": "Hech kim topilmadi",
-      "range": "{from}–{to} / {total}",
-      "previous": "Oldingi",
-      "next": "Keyingi",
-      "pages": "Sahifalar",
       "noValue": "—",
-      "pastEnd": "Bu sahifada hech kim yo‘q. Jami: {total}",
-      "lastPage": "Oxirgi sahifaga o‘tish"
+      "pastEnd": "Bu sahifada hech kim yo‘q. Jami: {total}"
     },
     "user": {
       "title": "Foydalanuvchi kartasi",
@@ -407,6 +404,49 @@
       "notSet": "Belgilanmagan",
       "leaderEnded": "Yetakchi yo‘q (muddati {time} da tugagan)",
       "paused": "Avtomatik yangilash to‘xtatildi: 10 daqiqa davomida sahifadan foydalanilmadi. Davom ettirish uchun “Yangilash” ni bosing."
+    },
+    "list": {
+      "range": "{from}–{to} / {total}",
+      "previous": "Oldingi",
+      "next": "Keyingi",
+      "pages": "Sahifalar",
+      "lastPage": "Oxirgi sahifaga o‘tish"
+    },
+    "audit": {
+      "title": "Audit jurnali",
+      "admin": "Admin",
+      "action": "Amal",
+      "period": "Davr",
+      "any": "Hammasi",
+      "adminOption": "{name} ({email})",
+      "periods": {
+        "all": "Hammasi",
+        "today": "Bugun",
+        "7d": "7 kun",
+        "30d": "30 kun",
+        "custom": "Sanalar oralig‘i"
+      },
+      "from": "Dan",
+      "to": "Gacha",
+      "show": "Ko‘rsatish",
+      "datesMissing": "Ikkala sanani tanlang",
+      "datesOrder": "“Gacha” sanasi “Dan” sanasidan oldin bo‘lmasin",
+      "datesTooLong": "Oraliq 731 kundan oshmasin",
+      "target": "Obyekt e-maili",
+      "targetPlaceholder": "masalan, aziz@example.com",
+      "search": "Qidirish",
+      "targetShort": "E-mail kamida 3 ta belgidan iborat bo‘lsin",
+      "columns": {
+        "at": "Vaqt",
+        "actor": "Admin",
+        "action": "Amal",
+        "target": "Obyekt",
+        "details": "Tafsilot",
+        "ip": "IP manzil"
+      },
+      "none": "Yozuvlar topilmadi",
+      "pastEnd": "Bu sahifada yozuv yo‘q. Jami: {total}",
+      "noValue": "—"
     }
   }
 }

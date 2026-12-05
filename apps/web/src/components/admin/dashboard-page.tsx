@@ -1,10 +1,12 @@
 'use client'
 
 import type { ReactNode } from 'react'
+import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import {
   Activity,
   BarChart3,
+  ChevronRight,
   Bookmark,
   Clock,
   Database,
@@ -31,6 +33,7 @@ import {
 import { auditTime, bucketLabel, formatCount, formatPercent, formatSeconds, formatUsd, monthName, tashkentDay } from '@/lib/admin/format'
 import { AI_PART_LABELS, AUDIT_ACTION_LABELS, STATUS_STATE_LABELS, type AiPart, type StatusState } from '@/lib/admin/labels'
 import type { AdminAuditList, AdminDashboard, AdminSystemStatus, AuditEntry } from '@/lib/admin/types'
+import { actorName } from '@/lib/admin/audit'
 import { budgetLevel, budgetPercent, type BudgetLevel } from '@/lib/admin/budget'
 import { cn } from '@/lib/utils'
 import { AreaChart, StackedBarChart, type ChartSeries } from './charts'
@@ -323,13 +326,6 @@ function HealthCard() {
 }
 
 /** Who made an entry, as B8.md words them: an admin by name, "Server buyrug‘i", "Server (avtomatik)", a typed e-mail with "(noma’lum)". */
-function actorName(a: AuditEntry['actor'], t: ReturnType<typeof useTranslations<'admin.dashboard'>>) {
-  if (a.kind === 'admin') return a.name ?? a.email
-  if (a.kind === 'command') return t('actorCommand')
-  if (a.kind === 'server') return t('actorServer')
-  return t('actorUnknown', { email: a.email })
-}
-
 const ACTOR_ICON: Record<AuditEntry['actor']['kind'], LucideIcon> = { admin: UserRound, command: SquareTerminal, server: Server, unknown: UserRound }
 
 function RecentCard() {
@@ -347,7 +343,7 @@ function RecentCard() {
           <ul className="flex flex-col">
             {result.data.entries.slice(0, 5).map((e) => {
               const Icon = ACTOR_ICON[e.actor.kind]
-              const actor = actorName(e.actor, t)
+              const actor = actorName(e.actor)
               const action = AUDIT_ACTION_LABELS[e.action]
               const target = e.target?.label
               // One line from 640 px (the whole line in its tooltip); on a phone the line wraps and the target takes its own line.
@@ -372,6 +368,10 @@ function RecentCard() {
             })}
           </ul>
         ))}
+      <Link href="/admin/audit" className="mt-auto inline-flex min-h-11 w-fit items-center gap-1.5 text-[15px] font-semibold text-primary hover:underline">
+        {t('seeAll')}
+        <ChevronRight aria-hidden className="size-4" />
+      </Link>
     </Card>
   )
 }

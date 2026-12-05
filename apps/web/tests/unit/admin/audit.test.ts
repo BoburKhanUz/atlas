@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { auditDetails, settingLabel } from '@/lib/admin/audit'
+import { actorName, auditDetails, rangeError, settingLabel } from '@/lib/admin/audit'
 
 // The Tafsilot column (docs/plan/B8.md: Audit jurnali): the details each action records (apps/api/internal/admin), in Uzbek.
 describe('an audit entry’s details', () => {
@@ -39,5 +39,32 @@ describe('a setting’s name in the Obyekt column', () => {
     expect(settingLabel('store.appStoreUrl')).toBe('App Store havolasi')
     expect(settingLabel('ai.monthlyBudgetUsd')).toBe('AI byudjeti')
     expect(settingLabel('feature.x')).toBe('feature.x')
+  })
+})
+
+describe('who made an entry', () => {
+  it('an admin by name, else by e-mail; the server command; the server; an address that is no admin’s', () => {
+    expect(actorName({ kind: 'admin', id: 'a1', name: 'Dilnoza', email: 'd@example.test' })).toBe('Dilnoza')
+    expect(actorName({ kind: 'admin', id: 'a1', name: null, email: 'd@example.test' })).toBe('d@example.test')
+    expect(actorName({ kind: 'command', id: null, name: null, email: 'server command' })).toBe('Server buyrug‘i')
+    expect(actorName({ kind: 'server', id: null, name: null, email: 'server' })).toBe('Server (avtomatik)')
+    expect(actorName({ kind: 'unknown', id: null, name: null, email: 'guess@example.test' })).toBe('guess@example.test (noma’lum)')
+  })
+})
+
+describe('a date range for the audit log', () => {
+  it('both real days, "Gacha" not before "Dan", at most 731 days apart', () => {
+    expect(rangeError('2026-12-01', '2026-12-01')).toBeNull()
+    expect(rangeError('2024-12-01', '2026-12-02')).toBeNull() // 731 days (2025 has 365, 2026-12-02 is 366 more)
+    expect(rangeError('2024-12-01', '2026-12-03')).toBe('datesTooLong') // 732
+    expect(rangeError('2026-12-05', '2026-12-04')).toBe('datesOrder')
+  })
+  it('a missing, malformed or impossible day is no day', () => {
+    expect(rangeError('', '2026-12-01')).toBe('datesMissing')
+    expect(rangeError('2026-12-01', '')).toBe('datesMissing')
+    expect(rangeError('2026-2-1', '2026-12-01')).toBe('datesMissing')
+    expect(rangeError('2026-02-30', '2026-03-05')).toBe('datesMissing') // not rolled over to 2 March
+    expect(rangeError('2026-01-01', '2026-13-01')).toBe('datesMissing')
+    expect(rangeError('2028-02-29', '2028-03-01')).toBeNull() // a leap day
   })
 })
