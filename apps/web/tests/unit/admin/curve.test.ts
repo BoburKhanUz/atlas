@@ -42,6 +42,23 @@ describe('monotonePath', () => {
     expect(Math.max(...ys(zigzag))).toBeLessThanOrEqual(180)
   })
 
+  it('flattens steep neighbouring tangents so a bend never passes the next point (the Fritsch–Carlson step)', () => {
+    // without the step, the second segment's first control point falls below the floor (y 200)
+    const d = monotonePath([
+      [0, 200],
+      [10, 199],
+      [20, 100],
+      [30, 100],
+    ])
+    expect(Math.max(...ys(d))).toBeLessThanOrEqual(200)
+    // every control point lies between its segment's two ends
+    const p = numbers(d)
+    for (let i = 2; i + 5 < p.length; i += 6) {
+      const [ya, c1, c2, yb] = [p[i - 1], p[i + 1], p[i + 3], p[i + 5]]
+      for (const c of [c1, c2]) expect(c >= Math.min(ya, yb) && c <= Math.max(ya, yb)).toBe(true)
+    }
+  })
+
   it('stays flat along equal values', () => {
     const d = monotonePath([
       [0, 50],

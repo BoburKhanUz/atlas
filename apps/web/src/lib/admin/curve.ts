@@ -2,7 +2,7 @@
 const n = (v: number) => String(Math.round(v * 100) / 100)
 
 /**
- * A smooth SVG path through the points (x increasing) that never bends past
+ * A smooth SVG path through the points (x strictly increasing) that never bends past
  * its neighbours: monotone cubic interpolation (Fritsch–Carlson). Between two
  * points the curve stays within their values, so a peak is never drawn higher
  * than it is and a line never dips below the axis.

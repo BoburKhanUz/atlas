@@ -221,7 +221,7 @@ function BudgetCard({ d }: { d: AdminDashboard }) {
   const t = useTranslations('admin.dashboard')
   const { budget } = d
   const share = budget.share
-  const level = budgetLevel(share)
+  const level = budgetLevel(budget.costUsd, budget.budgetUsd)
   const fill: Record<BudgetLevel, string> = { violet: 'bg-accent-bright', amber: 'bg-warning', red: 'bg-destructive' }
   const tone: Record<BudgetLevel, PillTone> = { violet: 'primary', amber: 'warning', red: 'danger' }
   const cost = budget.costUsd === null ? t('costUnknown') : formatUsd(budget.costUsd)
@@ -246,6 +246,7 @@ function BudgetCard({ d }: { d: AdminDashboard }) {
               </Pill>
             )}
           </div>
+          {budget.costUsd === null && <p className="text-sm text-muted-foreground">{t('costUnknownHint')}</p>}
           {level && share !== null && (
             <div className="pb-5">
               <div
@@ -383,7 +384,7 @@ function HealthCard() {
   )
 }
 
-/** Who made an entry: an admin by name; the server command and the worker by what they are; an unknown e-mail as typed. */
+/** Who made an entry, as B8.md words them: an admin by name, "Server buyrug‘i", "Server (avtomatik)", a typed e-mail with "(noma’lum)". */
 function actorName(a: AuditEntry['actor'], t: ReturnType<typeof useTranslations<'admin.dashboard'>>) {
   if (a.kind === 'admin') return a.name ?? a.email
   if (a.kind === 'command') return t('actorCommand')
@@ -419,7 +420,7 @@ function RecentCard() {
                     <span className="font-semibold">{actor}</span>
                     <span> · {action}</span>
                     {target && (
-                      <span className="block break-all text-muted-foreground sm:inline sm:break-normal">
+                      <span className="block text-muted-foreground [overflow-wrap:anywhere] sm:inline sm:[overflow-wrap:normal]">
                         <span className="hidden sm:inline"> · </span>
                         {target}
                       </span>

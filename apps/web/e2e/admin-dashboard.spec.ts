@@ -134,7 +134,7 @@ test.describe('admin dashboard', () => {
     const chart = page.getByRole('region', { name: 'AI so‘rovlari · 7 kun', exact: true })
     await expect(chart.locator('[data-bucket]')).toHaveCount(n)
     await expect(chart.locator('[data-bucket]').first().locator('rect, path')).toHaveCount(3) // a part with no call draws nothing
-    // the legend beside the bars: each part, its count and its share of all calls (the design's "(40%)")
+    // the legend under the bars: each part, its count and its share of all calls (the design's "(40%)")
     const legend = chart.getByRole('listitem')
     const sum = (n * (n + 1)) / 2 // 1 + 2 + … + n
     await expect(legend).toHaveText([`Kiyim tahlili${spaced(sum)}(25%)`, `Obraz tushuntirishi${spaced(sum)}(25%)`, 'Stilist suhbati0(0%)', `Rang tahlili${spaced(2 * sum)}(50%)`])
@@ -172,10 +172,11 @@ test.describe('admin dashboard', () => {
       const meter = budget.getByRole('meter', { name: 'Byudjetning ishlatilgan qismi' })
       if (costUsd === null || share === null) {
         await expect(budget).toContainText('Narx noma’lum / $400,00') // unknown, never $0
+        await expect(budget).toContainText('Narxni hisoblash uchun ma’lumot yetarli emas')
         await expect(meter).toHaveCount(0)
       } else {
         await expect(budget).toContainText(`$${costUsd},00 / $400,00`)
-        await expect(budget).toContainText(`${Math.round(share * 100)}%`)
+        await expect(budget.locator('.rounded-full', { hasText: new RegExp(`^${Math.round(share * 100)}%$`) })).toHaveCount(1) // the pill
         await expect(meter).toHaveAttribute('aria-valuenow', String(Math.round(share * 100)))
       }
       await expect(budget).toContainText('70% va 90% da ogohlantirish yuboriladi')
@@ -187,10 +188,10 @@ test.describe('admin dashboard', () => {
   })
 
   test('AI sifati: the failed share, the average answer and the corrected share; a share not measured has no data', async ({ page }) => {
-    let failureShare: number | null = 0.008
+    let measured = true
     await page.route('**/api/admin/v1/dashboard*', async (route) => {
       const real = (await (await route.fetch()).json()) as Dashboard
-      const current = { ...real.ai.current, failureShare, avgLatencyMs: 2400 }
+      const current = { ...real.ai.current, failureShare: measured ? 0.008 : null, avgLatencyMs: measured ? 2400 : null }
       const corrections = { analysedItems: 50, correctedItems: 3, correctedShare: 0.06 }
       await route.fulfill({ json: { ...real, ai: { ...real.ai, current }, corrections }, headers: { 'cache-control': 'no-store' } })
     })
@@ -202,16 +203,20 @@ test.describe('admin dashboard', () => {
     await expect(row('Foydalanuvchi tuzatgan')).toContainText('6%')
     await expect(quality).toContainText('AI tomonidan aniqlangan kiyimlardan foydalanuvchilar tuzatgan ulush.')
 
-    failureShare = null
+    // no AI call left to count: both AI figures have no data, the corrected share still shows
+    measured = false
     const answer = page.waitForResponse((r) => isDashboard(r))
     await page.reload()
     await answer
     await expect(row('Xatolar')).toContainText('Hozircha ma’lumot yo‘q')
-    await expect(row('O‘rtacha javob')).toContainText('2,4 s')
-    await expect(row('O‘rtacha javob')).not.toContainText('Hozircha ma’lumot yo‘q')
+    await expect(row('O‘rtacha javob')).toContainText('Hozircha ma’lumot yo‘q')
+    await expect(row('Foydalanuvchi tuzatgan')).toContainText('6%')
+    await expect(row('Foydalanuvchi tuzatgan')).not.toContainText('Hozircha ma’lumot yo‘q')
   })
 
   test('Tizim holati: each part with its state; the measured time beside it, in a warning pill when slow; none when not measured', async ({ page }) => {
+    // first no OpenAI call yet (unknown, no time), then three calls that all failed (down, with their time)
+    let openai: Record<string, unknown> = { state: 'unknown', calls: 0, failed: 0, medianMs: null }
     await page.route('**/api/admin/v1/status', async (route) => {
       const real = await (await route.fetch()).json()
       await route.fulfill({
@@ -219,9 +224,9 @@ test.describe('admin dashboard', () => {
           ...real,
           api: { ...real.api, state: 'ok' },
           database: { ...real.database, state: 'ok', pingMs: 28 },
-          worker: { ...real.worker, state: 'unknown' },
+          worker: { ...real.worker, state: 'down', leaderUntil: null },
           storage: { ...real.storage, state: 'slow', checkMs: 2345 },
-          openai: { ...real.openai, state: 'down', medianMs: null },
+          openai: { ...real.openai, ...openai },
         },
         headers: { 'cache-control': 'no-store' },
       })
@@ -231,15 +236,50 @@ test.describe('admin dashboard', () => {
     await expect(item('API')).toContainText('Ishlayapti')
     await expect(item('Ma’lumotlar bazasi')).toContainText('Ishlayapti')
     await expect(item('Ma’lumotlar bazasi')).toContainText('28 ms')
-    await expect(item('Fon ishlari')).toContainText('Ma’lumot yo‘q')
+    await expect(item('Fon ishlari')).toContainText('Ishlamayapti')
     await expect(item('Fayl ombori')).toContainText('Sekin')
     await expect(item('Fayl ombori').getByText('2 345 ms')).toHaveClass(/bg-warning-soft/)
-    await expect(item('OpenAI')).toContainText('Ishlamayapti')
+    await expect(item('OpenAI')).toContainText('Ma’lumot yo‘q')
     await expect(item('OpenAI')).not.toContainText(' ms')
-    // the slow time stays inside its card
-    const card = await page.getByRole('region', { name: 'Tizim holati' }).boundingBox()
+    // the slow time stays inside its row (a fixed column let it run into the card's padding)
+    const line = await item('Fayl ombori').boundingBox()
     const pill = await item('Fayl ombori').getByText('2 345 ms').boundingBox()
-    expect(pill!.x + pill!.width).toBeLessThanOrEqual(card!.x + card!.width)
+    expect(pill!.x + pill!.width).toBeLessThanOrEqual(line!.x + line!.width)
+
+    openai = { state: 'down', calls: 3, failed: 3, medianMs: 900 }
+    const again = page.waitForResponse((r) => r.url().endsWith('/api/admin/v1/status'))
+    await page.reload()
+    await again
+    await expect(item('OpenAI')).toContainText('Ishlamayapti')
+    await expect(item('OpenAI')).toContainText('900 ms')
+  })
+
+  test('So‘nggi amallar names each kind of author as B8.md words them', async ({ page }) => {
+    const entry = (id: number, actor: Record<string, unknown>, action: string) => ({ id, at: new Date().toISOString(), actor, action, target: null, details: {}, ip: null })
+    await page.route('**/api/admin/v1/audit*', (route) =>
+      route.fulfill({
+        json: {
+          entries: [
+            entry(4, { kind: 'admin', id: '00000000-0000-4000-8000-000000000001', name: 'Aziz Karimov', email: 'aziz@example.com' }, 'admin.signed_in'),
+            entry(3, { kind: 'command', id: null, name: null, email: 'new@example.com' }, 'admin.created_by_command'),
+            entry(2, { kind: 'server', id: null, name: null, email: '' }, 'ai.budget_warning_sent'),
+            entry(1, { kind: 'unknown', id: null, name: null, email: 'stranger@example.com' }, 'admin.sign_in_failed'),
+          ],
+          page: 1,
+          pageSize: 50,
+          total: 4,
+          admins: [],
+        },
+        headers: { 'cache-control': 'no-store' },
+      }),
+    )
+    await openDashboard(page)
+    const items = page.getByRole('region', { name: 'So‘nggi amallar' }).getByRole('listitem')
+    await expect(items).toHaveCount(4)
+    await expect(items.nth(0)).toContainText('Aziz Karimov · Tizimga kirdi')
+    await expect(items.nth(1)).toContainText('Server buyrug‘i · Admin server buyrug‘i bilan yaratildi')
+    await expect(items.nth(2)).toContainText('Server (avtomatik) · AI byudjeti ogohlantirishi yuborildi')
+    await expect(items.nth(3)).toContainText('stranger@example.com (noma’lum) · Kirish muvaffaqiyatsiz')
   })
 
   test('a period with nothing: each card says "Hozircha ma’lumot yo‘q", not zeros as if measured', async ({ page }) => {
