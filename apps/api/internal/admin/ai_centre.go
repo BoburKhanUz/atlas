@@ -221,13 +221,8 @@ func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, er
 		return AICentre{}, err
 	}
 	out := AICentre{Period: period, Settings: s.settings}
-	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		clock, err := q.AdminAiNow(ctx)
-		if err != nil {
-			return fmt.Errorf("read the clock: %w", err)
-		}
-		w := windowOf(clock.Time, days)
+	err = snapshot(ctx, s.pool, func(q *store.Queries, now time.Time) error {
+		w := windowOf(now, days)
 		out.From, out.To = w.from, w.now
 		current, err := figuresOf(ctx, q, w.from, w.end)
 		if err != nil {
@@ -272,19 +267,28 @@ func (s *AICentreService) MonthBudget(ctx context.Context) (AIBudget, error) {
 		return AIBudget{}, err
 	}
 	var out AIBudget
-	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		clock, err := q.AdminAiNow(ctx)
-		if err != nil {
-			return fmt.Errorf("read the clock: %w", err)
-		}
-		out, err = monthBudget(ctx, q, clock.Time.In(tashkent), budget)
+	err = snapshot(ctx, s.pool, func(q *store.Queries, now time.Time) error {
+		var err error
+		out, err = monthBudget(ctx, q, now.In(tashkent), budget)
 		return err
 	})
 	if err != nil {
 		return AIBudget{}, fmt.Errorf("ai budget: %w", err)
 	}
 	return out, nil
+}
+
+// snapshot runs f in one read-only snapshot of the database, with now on
+// the database clock: every page's figures are read at one instant.
+func snapshot(ctx context.Context, pool *pgxpool.Pool, f func(q *store.Queries, now time.Time) error) error {
+	return pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		clock, err := q.AdminAiNow(ctx)
+		if err != nil {
+			return fmt.Errorf("read the clock: %w", err)
+		}
+		return f(q, clock.Time)
+	})
 }
 
 // monthBudget is the cost of the month of local (a Tashkent time) against

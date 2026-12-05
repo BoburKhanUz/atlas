@@ -92,7 +92,9 @@ type AdminOutfitCountsRow struct {
 // The candidates the generations of [from, to) and of the period before
 // answered with; the outfits last saved in each period and saved now; and
 // the outfits that got each kind of feedback in [from, to), each outfit
-// once per kind.
+// once per kind. The candidates and the saved outfits are counted as the
+// dashboard's AdminDashboardCounts counts them (candidates_shown,
+// saved_outfits): change both or neither.
 func (q *Queries) AdminOutfitCounts(ctx context.Context, arg AdminOutfitCountsParams) (AdminOutfitCountsRow, error) {
 	row := q.db.QueryRow(ctx, adminOutfitCounts,
 		arg.FromAt,
@@ -357,7 +359,7 @@ func (q *Queries) AdminWardrobeCounts(ctx context.Context, arg AdminWardrobeCoun
 }
 
 const adminWardrobeMainColors = `-- name: AdminWardrobeMainColors :many
-SELECT COALESCE(w."colors"::jsonb ->> 0, '')::text AS color, count(*)::int AS items FROM "WardrobeItem" w GROUP BY 1
+SELECT COALESCE(CASE WHEN w."colors" IS JSON ARRAY THEN w."colors"::jsonb ->> 0 END, '')::text AS color, count(*)::int AS items FROM "WardrobeItem" w GROUP BY 1
 `
 
 type AdminWardrobeMainColorsRow struct {
@@ -367,7 +369,8 @@ type AdminWardrobeMainColorsRow struct {
 
 // All items now per main colour: the first of the item's colours (JSON
 // text), the one the outfit engine treats as dominant; empty for an item
-// without a colour.
+// without a colour. Text that is not a JSON array is read as no colour,
+// as the outfit engine reads it, so one bad row cannot fail the page.
 func (q *Queries) AdminWardrobeMainColors(ctx context.Context) ([]AdminWardrobeMainColorsRow, error) {
 	rows, err := q.db.Query(ctx, adminWardrobeMainColors)
 	if err != nil {

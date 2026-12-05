@@ -924,7 +924,7 @@
                 "type": "null"
               }
             ],
-            "description": "Saqlash ulushi: savedOutfits.current / candidates.current; null when there was no candidate. Not capped (owner decision of 2026-12-05): a candidate shown in the period before and saved in this one can make it pass 1."
+            "description": "Saqlash ulushi: savedOutfits.current / candidates.current; null when there was no candidate. Not capped (owner decision of 2026-12-05): saved outfits are not only saved candidates (an outfit can be put together by hand, one candidate can be saved more than once, a candidate of the period before can be saved in this one, and candidates before B8.5 have no record), so it can pass 1."
           },
           "likedShare": {
             "anyOf": [
@@ -980,7 +980,9 @@
                 "items": {
                   "$ref": "#/components/schemas/AdminOutfitOccasion"
                 },
-                "type": "array"
+                "type": "array",
+                "minItems": 6,
+                "maxItems": 6
               },
               "withoutOccasion": {
                 "description": "Candidates of generations asked for no occasion (Tadbir tanlanmagan; owner decision of 2026-12-05).",
@@ -1587,7 +1589,7 @@
           "other"
         ],
         "type": "object",
-        "description": "Eng ko‘p ranglar: the items' main colour (the first, the one the outfit engine treats as dominant) across all wardrobes now. Each item counts once; an item without a colour is left out."
+        "description": "Eng ko‘p ranglar: the items' main colour (the first, the one the outfit engine treats as dominant) across all wardrobes now. Each item counts once; an item without a colour (or whose colours are not a JSON list) is left out; a colour outside the catalog counts in other."
       },
       "AdminWardrobeCorrection": {
         "additionalProperties": false,
@@ -1686,17 +1688,21 @@
             "items": {
               "$ref": "#/components/schemas/AdminWardrobeCategory"
             },
-            "type": "array"
+            "type": "array",
+            "minItems": 7,
+            "maxItems": 7
           },
           "colors": {
             "$ref": "#/components/schemas/AdminWardrobeColors"
           },
           "corrections": {
-            "description": "AI aniqlash sifati: per category, among the items added in the period that were analysed, the share the user corrected (the dashboard's Foydalanuvchi tuzatgan per category); always the 7 categories in the catalog's order.",
+            "description": "AI aniqlash sifati: per category, among the items added in the period that were analysed, the share the user corrected (the dashboard's Foydalanuvchi tuzatgan per category). An item counts under its category now: one the user moved from the category the analysis gave counts under the new one. Always the 7 categories in the catalog's order.",
             "items": {
               "$ref": "#/components/schemas/AdminWardrobeCorrection"
             },
-            "type": "array"
+            "type": "array",
+            "minItems": 7,
+            "maxItems": 7
           },
           "series": {
             "additionalProperties": false,
@@ -6251,7 +6257,7 @@
     },
     "/api/admin/v1/outfits": {
       "get": {
-        "description": "The outfit statistics (Obrazlar statistikasi) for a period of Tashkent days, today included (today, 7d, 30d), against the period just before it of the same length so far: the candidates generated, the outfits saved, the share saved, the feedback, the candidates per occasion, and the candidates and saved outfits per hour (today) or per day. Counts and shares only: no user, no outfit, no text.",
+        "description": "The outfit statistics (Obrazlar statistikasi) for a period of Tashkent days, today included (today, 7d, 30d): the candidates generated and the outfits saved, each against the period just before it of the same length so far; the share saved; the feedback; the candidates per occasion; and the candidates and saved outfits per hour (today) or per day. Counts and shares only: no user, no outfit, no text.",
         "operationId": "getAdminOutfitStatistics",
         "parameters": [
           {
@@ -7041,7 +7047,7 @@
     },
     "/api/admin/v1/wardrobe": {
       "get": {
-        "description": "The wardrobe statistics (Garderob statistikasi) for a period of Tashkent days, today included (today, 7d, 30d), against the period just before it of the same length so far: all items, owners and the average wardrobe now, the items added, the items per category and the main colours now, the corrections of analysed items per category, and the items added per hour (today) or per day. Counts and shares only: no user, no picture, no item.",
+        "description": "The wardrobe statistics (Garderob statistikasi) for a period of Tashkent days, today included (today, 7d, 30d): all items, owners and the average wardrobe now; the items added in the period against the period just before it of the same length so far; the items per category and the main colours now; the corrections of analysed items per category; and the items added per hour (today) or per day. Counts and shares only: no user, no picture, no item.",
         "operationId": "getAdminWardrobeStatistics",
         "parameters": [
           {

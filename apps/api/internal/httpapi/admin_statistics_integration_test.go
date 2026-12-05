@@ -355,6 +355,13 @@ func TestTheOutfitStatisticsCountThePeriodsRecords(t *testing.T) {
 		t.Errorf("today: series %s, want %s", section(t, day, "series"), want)
 	}
 	noPrivateData(t, "the outfit statistics", week, "u1@misol.uz", u1, o1)
+
+	// The dashboard's Faollik counts the same candidates and saved outfits.
+	dash := a.adminDashboard(token, url.Values{"period": {"7d"}})
+	a.is(dash, http.StatusOK, "")
+	if activity := dash.body["activity"].(map[string]any); activity["candidatesShown"] != 10.0 || activity["savedOutfits"] != 2.0 {
+		t.Errorf("the dashboard's activity %v, want 10 candidates and 2 saved outfits as here", activity)
+	}
 }
 
 // The share saved is not capped (owner decision of 2026-12-05): two
@@ -440,5 +447,114 @@ func TestStatisticsShowNoPrivateData(t *testing.T) {
 			a.is(got, http.StatusOK, "")
 			noPrivateData(t, "the "+page+" statistics of "+period, got, phone.email, id)
 		}
+	}
+}
+
+// Colours stored as text that is not a JSON list are read as no colour,
+// as the outfit engine reads them: the item is in the totals and its
+// category, not in the colours, and the page still answers.
+func TestTheWardrobeColoursReadTextThatIsNotAListAsNoColour(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	noon := a.databaseAtNoon()
+	token := a.signedInAdmin()
+	u := a.insertUser("u@misol.uz", noon.Add(-time.Hour))
+	for _, colors := range []string{`["white"]`, ``, `red,blue`, `"red"`} {
+		a.insertStatisticsItem(u, "shirt", colors, noon.Add(-time.Hour), false, false)
+	}
+	got := a.adminStatistics(token, "wardrobe", nil)
+	a.is(got, http.StatusOK, "")
+	if want := `{"itemsWithColor":1,"other":{"items":0,"share":0},"top":[{"color":"white","items":1,"share":1}]}`; section(t, got, "colors") != want {
+		t.Errorf("colours %s, want %s", section(t, got, "colors"), want)
+	}
+	if total := got.body["items"].(map[string]any)["total"]; total != 4.0 {
+		t.Errorf("total %v, want 4", total)
+	}
+}
+
+// The periods are [from, to) on the database clock, for the old tables
+// (milliseconds, the UTC wall clock) and the newer ones (instants, in
+// microseconds): a record at today's first instant is today's, one just
+// before is not; yesterday counts until the same time as now (noon), so a
+// record at yesterday noon is in neither period. The hours are half-open
+// too.
+func TestStatisticsPeriodsAreHalfOpen(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	noon := a.databaseAtNoon()
+	token := a.signedInAdmin()
+	today := noon.Add(-12 * time.Hour)
+	yesterdayNoon := today.Add(-12 * time.Hour)
+	u := a.insertUser("u@misol.uz", today.AddDate(0, 0, -3))
+	item := func(at time.Time) { a.insertStatisticsItem(u, "shirt", `["white"]`, at, false, false) }
+	item(today)                                                                    // today, hour 0
+	item(today.Add(-time.Millisecond))                                             // yesterday after noon: neither
+	item(yesterdayNoon)                                                            // neither
+	item(yesterdayNoon.Add(-time.Millisecond))                                     // the period before
+	item(today.Add(5 * time.Hour))                                                 // hour 5
+	item(today.Add(5*time.Hour - time.Millisecond))                                // hour 4
+	a.insertOccasionGeneration(u, today, "work", 1)                                // today
+	a.insertOccasionGeneration(u, today.Add(-time.Microsecond), "work", 2)         // neither
+	a.insertOccasionGeneration(u, yesterdayNoon, "work", 4)                        // neither
+	a.insertOccasionGeneration(u, yesterdayNoon.Add(-time.Microsecond), "work", 8) // before
+	o := a.insertStatisticsOutfit(u, today.AddDate(0, 0, -2), today)               // saved today
+	a.insertStatisticsOutfit(u, today.AddDate(0, 0, -2), today.Add(-time.Microsecond))
+	a.insertStatisticsOutfit(u, today.AddDate(0, 0, -2), yesterdayNoon)
+	a.insertStatisticsOutfit(u, today.AddDate(0, 0, -2), yesterdayNoon.Add(-time.Microsecond))
+	a.insertFeedback(u, o, "liked", today)
+	a.insertFeedback(u, o, "disliked", today.Add(-time.Millisecond))
+
+	w := a.adminStatistics(token, "wardrobe", url.Values{"period": {"today"}})
+	a.is(w, http.StatusOK, "")
+	if added := jsonOf(t, w.body["items"].(map[string]any)["added"]); added != `{"current":3,"previous":1}` {
+		t.Errorf("items added %s, want 3 today and 1 before", added)
+	}
+	buckets := w.body["series"].(map[string]any)["buckets"].([]any)
+	for h, want := range map[int]float64{0: 1, 4: 1, 5: 1} {
+		if got := buckets[h].(map[string]any)["itemsAdded"]; got != want {
+			t.Errorf("hour %d: %v items, want %v", h, got, want)
+		}
+	}
+	out := a.adminStatistics(token, "outfits", url.Values{"period": {"today"}})
+	a.is(out, http.StatusOK, "")
+	for name, want := range map[string]string{
+		"candidates":   `{"current":1,"previous":8}`,
+		"savedOutfits": `{"current":1,"previous":1}`,
+		"feedback":     `{"disliked":0,"liked":1,"rejected":0,"saved":0}`,
+	} {
+		if section(t, out, name) != want {
+			t.Errorf("%s %s, want %s", name, section(t, out, name), want)
+		}
+	}
+}
+
+// A blocked account's clothes, candidates and saved outfits are counted;
+// a deleted account's are gone with it.
+func TestStatisticsCountBlockedAccountsAndNotDeletedOnes(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	noon := a.databaseAtNoon()
+	token := a.signedInAdmin()
+	morning := noon.Add(-3 * time.Hour)
+	for _, email := range []string{"blocked@misol.uz", "gone@misol.uz"} {
+		u := a.insertUser(email, morning)
+		a.insertStatisticsItem(u, "shirt", `["white"]`, morning, false, false)
+		a.insertOccasionGeneration(u, morning, "work", 2)
+		a.insertStatisticsOutfit(u, morning, morning)
+		if email == "gone@misol.uz" {
+			a.exec(`DELETE FROM "User" WHERE id = $1`, u)
+		} else {
+			a.exec(`UPDATE "User" SET "blockedAt" = $2, "blockedReason" = 'spam' WHERE id = $1`, u, morning.Add(time.Hour).UTC())
+		}
+	}
+	w := a.adminStatistics(token, "wardrobe", url.Values{"period": {"today"}})
+	a.is(w, http.StatusOK, "")
+	if want := `{"added":{"current":1,"previous":0},"averagePerOwner":1,"owners":1,"total":1}`; section(t, w, "items") != want {
+		t.Errorf("items %s, want the blocked account's only: %s", section(t, w, "items"), want)
+	}
+	o := a.adminStatistics(token, "outfits", url.Values{"period": {"today"}})
+	a.is(o, http.StatusOK, "")
+	if section(t, o, "candidates") != `{"current":2,"previous":0}` || section(t, o, "savedOutfits") != `{"current":1,"previous":0}` {
+		t.Errorf("candidates %s, saved %s, want the blocked account's only", section(t, o, "candidates"), section(t, o, "savedOutfits"))
 	}
 }

@@ -10,7 +10,9 @@
 -- midnight, so that is exactly "used the app in the period"). An item is
 -- analysed when its analysis ran; corrected when the user corrected it
 -- since. A saved outfit counts in
--- the period it was last saved in. "users_total" is every account, so it
+-- the period it was last saved in. The outfit statistics'
+-- AdminOutfitCounts counts the candidates and saved outfits the same way:
+-- change both or neither. "users_total" is every account, so it
 -- reads the whole table.
 WITH b AS (
   SELECT sqlc.arg(from_at)::timestamptz AT TIME ZONE 'UTC' AS f, sqlc.arg(to_at)::timestamptz AT TIME ZONE 'UTC' AS t,

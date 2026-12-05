@@ -23,8 +23,9 @@ SELECT w."category", count(*)::int AS items FROM "WardrobeItem" w GROUP BY 1;
 -- name: AdminWardrobeMainColors :many
 -- All items now per main colour: the first of the item's colours (JSON
 -- text), the one the outfit engine treats as dominant; empty for an item
--- without a colour.
-SELECT COALESCE(w."colors"::jsonb ->> 0, '')::text AS color, count(*)::int AS items FROM "WardrobeItem" w GROUP BY 1;
+-- without a colour. Text that is not a JSON array is read as no colour,
+-- as the outfit engine reads it, so one bad row cannot fail the page.
+SELECT COALESCE(CASE WHEN w."colors" IS JSON ARRAY THEN w."colors"::jsonb ->> 0 END, '')::text AS color, count(*)::int AS items FROM "WardrobeItem" w GROUP BY 1;
 
 -- name: AdminWardrobeCorrections :many
 -- Per category, the items added in [from, to) that were analysed and those
@@ -49,7 +50,9 @@ SELECT floor(extract(epoch FROM (w."createdAt" AT TIME ZONE 'UTC' - sqlc.arg(fro
 -- The candidates the generations of [from, to) and of the period before
 -- answered with; the outfits last saved in each period and saved now; and
 -- the outfits that got each kind of feedback in [from, to), each outfit
--- once per kind.
+-- once per kind. The candidates and the saved outfits are counted as the
+-- dashboard's AdminDashboardCounts counts them (candidates_shown,
+-- saved_outfits): change both or neither.
 WITH b AS (
   SELECT sqlc.arg(from_at)::timestamptz AT TIME ZONE 'UTC' AS f, sqlc.arg(to_at)::timestamptz AT TIME ZONE 'UTC' AS t
 )

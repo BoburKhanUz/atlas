@@ -2408,7 +2408,7 @@ type AdminOutfitStatistics struct {
 	// SavedOutfits Saqlangan obrazlar: outfits saved in the period and saved now; an outfit counts in the period it was last saved in (outfits saved before B8.5 count when they were stored).
 	SavedOutfits AdminPeriodCount `json:"savedOutfits"`
 
-	// SavedShare Saqlash ulushi: savedOutfits.current / candidates.current; null when there was no candidate. Not capped (owner decision of 2026-12-05): a candidate shown in the period before and saved in this one can make it pass 1.
+	// SavedShare Saqlash ulushi: savedOutfits.current / candidates.current; null when there was no candidate. Not capped (owner decision of 2026-12-05): saved outfits are not only saved candidates (an outfit can be put together by hand, one candidate can be saved more than once, a candidate of the period before can be saved in this one, and candidates before B8.5 have no record), so it can pass 1.
 	SavedShare nullable.Nullable[float64] `json:"savedShare"`
 
 	// Series Candidates and saved outfits per hour of today (from 00:00 to the current hour) or per Tashkent day of the period, oldest first; a bucket with nothing has zeros.
@@ -2590,7 +2590,7 @@ type AdminWardrobeColor struct {
 // AdminWardrobeColorColor A catalog colour.
 type AdminWardrobeColorColor string
 
-// AdminWardrobeColors Eng ko‘p ranglar: the items' main colour (the first, the one the outfit engine treats as dominant) across all wardrobes now. Each item counts once; an item without a colour is left out.
+// AdminWardrobeColors Eng ko‘p ranglar: the items' main colour (the first, the one the outfit engine treats as dominant) across all wardrobes now. Each item counts once; an item without a colour (or whose colours are not a JSON list) is left out; a colour outside the catalog counts in other.
 type AdminWardrobeColors struct {
 	// ItemsWithColor Items with at least one colour (the base of the shares).
 	ItemsWithColor int `json:"itemsWithColor"`
@@ -2627,10 +2627,10 @@ type AdminWardrobeStatistics struct {
 	// Categories Toifalar bo‘yicha kiyimlar: all items now per category, always the catalog's 7 categories in its order.
 	Categories []AdminWardrobeCategory `json:"categories"`
 
-	// Colors Eng ko‘p ranglar: the items' main colour (the first, the one the outfit engine treats as dominant) across all wardrobes now. Each item counts once; an item without a colour is left out.
+	// Colors Eng ko‘p ranglar: the items' main colour (the first, the one the outfit engine treats as dominant) across all wardrobes now. Each item counts once; an item without a colour (or whose colours are not a JSON list) is left out; a colour outside the catalog counts in other.
 	Colors AdminWardrobeColors `json:"colors"`
 
-	// Corrections AI aniqlash sifati: per category, among the items added in the period that were analysed, the share the user corrected (the dashboard's Foydalanuvchi tuzatgan per category); always the 7 categories in the catalog's order.
+	// Corrections AI aniqlash sifati: per category, among the items added in the period that were analysed, the share the user corrected (the dashboard's Foydalanuvchi tuzatgan per category). An item counts under its category now: one the user moved from the category the analysis gave counts under the new one. Always the 7 categories in the catalog's order.
 	Corrections []AdminWardrobeCorrection `json:"corrections"`
 
 	// Items The wardrobes' KPIs.

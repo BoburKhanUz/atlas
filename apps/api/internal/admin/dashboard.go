@@ -6,7 +6,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -92,13 +91,8 @@ func (s *DashboardService) Read(ctx context.Context, period string) (Dashboard, 
 		return Dashboard{}, err
 	}
 	out := Dashboard{Period: period}
-	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		clock, err := q.AdminAiNow(ctx)
-		if err != nil {
-			return fmt.Errorf("read the clock: %w", err)
-		}
-		w := windowOf(clock.Time, days)
+	err = snapshot(ctx, s.pool, func(q *store.Queries, now time.Time) error {
+		w := windowOf(now, days)
 		out.From, out.To = w.from, w.now
 		counts, err := q.AdminDashboardCounts(ctx, store.AdminDashboardCountsParams{
 			FromAt: instant(w.from), ToAt: instant(w.end), PrevFromAt: instant(w.prevFrom), PrevToAt: instant(w.prevTo),
@@ -112,10 +106,7 @@ func (s *DashboardService) Read(ctx context.Context, period string) (Dashboard, 
 			Active: Count{Current: int(counts.UsersActive), Previous: int(counts.UsersActivePrevious)},
 		}
 		out.Corrections = Corrections{Analysed: int(counts.ItemsAnalysed), Corrected: int(counts.ItemsCorrected)}
-		if counts.ItemsAnalysed > 0 {
-			share := float64(counts.ItemsCorrected) / float64(counts.ItemsAnalysed)
-			out.Corrections.Share = &share
-		}
+		out.Corrections.Share = ratio(out.Corrections.Corrected, out.Corrections.Analysed)
 		out.Activity = Activity{
 			ItemsAdded: int(counts.ItemsAdded), CandidatesShown: int(counts.CandidatesShown),
 			SavedOutfits: int(counts.SavedOutfits), StylistMessages: int(counts.StylistMessages),
@@ -159,8 +150,7 @@ func series(ctx context.Context, q *store.Queries, w window, days int) (string, 
 		return "", nil, fmt.Errorf("read the new users per %s: %w", unit, err)
 	}
 	for _, r := range users {
-		// An account later than the clock (none is) has no bucket yet.
-		if r.Bucket >= 0 && int(r.Bucket) < n {
+		if inSeries(r.Bucket, n) {
 			buckets[r.Bucket].NewUsers = int(r.Users)
 		}
 	}
@@ -169,8 +159,7 @@ func series(ctx context.Context, q *store.Queries, w window, days int) (string, 
 		return "", nil, fmt.Errorf("read the AI calls per %s: %w", unit, err)
 	}
 	for _, r := range calls {
-		// A record later than the clock (none is) has no bucket yet.
-		if r.Bucket < 0 || int(r.Bucket) >= n {
+		if !inSeries(r.Bucket, n) {
 			continue
 		}
 		j := slices.Index(parts, ai.Feature(r.Feature))
@@ -191,6 +180,10 @@ func layout(w window, days int) (unit string, length time.Duration, n int) {
 	}
 	return "day", 24 * time.Hour, days
 }
+
+// inSeries reports whether bucket is one of the series' n buckets: a
+// record later than the clock (none is) has none yet.
+func inSeries(bucket int32, n int) bool { return bucket >= 0 && int(bucket) < n }
 
 // instant is t for a timestamptz parameter.
 func instant(t time.Time) pgtype.Timestamptz {

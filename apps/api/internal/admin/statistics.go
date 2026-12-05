@@ -7,7 +7,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/catalog"
@@ -119,14 +118,7 @@ func (s *StatisticsService) read(ctx context.Context, period string, f func(q *s
 	if !ok {
 		return fmt.Errorf("unknown period %q", period)
 	}
-	return pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		clock, err := q.AdminAiNow(ctx)
-		if err != nil {
-			return fmt.Errorf("read the clock: %w", err)
-		}
-		return f(q, windowOf(clock.Time, days), days)
-	})
+	return snapshot(ctx, s.pool, func(q *store.Queries, now time.Time) error { return f(q, windowOf(now, days), days) })
 }
 
 // Wardrobe is the wardrobe statistics of period (one of AIPeriodKeys).
@@ -191,8 +183,7 @@ func (s *StatisticsService) Wardrobe(ctx context.Context, period string) (Wardro
 			return fmt.Errorf("read the items added per %s: %w", unit, err)
 		}
 		for _, r := range added {
-			// An item later than the clock (none is) has no bucket yet.
-			if r.Bucket >= 0 && int(r.Bucket) < n {
+			if inSeries(r.Bucket, n) {
 				out.Series[r.Bucket].ItemsAdded = int(r.Items)
 			}
 		}
@@ -283,8 +274,7 @@ func (s *StatisticsService) Outfits(ctx context.Context, period string) (OutfitS
 			return fmt.Errorf("read the candidates per %s: %w", unit, err)
 		}
 		for _, r := range candidates {
-			// A record later than the clock (none is) has no bucket yet.
-			if r.Bucket >= 0 && int(r.Bucket) < n {
+			if inSeries(r.Bucket, n) {
 				out.Series[r.Bucket].Candidates = int(r.Candidates)
 			}
 		}
@@ -293,8 +283,7 @@ func (s *StatisticsService) Outfits(ctx context.Context, period string) (OutfitS
 			return fmt.Errorf("read the saved outfits per %s: %w", unit, err)
 		}
 		for _, r := range saved {
-			// An outfit saved later than the clock (none is) has no bucket yet.
-			if r.Bucket >= 0 && int(r.Bucket) < n {
+			if inSeries(r.Bucket, n) {
 				out.Series[r.Bucket].SavedOutfits = int(r.Outfits)
 			}
 		}
@@ -309,8 +298,8 @@ func (s *StatisticsService) Outfits(ctx context.Context, period string) (OutfitS
 // inCatalog fails when a counted value is not one of the catalog's: it
 // would have no row, and the card would not add up.
 func inCatalog(counted map[string]int, known []string, what string) error {
-	for v, n := range counted {
-		if n > 0 && !slices.Contains(known, v) {
+	for v := range counted {
+		if !slices.Contains(known, v) {
 			return fmt.Errorf("records of the %s %q, which is not in the catalog", what, v)
 		}
 	}
