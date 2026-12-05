@@ -45,8 +45,14 @@ function sample(real: Status): Status {
   }
 }
 
+/** Signed in on the dashboard, its own status card answered (so a later answer is the status page's own). */
+async function onDashboard(page: Page, label: string) {
+  await signedInSuperAdmin(page, label)
+  await expect(page.getByRole('region', { name: 'Tizim holati' }).getByRole('listitem').first()).toBeVisible()
+}
+
 async function openStatus(page: Page) {
-  await signedInSuperAdmin(page, 'status')
+  await onDashboard(page, 'status')
   const answer = page.waitForResponse((r) => isStatus(r.url()))
   await page.getByRole('navigation', { name: 'Asosiy menyu' }).getByRole('link', { name: 'Tizim holati' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Tizim holati' })).toBeVisible()
@@ -58,7 +64,11 @@ const card = (page: Page, name: string) => page.getByRole('main').getByRole('reg
 test.describe('admin system status', () => {
   test('the real answer: each card’s state, the scheduled jobs by name, the versions', async ({ page }) => {
     const s = await openStatus(page)
-    await expect(page.getByRole('navigation', { name: 'Asosiy menyu' }).getByRole('link', { name: 'Tizim holati' })).toHaveAttribute('aria-current', 'page')
+    const menu = page.getByRole('navigation', { name: 'Asosiy menyu' })
+    await expect(menu.getByRole('link', { name: 'Tizim holati' })).toHaveAttribute('aria-current', 'page')
+    // in the menu after Obuna va to‘lovlar (docs/plan/B8.md: Menu and top bar)
+    const items = await menu.getByRole('listitem').allTextContents()
+    expect(items.findIndex((i) => i.startsWith('Tizim holati'))).toBeGreaterThan(items.findIndex((i) => i.startsWith('Obuna va to‘lovlar')))
     for (const [name, key] of [
       ['API', 'api'],
       ['Ma’lumotlar bazasi', 'database'],
@@ -72,8 +82,7 @@ test.describe('admin system status', () => {
     const rows = card(page, 'Rejali ishlar').locator('tbody tr')
     await expect(rows).toHaveCount(s.jobs.length)
     for (const [i, j] of s.jobs.entries()) await expect(rows.nth(i)).toContainText(JOB[j.kind])
-    await expect(card(page, 'Versiyalar')).toContainText(s.versions.server)
-    await expect(card(page, 'Versiyalar')).toContainText(String(s.versions.schema))
+    await expect(card(page, 'Versiyalar').getByRole('definition')).toHaveText([s.versions.server, String(s.versions.schema), s.versions.minAppVersion ?? 'Belgilanmagan'])
   })
 
   test('every state and figure as the answer gives them, in Tashkent time', async ({ page }) => {
@@ -99,8 +108,8 @@ test.describe('admin system status', () => {
     const rows = card(page, 'Rejali ishlar').locator('tbody tr')
     await expect(rows).toHaveText([
       'Eski yozuvlarni tozalashHar 1 soatda05.12.2026 15:00Ishlayapti',
-      'Keraksiz rasmlarni tozalashHar 6 soatdaHali bajarilmaganIshlamayapti',
-      'AI byudjetini tekshirishHar 15 daqiqadaHali bajarilmaganMa’lumot yo‘q',
+      'Keraksiz rasmlarni tozalashHar 6 soatdaHozircha ma’lumot yo‘qIshlamayapti',
+      'AI byudjetini tekshirishHar 15 daqiqadaHozircha ma’lumot yo‘qMa’lumot yo‘q',
     ])
     const queue = card(page, 'Navbat')
     await expect(queue.getByRole('term')).toHaveText(['Kutmoqda', 'Qayta urinilmoqda', 'Xato (24 soat)'])
@@ -126,9 +135,45 @@ test.describe('admin system status', () => {
     await openStatus(page)
     await expect(card(page, 'Fon ishlari')).toContainText('Yetakchi: 05.12.2026 15:31 gacha')
     await expect(card(page, 'OpenAI')).toContainText('Sekin')
-    await expect(card(page, 'OpenAI')).toContainText('So‘nggi 15 daqiqa: 1 204 so‘rov, 300 xato')
+    await expect(card(page, 'OpenAI')).toContainText('So‘nggi 15 daqiqa: 1 204 so‘rov, 300 xato (24,9%)') // 300 of 1 204
     await expect(card(page, 'OpenAI')).toContainText('Mediana: 16 250 ms')
     await expect(card(page, 'Versiyalar').getByRole('definition').last()).toHaveText('1.2.0')
+  })
+
+  test('figures the answer does not have: no answer, no check yet, a lease that ended, calls with no median, no job', async ({ page }) => {
+    await page.route('**/api/admin/v1/status', async (route) => {
+      const s = sample((await (await route.fetch()).json()) as Status)
+      await route.fulfill({
+        json: {
+          ...s,
+          database: { state: 'down', pingMs: null },
+          worker: { state: 'down', leaderUntil: '2026-12-05T10:20:00Z' }, // ended before checkedAt 10:30
+          storage: { state: 'unknown', checkMs: null, checkedAt: '2026-12-05T10:30:00Z' },
+          openai: { state: 'down', calls: 3, failed: 3, medianMs: null },
+          jobs: [],
+        },
+        headers: { 'cache-control': 'no-store' },
+      })
+    })
+    await openStatus(page)
+    await expect(card(page, 'Ma’lumotlar bazasi')).toContainText('Javob yo‘q')
+    await expect(card(page, 'Fon ishlari')).toContainText('Yetakchi yo‘q (muddati 05.12.2026 15:20 da tugagan)')
+    await expect(card(page, 'Fayl ombori')).toContainText('Hozircha ma’lumot yo‘q')
+    await expect(card(page, 'Fayl ombori')).not.toContainText('Javob yo‘q')
+    await expect(card(page, 'OpenAI')).toContainText('So‘nggi 15 daqiqa: 3 so‘rov, 3 xato (100%)')
+    await expect(card(page, 'OpenAI')).not.toContainText('Mediana')
+    await expect(card(page, 'Rejali ishlar')).toContainText('Hozircha ma’lumot yo‘q')
+    await expect(card(page, 'Rejali ishlar').locator('table')).toHaveCount(0)
+  })
+
+  test('the storage not answering reads "Javob yo‘q"', async ({ page }) => {
+    await page.route('**/api/admin/v1/status', async (route) => {
+      const s = sample((await (await route.fetch()).json()) as Status)
+      await route.fulfill({ json: { ...s, storage: { state: 'down', checkMs: null, checkedAt: s.checkedAt } }, headers: { 'cache-control': 'no-store' } })
+    })
+    await openStatus(page)
+    await expect(card(page, 'Fayl ombori')).toContainText('Ishlamayapti')
+    await expect(card(page, 'Fayl ombori')).toContainText('Javob yo‘q')
   })
 
   test('"Yangilash" and every 30 seconds: the page asks again and shows the new answer', async ({ page }) => {
@@ -153,8 +198,77 @@ test.describe('admin system status', () => {
     await expect(card(page, 'Ma’lumotlar bazasi')).toContainText(`Javob vaqti: ${first + 3} ms`)
   })
 
+  test('the refresh stops after 10 minutes with no use of the page and while the tab is hidden, so a forgotten tab does not keep the session open', async ({ page }) => {
+    await page.clock.install()
+    let n = 0
+    await page.route('**/api/admin/v1/status', async (route) => {
+      n += 1
+      const s = sample((await (await route.fetch()).json()) as Status)
+      await route.fulfill({ json: { ...s, database: { state: 'ok', pingMs: n } }, headers: { 'cache-control': 'no-store' } })
+    })
+    await openStatus(page)
+    const db = card(page, 'Ma’lumotlar bazasi')
+    await expect(db).toContainText(`Javob vaqti: ${n} ms`)
+
+    // no click, key or scroll: every 30 s a refresh, until 10 minutes have passed; then the refreshes stop and the page says so
+    const note = page.getByRole('main').getByRole('status')
+    const start = n
+    let ticks = 0
+    while (!(await note.textContent())?.includes('to‘xtatildi')) {
+      expect(ticks, 'stopped by now').toBeLessThan(25)
+      const before = n
+      await page.clock.fastForward('00:30')
+      ticks += 1
+      await expect.poll(async () => n > before || (await note.textContent())?.includes('to‘xtatildi')).toBe(true)
+      if (n > before) await expect(db).toContainText(`Javob vaqti: ${n} ms`)
+    }
+    expect(ticks * 30).toBeGreaterThanOrEqual(600) // not before 10 minutes
+    expect(n - start).toBeGreaterThanOrEqual(19) // and it refreshed until then
+    const stopped = n
+    await expect(note).toContainText('Avtomatik yangilash to‘xtatildi')
+    await page.clock.fastForward('02:00')
+    expect(n).toBe(stopped)
+
+    // "Yangilash" asks at once and starts the refreshes again
+    await page.getByRole('button', { name: 'Yangilash' }).click()
+    await expect(db).toContainText(`Javob vaqti: ${stopped + 1} ms`)
+    await expect(page.getByRole('main').getByRole('status')).not.toContainText('to‘xtatildi')
+    await page.clock.fastForward('00:31')
+    await expect(db).toContainText(`Javob vaqti: ${stopped + 2} ms`)
+
+    // a hidden tab asks nothing; shown again, it asks at once
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    const hidden = n
+    await page.clock.fastForward('02:00')
+    expect(n).toBe(hidden)
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', { configurable: true, get: () => false })
+      document.dispatchEvent(new Event('visibilitychange'))
+    })
+    await expect(db).toContainText(`Javob vaqti: ${hidden + 1} ms`)
+  })
+
+  test('after a failed answer the page does not ask again by itself: the alert and "Qayta urinish" stay', async ({ page }) => {
+    await page.clock.install()
+    await onDashboard(page, 'status-fail-timer')
+    let asked = 0
+    await page.route('**/api/admin/v1/status', async (route) => {
+      asked += 1
+      await route.fulfill({ status: 500, json: { error: 'Serverda xatolik yuz berdi. Keyinroq qayta urinib ko‘ring.', code: 'INTERNAL', requestId: 'req-e2e' } })
+    })
+    await page.getByRole('navigation', { name: 'Asosiy menyu' }).getByRole('link', { name: 'Tizim holati' }).click()
+    await expect(page.getByRole('main').getByRole('alert')).toContainText('Ma’lumotlarni yuklab bo‘lmadi')
+    const after = asked
+    await page.clock.fastForward('01:30')
+    expect(asked).toBe(after)
+    await expect(page.getByRole('button', { name: 'Qayta urinish' })).toBeVisible()
+  })
+
   test('a failed answer offers "Qayta urinish"; the retry shows the page', async ({ page }) => {
-    await signedInSuperAdmin(page, 'status-fail') // the dashboard asks for the status too: fail only the page's answer
+    await onDashboard(page, 'status-fail') // the dashboard asks for the status too: fail only the page's answer
     let failures = 1
     await page.route('**/api/admin/v1/status', async (route) => {
       if (failures-- > 0) await route.fulfill({ status: 500, json: { error: 'Serverda xatolik yuz berdi. Keyinroq qayta urinib ko‘ring.', code: 'INTERNAL', requestId: 'req-e2e' } })
@@ -174,9 +288,8 @@ test.describe('admin system status', () => {
     await openStatus(page)
     for (const width of [1440, 1280, 768, 390]) {
       await page.setViewportSize({ width, height: 900 })
-      for (const name of ['API', 'Ma’lumotlar bazasi', 'Fon ishlari', 'Fayl ombori', 'OpenAI']) {
-        const title = page.getByRole('main').getByRole('heading', { level: 2, name, exact: true })
-        expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth), `${name} at ${width}`).toBe(true)
+      for (const name of ['API', 'Ma’lumotlar bazasi', 'Fon ishlari', 'Fayl ombori', 'OpenAI', 'Navbat', 'Versiyalar']) {
+        expect(await card(page, name).evaluate((el) => el.scrollWidth <= el.clientWidth), `${name} at ${width}`).toBe(true)
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth), `width ${width}`).toBeLessThanOrEqual(width)
       expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze()).violations, `axe at ${width}`).toEqual([])

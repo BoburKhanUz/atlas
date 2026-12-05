@@ -4,7 +4,7 @@
  * answer the pages receive against the contract (e2e/fixtures.ts).
  */
 import type { CatalogColor, Category, Occasion } from './catalog'
-import type { AiPart, AdminRole, AuditAction, BlockReason, ClientKind, StatusState, UserStatus } from './labels'
+import type { AiPart, AdminRole, AuditAction, BlockReason, ClientKind, JobKind, StatusState, UserStatus } from './labels'
 
 export type Period = 'today' | '7d' | '30d'
 
@@ -47,7 +47,7 @@ export type AdminSystemStatus = {
   worker: { state: StatusState; leaderUntil: string | null }
   storage: { state: StatusState; checkMs: number | null; checkedAt: string }
   openai: { state: StatusState; calls: number; failed: number; medianMs: number | null }
-  jobs: { kind: 'maintenance_cleanup' | 'storage_sweep' | 'ai_budget_check'; intervalMinutes: number; lastSuccessAt: string | null; state: StatusState }[]
+  jobs: { kind: JobKind; intervalMinutes: number; lastSuccessAt: string | null; state: StatusState }[]
   queue: { waiting: number; retrying: number; failed24h: number }
   versions: { server: string; schema: number; minAppVersion: string | null }
 }

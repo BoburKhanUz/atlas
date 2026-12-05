@@ -388,7 +388,7 @@
       "noLeader": "Yetakchi yo‘q",
       "storageCheck": "Tekshiruv: {value} ms",
       "storageCheckedAt": "Tekshirilgan: {time}",
-      "openaiCalls": "So‘nggi 15 daqiqa: {calls} so‘rov, {failed} xato",
+      "openaiCalls": "So‘nggi 15 daqiqa: {calls} so‘rov, {failed} xato ({share})",
       "openaiMedian": "Mediana: {value} ms",
       "openaiNone": "So‘nggi 15 daqiqada so‘rov yo‘q",
       "jobs": "Rejali ishlar",
@@ -396,7 +396,6 @@
       "interval": "Oraliq",
       "lastSuccess": "Oxirgi muvaffaqiyatli",
       "state": "Holat",
-      "never": "Hali bajarilmagan",
       "queue": "Navbat",
       "waiting": "Kutmoqda",
       "retrying": "Qayta urinilmoqda",
@@ -405,7 +404,9 @@
       "server": "Server",
       "schema": "Ma’lumotlar bazasi sxemasi",
       "minApp": "Ilovaning eng eski versiyasi",
-      "notSet": "Belgilanmagan"
+      "notSet": "Belgilanmagan",
+      "leaderEnded": "Yetakchi yo‘q (muddati {time} da tugagan)",
+      "paused": "Avtomatik yangilash to‘xtatildi: 10 daqiqa davomida sahifadan foydalanilmadi. Davom ettirish uchun “Yangilash” ni bosing."
     }
   }
 }

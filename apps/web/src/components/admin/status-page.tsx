@@ -1,15 +1,15 @@
 'use client'
 
-import { useEffect, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
 import { Bot, CalendarClock, Database, HardDrive, ListOrdered, RotateCw, Server, ServerCog, Tag, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { formatCount, formatInterval, tashkentDateTime } from '@/lib/admin/format'
+import { formatCount, formatInterval, formatPercent, tashkentDateTime } from '@/lib/admin/format'
 import { JOB_LABELS, type StatusState } from '@/lib/admin/labels'
 import type { AdminSystemStatus } from '@/lib/admin/types'
 import { AdminPage } from './shell'
 import { StatePill } from './state'
-import { Card, LoadError, Skeleton } from './ui'
+import { Card, EmptyState, LoadError, Skeleton } from './ui'
 import { useAdminData } from './use-admin-data'
 
 /**
@@ -20,6 +20,10 @@ import { useAdminData } from './use-admin-data'
  */
 
 const REFRESH_MS = 30_000
+// Every request renews the admin session, so the refresh stops after 10 minutes with no click, key or scroll
+// (and while the tab is hidden): a forgotten tab then lets the session end by the idle rule.
+const IDLE_MS = 10 * 60_000
+const INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const
 
 function StateCard({ title, icon, state, children }: { title: string; icon: LucideIcon; state: StatusState; children: ReactNode }) {
   return (
@@ -34,7 +38,9 @@ function StateCard({ title, icon, state, children }: { title: string; icon: Luci
 
 function States({ s }: { s: AdminSystemStatus }) {
   const t = useTranslations('admin.status')
+  const te = useTranslations('admin.errors')
   const { api, database, worker, storage, openai } = s
+  const leaderEnded = worker.leaderUntil !== null && Date.parse(worker.leaderUntil) <= Date.parse(s.checkedAt)
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 wide:grid-cols-5">
       <StateCard title={t('api')} icon={Server} state={api.state}>
@@ -45,18 +51,31 @@ function States({ s }: { s: AdminSystemStatus }) {
         <p>{database.pingMs === null ? t('noAnswer') : t('ping', { value: formatCount(database.pingMs) })}</p>
       </StateCard>
       <StateCard title={t('worker')} icon={ServerCog} state={worker.state}>
-        <p>{worker.leaderUntil === null ? t('noLeader') : t('leaderUntil', { time: tashkentDateTime(worker.leaderUntil) })}</p>
+        <p>
+          {worker.leaderUntil === null
+            ? t('noLeader')
+            : leaderEnded
+              ? t('leaderEnded', { time: tashkentDateTime(worker.leaderUntil) })
+              : t('leaderUntil', { time: tashkentDateTime(worker.leaderUntil) })}
+        </p>
       </StateCard>
       <StateCard title={t('storage')} icon={HardDrive} state={storage.state}>
-        <p>{storage.checkMs === null ? t('noAnswer') : t('storageCheck', { value: formatCount(storage.checkMs) })}</p>
-        <p>{t('storageCheckedAt', { time: tashkentDateTime(storage.checkedAt) })}</p>
+        {/* No time: a storage with no check (unknown) has no data; any other state did not answer. */}
+        {storage.checkMs === null && storage.state === 'unknown' ? (
+          <p>{te('noData')}</p>
+        ) : (
+          <>
+            <p>{storage.checkMs === null ? t('noAnswer') : t('storageCheck', { value: formatCount(storage.checkMs) })}</p>
+            <p>{t('storageCheckedAt', { time: tashkentDateTime(storage.checkedAt) })}</p>
+          </>
+        )}
       </StateCard>
       <StateCard title={t('openai')} icon={Bot} state={openai.state}>
         {openai.calls === 0 ? (
           <p>{t('openaiNone')}</p>
         ) : (
           <>
-            <p>{t('openaiCalls', { calls: formatCount(openai.calls), failed: formatCount(openai.failed) })}</p>
+            <p>{t('openaiCalls', { calls: formatCount(openai.calls), failed: formatCount(openai.failed), share: formatPercent(openai.failed / openai.calls) })}</p>
             {openai.medianMs !== null && <p>{t('openaiMedian', { value: formatCount(openai.medianMs) })}</p>}
           </>
         )}
@@ -67,6 +86,14 @@ function States({ s }: { s: AdminSystemStatus }) {
 
 function Jobs({ s }: { s: AdminSystemStatus }) {
   const t = useTranslations('admin.status')
+  const te = useTranslations('admin.errors')
+  if (s.jobs.length === 0) {
+    return (
+      <Card title={t('jobs')} icon={CalendarClock}>
+        <EmptyState icon={CalendarClock} />
+      </Card>
+    )
+  }
   return (
     <Card title={t('jobs')} icon={CalendarClock}>
       {/* On a phone the table may scroll sideways: the scrolling box takes the keyboard focus so it can be scrolled without a mouse. */}
@@ -93,7 +120,7 @@ function Jobs({ s }: { s: AdminSystemStatus }) {
               <tr key={j.kind} className="border-b border-border/70 last:border-0">
                 <td className="py-2.5 pr-3 font-medium">{JOB_LABELS[j.kind]}</td>
                 <td className="py-2.5 pr-3 text-muted-foreground">{formatInterval(j.intervalMinutes)}</td>
-                <td className="whitespace-nowrap py-2.5 pr-3">{j.lastSuccessAt === null ? <span className="text-muted-foreground">{t('never')}</span> : tashkentDateTime(j.lastSuccessAt)}</td>
+                <td className="whitespace-nowrap py-2.5 pr-3">{j.lastSuccessAt === null ? <span className="text-muted-foreground">{te('noData')}</span> : tashkentDateTime(j.lastSuccessAt)}</td>
                 <td className="py-2.5">
                   <StatePill state={j.state} />
                 </td>
@@ -124,22 +151,58 @@ function Figures({ title, icon, rows }: { title: string; icon: LucideIcon; rows:
 export function StatusPage() {
   const t = useTranslations('admin')
   const { result, retry, reload } = useAdminData<AdminSystemStatus>('/status')
+  const [paused, setPaused] = useState(false)
+  const lastInput = useRef(0)
 
-  // Asks again every 30 seconds while the page is open; "Yangilash" asks at once.
   useEffect(() => {
-    const timer = setInterval(reload, REFRESH_MS)
-    return () => clearInterval(timer)
+    lastInput.current = Date.now()
+    const mark = () => {
+      lastInput.current = Date.now()
+    }
+    for (const e of INPUT_EVENTS) window.addEventListener(e, mark, { passive: true })
+    return () => {
+      for (const e of INPUT_EVENTS) window.removeEventListener(e, mark)
+    }
+  }, [])
+
+  // The next refresh is set when an answer has come (never two at once, none after a failure); a hidden tab waits.
+  const data = result.state === 'ready' ? result.data : null
+  useEffect(() => {
+    if (!data || paused) return
+    const timer = setTimeout(() => {
+      if (document.hidden) return
+      if (Date.now() - lastInput.current >= IDLE_MS) setPaused(true)
+      else reload()
+    }, REFRESH_MS)
+    return () => clearTimeout(timer)
+  }, [data, paused, reload])
+
+  // Shown again: the admin is back, so the page asks at once.
+  useEffect(() => {
+    const shown = () => {
+      if (document.hidden || paused) return
+      lastInput.current = Date.now()
+      reload()
+    }
+    document.addEventListener('visibilitychange', shown)
+    return () => document.removeEventListener('visibilitychange', shown)
+  }, [paused, reload])
+
+  const refreshNow = useCallback(() => {
+    lastInput.current = Date.now()
+    setPaused(false)
+    reload()
   }, [reload])
 
   const refresh = (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <Button variant="outline" className="h-11 px-4" onClick={reload}>
+      <Button variant="outline" className="h-11 px-4" onClick={refreshNow}>
         <RotateCw aria-hidden />
         {t('status.refresh')}
       </Button>
-      <p className="text-sm text-muted-foreground">
+      <p role="status" className="text-sm text-muted-foreground">
         {result.state === 'ready' && <span>{t('status.checkedAt', { time: tashkentDateTime(result.data.checkedAt) })} · </span>}
-        {t('status.autoRefresh')}
+        {paused ? <span className="font-semibold text-warning">{t('status.paused')}</span> : t('status.autoRefresh')}
       </p>
     </div>
   )
