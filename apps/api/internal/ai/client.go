@@ -88,8 +88,8 @@ type Recorder interface {
 	RecordCall(ctx context.Context, record CallRecord)
 }
 
-// Recorders tells each of its recorders of a call, in order (the server's
-// monitoring and its call records).
+// Recorders tells each of its recorders of a call (the server's monitoring
+// and its call records).
 type Recorders []Recorder
 
 // RecordCall tells every recorder.

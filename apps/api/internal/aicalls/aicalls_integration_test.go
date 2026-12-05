@@ -144,3 +144,97 @@ func TestARecordIsWrittenAfterTheRequestEndsAndAFailureIsOnlyLogged(t *testing.T
 		t.Errorf("the failed write was not logged:\n%s", log.String())
 	}
 }
+
+// migrated is an empty migrated database with the test clock at at.
+func migrated(t *testing.T, at time.Time) *pgxpool.Pool {
+	t.Helper()
+	pool := dbtest.Empty(t)
+	if err := migrations.Apply(context.Background(), pool); err != nil {
+		t.Fatal(err)
+	}
+	dbtest.InstallTestClock(t, pool)
+	dbtest.SetClock(t, pool, at)
+	return pool
+}
+
+// The record's time is the same instant whatever time zone the database
+// session reads clocks in (the server does not set one).
+func TestARecordsTimeDoesNotDependOnTheSessionsTimeZone(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 5, 7, 30, 0, 0, time.UTC)
+	pool := migrated(t, at)
+	cfg, err := pgxpool.ParseConfig(dbtest.URL(pool))
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg.ConnConfig.RuntimeParams["timezone"] = "Asia/Tashkent"
+	tashkent, err := pgxpool.NewWithConfig(context.Background(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(tashkent.Close)
+	aicalls.New(tashkent, slog.New(slog.DiscardHandler)).RecordCall(context.Background(),
+		ai.CallRecord{Feature: ai.StylistChat, Provider: "openai", Model: "gpt-5-mini", Outcome: "ok"})
+	if got := rows(context.Background(), t, pool); len(got) != 1 || !got[0].at.Equal(at) {
+		t.Fatalf("records %+v, want one at %s", got, at)
+	}
+}
+
+// A call the feature's own time limit cut short is a timeout; one the user
+// left is a failure with the code "cancelled".
+func TestACallCutShortByTheFeaturesTimeLimitIsATimeout(t *testing.T) {
+	t.Parallel()
+	pool := migrated(t, time.Date(2026, 12, 5, 7, 30, 0, 0, time.UTC))
+	r := aicalls.New(pool, slog.New(slog.DiscardHandler))
+	expired, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	r.RecordCall(expired, ai.CallRecord{Feature: ai.StylistChat, Provider: "openai", Model: "gpt-5-mini", Outcome: string(ai.Cancelled), Latency: 50 * time.Second})
+	left, leave := context.WithCancel(context.Background())
+	leave()
+	r.RecordCall(left, ai.CallRecord{Feature: ai.StylistChat, Provider: "openai", Model: "gpt-5-mini", Outcome: string(ai.Cancelled), Latency: time.Second})
+	got := rows(context.Background(), t, pool)
+	if len(got) != 2 || got[0].outcome != "timeout" || got[0].errorCode == nil || *got[0].errorCode != "timeout" ||
+		got[1].outcome != "error" || got[1].errorCode == nil || *got[1].errorCode != "cancelled" {
+		t.Fatalf("records %+v, want a timeout and a cancelled failure", got)
+	}
+}
+
+// Token counts are stored rounded and held to the column's range.
+func TestTokenCountsAreRoundedAndHeldToTheColumn(t *testing.T) {
+	t.Parallel()
+	pool := migrated(t, time.Date(2026, 12, 5, 7, 30, 0, 0, time.UTC))
+	aicalls.New(pool, slog.New(slog.DiscardHandler)).RecordCall(context.Background(), ai.CallRecord{
+		Feature: ai.StylistChat, Provider: "openai", Model: "gpt-5-mini", Outcome: "ok",
+		Usage: ai.Usage{InputTokens: f(899.6), OutputTokens: f(5e12)},
+	})
+	got := rows(context.Background(), t, pool)
+	if len(got) != 1 || got[0].inputTokens == nil || *got[0].inputTokens != 900 || got[0].outputTokens == nil || *got[0].outputTokens != 2147483647 {
+		t.Fatalf("records %+v, want 900 in and 2147483647 out", got)
+	}
+}
+
+// A write the database holds up gives up after about 2 s, logged, so the
+// user's request is not held longer.
+func TestAHeldUpWriteGivesUp(t *testing.T) {
+	t.Parallel()
+	pool := migrated(t, time.Date(2026, 12, 5, 7, 30, 0, 0, time.UTC))
+	ctx := context.Background()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	if _, err := tx.Exec(ctx, `LOCK TABLE "AiCall" IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+	var log bytes.Buffer
+	started := time.Now()
+	aicalls.New(pool, slog.New(slog.NewJSONHandler(&log, nil))).RecordCall(ctx,
+		ai.CallRecord{Feature: ai.StylistChat, Provider: "openai", Model: "gpt-5-mini", Outcome: "ok"})
+	if took := time.Since(started); took < 1500*time.Millisecond || took > 4*time.Second {
+		t.Errorf("the held-up write took %s, want about 2 s", took)
+	}
+	if !strings.Contains(log.String(), "ai call record could not be written") {
+		t.Errorf("not logged:\n%s", log.String())
+	}
+}

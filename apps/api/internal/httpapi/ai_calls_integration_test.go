@@ -8,8 +8,11 @@ import (
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"lookly/internal/golden"
 )
 
 // Every AI provider call leaves a record (B8.4): through the stylist chat
@@ -22,14 +25,7 @@ func TestEachAIProviderCallLeavesARecord(t *testing.T) {
 	w.is(w.chat(map[string]any{"message": "Ertaga nima kiyay?"}, ""), http.StatusServiceUnavailable, "AI_UNAVAILABLE")
 	w.is(w.chat(map[string]any{"message": "Ertaga nima kiyay?"}, ""), http.StatusOK, "")
 
-	rows, err := w.pool.Query(context.Background(), `SELECT to_jsonb(c) - 'id' - 'at' - 'latencyMs' FROM "AiCall" c ORDER BY c."id"`)
-	if err != nil {
-		t.Fatal(err)
-	}
-	records, err := pgx.CollectRows(rows, pgx.RowTo[map[string]any])
-	if err != nil {
-		t.Fatal(err)
-	}
+	records := aiCalls(t, w.api)
 	want := []string{
 		"map[costUsd:<nil> errorCode:auth feature:stylist_chat inputTokens:<nil> model:gpt-stylist-test outcome:error outputTokens:<nil> provider:openai]",
 		"map[costUsd:<nil> errorCode:<nil> feature:stylist_chat inputTokens:900 model:gpt-stylist-test outcome:ok outputTokens:120 provider:openai]",
@@ -44,5 +40,59 @@ func TestEachAIProviderCallLeavesARecord(t *testing.T) {
 		if strings.Contains(fmt.Sprint(records), word) {
 			t.Errorf("the records hold %q", word)
 		}
+	}
+}
+
+// aiCalls are the AI call records, the oldest first, without the id, time
+// and time taken.
+func aiCalls(t *testing.T, a *api) []map[string]any {
+	t.Helper()
+	rows, err := a.pool.Query(context.Background(), `SELECT to_jsonb(c) - 'id' - 'at' - 'latencyMs' FROM "AiCall" c ORDER BY c."id"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	records, err := pgx.CollectRows(rows, pgx.RowTo[map[string]any])
+	if err != nil {
+		t.Fatal(err)
+	}
+	return records
+}
+
+// A provider slower than the stylist's turn: the turn's own time limit ends
+// the call, and its record is a timeout (not a user who left).
+func TestACallTheTurnsTimeLimitEndsIsRecordedAsATimeout(t *testing.T) {
+	t.Parallel()
+	w := newChatWorld(t, chatOptions{deadline: 1500 * time.Millisecond, delay: 3 * time.Second}, grounded())
+	w.is(w.chat(map[string]any{"message": "Salom"}, ""), http.StatusServiceUnavailable, "AI_UNAVAILABLE")
+	want := "[map[costUsd:<nil> errorCode:timeout feature:stylist_chat inputTokens:<nil> model:gpt-stylist-test outcome:timeout outputTokens:<nil> provider:openai]]"
+	if got := fmt.Sprint(aiCalls(t, w.api)); got != want {
+		t.Errorf("records %s, want %s", got, want)
+	}
+}
+
+// The mock answers without a provider and leaves no record.
+func TestTheMockLeavesNoRecord(t *testing.T) {
+	t.Parallel()
+	w := newChatWorld(t, chatOptions{mock: true})
+	w.is(w.chat(map[string]any{"message": "Salom"}, ""), http.StatusOK, "")
+	if got := aiCalls(t, w.api); len(got) != 0 {
+		t.Errorf("the mock left records: %v", got)
+	}
+}
+
+// Each colour analysis (the app's own, no model asked) leaves a record:
+// one that made a profile and one whose file was no picture. No tokens and
+// no cost.
+func TestEachColourAnalysisLeavesARecord(t *testing.T) {
+	t.Parallel()
+	g := golden.LoadColor(t)
+	a := newAPI(t, apiOptions{})
+	m := a.mobileRegister(nil)
+	a.is(a.do(analyzeCall(t, m, filePart("selfie.png", "image/png", selfiePNG(t, g, "largest")))), http.StatusOK, "")
+	a.is(a.do(analyzeCall(t, m, filePart("s.png", "image/png", []byte("not a picture at all")))), http.StatusUnprocessableEntity, "INVALID_IMAGE")
+	want := "[map[costUsd:<nil> errorCode:<nil> feature:color_analysis inputTokens:<nil> model:color-analysis-v2 outcome:ok outputTokens:<nil> provider:deterministic]" +
+		" map[costUsd:<nil> errorCode:error feature:color_analysis inputTokens:<nil> model:color-analysis-v2 outcome:error outputTokens:<nil> provider:deterministic]]"
+	if got := fmt.Sprint(aiCalls(t, a)); got != want {
+		t.Errorf("records:\n%s\nwant:\n%s", got, want)
 	}
 }

@@ -11,7 +11,7 @@ import (
 
 const insertAiCall = `-- name: InsertAiCall :exec
 INSERT INTO "AiCall" ("at", "feature", "provider", "model", "outcome", "errorCode", "latencyMs", "inputTokens", "outputTokens", "costUsd")
-VALUES (atlas_now(), $1, $2, $3, $4, $5,
+VALUES (atlas_now() AT TIME ZONE 'UTC', $1, $2, $3, $4, $5,
         $6, $7, $8, $9::text::numeric)
 `
 
@@ -27,7 +27,9 @@ type InsertAiCallParams struct {
 	CostUsd      *string
 }
 
-// One AI provider call (B8.4): no user and no text (least data).
+// One AI provider call (B8.4): no user and no text (least data). atlas_now()
+// is the UTC wall clock; "at" is timestamptz, so it is read as UTC whatever
+// the session's time zone.
 func (q *Queries) InsertAiCall(ctx context.Context, arg InsertAiCallParams) error {
 	_, err := q.db.Exec(ctx, insertAiCall,
 		arg.Feature,

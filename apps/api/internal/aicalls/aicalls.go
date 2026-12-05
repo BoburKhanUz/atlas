@@ -1,12 +1,13 @@
-// Package aicalls keeps a record of every AI provider call (B8.4,
-// docs/plan/B8.md): time, part, provider, model, outcome, error code, time
-// taken, tokens and cost. No user and no text (least data). The AI centre
+// Package aicalls keeps a record of every AI provider call and every colour
+// analysis (B8.4, docs/plan/B8.md): time, part, provider, model, outcome,
+// error code, time taken, tokens and cost. No user and no text (least data). The AI centre
 // and the budget read them. They are kept 13 months (the scheduled cleanup
 // of B8.7). The mock is no provider and leaves none.
 package aicalls
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"math"
 	"strconv"
@@ -15,6 +16,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/ai"
+	"lookly/internal/database"
 	"lookly/internal/store"
 )
 
@@ -42,7 +44,8 @@ const (
 
 // RecordCall writes the call's record. The call happened whatever became
 // of the request, so the write does not stop when the request's context
-// does; a write that fails is logged and the request goes on.
+// does; it waits at most writeTimeout (it runs inside the request), and a
+// write that fails is logged and the request goes on.
 func (r *Recorder) RecordCall(ctx context.Context, record ai.CallRecord) {
 	fields := record.Fields()
 	params := store.InsertAiCallParams{
@@ -52,10 +55,15 @@ func (r *Recorder) RecordCall(ctx context.Context, record ai.CallRecord) {
 	}
 	if !fields.Success {
 		params.Outcome = OutcomeError
-		if record.Outcome == string(ai.Timeout) {
+		code := fields.ErrorCode
+		// The provider client calls any ended context "cancelled"; one the
+		// feature's own time limit ended is a timeout, not the user leaving.
+		if code == string(ai.Cancelled) && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			code = string(ai.Timeout)
+		}
+		if code == string(ai.Timeout) {
 			params.Outcome = OutcomeTimeout
 		}
-		code := fields.ErrorCode
 		params.ErrorCode = &code
 	}
 	if cost := fields.CostUSD; cost != nil {
@@ -65,7 +73,7 @@ func (r *Recorder) RecordCall(ctx context.Context, record ai.CallRecord) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
 	if err := store.New(r.pool).InsertAiCall(ctx, params); err != nil {
-		r.log.ErrorContext(ctx, "ai call record could not be written", "feature", params.Feature, "outcome", params.Outcome, "err", err.Error())
+		r.log.ErrorContext(ctx, "ai call record could not be written", "feature", params.Feature, "outcome", params.Outcome, "err", database.Describe(err))
 	}
 }
 

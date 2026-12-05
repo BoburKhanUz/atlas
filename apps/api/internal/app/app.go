@@ -146,12 +146,14 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Queue: queue, MailEnabled: cfg.Mail.Enabled(),
 	})
 	forecasts := weather.New(pool, weatherProvider(cfg), limiter, log)
-	// The AI: every call told to the monitoring and kept as a call record
-	// (the AI centre's figures, B8.4), every request to the monitoring, the
-	// day's quotas, the providers the configuration names.
+	// The AI: every call (and every colour analysis) told to the monitoring
+	// and kept as a call record (the AI centre's figures, B8.4), every
+	// request to the monitoring, the day's quotas, the providers the
+	// configuration names.
 	monitor := ai.NewMonitor(log, string(cfg.Env))
+	calls := ai.Recorders{monitor, aicalls.New(pool, log)}
 	quotas := quota.New(pool, monitor, log)
-	models, err := ai.NewClient(cfg.AI, ai.DefaultAddresses, ai.Recorders{monitor, aicalls.New(pool, log)})
+	models, err := ai.NewClient(cfg.AI, ai.DefaultAddresses, calls)
 	if err != nil {
 		return nil, fmt.Errorf("AI providers: %w", err)
 	}
@@ -186,7 +188,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Stylist: stylist.New(stylist.Config{
 			Pool: pool, Keys: keys, Client: models, Quotas: quotas, Monitor: monitor, Route: cfg.AI.Stylist, Rollout: cfg.AI.Rollout, Log: log,
 		}),
-		Colors:        color.NewService(pool, pictures, monitor, quotas, log),
+		Colors:        color.NewService(pool, pictures, calls, quotas, log),
 		Reports:       clienterrors.NewService(limiter, log),
 		Support:       appsettings.New(pool, log),
 		Admin:         admins,
