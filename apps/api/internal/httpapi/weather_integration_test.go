@@ -5,6 +5,7 @@ package httpapi_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
 	"strings"
@@ -158,7 +159,10 @@ func TestAFailingWeatherServiceIsAnInternalErrorAndNoPlaceIsLogged(t *testing.T)
 	m := a.mobileRegister(nil)
 	got := a.do(weatherCall(m, "lat=41.311482&lon=69.240562"))
 	a.is(got, http.StatusInternalServerError, "INTERNAL")
-	if strings.Contains(string(got.raw), "open-meteo") || strings.Contains(string(got.raw), "503") {
+	// The request id is random hex and may hold "503" by chance: it is
+	// left out of the search.
+	answer := strings.ReplaceAll(string(got.raw), fmt.Sprint(got.body["requestId"]), "")
+	if strings.Contains(answer, "open-meteo") || strings.Contains(answer, "503") {
 		t.Errorf("the answer tells the cause: %s", got.raw)
 	}
 	logs := a.logs()

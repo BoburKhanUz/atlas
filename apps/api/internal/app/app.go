@@ -384,11 +384,14 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 	if images == nil {
 		return code
 	}
+	sender := mail.New(cfg.Mail)
+	centre := admin.NewAICentre(pool, appsettings.New(pool, log), AdminAISettings(cfg.AI))
 	client, err := jobs.NewClient(pool, log, jobs.Workers{
 		Cleanup:     maintenance.New(pool),
-		ResetMailer: accounts.NewResetMailer(pool, mail.New(cfg.Mail), cfg.LinkOrigin(), log),
+		ResetMailer: accounts.NewResetMailer(pool, sender, cfg.LinkOrigin(), log),
 		Storage:     images,
 		Sweeper:     wardrobe.NewSweeper(pool, images, log, nil, cfg.SweepMaxRemovals),
+		Budget:      admin.NewBudgetWarner(centre, pool, sender, log),
 	})
 	if err != nil {
 		log.Error("worker setup", "err", database.Describe(err))

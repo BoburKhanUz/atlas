@@ -18,6 +18,7 @@ import (
 	"github.com/riverqueue/river/rivermigrate"
 
 	"lookly/internal/accounts"
+	"lookly/internal/admin"
 	"lookly/internal/database"
 	"lookly/internal/maintenance"
 	"lookly/internal/wardrobe"
@@ -34,6 +35,14 @@ const CleanupInterval = time.Hour
 const (
 	SweepInterval    = time.Hour
 	sweepMaxAttempts = 3
+)
+
+// BudgetCheckInterval is how often the month's AI cost is checked against
+// the budget (and once at every start); budgetCheckMaxAttempts bounds
+// River's attempts at one check: a warning not sent is tried at the next.
+const (
+	BudgetCheckInterval    = 15 * time.Minute
+	budgetCheckMaxAttempts = 3
 )
 
 // cleanupMaxAttempts bounds River's attempts at one cleanup (its default is
@@ -132,12 +141,43 @@ func (w *sweepWorker) Work(ctx context.Context, job *river.Job[SweepArgs]) error
 // Timeout bounds one run (River cancels it after this).
 func (w *sweepWorker) Timeout(*river.Job[SweepArgs]) time.Duration { return 10 * time.Minute }
 
+// BudgetCheckArgs is the check of the month's AI cost against the budget,
+// which sends the warnings due (docs/plan/B8.md story 20).
+type BudgetCheckArgs struct{}
+
+// Kind names the job in River's tables.
+func (BudgetCheckArgs) Kind() string { return "ai_budget_check" }
+
+type budgetCheckWorker struct {
+	river.WorkerDefaults[BudgetCheckArgs]
+	warner *admin.BudgetWarner
+	log    *slog.Logger
+}
+
+// Work runs one check. An error (a warning not sent) makes River retry it.
+func (w *budgetCheckWorker) Work(ctx context.Context, job *river.Job[BudgetCheckArgs]) error {
+	sent, err := w.warner.Check(ctx)
+	if err != nil {
+		return err
+	}
+	if sent > 0 {
+		w.log.Info("budget check done", "jobId", job.ID, "warningsSent", sent)
+	}
+	return nil
+}
+
+// Timeout bounds one run (River cancels it after this).
+func (w *budgetCheckWorker) Timeout(*river.Job[BudgetCheckArgs]) time.Duration {
+	return 2 * time.Minute
+}
+
 // Workers are the services the jobs call.
 type Workers struct {
 	Cleanup     *maintenance.Service
 	ResetMailer *accounts.ResetMailer
 	Storage     OwnerPurger
 	Sweeper     *wardrobe.Sweeper
+	Budget      *admin.BudgetWarner
 }
 
 // NewClient returns the River client with every worker and periodic job.
@@ -153,6 +193,9 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 		return nil, err
 	}
 	if err := river.AddWorkerSafely(workers, &sweepWorker{sweeper: w.Sweeper, log: log}); err != nil {
+		return nil, err
+	}
+	if err := river.AddWorkerSafely(workers, &budgetCheckWorker{warner: w.Budget, log: log}); err != nil {
 		return nil, err
 	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
@@ -179,6 +222,15 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 					// Not unique, as the cleanup: two sweeps at once find the
 					// same orphans, and removing a file twice is no error.
 					return SweepArgs{}, &river.InsertOpts{MaxAttempts: sweepMaxAttempts}
+				},
+				&river.PeriodicJobOpts{RunOnStart: true},
+			),
+			river.NewPeriodicJob(
+				river.PeriodicInterval(BudgetCheckInterval),
+				func() (river.JobArgs, *river.InsertOpts) {
+					// Not unique, as the cleanup: a check that finds another
+					// running leaves it to that one.
+					return BudgetCheckArgs{}, &river.InsertOpts{MaxAttempts: budgetCheckMaxAttempts}
 				},
 				&river.PeriodicJobOpts{RunOnStart: true},
 			),

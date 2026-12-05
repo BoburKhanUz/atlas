@@ -215,9 +215,7 @@ func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, er
 		if err != nil {
 			return err
 		}
-		monthStart := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, tashkent)
-		month, err := figuresOf(ctx, q, monthStart, monthStart.AddDate(0, 1, 0))
-		if err != nil {
+		if out.Budget, err = monthBudget(ctx, q, local, budget); err != nil {
 			return err
 		}
 		out.Totals, out.Previous = current.total, previous.total
@@ -225,11 +223,6 @@ func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, er
 		out.Parts = []AIPart{}
 		for _, f := range quota.Limited() {
 			out.Parts = append(out.Parts, AIPart{Feature: f, Figures: current.parts[f]})
-		}
-		out.Budget = AIBudget{Month: monthStart.Format("2006-01"), CostUSD: month.total.CostUSD, BudgetUSD: budget}
-		if month.total.CostUSD != nil && budget != nil {
-			share := *month.total.CostUSD / float64(*budget)
-			out.Budget.Share = &share
 		}
 		failures, err := q.AdminAiRecentFailures(ctx)
 		if err != nil {
@@ -245,6 +238,45 @@ func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, er
 	})
 	if err != nil {
 		return AICentre{}, fmt.Errorf("ai centre: %w", err)
+	}
+	return out, nil
+}
+
+// MonthBudget is this Tashkent month's cost against the monthly budget, on
+// the database clock.
+func (s *AICentreService) MonthBudget(ctx context.Context) (AIBudget, error) {
+	budget, err := s.budgets.MonthlyAIBudget(ctx)
+	if err != nil {
+		return AIBudget{}, err
+	}
+	var out AIBudget
+	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		clock, err := q.AdminAiNow(ctx)
+		if err != nil {
+			return fmt.Errorf("read the clock: %w", err)
+		}
+		out, err = monthBudget(ctx, q, clock.Time.In(tashkent), budget)
+		return err
+	})
+	if err != nil {
+		return AIBudget{}, fmt.Errorf("ai budget: %w", err)
+	}
+	return out, nil
+}
+
+// monthBudget is the cost of the month of local (a Tashkent time) against
+// budget (nil: not set).
+func monthBudget(ctx context.Context, q *store.Queries, local time.Time, budget *int) (AIBudget, error) {
+	monthStart := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, tashkent)
+	month, err := figuresOf(ctx, q, monthStart, monthStart.AddDate(0, 1, 0))
+	if err != nil {
+		return AIBudget{}, err
+	}
+	out := AIBudget{Month: monthStart.Format("2006-01"), CostUSD: month.total.CostUSD, BudgetUSD: budget}
+	if month.total.CostUSD != nil && budget != nil {
+		share := *month.total.CostUSD / float64(*budget)
+		out.Share = &share
 	}
 	return out, nil
 }

@@ -126,7 +126,8 @@ const (
 // commandActor is the audit log's "admin" for what the server command did.
 const commandActor = "server command"
 
-// audit writes an entry in the caller's transaction, at the given time.
+// audit writes an entry with the caller's queries (in its transaction, if
+// it has one), at the given time.
 func audit(ctx context.Context, q *store.Queries, at time.Time, e Entry) error {
 	details := e.Details
 	if details == nil {

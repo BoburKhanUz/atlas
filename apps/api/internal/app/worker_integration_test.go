@@ -388,3 +388,40 @@ func TestMigrateMakesTheSchemaOnceAndRefusesAnUnknownDatabase(t *testing.T) {
 		t.Errorf("the unknown database was changed: %d tables", n)
 	}
 }
+
+// The worker checks the month's AI cost against the budget at its start:
+// past 70%, each active Super Admin gets the warning (to the outbox here).
+func TestWorkerSendsTheBudgetWarningAtItsStart(t *testing.T) {
+	t.Parallel()
+	pool := schemaDB(t)
+	migrateRiver(t, pool)
+	ctx := context.Background()
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO "AdminUser" (id, email, name, role, "passwordHash") VALUES ('sa1', 'bosh@lookly.uz', 'Bosh', 'super_admin', 'x');
+		INSERT INTO "AppSetting" (key, value) VALUES ('ai.monthlyBudgetUsd', '10');
+		INSERT INTO "AiCall" (feature, provider, model, outcome, "latencyMs", "inputTokens", "outputTokens", "costUsd")
+		VALUES ('stylist_chat', 'openai', 'gpt-5-mini', 'ok', 100, 10, 10, 8)`); err != nil {
+		t.Fatal(err)
+	}
+	outbox := filepath.Join(t.TempDir(), "outbox")
+	w := startWorker(t, pool, map[string]string{"MAIL_TRANSPORT": "outbox", "MAIL_OUTBOX_DIR": outbox})
+	sent := `SELECT count(*) FROM "AdminAuditLog" WHERE action = 'ai.budget_warning_sent'`
+	waitFor(t, "the budget warning", func() bool { return count(t, pool, sent) == 1 })
+	if code, _ := w.stopAndWait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, w.stdout.String())
+	}
+	files, err := os.ReadDir(outbox)
+	if err != nil || len(files) != 1 {
+		t.Fatalf("%d messages in the outbox (%v), want one", len(files), err)
+	}
+	raw, err := os.ReadFile(filepath.Join(outbox, files[0].Name()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"to": "bosh@lookly.uz"`) || !strings.Contains(string(raw), "byudjetning 70 foiziga yetdi") {
+		t.Errorf("the message: %s", raw)
+	}
+	if strings.Contains(w.stdout.String(), "bosh@lookly.uz") {
+		t.Error("the log shows the address")
+	}
+}
