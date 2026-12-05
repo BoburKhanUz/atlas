@@ -351,6 +351,47 @@ func TestTheDashboardShowsNoPrivateData(t *testing.T) {
 	}
 }
 
+// A user is active in a period when they used the app in it: yesterday
+// only after noon is not "yesterday until noon"; twice yesterday counts
+// once. For 30 kun the 30 days before start 59 days back and end 29.5 days
+// back: 59 days ago is in them, 60 days ago is not; 30 days ago before noon
+// is in them, after noon is in neither period.
+func TestTheDashboardsActiveUsersAreThoseWhoUsedTheAppInThePeriod(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	noon := a.databaseAtNoon()
+	token := a.signedInAdmin()
+	today := noon.Add(-12 * time.Hour)
+	day := func(days, hour int) time.Time { return today.AddDate(0, 0, -days).Add(time.Duration(hour) * time.Hour) }
+	user := func(name string, active ...time.Time) {
+		id := a.insertUser(name+"@misol.uz", day(70, 1))
+		for _, at := range active {
+			a.insertActiveDay(id, at)
+		}
+	}
+	user("afternoon", day(1, 14))         // yesterday after noon only
+	user("twice", day(1, 10), day(1, 14)) // yesterday before noon (first) and after
+	user("edge", day(1, 12))              // yesterday at noon: not before it
+	user("in59", day(59, 0))              // the 30 days before: their first day
+	user("out60", day(60, 23))            // before them
+	user("morning30", day(30, 11))        // their last day, before noon
+	user("evening30", day(30, 13))        // after noon: in neither period
+	active := func(period string) string {
+		got := a.adminDashboard(token, url.Values{"period": {period}})
+		a.is(got, http.StatusOK, "")
+		return jsonOf(t, got.body["users"].(map[string]any)["active"])
+	}
+	// Today: nobody; yesterday until noon: twice.
+	if got, want := active("today"), `{"current":0,"previous":1}`; got != want {
+		t.Errorf("today: active %s, want %s", got, want)
+	}
+	// 30 kun (from 29 days back): afternoon, twice, edge; before: in59,
+	// morning30.
+	if got, want := active("30d"), `{"current":3,"previous":2}`; got != want {
+		t.Errorf("30 kun: active %s, want %s", got, want)
+	}
+}
+
 // A blocked account is in the total; a deleted one leaves nothing: not in
 // the total, the new users or the active users.
 func TestTheDashboardCountsBlockedAccountsAndNotDeletedOnes(t *testing.T) {

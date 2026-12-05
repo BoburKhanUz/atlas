@@ -50,8 +50,7 @@ type Corrections struct {
 }
 
 // Activity is what users did in the period. SavedOutfits are the outfits
-// stored in the period that are saved now (an outfit has no time of
-// saving).
+// last saved in the period that are saved now.
 type Activity struct {
 	ItemsAdded, CandidatesShown, SavedOutfits, StylistMessages int
 }

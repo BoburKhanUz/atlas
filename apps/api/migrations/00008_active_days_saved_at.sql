@@ -1,6 +1,6 @@
 -- B8.5, the dashboard (docs/plan/B8.md: Boshqaruv paneli; owner decision of
--- 2026-12-05: active users and saved outfits are compared over every
--- period, 30 kun included):
+-- 2026-12-05: active users are compared over every period, 30 kun
+-- included; a saved outfit counts in the period it was saved in):
 -- * UserActiveDay: one row per user and Tashkent day the user used the app
 --   (a sign-in or a refresh wrote a session), with the day's first time.
 --   The sessions themselves are deleted 30 days after they are replaced, so

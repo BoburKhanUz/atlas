@@ -7,8 +7,9 @@
 -- The counts of [from, to) and of the period before, [prev_from, prev_to).
 -- A user is active when a first time of a day of theirs is in the period
 -- (a sign-in or a refresh records it; every period starts at a Tashkent
--- midnight, so that is exactly "used the app in the period"). An item is analysed when its analysis
--- ran; corrected when the user corrected it since. A saved outfit counts in
+-- midnight, so that is exactly "used the app in the period"). An item is
+-- analysed when its analysis ran; corrected when the user corrected it
+-- since. A saved outfit counts in
 -- the period it was last saved in. "users_total" is every account, so it
 -- reads the whole table.
 WITH b AS (
