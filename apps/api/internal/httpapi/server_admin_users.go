@@ -23,7 +23,7 @@ func (s *Server) ListAdminUsers(ctx context.Context, request contract.ListAdminU
 	p := request.Params
 	f := admin.UserFilter{Status: "all", Page: 1}
 	if p.Search != nil {
-		f.Search = strings.ToLower(*p.Search)
+		f.Search = *p.Search
 	}
 	if p.Status != nil {
 		f.Status = string(*p.Status)

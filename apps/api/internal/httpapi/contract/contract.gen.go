@@ -1597,7 +1597,7 @@ type AdminSignInStepStep string
 type AdminUserBlock struct {
 	At time.Time `json:"at"`
 
-	// By The e-mail of the admin who blocked; null when that admin was removed.
+	// By The e-mail of the admin who blocked; null if that admin's record no longer exists.
 	By     nullable.Nullable[string] `json:"by"`
 	Note   nullable.Nullable[string] `json:"note"`
 	Reason AdminUserBlockReason      `json:"reason"`
@@ -1608,7 +1608,7 @@ type AdminUserBlockReason string
 
 // AdminUserCard What an admin may see of a user (docs/plan/B8.md story 10). Never pictures, clothes, outfits' contents, messages, the colour profile's result, birth date, password or session details.
 type AdminUserCard struct {
-	// AiUse One entry per AI feature with a daily limit, in a fixed order.
+	// AiUse One entry per AI feature with a daily limit, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.
 	AiUse []AdminAiUse `json:"aiUse"`
 
 	// Block Set while the user is blocked; null otherwise.
@@ -2579,6 +2579,7 @@ type WebAuthResponse struct {
 
 // ListAdminUsersParams defines parameters for ListAdminUsers.
 type ListAdminUsersParams struct {
+	// Search Part of the e-mail, matched in any case and literally (no wildcards); at least 3 characters after surrounding spaces are trimmed. Leave it out for no search.
 	Search *string                     `form:"search,omitempty" json:"search,omitempty"`
 	Status *ListAdminUsersParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 	Joined *ListAdminUsersParamsJoined `form:"joined,omitempty" json:"joined,omitempty"`

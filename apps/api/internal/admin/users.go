@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -24,14 +25,10 @@ const MsgUserNotFound = "Foydalanuvchi topilmadi"
 // ActionUserCardOpened: an admin opened a user's card (story 10).
 const ActionUserCardOpened = "user.card_opened"
 
-// tashkent is Uzbekistan's time: UTC+5, no daylight saving. The sign-up
-// periods count its calendar days, as the AI quotas do.
-var tashkent = time.FixedZone("Asia/Tashkent", 5*60*60)
-
 // UserFilter is the list's search and filters, already checked: Search is
-// lower case and at least 3 characters (or empty), Status is "all",
-// "active" or "blocked", JoinedDays is 0 (any time), 7, 30 or 90, Page
-// starts at 1.
+// at least 3 characters (or empty; matched in any case), Status is "all",
+// "active" or "blocked", JoinedDays is 0 (any time), 7, 30 or 90 Tashkent
+// days with today included, Page starts at 1.
 type UserFilter struct {
 	Search     string
 	Status     string
@@ -94,25 +91,14 @@ type UserCard struct {
 	Block         *Block
 }
 
-// aiFeatures are the AI features with a daily limit, in the card's order.
-var aiFeatures = []ai.Feature{ai.StylistChat, ai.ClothingAnalysis, ai.OutfitExplanation, ai.ColorAnalysis}
-
-// joinedSince is the start, in UTC, of a sign-up period of days Tashkent
-// days ending today; nil for any time.
-func joinedSince(now time.Time, days int) *time.Time {
-	if days <= 0 {
-		return nil
-	}
-	local := now.In(tashkent)
-	start := time.Date(local.Year(), local.Month(), local.Day()-(days-1), 0, 0, 0, 0, tashkent).UTC()
-	return &start
-}
-
-// ListUsers is a page of users, newest first, and how many match.
+// ListUsers is a page of users, newest first, and how many match, read in
+// one snapshot so the total agrees with the page. The sign-up periods are
+// counted on the database clock, which stamped the users' "createdAt".
 func (s *Service) ListUsers(ctx context.Context, f UserFilter) (UserPage, error) {
 	var search *string
 	if f.Search != "" {
-		search = &f.Search
+		lower := strings.ToLower(f.Search)
+		search = &lower
 	}
 	var blocked *bool
 	switch f.Status {
@@ -120,29 +106,36 @@ func (s *Service) ListUsers(ctx context.Context, f UserFilter) (UserPage, error)
 		b := f.Status == "blocked"
 		blocked = &b
 	}
-	since := joinedSince(s.now(), f.JoinedDays)
+	days := int32(f.JoinedDays)
 	page := max(f.Page, 1)
-	q := store.New(s.pool)
-	total, err := q.CountAdminUsers(ctx, store.CountAdminUsersParams{Search: search, Blocked: blocked, JoinedSince: since})
-	if err != nil {
-		return UserPage{}, fmt.Errorf("count users: %w", err)
-	}
-	out := UserPage{Users: []UserRow{}, Page: page, Total: int(total)}
-	if (page-1)*UsersPageSize >= int(total) {
-		return out, nil
-	}
-	rows, err := q.ListAdminUsers(ctx, store.ListAdminUsersParams{
-		Search: search, Blocked: blocked, JoinedSince: since,
-		PageSize: UsersPageSize, PageOffset: int32((page - 1) * UsersPageSize),
+	out := UserPage{Users: []UserRow{}, Page: page}
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		total, err := q.CountAdminUsers(ctx, store.CountAdminUsersParams{Search: search, Blocked: blocked, JoinedDays: days})
+		if err != nil {
+			return fmt.Errorf("count users: %w", err)
+		}
+		out.Total = int(total)
+		if (page-1)*UsersPageSize >= out.Total {
+			return nil
+		}
+		rows, err := q.ListAdminUsers(ctx, store.ListAdminUsersParams{
+			Search: search, Blocked: blocked, JoinedDays: days,
+			PageSize: UsersPageSize, PageOffset: int32((page - 1) * UsersPageSize),
+		})
+		if err != nil {
+			return fmt.Errorf("list users: %w", err)
+		}
+		for _, r := range rows {
+			out.Users = append(out.Users, UserRow{
+				ID: r.ID, Email: r.Email, Name: r.Name, CreatedAt: r.CreatedAt, LastActiveAt: lastActive(r.LastUsedAt, r.LastSessionAt),
+				Items: int(r.Items), SavedOutfits: int(r.SavedOutfits), Blocked: r.Blocked,
+			})
+		}
+		return nil
 	})
 	if err != nil {
-		return UserPage{}, fmt.Errorf("list users: %w", err)
-	}
-	for _, r := range rows {
-		out.Users = append(out.Users, UserRow{
-			ID: r.ID, Email: r.Email, Name: r.Name, CreatedAt: r.CreatedAt, LastActiveAt: lastActive(r.LastUsedAt, r.LastSessionAt),
-			Items: int(r.Items), SavedOutfits: int(r.SavedOutfits), Blocked: r.Blocked,
-		})
+		return UserPage{}, err
 	}
 	return out, nil
 }
@@ -169,8 +162,8 @@ func (s *Service) UserCard(ctx context.Context, who Identity, userID string) (Us
 			Items: int(row.Items), SavedOutfits: int(row.SavedOutfits), Conversations: int(row.Conversations),
 			ColorProfile: row.ColorProfile, AIUse: aiUse(use),
 		}
-		if row.LastClient != nil {
-			card.LastClient = *row.LastClient
+		if row.LastClient != nil && (*row.LastClient == "mobile" || *row.LastClient == "web") {
+			card.LastClient = *row.LastClient // the column has no CHECK: anything else is shown as unknown
 		}
 		if row.BlockedAt != nil && row.BlockedReason != nil {
 			b := &Block{At: *row.BlockedAt, Reason: *row.BlockedReason, Note: row.BlockedNote}
@@ -196,16 +189,21 @@ func lastActive(refreshed, started *time.Time) *time.Time {
 	return started
 }
 
-// aiUse is one entry per limited feature, in the card's order, with zeros
-// for a feature the user never called.
+// aiUse is one entry per limited feature (quota.Limited, in its order),
+// with zeros for a feature the user never called. The days are the
+// database clock's, which charged the calls.
 func aiUse(rows []store.AdminUserAIUseRow) []AIUse {
 	counted := map[string]store.AdminUserAIUseRow{}
 	for _, r := range rows {
 		counted[r.Feature] = r
 	}
-	out := make([]AIUse, 0, len(aiFeatures))
-	for _, f := range aiFeatures {
-		limit, _ := quota.Limit(f)
+	features := quota.Limited()
+	out := make([]AIUse, 0, len(features))
+	for _, f := range features {
+		limit, ok := quota.Limit(f)
+		if !ok {
+			continue // cannot happen: quota's test keeps Limited and the limits together
+		}
 		r := counted[string(f)]
 		out = append(out, AIUse{Feature: f, Today: int(r.Today), DailyLimit: limit, Last30Days: int(r.Last30Days)})
 	}

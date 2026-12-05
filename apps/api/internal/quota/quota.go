@@ -31,6 +31,12 @@ var limits = map[ai.Feature]int32{
 	ai.OutfitExplanation: 30,
 }
 
+// Limited are the features with a daily limit, in the order the admin
+// panel lists the parts of the app (docs/plan/B8.md, "AI markazi").
+func Limited() []ai.Feature {
+	return []ai.Feature{ai.ClothingAnalysis, ai.OutfitExplanation, ai.StylistChat, ai.ColorAnalysis}
+}
+
 // Limit is a feature's calls per user and day; ok is false for a feature
 // that has no limit, which is never charged.
 func Limit(feature ai.Feature) (limit int, ok bool) {

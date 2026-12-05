@@ -114,18 +114,19 @@ SELECT count(*)::int AS total
   FROM "User" u
  WHERE ($1::text IS NULL OR strpos(lower(u."email"), $1::text) > 0)
    AND ($2::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = $2::boolean)
-   AND ($3::timestamp IS NULL OR u."createdAt" >= $3::timestamp)
+   AND ($3::int = 0
+        OR u."createdAt" >= ((atlas_now() + interval '5 hours')::date - ($3::int - 1)) - interval '5 hours')
 `
 
 type CountAdminUsersParams struct {
-	Search      *string
-	Blocked     *bool
-	JoinedSince *time.Time
+	Search     *string
+	Blocked    *bool
+	JoinedDays int32
 }
 
 // How many users the same filters match.
 func (q *Queries) CountAdminUsers(ctx context.Context, arg CountAdminUsersParams) (int32, error) {
-	row := q.db.QueryRow(ctx, countAdminUsers, arg.Search, arg.Blocked, arg.JoinedSince)
+	row := q.db.QueryRow(ctx, countAdminUsers, arg.Search, arg.Blocked, arg.JoinedDays)
 	var total int32
 	err := row.Scan(&total)
 	return total, err
@@ -133,29 +134,32 @@ func (q *Queries) CountAdminUsers(ctx context.Context, arg CountAdminUsersParams
 
 const listAdminUsers = `-- name: ListAdminUsers :many
 
-SELECT u."id", u."email", u."name", u."createdAt", (u."blockedAt" IS NOT NULL)::boolean AS blocked,
-       ls."lastUsedAt" AS last_used_at, ls."createdAt" AS last_session_at,
-       (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,
-       (SELECT count(*) FROM "Outfit" o WHERE o."userId" = u."id" AND o."isSaved")::int AS saved_outfits
-  FROM "User" u
+SELECT p."id", p."email", p."name", p."createdAt", p.blocked, p.items, p.saved_outfits,
+       ls."lastUsedAt" AS last_used_at, ls."createdAt" AS last_session_at
+  FROM (SELECT u."id", u."email", u."name", u."createdAt", (u."blockedAt" IS NOT NULL)::boolean AS blocked,
+               (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,
+               (SELECT count(*) FROM "Outfit" o WHERE o."userId" = u."id" AND o."isSaved")::int AS saved_outfits
+          FROM "User" u
+         WHERE ($1::text IS NULL OR strpos(lower(u."email"), $1::text) > 0)
+           AND ($2::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = $2::boolean)
+           AND ($3::int = 0
+                OR u."createdAt" >= ((atlas_now() + interval '5 hours')::date - ($3::int - 1)) - interval '5 hours')
+         ORDER BY u."createdAt" DESC, u."id" DESC
+         LIMIT $5::int OFFSET $4::int) p
   LEFT JOIN "Session" ls ON ls."id" = (
         SELECT s."id" FROM "Session" s
-         WHERE s."userId" = u."id"
+         WHERE s."userId" = p."id"
          ORDER BY COALESCE(s."lastUsedAt", s."createdAt") DESC, s."id" DESC
          LIMIT 1)
- WHERE ($1::text IS NULL OR strpos(lower(u."email"), $1::text) > 0)
-   AND ($2::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = $2::boolean)
-   AND ($3::timestamp IS NULL OR u."createdAt" >= $3::timestamp)
- ORDER BY u."createdAt" DESC, u."id" DESC
- LIMIT $5::int OFFSET $4::int
+ ORDER BY p."createdAt" DESC, p."id" DESC
 `
 
 type ListAdminUsersParams struct {
-	Search      *string
-	Blocked     *bool
-	JoinedSince *time.Time
-	PageOffset  int32
-	PageSize    int32
+	Search     *string
+	Blocked    *bool
+	JoinedDays int32
+	PageOffset int32
+	PageSize   int32
 }
 
 type ListAdminUsersRow struct {
@@ -164,24 +168,26 @@ type ListAdminUsersRow struct {
 	Name          *string
 	CreatedAt     time.Time
 	Blocked       bool
-	LastUsedAt    *time.Time
-	LastSessionAt *time.Time
 	Items         int32
 	SavedOutfits  int32
+	LastUsedAt    *time.Time
+	LastSessionAt *time.Time
 }
 
 // The admin panel's view of users (B8.3, docs/plan/B8.md stories 9 and 10):
 // counts and dates only, never pictures, clothes, messages, the colour
 // profile's result or birth date.
 // A page of users, newest first. "search" is part of the e-mail in lower
-// case (strpos: the admin's text is not a LIKE pattern); "joined_since" is
-// the start of the sign-up period in UTC. The last session (the latest
-// started or refreshed) gives the last activity: its refresh, else its start.
+// case (strpos: the admin's text is not a LIKE pattern); "joined_days" is
+// the sign-up period in Tashkent calendar days, today included (0: any
+// time), on the database clock that stamped "createdAt". The page is taken
+// first, so the last session is looked up for its rows only; that session
+// (the latest started or refreshed) gives the last activity.
 func (q *Queries) ListAdminUsers(ctx context.Context, arg ListAdminUsersParams) ([]ListAdminUsersRow, error) {
 	rows, err := q.db.Query(ctx, listAdminUsers,
 		arg.Search,
 		arg.Blocked,
-		arg.JoinedSince,
+		arg.JoinedDays,
 		arg.PageOffset,
 		arg.PageSize,
 	)
@@ -198,10 +204,10 @@ func (q *Queries) ListAdminUsers(ctx context.Context, arg ListAdminUsersParams) 
 			&i.Name,
 			&i.CreatedAt,
 			&i.Blocked,
-			&i.LastUsedAt,
-			&i.LastSessionAt,
 			&i.Items,
 			&i.SavedOutfits,
+			&i.LastUsedAt,
+			&i.LastSessionAt,
 		); err != nil {
 			return nil, err
 		}

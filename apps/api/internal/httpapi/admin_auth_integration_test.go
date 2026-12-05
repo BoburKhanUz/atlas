@@ -622,6 +622,7 @@ func TestEveryAdminOperationNeedsTheRightSession(t *testing.T) {
 				"a user's cookies": {method: base.method, path: concrete, contract: path, body: base.body,
 					cookies: map[string]string{httpapi.AccessCookie: user.at, httpapi.RefreshCookie: user.rt}},
 				"a sign-in waiting for its code": {method: base.method, path: concrete, contract: path, body: base.body, cookies: adminCookies(pending)},
+				"an admin token nobody issued":   {method: base.method, path: concrete, contract: path, body: base.body, cookies: adminCookies("bm90LWEtcmVhbC10b2tlbg")},
 			} {
 				if got := a.do(c); got.status != http.StatusUnauthorized || got.body["code"] != "UNAUTHORIZED" {
 					t.Errorf("%s %s with %s: %d %s, want 401", base.method, path, name, got.status, got.raw)

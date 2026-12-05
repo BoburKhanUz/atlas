@@ -4,24 +4,29 @@
 
 -- name: ListAdminUsers :many
 -- A page of users, newest first. "search" is part of the e-mail in lower
--- case (strpos: the admin's text is not a LIKE pattern); "joined_since" is
--- the start of the sign-up period in UTC. The last session (the latest
--- started or refreshed) gives the last activity: its refresh, else its start.
-SELECT u."id", u."email", u."name", u."createdAt", (u."blockedAt" IS NOT NULL)::boolean AS blocked,
-       ls."lastUsedAt" AS last_used_at, ls."createdAt" AS last_session_at,
-       (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,
-       (SELECT count(*) FROM "Outfit" o WHERE o."userId" = u."id" AND o."isSaved")::int AS saved_outfits
-  FROM "User" u
+-- case (strpos: the admin's text is not a LIKE pattern); "joined_days" is
+-- the sign-up period in Tashkent calendar days, today included (0: any
+-- time), on the database clock that stamped "createdAt". The page is taken
+-- first, so the last session is looked up for its rows only; that session
+-- (the latest started or refreshed) gives the last activity.
+SELECT p."id", p."email", p."name", p."createdAt", p.blocked, p.items, p.saved_outfits,
+       ls."lastUsedAt" AS last_used_at, ls."createdAt" AS last_session_at
+  FROM (SELECT u."id", u."email", u."name", u."createdAt", (u."blockedAt" IS NOT NULL)::boolean AS blocked,
+               (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,
+               (SELECT count(*) FROM "Outfit" o WHERE o."userId" = u."id" AND o."isSaved")::int AS saved_outfits
+          FROM "User" u
+         WHERE (sqlc.narg(search)::text IS NULL OR strpos(lower(u."email"), sqlc.narg(search)::text) > 0)
+           AND (sqlc.narg(blocked)::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = sqlc.narg(blocked)::boolean)
+           AND (sqlc.arg(joined_days)::int = 0
+                OR u."createdAt" >= ((atlas_now() + interval '5 hours')::date - (sqlc.arg(joined_days)::int - 1)) - interval '5 hours')
+         ORDER BY u."createdAt" DESC, u."id" DESC
+         LIMIT sqlc.arg(page_size)::int OFFSET sqlc.arg(page_offset)::int) p
   LEFT JOIN "Session" ls ON ls."id" = (
         SELECT s."id" FROM "Session" s
-         WHERE s."userId" = u."id"
+         WHERE s."userId" = p."id"
          ORDER BY COALESCE(s."lastUsedAt", s."createdAt") DESC, s."id" DESC
          LIMIT 1)
- WHERE (sqlc.narg(search)::text IS NULL OR strpos(lower(u."email"), sqlc.narg(search)::text) > 0)
-   AND (sqlc.narg(blocked)::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = sqlc.narg(blocked)::boolean)
-   AND (sqlc.narg(joined_since)::timestamp IS NULL OR u."createdAt" >= sqlc.narg(joined_since)::timestamp)
- ORDER BY u."createdAt" DESC, u."id" DESC
- LIMIT sqlc.arg(page_size)::int OFFSET sqlc.arg(page_offset)::int;
+ ORDER BY p."createdAt" DESC, p."id" DESC;
 
 -- name: CountAdminUsers :one
 -- How many users the same filters match.
@@ -29,7 +34,8 @@ SELECT count(*)::int AS total
   FROM "User" u
  WHERE (sqlc.narg(search)::text IS NULL OR strpos(lower(u."email"), sqlc.narg(search)::text) > 0)
    AND (sqlc.narg(blocked)::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = sqlc.narg(blocked)::boolean)
-   AND (sqlc.narg(joined_since)::timestamp IS NULL OR u."createdAt" >= sqlc.narg(joined_since)::timestamp);
+   AND (sqlc.arg(joined_days)::int = 0
+        OR u."createdAt" >= ((atlas_now() + interval '5 hours')::date - (sqlc.arg(joined_days)::int - 1)) - interval '5 hours');
 
 -- name: AdminUserCard :one
 -- A user's card: the account, its counts, the block and the last session.

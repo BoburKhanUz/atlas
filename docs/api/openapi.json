@@ -198,7 +198,7 @@
                 "type": "null"
               }
             ],
-            "description": "The e-mail of the admin who blocked; null when that admin was removed."
+            "description": "The e-mail of the admin who blocked; null if that admin's record no longer exists."
           },
           "note": {
             "anyOf": [
@@ -234,7 +234,7 @@
         "description": "What an admin may see of a user (docs/plan/B8.md story 10). Never pictures, clothes, outfits' contents, messages, the colour profile's result, birth date, password or session details.",
         "properties": {
           "aiUse": {
-            "description": "One entry per AI feature with a daily limit, in a fixed order.",
+            "description": "One entry per AI feature with a daily limit, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.",
             "items": {
               "$ref": "#/components/schemas/AdminAiUse"
             },
@@ -4817,7 +4817,8 @@
               "maxLength": 254,
               "minLength": 3,
               "type": "string"
-            }
+            },
+            "description": "Part of the e-mail, matched in any case and literally (no wildcards); at least 3 characters after surrounding spaces are trimmed. Leave it out for no search."
           },
           {
             "in": "query",

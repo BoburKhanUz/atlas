@@ -130,11 +130,19 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+      # The spec as the app's generator prepares it (apps/mobile/tool/openapi/
+      # prepare_spec.dart): the admin panel's API, which is not the app's and
+      # uses nullable objects the pinned generator cannot clone, is left out.
+      - name: Prepare the spec as the app does
+        run: >-
+          docker run --rm -u "$(id -u):$(id -g)" -e HOME=/tmp -v "$PWD:/work" -w /tmp dart:3.5.4
+          dart /work/apps/mobile/tool/openapi/prepare_spec.dart
+          /work/docs/api/openapi.json /work/.dart-spec/openapi.json
       - name: Generate dart-dio client
         run: >-
           docker run --rm -u "$(id -u):$(id -g)" -v "$PWD:/work"
           openapitools/openapi-generator-cli:v7.10.0 generate
-          -i /work/docs/api/openapi.json -g dart-dio -o /work/.dart-client
+          -i /work/.dart-spec/openapi.json -g dart-dio -o /work/.dart-client
           --additional-properties=pubName=atlas_api
       - name: Build and analyze (errors fail, generator lint warnings do not)
         run: >-
