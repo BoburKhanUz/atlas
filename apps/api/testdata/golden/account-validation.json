@@ -2,7 +2,7 @@
  "generatedBy": "apps/web/scripts/golden-account-validation.ts",
  "sourceCommit": "ccc1dfde1f000a339935c25200b8a6dc357879fe",
  "note": "body is the raw request body. ok: the parsed value; otherwise the error envelope. consent was recorded with legalVersion as the current version; when that version changes, the old string is replaced by the new one throughout (the generator is in git history at e57764f). styles, colors and fits are the catalog values the profile schema accepts.",
- "legalVersion": "2026-12-03.3-draft",
+ "legalVersion": "2026-12-05.1-draft",
  "styles": [
   "casual",
   "smart_casual",
@@ -1097,19 +1097,19 @@
   },
   {
    "name": "valid",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "unknown fields are dropped",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"userId\":\"someone-else\"}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"userId\":\"someone-else\"}",
    "ok": true,
    "value": {
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
@@ -1129,7 +1129,7 @@
   },
   {
    "name": "no age confirmation",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft\"}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft\"}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1143,7 +1143,7 @@
   },
   {
    "name": "age not confirmed",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":false}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":false}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1185,7 +1185,7 @@
   },
   {
    "name": "an accepted version with a space",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft \",\"ageConfirmed\":true}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft \",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1333,7 +1333,7 @@
   },
   {
    "name": "ageConfirmed is null",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":null}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":null}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1347,7 +1347,7 @@
   },
   {
    "name": "ageConfirmed is a number",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":7}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":7}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1361,7 +1361,7 @@
   },
   {
    "name": "ageConfirmed is a string",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":\"text\"}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":\"text\"}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1375,7 +1375,7 @@
   },
   {
    "name": "ageConfirmed is an array",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":[\"x\"]}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":[\"x\"]}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1389,7 +1389,7 @@
   },
   {
    "name": "ageConfirmed is an object",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":{\"a\":1}}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":{\"a\":1}}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1403,7 +1403,7 @@
   },
   {
    "name": "ageConfirmed is the string \"true\"",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":\"true\"}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":\"true\"}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1417,7 +1417,7 @@
   },
   {
    "name": "ageConfirmed is 1",
-   "body": "{\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":1}",
+   "body": "{\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":1}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",

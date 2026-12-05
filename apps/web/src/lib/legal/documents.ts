@@ -44,6 +44,7 @@ const PRIVACY: LegalDocument = {
         '• Profil va uslub: siz kiritgan uslub va rang afzalliklari, jins va bichim kabi ixtiyoriy profil ma’lumotlari.',
         '• Garderob: siz yuklagan kiyim rasmlari (asl nusxa va kichiklashtirilgan nusxalari), AI aniqlagan va siz tuzatgan belgilar: toifa, rang, mavsum va boshqalar.',
         '• Obrazlar: saqlagan obrazlaringiz, ularning nomlari va siz bergan baholar.',
+        '• Obraz so‘rovlari: qachon va qaysi tadbir uchun obraz so‘raganingiz va nechta variant ko‘rsatilgani (variantlarning o‘zi saqlanmaydi).',
         '• Stilist suhbatlari: stilistga yozgan xabarlaringiz va unga berilgan javoblar.',
         '• Rang profili: selfi asosida hisoblangan natija (fasl, ton va ranglar). Selfi faqat tahlil paytida serverda ishlanadi, hech qayerga yuborilmaydi va saqlanmaydi.',
         '• Joylashuv: ob-havo uchun ruxsat bersangiz, taxminiy joylashuvingiz (taxminan 1 km aniqlikkacha yaxlitlanadi) yoki siz tanlagan shahar. Joylashuv serverda hisobingizga bog‘lab saqlanmaydi; tanlagan shahringiz faqat qurilmangizda saqlanadi.',

@@ -2,7 +2,7 @@
  "generatedBy": "apps/web/scripts/golden-auth-validation.ts",
  "sourceCommit": "3ddf904251e6ec8f3d10327363d3fc4b7307620e",
  "note": "body is the raw request body. ok: the parsed value; otherwise the error envelope. register was recorded with legalVersion as the current version; when that version changes, the old string is replaced by the new one throughout (the generator is in git history at e57764f).",
- "legalVersion": "2026-12-03.3-draft",
+ "legalVersion": "2026-12-05.1-draft",
  "login": [
   {
    "name": "an empty body",
@@ -1401,42 +1401,42 @@
   },
   {
    "name": "valid",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "valid, with a name and a device name",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":\"Aziza\",\"deviceName\":\"Pixel 9\"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":\"Aziza\",\"deviceName\":\"Pixel 9\"}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "parol1234",
     "name": "Aziza",
     "deviceName": "Pixel 9",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "unknown fields are dropped",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"role\":\"admin\"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"role\":\"admin\"}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "no email",
-   "body": "{\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1450,7 +1450,7 @@
   },
   {
    "name": "no password",
-   "body": "{\"email\":\"aziza@example.uz\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1464,7 +1464,7 @@
   },
   {
    "name": "a password of 7 characters",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"ppppppp\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"ppppppp\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1478,40 +1478,40 @@
   },
   {
    "name": "a password of 8 characters",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"pppppppp\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"pppppppp\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "pppppppp",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "a password of 4 characters outside the basic plane (8 units)",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"😀😀😀😀\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"😀😀😀😀\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "😀😀😀😀",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "a password of 200 characters",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "pppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "a password of 201 characters",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"ppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppppp\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1525,7 +1525,7 @@
   },
   {
    "name": "an empty password",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1539,7 +1539,7 @@
   },
   {
    "name": "an empty name",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":\"\"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":\"\"}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1553,43 +1553,43 @@
   },
   {
    "name": "a name of spaces (not trimmed)",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":\"  \"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":\"  \"}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "parol1234",
     "name": "  ",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "a name with spaces around (kept)",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":\" Aziza \"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":\" Aziza \"}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "parol1234",
     "name": " Aziza ",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "a name of 60 characters",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "parol1234",
     "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "a name of 61 characters",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":\"nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn\"}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1603,19 +1603,19 @@
   },
   {
    "name": "a name of 30 characters outside the basic plane (60 units)",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "parol1234",
     "name": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "a name of 31 characters outside the basic plane (62 units)",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":\"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\"}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1629,7 +1629,7 @@
   },
   {
    "name": "an empty device name",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"deviceName\":\"\"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"deviceName\":\"\"}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1643,7 +1643,7 @@
   },
   {
    "name": "a device name of 101 characters",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"deviceName\":\"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"deviceName\":\"ddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd\"}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1671,7 +1671,7 @@
   },
   {
    "name": "no age confirmation",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\"}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1703,7 +1703,7 @@
   },
   {
    "name": "age not confirmed",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":false}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":false}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1745,7 +1745,7 @@
   },
   {
    "name": "an accepted version with a space",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft \",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft \",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1919,62 +1919,62 @@
   },
   {
    "name": "email \"aziza@example.uz\"",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "email \"AZIZA@Example.UZ\"",
-   "body": "{\"email\":\"AZIZA@Example.UZ\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"AZIZA@Example.UZ\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "AZIZA@Example.UZ",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "email \"a.b+c_d-e@sub.example.co.uz\"",
-   "body": "{\"email\":\"a.b+c_d-e@sub.example.co.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a.b+c_d-e@sub.example.co.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "a.b+c_d-e@sub.example.co.uz",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "email \"o'neil@example.uz\"",
-   "body": "{\"email\":\"o'neil@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"o'neil@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "o'neil@example.uz",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "email \"a@b.uz\"",
-   "body": "{\"email\":\"a@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "a@b.uz",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "email \"a@b.u\"",
-   "body": "{\"email\":\"a@b.u\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a@b.u\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -1988,7 +1988,7 @@
   },
   {
    "name": "email \"a@b\"",
-   "body": "{\"email\":\"a@b\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a@b\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2002,7 +2002,7 @@
   },
   {
    "name": "email \"a@.uz\"",
-   "body": "{\"email\":\"a@.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a@.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2016,7 +2016,7 @@
   },
   {
    "name": "email \"@b.uz\"",
-   "body": "{\"email\":\"@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2030,7 +2030,7 @@
   },
   {
    "name": "email \"a@b..uz\"",
-   "body": "{\"email\":\"a@b..uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a@b..uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2044,7 +2044,7 @@
   },
   {
    "name": "email \".a@b.uz\"",
-   "body": "{\"email\":\".a@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\".a@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2058,7 +2058,7 @@
   },
   {
    "name": "email \"a.@b.uz\"",
-   "body": "{\"email\":\"a.@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a.@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2072,7 +2072,7 @@
   },
   {
    "name": "email \"a..b@b.uz\"",
-   "body": "{\"email\":\"a..b@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a..b@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2086,7 +2086,7 @@
   },
   {
    "name": "email \"a b@b.uz\"",
-   "body": "{\"email\":\"a b@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a b@b.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2100,7 +2100,7 @@
   },
   {
    "name": "email \" aziza@example.uz\"",
-   "body": "{\"email\":\" aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\" aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2114,7 +2114,7 @@
   },
   {
    "name": "email \"aziza@example.uz \"",
-   "body": "{\"email\":\"aziza@example.uz \",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz \",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2128,7 +2128,7 @@
   },
   {
    "name": "email \"aziza@example.uz\\n\"",
-   "body": "{\"email\":\"aziza@example.uz\\n\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\\n\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2142,7 +2142,7 @@
   },
   {
    "name": "email \"aziza@-example.uz\"",
-   "body": "{\"email\":\"aziza@-example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@-example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2156,18 +2156,18 @@
   },
   {
    "name": "email \"aziza@example-.uz\"",
-   "body": "{\"email\":\"aziza@example-.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example-.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "aziza@example-.uz",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "email \"aziza@exa_mple.uz\"",
-   "body": "{\"email\":\"aziza@exa_mple.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@exa_mple.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2181,7 +2181,7 @@
   },
   {
    "name": "email \"aziza@example.u2\"",
-   "body": "{\"email\":\"aziza@example.u2\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.u2\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2195,7 +2195,7 @@
   },
   {
    "name": "email \"ўзбек@example.uz\"",
-   "body": "{\"email\":\"ўзбек@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"ўзбек@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2209,7 +2209,7 @@
   },
   {
    "name": "email \"aziza@мисол.uz\"",
-   "body": "{\"email\":\"aziza@мисол.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@мисол.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2223,7 +2223,7 @@
   },
   {
    "name": "email \"a@b@c.uz\"",
-   "body": "{\"email\":\"a@b@c.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a@b@c.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2237,7 +2237,7 @@
   },
   {
    "name": "email \"aziza\"",
-   "body": "{\"email\":\"aziza\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2251,7 +2251,7 @@
   },
   {
    "name": "email \"\"",
-   "body": "{\"email\":\"\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2265,18 +2265,18 @@
   },
   {
    "name": "email \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.uz\"",
-   "body": "{\"email\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa@example.uz",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "email \"a%b@example.uz\"",
-   "body": "{\"email\":\"a%b@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a%b@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2290,7 +2290,7 @@
   },
   {
    "name": "email \"a&b@example.uz\"",
-   "body": "{\"email\":\"a&b@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"a&b@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2304,7 +2304,7 @@
   },
   {
    "name": "email \"\\\"a b\\\"@example.uz\"",
-   "body": "{\"email\":\"\\\"a b\\\"@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"\\\"a b\\\"@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2318,7 +2318,7 @@
   },
   {
    "name": "email \"aziza@123.45\"",
-   "body": "{\"email\":\"aziza@123.45\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@123.45\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2332,29 +2332,29 @@
   },
   {
    "name": "email \"aziza@1.2.3.uz\"",
-   "body": "{\"email\":\"aziza@1.2.3.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@1.2.3.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "aziza@1.2.3.uz",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "email \"A_1+x@x-y.zz\"",
-   "body": "{\"email\":\"A_1+x@x-y.zz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"A_1+x@x-y.zz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "A_1+x@x-y.zz",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "email is null",
-   "body": "{\"email\":null,\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":null,\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2368,7 +2368,7 @@
   },
   {
    "name": "password is null",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":null,\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":null,\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2382,7 +2382,7 @@
   },
   {
    "name": "name is null",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":null}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":null}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2396,7 +2396,7 @@
   },
   {
    "name": "deviceName is null",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"deviceName\":null}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"deviceName\":null}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2424,7 +2424,7 @@
   },
   {
    "name": "ageConfirmed is null",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":null}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":null}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2438,7 +2438,7 @@
   },
   {
    "name": "email is a number",
-   "body": "{\"email\":7,\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":7,\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2452,7 +2452,7 @@
   },
   {
    "name": "password is a number",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":7,\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":7,\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2466,7 +2466,7 @@
   },
   {
    "name": "name is a number",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":7}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":7}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2480,7 +2480,7 @@
   },
   {
    "name": "deviceName is a number",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"deviceName\":7}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"deviceName\":7}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2508,7 +2508,7 @@
   },
   {
    "name": "ageConfirmed is a number",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":7}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":7}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2522,7 +2522,7 @@
   },
   {
    "name": "email is true",
-   "body": "{\"email\":true,\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":true,\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2536,7 +2536,7 @@
   },
   {
    "name": "password is true",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":true,\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":true,\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2550,7 +2550,7 @@
   },
   {
    "name": "name is true",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2564,7 +2564,7 @@
   },
   {
    "name": "deviceName is true",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"deviceName\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"deviceName\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2592,18 +2592,18 @@
   },
   {
    "name": "ageConfirmed is true",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": true,
    "value": {
     "email": "aziza@example.uz",
     "password": "parol1234",
-    "acceptedLegalVersion": "2026-12-03.3-draft",
+    "acceptedLegalVersion": "2026-12-05.1-draft",
     "ageConfirmed": true
    }
   },
   {
    "name": "email is false",
-   "body": "{\"email\":false,\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":false,\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2617,7 +2617,7 @@
   },
   {
    "name": "password is false",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":false,\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":false,\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2631,7 +2631,7 @@
   },
   {
    "name": "name is false",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":false}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":false}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2645,7 +2645,7 @@
   },
   {
    "name": "deviceName is false",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"deviceName\":false}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"deviceName\":false}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2673,7 +2673,7 @@
   },
   {
    "name": "ageConfirmed is false",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":false}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":false}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2687,7 +2687,7 @@
   },
   {
    "name": "email is an array",
-   "body": "{\"email\":[\"x\"],\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":[\"x\"],\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2701,7 +2701,7 @@
   },
   {
    "name": "password is an array",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":[\"x\"],\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":[\"x\"],\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2719,7 +2719,7 @@
   },
   {
    "name": "name is an array",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":[\"x\"]}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":[\"x\"]}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2733,7 +2733,7 @@
   },
   {
    "name": "deviceName is an array",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"deviceName\":[\"x\"]}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"deviceName\":[\"x\"]}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2761,7 +2761,7 @@
   },
   {
    "name": "ageConfirmed is an array",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":[\"x\"]}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":[\"x\"]}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2775,7 +2775,7 @@
   },
   {
    "name": "email is an object",
-   "body": "{\"email\":{\"a\":1},\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":{\"a\":1},\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2789,7 +2789,7 @@
   },
   {
    "name": "password is an object",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":{\"a\":1},\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":{\"a\":1},\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2803,7 +2803,7 @@
   },
   {
    "name": "name is an object",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":{\"a\":1}}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":{\"a\":1}}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2817,7 +2817,7 @@
   },
   {
    "name": "deviceName is an object",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"deviceName\":{\"a\":1}}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"deviceName\":{\"a\":1}}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2845,7 +2845,7 @@
   },
   {
    "name": "ageConfirmed is an object",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":{\"a\":1}}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":{\"a\":1}}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2859,7 +2859,7 @@
   },
   {
    "name": "ageConfirmed is the string \"true\"",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":\"true\"}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":\"true\"}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2873,7 +2873,7 @@
   },
   {
    "name": "ageConfirmed is 1",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":1}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":1}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2887,7 +2887,7 @@
   },
   {
    "name": "name is an empty array",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":true,\"name\":[]}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":true,\"name\":[]}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",
@@ -2923,7 +2923,7 @@
   },
   {
    "name": "ageConfirmed is 0",
-   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-03.3-draft\",\"ageConfirmed\":0}",
+   "body": "{\"email\":\"aziza@example.uz\",\"password\":\"parol1234\",\"acceptedLegalVersion\":\"2026-12-05.1-draft\",\"ageConfirmed\":0}",
    "ok": false,
    "status": 400,
    "code": "VALIDATION_ERROR",

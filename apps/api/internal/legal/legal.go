@@ -15,7 +15,7 @@ import (
 const (
 	// Version is the version of the texts a user accepts when registering.
 	// Format YYYY-MM-DD.N, with "-draft" while counsel has not approved them.
-	Version = "2026-12-03.3-draft"
+	Version = "2026-12-05.1-draft"
 
 	// MinConsentVersion is the oldest accepted version that still counts. A
 	// user whose consents are all older must accept the current texts
