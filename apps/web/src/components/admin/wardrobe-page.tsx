@@ -69,7 +69,8 @@ function Categories({ w }: { w: AdminWardrobeStatistics }) {
         <EmptyState />
       ) : (
         // Each bar is the category against the largest one, as in the design; the share beside it is of all items.
-        <BarList rows={w.categories.map((c) => ({ key: c.category, label: CATEGORY_LABELS[c.category], items: c.items, share: c.share }))} />
+        // A share is null only when there are no items, which shows the empty card above.
+        <BarList rows={w.categories.map((c) => ({ key: c.category, label: CATEGORY_LABELS[c.category], count: c.items, share: c.share ?? 0 }))} />
       )}
     </Card>
   )
@@ -84,9 +85,10 @@ function Colours({ w }: { w: AdminWardrobeStatistics }) {
   const t = useTranslations('admin.wardrobe')
   const { itemsWithColor, top, other } = w.colors
   // Boshqa always ends the legend (owner decision of 2026-12-04), "0 (0%)" when every colour is in the top.
+  // A share is null only when no item has a colour, which shows the empty card instead.
   const parts = [
-    ...top.map((c) => ({ key: c.color, label: COLORS[c.color].label, color: COLORS[c.color].hex, items: c.items, share: c.share })),
-    { key: 'other', label: t('otherColor'), color: OTHER_COLOR, items: other.items, share: other.share },
+    ...top.map((c) => ({ key: c.color, label: COLORS[c.color].label, color: COLORS[c.color].hex, items: c.items, share: c.share ?? 0 })),
+    { key: 'other', label: t('otherColor'), color: OTHER_COLOR, items: other.items, share: other.share ?? 0 },
   ]
   const arcs = donutSegments(
     parts.map((p) => p.items),
@@ -106,8 +108,8 @@ function Colours({ w }: { w: AdminWardrobeStatistics }) {
               <circle cx={50} cy={50} r={R + RING / 2} fill="none" stroke="var(--border)" strokeWidth={0.6} />
               <circle cx={50} cy={50} r={R - RING / 2} fill="none" stroke="var(--border)" strokeWidth={0.6} />
               {parts.map((p, i) =>
-                // A part with no item is not drawn.
-                p.items === 0 ? null : (
+                // A part with no item, or too small to show past the gap, is not drawn (the legend still lists it).
+                arcs[i].dash === 0 ? null : (
                   <circle
                     key={p.key}
                     data-segment={p.key}
@@ -121,7 +123,7 @@ function Colours({ w }: { w: AdminWardrobeStatistics }) {
                     strokeDashoffset={-arcs[i].start}
                     transform="rotate(-90 50 50)"
                   >
-                    <title>{`${p.label}: ${formatCount(p.items)}${p.share === null ? '' : ` (${formatPercent(p.share)})`}`}</title>
+                    <title>{`${p.label}: ${formatCount(p.items)} (${formatPercent(p.share)})`}</title>
                   </circle>
                 ),
               )}
@@ -136,7 +138,7 @@ function Colours({ w }: { w: AdminWardrobeStatistics }) {
               <li key={p.key} className="flex items-center gap-3">
                 <span aria-hidden className="size-3.5 shrink-0 rounded-full border border-border" style={{ background: p.color }} />
                 <span className="min-w-0 flex-1">{p.label}</span>
-                <CountShare items={p.items} share={p.share} />
+                <CountShare count={p.items} share={p.share} />
               </li>
             ))}
           </ul>
@@ -148,7 +150,7 @@ function Colours({ w }: { w: AdminWardrobeStatistics }) {
 
 function Quality({ w }: { w: AdminWardrobeStatistics }) {
   const t = useTranslations('admin.wardrobe')
-  const td = useTranslations('admin.errors')
+  const te = useTranslations('admin.errors')
   const measured = w.corrections.some((c) => c.analysedItems > 0)
   const fractions = barFractions(w.corrections.map((c) => c.correctedShare))
   return (
@@ -173,12 +175,12 @@ function Quality({ w }: { w: AdminWardrobeStatistics }) {
             {w.corrections.map((c, i) => (
               <tr key={c.category} className="border-b border-border/70 last:border-0">
                 <td className="py-2.5 pr-3">{CATEGORY_LABELS[c.category]}</td>
-                <td className="w-full min-w-12 py-2.5 pr-3">
-                  <Bar fraction={fractions[i]} />
+                {/* No item of the category was analysed in the period: no share and no bar, not 0%. */}
+                <td aria-hidden className="w-full min-w-12 py-2.5 pr-3">
+                  {c.correctedShare !== null && <Bar fraction={fractions[i]} />}
                 </td>
-                {/* No item of the category was analysed in the period: no share, not 0%. */}
                 <td className={cn('py-2.5 text-right tabular-nums', c.correctedShare === null ? 'text-sm text-muted-foreground' : 'whitespace-nowrap font-bold')}>
-                  {c.correctedShare === null ? td('noData') : formatPercent(c.correctedShare)}
+                  {c.correctedShare === null ? te('noData') : formatPercent(c.correctedShare)}
                 </td>
               </tr>
             ))}

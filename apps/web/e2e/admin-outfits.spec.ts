@@ -57,11 +57,22 @@ test.describe('admin outfit statistics', () => {
     await expect(card(page, 'Obraz takliflari')).toContainText(empty ? 'Hozircha ma’lumot yo‘q' : spaced(o.candidates.current))
     await expect(card(page, 'Obrazlar · 7 kun').locator('[data-bucket]')).toHaveCount(o.series.buckets.some((b) => b.candidates + b.savedOutfits > 0) ? o.series.buckets.length : 0)
 
+    // Today is drawn per hour: the real answer's hours, each given figures so the chart is drawn whatever the clock says.
+    await page.route('**/api/admin/v1/outfits?period=today', async (route) => {
+      const real = (await (await route.fetch()).json()) as Outfits
+      await route.fulfill({
+        json: { ...real, series: { ...real.series, buckets: real.series.buckets.map((b) => ({ ...b, candidates: 2, savedOutfits: 1 })) } },
+        headers: { 'cache-control': 'no-store' },
+      })
+    })
     const answer = page.waitForResponse((r) => isOutfits(r, 'today'))
     await page.getByRole('button', { name: 'Bugun' }).click()
-    expect(((await (await answer).json()) as Outfits).period.key).toBe('today')
+    const t = (await (await answer).json()) as Outfits
+    expect(t.period.key).toBe('today')
+    expect(t.series.unit).toBe('hour')
+    expect(t.series.buckets.length).toBeGreaterThan(0)
     await expect(page).toHaveURL(/[?&]period=today/)
-    await expect(card(page, 'Obrazlar · Bugun')).toBeVisible()
+    await expect(card(page, 'Obrazlar · Bugun').locator('[data-bucket]')).toHaveCount(t.series.buckets.length)
   })
 
   test('every card shows the answer’s figures; Saqlash ulushi may pass 100% and says why', async ({ page }) => {
@@ -107,6 +118,7 @@ test.describe('admin outfit statistics', () => {
     await expect(chart.getByRole('listitem').nth(0).locator('[data-swatch]')).toHaveAttribute('data-swatch', 'solid')
   })
 
+  // Coverage of a state the contract allows (savedShare is null with no candidates), not of a change: the page handled it already.
   test('saved outfits but no candidates (outfits put together by hand): Saqlash ulushi has no data, the count shows', async ({ page }) => {
     await page.route('**/api/admin/v1/outfits*', async (route) => {
       const real = sample((await (await route.fetch()).json()) as Outfits)

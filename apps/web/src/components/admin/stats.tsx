@@ -14,28 +14,28 @@ export function Bar({ fraction }: { fraction: number }) {
   )
 }
 
-/** "2 430 (24,6%)": a count and its share, the share muted. With no share (nothing to share in), the count alone. */
-export function CountShare({ items, share }: { items: number; share: number | null }) {
+/** "2 430 (24,6%)": a count and its share, the share muted. */
+export function CountShare({ count, share }: { count: number; share: number }) {
   return (
     <span className="flex items-baseline justify-end gap-1.5 whitespace-nowrap tabular-nums">
-      <span className="font-bold">{formatCount(items)}</span>
-      {share !== null && <span className="text-sm text-muted-foreground">({formatPercent(share)})</span>}
+      <span className="font-bold">{formatCount(count)}</span>
+      <span className="text-sm text-muted-foreground">({formatPercent(share)})</span>
     </span>
   )
 }
 
-export type BarRow = { key: string; label: string; items: number; share: number | null }
+export type BarRow = { key: string; label: string; count: number; share: number }
 
 /** Rows of a label, a bar against the largest row and the count with its share. */
 export function BarList({ rows }: { rows: BarRow[] }) {
-  const fractions = barFractions(rows.map((r) => r.items))
+  const fractions = barFractions(rows.map((r) => r.count))
   return (
     <ul className="flex flex-col gap-3.5">
       {rows.map((r, i) => (
         <li key={r.key} className="grid grid-cols-[minmax(0,9.5rem)_minmax(3rem,1fr)_auto] items-center gap-3 text-[15px]">
           <span className="min-w-0">{r.label}</span>
           <Bar fraction={fractions[i]} />
-          <CountShare items={r.items} share={r.share} />
+          <CountShare count={r.count} share={r.share} />
         </li>
       ))}
     </ul>

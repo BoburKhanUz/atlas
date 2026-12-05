@@ -73,13 +73,19 @@ test.describe('admin wardrobe statistics', () => {
     await expect(page).toHaveURL(/[?&]period=30d/)
     await expect(card(page, 'Garderobdagi kiyimlar · 30 kun')).toBeVisible()
 
+    // Today is drawn per hour: the real answer's hours, each given an item so the chart is drawn whatever the clock says.
+    await page.route('**/api/admin/v1/wardrobe?period=today', async (route) => {
+      const real = (await (await route.fetch()).json()) as Wardrobe
+      await route.fulfill({ json: { ...real, series: { ...real.series, buckets: real.series.buckets.map((b) => ({ ...b, itemsAdded: 1 })) } }, headers: { 'cache-control': 'no-store' } })
+    })
     const today = page.waitForResponse((r) => isWardrobe(r, 'today'))
     await page.getByRole('button', { name: 'Bugun' }).click()
     const t = (await (await today).json()) as Wardrobe
     expect(t.period.key).toBe('today')
     expect(t.series.unit).toBe('hour')
+    expect(t.series.buckets.length).toBeGreaterThan(0)
     await expect(page).toHaveURL(/[?&]period=today/)
-    await expect(card(page, 'Garderobdagi kiyimlar · Bugun').locator('[data-bucket]')).toHaveCount(t.series.buckets.some((b) => b.itemsAdded > 0) ? t.series.buckets.length : 0)
+    await expect(card(page, 'Garderobdagi kiyimlar · Bugun').locator('[data-bucket]')).toHaveCount(t.series.buckets.length)
   })
 
   test('every card shows the answer’s figures: KPIs, categories with shares, the colours with Boshqa, AI quality per category, the chart', async ({ page }) => {
@@ -136,11 +142,13 @@ test.describe('admin wardrobe statistics', () => {
     await expect(quality).toContainText('Foydalanuvchilar tomonidan tuzatilgan aniqlashlar ulushi')
     const line = quality.locator('tbody tr')
     await expect(line).toHaveCount(7)
-    for (const [i, c] of w.corrections.entries()) {
+    // 3, 4, 5, 6, 7 and 9 of 500 corrected; Sumka not analysed
+    const shares = ['0,6%', '0,8%', '1%', '1,2%', '1,4%', 'Hozircha ma’lumot yo‘q', '1,8%']
+    for (const [i, share] of shares.entries()) {
       await expect(line.nth(i).getByRole('cell').first()).toHaveText(CATEGORIES[i])
-      await expect(line.nth(i)).toContainText(c.correctedShare === null ? 'Hozircha ma’lumot yo‘q' : `${String(Math.round(c.correctedShare * 1000) / 10).replace('.', ',')}%`)
+      await expect(line.nth(i).getByRole('cell').last()).toHaveText(share)
     }
-    await expect(line.nth(5).locator('[data-bar]')).toHaveAttribute('style', /width: 0%/)
+    await expect(line.nth(5).locator('[data-bar]')).toHaveCount(0) // no share: no bar, not an empty one
     await expect(line.nth(6).locator('[data-bar]')).toHaveAttribute('style', /width: 100%/)
     expect(Number((await line.nth(0).locator('[data-bar]').getAttribute('style'))!.match(/width: ([\d.]+)%/)![1])).toBeCloseTo(33.333, 2) // 3 of 9
 

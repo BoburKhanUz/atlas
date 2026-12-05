@@ -83,13 +83,13 @@ function Occasions({ o }: { o: AdminOutfitStatistics }) {
   const t = useTranslations('admin.outfits')
   // The six occasions and the generations asked for none: they add up to Obraz takliflari.
   const counts = [
-    ...o.occasions.byOccasion.map((r) => ({ key: r.occasion, label: OCCASION_LABELS[r.occasion], items: r.candidates })),
-    { key: 'none', label: t('noOccasion'), items: o.occasions.withoutOccasion },
+    ...o.occasions.byOccasion.map((r) => ({ key: r.occasion, label: OCCASION_LABELS[r.occasion], count: r.candidates })),
+    { key: 'none', label: t('noOccasion'), count: o.occasions.withoutOccasion },
   ]
-  const all = counts.reduce((a, r) => a + r.items, 0)
+  const all = counts.reduce((a, r) => a + r.count, 0)
   return (
     <Card title={t('occasions')} icon={CalendarDays}>
-      {all === 0 ? <EmptyState /> : <BarList rows={counts.map((r) => ({ ...r, share: r.items / all }))} />}
+      {all === 0 ? <EmptyState /> : <BarList rows={counts.map((r) => ({ ...r, share: r.count / all }))} />}
     </Card>
   )
 }

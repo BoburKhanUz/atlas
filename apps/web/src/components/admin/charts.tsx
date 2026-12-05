@@ -12,7 +12,8 @@ import { formatCount, formatPercent } from '@/lib/admin/format'
  * Each bucket is a group with its figures in a tooltip; the drawing itself is
  * hidden from screen readers, which read the same figures from a table.
  */
-export type ChartSeries = { key: string; label: string; color: string }
+/** A dashed series (lines chart only) reads apart from the others without its colour. */
+export type ChartSeries = { key: string; label: string; color: string; dashed?: boolean }
 export type ChartBucket = { key: string; label: string; values: number[] }
 
 // Drawn near the size it is shown at, so the axis text reads at about 12 px.
@@ -197,7 +198,7 @@ export function StackedBarChart({ title, series, buckets }: { title: string; ser
  * Several series as lines over the same buckets (Obrazlar: candidates and saved outfits, which are not parts of one
  * whole, so they are not stacked); the first has the soft area under it, the legend gives each series' total.
  */
-export function LinesChart({ title, series, buckets }: { title: string; series: (ChartSeries & { dashed?: boolean })[]; buckets: ChartBucket[] }) {
+export function LinesChart({ title, series, buckets }: { title: string; series: ChartSeries[]; buckets: ChartBucket[] }) {
   const gradient = useId()
   const { ticks, y } = axis(Math.max(0, ...buckets.flatMap((b) => b.values)))
   const x = (i: number) => LEFT + 10 + (buckets.length <= 1 ? (PLOT_W - 20) / 2 : (i / (buckets.length - 1)) * (PLOT_W - 20))
