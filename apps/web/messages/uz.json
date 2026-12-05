@@ -182,6 +182,7 @@
       "soon": "Tez kunda",
       "nav": {
         "dashboard": "Boshqaruv paneli",
+        "users": "Foydalanuvchilar",
         "payments": "Obuna va to‘lovlar"
       },
       "period": {
@@ -189,7 +190,8 @@
         "today": "Bugun",
         "7d": "7 kun",
         "30d": "30 kun"
-      }
+      },
+      "search": "Foydalanuvchi qidirish (e-mail)"
     },
     "password": {
       "title": "Parolni o‘zgartirish",
@@ -244,6 +246,88 @@
       "actorCommand": "Server buyrug‘i",
       "actorServer": "Server (avtomatik)",
       "actorUnknown": "{email} (noma’lum)"
+    },
+    "users": {
+      "title": "Foydalanuvchilar",
+      "search": "E-mail bo‘yicha qidirish",
+      "searchPlaceholder": "E-mailning bir qismi",
+      "searchSubmit": "Qidirish",
+      "searchShort": "Qidirish uchun kamida 3 ta belgi kiriting",
+      "status": "Holat",
+      "joined": "Ro‘yxatdan o‘tgan",
+      "any": "Hammasi",
+      "joinedPeriod": {
+        "7d": "7 kun",
+        "30d": "30 kun",
+        "90d": "90 kun"
+      },
+      "columns": {
+        "email": "E-mail",
+        "name": "Ism",
+        "joined": "Ro‘yxatdan o‘tgan",
+        "lastActive": "Oxirgi faollik",
+        "items": "Kiyimlar",
+        "savedOutfits": "Saqlangan obrazlar",
+        "status": "Holat"
+      },
+      "none": "Hech kim topilmadi",
+      "range": "{from}–{to} / {total}",
+      "previous": "Oldingi",
+      "next": "Keyingi",
+      "pages": "Sahifalar",
+      "noValue": "—",
+      "pastEnd": "Bu sahifada hech kim yo‘q. Jami: {total}",
+      "lastPage": "Oxirgi sahifaga o‘tish"
+    },
+    "user": {
+      "title": "Foydalanuvchi kartasi",
+      "back": "Foydalanuvchilar",
+      "noName": "Ism kiritilmagan",
+      "account": "Hisob",
+      "joined": "Ro‘yxatdan o‘tgan",
+      "lastActive": "Oxirgi faollik",
+      "lastClient": "Oxirgi kirish",
+      "unknown": "Ma’lumot yo‘q",
+      "counts": "Ko‘rsatkichlar",
+      "items": "Kiyimlar",
+      "savedOutfits": "Saqlangan obrazlar",
+      "candidates": "Obraz takliflari",
+      "conversations": "Stilist suhbatlari",
+      "colorProfile": "Rang profili",
+      "yes": "Bor",
+      "no": "Yo‘q",
+      "aiUse": "AI foydalanish",
+      "aiPart": "Qism",
+      "aiToday": "Bugun",
+      "aiLimit": "Kunlik limit",
+      "ai30": "So‘nggi 30 kun",
+      "block": "Blok",
+      "blockedAt": "Sana",
+      "blockedBy": "Admin",
+      "blockedByGone": "Admin endi mavjud emas",
+      "reason": "Sabab",
+      "note": "Izoh",
+      "blockAction": "Bloklash",
+      "unblockAction": "Blokdan chiqarish",
+      "deleteAction": "Hisobni o‘chirish",
+      "blockTitle": "Foydalanuvchini bloklash",
+      "blockIntro": "Foydalanuvchi barcha qurilmalarda darhol tizimdan chiqariladi va qayta kira olmaydi. Uning ma’lumotlari saqlanib qoladi.",
+      "noteLabel": "Izoh (ixtiyoriy)",
+      "noteCount": "{count} / 500",
+      "cancel": "Bekor qilish",
+      "unblockTitle": "Blokdan chiqarish",
+      "unblockIntro": "Foydalanuvchi qayta kira oladi. Eski seanslari yakunlangan bo‘lib qoladi.",
+      "deleteTitle": "Hisobni o‘chirish",
+      "deleteIntro": "Bu amalni ortga qaytarib bo‘lmaydi. Hisob va undagi barcha ma’lumotlar (rasmlar, kiyimlar, obrazlar, suhbatlar) o‘chiriladi.",
+      "deleteEmail": "Foydalanuvchining e-maili",
+      "deleteEmailHint": "Tasdiqlash uchun {email} ni kiriting.",
+      "deleteCode": "Tasdiqlash kodi",
+      "deleteCodeHint": "Autentifikator ilovangizdagi 6 xonali kod.",
+      "deleted": "Hisob o‘chirildi",
+      "deletedHint": "Rasmlar fon jarayonida o‘chiriladi.",
+      "backToList": "Foydalanuvchilarga qaytish",
+      "blockedDone": "Foydalanuvchi bloklandi",
+      "unblockedDone": "Foydalanuvchi blokdan chiqarildi"
     }
   }
 }

@@ -78,8 +78,8 @@ export function EmptyState({ icon: Icon = ChartNoAxesColumn }: { icon?: LucideIc
   )
 }
 
-/** A failed load with "Qayta urinish" (story 30). */
-export function LoadError({ message, onRetry, className }: { message: string; onRetry: () => void; className?: string }) {
+/** A failed load with "Qayta urinish" (story 30); without `onRetry` when trying again cannot help (a 404). */
+export function LoadError({ message, onRetry, className }: { message: string; onRetry?: () => void; className?: string }) {
   const t = useTranslations('admin.errors')
   return (
     <div role="alert" className={cn('flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive-soft px-4 py-3', className)}>
@@ -87,10 +87,12 @@ export function LoadError({ message, onRetry, className }: { message: string; on
         <p className="font-semibold text-destructive">{t('loadFailed')}</p>
         <p className="text-sm text-muted-foreground">{message}</p>
       </div>
-      <Button variant="outline" className="h-11 px-4" onClick={onRetry}>
-        <RotateCw aria-hidden />
-        {t('retry')}
-      </Button>
+      {onRetry && (
+        <Button variant="outline" className="h-11 px-4" onClick={onRetry}>
+          <RotateCw aria-hidden />
+          {t('retry')}
+        </Button>
+      )}
     </div>
   )
 }

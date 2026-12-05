@@ -99,7 +99,8 @@ export function wrongCode(admin: TestAdmin): string {
 
 /** Fills the sign-in form's first step. */
 export async function enterPassword(page: Page, admin: TestAdmin, password = admin.password) {
-  await page.getByLabel('E-mail').fill(admin.email)
+  // exact: the panel's top bar has an e-mail search too, and the page may not have left the panel yet
+  await page.getByLabel('E-mail', { exact: true }).fill(admin.email)
   await page.getByLabel('Parol', { exact: true }).fill(password)
   await page.getByRole('button', { name: 'Kirish' }).click()
 }

@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { CreditCard, KeyRound, LayoutGrid, LogOut, Menu, ShieldCheck, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, CreditCard, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Users, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded } from '@/lib/admin/api'
 import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
@@ -22,7 +22,19 @@ import { BACKDROP, Brand, LoadError, Skeleton } from './ui'
 
 type NavItem = { href: string; key: string; icon: LucideIcon }
 // The menu in the design's order; Adminlar is the Super Admin's.
-const NAV: NavItem[] = [{ href: '/admin', key: 'dashboard', icon: LayoutGrid }]
+const NAV: NavItem[] = [
+  { href: '/admin', key: 'dashboard', icon: LayoutGrid },
+  { href: '/admin/users', key: 'users', icon: Users },
+]
+
+const AdminContext = createContext<AdminProfile | null>(null)
+
+/** The signed-in admin, for a page inside the panel (its role decides which actions it offers; the API checks again). */
+export function useAdmin(): AdminProfile {
+  const admin = useContext(AdminContext)
+  if (!admin) throw new Error('useAdmin outside the admin panel')
+  return admin
+}
 
 /** The address being shown, for coming back to it. */
 const here = () => `${window.location.pathname}${window.location.search}`
@@ -262,7 +274,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </aside>
       </div>
       <div inert={open} className="min-w-0 flex-1">
-        {children}
+        <AdminContext.Provider value={admin}>{children}</AdminContext.Provider>
       </div>
     </div>
   )
@@ -276,8 +288,54 @@ export function usePeriod(): Period {
   return PERIODS.includes(value as Period) ? (value as Period) : '7d'
 }
 
-/** A page of the panel: the top bar (title, the period switch where the page has one) and the content. */
-export function AdminPage({ title, subtitle, withPeriod = false, children }: { title: string; subtitle?: string; withPeriod?: boolean; children: ReactNode }) {
+/** The top bar's e-mail search: opens Foydalanuvchilar with the query (that page checks its length). */
+function TopSearch() {
+  const t = useTranslations('admin.shell')
+  const router = useRouter()
+  const [text, setText] = useState('')
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const query = text.trim()
+    router.push(query ? `/admin/users?${new URLSearchParams({ search: query }).toString()}` : '/admin/users')
+  }
+  return (
+    <form role="search" onSubmit={submit} className="relative w-full sm:w-80">
+      <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+      <input
+        type="search"
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        maxLength={254}
+        aria-label={t('search')}
+        placeholder={t('search')}
+        className="h-12 w-full rounded-full border border-border/70 bg-card pl-12 pr-4 text-[15px] shadow-pop outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
+      />
+    </form>
+  )
+}
+
+/**
+ * A page of the panel: the top bar (an optional way back, the title,
+ * the period switch where the page has one, the e-mail search), the page's
+ * actions under it, and the content.
+ */
+export function AdminPage({
+  title,
+  subtitle,
+  withPeriod = false,
+  withSearch = true,
+  back,
+  aside,
+  children,
+}: {
+  title: string
+  subtitle?: ReactNode
+  withPeriod?: boolean
+  withSearch?: boolean
+  back?: { href: string; label: string }
+  aside?: ReactNode
+  children: ReactNode
+}) {
   const t = useTranslations('admin.shell')
   const router = useRouter()
   const pathname = usePathname()
@@ -290,27 +348,37 @@ export function AdminPage({ title, subtitle, withPeriod = false, children }: { t
   }
   return (
     <main className="flex flex-col gap-5 px-4 py-6 sm:px-6 lg:py-5">
+      {back && (
+        <Link href={back.href} className="-mb-2 inline-flex min-h-11 w-fit items-center gap-2 text-[15px] font-semibold text-primary hover:underline">
+          <ArrowLeft aria-hidden className="size-5" />
+          {back.label}
+        </Link>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-extrabold leading-tight tracking-tight sm:text-[34px]">{title}</h1>
+          <h1 className="text-[28px] font-extrabold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-[34px]">{title}</h1>
           {subtitle && <p className="mt-0.5 text-[15px] text-muted-foreground">{subtitle}</p>}
         </div>
-        {withPeriod && (
-          <div role="group" aria-label={t('period.label')} className="inline-flex rounded-full border border-border/70 bg-card p-1 shadow-pop">
-            {PERIODS.map((p) => (
-              <button
-                key={p}
-                type="button"
-                aria-pressed={period === p}
-                onClick={() => choose(p)}
-                className={cn('min-h-11 rounded-full px-5 text-[15px] font-semibold transition-colors', period === p ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-secondary')}
-              >
-                {t(`period.${p}`)}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          {withPeriod && (
+            <div role="group" aria-label={t('period.label')} className="inline-flex rounded-full border border-border/70 bg-card p-1 shadow-pop">
+              {PERIODS.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={period === p}
+                  onClick={() => choose(p)}
+                  className={cn('min-h-11 rounded-full px-5 text-[15px] font-semibold transition-colors', period === p ? 'bg-primary text-primary-foreground' : 'text-foreground hover:bg-secondary')}
+                >
+                  {t(`period.${p}`)}
+                </button>
+              ))}
+            </div>
+          )}
+          {withSearch && <TopSearch />}
+        </div>
       </div>
+      {aside}
       {children}
     </main>
   )

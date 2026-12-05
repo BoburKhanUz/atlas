@@ -62,6 +62,12 @@ function tashkent(iso: string) {
 
 const two = (n: number) => String(n).padStart(2, '0')
 
+/** "05.12.2026", the Tashkent day. */
+export function tashkentDate(iso: string): string {
+  const t = tashkent(iso)
+  return `${two(t.day)}.${two(t.month + 1)}.${t.year}`
+}
+
 /** "05.12.2026 14:03", Tashkent time. */
 export function tashkentDateTime(iso: string): string {
   const t = tashkent(iso)

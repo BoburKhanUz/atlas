@@ -40,3 +40,14 @@ export const AUDIT_ACTION_LABELS = {
   'user.card_opened': 'Foydalanuvchi kartasi ochildi',
 } as const
 export type AuditAction = keyof typeof AUDIT_ACTION_LABELS
+
+export const USER_STATUS_LABELS = { active: 'Faol', blocked: 'Bloklangan' } as const
+export type UserStatus = keyof typeof USER_STATUS_LABELS
+
+/** The reasons of a block, in the dialog's order (AdminBlockRequest.reason). */
+export const BLOCK_REASON_LABELS = { spam: 'Spam', abuse: 'Qoidabuzarlik', security: 'Xavfsizlik', other: 'Boshqa' } as const
+export type BlockReason = keyof typeof BLOCK_REASON_LABELS
+
+/** The kind of client of a user's last session (ilova / veb). */
+export const CLIENT_LABELS = { mobile: 'Ilova', web: 'Veb' } as const
+export type ClientKind = keyof typeof CLIENT_LABELS

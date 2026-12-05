@@ -3,7 +3,7 @@
  * Admin* schemas), written out by hand: the browser suite checks every
  * answer the pages receive against the contract (e2e/fixtures.ts).
  */
-import type { AiPart, AdminRole, AuditAction, StatusState } from './labels'
+import type { AiPart, AdminRole, AuditAction, BlockReason, ClientKind, StatusState, UserStatus } from './labels'
 
 export type Period = 'today' | '7d' | '30d'
 
@@ -67,4 +67,26 @@ export type AdminAuditList = {
   pageSize: 50
   total: number
   admins: { id: string; name: string; email: string }[]
+}
+
+export type AdminUserRow = {
+  id: string
+  email: string
+  name: string | null
+  createdAt: string
+  lastActiveAt: string | null
+  items: number
+  savedOutfits: number
+  status: UserStatus
+}
+
+export type AdminUserList = { users: AdminUserRow[]; page: number; pageSize: 25; total: number }
+
+export type AdminUserBlock = { at: string; by: string | null; reason: BlockReason; note: string | null }
+
+export type AdminUserCard = {
+  user: { id: string; email: string; name: string | null; createdAt: string; lastActiveAt: string | null; lastClient: ClientKind | null; status: UserStatus }
+  counts: { items: number; savedOutfits: number; candidatesShown: number; conversations: number; colorProfile: boolean }
+  aiUse: { feature: AiPart; today: number; dailyLimit: number; last30Days: number }[]
+  block: AdminUserBlock | null
 }

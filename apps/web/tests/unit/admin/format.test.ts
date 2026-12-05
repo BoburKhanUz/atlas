@@ -7,6 +7,7 @@ import {
   formatUsd,
   bucketLabel,
   monthName,
+  tashkentDate,
   tashkentDateTime,
   tashkentDay,
   auditTime,
@@ -62,6 +63,9 @@ describe('admin number and time formats (docs/plan/B8.md: "1 232", Tashkent time
 
   it('times in Tashkent (UTC+5, no daylight saving)', () => {
     expect(tashkentDateTime('2026-12-05T09:03:00Z')).toBe('05.12.2026 14:03')
+    expect(tashkentDate('2026-12-05T09:03:00Z')).toBe('05.12.2026')
+    expect(tashkentDate('2026-12-31T19:00:00Z')).toBe('01.01.2027') // already the next day in Tashkent
+    expect(tashkentDate('2026-12-31T18:59:59Z')).toBe('31.12.2026')
     expect(tashkentDateTime('2026-12-31T19:00:00Z')).toBe('01.01.2027 00:00') // the next day already in Tashkent
     expect(tashkentDateTime('2026-06-15T23:59:59.999Z')).toBe('16.06.2026 04:59')
   })

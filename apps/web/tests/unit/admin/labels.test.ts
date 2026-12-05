@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { AUDIT_ACTION_LABELS, AI_PART_LABELS, STATUS_STATE_LABELS, ROLE_LABELS } from '@/lib/admin/labels'
+import { AUDIT_ACTION_LABELS, AI_PART_LABELS, BLOCK_REASON_LABELS, CLIENT_LABELS, STATUS_STATE_LABELS, ROLE_LABELS, USER_STATUS_LABELS } from '@/lib/admin/labels'
 
 // Every value the contract can send has its Uzbek label, so a new value without one fails here.
 const contract = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../docs/api/openapi.json'), 'utf8'))
@@ -21,5 +21,13 @@ describe('the panel names every value the contract sends', () => {
     expect(Object.keys(STATUS_STATE_LABELS).sort()).toEqual([...enumOf('AdminStatusState')].sort())
     expect(ROLE_LABELS).toEqual({ super_admin: 'Super Admin', admin: 'Admin' })
     expect(Object.keys(ROLE_LABELS).sort()).toEqual([...enumOf('AdminRole')].sort())
+  })
+  it('users: status, block reasons (in the dialog’s order) and the kind of client', () => {
+    expect(USER_STATUS_LABELS).toEqual({ active: 'Faol', blocked: 'Bloklangan' })
+    expect(Object.keys(USER_STATUS_LABELS).sort()).toEqual([...enumOf('AdminUserStatus')].sort())
+    expect(BLOCK_REASON_LABELS).toEqual({ spam: 'Spam', abuse: 'Qoidabuzarlik', security: 'Xavfsizlik', other: 'Boshqa' })
+    expect(Object.keys(BLOCK_REASON_LABELS)).toEqual(schemas.AdminBlockRequest.properties.reason.enum)
+    expect(CLIENT_LABELS).toEqual({ mobile: 'Ilova', web: 'Veb' })
+    expect(Object.keys(CLIENT_LABELS)).toEqual(schemas.AdminUserCard.properties.user.properties.lastClient.anyOf[0].enum)
   })
 })

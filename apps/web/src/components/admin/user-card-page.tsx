@@ -1,0 +1,435 @@
+'use client'
+
+import { useState, type FormEvent, type ReactNode } from 'react'
+import Link from 'next/link'
+import { useTranslations } from 'next-intl'
+import { Ban, BarChart3, CircleCheck, Sparkles, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { AdminApiError, adminSend } from '@/lib/admin/api'
+import { formatCount, tashkentDateTime } from '@/lib/admin/format'
+import { AI_PART_LABELS, BLOCK_REASON_LABELS, CLIENT_LABELS, USER_STATUS_LABELS, type BlockReason } from '@/lib/admin/labels'
+import type { AdminUserBlock, AdminUserCard } from '@/lib/admin/types'
+import { cn } from '@/lib/utils'
+import { Dialog } from './dialog'
+import { AdminPage, useAdmin } from './shell'
+import { CARD, Card, Field, FormError, LoadError, Pill, PrimaryButton, Skeleton } from './ui'
+import { useAdminData } from './use-admin-data'
+
+/**
+ * Foydalanuvchi kartasi (docs/plan/B8.md: Page map, stories 10–14): what an
+ * admin may see of a user, and the actions on the account. Never pictures,
+ * clothes, outfits' contents, messages, the colour profile's result, birth
+ * date, password or session details: the API sends none of them. Opening the
+ * card is audited by the API. Bloklash and Blokdan chiqarish are any admin's
+ * (decision D7); Hisobni o‘chirish is the Super Admin's, with the user's
+ * e-mail typed and the authenticator's code (decision D6).
+ */
+
+const NOTE_MAX = 500
+const REASONS = Object.keys(BLOCK_REASON_LABELS) as BlockReason[]
+
+const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
+
+function Line({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between gap-4 border-b border-border/70 py-2.5 last:border-0">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className="text-right font-semibold">{children}</dd>
+    </div>
+  )
+}
+
+function Tile({ icon: Icon, label, children }: { icon?: LucideIcon; label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1 rounded-2xl bg-secondary/60 p-4">
+      <dt className="flex items-center gap-2 text-sm text-muted-foreground">
+        {Icon && <Icon aria-hidden className="size-4" />}
+        {label}
+      </dt>
+      <dd className="text-2xl font-extrabold tracking-tight">{children}</dd>
+    </div>
+  )
+}
+
+/** What an action tells the card: its own answer, or a 409 (the state changed meanwhile) to show on the card. */
+type Outcome<T> = { done: T } | { conflict: string }
+
+function BlockDialog({ userId, open, onClose, onOutcome }: { userId: string; open: boolean; onClose: () => void; onOutcome: (o: Outcome<AdminUserBlock>) => void }) {
+  const t = useTranslations('admin.user')
+  const [reason, setReason] = useState<BlockReason | null>(null)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const close = () => {
+    setReason(null)
+    setNote('')
+    setError(null)
+    onClose()
+  }
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!reason) return
+    setBusy(true)
+    setError(null)
+    try {
+      const trimmed = note.trim()
+      const answer = await adminSend<{ block: AdminUserBlock }>('POST', `/users/${encodeURIComponent(userId)}/block`, { reason, note: trimmed === '' ? null : trimmed })
+      setBusy(false)
+      close()
+      onOutcome({ done: answer.block })
+    } catch (err) {
+      setBusy(false)
+      // Already blocked (by another admin meanwhile): the card says so and shows the block that is there.
+      if (err instanceof AdminApiError && err.status === 409) {
+        close()
+        onOutcome({ conflict: err.message })
+      } else setError(message(err))
+    }
+  }
+  return (
+    <Dialog open={open} title={t('blockTitle')} busy={busy} onClose={close}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <p className="text-[15px] text-muted-foreground">{t('blockIntro')}</p>
+        <fieldset role="radiogroup" aria-label={t('reason')} className="flex flex-col gap-2">
+          <legend className="mb-1 text-sm font-medium">{t('reason')}</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {REASONS.map((r) => (
+              <label
+                key={r}
+                className={cn(
+                  'flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border px-3 text-[15px] font-medium',
+                  reason === r ? 'border-primary bg-secondary text-primary' : 'border-border hover:bg-secondary/60',
+                )}
+              >
+                <input type="radio" name="reason" value={r} checked={reason === r} onChange={() => setReason(r)} className="size-4 accent-primary" />
+                {BLOCK_REASON_LABELS[r]}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="block-note" className="text-sm font-medium">
+            {t('noteLabel')}
+          </label>
+          <textarea
+            id="block-note"
+            value={note}
+            maxLength={NOTE_MAX}
+            rows={3}
+            onChange={(e) => setNote(e.target.value.slice(0, NOTE_MAX))}
+            aria-describedby="block-note-count"
+            className="w-full rounded-lg border border-input bg-card px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
+          />
+          <p id="block-note-count" className="text-right text-sm text-muted-foreground">
+            {t('noteCount', { count: note.length })}
+          </p>
+        </div>
+        <FormError message={error} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <PrimaryButton type="button" variant="outline" onClick={close} disabled={busy}>
+            {t('cancel')}
+          </PrimaryButton>
+          <PrimaryButton type="submit" variant="destructive" disabled={!reason || busy}>
+            {t('blockAction')}
+          </PrimaryButton>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+function UnblockDialog({ userId, open, onClose, onOutcome }: { userId: string; open: boolean; onClose: () => void; onOutcome: (o: Outcome<null>) => void }) {
+  const t = useTranslations('admin.user')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const close = () => {
+    setError(null)
+    onClose()
+  }
+  const confirm = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      await adminSend('POST', `/users/${encodeURIComponent(userId)}/unblock`)
+      setBusy(false)
+      close()
+      onOutcome({ done: null })
+    } catch (err) {
+      setBusy(false)
+      // Not blocked any more (another admin lifted it): the card says so and shows that.
+      if (err instanceof AdminApiError && err.status === 409) {
+        close()
+        onOutcome({ conflict: err.message })
+      } else setError(message(err))
+    }
+  }
+  return (
+    <Dialog open={open} title={t('unblockTitle')} busy={busy} onClose={close}>
+      <p className="text-[15px] text-muted-foreground">{t('unblockIntro')}</p>
+      <FormError message={error} />
+      <div className="flex flex-wrap justify-end gap-2">
+        <PrimaryButton type="button" variant="outline" onClick={close} disabled={busy}>
+          {t('cancel')}
+        </PrimaryButton>
+        <PrimaryButton type="button" onClick={confirm} disabled={busy}>
+          {t('unblockAction')}
+        </PrimaryButton>
+      </div>
+    </Dialog>
+  )
+}
+
+function DeleteDialog({ userId, email, open, onClose, onDeleted }: { userId: string; email: string; open: boolean; onClose: () => void; onDeleted: () => void }) {
+  const t = useTranslations('admin.user')
+  const [typed, setTyped] = useState('')
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  // The same check the server makes (trimmed, any case); the server checks it again.
+  const matches = typed.trim().toLowerCase() === email.toLowerCase()
+  const close = () => {
+    setTyped('')
+    setCode('')
+    setError(null)
+    onClose()
+  }
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await adminSend('POST', `/users/${encodeURIComponent(userId)}/delete`, { email: typed.trim(), code })
+      close()
+      onDeleted()
+    } catch (err) {
+      setError(message(err))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Dialog open={open} title={t('deleteTitle')} tone="danger" busy={busy} onClose={close}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <p className="rounded-xl bg-destructive-soft px-3 py-2.5 text-[15px] font-medium text-destructive">{t('deleteIntro')}</p>
+        <Field label={t('deleteEmail')} hint={t('deleteEmailHint', { email })} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} maxLength={254} />
+        <Field
+          label={t('deleteCode')}
+          hint={t('deleteCodeHint')}
+          value={code}
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+          inputMode="numeric"
+          autoComplete="one-time-code"
+          maxLength={6}
+        />
+        <FormError message={error} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <PrimaryButton type="button" variant="outline" onClick={close} disabled={busy}>
+            {t('cancel')}
+          </PrimaryButton>
+          <PrimaryButton type="submit" variant="destructive" disabled={!matches || code.length !== 6 || busy}>
+            {t('deleteAction')}
+          </PrimaryButton>
+        </div>
+      </form>
+    </Dialog>
+  )
+}
+
+/** An action's result on the card: a polite note for success, an alert for a refusal. The live region stays, so a new note is read. */
+function Notice({ notice }: { notice: { tone: 'done' | 'refused'; text: string } | null }) {
+  return (
+    <>
+      <div role="status">
+        {notice?.tone === 'done' && (
+          <p className="flex items-center gap-2 rounded-xl bg-success-soft px-4 py-3 font-semibold text-success">
+            <CircleCheck aria-hidden className="size-5 shrink-0" />
+            {notice.text}
+          </p>
+        )}
+      </div>
+      {notice?.tone === 'refused' && <FormError message={notice.text} />}
+    </>
+  )
+}
+
+function CardBody({ card, update, reload }: { card: AdminUserCard; update: (change: (c: AdminUserCard) => AdminUserCard) => void; reload: () => void }) {
+  const t = useTranslations('admin.user')
+  const admin = useAdmin()
+  const [dialog, setDialog] = useState<'block' | 'unblock' | 'delete' | null>(null)
+  const [notice, setNotice] = useState<{ tone: 'done' | 'refused'; text: string } | null>(null)
+  const [deleted, setDeleted] = useState(false)
+  const { user, counts, aiUse, block } = card
+  const unknown = <span className="font-normal text-muted-foreground">{t('unknown')}</span>
+  const action = 'inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-[15px] font-semibold transition-colors'
+  const open = (which: 'block' | 'unblock' | 'delete') => {
+    setNotice(null)
+    setDialog(which)
+  }
+  // The answer of an action updates the card (each reading of the card is audited); a 409 reads the card again to show what is there.
+  const blocked = (o: Outcome<AdminUserBlock>) => {
+    setDialog(null)
+    if ('conflict' in o) {
+      setNotice({ tone: 'refused', text: o.conflict })
+      reload()
+      return
+    }
+    update((c) => ({ ...c, user: { ...c.user, status: 'blocked' }, block: o.done }))
+    setNotice({ tone: 'done', text: t('blockedDone') })
+  }
+  const unblocked = (o: Outcome<null>) => {
+    setDialog(null)
+    if ('conflict' in o) {
+      setNotice({ tone: 'refused', text: o.conflict })
+      reload()
+      return
+    }
+    update((c) => ({ ...c, user: { ...c.user, status: 'active' }, block: null }))
+    setNotice({ tone: 'done', text: t('unblockedDone') })
+  }
+
+  if (deleted) {
+    return (
+      <AdminPage title={user.email} back={{ href: '/admin/users', label: t('back') }}>
+        <div className={cn(CARD, 'flex flex-col gap-4 p-6')}>
+          <Notice notice={{ tone: 'done', text: t('deleted') }} />
+          <p className="text-[15px] text-muted-foreground">{t('deletedHint')}</p>
+          <Link href="/admin/users" className="inline-flex h-11 w-fit items-center justify-center rounded-lg bg-primary px-5 text-base font-medium text-primary-foreground hover:bg-primary/90">
+            {t('backToList')}
+          </Link>
+        </div>
+      </AdminPage>
+    )
+  }
+
+  return (
+    <AdminPage
+      title={user.email}
+      back={{ href: '/admin/users', label: t('back') }}
+      subtitle={
+        <span className="flex flex-wrap items-center gap-2">
+          {user.name ?? t('noName')}
+          <Pill tone={user.status === 'active' ? 'success' : 'danger'}>{USER_STATUS_LABELS[user.status]}</Pill>
+        </span>
+      }
+      aside={
+        <div className="flex flex-wrap gap-2">
+          {/* One button that changes with the state: the dialog gives the focus back to it after the action. */}
+          <button
+            type="button"
+            onClick={() => open(block ? 'unblock' : 'block')}
+            className={cn(action, block ? 'border border-border/70 bg-card hover:bg-secondary' : 'border border-destructive/40 bg-card text-destructive hover:bg-destructive-soft')}
+          >
+            {block ? <CircleCheck aria-hidden className="size-5" /> : <Ban aria-hidden className="size-5" />}
+            {block ? t('unblockAction') : t('blockAction')}
+          </button>
+          {admin.role === 'super_admin' && (
+            <button type="button" onClick={() => open('delete')} className={cn(action, 'bg-destructive text-white hover:bg-destructive/90')}>
+              <Trash2 aria-hidden className="size-5" />
+              {t('deleteAction')}
+            </button>
+          )}
+        </div>
+      }
+    >
+      <Notice notice={notice} />
+      {block && (
+        <Card title={t('block')} icon={Ban} className="border-destructive/30 bg-destructive-soft">
+          <dl>
+            <Line label={t('blockedAt')}>{tashkentDateTime(block.at)}</Line>
+            <Line label={t('blockedBy')}>{block.by ?? <span className="font-normal text-muted-foreground">{t('blockedByGone')}</span>}</Line>
+            <Line label={t('reason')}>{BLOCK_REASON_LABELS[block.reason]}</Line>
+            {block.note && (
+              <Line label={t('note')}>
+                <span className="block max-w-[32rem] whitespace-pre-wrap text-left font-normal [overflow-wrap:anywhere]">{block.note}</span>
+              </Line>
+            )}
+          </dl>
+        </Card>
+      )}
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[2fr_3fr]">
+        <Card title={t('account')} icon={UserRound}>
+          <dl>
+            <Line label={t('joined')}>{tashkentDateTime(user.createdAt)}</Line>
+            <Line label={t('lastActive')}>{user.lastActiveAt ? tashkentDateTime(user.lastActiveAt) : unknown}</Line>
+            <Line label={t('lastClient')}>{user.lastClient ? CLIENT_LABELS[user.lastClient] : unknown}</Line>
+          </dl>
+        </Card>
+        <Card title={t('counts')} icon={BarChart3}>
+          <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Tile label={t('items')}>{formatCount(counts.items)}</Tile>
+            <Tile label={t('savedOutfits')}>{formatCount(counts.savedOutfits)}</Tile>
+            <Tile label={t('candidates')}>{formatCount(counts.candidatesShown)}</Tile>
+            <Tile label={t('conversations')}>{formatCount(counts.conversations)}</Tile>
+            <Tile label={t('colorProfile')}>{counts.colorProfile ? t('yes') : t('no')}</Tile>
+          </dl>
+        </Card>
+      </div>
+      <Card title={t('aiUse')} icon={Sparkles}>
+        <div className="overflow-x-auto">
+          <table aria-label={t('aiUse')} className="w-full min-w-[32rem] border-collapse text-left text-[15px]">
+            <thead>
+              <tr className="border-b border-border/70 text-sm text-muted-foreground">
+                <th scope="col" className="py-2 pr-4 font-semibold">
+                  {t('aiPart')}
+                </th>
+                <th scope="col" className="px-4 py-2 text-right font-semibold">
+                  {t('aiToday')}
+                </th>
+                <th scope="col" className="px-4 py-2 text-right font-semibold">
+                  {t('aiLimit')}
+                </th>
+                <th scope="col" className="py-2 pl-4 text-right font-semibold">
+                  {t('ai30')}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {aiUse.map((u) => (
+                <tr key={u.feature} className="border-b border-border/70 last:border-0">
+                  <td className="py-2.5 pr-4 font-medium">{AI_PART_LABELS[u.feature]}</td>
+                  <td className={cn('px-4 py-2.5 text-right tabular-nums', u.today >= u.dailyLimit && 'font-bold text-warning')}>{formatCount(u.today)}</td>
+                  <td className="px-4 py-2.5 text-right tabular-nums text-muted-foreground">{formatCount(u.dailyLimit)}</td>
+                  <td className="py-2.5 pl-4 text-right tabular-nums">{formatCount(u.last30Days)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <BlockDialog userId={user.id} open={dialog === 'block'} onClose={() => setDialog(null)} onOutcome={blocked} />
+      <UnblockDialog userId={user.id} open={dialog === 'unblock'} onClose={() => setDialog(null)} onOutcome={unblocked} />
+      {admin.role === 'super_admin' && (
+        <DeleteDialog
+          userId={user.id}
+          email={user.email}
+          open={dialog === 'delete'}
+          onClose={() => setDialog(null)}
+          onDeleted={() => {
+            setDialog(null)
+            setDeleted(true)
+          }}
+        />
+      )}
+    </AdminPage>
+  )
+}
+
+export function UserCardPage({ id }: { id: string }) {
+  const t = useTranslations('admin.user')
+  const tErr = useTranslations('admin.errors')
+  const { result, retry, reload, update } = useAdminData<AdminUserCard>(`/users/${encodeURIComponent(id)}`)
+  if (result.state === 'ready') return <CardBody card={result.data} update={update} reload={reload} />
+  return (
+    <AdminPage title={t('title')} back={{ href: '/admin/users', label: t('back') }}>
+      {result.state === 'loading' ? (
+        <div aria-busy="true" className="flex flex-col gap-4">
+          <p className="sr-only">{tErr('loading')}</p>
+          <Skeleton className="h-40 rounded-[20px]" />
+          <Skeleton className="h-56 rounded-[20px]" />
+        </div>
+      ) : (
+        // An unknown (or deleted) user: trying again cannot find it, the way back is above.
+        <LoadError message={result.message} onRetry={result.status === 404 ? undefined : retry} />
+      )}
+    </AdminPage>
+  )
+}
