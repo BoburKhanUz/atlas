@@ -21,6 +21,45 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AdminAccountStatus.
+const (
+	AdminAccountStatusActive   AdminAccountStatus = "active"
+	AdminAccountStatusDisabled AdminAccountStatus = "disabled"
+	AdminAccountStatusInvited  AdminAccountStatus = "invited"
+)
+
+// Valid indicates whether the value is a known member of the AdminAccountStatus enum.
+func (e AdminAccountStatus) Valid() bool {
+	switch e {
+	case AdminAccountStatusActive:
+		return true
+	case AdminAccountStatusDisabled:
+		return true
+	case AdminAccountStatusInvited:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAccountTwoFactor.
+const (
+	Enabled AdminAccountTwoFactor = "enabled"
+	Pending AdminAccountTwoFactor = "pending"
+)
+
+// Valid indicates whether the value is a known member of the AdminAccountTwoFactor enum.
+func (e AdminAccountTwoFactor) Valid() bool {
+	switch e {
+	case Enabled:
+		return true
+	case Pending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminAiFailureFeature.
 const (
 	AdminAiFailureFeatureClothingAnalysis  AdminAiFailureFeature = "clothing_analysis"
@@ -182,10 +221,14 @@ func (e AdminAiUseFeature) Valid() bool {
 
 // Defines values for AdminAuditAction.
 const (
+	Admin2faReset         AdminAuditAction = "admin.2fa_reset"
 	Admin2faSet           AdminAuditAction = "admin.2fa_set"
 	AdminCreatedByCommand AdminAuditAction = "admin.created_by_command"
+	AdminDisabled         AdminAuditAction = "admin.disabled"
+	AdminEnabled          AdminAuditAction = "admin.enabled"
 	AdminPasswordChanged  AdminAuditAction = "admin.password_changed"
 	AdminResetByCommand   AdminAuditAction = "admin.reset_by_command"
+	AdminRoleChanged      AdminAuditAction = "admin.role_changed"
 	AdminSignInFailed     AdminAuditAction = "admin.sign_in_failed"
 	AdminSignedIn         AdminAuditAction = "admin.signed_in"
 	AdminSignedOut        AdminAuditAction = "admin.signed_out"
@@ -200,13 +243,21 @@ const (
 // Valid indicates whether the value is a known member of the AdminAuditAction enum.
 func (e AdminAuditAction) Valid() bool {
 	switch e {
+	case Admin2faReset:
+		return true
 	case Admin2faSet:
 		return true
 	case AdminCreatedByCommand:
 		return true
+	case AdminDisabled:
+		return true
+	case AdminEnabled:
+		return true
 	case AdminPasswordChanged:
 		return true
 	case AdminResetByCommand:
+		return true
+	case AdminRoleChanged:
 		return true
 	case AdminSignInFailed:
 		return true
@@ -2199,6 +2250,41 @@ func (e ListWardrobeItemsParamsCategory) Valid() bool {
 	}
 }
 
+// AdminAccount An admin as the Adminlar page shows it.
+type AdminAccount struct {
+	Email string `json:"email"`
+	Id    string `json:"id"`
+
+	// InviteExpiresAt When the pending invite's link expires; null with none.
+	InviteExpiresAt nullable.Nullable[time.Time] `json:"inviteExpiresAt"`
+	LastLoginAt     nullable.Nullable[time.Time] `json:"lastLoginAt"`
+	Name            string                       `json:"name"`
+	Role            AdminRole                    `json:"role"`
+
+	// Status Disabled; else invited while no password is set; else active.
+	Status AdminAccountStatus `json:"status"`
+
+	// TwoFactor The authenticator is set (enabled), or is set at the next sign-in (pending).
+	TwoFactor AdminAccountTwoFactor `json:"twoFactor"`
+}
+
+// AdminAccountStatus Disabled; else invited while no password is set; else active.
+type AdminAccountStatus string
+
+// AdminAccountTwoFactor The authenticator is set (enabled), or is set at the next sign-in (pending).
+type AdminAccountTwoFactor string
+
+// AdminAccountResponse defines model for AdminAccountResponse.
+type AdminAccountResponse struct {
+	// Admin An admin as the Adminlar page shows it.
+	Admin AdminAccount `json:"admin"`
+}
+
+// AdminAccountsResponse defines model for AdminAccountsResponse.
+type AdminAccountsResponse struct {
+	Admins []AdminAccount `json:"admins"`
+}
+
 // AdminAiBudget This month's AI cost against the monthly budget (the Tashkent calendar month). The budget only warns; it never stops the AI.
 type AdminAiBudget struct {
 	// BudgetUsd The monthly budget in whole dollars; null when not set ("Byudjet belgilanmagan").
@@ -2712,6 +2798,11 @@ type AdminProfile struct {
 
 // AdminRole defines model for AdminRole.
 type AdminRole string
+
+// AdminRoleBody defines model for AdminRoleBody.
+type AdminRoleBody struct {
+	Role AdminRole `json:"role"`
+}
 
 // AdminSettings Tizim sozlamalari: the settings as served. A value that is not set, or whose stored form is not valid, is null.
 type AdminSettings struct {
@@ -4097,6 +4188,9 @@ type GetCurrentWeatherParams struct {
 	Lon float64 `form:"lon" json:"lon"`
 }
 
+// ChangeAdminAccountRoleJSONRequestBody defines body for ChangeAdminAccountRole for application/json ContentType.
+type ChangeAdminAccountRoleJSONRequestBody = AdminRoleBody
+
 // AdminConfirmCodeJSONRequestBody defines body for AdminConfirmCode for application/json ContentType.
 type AdminConfirmCodeJSONRequestBody = AdminCodeRequest
 
@@ -4298,6 +4392,21 @@ func (t *ColorProfileResponse) UnmarshalJSON(b []byte) error {
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListAdminAccounts List the admins
+	// (GET /api/admin/v1/admins)
+	ListAdminAccounts(w http.ResponseWriter, r *http.Request)
+	// ResetAdminAccountTwoFactor Reset an admin's 2FA
+	// (POST /api/admin/v1/admins/{id}/2fa-reset)
+	ResetAdminAccountTwoFactor(w http.ResponseWriter, r *http.Request, id string)
+	// DisableAdminAccount Disable an admin
+	// (POST /api/admin/v1/admins/{id}/disable)
+	DisableAdminAccount(w http.ResponseWriter, r *http.Request, id string)
+	// EnableAdminAccount Enable an admin
+	// (POST /api/admin/v1/admins/{id}/enable)
+	EnableAdminAccount(w http.ResponseWriter, r *http.Request, id string)
+	// ChangeAdminAccountRole Change an admin's role
+	// (POST /api/admin/v1/admins/{id}/role)
+	ChangeAdminAccountRole(w http.ResponseWriter, r *http.Request, id string)
 	// GetAdminAiCentre AI centre
 	// (GET /api/admin/v1/ai)
 	GetAdminAiCentre(w http.ResponseWriter, r *http.Request, params GetAdminAiCentreParams)
@@ -4479,6 +4588,124 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListAdminAccounts operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminAccounts(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminAccounts(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetAdminAccountTwoFactor operation middleware
+func (siw *ServerInterfaceWrapper) ResetAdminAccountTwoFactor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetAdminAccountTwoFactor(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DisableAdminAccount operation middleware
+func (siw *ServerInterfaceWrapper) DisableAdminAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DisableAdminAccount(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EnableAdminAccount operation middleware
+func (siw *ServerInterfaceWrapper) EnableAdminAccount(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EnableAdminAccount(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangeAdminAccountRole operation middleware
+func (siw *ServerInterfaceWrapper) ChangeAdminAccountRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeAdminAccountRole(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetAdminAiCentre operation middleware
 func (siw *ServerInterfaceWrapper) GetAdminAiCentre(w http.ResponseWriter, r *http.Request) {
@@ -6031,6 +6258,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 		ErrorHandlerFunc:   options.ErrorHandlerFunc,
 	}
 
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/admins", wrapper.ListAdminAccounts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/admins/{id}/2fa-reset", wrapper.ResetAdminAccountTwoFactor)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/admins/{id}/disable", wrapper.DisableAdminAccount)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/admins/{id}/enable", wrapper.EnableAdminAccount)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/admins/{id}/role", wrapper.ChangeAdminAccountRole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai", wrapper.GetAdminAiCentre)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/audit", wrapper.ListAdminAudit)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/auth/code", wrapper.AdminConfirmCode)
@@ -6090,6 +6322,494 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/status", wrapper.GetAdminStatus)
 
 	return m
+}
+
+type ListAdminAccountsRequestObject struct {
+}
+
+type ListAdminAccountsResponseObject interface {
+	VisitListAdminAccountsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminAccounts200JSONResponse AdminAccountsResponse
+
+func (response ListAdminAccounts200JSONResponse) VisitListAdminAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAccounts401JSONResponse ErrorResponse
+
+func (response ListAdminAccounts401JSONResponse) VisitListAdminAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAccounts403JSONResponse ErrorResponse
+
+func (response ListAdminAccounts403JSONResponse) VisitListAdminAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAccounts500JSONResponse ErrorResponse
+
+func (response ListAdminAccounts500JSONResponse) VisitListAdminAccountsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminAccountTwoFactorRequestObject struct {
+	Id string `json:"id"`
+}
+
+type ResetAdminAccountTwoFactorResponseObject interface {
+	VisitResetAdminAccountTwoFactorResponse(w http.ResponseWriter) error
+}
+
+type ResetAdminAccountTwoFactor200JSONResponse AdminAccountResponse
+
+func (response ResetAdminAccountTwoFactor200JSONResponse) VisitResetAdminAccountTwoFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminAccountTwoFactor400JSONResponse ErrorResponse
+
+func (response ResetAdminAccountTwoFactor400JSONResponse) VisitResetAdminAccountTwoFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminAccountTwoFactor401JSONResponse ErrorResponse
+
+func (response ResetAdminAccountTwoFactor401JSONResponse) VisitResetAdminAccountTwoFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminAccountTwoFactor403JSONResponse ErrorResponse
+
+func (response ResetAdminAccountTwoFactor403JSONResponse) VisitResetAdminAccountTwoFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminAccountTwoFactor404JSONResponse ErrorResponse
+
+func (response ResetAdminAccountTwoFactor404JSONResponse) VisitResetAdminAccountTwoFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminAccountTwoFactor409JSONResponse ErrorResponse
+
+func (response ResetAdminAccountTwoFactor409JSONResponse) VisitResetAdminAccountTwoFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetAdminAccountTwoFactor500JSONResponse ErrorResponse
+
+func (response ResetAdminAccountTwoFactor500JSONResponse) VisitResetAdminAccountTwoFactorResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminAccountRequestObject struct {
+	Id string `json:"id"`
+}
+
+type DisableAdminAccountResponseObject interface {
+	VisitDisableAdminAccountResponse(w http.ResponseWriter) error
+}
+
+type DisableAdminAccount200JSONResponse AdminAccountResponse
+
+func (response DisableAdminAccount200JSONResponse) VisitDisableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminAccount400JSONResponse ErrorResponse
+
+func (response DisableAdminAccount400JSONResponse) VisitDisableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminAccount401JSONResponse ErrorResponse
+
+func (response DisableAdminAccount401JSONResponse) VisitDisableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminAccount403JSONResponse ErrorResponse
+
+func (response DisableAdminAccount403JSONResponse) VisitDisableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminAccount404JSONResponse ErrorResponse
+
+func (response DisableAdminAccount404JSONResponse) VisitDisableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminAccount409JSONResponse ErrorResponse
+
+func (response DisableAdminAccount409JSONResponse) VisitDisableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DisableAdminAccount500JSONResponse ErrorResponse
+
+func (response DisableAdminAccount500JSONResponse) VisitDisableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableAdminAccountRequestObject struct {
+	Id string `json:"id"`
+}
+
+type EnableAdminAccountResponseObject interface {
+	VisitEnableAdminAccountResponse(w http.ResponseWriter) error
+}
+
+type EnableAdminAccount200JSONResponse AdminAccountResponse
+
+func (response EnableAdminAccount200JSONResponse) VisitEnableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableAdminAccount400JSONResponse ErrorResponse
+
+func (response EnableAdminAccount400JSONResponse) VisitEnableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableAdminAccount401JSONResponse ErrorResponse
+
+func (response EnableAdminAccount401JSONResponse) VisitEnableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableAdminAccount403JSONResponse ErrorResponse
+
+func (response EnableAdminAccount403JSONResponse) VisitEnableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableAdminAccount404JSONResponse ErrorResponse
+
+func (response EnableAdminAccount404JSONResponse) VisitEnableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableAdminAccount409JSONResponse ErrorResponse
+
+func (response EnableAdminAccount409JSONResponse) VisitEnableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EnableAdminAccount500JSONResponse ErrorResponse
+
+func (response EnableAdminAccount500JSONResponse) VisitEnableAdminAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAdminAccountRoleRequestObject struct {
+	Id   string `json:"id"`
+	Body *ChangeAdminAccountRoleJSONRequestBody
+}
+
+type ChangeAdminAccountRoleResponseObject interface {
+	VisitChangeAdminAccountRoleResponse(w http.ResponseWriter) error
+}
+
+type ChangeAdminAccountRole200JSONResponse AdminAccountResponse
+
+func (response ChangeAdminAccountRole200JSONResponse) VisitChangeAdminAccountRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAdminAccountRole400JSONResponse ErrorResponse
+
+func (response ChangeAdminAccountRole400JSONResponse) VisitChangeAdminAccountRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAdminAccountRole401JSONResponse ErrorResponse
+
+func (response ChangeAdminAccountRole401JSONResponse) VisitChangeAdminAccountRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAdminAccountRole403JSONResponse ErrorResponse
+
+func (response ChangeAdminAccountRole403JSONResponse) VisitChangeAdminAccountRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAdminAccountRole404JSONResponse ErrorResponse
+
+func (response ChangeAdminAccountRole404JSONResponse) VisitChangeAdminAccountRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAdminAccountRole409JSONResponse ErrorResponse
+
+func (response ChangeAdminAccountRole409JSONResponse) VisitChangeAdminAccountRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangeAdminAccountRole500JSONResponse ErrorResponse
+
+func (response ChangeAdminAccountRole500JSONResponse) VisitChangeAdminAccountRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
 }
 
 type GetAdminAiCentreRequestObject struct {
@@ -11771,6 +12491,21 @@ func (response GetCurrentWeather500JSONResponse) VisitGetCurrentWeatherResponse(
 
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
+	// ListAdminAccounts List the admins
+	// (GET /api/admin/v1/admins)
+	ListAdminAccounts(ctx context.Context, request ListAdminAccountsRequestObject) (ListAdminAccountsResponseObject, error)
+	// ResetAdminAccountTwoFactor Reset an admin's 2FA
+	// (POST /api/admin/v1/admins/{id}/2fa-reset)
+	ResetAdminAccountTwoFactor(ctx context.Context, request ResetAdminAccountTwoFactorRequestObject) (ResetAdminAccountTwoFactorResponseObject, error)
+	// DisableAdminAccount Disable an admin
+	// (POST /api/admin/v1/admins/{id}/disable)
+	DisableAdminAccount(ctx context.Context, request DisableAdminAccountRequestObject) (DisableAdminAccountResponseObject, error)
+	// EnableAdminAccount Enable an admin
+	// (POST /api/admin/v1/admins/{id}/enable)
+	EnableAdminAccount(ctx context.Context, request EnableAdminAccountRequestObject) (EnableAdminAccountResponseObject, error)
+	// ChangeAdminAccountRole Change an admin's role
+	// (POST /api/admin/v1/admins/{id}/role)
+	ChangeAdminAccountRole(ctx context.Context, request ChangeAdminAccountRoleRequestObject) (ChangeAdminAccountRoleResponseObject, error)
 	// GetAdminAiCentre AI centre
 	// (GET /api/admin/v1/ai)
 	GetAdminAiCentre(ctx context.Context, request GetAdminAiCentreRequestObject) (GetAdminAiCentreResponseObject, error)
@@ -11981,6 +12716,141 @@ type strictHandler struct {
 	ssi         StrictServerInterface
 	middlewares []StrictMiddlewareFunc
 	options     StrictHTTPServerOptions
+}
+
+// ListAdminAccounts operation middleware
+func (sh *strictHandler) ListAdminAccounts(w http.ResponseWriter, r *http.Request) {
+	var request ListAdminAccountsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminAccounts(ctx, request.(ListAdminAccountsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminAccounts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminAccountsResponseObject); ok {
+		if err := validResponse.VisitListAdminAccountsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetAdminAccountTwoFactor operation middleware
+func (sh *strictHandler) ResetAdminAccountTwoFactor(w http.ResponseWriter, r *http.Request, id string) {
+	var request ResetAdminAccountTwoFactorRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResetAdminAccountTwoFactor(ctx, request.(ResetAdminAccountTwoFactorRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetAdminAccountTwoFactor")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetAdminAccountTwoFactorResponseObject); ok {
+		if err := validResponse.VisitResetAdminAccountTwoFactorResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DisableAdminAccount operation middleware
+func (sh *strictHandler) DisableAdminAccount(w http.ResponseWriter, r *http.Request, id string) {
+	var request DisableAdminAccountRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DisableAdminAccount(ctx, request.(DisableAdminAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DisableAdminAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DisableAdminAccountResponseObject); ok {
+		if err := validResponse.VisitDisableAdminAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EnableAdminAccount operation middleware
+func (sh *strictHandler) EnableAdminAccount(w http.ResponseWriter, r *http.Request, id string) {
+	var request EnableAdminAccountRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.EnableAdminAccount(ctx, request.(EnableAdminAccountRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EnableAdminAccount")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EnableAdminAccountResponseObject); ok {
+		if err := validResponse.VisitEnableAdminAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangeAdminAccountRole operation middleware
+func (sh *strictHandler) ChangeAdminAccountRole(w http.ResponseWriter, r *http.Request, id string) {
+	var request ChangeAdminAccountRoleRequestObject
+
+	request.Id = id
+
+	var body ChangeAdminAccountRoleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangeAdminAccountRole(ctx, request.(ChangeAdminAccountRoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangeAdminAccountRole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangeAdminAccountRoleResponseObject); ok {
+		if err := validResponse.VisitChangeAdminAccountRoleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
 }
 
 // GetAdminAiCentre operation middleware

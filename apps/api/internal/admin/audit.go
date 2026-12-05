@@ -19,7 +19,8 @@ const AuditPageSize = 50
 func AuditActions() []string {
 	return []string{
 		ActionCreatedByCommand, ActionResetByCommand, ActionSignedIn, ActionSignInFailed, ActionSignedOut,
-		ActionTwoFactorSet, ActionPasswordChanged, ActionBudgetWarningSent, ActionSettingChanged,
+		ActionTwoFactorSet, ActionPasswordChanged, ActionRoleChanged, ActionDisabled, ActionEnabled, ActionTwoFactorReset,
+		ActionBudgetWarningSent, ActionSettingChanged,
 		ActionUserBlocked, ActionUserUnblocked, ActionUserDeleted, ActionUserCardOpened,
 	}
 }

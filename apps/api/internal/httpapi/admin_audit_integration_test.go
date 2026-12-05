@@ -214,7 +214,7 @@ func TestTheAuditLogRefusesABadQuery(t *testing.T) {
 		q             url.Values
 		path, message string
 	}{
-		"an unknown action":           {url.Values{"action": {"user.nothing"}}, "action", `Noto‘g‘ri variant: quyidagilardan biri kutilgan "admin.created_by_command"|"admin.reset_by_command"|"admin.signed_in"|"admin.sign_in_failed"|"admin.signed_out"|"admin.2fa_set"|"admin.password_changed"|"ai.budget_warning_sent"|"setting.changed"|"user.blocked"|"user.unblocked"|"user.deleted"|"user.card_opened"`},
+		"an unknown action":           {url.Values{"action": {"user.nothing"}}, "action", `Noto‘g‘ri variant: quyidagilardan biri kutilgan "admin.created_by_command"|"admin.reset_by_command"|"admin.signed_in"|"admin.sign_in_failed"|"admin.signed_out"|"admin.2fa_set"|"admin.password_changed"|"admin.role_changed"|"admin.disabled"|"admin.enabled"|"admin.2fa_reset"|"ai.budget_warning_sent"|"setting.changed"|"user.blocked"|"user.unblocked"|"user.deleted"|"user.card_opened"`},
 		"an unknown period":           {url.Values{"period": {"week"}}, "period", `Noto‘g‘ri variant: quyidagilardan biri kutilgan "all"|"today"|"7d"|"30d"|"custom"`},
 		"a custom period, no dates":   {url.Values{"period": {"custom"}}, "period", "O‘z davri uchun boshlanish va tugash sanasini kiriting"},
 		"a custom period, no to":      {url.Values{"period": {"custom"}, "from": {"2026-01-01"}}, "period", "O‘z davri uchun boshlanish va tugash sanasini kiriting"},

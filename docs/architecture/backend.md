@@ -654,6 +654,14 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   schedules. Without River's tables (before River's migrations, which `lookly
   migrate` runs) the request fails with 500. The thresholds are in `docs/plan/B8.md`
   (Tizim holati).
+- **Admins** (`admin.Service` Accounts, ChangeRole, Disable, Enable, ResetTwoFactor;
+  `/api/admin/v1/admins...`, Super Admin only, B8.7d): the list and the changes to
+  another admin. Each change locks the acting admin and the admin acted on in id
+  order, refuses an acting admin who is no longer an enabled Super Admin (403) and
+  any change on oneself (409), ends the sessions where the change takes access away
+  (role, disable, 2FA reset; pending sign-ins included), and writes its audit entry in
+  the same transaction. Since only an enabled Super Admin acts and never on
+  themselves, the last one cannot be disabled or demoted.
 - **Monitoring** (`ai.Monitor`): the events `ai.call`, `ai.request` and `ai.quota`,
   one JSON log line each, the event's name as the message. Every event passes a
   whitelist per event: only known fields of the right kind, and a text only when it is

@@ -248,6 +248,23 @@ func AdminBlockBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
+// AdminRoleBody is the body of POST /api/admin/v1/admins/{id}/role: the
+// new role.
+func AdminRoleBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	roles := []string{string(admin.SuperAdmin), string(admin.Admin)}
+	if _, has := v.members["role"]; has {
+		v.choice(out, "role", roles, false)
+	} else {
+		v.report("role", msgNotOneOf(roles))
+	}
+	return v.result(out)
+}
+
 // AdminDeleteUserBody is the body of POST /api/admin/v1/users/{id}/delete:
 // the e-mail the Super Admin typed to confirm and their authenticator's
 // code (whether they are right is the service's check).

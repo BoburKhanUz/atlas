@@ -71,6 +71,11 @@ output-options:
     - getAdminMe
     - changeAdminPassword
     - getAdminStatus
+    - listAdminAccounts
+    - changeAdminAccountRole
+    - disableAdminAccount
+    - enableAdminAccount
+    - resetAdminAccountTwoFactor
     - listAdminAudit
     - listAdminUsers
     - getAdminUser

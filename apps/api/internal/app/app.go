@@ -195,6 +195,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Reports:         clienterrors.NewService(limiter, log),
 		Settings:        settings,
 		Admin:           admins,
+		AdminAccounts:   adminAccounts,
 		AdminUsers:      admin.NewUserActions(admin.UserActionsConfig{Service: adminAccounts, Limiter: limiter, Sessions: sessions, Accounts: users, Codes: admins}),
 		AdminAI:         admin.NewAICentre(pool, settings, AdminAISettings(cfg.AI)),
 		AdminDashboard:  admin.NewDashboard(pool, settings),
