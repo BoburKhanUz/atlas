@@ -62,6 +62,23 @@ export type AuditEntry = {
   ip: string | null
 }
 
+/** AI markazi (GET /ai?period): the period's figures, per part and per model, the last failures, the budget and the server's AI settings. */
+export type AdminAiCentre = {
+  period: { key: Period; from: string; to: string }
+  totals: AiFigures
+  previous: AiFigures
+  parts: { feature: AiPart; figures: AiFigures }[]
+  models: { provider: string; model: string; figures: AiFigures }[]
+  recentFailures: { at: string; feature: AiPart; provider: string; model: string; outcome: 'timeout' | 'error'; errorCode: string; latencyMs: number }[]
+  budget: AiBudget
+  settings: {
+    routes: { feature: AiPart; provider: string; model: string }[]
+    keys: { provider: string; set: boolean }[]
+    promptVersions: { stylist: string; clothingAnalysis: string; outfitRanking: string; outfitEngine: string; colorAnalysis: string }
+    dailyLimits: { feature: AiPart; limit: number }[]
+  }
+}
+
 /** Tizim sozlamalari as served: a value not set, or stored in a form that is not valid, is null. */
 export type AdminSettings = {
   support: { email: string | null; telegram: string | null; faqUrl: string | null }

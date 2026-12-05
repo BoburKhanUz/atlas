@@ -1,7 +1,18 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { AUDIT_ACTION_LABELS, AI_PART_LABELS, BLOCK_REASON_LABELS, CLIENT_LABELS, JOB_LABELS, STATUS_STATE_LABELS, ROLE_LABELS, USER_STATUS_LABELS } from '@/lib/admin/labels'
+import {
+  AUDIT_ACTION_LABELS,
+  AI_ERROR_LABELS,
+  AI_PART_LABELS,
+  AI_PROVIDER_LABELS,
+  BLOCK_REASON_LABELS,
+  CLIENT_LABELS,
+  JOB_LABELS,
+  STATUS_STATE_LABELS,
+  ROLE_LABELS,
+  USER_STATUS_LABELS,
+} from '@/lib/admin/labels'
 
 // Every value the contract can send has its Uzbek label, so a new value without one fails here.
 const contract = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../docs/api/openapi.json'), 'utf8'))
@@ -9,6 +20,17 @@ const schemas = contract.components.schemas
 const enumOf = (name: string): string[] => schemas[name].enum
 
 describe('the panel names every value the contract sends', () => {
+  it('AI failure kinds: every kind the Go provider layer records (apps/api/internal/ai/errors.go)', () => {
+    const source = readFileSync(path.resolve(__dirname, '../../../../api/internal/ai/errors.go'), 'utf8')
+    const kinds = [...source.matchAll(/^\s+\w+\s+Kind = "([a-z_]+)"/gm)].map((m) => m[1])
+    expect(kinds.length).toBeGreaterThan(5)
+    expect(Object.keys(AI_ERROR_LABELS).sort()).toEqual([...kinds].sort())
+    expect(AI_ERROR_LABELS.timeout).toBe('Vaqt tugadi')
+  })
+  it('AI providers: the ones a part can use, as AdminAiRoute.provider lists them', () => {
+    expect(AI_PROVIDER_LABELS).toEqual({ openai: 'OpenAI', gemini: 'Gemini', mock: 'Sinov (mock)', deterministic: 'Ilovaning o‘zi' })
+    for (const p of Object.keys(AI_PROVIDER_LABELS)) expect(schemas.AdminAiRoute.properties.provider.description).toContain(p)
+  })
   it('audit actions', () => {
     expect(Object.keys(AUDIT_ACTION_LABELS).sort()).toEqual([...enumOf('AdminAuditAction')].sort())
   })

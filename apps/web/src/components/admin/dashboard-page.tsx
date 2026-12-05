@@ -40,6 +40,7 @@ import { AreaChart, StackedBarChart, type ChartSeries } from './charts'
 import { ChangePill, Kpi } from './kpi'
 import { AdminPage, usePeriod } from './shell'
 import { CARD, Card, EmptyState, LoadError, NoData, Pill, Skeleton, type PillTone } from './ui'
+import { BudgetCard, Note } from './budget-card'
 import { STATE_DOT, STATE_TONE } from './state'
 import { useAdminData } from './use-admin-data'
 
@@ -149,86 +150,7 @@ function Charts({ d, periodName }: { d: AdminDashboard; periodName: string }) {
 }
 
 /** A line of small print with the design's (i) before it. */
-function Note({ children }: { children: ReactNode }) {
-  return (
-    <p className="flex items-start gap-2 text-[13px] text-muted-foreground">
-      <Info aria-hidden className="mt-0.5 size-4 shrink-0" />
-      <span>{children}</span>
-    </p>
-  )
-}
 
-function BudgetCard({ d }: { d: AdminDashboard }) {
-  const t = useTranslations('admin.dashboard')
-  const { budget } = d
-  const percent = budgetPercent(budget.costUsd, budget.budgetUsd)
-  const level = budgetLevel(budget.costUsd, budget.budgetUsd)
-  const fill: Record<BudgetLevel, string> = { violet: 'bg-accent-bright', amber: 'bg-warning', red: 'bg-destructive' }
-  const tone: Record<BudgetLevel, PillTone> = { violet: 'primary', amber: 'warning', red: 'danger' }
-  const cost = budget.costUsd === null ? t('costUnknown') : formatUsd(budget.costUsd)
-  return (
-    <Card title={t('budgetTitle', { month: monthName(budget.month) })} icon={Database}>
-      {budget.budgetUsd === null ? (
-        <div className="flex flex-col gap-1">
-          <p className="text-[32px] font-extrabold leading-tight tracking-tight">{cost}</p>
-          <p className="font-semibold">{t('budgetUnset')}</p>
-          <p className="text-sm text-muted-foreground">
-            {t.rich('budgetUnsetHint', {
-              link: (chunks) => (
-                <Link href="/admin/settings#ai-budget" className="font-semibold text-primary hover:underline">
-                  {chunks}
-                </Link>
-              ),
-            })}
-          </p>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[32px] font-extrabold leading-tight tracking-tight">
-              {cost}
-              <span className="text-2xl font-bold text-muted-foreground"> / {formatUsd(budget.budgetUsd)}</span>
-            </p>
-            {level && percent !== null && (
-              <Pill tone={tone[level]} className="text-base" testId="budget-share">
-                {formatPercent(percent / 100)}
-              </Pill>
-            )}
-          </div>
-          {budget.costUsd === null && <p className="text-sm text-muted-foreground">{t('costUnknownHint')}</p>}
-          {level && percent !== null && (
-            <div className="pb-5">
-              <div
-                role="meter"
-                aria-label={t('budgetBar')}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={Math.min(100, Math.floor(percent))}
-                aria-valuetext={formatPercent(percent / 100)}
-                className="relative h-3 rounded-full bg-secondary"
-              >
-                <div className={cn('h-full rounded-full', fill[level])} style={{ width: `${Math.min(100, percent)}%` }} />
-                {[70, 90].map((mark) => (
-                  <span key={mark} aria-hidden className="absolute -top-1 flex -translate-x-1/2 flex-col items-center" style={{ left: `${mark}%` }}>
-                    <span className="h-5 border-l-2 border-dashed border-primary/60" />
-                    <span className="mt-0.5 text-xs text-muted-foreground">{mark}%</span>
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
-          {(level === 'amber' || level === 'red') && (
-            <p className={cn('flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold', level === 'red' ? 'bg-destructive-soft text-destructive' : 'bg-warning-soft text-warning')}>
-              <TriangleAlert aria-hidden className="size-5 shrink-0" />
-              {t(level === 'red' ? 'budgetUsed90' : 'budgetUsed70')}
-            </p>
-          )}
-          <Note>{t('budgetWarnings')}</Note>
-        </div>
-      )}
-    </Card>
-  )
-}
 
 function Row({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
   return (
@@ -408,7 +330,7 @@ export function DashboardPage() {
           <Kpis d={result.data} />
           <Charts d={result.data} periodName={periodName} />
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <BudgetCard d={result.data} />
+            <BudgetCard budget={result.data.budget} />
             <QualityCard d={result.data} />
             <ActivityCard d={result.data} periodName={periodName} />
           </div>

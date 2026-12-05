@@ -45,12 +45,12 @@ async function openSettings(page: Page, label: string): Promise<TestAdmin> {
 test.describe('admin settings', () => {
   test.afterEach(async ({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
 
-  test('the menu in the order of B8.md (the items built so far: AI markazi and Adminlar come with their pages); the page holds the three groups with the saved values', async ({ page }) => {
+  test('the menu in the order of B8.md (the items built so far: Adminlar comes with its page); the page holds the three groups with the saved values', async ({ page }) => {
     await openSettings(page, 'settings-menu')
     const menu = page.getByRole('navigation', { name: 'Asosiy menyu' })
     await expect(menu.getByRole('link', { name: 'Tizim sozlamalari' })).toHaveAttribute('aria-current', 'page')
     const items = (await menu.getByRole('listitem').allTextContents()).map((i) => i.replace('Tez kunda', '').trim())
-    expect(items).toEqual(['Boshqaruv paneli', 'Foydalanuvchilar', 'Garderob statistikasi', 'Obrazlar statistikasi', 'Obuna va to‘lovlar', 'Tizim sozlamalari', 'Tizim holati', 'Audit jurnali'])
+    expect(items).toEqual(['Boshqaruv paneli', 'Foydalanuvchilar', 'Garderob statistikasi', 'Obrazlar statistikasi', 'AI markazi', 'Obuna va to‘lovlar', 'Tizim sozlamalari', 'Tizim holati', 'Audit jurnali'])
 
     const s = await readSettings(page)
     await expect(box(page, 'Qo‘llab-quvvatlash', 'E-mail')).toHaveValue(s.support.email ?? '')

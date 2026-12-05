@@ -14,6 +14,29 @@ export const AI_PART_LABELS = {
 } as const
 export type AiPart = keyof typeof AI_PART_LABELS
 
+/** Why an AI call failed (apps/api/internal/ai/errors.go, the record's errorCode); a code not listed is shown as sent. */
+export const AI_ERROR_LABELS: Record<string, string> = {
+  timeout: 'Vaqt tugadi',
+  network: 'Tarmoq xatosi',
+  rate_limited: 'So‘rovlar chegarasi',
+  unavailable: 'Provayder ishlamayapti',
+  auth: 'Kalit rad etildi',
+  config: 'Server sozlamasi xato',
+  invalid_request: 'Noto‘g‘ri so‘rov',
+  malformed_response: 'Javob noto‘g‘ri shaklda',
+  content_filtered: 'Kontent filtri',
+  cancelled: 'Bekor qilindi',
+  provider_error: 'Provayder xatosi',
+}
+
+/** Who answers a part (AdminAiRoute.provider): the colour analysis is the app's own, without a model. */
+export const AI_PROVIDER_LABELS: Record<string, string> = {
+  openai: 'OpenAI',
+  gemini: 'Gemini',
+  mock: 'Sinov (mock)',
+  deterministic: 'Ilovaning o‘zi',
+}
+
 /** The scheduled jobs (AdminStatusJob.kind), as docs/plan/B8.md: Tizim holati words them. */
 export const JOB_LABELS = {
   maintenance_cleanup: 'Eski yozuvlarni tozalash',
