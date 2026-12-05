@@ -57,7 +57,8 @@ export default defineConfig({
       command: 'node .next/standalone/server.js',
       url: `http://127.0.0.1:${PORT + 10}/`,
       timeout: 90_000,
-      env: { ...PINNED_AI_ENV, HOSTNAME: '127.0.0.1', PORT: String(PORT + 10), NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1' },
+      // The landing page reads the store links from the Go server directly, as from api:8080 in the Compose stack.
+      env: { ...PINNED_AI_ENV, HOSTNAME: '127.0.0.1', PORT: String(PORT + 10), NODE_ENV: 'production', NEXT_TELEMETRY_DISABLED: '1', LOOKLY_API_INTERNAL_URL: `http://127.0.0.1:${PORT + 20}` },
       ...quiet,
     },
     { command: `"${BINARY}" serve`, url: `http://127.0.0.1:${PORT + 20}/api/health`, timeout: 60_000, env: { ...go, LOOKLY_HTTP_ADDR: `127.0.0.1:${PORT + 20}` }, ...quiet },

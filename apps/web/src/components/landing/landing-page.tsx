@@ -5,19 +5,19 @@ import { getTranslations } from 'next-intl/server'
 import { CalendarDays, ChevronDown, CircleCheck, Globe, Lock, Menu, Palette, Shirt, Sparkles } from 'lucide-react'
 import { StoreBadges } from '@/components/landing/store-badges'
 import { BRAND } from '@/lib/brand-colors'
-import { STORE_LINKS } from '@/lib/landing/store-links'
+import { fetchStoreLinks } from '@/lib/landing/store-links'
 
 /**
  * The landing page (docs/plan/W0.md), built to the owner's mockup
- * (apps/web/design/landing-*.png) with the app's palette and font. Static: no
- * session, no API call; the store links come from STORE_LINKS.
+ * (apps/web/design/landing-*.png) with the app's palette and font. No session;
+ * the one API call is the store links (fetchStoreLinks), read on the server.
  */
 const manrope = Manrope({ subsets: ['latin', 'latin-ext'], display: 'swap' })
 
 const SECTIONS = { features: 'imkoniyatlar', how: 'qanday-ishlaydi', faq: 'savollar', download: 'yuklab-olish' } as const
 
 export async function LandingPage() {
-  const t = await getTranslations('landing')
+  const [t, storeLinks] = await Promise.all([getTranslations('landing'), fetchStoreLinks()])
   const badgeLabels = { googlePlay: t('stores.googlePlay'), appStore: t('stores.appStore'), soon: t('stores.soon') }
   const navLinks = [
     { href: `#${SECTIONS.features}`, label: t('nav.features') },
@@ -80,7 +80,7 @@ export async function LandingPage() {
             <p className="mt-3 text-2xl font-bold leading-tight sm:text-3xl" style={{ color: BRAND.accentBright }}>{t('hero.subtitle')}</p>
             <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">{t('hero.text')}</p>
             <div className="mt-7">
-              <StoreBadges links={STORE_LINKS} labels={badgeLabels} />
+              <StoreBadges links={storeLinks} labels={badgeLabels} />
             </div>
             <ul className="mt-7 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-muted-foreground">
               <li className="flex items-center gap-1.5"><CircleCheck aria-hidden className="size-4 text-primary" />{t('hero.trustFree')}</li>
@@ -156,7 +156,7 @@ export async function LandingPage() {
             <div>
               <h2 id="download-title" className="max-w-md text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{t('banner.title')}</h2>
               <div className="mt-6">
-                <StoreBadges links={STORE_LINKS} labels={badgeLabels} size="lg" tone="dark" />
+                <StoreBadges links={storeLinks} labels={badgeLabels} size="lg" tone="dark" />
               </div>
             </div>
             <Image src="/landing/banner-phone.webp" alt="" width={377} height={470} className="hidden h-auto w-56 rotate-3 md:block lg:w-64" />

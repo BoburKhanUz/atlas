@@ -2,7 +2,7 @@
 
 Status: **not provisioned yet** (owner decision 2026-11-28: the deployment to the VPS is a later stage). The stack below was run locally on 2026-11-28 with the files of this repository: `lookly migrate`, the API, the worker, the website and Caddy, checked through Caddy by `deploy/check-stack.py` (also run by CI on every push), and a backup and restore. HTTPS on a real domain and the phone against it are not checked yet. The staging contract is in [`docs/ai/staging.md`](../ai/staging.md); every variable is described in [`deploy/server.env.example`](../../deploy/server.env.example) and [`.env.example`](../../.env.example).
 
-The stack (`docker-compose.yml`): PostgreSQL 16; `migrate` (the Go image, `lookly migrate`, once per start); `api` (`lookly serve`); `worker` (`lookly worker`: reset mail, the purge of a deleted account's images, the hourly cleanup and storage sweep); `web` (the website: landing page, legal pages, the reset-link page); `caddy`, the only published service, which sends `/api/*` to the API and everything else to the website.
+The stack (`docker-compose.yml`): PostgreSQL 16; `migrate` (the Go image, `lookly migrate`, once per start); `api` (`lookly serve`); `worker` (`lookly worker`: reset mail, the purge of a deleted account's images, the hourly cleanup and storage sweep); `web` (the website: landing page, legal pages, the reset-link page; the landing page reads its store links from `http://api:8080`, so its badges say "Tez kunda" while the API is down); `caddy`, the only published service, which sends `/api/*` to the API and everything else to the website.
 
 Files:
 

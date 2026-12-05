@@ -146,10 +146,14 @@ services:
         condition: service_completed_successfully
 
   # The website: the landing page, the legal pages, the reset-link page. No
-  # database and no secret.
+  # database and no secret. The landing page reads the store links from the
+  # API inside the Compose network (GET /api/v1/app/landing); while the API
+  # does not answer, its badges say "Tez kunda".
   web:
     build:
       context: ./apps/web
+    environment:
+      LOOKLY_API_INTERNAL_URL: http://api:8080
 
   caddy:
     image: caddy:2.11-alpine
