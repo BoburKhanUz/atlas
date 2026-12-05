@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Activity, ArrowLeft, Bot, FileText, CreditCard, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeft, Bot, UserCog, FileText, CreditCard, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded, errorText } from '@/lib/admin/api'
 import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
@@ -35,6 +35,8 @@ const NAV_AFTER: NavItem[] = [
   { href: '/admin/status', key: 'status', icon: Activity },
   { href: '/admin/audit', key: 'audit', icon: FileText },
 ]
+// Last, and only for a Super Admin (the API refuses the others anyway).
+const NAV_SUPER_ADMIN: NavItem = { href: '/admin/admins', key: 'admins', icon: UserCog }
 
 const AdminContext = createContext<AdminProfile | null>(null)
 
@@ -94,6 +96,7 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
             </span>
           </li>
           {NAV_AFTER.map(navLink)}
+          {admin.role === 'super_admin' && navLink(NAV_SUPER_ADMIN)}
         </ul>
       </nav>
       <div data-testid="admin-me" className="flex flex-col gap-2 border-t border-border/70 pt-4">

@@ -4,7 +4,7 @@
  * answer the pages receive against the contract (e2e/fixtures.ts).
  */
 import type { CatalogColor, Category, Occasion } from './catalog'
-import type { AiPart, AdminRole, AuditAction, BlockReason, ClientKind, JobKind, StatusState, UserStatus } from './labels'
+import type { AiPart, AdminRole, AdminStatus, AuditAction, BlockReason, ClientKind, JobKind, StatusState, TwoFactorState, UserStatus } from './labels'
 
 export type Period = 'today' | '7d' | '30d'
 
@@ -60,6 +60,18 @@ export type AuditEntry = {
   target: { type: 'user' | 'admin' | 'setting'; id: string | null; label: string | null } | null
   details: Record<string, unknown>
   ip: string | null
+}
+
+/** An admin as Adminlar shows it (GET /admins; each action answers the admin the same way). */
+export type AdminAccount = {
+  id: string
+  email: string
+  name: string
+  role: AdminRole
+  twoFactor: TwoFactorState
+  lastLoginAt: string | null
+  status: AdminStatus
+  inviteExpiresAt: string | null
 }
 
 /** AI markazi (GET /ai?period): the period's figures, per part and per model, the last failures, the budget and the server's AI settings. */

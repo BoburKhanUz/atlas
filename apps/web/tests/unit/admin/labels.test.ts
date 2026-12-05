@@ -2,6 +2,7 @@ import { readFileSync } from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
 import {
+  ADMIN_STATUS_LABELS,
   AUDIT_ACTION_LABELS,
   AI_ERROR_LABELS,
   AI_PART_LABELS,
@@ -12,6 +13,7 @@ import {
   labelOf,
   STATUS_STATE_LABELS,
   ROLE_LABELS,
+  TWO_FACTOR_LABELS,
   USER_STATUS_LABELS,
 } from '@/lib/admin/labels'
 
@@ -43,6 +45,11 @@ describe('the panel names every value the contract sends', () => {
       .filter((w: string) => w !== 'or')
     expect(Object.keys(AI_PROVIDER_LABELS).sort()).toEqual([...listed].sort())
     expect(AI_PROVIDER_LABELS.deterministic).toBe('Ilovaning o‘zi')
+  })
+  it('an admin’s state and authenticator on Adminlar (AdminAccount)', () => {
+    expect(Object.keys(ADMIN_STATUS_LABELS).sort()).toEqual([...schemas.AdminAccount.properties.status.enum].sort())
+    expect(Object.keys(TWO_FACTOR_LABELS).sort()).toEqual([...schemas.AdminAccount.properties.twoFactor.enum].sort())
+    expect(ADMIN_STATUS_LABELS).toEqual({ active: 'Faol', disabled: 'O‘chirilgan', invited: 'Taklif yuborilgan' })
   })
   it('audit actions', () => {
     expect(Object.keys(AUDIT_ACTION_LABELS).sort()).toEqual([...enumOf('AdminAuditAction')].sort())

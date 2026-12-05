@@ -77,6 +77,14 @@ export const AUDIT_ACTION_LABELS = {
 } as const
 export type AuditAction = keyof typeof AUDIT_ACTION_LABELS
 
+/** An admin's state on Adminlar (AdminAccount.status). */
+export const ADMIN_STATUS_LABELS = { active: 'Faol', disabled: 'O‘chirilgan', invited: 'Taklif yuborilgan' } as const
+export type AdminStatus = keyof typeof ADMIN_STATUS_LABELS
+
+/** Whether an admin's authenticator is set (AdminAccount.twoFactor). */
+export const TWO_FACTOR_LABELS = { enabled: 'Yoqilgan', pending: 'Kutilmoqda' } as const
+export type TwoFactorState = keyof typeof TWO_FACTOR_LABELS
+
 export const USER_STATUS_LABELS = { active: 'Faol', blocked: 'Bloklangan' } as const
 export type UserStatus = keyof typeof USER_STATUS_LABELS
 
