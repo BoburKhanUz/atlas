@@ -1,8 +1,9 @@
 'use client'
 
-import { useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useTranslations } from 'next-intl'
 import { ChevronRight, KeyRound, MailPlus, Power, PowerOff, ShieldCheck, UserPlus } from 'lucide-react'
+import { actionsFor, inviteState, type AdminAction } from '@/lib/admin/admins'
 import { AdminApiError, adminSend, errorText } from '@/lib/admin/api'
 import { tashkentDateTime } from '@/lib/admin/format'
 import { ADMIN_STATUS_LABELS, ROLE_LABELS, TWO_FACTOR_LABELS, type AdminRole } from '@/lib/admin/labels'
@@ -10,7 +11,7 @@ import type { AdminAccount } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
 import { Dialog } from './dialog'
 import { AdminPage, useAdmin } from './shell'
-import { CARD, Field, FormError, Pill, PrimaryButton, Skeleton, LoadError, type PillTone } from './ui'
+import { CARD, Field, FormError, LoadError, Notice, Pill, PrimaryButton, Skeleton, type PillTone } from './ui'
 import { useAdminData } from './use-admin-data'
 
 /**
@@ -19,24 +20,27 @@ import { useAdminData } from './use-admin-data'
  * state; "Admin qo‘shish" sends an invite; each other admin's actions
  * (role, disable / enable, 2FA reset, the invite again) are confirmed in a
  * dialog that says what they do. None is offered on yourself; the server
- * refuses them too, and its 409s (the state changed meanwhile, the last
+ * refuses them too, and its refusals (the state changed meanwhile, the last
  * Super Admin) are shown as it words them. Admins are never deleted.
  */
 
 const ROLES = Object.keys(ROLE_LABELS) as AdminRole[]
 const STATUS_TONE: Record<AdminAccount['status'], PillTone> = { active: 'success', disabled: 'danger', invited: 'warning' }
-
-type Action = 'role' | 'disable' | 'enable' | 'reset' | 'invite'
-const ACTION_PATH: Record<Action, string> = { role: 'role', disable: 'disable', enable: 'enable', reset: '2fa-reset', invite: 'invite' }
+const ACTION_PATH: Record<AdminAction, string> = { role: 'role', disable: 'disable', enable: 'enable', reset: '2fa-reset', invite: 'invite' }
 const ACTION_ICON = { role: ShieldCheck, disable: PowerOff, enable: Power, reset: KeyRound, invite: MailPlus } as const
 
-/** The actions an admin's state allows (the server checks again: a 409 says when the state changed meanwhile). */
-export function actionsFor(a: AdminAccount): Action[] {
-  const list: Action[] = ['role']
-  if (a.status === 'invited') list.push('invite')
-  if (a.twoFactor === 'enabled') list.push('reset')
-  list.push(a.status === 'disabled' ? 'enable' : 'disable')
-  return list
+type PageNotice = { tone: 'done' | 'refused'; text: string }
+
+/** Whether the component is still on screen: an answer that comes after its dialog was closed goes to the page instead. */
+function useAlive() {
+  const alive = useRef(true)
+  useEffect(() => {
+    alive.current = true
+    return () => {
+      alive.current = false
+    }
+  }, [])
+  return alive
 }
 
 function RoleChoice({ value, onChange, name }: { value: AdminRole; onChange: (r: AdminRole) => void; name: string }) {
@@ -62,36 +66,30 @@ function RoleChoice({ value, onChange, name }: { value: AdminRole; onChange: (r:
   )
 }
 
-function AddDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => void; onAdded: (a: AdminAccount) => void }) {
+/** Mounted afresh each time it opens (the page keys it), so nothing typed or refused before is left in it. */
+function AddDialog({ open, onClose, onAdded, onLateRefusal }: { open: boolean; onClose: () => void; onAdded: (a: AdminAccount) => void; onLateRefusal: (text: string) => void }) {
   const t = useTranslations('admin.admins')
+  const alive = useAlive()
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [role, setRole] = useState<AdminRole>('admin')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const close = () => {
-    setEmail('')
-    setName('')
-    setRole('admin')
-    setError(null)
-    onClose()
-  }
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     setBusy(true)
     setError(null)
     try {
       const answer = await adminSend<{ admin: AdminAccount }>('POST', '/admins', { email: email.trim(), name: name.trim(), role })
-      setBusy(false)
-      close()
       onAdded(answer.admin)
     } catch (err) {
+      if (!alive.current) return onLateRefusal(errorText(err))
       setBusy(false)
       setError(errorText(err))
     }
   }
   return (
-    <Dialog open={open} title={t('add')} busy={busy} onClose={close}>
+    <Dialog open={open} title={t('add')} busy={busy} onClose={onClose}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <p className="text-[15px] text-muted-foreground">{t('addIntro')}</p>
         <fieldset disabled={busy} className="flex flex-col gap-4">
@@ -101,7 +99,7 @@ function AddDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => v
         </fieldset>
         <FormError message={error} />
         <div className="flex flex-wrap justify-end gap-2">
-          <PrimaryButton type="button" variant="outline" onClick={close} disabled={busy}>
+          <PrimaryButton type="button" variant="outline" onClick={onClose} disabled={busy}>
             {t('cancel')}
           </PrimaryButton>
           <PrimaryButton type="submit" disabled={busy || email.trim() === '' || name.trim() === ''}>
@@ -114,21 +112,31 @@ function AddDialog({ open, onClose, onAdded }: { open: boolean; onClose: () => v
 }
 
 /**
- * One admin's actions: first the list the state allows, then the chosen one's confirmation with what it does.
- * A refusal stays in the dialog; a 409 also tells the page to read the list again (the state changed meanwhile).
+ * One admin's actions: first the list their state allows, then the chosen one's confirmation with what it does. `admin`
+ * is the page's current row, so after a refusal (the list is read again) the steps follow the state that is there. The
+ * page keys the dialog by the admin: opened for another one, it starts afresh; an answer that comes after it was closed
+ * is told to the page.
  */
-function ActionsDialog({ admin, onClose, onDone, onConflict }: { admin: AdminAccount | null; onClose: () => void; onDone: (a: AdminAccount, action: Action) => void; onConflict: () => void }) {
+function ActionsDialog({
+  admin,
+  onClose,
+  onDone,
+  onConflict,
+  onLateRefusal,
+}: {
+  admin: AdminAccount | null
+  onClose: () => void
+  onDone: (a: AdminAccount, action: AdminAction) => void
+  onConflict: () => void
+  onLateRefusal: (text: string) => void
+}) {
   const t = useTranslations('admin.admins')
-  const [action, setAction] = useState<Action | null>(null)
-  const [role, setRole] = useState<AdminRole>('admin')
+  const alive = useAlive()
+  const [action, setAction] = useState<AdminAction | null>(null)
+  const [role, setRole] = useState<AdminRole>(admin?.role ?? 'admin')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const close = () => {
-    setAction(null)
-    setError(null)
-    onClose()
-  }
-  const choose = (a: Action) => {
+  const choose = (a: AdminAction | null) => {
     setError(null)
     if (admin) setRole(admin.role)
     setAction(a)
@@ -140,23 +148,23 @@ function ActionsDialog({ admin, onClose, onDone, onConflict }: { admin: AdminAcc
     setError(null)
     try {
       const answer = await adminSend<{ admin: AdminAccount }>('POST', `/admins/${encodeURIComponent(admin.id)}/${ACTION_PATH[action]}`, action === 'role' ? { role } : undefined)
-      setBusy(false)
-      setAction(null)
       onDone(answer.admin, action)
     } catch (err) {
+      if (err instanceof AdminApiError && err.status === 409) onConflict()
+      if (!alive.current) return onLateRefusal(errorText(err))
       setBusy(false)
       setError(errorText(err))
-      if (err instanceof AdminApiError && err.status === 409) onConflict()
     }
   }
   const title = action ? t(`${action}Title`) : (admin?.name ?? '')
   return (
-    <Dialog open={admin !== null} title={title} tone={action === 'disable' ? 'danger' : 'default'} busy={busy} onClose={close}>
+    <Dialog open={admin !== null} title={title} step={action ?? 'list'} tone={action === 'disable' ? 'danger' : 'default'} busy={busy} onClose={onClose}>
       {admin && action === null && (
         <div className="flex flex-col gap-4">
           <p className="text-[15px] text-muted-foreground [overflow-wrap:anywhere]">
             {admin.email} · {ROLE_LABELS[admin.role]} · {ADMIN_STATUS_LABELS[admin.status]}
           </p>
+          <FormError message={error} />
           <ul className="flex flex-col gap-2">
             {actionsFor(admin).map((a) => {
               const Icon = ACTION_ICON[a]
@@ -178,7 +186,6 @@ function ActionsDialog({ admin, onClose, onDone, onConflict }: { admin: AdminAcc
               )
             })}
           </ul>
-          <FormError message={error} />
         </div>
       )}
       {admin && action !== null && (
@@ -194,7 +201,7 @@ function ActionsDialog({ admin, onClose, onDone, onConflict }: { admin: AdminAcc
           )}
           <FormError message={error} />
           <div className="flex flex-wrap justify-end gap-2">
-            <PrimaryButton type="button" variant="outline" onClick={() => setAction(null)} disabled={busy}>
+            <PrimaryButton type="button" variant="outline" onClick={() => choose(null)} disabled={busy}>
               {t('back')}
             </PrimaryButton>
             <PrimaryButton type="submit" variant={action === 'disable' ? 'destructive' : 'default'} disabled={busy || (action === 'role' && role === admin.role)}>
@@ -209,14 +216,14 @@ function ActionsDialog({ admin, onClose, onDone, onConflict }: { admin: AdminAcc
 
 function InviteLine({ a, now }: { a: AdminAccount; now: number }) {
   const t = useTranslations('admin.admins')
-  if (a.status !== 'invited') return null
-  const text = a.inviteExpiresAt === null ? t('invitePreparing') : Date.parse(a.inviteExpiresAt) <= now ? t('inviteExpired') : t('inviteUntil', { time: tashkentDateTime(a.inviteExpiresAt) })
+  const link = inviteState(a, now)
+  if (!link) return null
+  const text = link.kind === 'until' ? t('inviteUntil', { time: tashkentDateTime(link.at) }) : link.kind === 'expired' ? t('inviteExpired') : t('inviteNone')
   return <span className="text-sm text-muted-foreground">{text}</span>
 }
 
-function AdminsTable({ admins, selfId, onActions }: { admins: AdminAccount[]; selfId: string; onActions: (a: AdminAccount) => void }) {
+function AdminsTable({ admins, now, selfId, onActions }: { admins: AdminAccount[]; now: number; selfId: string; onActions: (a: AdminAccount) => void }) {
   const t = useTranslations('admin.admins')
-  const [now] = useState(() => Date.now())
   const columns = ['name', 'email', 'role', 'twoFactor', 'lastLogin', 'status', 'actions'] as const
   return (
     // A table wider than a narrow screen scrolls inside its card, not the page; the region takes the focus so a keyboard can scroll it.
@@ -240,9 +247,12 @@ function AdminsTable({ admins, selfId, onActions }: { admins: AdminAccount[]; se
                 <th scope="row" className="max-w-[16rem] px-4 py-3 font-semibold [overflow-wrap:anywhere]">
                   {a.name}
                   {self && (
-                    <Pill tone="primary" className="ml-2 align-middle text-[13px]">
-                      {t('you')}
-                    </Pill>
+                    <>
+                      {' '}
+                      <Pill tone="primary" className="ml-1 align-middle text-[13px]">
+                        {t('you')}
+                      </Pill>
+                    </>
                   )}
                 </th>
                 <td className="max-w-[18rem] px-4 py-3 [overflow-wrap:anywhere]">{a.email}</td>
@@ -261,7 +271,7 @@ function AdminsTable({ admins, selfId, onActions }: { admins: AdminAccount[]; se
                   {self ? (
                     <span className="text-sm text-muted-foreground">{t('notOnYourself')}</span>
                   ) : (
-                    <PrimaryButton type="button" variant="outline" aria-label={t('actionsFor', { name: a.name })} onClick={() => onActions(a)}>
+                    <PrimaryButton type="button" variant="outline" aria-label={t('actionsFor', { name: a.name, email: a.email })} onClick={() => onActions(a)}>
                       {t('actions')}
                     </PrimaryButton>
                   )}
@@ -275,41 +285,43 @@ function AdminsTable({ admins, selfId, onActions }: { admins: AdminAccount[]; se
   )
 }
 
-/** The page's last action: a polite note for a success (the live region stays, so a new note is read). */
-function Done({ text }: { text: string | null }) {
-  return <div role="status">{text && <p className="rounded-xl bg-success-soft px-4 py-3 font-semibold text-success">{text}</p>}</div>
-}
-
 function Admins() {
   const t = useTranslations('admin.admins')
   const tErr = useTranslations('admin.errors')
   const me = useAdmin()
   const { result, retry, reload, update } = useAdminData<{ admins: AdminAccount[] }>('/admins')
-  const [adding, setAdding] = useState(false)
-  const [acting, setActing] = useState<AdminAccount | null>(null)
-  const [done, setDone] = useState<string | null>(null)
+  const [adding, setAdding] = useState<number | null>(null)
+  const [actingId, setActingId] = useState<string | null>(null)
+  const [notice, setNotice] = useState<PageNotice | null>(null)
+  const admins = result.state === 'ready' ? result.data.admins : null
+  // An invite link's "until" is judged when the list arrives (a link that ran out meanwhile reads expired after a reload).
+  const now = useMemo(() => Date.now(), [admins])
+  const acting = (actingId && admins?.find((a) => a.id === actingId)) || null
 
+  const refused = (text: string) => setNotice({ tone: 'refused', text })
   const added = (a: AdminAccount) => {
-    setDone(t('added', { email: a.email }))
+    setAdding(null)
+    setNotice({ tone: 'done', text: t('added', { email: a.email }) })
     // The list is the server's, by name: read it again rather than guess where the new admin goes.
     reload()
   }
-  const acted = (a: AdminAccount, action: Action) => {
-    setActing(null)
+  const acted = (a: AdminAccount, action: AdminAction) => {
+    setActingId((id) => (id === a.id ? null : id))
     update((d) => ({ admins: d.admins.map((x) => (x.id === a.id ? a : x)) }))
-    setDone(t(`${action}Done`, { name: a.name, role: ROLE_LABELS[a.role] }))
+    setNotice({ tone: 'done', text: t(`${action}Done`, { name: a.name, role: ROLE_LABELS[a.role] }) })
   }
 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Done text={done} />
+        <div className="min-w-0 flex-1">
+          <Notice notice={notice} />
+        </div>
         <PrimaryButton
           type="button"
-          className="ml-auto"
           onClick={() => {
-            setDone(null)
-            setAdding(true)
+            setNotice(null)
+            setAdding(Date.now())
           }}
         >
           <UserPlus aria-hidden className="size-5" />
@@ -325,20 +337,21 @@ function Admins() {
         </div>
       )}
       {result.state === 'error' && <LoadError message={result.message} onRetry={retry} />}
-      {result.state === 'ready' && (
+      {admins && (
         <div className={CARD}>
           <AdminsTable
-            admins={result.data.admins}
+            admins={admins}
+            now={now}
             selfId={me.id}
             onActions={(a) => {
-              setDone(null)
-              setActing(a)
+              setNotice(null)
+              setActingId(a.id)
             }}
           />
         </div>
       )}
-      <AddDialog open={adding} onClose={() => setAdding(false)} onAdded={added} />
-      <ActionsDialog admin={acting} onClose={() => setActing(null)} onDone={acted} onConflict={reload} />
+      <AddDialog key={adding ?? 'closed'} open={adding !== null} onClose={() => setAdding(null)} onAdded={added} onLateRefusal={refused} />
+      <ActionsDialog key={actingId ?? 'closed'} admin={acting} onClose={() => setActingId(null)} onDone={acted} onConflict={reload} onLateRefusal={refused} />
     </>
   )
 }

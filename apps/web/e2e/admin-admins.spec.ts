@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
-import { createSuperAdmin, firstSignIn, inviteLinksFor, newAdminEmail, signedInSuperAdmin } from './admin-helpers'
+import { createSuperAdmin, firstSignIn, inviteLinksFor, newAdminEmail, signInWithCode, signedInSuperAdmin } from './admin-helpers'
 
 // Adminlar (docs/plan/B8.md: Page map, B8.7d–e): the Super Admin's list and actions, against the real Go server.
 type Account = {
@@ -41,6 +41,8 @@ const rowOf = (page: Page, email: string) =>
 const dialog = (page: Page) => page.getByRole('dialog')
 const status = (page: Page) => page.getByRole('main').getByRole('status')
 
+const isList = (r: { url: () => string; request: () => { method: () => string } }) => new URL(r.url()).pathname === '/api/admin/v1/admins' && r.request().method() === 'GET'
+
 async function act(page: Page, email: string, action: string) {
   await rowOf(page, email)
     .getByRole('button', { name: /: amallar$/ })
@@ -50,6 +52,8 @@ async function act(page: Page, email: string, action: string) {
 }
 
 test.describe('admin Adminlar', () => {
+  test.afterEach(async ({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
+
   test('the last menu item; every admin as the API sends them; yourself marked, with no action', async ({ page }) => {
     const { me, list } = await openAdmins(page, 'admins-list')
     const menu = page.getByRole('navigation', { name: 'Asosiy menyu' }).getByRole('link')
@@ -62,8 +66,8 @@ test.describe('admin Adminlar', () => {
     const self = list.find((a) => a.email === me.email)!
     expect(self).toMatchObject({ name: me.name, role: 'super_admin', twoFactor: 'enabled', status: 'active' })
     const row = rowOf(page, me.email)
-    await expect(row.getByRole('rowheader')).toHaveText(`${me.name}Siz`)
-    await expect(row.getByRole('cell')).toHaveText([me.email, 'Super Admin', 'Yoqilgan', tashkent(self.lastLoginAt!), 'Faol', 'O‘zingizga qo‘llanmaydi'])
+    await expect(row.getByRole('rowheader')).toHaveText(`${me.name} Siz`)
+    await expect(row.getByRole('cell')).toHaveText([me.email, 'Super Admin', 'Yoqilgan', tashkent(self.lastLoginAt!), 'Faol', 'O‘zingizga bu amalni qo‘llab bo‘lmaydi'])
     await expect(row.getByRole('button')).toHaveCount(0)
   })
 
@@ -90,11 +94,14 @@ test.describe('admin Adminlar', () => {
     await expect(row.getByRole('cell').nth(4)).toContainText('Taklif yuborilgan')
     await expect.poll(() => inviteLinksFor(email).length, { timeout: 15_000 }).toBe(1)
     // once the worker made the link, the list says until when it works (24 hours)
+    const reread = page.waitForResponse(isList)
     await page.reload()
-    await expect(row.getByRole('cell').nth(4)).toContainText(/Havola \d{2}\.\d{2}\.\d{4} \d{2}:\d{2} gacha/)
+    const invited = ((await (await reread).json()) as { admins: Account[] }).admins.find((a) => a.email === email)!
+    expect(invited.status).toBe('invited')
+    await expect(row.getByRole('cell').nth(4)).toHaveText(`Taklif yuborilganHavola ${tashkent(invited.inviteExpiresAt!)} gacha`)
 
     // the actions an invited admin has: the invite again among them, no 2FA reset (none set yet)
-    await row.getByRole('button', { name: `${name}: amallar` }).click()
+    await row.getByRole('button', { name: `${name} (${email}): amallar` }).click()
     await expect(dialog(page).getByRole('listitem')).toHaveText(['Rolni o‘zgartirish', 'Taklifni qayta yuborish', 'O‘chirib qo‘yish'])
     await dialog(page).getByRole('button', { name: 'Taklifni qayta yuborish' }).click()
     await expect(dialog(page)).toContainText('avvalgi havola darhol bekor bo‘ladi')
@@ -102,6 +109,20 @@ test.describe('admin Adminlar', () => {
     await expect(dialog(page)).toBeHidden()
     await expect(status(page)).toHaveText(`${name} ga taklif qayta yuborildi.`)
     await expect.poll(() => inviteLinksFor(email).length, { timeout: 15_000 }).toBe(2)
+
+    // disabled, the invited admin's link ends; enabled again, the link does not come back, and the invite can be sent again
+    await act(page, email, 'O‘chirib qo‘yish')
+    await dialog(page).getByRole('button', { name: 'O‘chirib qo‘yish' }).click()
+    await expect(row.getByRole('cell').nth(4)).toHaveText('O‘chirilgan')
+    await row.getByRole('button', { name: /: amallar$/ }).click()
+    await expect(dialog(page).getByRole('listitem')).toHaveText(['Rolni o‘zgartirish', 'Yoqish'])
+    await dialog(page).getByRole('button', { name: 'Yoqish' }).click()
+    await expect(dialog(page).getByRole('heading', { name: 'Yoqish' })).toBeVisible()
+    await dialog(page).getByRole('button', { name: 'Yoqish' }).click()
+    await expect(row.getByRole('cell').nth(4)).toHaveText('Taklif yuborilganFaol havola yo‘q')
+    await row.getByRole('button', { name: /: amallar$/ }).click()
+    await expect(dialog(page).getByRole('listitem')).toHaveText(['Rolni o‘zgartirish', 'Taklifni qayta yuborish', 'O‘chirib qo‘yish'])
+    await dialog(page).getByRole('button', { name: 'Bekor qilish' }).click()
 
     // the same e-mail again: the server's words, in the dialog, which stays open
     await page.getByRole('button', { name: 'Admin qo‘shish' }).click()
@@ -113,63 +134,103 @@ test.describe('admin Adminlar', () => {
     await expect(dialog(page)).toBeHidden()
   })
 
-  test('role, disable, enable and 2FA reset on another admin: the row follows each answer, and the changes end that admin’s sessions', async ({ page, browser }) => {
-    // another Super Admin, enrolled and signed in elsewhere
+  test('role, disable, enable and 2FA reset on another admin: the row follows each answer; the role, disabling and the reset each end that admin’s sessions', async ({ page, browser }) => {
+    // three sign-ins of the other admin, each with a fresh authenticator code (a code works once): up to a minute of waiting
+    test.setTimeout(150_000)
     const other = createSuperAdmin('admins-other')
     const elsewhere = await browser.newContext()
-    const otherPage = await elsewhere.newPage()
-    await firstSignIn(otherPage, other)
-    const signedIn = async () => (await otherPage.request.get('/api/admin/v1/me')).status()
-    expect(await signedIn()).toBe(200)
+    try {
+      const otherPage = await elsewhere.newPage()
+      await firstSignIn(otherPage, other)
+      const signedIn = async () => (await otherPage.request.get('/api/admin/v1/me')).status()
+      const signInAgain = async () => {
+        await otherPage.goto('/admin/login')
+        await signInWithCode(otherPage, other)
+        await expect(otherPage.getByRole('heading', { level: 1, name: 'Boshqaruv paneli' })).toBeVisible()
+        expect(await signedIn()).toBe(200)
+      }
+      expect(await signedIn()).toBe(200)
 
-    await openAdmins(page, 'admins-act')
-    const row = rowOf(page, other.email)
-    await row.getByRole('button', { name: /: amallar$/ }).click()
-    await expect(dialog(page).getByRole('listitem')).toHaveText(['Rolni o‘zgartirish', '2FA ni qayta o‘rnatish', 'O‘chirib qo‘yish'])
-    await dialog(page).getByRole('button', { name: 'Bekor qilish' }).click()
+      await openAdmins(page, 'admins-act')
+      const row = rowOf(page, other.email)
+      await row.getByRole('button', { name: /: amallar$/ }).click()
+      await expect(dialog(page).getByRole('listitem')).toHaveText(['Rolni o‘zgartirish', '2FA ni qayta o‘rnatish', 'O‘chirib qo‘yish'])
+      await dialog(page).getByRole('button', { name: 'Bekor qilish' }).click()
 
-    await act(page, other.email, 'Rolni o‘zgartirish')
-    await expect(dialog(page)).toContainText('barcha seanslari tugaydi')
-    await expect(dialog(page).getByRole('radio', { name: 'Super Admin' })).toBeChecked()
-    await expect(dialog(page).getByRole('button', { name: 'Saqlash' })).toBeDisabled()
-    await dialog(page).getByRole('radio', { name: 'Admin', exact: true }).check()
-    await dialog(page).getByRole('button', { name: 'Saqlash' }).click()
-    await expect(status(page)).toHaveText(`${other.name} endi Admin.`)
-    await expect(row.getByRole('cell').nth(1)).toHaveText('Admin')
-    expect(await signedIn()).toBe(401)
+      await act(page, other.email, 'Rolni o‘zgartirish')
+      await expect(dialog(page)).toContainText('barcha seanslari tugaydi')
+      await expect(dialog(page).getByRole('radio', { name: 'Super Admin' })).toBeChecked()
+      await expect(dialog(page).getByRole('button', { name: 'Saqlash' })).toBeDisabled()
+      await dialog(page).getByRole('radio', { name: 'Admin', exact: true }).check()
+      await dialog(page).getByRole('button', { name: 'Saqlash' }).click()
+      await expect(status(page)).toHaveText(`${other.name} endi Admin.`)
+      await expect(row.getByRole('cell').nth(1)).toHaveText('Admin')
+      expect(await signedIn()).toBe(401)
 
-    await act(page, other.email, 'O‘chirib qo‘yish')
-    await expect(dialog(page)).toContainText('Admin o‘chirib tashlanmaydi')
-    await dialog(page).getByRole('button', { name: 'O‘chirib qo‘yish' }).click()
-    await expect(status(page)).toHaveText(`${other.name} o‘chirib qo‘yildi.`)
-    await expect(row.getByRole('cell').nth(4)).toHaveText('O‘chirilgan')
+      await signInAgain()
+      await act(page, other.email, 'O‘chirib qo‘yish')
+      await expect(dialog(page).getByRole('heading', { name: 'O‘chirib qo‘yish' })).toBeFocused()
+      await expect(dialog(page)).toContainText('Admin o‘chirib tashlanmaydi')
+      await dialog(page).getByRole('button', { name: 'O‘chirib qo‘yish' }).click()
+      await expect(status(page)).toHaveText(`${other.name} o‘chirib qo‘yildi.`)
+      await expect(row.getByRole('cell').nth(4)).toHaveText('O‘chirilgan')
+      expect(await signedIn()).toBe(401)
 
-    await act(page, other.email, 'Yoqish')
-    await dialog(page).getByRole('button', { name: 'Yoqish' }).click()
-    await expect(status(page)).toHaveText(`${other.name} yoqildi.`)
-    await expect(row.getByRole('cell').nth(4)).toHaveText('Faol')
+      await act(page, other.email, 'Yoqish')
+      await dialog(page).getByRole('button', { name: 'Yoqish' }).click()
+      await expect(status(page)).toHaveText(`${other.name} yoqildi.`)
+      await expect(row.getByRole('cell').nth(4)).toHaveText('Faol')
 
-    await act(page, other.email, '2FA ni qayta o‘rnatish')
-    await expect(dialog(page)).toContainText('Keyingi kirishda u autentifikatorni qayta ulaydi')
-    await dialog(page).getByRole('button', { name: '2FA ni qayta o‘rnatish' }).click()
-    await expect(status(page)).toHaveText(`${other.name} ning 2FA si qayta o‘rnatildi.`)
-    await expect(row.getByRole('cell').nth(2)).toHaveText('Kutilmoqda')
-    // no authenticator now: no reset to offer
-    await row.getByRole('button', { name: /: amallar$/ }).click()
-    await expect(dialog(page).getByRole('listitem')).toHaveText(['Rolni o‘zgartirish', 'O‘chirib qo‘yish'])
-    await elsewhere.close()
+      await signInAgain()
+      await act(page, other.email, '2FA ni qayta o‘rnatish')
+      await expect(dialog(page)).toContainText('Keyingi kirishda u autentifikatorni qayta ulaydi')
+      await dialog(page).getByRole('button', { name: '2FA ni qayta o‘rnatish' }).click()
+      await expect(status(page)).toHaveText(`${other.name} ning 2FA si qayta o‘rnatildi.`)
+      await expect(row.getByRole('cell').nth(2)).toHaveText('Kutilmoqda')
+      expect(await signedIn()).toBe(401)
+      // no authenticator now: no reset to offer
+      await row.getByRole('button', { name: /: amallar$/ }).click()
+      await expect(dialog(page).getByRole('listitem')).toHaveText(['Rolni o‘zgartirish', 'O‘chirib qo‘yish'])
+    } finally {
+      await elsewhere.close()
+    }
   })
 
-  test('a refusal (the state changed meanwhile) is shown in the dialog in the server’s words, and the list is read again', async ({ page }) => {
+  test('another Super Admin disabled the admin meanwhile: the server’s refusal shows in the dialog, the list is read again, and "Orqaga" offers "Yoqish"', async ({ page }) => {
     const other = createSuperAdmin('admins-conflict')
-    await page.route('**/api/admin/v1/admins/*/disable', (route) => route.fulfill({ status: 409, json: { error: 'Admin allaqachon o‘chirilgan', code: 'CONFLICT', requestId: 'req-e2e' }, headers }))
-    await openAdmins(page, 'admins-409')
+    const { list } = await openAdmins(page, 'admins-409')
+    const id = list.find((a) => a.email === other.email)!.id
     await act(page, other.email, 'O‘chirib qo‘yish')
-    const again = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/admin/v1/admins' && r.request().method() === 'GET')
+    // the same change made behind the page's back, with this admin's own session
+    expect((await page.request.post(`/api/admin/v1/admins/${id}/disable`)).status()).toBe(200)
+    const again = page.waitForResponse(isList)
     await dialog(page).getByRole('button', { name: 'O‘chirib qo‘yish' }).click()
     await expect(dialog(page).getByRole('alert')).toHaveText('Admin allaqachon o‘chirilgan')
     await again
     await expect(status(page)).toHaveText('')
+    await expect(rowOf(page, other.email).getByRole('cell').nth(4)).toHaveText('O‘chirilgan')
+    await dialog(page).getByRole('button', { name: 'Orqaga' }).click()
+    await expect(dialog(page).getByRole('heading', { name: other.name })).toBeFocused()
+    await expect(dialog(page).getByRole('listitem')).toHaveText(['Rolni o‘zgartirish', 'Yoqish'])
+  })
+
+  test('an invite link past its time reads "Havola muddati tugagan"', async ({ page }) => {
+    const expired: Account = {
+      id: 'e2e-expired-invite',
+      email: newAdminEmail('expired'),
+      name: 'Muddati o‘tgan',
+      role: 'admin',
+      twoFactor: 'pending',
+      lastLoginAt: null,
+      status: 'invited',
+      inviteExpiresAt: new Date(Date.now() - 3600_000).toISOString(),
+    }
+    await page.route('**/api/admin/v1/admins', async (route) => {
+      const real = (await (await route.fetch()).json()) as { admins: Account[] }
+      await route.fulfill({ json: { admins: [...real.admins, expired] }, headers })
+    })
+    await openAdmins(page, 'admins-expired')
+    await expect(rowOf(page, expired.email).getByRole('cell').nth(4)).toHaveText('Taklif yuborilganHavola muddati tugagan')
   })
 
   test('an Admin has no Adminlar in the menu; the address typed by hand says it is the Super Admin’s, and the list is not asked for', async ({ page }) => {

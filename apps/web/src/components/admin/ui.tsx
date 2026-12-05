@@ -2,7 +2,7 @@
 
 import { useId, type ComponentProps, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { ChartNoAxesColumn, Info, RotateCw, type LucideIcon } from 'lucide-react'
+import { ChartNoAxesColumn, CircleCheck, Info, RotateCw, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -159,4 +159,21 @@ export function FormDone({ message }: { message: string | null }) {
 /** The panel's main button: 44 px tall. */
 export function PrimaryButton({ className, ...props }: ComponentProps<typeof Button>) {
   return <Button className={cn('h-11 px-5 text-base', className)} {...props} />
+}
+
+/** An action's result on a page: a polite note for success, an alert for a refusal. The live region stays, so a new note is read. */
+export function Notice({ notice }: { notice: { tone: 'done' | 'refused'; text: string } | null }) {
+  return (
+    <>
+      <div role="status">
+        {notice?.tone === 'done' && (
+          <p className="flex items-center gap-2 rounded-xl bg-success-soft px-4 py-3 font-semibold text-success">
+            <CircleCheck aria-hidden className="size-5 shrink-0" />
+            {notice.text}
+          </p>
+        )}
+      </div>
+      {notice?.tone === 'refused' && <FormError message={notice.text} />}
+    </>
+  )
 }

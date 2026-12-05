@@ -13,12 +13,15 @@ import { cn } from '@/lib/utils'
  * still close it while busy (a second Escape cannot be refused): `onClose`
  * is told then too, so the page's state follows what is on screen, and an
  * action that is running reports its result to the page, not to the dialog.
+ * A dialog with steps passes `step`: when it changes, the focus goes to the
+ * title, which then names the step (the control that had the focus is gone).
  */
 export function Dialog({
   open,
   title,
   tone = 'default',
   busy = false,
+  step,
   onClose,
   children,
 }: {
@@ -26,11 +29,14 @@ export function Dialog({
   title: string
   tone?: 'default' | 'danger'
   busy?: boolean
+  step?: string
   onClose: () => void
   children: ReactNode
 }) {
   const t = useTranslations('admin.user')
   const ref = useRef<HTMLDialogElement>(null)
+  const titleRef = useRef<HTMLHeadingElement>(null)
+  const shownStep = useRef(step)
   const id = useId()
   const latest = useRef({ open, onClose })
   useEffect(() => {
@@ -43,6 +49,12 @@ export function Dialog({
     if (open && !dialog.open) dialog.showModal()
     if (!open && dialog.open) dialog.close()
   }, [open])
+
+  useEffect(() => {
+    if (shownStep.current === step) return
+    shownStep.current = step
+    if (open) titleRef.current?.focus()
+  }, [step, open])
 
   return (
     <dialog
@@ -59,7 +71,7 @@ export function Dialog({
       {open && (
         <div className="flex flex-col gap-4 p-6">
           <div className="flex items-start justify-between gap-3">
-            <h2 id={id} className={cn('text-xl font-bold leading-snug', tone === 'danger' && 'text-destructive')}>
+            <h2 ref={titleRef} id={id} tabIndex={-1} className={cn('text-xl font-bold leading-snug outline-none', tone === 'danger' && 'text-destructive')}>
               {title}
             </h2>
             <button type="button" onClick={onClose} disabled={busy} className="-m-2 inline-flex size-11 shrink-0 items-center justify-center rounded-xl hover:bg-secondary disabled:opacity-50">

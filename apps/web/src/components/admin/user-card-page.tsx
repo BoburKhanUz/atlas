@@ -11,7 +11,7 @@ import type { AdminUserBlock, AdminUserCard } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
 import { Dialog } from './dialog'
 import { AdminPage, useAdmin } from './shell'
-import { CARD, Card, Field, FormError, LoadError, Pill, PrimaryButton, Skeleton } from './ui'
+import { CARD, Card, Field, FormError, LoadError, Notice, Pill, PrimaryButton, Skeleton } from './ui'
 import { useAdminData } from './use-admin-data'
 
 /**
@@ -229,23 +229,6 @@ function DeleteDialog({ userId, email, open, onClose, onDeleted }: { userId: str
         </div>
       </form>
     </Dialog>
-  )
-}
-
-/** An action's result on the card: a polite note for success, an alert for a refusal. The live region stays, so a new note is read. */
-function Notice({ notice }: { notice: { tone: 'done' | 'refused'; text: string } | null }) {
-  return (
-    <>
-      <div role="status">
-        {notice?.tone === 'done' && (
-          <p className="flex items-center gap-2 rounded-xl bg-success-soft px-4 py-3 font-semibold text-success">
-            <CircleCheck aria-hidden className="size-5 shrink-0" />
-            {notice.text}
-          </p>
-        )}
-      </div>
-      {notice?.tone === 'refused' && <FormError message={notice.text} />}
-    </>
   )
 }
 
