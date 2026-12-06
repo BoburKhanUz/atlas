@@ -183,7 +183,7 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
-      // Clear of the floating tab bar (the page scrolls under it), as a
+      // Clear of the tab bar (it stands over the page's bottom), as a
       // user would scroll it before tapping.
       await tester.runAsync(
         () => Scrollable.ensureVisible(tester.element(find.byKey(const Key('profile.logout'))), alignment: 0.5),

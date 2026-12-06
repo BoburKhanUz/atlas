@@ -90,6 +90,9 @@ abstract final class AtlasColors {
   static const sheen = Color(0x29FFFFFF);
   static const sheenClear = Color(0x00FFFFFF);
 
+  /// [background] fully transparent: the top of the fade above the tab bar.
+  static const backgroundClear = Color(0x00FAF9FF);
+
   /// The plain background a cut-out garment photo is placed on (must equal
   /// BACKGROUND in android/…/SubjectCutout.kt): a surface of this colour
   /// lets cut-out clothes stand on it without a visible box.

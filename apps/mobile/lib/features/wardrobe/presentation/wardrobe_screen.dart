@@ -70,16 +70,19 @@ class WardrobeScreen extends ConsumerWidget {
       ),
       onRefresh: list.refresh,
       // On a narrow phone or with large text, only the camera icon in a round
-      // button, so it never covers a row of clothes (screen readers still hear
-      // "Kiyim qo‘shish").
-      floatingActionButton: LooklyPillButton(
-        tapKey: const Key('wardrobe.add'),
-        label: 'Qo‘shish',
-        semanticLabel: 'Kiyim qo‘shish',
-        glyph: LucideGlyph.camera,
-        iconOnly: MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(10) > 13,
-        onPressed: add,
-      ),
+      // button (screen readers still hear "Kiyim qo‘shish"). Not over the
+      // empty state, whose card has its own "Kiyim qo‘shish".
+      fabBackground: true,
+      floatingActionButton: body is _Empty
+          ? null
+          : LooklyPillButton(
+              tapKey: const Key('wardrobe.add'),
+              label: 'Qo‘shish',
+              semanticLabel: 'Kiyim qo‘shish',
+              glyph: LucideGlyph.camera,
+              iconOnly: MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(10) > 13,
+              onPressed: add,
+            ),
       slivers: [
         if (interrupted != null && !dismissed)
           SliverToBoxAdapter(
@@ -122,7 +125,7 @@ class WardrobeScreen extends ConsumerWidget {
           SliverPadding(
             padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.sm, AtlasSpacing.screen, 0),
             // Rows of equal tiles, each as tall as its content (a long name
-            // at a large text size gets a second line, never cut off).
+            // at a large text size takes more lines, never cut off).
             sliver: SliverList.builder(
               itemCount: rows,
               itemBuilder: (context, row) {
@@ -159,10 +162,10 @@ class WardrobeScreen extends ConsumerWidget {
 
 /// Room under the page's end (the grid, or a state in its place) for
 /// "Qo‘shish", which floats above the tab bar.
-const double _addButtonRoom = 96;
+const double _addButtonRoom = AtlasPage.fabRoom;
 
-/// One garment: its whole photo on the cut-out colour, its name (two lines
-/// at most) and its colours.
+/// One garment: its whole photo on the cut-out colour, its name (whole, on
+/// as many lines as large text needs) and its colours.
 class _ItemTile extends StatelessWidget {
   const _ItemTile({required this.item, required this.onExpired});
   final WardrobeItem item;
@@ -242,8 +245,6 @@ class _ItemTile extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(AtlasSpacing.xxs, AtlasSpacing.xs, AtlasSpacing.xxs, AtlasSpacing.xxs),
               child: Text(
                 label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: text.labelLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                   color: AtlasColors.ink,
@@ -308,7 +309,12 @@ class _Empty extends StatelessWidget {
             style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
           ),
           const SizedBox(height: AtlasSpacing.lg),
-          LooklyPillButton(label: 'Kiyim qo‘shish', onPressed: onAdd, expand: true),
+          LooklyPillButton(
+            tapKey: const Key('wardrobe.emptyAdd'),
+            label: 'Kiyim qo‘shish',
+            onPressed: onAdd,
+            expand: true,
+          ),
         ],
       ),
     );

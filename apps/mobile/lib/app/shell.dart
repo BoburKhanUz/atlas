@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/design/tokens.dart';
 import '../core/widgets/lookly_tab_bar.dart';
 import '../core/widgets/lucide_icon.dart';
 import '../core/widgets/network_banner.dart';
@@ -17,8 +18,9 @@ const atlasTabs = <LooklyTab>[
   LooklyTab(label: 'Profil', icon: LucideGlyph.userRound),
 ];
 
-/// The floating tab bar ([LooklyTabBar]) around the tab branches; the pages
-/// scroll under it. Each tab keeps its own stack.
+/// The floating tab bar ([LooklyTabBar]) around the tab branches, on the
+/// page background; the pages leave room for it at their bottom. Each tab
+/// keeps its own stack.
 /// * Tapping the active tab returns it to its root and scrolls to the top.
 /// * Android back: inside a tab, pops that tab's stack; on another tab's
 ///   root, goes to Home; on Home, leaves the app.
@@ -59,11 +61,39 @@ class _AtlasShellState extends State<AtlasShell> {
       child: Scaffold(
         extendBody: true,
         body: TabReselect(taps: _reselect, child: shell),
+        // The bar and the offline banner stand on the page background, from
+        // a short fade above them down to the bottom edge: no page content
+        // shows beside, between or under them. The pages leave this much room
+        // at their bottom (Scaffold.extendBody passes its height on).
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const NetworkBanner(),
-            LooklyTabBar(items: atlasTabs, selectedIndex: shell.currentIndex, onSelected: _select),
+            const IgnorePointer(
+              child: SizedBox(
+                height: AtlasSpacing.md,
+                width: double.infinity,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [AtlasColors.backgroundClear, AtlasColors.background],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            ColoredBox(
+              key: const Key('shell.barBackground'),
+              color: AtlasColors.background,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const NetworkBanner(),
+                  LooklyTabBar(items: atlasTabs, selectedIndex: shell.currentIndex, onSelected: _select),
+                ],
+              ),
+            ),
           ],
         ),
       ),

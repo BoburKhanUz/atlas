@@ -419,7 +419,7 @@ void main() {
         return posts == 1 ? TransportFailure(DioExceptionType.connectionError) : JsonReply(201, uploadJson('new-1'));
       },
     );
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
     await app.tap(find.byKey(const Key('add.camera')));
     await app.tap(find.byKey(const Key('add.upload')));
     expect(find.byKey(const Key('add.failure')), findsOneWidget);
@@ -443,7 +443,7 @@ void main() {
             : JsonReply(201, uploadJson('new-1'));
       },
     );
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
     await app.tap(find.byKey(const Key('add.camera')));
     await app.tap(find.byKey(const Key('add.upload')));
     expect(tester.widget<Text>(find.byKey(const Key('add.failure'))).data, WardrobeMessages.uploadBusy);

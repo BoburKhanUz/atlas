@@ -2,11 +2,15 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/features/intro/intro_gate.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show TextSelection;
 import 'package:flutter/widgets.dart' show Key, Offset, Size, SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../support/app_fonts.dart';
 import '../../support/fake_session.dart';
 
 /// The real app on a fake backend; [showIntro] leaves the intro unseen.
@@ -38,7 +42,25 @@ Future<void> tap(WidgetTester tester, String key) async {
   await settle(tester);
 }
 
+/// The words of [text] that a line break splits: each word must end on the
+/// line it starts on.
+List<String> brokenWords(WidgetTester tester, String text) {
+  final paragraph = tester.renderObject<RenderParagraph>(find.text(text));
+  return [
+    for (final m in RegExp(r'\S+').allMatches(text))
+      if (paragraph
+              .getBoxesForSelection(TextSelection(baseOffset: m.start, extentOffset: m.end))
+              .map((b) => b.top.round())
+              .toSet()
+              .length >
+          1)
+        m.group(0)!,
+  ];
+}
+
 void main() {
+  setUpAll(loadAppFonts);
+
   testWidgets('first launch: three slides, "Keyingisi" twice, "Boshlash" leads to sign-in; never shown again', (
     tester,
   ) async {
@@ -106,5 +128,27 @@ void main() {
       await tap(tester, 'intro.next');
     }
     expect(path(c), AtlasRoutes.login);
+  });
+
+  testWidgets('a small Android phone at text 1.6: no slide title breaks inside a word', (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpApp(tester);
+    for (final title in ['Kiyimlaringizni suratga oling', 'Har kuni tayyor obraz', 'Stilistdan so‘rang']) {
+      expect(brokenWords(tester, title), isEmpty, reason: title);
+      if (title != 'Stilistdan so‘rang') await tap(tester, 'intro.next');
+    }
+  });
+
+  testWidgets('"Keyingisi" and "Boshlash" are the app\'s gradient pill buttons', (tester) async {
+    await pumpApp(tester);
+    expect(find.widgetWithText(LooklyPillButton, 'Keyingisi'), findsOneWidget);
+    await tap(tester, 'intro.next');
+    await tap(tester, 'intro.next');
+    final pill = tester.widget<LooklyPillButton>(find.widgetWithText(LooklyPillButton, 'Boshlash'));
+    expect(pill.filled, isTrue);
   });
 }

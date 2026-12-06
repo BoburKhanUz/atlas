@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/links/link_launcher.dart';
 import '../../../core/logging/app_log.dart';
-import '../../../core/widgets/atlas_button.dart';
 import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/illustrated_page.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
 import '../providers.dart';
 import '../store_link.dart';
 
@@ -71,9 +71,10 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
         bottom: [
           if (_error != null) AuthNotice(key: const Key('update.error'), message: _error!),
           if (link != null)
-            AtlasButton(
+            LooklyPillButton(
               key: const Key('update.store'),
               label: 'Yangilash',
+              expand: true,
               loading: _busy,
               onPressed: () => _open(link),
             ),

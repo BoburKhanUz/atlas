@@ -1,5 +1,3 @@
-import 'dart:ui' show ImageFilter;
-
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
@@ -18,12 +16,13 @@ class LooklyTab {
 }
 
 /// The bottom navigation of the owner's mockups (apps/mobile/design/
-/// m5-home.png): a capsule of frosted glass floating above the bottom edge;
-/// the current tab is a lavender pill with its Lucide icon and label in
+/// m5-home.png): a capsule of translucent white floating above the bottom
+/// edge; the current tab is a lavender pill with its Lucide icon and label in
 /// violet, the others grey-violet (owner, 2026-12-02).
 ///
-/// The glass is a blur of what scrolls behind it ([BackdropFilter]); where
-/// the platform asks for less transparency (high contrast), it is opaque.
+/// The shell stands it on the page background, so no page content shows
+/// through or around it (UI/UX phase 1); where the platform asks for less
+/// transparency (high contrast), it is opaque white.
 class LooklyTabBar extends StatelessWidget {
   const LooklyTabBar({super.key, required this.items, required this.selectedIndex, required this.onSelected});
 
@@ -31,8 +30,8 @@ class LooklyTabBar extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
 
-  /// Height of the capsule; with [margin] it is what the pages leave free
-  /// at their bottom (the bar floats over them).
+  /// Height of the capsule; with [margin] it is part of what the pages
+  /// leave free at their bottom (the bar stands over them).
   static const height = 68.0;
   static const margin = EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.sm);
 
@@ -67,10 +66,7 @@ class LooklyTabBar extends StatelessWidget {
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
           boxShadow: AtlasShadows.floating,
         ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(AtlasRadii.pill),
-          child: opaque ? capsule : BackdropFilter(filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18), child: capsule),
-        ),
+        child: ClipRRect(borderRadius: BorderRadius.circular(AtlasRadii.pill), child: capsule),
       ),
     );
   }

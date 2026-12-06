@@ -5,6 +5,7 @@ import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/links/link_launcher.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/features/update/store_link.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
@@ -76,6 +77,8 @@ void main() {
     expect(find.text('Versiya 0.1.0 → 1.2.0'), findsOneWidget);
     expect(find.byKey(const Key('update.illustration')), findsOneWidget);
     expect(find.text('Yangilash'), findsOneWidget);
+    // The app's gradient pill, as every other main action.
+    expect(tester.widget<LooklyPillButton>(find.widgetWithText(LooklyPillButton, 'Yangilash')).filled, isTrue);
     expect(h.backend.to(_appVersion).single.header('X-Lookly-App-Version'), '0.1.0+1');
 
     await tester.tap(find.byKey(const Key('update.store')));

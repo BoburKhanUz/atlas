@@ -1,5 +1,4 @@
 import 'package:atlas_mobile/core/design/theme.dart';
-import 'package:atlas_mobile/core/widgets/atlas_button.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/skeleton.dart';
@@ -16,45 +15,6 @@ Widget host(Widget child, {bool disableAnimations = false}) => MaterialApp(
 );
 
 void main() {
-  group('AtlasButton', () {
-    testWidgets('calls onPressed when tapped', (tester) async {
-      var taps = 0;
-      await tester.pumpWidget(host(AtlasButton(label: 'Saqlash', onPressed: () => taps++)));
-      await tester.tap(find.text('Saqlash'));
-      expect(taps, 1);
-    });
-
-    testWidgets('while loading: spinner, no taps, same height, announced as loading', (tester) async {
-      var taps = 0;
-      await tester.pumpWidget(host(AtlasButton(label: 'Saqlash', onPressed: () => taps++)));
-      final idleHeight = tester.getSize(find.byType(FilledButton)).height;
-
-      await tester.pumpWidget(host(AtlasButton(label: 'Saqlash', loading: true, onPressed: () => taps++)));
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
-      await tester.tap(find.byType(FilledButton), warnIfMissed: false);
-      expect(taps, 0);
-      expect(tester.getSize(find.byType(FilledButton)).height, idleHeight);
-      expect(
-        tester.getSemantics(find.byType(AtlasButton)),
-        isSemantics(label: 'Saqlash', value: 'bajarilmoqda', isButton: true, isEnabled: false),
-      );
-    });
-
-    testWidgets('meets the 48 px touch target', (tester) async {
-      await tester.pumpWidget(
-        host(
-          Center(
-            child: AtlasButton(label: 'OK', onPressed: () {}),
-          ),
-        ),
-      );
-      final size = tester.getSize(find.byType(FilledButton));
-      expect(size.height, greaterThanOrEqualTo(48));
-      expect(size.width, greaterThanOrEqualTo(48));
-    });
-  });
-
   group('state views', () {
     testWidgets('error view shows a friendly message and retries', (tester) async {
       var retries = 0;

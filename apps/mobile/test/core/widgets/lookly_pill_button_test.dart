@@ -37,6 +37,58 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('a full-width pill with no icon (intro, update): taps once, at least 48 tall, and keeps its height '
+      'while busy', (tester) async {
+    var taps = 0;
+    await show(
+      tester,
+      LooklyPillButton(key: const Key('p'), label: 'Yangilash', expand: true, onPressed: () => taps++),
+    );
+    await tester.tap(find.byKey(const Key('p')));
+    expect(taps, 1);
+    final idle = tester.getSize(find.byKey(const Key('p')));
+    expect(idle.height, greaterThanOrEqualTo(48));
+    await show(
+      tester,
+      LooklyPillButton(key: const Key('p'), label: 'Yangilash', expand: true, loading: true, onPressed: () => taps++),
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(tester.getSize(find.byKey(const Key('p'))).height, idle.height, reason: 'no layout jump');
+  });
+
+  testWidgets('singleLine: on a narrow pill at large text the label stays one line beside its icon, whole', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await show(
+      tester,
+      SizedBox(
+        width: 240,
+        child: LooklyPillButton(
+          label: 'Suhbat boshlash',
+          glyph: LucideGlyph.plus,
+          expand: true,
+          singleLine: true,
+          onPressed: () {},
+        ),
+      ),
+    );
+    final label = find.text('Suhbat boshlash');
+    final p = tester.renderObject<RenderParagraph>(label);
+    expect(p.didExceedMaxLines, isFalse, reason: 'not cut');
+    final tops = p
+        .getBoxesForSelection(const TextSelection(baseOffset: 0, extentOffset: 'Suhbat boshlash'.length))
+        .map((b) => b.top.round())
+        .toSet();
+    expect(tops, hasLength(1), reason: 'one line');
+    final icon = tester.getRect(find.byType(LucideIcon));
+    final text = tester.getRect(label);
+    expect(text.left, greaterThan(icon.right), reason: 'beside the icon');
+    expect((text.center.dy - icon.center.dy).abs(), lessThan(2), reason: 'on the same line as the icon');
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('the secondary pill is white with no outline, as in the mockups (owner, 2026-12-03)', (tester) async {
     await show(tester, LooklyPillButton(key: const Key('p'), label: 'Yana qo‘shish', filled: false, onPressed: () {}));
     final look = _look(tester, find.byKey(const Key('p')));

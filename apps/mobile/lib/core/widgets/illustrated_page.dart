@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
 import '../design/typography.dart';
+import 'fitted_title.dart';
 
 /// Text the app draws over an illustration where the owner's picture has
 /// an empty place for it ("+18°" in a weather pill, a question in a chat
@@ -77,6 +78,7 @@ class IllustrationBlock extends StatelessWidget {
     required this.title,
     required this.message,
     required this.pictureHeight,
+    required this.width,
     this.illustrationKey,
     this.labels = const [],
     this.textInset = 0,
@@ -88,6 +90,9 @@ class IllustrationBlock extends StatelessWidget {
   final String title;
   final String message;
   final double pictureHeight;
+
+  /// The block's width: the title is fitted to it (less [textInset]).
+  final double width;
 
   /// Side margin of the title and the line, for a block whose picture runs
   /// the full width of the screen (the intro slides).
@@ -120,18 +125,18 @@ class IllustrationBlock extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            title,
-            textAlign: TextAlign.center,
-            style: (text.headlineMedium ?? AtlasType.headline).copyWith(
-              color: AtlasColors.ink,
-              fontWeight: FontWeight.w800,
-              fontSize: 30,
-              height: 1.15,
-              letterSpacing: -0.5,
-            ),
+        // A long word ("Kiyimlaringizni") shrinks the type rather than
+        // breaking on a small phone with large text.
+        FittedTitle(
+          title,
+          width: math.max(0, width - 2 * textInset),
+          textAlign: TextAlign.center,
+          style: (text.headlineMedium ?? AtlasType.headline).copyWith(
+            color: AtlasColors.ink,
+            fontWeight: FontWeight.w800,
+            fontSize: 30,
+            height: 1.15,
+            letterSpacing: -0.5,
           ),
         ),
         const SizedBox(height: AtlasSpacing.sm),
@@ -199,6 +204,7 @@ class IllustratedPage extends StatelessWidget {
                       title: title,
                       message: message,
                       pictureHeight: IllustrationBlock.pictureHeightFor(constraints.biggest),
+                      width: constraints.maxWidth - 2 * AtlasSpacing.screen,
                     ),
                     const SizedBox(height: AtlasSpacing.xl),
                     ...bottom,

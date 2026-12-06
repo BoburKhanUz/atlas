@@ -1,9 +1,10 @@
 import 'dart:convert';
 
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter/widgets.dart' show ClipRRect, Key, RichText, Scrollable, Size;
+import 'package:flutter/widgets.dart' show ClipRRect, Key, Offset, RichText, Scrollable, Size;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/app_fonts.dart';
@@ -86,4 +87,77 @@ void main() {
       expect(bar.bottom, lessThanOrEqualTo(h - bottom), reason: 'above the home indicator');
     });
   }
+
+  Future<void> smallAndroid(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(360 * 3, 740 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.view.padding = const FakeViewPadding(top: 24 * 3, bottom: 16 * 3);
+    tester.view.viewPadding = const FakeViewPadding(top: 24 * 3, bottom: 16 * 3);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  Map<String, Object?> freshItems(int n) =>
+      jsonDecode(jsonEncode(homeItems(n)).replaceAll('2026-10-05T11:00:00.000Z', '2099-01-01T00:00:00.000Z'))
+          as Map<String, Object?>;
+
+  testWidgets('360×740 at text 1.6: a long garment name is shown whole, never cut', (tester) async {
+    await smallAndroid(tester);
+    final items = freshItems(3);
+    final first = (items['items']! as List).first as Map<String, Object?>;
+    first
+      ..['category'] = 'pants'
+      ..['subcategory'] = 'trousers'
+      ..['colors'] = ['navy'];
+    final (_, c) = await pumpHome(tester, wardrobe: [JsonReply(200, items)]);
+    c.read(routerProvider).go(AtlasRoutes.wardrobe);
+    await settle(tester);
+    final tile = find.byKey(const Key('wardrobe.item.item-1'));
+    final name = find.descendant(of: tile, matching: find.text('To‘q ko‘k klassik shim'));
+    expect(name, findsOneWidget);
+    final p = tester.renderObject<RenderParagraph>(name);
+    expect(p.didExceedMaxLines, isFalse, reason: 'no "…"');
+    expect(
+      p.size.height,
+      greaterThanOrEqualTo(p.getMaxIntrinsicHeight(p.size.width) - 0.5),
+      reason: 'every line laid out',
+    );
+    final box = tester.getRect(name);
+    final card = tester.getRect(tile);
+    expect(box.bottom, lessThanOrEqualTo(card.bottom + 0.5), reason: 'inside its tile, not clipped');
+  });
+
+  testWidgets('360×740 at text 1.6: the add button stands on the page background, so no tile shows under it', (
+    tester,
+  ) async {
+    await smallAndroid(tester);
+    final (_, c) = await pumpHome(tester, wardrobe: [JsonReply(200, freshItems(6))]);
+    c.read(routerProvider).go(AtlasRoutes.wardrobe);
+    await settle(tester);
+    final add = tester.getRect(find.byKey(const Key('wardrobe.add')));
+    final band = find.byKey(const Key('page.fabBackground'));
+    expect(band, findsOneWidget);
+    final rect = tester.getRect(band);
+    expect(rect.left, 0);
+    expect(rect.right, 360);
+    expect(rect.top, lessThan(add.top), reason: 'the background starts above the button');
+    expect(rect.bottom, greaterThanOrEqualTo(add.bottom));
+    // A tap on the solid background, where a hidden tile may lie, opens
+    // nothing.
+    final router = c.read(routerProvider);
+    await tester.tapAt(Offset(AtlasSpacing.screen + 4, rect.top + AtlasSpacing.lg + 8));
+    await settle(tester);
+    expect(router.routerDelegate.currentConfiguration.uri.path, AtlasRoutes.wardrobe);
+  });
+
+  testWidgets('an empty wardrobe has one way to add: the card\'s button, no floating button over it', (tester) async {
+    await smallAndroid(tester);
+    final (_, c) = await pumpHome(tester, wardrobe: [JsonReply(200, freshItems(0))]);
+    c.read(routerProvider).go(AtlasRoutes.wardrobe);
+    await settle(tester);
+    expect(find.byKey(const Key('wardrobe.empty')), findsOneWidget);
+    expect(find.text('Kiyim qo‘shish'), findsOneWidget);
+    expect(find.byKey(const Key('wardrobe.add')), findsNothing);
+  });
 }

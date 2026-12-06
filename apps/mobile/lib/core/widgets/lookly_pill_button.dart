@@ -61,6 +61,7 @@ class LooklyPillButton extends StatelessWidget {
     this.loading = false,
     this.iconOnly = false,
     this.dense = false,
+    this.singleLine = false,
     this.tapKey,
     this.semanticLabel,
   });
@@ -68,6 +69,10 @@ class LooklyPillButton extends StatelessWidget {
   /// Tighter padding, icon and text, for three pills side by side
   /// ("Yoqdi", "Yoqmadi", "Saqlash"); [denseWidth] is the room one needs.
   final bool dense;
+
+  /// The label stays on one line beside its icon: at large text on a narrow
+  /// phone it shrinks to fit rather than wrap ("Suhbat boshlash").
+  final bool singleLine;
 
   /// The width a dense pill with [label] and an icon needs at the current
   /// text size (to decide whether three fit in a row).
@@ -133,12 +138,27 @@ class LooklyPillButton extends StatelessWidget {
         : glyph == null
         ? null
         : LucideIcon(glyph!, color: fg, size: iconOnly ? 24 : (dense ? 18 : _icon));
+    final labelText = Text(
+      label,
+      textAlign: TextAlign.center,
+      // Two lines hug the icon (no gap from a wide first line's leftover
+      // room); a long label on a narrow phone at large text takes a third
+      // rather than be cut.
+      textWidthBasis: TextWidthBasis.longestLine,
+      maxLines: dense || singleLine ? 1 : 3,
+      softWrap: !singleLine,
+      style: text.titleMedium?.copyWith(
+        color: fg,
+        fontWeight: dense ? FontWeight.w700 : FontWeight.w800,
+        fontSize: dense ? 15 : 16,
+      ),
+    );
     return Semantics(
       button: true,
       enabled: enabled,
       selected: !filled && !danger && selected,
       label: semanticLabel ?? label,
-      // Busy: read as in progress (as RoundIconButton and AtlasButton are).
+      // Busy: read as in progress (as RoundIconButton is).
       value: loading ? 'bajarilmoqda' : null,
       onTap: enabled ? onPressed : null,
       excludeSemantics: true,
@@ -174,21 +194,7 @@ class LooklyPillButton extends StatelessWidget {
                               SizedBox(width: dense ? _denseGap : AtlasSpacing.xs),
                             ],
                             Flexible(
-                              child: Text(
-                                label,
-                                textAlign: TextAlign.center,
-                                // Two lines hug the icon (no gap from a wide
-                                // first line's leftover room); a long label on
-                                // a narrow phone at large text takes a third
-                                // rather than be cut.
-                                textWidthBasis: TextWidthBasis.longestLine,
-                                maxLines: dense ? 1 : 3,
-                                style: text.titleMedium?.copyWith(
-                                  color: fg,
-                                  fontWeight: dense ? FontWeight.w700 : FontWeight.w800,
-                                  fontSize: dense ? 15 : 16,
-                                ),
-                              ),
+                              child: singleLine ? FittedBox(fit: BoxFit.scaleDown, child: labelText) : labelText,
                             ),
                           ],
                         ),

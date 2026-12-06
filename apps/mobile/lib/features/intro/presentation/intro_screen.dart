@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
-import '../../../core/widgets/atlas_button.dart';
 import '../../../core/widgets/illustrated_page.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
 import '../providers.dart';
 
 /// One intro slide: the owner's illustration and its words (apps/mobile/
@@ -117,9 +117,10 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
             const SizedBox(height: AtlasSpacing.lg),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
-              child: AtlasButton(
+              child: LooklyPillButton(
                 key: const Key('intro.next'),
                 label: _last ? 'Boshlash' : 'Keyingisi',
+                expand: true,
                 onPressed: _next,
               ),
             ),
@@ -149,6 +150,7 @@ class _SlideView extends StatelessWidget {
               title: slide.title,
               message: slide.message,
               textInset: AtlasSpacing.screen,
+              width: constraints.maxWidth,
               // The full width, and at most 55% of the slide's height.
               pictureHeight: math.min(constraints.maxHeight * 0.55, constraints.maxWidth / Illustration.aspectRatio),
             ),

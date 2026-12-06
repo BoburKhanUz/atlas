@@ -54,7 +54,7 @@ void main() {
           ? JsonReply(201, uploadJson('new-1', confidences: twoLow))
           : JsonReply(200, pageJson(const [])),
     );
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
     await app.tap(find.byKey(const Key('add.gallery')));
     await app.tap(find.byKey(const Key('add.upload')));
     expect(find.byKey(const Key('add.needsCorrection')), findsOneWidget);
@@ -84,7 +84,7 @@ void main() {
           ? JsonReply(201, uploadJson('new-1', confidences: twoLow))
           : JsonReply(200, pageJson(const [])),
     );
-    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
     await app.tap(find.byKey(const Key('add.gallery')));
     await app.tap(find.byKey(const Key('add.upload')));
     await app.tap(inRow('fit', 'Tuzatish'));
@@ -213,7 +213,7 @@ void main() {
             ? JsonReply(201, uploadJson('new-1', confidences: lowConfidences))
             : JsonReply(200, pageJson(const [])),
       );
-      await app.tap(find.byKey(const Key('wardrobe.add')));
+      await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
       await app.tap(find.byKey(const Key('add.gallery')));
       await app.tap(find.byKey(const Key('add.upload')));
       expect(tester.takeException(), isNull);

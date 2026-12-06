@@ -16,6 +16,7 @@ class AtlasPage extends StatefulWidget {
     this.body,
     this.onRefresh,
     this.floatingActionButton,
+    this.fabBackground = false,
     this.backdrop,
   }) : assert((slivers == null) != (body == null), 'Provide either slivers or body');
 
@@ -27,6 +28,17 @@ class AtlasPage extends StatefulWidget {
   /// Pull-to-refresh.
   final Future<void> Function()? onRefresh;
   final Widget? floatingActionButton;
+
+  /// The [floatingActionButton] stands on the page background, faded in
+  /// from above it, so the content it would cover (a row of clothes) passes
+  /// under the background instead. The page leaves [fabRoom] under its end,
+  /// so its last row scrolls clear of it. Taps on the background reach
+  /// nothing behind it.
+  final bool fabBackground;
+
+  /// The room a page with a floating button leaves under its end: the
+  /// button's 56 and its 16 margin, and the fade above them.
+  static const fabRoom = AtlasSpacing.lg + 56 + 16;
 
   /// The page's header card (Home's greeting, the other tabs' title card).
   final Widget header;
@@ -95,7 +107,7 @@ class _AtlasPageState extends State<AtlasPage> {
         // The body fills the rest of the viewport and handles its own
         // scrolling (state views are scrollable for pull-to-refresh).
         if (body != null) SliverFillRemaining(child: body),
-        // Room for the floating tab bar, which the page scrolls under.
+        // Room for the tab bar, which stands over the page's bottom.
         SliverToBoxAdapter(child: SizedBox(height: MediaQuery.paddingOf(context).bottom)),
       ],
     );
@@ -114,7 +126,48 @@ class _AtlasPageState extends State<AtlasPage> {
             ),
       body: DecoratedBox(
         decoration: BoxDecoration(gradient: widget.backdrop),
-        child: onRefresh == null ? scrollView : RefreshIndicator(onRefresh: onRefresh, child: scrollView),
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: onRefresh == null ? scrollView : RefreshIndicator(onRefresh: onRefresh, child: scrollView),
+            ),
+            if (fab != null && widget.fabBackground)
+              Positioned(
+                key: const Key('page.fabBackground'),
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: media.padding.bottom + AtlasPage.fabRoom,
+                child: const Column(
+                  children: [
+                    // The fade lets touches through to the page; the solid
+                    // part does not, so no hidden row can be opened.
+                    IgnorePointer(
+                      child: SizedBox(
+                        height: AtlasSpacing.lg,
+                        width: double.infinity,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [AtlasColors.backgroundClear, AtlasColors.background],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Expanded(
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: ColoredBox(color: AtlasColors.background),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }

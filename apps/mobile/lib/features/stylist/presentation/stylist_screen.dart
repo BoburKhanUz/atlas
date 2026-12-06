@@ -185,7 +185,9 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.all(AtlasSpacing.lg),
       child: Column(
         children: [
-          const StylistAvatar(size: 96),
+          // Smaller with large text, so the card and its button stay above
+          // the tab bar on a small phone.
+          StylistAvatar(size: MediaQuery.textScalerOf(context).scale(10) > 13 ? 72 : 96),
           const SizedBox(height: AtlasSpacing.md),
           FittedTitle(
             'Stilistingiz bilan gaplashing',
@@ -204,6 +206,7 @@ class _Empty extends StatelessWidget {
             label: 'Suhbat boshlash',
             glyph: LucideGlyph.plus,
             expand: true,
+            singleLine: true,
             onPressed: onStart,
           ),
         ],
