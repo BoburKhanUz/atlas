@@ -41,6 +41,18 @@ func policyRefusal(stored map[string]string, values map[string]*string, now time
 		before[v.String()] = true
 	}
 	var details []apierr.Detail
+	// V12: a store link that changes must be Lookly's own page (the app
+	// sends users to it to update); a link stored before the rule may stay.
+	for _, p := range appsettings.Platforms {
+		key := appsettings.StoreKey(p)
+		if v, ok := values[key]; ok && v != nil && *v != stored[key] && !appsettings.StoreLinkMatchesApp(p, *v) {
+			message := "Havola Lookly ilovasining Google Play sahifasi bo‘lsin (https://play.google.com/store/apps/details?id=uz.lookly.app)"
+			if p == appsettings.IOS {
+				message = "Havola Lookly ilovasining App Store sahifasi bo‘lsin (https://apps.apple.com/.../id...)"
+			}
+			details = append(details, apierr.Detail{Path: storeMember(p), Message: message})
+		}
+	}
 	policy := appsettings.PolicyFrom(merged)
 	for _, v := range appsettings.Violations(merged, now) {
 		if before[v.String()] {

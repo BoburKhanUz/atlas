@@ -25,16 +25,21 @@ type loader struct {
 }
 
 func (l *loader) Policy(ctx context.Context) (appsettings.Policy, error) {
-	l.reads.Add(1)
 	if err := ctx.Err(); err != nil { // as the database driver does
+		l.reads.Add(1)
 		return appsettings.Policy{}, err
 	}
-	if l.gate != nil {
-		<-l.gate
-	}
+	// What is stored when the read starts is what it answers, as a database
+	// query's snapshot would; the read is counted once it has taken it.
 	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.policy, l.err
+	policy, err := l.policy, l.err
+	gate := l.gate
+	l.mu.Unlock()
+	l.reads.Add(1)
+	if gate != nil {
+		<-gate
+	}
+	return policy, err
 }
 
 func (l *loader) set(p appsettings.Policy, err error) {
@@ -237,5 +242,100 @@ func TestACancelledRequestDoesNotSpoilTheRead(t *testing.T) {
 	cancel()
 	if s := cache.Current(ctx); s.State != apppolicy.OK || latest(s) != "1.0.0" {
 		t.Fatalf("a read for a cancelled request: %v %s", s.State, latest(s))
+	}
+}
+
+func TestWhenTheSnapshotExpiresOnlyOneRequestWaitsForTheRead(t *testing.T) {
+	t.Parallel()
+	l := &loader{policy: policyWithLatest("1.0.0")}
+	cache, clk, _ := setup(l)
+	ctx := context.Background()
+	cache.Current(ctx)
+	l.gate = make(chan struct{})
+	clk.advance(apppolicy.DefaultLifetime)
+	// Many requests at once after the lifetime: one reads; the others are
+	// answered with the current snapshot without waiting for the read.
+	const n = 30
+	start := make(chan struct{})
+	var answered atomic.Int32
+	var wg sync.WaitGroup
+	for range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			<-start
+			cache.Current(ctx)
+			answered.Add(1)
+		}()
+	}
+	close(start)
+	deadline := time.Now().Add(5 * time.Second)
+	for answered.Load() < n-1 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if got := answered.Load(); got != n-1 {
+		t.Errorf("%d of %d requests answered while the read waits; want all but the reader", got, n)
+	}
+	close(l.gate)
+	wg.Wait()
+	if reads := l.reads.Load(); reads != 2 {
+		t.Errorf("%d reads; want the first and one more", reads)
+	}
+}
+
+// panicky panics on its first read.
+type panicky struct{ calls atomic.Int32 }
+
+func (p *panicky) Policy(context.Context) (appsettings.Policy, error) {
+	if p.calls.Add(1) == 1 {
+		panic("driver bug")
+	}
+	return policyWithLatest("1.0.0"), nil
+}
+
+func TestALoaderThatPanicsIsAFailedReadNotAStuckCache(t *testing.T) {
+	t.Parallel()
+	l := &panicky{}
+	c := &clock{now: time.Date(2026, 12, 10, 21, 0, 0, 0, time.UTC)}
+	var logs bytes.Buffer
+	cache := apppolicy.New(apppolicy.Config{Loader: l, Now: c.Now, Log: slog.New(slog.NewJSONHandler(&logs, nil))})
+	ctx := context.Background()
+	if s := cache.Current(ctx); s.State != apppolicy.Unavailable || !strings.Contains(logs.String(), "panic: driver bug") {
+		t.Fatalf("after a panic: %v\n%s", s.State, logs.String())
+	}
+	cache.Refresh(ctx) // not stuck: a new read is made
+	if s := cache.Current(ctx); s.State != apppolicy.OK || latest(s) != "1.0.0" {
+		t.Fatalf("after the next read: %v %s", s.State, latest(s))
+	}
+}
+
+func TestARefreshForACancelledSaveStillReads(t *testing.T) {
+	t.Parallel()
+	l := &loader{policy: policyWithLatest("1.0.0")}
+	cache, clk, _ := setup(l)
+	cache.Current(context.Background())
+	// A read is in progress when the save's request is cancelled.
+	l.gate = make(chan struct{})
+	clk.advance(apppolicy.DefaultLifetime)
+	go cache.Current(context.Background())
+	for l.reads.Load() < 2 {
+		time.Sleep(time.Millisecond)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		cache.Refresh(ctx)
+	}()
+	l.set(policyWithLatest("2.0.0"), nil)
+	// Give the refresh time to reach its wait for the read in progress (the
+	// code under test passes either way; a refresh that gave up when its
+	// request was cancelled fails only once it is waiting).
+	time.Sleep(50 * time.Millisecond)
+	close(l.gate)
+	<-done
+	if s := cache.Current(context.Background()); latest(s) != "2.0.0" {
+		t.Errorf("after the cancelled save's refresh: %s; want what was saved", latest(s))
 	}
 }

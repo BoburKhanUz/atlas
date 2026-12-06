@@ -6608,7 +6608,7 @@
                 "type": "null"
               }
             ],
-            "description": "The platform's store link, read-only here (edited in Do‘kon havolalari); null when not set."
+            "description": "The platform's store link, read-only here (edited in the “Landing sahifa” card); null when not set."
           },
           "storeUrlMatchesApp": {
             "type": "boolean",
@@ -6863,7 +6863,7 @@
       },
       "AdminPlatformPolicyRequest": {
         "additionalProperties": false,
-        "description": "One platform's policy; the store link is not part of it (Do‘kon havolalari).",
+        "description": "One platform's policy; the store link is not part of it (edited in the “Landing sahifa” card).",
         "properties": {
           "minimumVersion": {
             "anyOf": [
@@ -9099,7 +9099,7 @@
     },
     "/api/admin/v1/settings/stores": {
       "put": {
-        "description": "Saves the store links the landing page shows (GET /api/v1/app/landing answers with them at once). A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429); every save that reaches the service counts. Each value that changes writes an audit entry with the old and the new value; a save that changes nothing writes none. A link is also refused when it is not Lookly's own page (Google Play: id=uz.lookly.app; App Store: /id<digits>), or when it is cleared while that platform's force update is on (docs/plan/P0-app-policy.md, V11, V12).",
+        "description": "Saves the store links the landing page shows (GET /api/v1/app/landing answers with them at once). A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429); every save that reaches the service counts. Each value that changes writes an audit entry with the old and the new value; a save that changes nothing writes none. A link that changes is also refused when it is not Lookly's own page (Google Play: id=uz.lookly.app; App Store: /id<digits>), or when it is cleared while that platform's force update is on (docs/plan/P0-app-policy.md, V11, V12).",
         "operationId": "putAdminStoreSettings",
         "requestBody": {
           "content": {

@@ -11,8 +11,10 @@ package httpapi_test
 import (
 	"context"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 const (
@@ -293,5 +295,80 @@ func TestAStoredPolicyThatDoesNotHoldIsShownAndNotEnforced(t *testing.T) {
 	status := a.adminStatus(token)
 	if p := status.body["appPolicy"].(map[string]any); p["state"] != "slow" {
 		t.Errorf("the status card: %v", p)
+	}
+}
+
+func TestAnEndedMaintenanceCannotBeSavedWithAnotherPastEnd(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.signedInAdmin()
+	// A maintenance that ended by itself (written as it would be stored).
+	a.exec(`INSERT INTO "AppSetting" (key, value) VALUES
+		('maintenance.enabled', 'true'), ('maintenance.message', 'Texnik ishlar.'), ('maintenance.endsAt', '2020-01-01T00:00:00Z')`)
+	a.policy.Refresh(context.Background())
+	if m := a.adminSettings(token).body["maintenance"].(map[string]any); m["state"] != "ended" {
+		t.Fatalf("stored: %v", m)
+	}
+	// Saved again as it is (the card sends every value): allowed; another
+	// past end: refused (V10).
+	a.is(a.putSettings(token, "maintenance", map[string]any{"enabled": true, "message": "Texnik ishlar.", "startsAt": nil, "endsAt": "2020-01-01T00:00:00Z"}), http.StatusOK, "")
+	a.refused(a.putSettings(token, "maintenance", map[string]any{"enabled": true, "message": "Texnik ishlar.", "startsAt": nil, "endsAt": "2021-06-01T00:00:00Z"}), "endsAt", "Tugash vaqti hozirgi vaqtdan keyin bo‘lsin")
+}
+
+func TestALinkStoredBeforeTheRuleDoesNotBlockSavingTheOther(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.signedInAdmin()
+	legacy := "https://play.google.com/store/apps/details?id=uz.lookly" // on the store's host, not Lookly's id
+	a.exec(`INSERT INTO "AppSetting" (key, value) VALUES ('store.googlePlayUrl', $1)`, legacy)
+	a.policy.Refresh(context.Background())
+	android := a.adminSettings(token).body["mobileApp"].(map[string]any)["android"].(map[string]any)
+	if android["storeUrl"] != legacy || android["storeUrlMatchesApp"] != false {
+		t.Fatalf("the stored link: %v", android)
+	}
+	// The card sends both links: the unchanged one is kept, the new one saved.
+	a.is(a.putSettings(token, "stores", map[string]any{"googlePlay": legacy, "appStore": looklyStore}), http.StatusOK, "")
+	if v := a.settingValue("store.appStoreUrl"); v != looklyStore {
+		t.Errorf("the App Store link: %q", v)
+	}
+	// Changing it to another link that is not Lookly's page is refused.
+	a.refused(a.putSettings(token, "stores", map[string]any{"googlePlay": legacy + "x", "appStore": looklyStore}), "googlePlay",
+		"Havola Lookly ilovasining Google Play sahifasi bo‘lsin (https://play.google.com/store/apps/details?id=uz.lookly.app)")
+}
+
+func TestSignedImagesKeepTheirChecksDuringMaintenance(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.signedInAdmin()
+	key := "users/u1/0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d_display.webp"
+	if err := a.images.Put(context.Background(), key, []byte("the bytes")); err != nil {
+		t.Fatal(err)
+	}
+	a.is(a.putSettings(token, "maintenance", map[string]any{"enabled": true, "message": "Texnik ishlar.", "startsAt": nil, "endsAt": nil}), http.StatusOK, "")
+	fetch := func(link string) (int, string) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodGet, "http://app.example.uz"+strings.TrimPrefix(link, "http://app.example.uz"), nil)
+		r.Header.Set("X-Atlas-Client", "mobile")
+		r.Header.Set("X-Lookly-Platform", "android")
+		r.Header.Set("X-Lookly-App-Version", "1.2.0")
+		a.handler.ServeHTTP(w, r)
+		return w.Code, w.Body.String()
+	}
+	link, _ := a.media.Sign(key, time.Now())
+	path := link[strings.Index(link, "/api/"):]
+	if status, body := fetch(path); status != http.StatusOK || body != "the bytes" {
+		t.Errorf("a signed image during maintenance: %d %q", status, body)
+	}
+	if status, _ := fetch(path[:len(path)-2] + "xx"); status != http.StatusNotFound {
+		t.Errorf("a bad signature during maintenance: %d, want 404", status)
+	}
+	expired, _ := a.media.Sign(key, time.Now().Add(-30*24*time.Hour))
+	if status, _ := fetch(expired[strings.Index(expired, "/api/"):]); status != http.StatusNotFound {
+		t.Errorf("an expired link during maintenance: %d, want 404", status)
+	}
+	// Any other route of the app is refused meanwhile.
+	if got := a.appAsks("android", "1.2.0", "/api/v1/legal"); got.status != http.StatusServiceUnavailable {
+		t.Errorf("the app: %d", got.status)
 	}
 }

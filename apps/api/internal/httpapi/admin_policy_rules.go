@@ -13,15 +13,13 @@ import (
 // Messages of the mobile app's settings (Tizim sozlamalari: Mobil ilova,
 // Texnik tanaffus; docs/plan/P0-app-policy.md).
 const (
-	msgSettingVersion      = "Versiya 1.2.0 ko‘rinishida bo‘lsin (har bir qism 0–9999, build raqamisiz)"
-	msgSettingBuild        = "Build raqami 1 dan 999 999 999 gacha butun son bo‘lsin"
-	msgSettingNotes        = "Yangilanish izohi 500 belgidan oshmasin"
-	msgSettingForce        = "Majburiy yangilash yoqilgan yoki o‘chirilgan bo‘lsin"
-	msgSettingMessage      = "Xabar 300 belgidan oshmasin"
-	msgSettingEnabled      = "Tanaffus yoqilgan yoki o‘chirilgan bo‘lsin"
-	msgSettingTime         = "Vaqt to‘liq sana va vaqt bo‘lsin (masalan, 2026-12-10T21:00:00Z)"
-	msgSettingGooglePlayID = "Havola Lookly ilovasining Google Play sahifasi bo‘lsin (https://play.google.com/store/apps/details?id=uz.lookly.app)"
-	msgSettingAppStoreID   = "Havola Lookly ilovasining App Store sahifasi bo‘lsin (https://apps.apple.com/.../id...)"
+	msgSettingVersion = "Versiya 1.2.0 ko‘rinishida bo‘lsin (har bir qism 0–9999, build raqamisiz)"
+	msgSettingBuild   = "Build raqami 1 dan 999 999 999 gacha butun son bo‘lsin"
+	msgSettingNotes   = "Yangilanish izohi 500 belgidan oshmasin"
+	msgSettingForce   = "Majburiy yangilash yoqilgan yoki o‘chirilgan bo‘lsin"
+	msgSettingMessage = "Xabar 300 belgidan oshmasin"
+	msgSettingEnabled = "Tanaffus yoqilgan yoki o‘chirilgan bo‘lsin"
+	msgSettingTime    = "Vaqt to‘liq sana va vaqt bo‘lsin (masalan, 2026-12-10T21:00:00Z)"
 )
 
 // version reads a required member that is a version x.y.z or null (an
@@ -128,7 +126,7 @@ func AdminMobileAppSettingsBody(raw []byte) ([]byte, *apierr.Error) {
 		out["latestBuild"] = nil
 	default:
 		n, err := strconv.ParseInt(string(bytes.TrimSpace(member)), 10, 64)
-		if err != nil || n < 1 || n > 999_999_999 {
+		if err != nil || n < 1 || n > appsettings.MaxBuild {
 			v.report("latestBuild", msgSettingBuild)
 		} else {
 			out["latestBuild"] = n

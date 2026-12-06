@@ -40,7 +40,7 @@ describe('the version offered on a platform', () => {
   })
 })
 
-describe('the confirmation before a platform save (docs/plan/P0-app-policy.md: V14)', () => {
+describe('the confirmation before a platform save (docs/plan/P0-app-policy.md: Admin panel UI, the confirmation dialog)', () => {
   it('turning force update on names who is refused and the other platform', () => {
     expect(platformConfirmation('android', platform(), { minimumVersion: '1.1.0', forceUpdate: true })).toBe('1.1.0 dan eski Android ilovalar ishlamay qoladi. iOS’ga ta’sir qilmaydi.')
     expect(platformConfirmation('ios', platform(), { minimumVersion: '2.0.0', forceUpdate: true })).toBe('2.0.0 dan eski iOS ilovalar ishlamay qoladi. Android’ga ta’sir qilmaydi.')

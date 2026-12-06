@@ -11,6 +11,7 @@ package apppolicy
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"slices"
 	"sync"
@@ -55,7 +56,7 @@ type Snapshot struct {
 
 // Cache holds the snapshot. It is safe for concurrent use.
 type Cache struct {
-	load     Loader
+	loader   Loader
 	lifetime time.Duration
 	now      func() time.Time
 	log      *slog.Logger
@@ -81,7 +82,7 @@ type Config struct {
 
 // New returns a Cache that has read nothing yet: the first Current reads.
 func New(cfg Config) *Cache {
-	c := &Cache{load: cfg.Loader, lifetime: cfg.Lifetime, now: cfg.Now, log: cfg.Log, snap: Snapshot{State: Unavailable}}
+	c := &Cache{loader: cfg.Loader, lifetime: cfg.Lifetime, now: cfg.Now, log: cfg.Log, snap: Snapshot{State: Unavailable}}
 	if c.lifetime <= 0 {
 		c.lifetime = DefaultLifetime
 	}
@@ -91,11 +92,11 @@ func New(cfg Config) *Cache {
 	return c
 }
 
-// Current is the snapshot in force. When its lifetime has passed, one
-// caller reads the settings again while the others go on with the current
-// snapshot. Only the first read of all is waited for by everyone, so a
-// server that has just started applies the stored policy from its first
-// request.
+// Current is the snapshot in force. When its lifetime has passed, the one
+// caller that finds it so reads the settings again while every other goes
+// on with the current snapshot. Only the first read of all is waited for by
+// everyone, so a server that has just started applies the stored policy
+// from its first request.
 func (c *Cache) Current(ctx context.Context) Snapshot {
 	c.mu.Lock()
 	fresh := c.tried && c.now().Sub(c.readAt) < c.lifetime
@@ -113,8 +114,9 @@ func (c *Cache) Current(ctx context.Context) Snapshot {
 		}
 		return c.snapshot()
 	}
+	c.claim() // under the same lock: no other caller can start a read now
 	c.mu.Unlock()
-	c.Refresh(ctx)
+	c.read(ctx)
 	return c.snapshot()
 }
 
@@ -124,29 +126,38 @@ func (c *Cache) snapshot() Snapshot {
 	return c.snap
 }
 
-// Refresh reads the settings now and returns when the read has ended. A read
-// already in progress is waited for and a new one made after it, so a save
-// is never followed by what was read before it.
+// claim marks a read as started; the caller holds mu and must call read.
+func (c *Cache) claim() {
+	c.reading, c.readDone, c.readAt = true, make(chan struct{}), c.now()
+}
+
+// Refresh reads the settings now and returns when the read has ended (after
+// a Super Admin's save). A read already in progress is waited for and a new
+// one made after it, so a save is never followed by what was read before
+// it; the wait is not cut short by the request (a read is bounded by
+// readTimeout), so a save the admin stopped waiting for is still applied.
 func (c *Cache) Refresh(ctx context.Context) {
 	for {
 		c.mu.Lock()
 		if !c.reading {
-			c.reading, c.readDone, c.readAt = true, make(chan struct{}), c.now()
+			c.claim()
 			c.mu.Unlock()
 			break
 		}
 		done := c.readDone
 		c.mu.Unlock()
-		select {
-		case <-done:
-		case <-ctx.Done():
-			return
-		}
+		<-done
 	}
+	c.read(ctx)
+}
+
+// read reads the settings for a read claimed by claim and ends it, whatever
+// happens: a loader that panics counts as a failed read.
+func (c *Cache) read(ctx context.Context) {
 	// The read outlives a cancelled request: its result serves every
 	// request after it.
 	readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), readTimeout)
-	policy, err := c.load.Policy(readCtx)
+	policy, err := c.load(readCtx)
 	cancel()
 
 	c.mu.Lock()
@@ -177,4 +188,14 @@ func (c *Cache) Refresh(ctx context.Context) {
 	if len(policy.Invalid) > 0 && !slices.Equal(policy.Invalid, before.Policy.Invalid) {
 		c.log.WarnContext(ctx, "app policy: stored settings are not valid and are ignored", "keys", policy.Invalid)
 	}
+}
+
+// load asks the loader; a panic is a failed read.
+func (c *Cache) load(ctx context.Context) (policy appsettings.Policy, err error) {
+	defer func() {
+		if r := recover(); r != nil {
+			err = fmt.Errorf("read the app policy: panic: %v", r)
+		}
+	}()
+	return c.loader.Policy(ctx)
 }

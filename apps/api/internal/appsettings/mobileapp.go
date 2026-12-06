@@ -71,7 +71,9 @@ const AndroidApplicationID = "uz.lookly.app"
 const (
 	MaxReleaseNotes       = 500
 	MaxMaintenanceMessage = 300
-	maxBuild              = 999_999_999
+	// MaxBuild is the largest build number (nine digits, as the app's
+	// version header carries it).
+	MaxBuild = 999_999_999
 )
 
 var (
@@ -349,10 +351,17 @@ const (
 type Violation struct {
 	Rule     string
 	Platform Platform
+	// Value is the value at fault where the rule is about one (the end of
+	// V10-future): a save of another value breaking the rule is a new
+	// violation, a save keeping the stored one is not.
+	Value string
 }
 
 func (v Violation) String() string {
-	if v.Platform == "" {
+	switch {
+	case v.Value != "":
+		return fmt.Sprintf("%s[%s]", v.Rule, v.Value)
+	case v.Platform == "":
 		return v.Rule
 	}
 	return fmt.Sprintf("%s(%s)", v.Rule, v.Platform)
@@ -382,7 +391,7 @@ func Violations(values map[string]string, now time.Time) []Violation {
 		out = append(out, Violation{Rule: RuleMaintenanceOrder})
 	}
 	if m.EndsAt != nil && !now.Before(*m.EndsAt) {
-		out = append(out, Violation{Rule: RuleMaintenanceEndAhead})
+		out = append(out, Violation{Rule: RuleMaintenanceEndAhead, Value: TimeValue(*m.EndsAt)})
 	}
 	return out
 }

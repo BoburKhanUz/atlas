@@ -261,7 +261,7 @@ func TestTheRulesBetweenValues(t *testing.T) {
 		{"V9: off without a message is fine", map[string]string{appsettings.KeyMaintenanceEnabled: "false"}, nil},
 		{"V10: the end before the start", map[string]string{appsettings.KeyMaintenanceStartsAt: "2026-12-11T10:00:00Z", appsettings.KeyMaintenanceEndsAt: "2026-12-11T09:00:00Z"}, []string{"V10-order"}},
 		{"V10: the end equal to the start", map[string]string{appsettings.KeyMaintenanceStartsAt: "2026-12-11T10:00:00Z", appsettings.KeyMaintenanceEndsAt: "2026-12-11T10:00:00Z"}, []string{"V10-order"}},
-		{"V10: the end past", map[string]string{appsettings.KeyMaintenanceEndsAt: "2026-12-10T21:00:00Z"}, []string{"V10-future"}},
+		{"V10: the end past", map[string]string{appsettings.KeyMaintenanceEndsAt: "2026-12-10T21:00:00Z"}, []string{"V10-future[2026-12-10T21:00:00Z]"}},
 		{"V10: the end ahead", map[string]string{appsettings.KeyMaintenanceEndsAt: "2026-12-10T21:00:01Z"}, nil},
 	} {
 		var got []string

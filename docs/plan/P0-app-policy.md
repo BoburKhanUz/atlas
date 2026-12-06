@@ -264,17 +264,19 @@ The panel shows the same rules before saving.
 | V2 | `latestBuild` is an integer from 1 to 999 999 999 |
 | V3 | `releaseNotes` is plain text, 1–500 characters |
 | V4 | `status` is one of `not_released`, `in_review`, `rolling_out`, `released` |
-| V5 | `forceUpdate = true` only when `minimumVersion` is set, the platform's store link is set, the platform's status is `released`, and `latestVersion` is set |
+| V5 | `forceUpdate = true` only when `minimumVersion` is set, the platform's store link is set (and is Lookly's own page, V12: the update screen sends users there), the platform's status is `released`, and `latestVersion` is set. A stored force update that does not hold refuses nobody and is named in `invalidKeys` |
 | V6 | `minimumVersion ≤ latestVersion`; no minimum can be saved without `latestVersion` |
 | V7 | `latestVersion` cannot be lowered below any platform's minimum |
 | V8 | A platform with `forceUpdate = true` cannot leave status `released` |
 | V9 | When maintenance is enabled, `message` is required, 1–300 characters, plain text |
 | V10 | `startsAt` and `endsAt` are optional RFC 3339 times; when both are set, `startsAt < endsAt`; `endsAt` must be in the future |
 | V11 (M2) | A platform's store link cannot be cleared while that platform has `forceUpdate = true` |
-| V12 (M2) | The Google Play link must carry `id=uz.lookly.app`; the App Store link's path must hold `/id<digits>`; on top of the existing host check |
+| V12 (M2) | A link that changes must be Lookly's own page: the Google Play link must carry `id=uz.lookly.app`; the App Store link's path must hold `/id<digits>`; on top of the existing host check |
 
-V12 applies when a link is next saved. A link stored before this rule that does not
-meet it is not removed: the panel marks it "tekshiring".
+V12 applies to a link that changes. A link stored before this rule that does not
+meet it is not removed and does not block saving the other link: the panel marks it
+"tekshiring". The maintenance rule V10-future is keyed by the end itself: saving an
+ended maintenance again as stored is allowed, another past end is refused.
 
 ## Cache and monitoring
 
@@ -496,5 +498,19 @@ unknown error code as `unknown`.
   `lib/admin/app-policy.ts` (confirmations, Tashkent-time boxes), Tizim holati's card;
   unit tests and `e2e/admin-app-policy.spec.ts`, `admin-status.spec.ts`,
   `admin-settings.spec.ts`.
-- **P0.5 (Flutter):** not started (decision 10).
+- **Review (two fresh reviewers, standards and spec):** fixed: the cache's read is
+  claimed under the same lock as the expiry check (no request waits behind a read in
+  progress), a loader that panics is a failed read, a save's refresh is not cut short
+  by its request; V10-future keyed by its value (an ended maintenance could be saved
+  with another past end); V12 checked only for a link that changes; the build limit in
+  one constant; tests for the status card's states and for signed images during
+  maintenance (valid, bad and expired links). Left as they are, with the reason: the
+  panel's offered-version rule mirrors the server's for display only (unit-tested);
+  the panel shows the server's refusals rather than repeating V1, V5–V11 before
+  saving.
+- **P0.5 (Flutter):** not started (decision 10). Until it ships, today's build shows a
+  maintenance refusal as a general error (no maintenance screen yet) and the device
+  check A48 still tests `LOOKLY_MIN_APP_VERSION`; its steps for the per-platform
+  policy and maintenance come with P0.5. The generated Dart client
+  (`apps/mobile/packages/atlas_api`) must be regenerated for this contract.
 - **Production:** not deployed (decision 11).

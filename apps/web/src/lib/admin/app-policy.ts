@@ -31,7 +31,7 @@ export function offeredVersion(app: AdminMobileAppSettings, platform: Platform):
 }
 
 /**
- * The confirmation a platform save needs (V14): turning force update on, or raising the minimum while it is on, refuses
+ * The confirmation a platform save needs (docs/plan/P0-app-policy.md: Admin panel UI, the confirmation dialog): turning force update on, or raising the minimum while it is on, refuses
  * the apps below the minimum. null when nothing more is refused than before.
  */
 export function platformConfirmation(platform: Platform, saved: AdminPlatformPolicy, next: { minimumVersion: string | null; forceUpdate: boolean }): string | null {
@@ -43,7 +43,7 @@ export function platformConfirmation(platform: Platform, saved: AdminPlatformPol
 }
 
 /**
- * The confirmation a maintenance save needs (V14): turning it on, or moving its times while it is on. null when it is
+ * The confirmation a maintenance save needs (docs/plan/P0-app-policy.md: Admin panel UI, the confirmation dialog): turning it on, or moving its times while it is on. null when it is
  * turned off or kept as saved.
  */
 export function maintenanceConfirmation(saved: AdminMaintenanceSettings, next: { enabled: boolean; startsAt: string | null; endsAt: string | null }, now: Date): string | null {
