@@ -20,7 +20,7 @@ is the word users see in the app; code and API use the English term.
 | **Conversation** | Suhbat | One stylist chat thread with its messages. | chat session, thread |
 | **Colour profile** | Rang profili | Undertone and season derived from a selfie by a deterministic analyser; the selfie is never stored. | skin analysis |
 | **Consent** | Rozilik | The user's acceptance of the current legal version and age confirmation; required for every authenticated feature. | agreement, terms acceptance |
-| **Quota** | Kvota | Per-user daily limit of AI calls per feature (Tashkent day). | rate limit (that is a different mechanism) |
+| **Quota** | Kvota; in the admin panel "Kunlik limit" (owner decision, 2026-12-06) | Per-user daily limit of AI calls per feature (Tashkent day). | rate limit (that is a different mechanism) |
 | **Session family** | — | All refresh tokens descended from one login; reuse of an old token revokes the whole family. | token chain |
 | **Contract** | — | `docs/api/openapi.json`: the API every client and server must match exactly. | spec, schema (ambiguous) |
 
