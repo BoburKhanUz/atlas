@@ -269,7 +269,8 @@ class _StepBody extends ConsumerWidget {
         title: 'Ranglar',
         subtitle:
             'Sevimli ranglaringizni va kiymaydigan ranglaringizni belgilang '
-            '(har biridan ko‘pi bilan ${ProfileLimits.listMax} ta).',
+            // A no-break space keeps "20 ta)." together on its line.
+            '(har biridan ko‘pi bilan ${ProfileLimits.listMax}\u00A0ta).',
         cards: [
           ChoiceCard(
             key: const Key('onboarding.section.color.like'),

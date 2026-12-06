@@ -117,13 +117,20 @@ class _Intro extends StatelessWidget {
       fontSize: 24,
       height: 1.15,
     );
+    // Large text: a smaller avatar and only the first sentence, so the
+    // conversations still show below the card on a small phone. A screen
+    // reader always hears the whole description.
+    final large = MediaQuery.textScalerOf(context).scale(10) > 13;
+    const description = 'Garderobingiz va ob-havoni biladi. Tadbir, ranglar yoki xarid haqida so‘rang.';
+    final avatarSize = large ? 48.0 : 72.0;
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Semantics(header: true, child: Text('Shaxsiy stilistingiz', style: titleStyle)),
         const SizedBox(height: AtlasSpacing.xxs),
         Text(
-          'Garderobingiz va ob-havoni biladi. Tadbir, ranglar yoki xarid haqida so‘rang.',
+          large ? 'Garderobingiz va ob-havoni biladi.' : description,
+          semanticsLabel: large ? description : null,
           style: text.bodyMedium?.copyWith(color: AtlasColors.onInkMuted),
         ),
       ],
@@ -147,8 +154,8 @@ class _Intro extends StatelessWidget {
           )..layout();
           final word = painter.width;
           painter.dispose();
-          const avatar = StylistAvatar(size: 72);
-          if (box.maxWidth - 72 - AtlasSpacing.md < word + 1) {
+          final avatar = StylistAvatar(size: avatarSize);
+          if (box.maxWidth - avatarSize - AtlasSpacing.md < word + 1) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

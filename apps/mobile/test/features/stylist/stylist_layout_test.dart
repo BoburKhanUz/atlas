@@ -1,5 +1,7 @@
 import 'package:atlas_mobile/core/widgets/lookly_card.dart';
+import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
+import 'package:atlas_mobile/core/widgets/stylist_avatar.dart';
 import 'package:atlas_mobile/features/stylist/presentation/stylist_screen.dart' show conversationTime;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -210,6 +212,71 @@ void main() {
     // one), yesterday is still "Kecha": days are counted, not hours.
     expect(conversationTime(DateTime(2026, 3, 29, 9), DateTime(2026, 3, 30, 10)), 'Kecha');
     expect(conversationTime(DateTime(2026, 3, 28, 9), DateTime(2026, 3, 30, 10)), '28-mart');
+  });
+
+  const fullIntro = 'Garderobingiz va ob-havoni biladi. Tadbir, ranglar yoki xarid haqida so‘rang.';
+  Finder introCard() => find.ancestor(of: find.text('Shaxsiy stilistingiz'), matching: find.byType(Container)).first;
+
+  for (final (w, h, top, bottom) in [
+    (390.0, 844.0, 47.0, 34.0),
+    (360.0, 740.0, 24.0, 16.0),
+    (320.0, 568.0, 20.0, 0.0),
+  ]) {
+    testWidgets('$w×$h at text 1.6: a compact intro — a smaller picture, one sentence (read whole); the first '
+        'conversation in view above the tab bar; "Yangi suhbat" kept', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await start(tester, w, h, top, bottom, 1.6);
+      expect(tester.takeException(), isNull);
+      final avatar = find.descendant(of: introCard(), matching: find.byType(StylistAvatar));
+      expect(tester.getSize(avatar).width, lessThanOrEqualTo(48));
+      expect(find.text('Garderobingiz va ob-havoni biladi.'), findsOneWidget);
+      expect(find.text(fullIntro), findsNothing);
+      // The card is read as one node: the title, then the whole description.
+      expect(
+        find.bySemanticsLabel(RegExp(RegExp.escape(fullIntro))),
+        findsOneWidget,
+        reason: 'screen readers get the whole description',
+      );
+      expectWhole(tester, introCard(), 'the intro');
+      // Without scrolling, the first conversation's title is whole above the tab bar.
+      final title = tester.getRect(
+        find.descendant(of: find.byKey(const Key('stylist.conversation.c1')), matching: find.text('Suhbat c1')),
+      );
+      final bar = tester.getRect(
+        find.descendant(of: find.byType(LooklyTabBar), matching: find.byType(ClipRRect)).first,
+      );
+      expect(title.top, greaterThanOrEqualTo(tester.getRect(introCard()).bottom));
+      expect(title.bottom, lessThanOrEqualTo(bar.top), reason: 'the list is in view on the first screen');
+      expect(find.byKey(const Key('stylist.new')), findsOneWidget);
+      expect(find.bySemanticsLabel('Yangi suhbat'), findsOneWidget);
+      semantics.dispose();
+    });
+  }
+
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('320×568 at text $scale: the full intro, and the first conversation still in view above the tab bar', (
+      tester,
+    ) async {
+      await start(tester, 320, 568, 20, 0, scale);
+      expect(tester.takeException(), isNull);
+      final title = tester.getRect(
+        find.descendant(of: find.byKey(const Key('stylist.conversation.c1')), matching: find.text('Suhbat c1')),
+      );
+      final bar = tester.getRect(
+        find.descendant(of: find.byType(LooklyTabBar), matching: find.byType(ClipRRect)).first,
+      );
+      expect(title.top, greaterThanOrEqualTo(tester.getRect(introCard()).bottom));
+      expect(title.bottom, lessThanOrEqualTo(bar.top), reason: 'the list is in view on the first screen');
+    });
+  }
+
+  testWidgets('390×844 at text 1.0: the intro as in the mockup — the 72 pt picture and the whole description', (
+    tester,
+  ) async {
+    await start(tester, 390, 844, 47, 34, 1.0);
+    final avatar = find.descendant(of: introCard(), matching: find.byType(StylistAvatar));
+    expect(tester.getSize(avatar), const Size(72, 72));
+    expect(find.text(fullIntro), findsOneWidget);
   });
 
   testWidgets('"Yangi suhbat" stays reachable when the list fails to load', (tester) async {

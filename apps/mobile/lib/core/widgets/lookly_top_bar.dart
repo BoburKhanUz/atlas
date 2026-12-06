@@ -48,15 +48,20 @@ class LooklyTopBar extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Semantics(
-              header: true,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  style: Theme.of(context).textTheme.titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+            // Room on both sides, so a long title (large text, a narrow
+            // phone) shrinks before it touches the buttons and stays centred.
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
+              child: Semantics(
+                header: true,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    style: Theme.of(context).textTheme.titleLarge
+                        ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+                  ),
                 ),
               ),
             ),
