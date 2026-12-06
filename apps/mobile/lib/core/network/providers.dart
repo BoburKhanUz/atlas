@@ -40,6 +40,13 @@ final updateRefusalsProvider = Provider<RefusalSignal>((ref) {
   return refusals;
 });
 
+/// MAINTENANCE answers of any request (the maintenance gate listens).
+final maintenanceRefusalsProvider = Provider<RefusalSignal>((ref) {
+  final refusals = RefusalSignal();
+  ref.onDispose(refusals.dispose);
+  return refusals;
+});
+
 final dioProvider = Provider<Dio>((ref) {
   final dio = buildAtlasDio(
     config: ref.watch(environmentConfigProvider),
@@ -57,6 +64,7 @@ final atlasApiClientProvider = Provider<AtlasApiClient>(
     network: ref.watch(deviceNetworkProvider),
     consentRefusals: ref.watch(consentRefusalsProvider),
     updateRefusals: ref.watch(updateRefusalsProvider),
+    maintenanceRefusals: ref.watch(maintenanceRefusalsProvider),
   ),
 );
 

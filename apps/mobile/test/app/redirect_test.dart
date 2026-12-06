@@ -207,6 +207,49 @@ void main() {
     });
   });
 
+  group('the maintenance screen (the owner\'s maintenance mode)', () {
+    test('on: wins over every state, decision, location and the slides, and cannot be left', () {
+      for (final s in _allStates) {
+        for (final c in ConsentStatus.values) {
+          for (final o in OnboardingStatus.values) {
+            for (final intro in IntroStatus.values) {
+              for (final loc in [..._allLocations, AtlasRoutes.maintenance, AtlasRoutes.intro]) {
+                final target = appRedirect(false, intro, s, c, o, loc, maintenance: true) ?? loc;
+                expect(target, AtlasRoutes.maintenance, reason: '$s/$c/$o/$intro @ $loc');
+                expect(appRedirect(false, intro, s, c, o, target, maintenance: true), isNull);
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('the update screen wins over it', () {
+      for (final s in _allStates) {
+        for (final loc in [..._allLocations, AtlasRoutes.maintenance]) {
+          expect(
+            appRedirect(true, IntroStatus.seen, s, _ok, OnboardingStatus.notRequired, loc, maintenance: true) ?? loc,
+            AtlasRoutes.update,
+            reason: '$s @ $loc',
+          );
+        }
+      }
+    });
+
+    test('over: the maintenance screen is left as the splash is, and the auth redirect decides', () {
+      for (final s in _allStates) {
+        for (final c in ConsentStatus.values) {
+          for (final o in OnboardingStatus.values) {
+            final away = appRedirect(false, IntroStatus.seen, s, c, o, AtlasRoutes.maintenance);
+            expect(away, isNot(anyOf(isNull, AtlasRoutes.maintenance)), reason: '$s/$c/$o');
+            expect(away, authRedirect(s, c, o, AtlasRoutes.splash) ?? AtlasRoutes.splash, reason: '$s/$c/$o');
+            expect(appRedirect(false, IntroStatus.seen, s, c, o, away!), isNull, reason: '$s/$c/$o → $away');
+          }
+        }
+      }
+    });
+  });
+
   group('the intro slides (first launch)', () {
     test('signed out and not seen: the slides, from every location; signing in is never interrupted', () {
       for (final c in ConsentStatus.values) {

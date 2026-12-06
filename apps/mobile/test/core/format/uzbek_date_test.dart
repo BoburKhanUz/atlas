@@ -30,4 +30,11 @@ void main() {
     expect(uzbekMonthName(1), 'yanvar');
     expect(uzbekMonthName(9), 'sentabr');
   });
+
+  test('a time in Tashkent: "6-dekabr, 14:30", whatever time zone the value is in', () {
+    expect(tashkentDayTime(DateTime.utc(2026, 12, 6, 9, 30)), '6-dekabr, 14:30');
+    // 21:05 UTC is already the next day in Tashkent; a new year too.
+    expect(tashkentDayTime(DateTime.utc(2026, 12, 31, 21, 5)), '1-yanvar, 02:05');
+    expect(tashkentDayTime(DateTime.parse('2026-12-06T10:00:00+05:00')), '6-dekabr, 10:00');
+  });
 }

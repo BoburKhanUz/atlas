@@ -160,11 +160,19 @@ class Harness {
         return now;
       },
     );
-    client = AtlasApiClient(dio: dio, network: network, updateRefusals: updateRefusals);
+    client = AtlasApiClient(
+      dio: dio,
+      network: network,
+      updateRefusals: updateRefusals,
+      maintenanceRefusals: maintenanceRefusals,
+    );
   }
 
   /// APP_UPDATE_REQUIRED answers the client reported.
   final updateRefusals = RefusalSignal();
+
+  /// MAINTENANCE answers the client reported.
+  final maintenanceRefusals = RefusalSignal();
 
   final FakeAdapter adapter;
   final FixedToken tokens;

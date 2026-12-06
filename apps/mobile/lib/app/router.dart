@@ -20,6 +20,9 @@ import '../features/legal/consent_gate.dart';
 import '../features/legal/presentation/consent_screen.dart';
 import '../features/legal/presentation/legal_document_screen.dart';
 import '../features/legal/providers.dart';
+import '../features/maintenance/maintenance_gate.dart';
+import '../features/maintenance/presentation/maintenance_screen.dart';
+import '../features/maintenance/providers.dart';
 import '../features/onboarding/onboarding_gate.dart';
 import '../features/onboarding/presentation/onboarding_screen.dart';
 import '../features/onboarding/providers.dart';
@@ -80,6 +83,9 @@ abstract final class AtlasRoutes {
   /// This app is older than the server serves: update it (AppUpdateGate).
   static const update = '/update';
 
+  /// The owner's maintenance mode is on: wait (MaintenanceGate).
+  static const maintenance = '/maintenance';
+
   /// The intro slides on an install's first launch (IntroGate).
   static const intro = '/intro';
 
@@ -127,20 +133,24 @@ String? authRedirect(AuthState state, ConsentStatus consent, OnboardingStatus on
 
 /// Where the user may be: the update screen when this app is older than the
 /// server serves ([updateRequired]; it wins over everything and cannot be
-/// left); for a signed-out user on an install that has not shown them, the
-/// intro slides ([intro]; the splash while that is read); otherwise
-/// [authRedirect]. The update screen and the slides, when not due, are left
-/// as the splash is.
+/// left); then the maintenance screen while the owner's maintenance mode is
+/// on ([maintenance]; nothing else can be used, signed in or not); for a
+/// signed-out user on an install that has not shown them, the intro slides
+/// ([intro]; the splash while that is read); otherwise [authRedirect]. The
+/// update and maintenance screens and the slides, when not due, are left as
+/// the splash is.
 String? appRedirect(
   bool updateRequired,
   IntroStatus intro,
   AuthState state,
   ConsentStatus consent,
   OnboardingStatus onboarding,
-  String location,
-) {
+  String location, {
+  bool maintenance = false,
+}) {
   String? stay(String target) => location == target ? null : target;
   if (updateRequired) return stay(AtlasRoutes.update);
+  if (maintenance) return stay(AtlasRoutes.maintenance);
   if (state is Unauthenticated) {
     switch (intro) {
       case IntroStatus.required:
@@ -151,7 +161,7 @@ String? appRedirect(
         break;
     }
   }
-  if (location == AtlasRoutes.update || location == AtlasRoutes.intro) {
+  if (location == AtlasRoutes.update || location == AtlasRoutes.maintenance || location == AtlasRoutes.intro) {
     return authRedirect(state, consent, onboarding, AtlasRoutes.splash) ?? AtlasRoutes.splash;
   }
   return authRedirect(state, consent, onboarding, location);
@@ -177,12 +187,13 @@ GoRouter buildRouter({
   required ConsentGate consent,
   required OnboardingGate onboarding,
   required AppUpdateGate update,
+  required MaintenanceGate maintenance,
   required IntroGate intro,
   String initialLocation = AtlasRoutes.home,
   @visibleForTesting List<RouteBase> fullScreenRoutes = const [],
 }) => GoRouter(
   initialLocation: initialLocation,
-  refreshListenable: Listenable.merge([session, consent, onboarding, update, intro]),
+  refreshListenable: Listenable.merge([session, consent, onboarding, update, maintenance, intro]),
   errorBuilder: (context, state) => const NotFoundScreen(),
   redirect: (context, state) => appRedirect(
     update.updateRequired,
@@ -191,6 +202,7 @@ GoRouter buildRouter({
     consent.status,
     onboarding.status,
     state.matchedLocation,
+    maintenance: maintenance.active,
   ),
   routes: [
     GoRoute(path: AtlasRoutes.splash, builder: (_, _) => const SplashScreen()),
@@ -200,6 +212,7 @@ GoRouter buildRouter({
     GoRoute(path: AtlasRoutes.onboarding, builder: (_, _) => const OnboardingScreen()),
     GoRoute(path: AtlasRoutes.consent, builder: (_, _) => const ConsentScreen()),
     GoRoute(path: AtlasRoutes.update, builder: (_, _) => const UpdateScreen()),
+    GoRoute(path: AtlasRoutes.maintenance, builder: (_, _) => const MaintenanceScreen()),
     GoRoute(path: AtlasRoutes.intro, builder: (_, _) => const IntroScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.wardrobeAdd, builder: (_, _) => const AddItemScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileEdit, builder: (_, _) => const ProfileEditScreen()),
@@ -262,6 +275,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     consent: ref.watch(consentGateProvider),
     onboarding: ref.watch(onboardingGateProvider),
     update: ref.watch(appUpdateGateProvider),
+    maintenance: ref.watch(maintenanceGateProvider),
     intro: ref.watch(introGateProvider),
   );
   ref.read(crashReporterProvider)?.currentRoute = () => router.routerDelegate.currentConfiguration.uri.path;

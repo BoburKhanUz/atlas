@@ -159,9 +159,17 @@ class GenerateController extends Notifier<GenerateState> {
   @override
   GenerateState build() {
     ref.watch(authStateProvider.select((s) => s.user?.id));
+    // After the maintenance mode nothing here is thrown away: what the user
+    // has (today's outfit, candidates, their marks) cost AI calls. Only an
+    // automatic request for today's outfit that met the mode may run again.
+    ref.listen(userDataReloadsProvider, (_, _) => _afterMaintenance());
     _request++;
     _todayAskedAt = null;
     return const GenerateState();
+  }
+
+  void _afterMaintenance() {
+    if (state.today == null && state.phase != GeneratePhase.generating) _todayAskedAt = null;
   }
 
   bool get _userRequestRunning => state.phase == GeneratePhase.generating && !state.automatic;

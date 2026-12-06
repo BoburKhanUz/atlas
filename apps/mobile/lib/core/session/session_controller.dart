@@ -80,8 +80,10 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
     this.deviceName,
     this.startupWait = const Duration(seconds: 8),
     RefusalSignal? updateRefusals,
+    RefusalSignal? maintenanceRefusals,
   }) : _config = config,
        _updateRefusals = updateRefusals, // ignore: prefer_initializing_formals
+       _maintenanceRefusals = maintenanceRefusals, // ignore: prefer_initializing_formals
        _sleep = sleep ?? Future<void>.delayed,
        _now = monotonicNow ?? _stopwatchClock(),
        _clock = clock ?? DateTime.now,
@@ -99,6 +101,7 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
 
   final AtlasEnvironmentConfig _config;
   final RefusalSignal? _updateRefusals;
+  final RefusalSignal? _maintenanceRefusals;
   final TokenStore _store;
   final DeviceNetwork _network;
   final Future<void> Function(Duration) _sleep;
@@ -562,10 +565,16 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
     }
     if (cause is Error) Error.throwWithStackTrace(cause, e.stackTrace);
     final failure = ApiErrorMapper.fromDio(e, deviceHasNetwork: await _network.hasNetwork());
-    // Sign-in and registration from an app the server no longer serves:
-    // the update screen, as for any other request (refresh and sign-out
-    // are never refused so).
-    if (failure case ApiHttpFailure(code: ApiErrorCode.appUpdateRequired)) _updateRefusals?.report();
+    // Sign-in and registration from an app the server no longer serves, or
+    // during the maintenance mode: the update or maintenance screen, as for
+    // any other request (refresh and sign-out are never refused so).
+    switch (failure) {
+      case ApiHttpFailure(code: ApiErrorCode.appUpdateRequired):
+        _updateRefusals?.report();
+      case ApiHttpFailure(code: ApiErrorCode.maintenance):
+        _maintenanceRefusals?.report();
+      default:
+    }
     return failure;
   }
 

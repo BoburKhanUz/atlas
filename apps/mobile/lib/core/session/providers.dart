@@ -21,6 +21,7 @@ final sessionControllerProvider = Provider<SessionController>((ref) {
     network: ref.watch(deviceNetworkProvider),
     reachability: ref.watch(apiReachabilityProvider),
     updateRefusals: ref.watch(updateRefusalsProvider),
+    maintenanceRefusals: ref.watch(maintenanceRefusalsProvider),
     deviceName: switch (defaultTargetPlatform) {
       TargetPlatform.android => 'Android',
       TargetPlatform.iOS => 'iPhone',
@@ -47,3 +48,16 @@ final authStateProvider = Provider<AuthState>((ref) {
   ref.onDispose(() => controller.removeListener(changed));
   return controller.state;
 });
+
+/// Bumped when everything loaded for the signed-in user must be read again,
+/// as at a new start: the maintenance mode ended, so what failed meanwhile
+/// is stale. The controllers that hold the user's data watch it next to the
+/// user's id and start over when either changes.
+final userDataReloadsProvider = NotifierProvider<UserDataReloads, int>(UserDataReloads.new);
+
+class UserDataReloads extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void reload() => state++;
+}

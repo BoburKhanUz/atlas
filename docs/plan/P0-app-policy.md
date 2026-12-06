@@ -3,7 +3,7 @@
 **Status:** written on 2026-12-06 from technical plan v3 and the owner's decisions of
 the same day (listed under "Decisions"); the owner asked for it to be built the same
 day ("Davom et p0 ni yop"). Started at `dfdb6a3`. The server and the admin panel are
-built (P0.1–P0.4, see "State"); the app's part (P0.5) waits for the other mobile work.
+built (P0.1–P0.4), and so is the app's part (P0.5); see "State".
 
 ## Problem
 
@@ -513,9 +513,24 @@ unknown error code as `unknown`.
   panel's offered-version rule mirrors the server's for display only (unit-tested);
   the panel shows the server's refusals rather than repeating V1, V5–V11 before
   saving.
-- **P0.5 (Flutter):** not started (decision 10). Until it ships, today's build shows a
-  maintenance refusal as a general error (no maintenance screen yet) and the device
-  check A48 still tests `LOOKLY_MIN_APP_VERSION`; its steps for the per-platform
-  policy and maintenance come with P0.5. The generated Dart client
-  (`apps/mobile/packages/atlas_api`) must be regenerated for this contract.
+- **P0.5 (Flutter):** built (owner's go-ahead, 2026-12-06). `X-Lookly-Platform` on every
+  request and on error reports (`client_platform.dart`, `interceptors.dart`,
+  `crash_reporter.dart`); `AppPolicyRepository` reads the whole version answer;
+  `AppUpdateGate` reads `latestVersion`, `releaseNotes`, `storeUrl` (forced update
+  unchanged); `storeLinkFor` takes the owner's link only on that platform's store host,
+  else the built-in Google Play link; the optional update sheet (`OptionalUpdateOffer`,
+  `OptionalUpdatePrompt`; "Keyinroq" 3 days per version in `atlas.update.later.v1`);
+  `ApiErrorCode.maintenance`, `MaintenanceGate` (on at the first MAINTENANCE, from any
+  request or from sign-in and registration) and `/maintenance` (message, end in Tashkent
+  time, contacts, "Qayta tekshirish", a check every 60 s; the user's data is read again
+  when it ends, but today's outfit and its candidates are kept: no new AI call); priority
+  update > maintenance > the rest, and the optional sheet never covers either (closed by
+  the router, it puts nothing off). Review notes left as they are: the onboarding check
+  treats a MAINTENANCE answer like being offline (only that run, only for a user without
+  the local marker); the update screen keeps the store link of the start check when the
+  minimum is raised mid-run (the link is still checked); the 60 s check has no jitter (as
+  specified); `maintenance.startsAt` is not read by the app (nothing shows it). Design notes:
+  `docs/architecture/mobile-app.md`. The Dart client already matched the contract
+  (`tool/openapi/generate_api.sh --check`). Not verified: a real phone, iOS, and the app
+  against a server in maintenance (device checks A48–A50).
 - **Production:** not deployed (decision 11).

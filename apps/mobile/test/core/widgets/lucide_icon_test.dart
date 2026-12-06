@@ -325,6 +325,18 @@ void main() {
     expect(bounds.bottom, moreOrLessEquals(21, epsilon: 0.3), reason: '$bounds');
   });
 
+  test('wrench sits where the SVG puts it', () {
+    // Worked out by hand: the head's two arcs are one circle of radius 6
+    // about (16, 8), reaching y = 2 at the top and x = 22 on the right; the
+    // handle ends in a half circle of radius 2.12 about (5.12, 18.88),
+    // reaching x = 3 and y = 21.
+    final bounds = tight(LucideGlyph.wrench.outline);
+    expect(bounds.left, moreOrLessEquals(3, epsilon: 0.3), reason: '$bounds');
+    expect(bounds.top, moreOrLessEquals(2, epsilon: 0.3), reason: '$bounds');
+    expect(bounds.right, moreOrLessEquals(22, epsilon: 0.3), reason: '$bounds');
+    expect(bounds.bottom, moreOrLessEquals(21, epsilon: 0.3), reason: '$bounds');
+  });
+
   testWidgets('LucideIcon is a 24 pt square, hidden from screen readers', (tester) async {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(

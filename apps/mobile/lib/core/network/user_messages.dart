@@ -17,6 +17,7 @@ abstract final class UserMessages {
 
   /// An admin blocked the account (docs/plan/B8.md, D5); the sign-in screen
   /// shows the support contacts with it.
+  static const maintenance = 'Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring.';
   static const accountBlocked = 'Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing.';
   static const secureStorage =
       'Sessiyani qurilmada xavfsiz saqlab bo‘lmadi. Qayta urinib ko‘ring yoki qurilmani qayta ishga tushiring.';
@@ -72,6 +73,7 @@ abstract final class UserMessages {
       ApiErrorCode.consentRequired => 'Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling.',
       ApiErrorCode.appUpdateRequired => 'Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang.',
       ApiErrorCode.accountBlocked => accountBlocked,
+      ApiErrorCode.maintenance => maintenance,
       ApiErrorCode.unknown => null,
     };
     if (specific != null) return specific;

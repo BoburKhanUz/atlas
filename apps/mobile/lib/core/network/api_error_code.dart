@@ -34,6 +34,7 @@ enum ApiErrorCode {
   consentRequired('CONSENT_REQUIRED', ApiErrorKind.consentRequired),
   appUpdateRequired('APP_UPDATE_REQUIRED', ApiErrorKind.updateRequired),
   accountBlocked('ACCOUNT_BLOCKED', ApiErrorKind.accountBlocked),
+  maintenance('MAINTENANCE', ApiErrorKind.maintenance),
   unknown('', ApiErrorKind.unknown);
 
   const ApiErrorCode(this.wire, this.kind);
@@ -103,6 +104,12 @@ enum ApiErrorKind {
   /// retry, no logout call). It is not one of the recovery vectors'
   /// `terminalCodes`, which are the 401 answers of the refresh.
   accountBlocked(retryable: false),
+
+  /// 503 MAINTENANCE: the owner turned on the maintenance mode
+  /// (docs/plan/P0-app-policy.md); every request but the exempt ones is
+  /// refused until it ends (the maintenance screen, which checks again). Not
+  /// retried automatically; the session is kept.
+  maintenance(retryable: true),
   unknown(retryable: false);
 
   const ApiErrorKind({required this.retryable});

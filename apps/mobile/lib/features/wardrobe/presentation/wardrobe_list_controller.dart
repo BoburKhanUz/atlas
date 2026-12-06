@@ -117,6 +117,7 @@ class WardrobeListController extends Notifier<WardrobeListState> {
   @override
   WardrobeListState build() {
     ref.watch(authStateProvider.select((s) => s.user?.id)); // new user → new list
+    ref.watch(userDataReloadsProvider); // read again after the maintenance mode
     _urlRefresh = RefreshThrottle.forSignedUrls(ref);
     _urlRefreshWanted = false;
     _edits = []; // the first load was read before any insert or removal

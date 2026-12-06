@@ -6,6 +6,7 @@ import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/network/auth_response_x.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show TargetPlatform, debugDefaultTargetPlatformOverride;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_http.dart';
@@ -56,6 +57,39 @@ void main() {
       expect(h.sent.single.header('X-Lookly-App-Version'), '0.1.0+1');
     });
 
+    group('X-Lookly-Platform (docs/plan/P0-app-policy.md, Platform detection)', () {
+      tearDown(() => debugDefaultTargetPlatformOverride = null);
+
+      test('names android on every request, public and authenticated, on Android', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        final h = Harness([JsonReply(200, wardrobeListJson()), JsonReply(200, healthJson())], token: 'access-1');
+        await h.client.call((api) => api.getWardrobeApi().listWardrobeItems());
+        await h.client.call((api) => api.getServiceApi().getHealth());
+        expect(h.sent.map((r) => r.header('X-Lookly-Platform')), everyElement('android'));
+      });
+
+      test('names ios on an iPhone', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        final h = Harness([JsonReply(200, healthJson())]);
+        await h.client.call((api) => api.getServiceApi().getHealth());
+        expect(h.sent.single.header('X-Lookly-Platform'), 'ios');
+      });
+
+      test('a caller-supplied value cannot replace the platform', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.android;
+        final h = Harness([JsonReply(200, wardrobeListJson())]);
+        await h.client.call((api) => api.getWardrobeApi().listWardrobeItems(headers: {'x-lookly-platform': 'ios'}));
+        expect(h.sent.single.header('X-Lookly-Platform'), 'android');
+      });
+
+      test('is not sent on a platform the server has no policy for (the server setting applies)', () async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+        final h = Harness([JsonReply(200, wardrobeListJson())]);
+        await h.client.call((api) => api.getWardrobeApi().listWardrobeItems(headers: {'x-lookly-platform': 'ios'}));
+        expect(h.sent.single.header('X-Lookly-Platform'), isNull);
+      });
+    });
+
     test('JSON accept header is set', () async {
       final h = Harness([JsonReply(200, wardrobeListJson())]);
       await h.client.call((api) => api.getWardrobeApi().listWardrobeItems());
@@ -89,6 +123,39 @@ void main() {
       var reported = 0;
       h.updateRefusals.stream.listen((_) => reported++);
       for (var i = 0; i < 2; i++) {
+        await expectLater(h.client.call((api) => api.getWardrobeApi().listWardrobeItems()), throwsA(isA<ApiFailure>()));
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(reported, 0);
+    });
+
+    test('a 503 MAINTENANCE from any operation is reported (the maintenance gate listens), not as an update', () async {
+      final h = Harness([
+        JsonReply(503, refusal('MAINTENANCE'), headers: {'retry-after': '300'}),
+      ]);
+      var maintenance = 0;
+      var update = 0;
+      h.maintenanceRefusals.stream.listen((_) => maintenance++);
+      h.updateRefusals.stream.listen((_) => update++);
+      await expectLater(
+        h.client.call((api) => api.getWardrobeApi().listWardrobeItems()),
+        throwsA(isA<ApiHttpFailure>().having((f) => f.code, 'code', ApiErrorCode.maintenance)),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(maintenance, 1);
+      expect(update, 0);
+      expect(h.sent, hasLength(1)); // never retried
+    });
+
+    test('other refusals, a busy session included, are not reported as maintenance', () async {
+      final h = Harness([
+        JsonReply(426, refusal('APP_UPDATE_REQUIRED')),
+        JsonReply(503, refusal('AI_UNAVAILABLE')),
+        JsonReply(500, refusal('INTERNAL')),
+      ]);
+      var reported = 0;
+      h.maintenanceRefusals.stream.listen((_) => reported++);
+      for (var i = 0; i < 3; i++) {
         await expectLater(h.client.call((api) => api.getWardrobeApi().listWardrobeItems()), throwsA(isA<ApiFailure>()));
       }
       await Future<void>.delayed(Duration.zero);

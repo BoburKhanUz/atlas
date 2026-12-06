@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/app_policy/app_policy.dart';
 import '../../core/config/app_version.dart';
 import '../../core/config/build_info.dart';
 import '../../core/logging/app_log.dart';
@@ -18,6 +19,10 @@ import '../../core/logging/app_log.dart';
 ///
 /// Once on, the gate stays on until the app restarts: only an updated app
 /// can go on.
+///
+/// The same answer names the released version, its notes and the store
+/// link (docs/plan/P0-app-policy.md): a released version newer than this
+/// app is offered ([availableVersion]) while the server still serves it.
 class AppUpdateGate extends ChangeNotifier {
   AppUpdateGate({required this._check, required Stream<void> refusals, String currentVersion = atlasAppVersion})
     : _current = AppVersion.tryParse(currentVersion) {
@@ -25,11 +30,14 @@ class AppUpdateGate extends ChangeNotifier {
     unawaited(_ask());
   }
 
-  final Future<String?> Function() _check;
+  final Future<AppPolicy> Function() _check;
   final AppVersion? _current;
   late final StreamSubscription<void> _refusals;
   bool _required = false;
   AppVersion? _minimum;
+  AppVersion? _available;
+  String? _releaseNotes;
+  Uri? _storeLink;
   bool _asking = false;
   bool _disposed = false;
 
@@ -42,22 +50,34 @@ class AppUpdateGate extends ChangeNotifier {
   /// The oldest version served, when the server has said it.
   String? get minimumVersion => _minimum?.toString();
 
+  /// The released version (x.y.z) to offer: newer than this app, which the
+  /// server still serves. Null: nothing to offer.
+  String? get availableVersion => _required ? null : _available?.toString();
+
+  /// The notes of [availableVersion].
+  String? get releaseNotes => availableVersion == null ? null : _releaseNotes;
+
+  /// The store link the owner set for this platform (checked where it is
+  /// opened, `storeLinkFor`).
+  Uri? get serverStoreLink => _storeLink;
+
   Future<void> _ask() async {
     if (_asking) return;
     _asking = true;
     try {
       final answer = await _check();
       if (_disposed) return;
-      final minimum = answer == null ? null : AppVersion.tryParse(answer);
-      if (answer != null && minimum == null) {
-        AppLog.warn('the server named a minimum app version that is not a version');
-      }
-      _minimum = minimum;
+      final minimum = _version(answer.minimumVersion, 'minimum');
+      final latest = _version(answer.latestVersion, 'released');
       final current = _current;
+      _minimum = minimum;
+      _available = latest != null && current != null && current.isOlderThan(latest) ? latest : null;
+      _releaseNotes = answer.releaseNotes;
+      _storeLink = answer.storeUrl;
       if (minimum != null && current != null && current.isOlderThan(minimum)) {
         _require();
-      } else if (_required) {
-        notifyListeners(); // the version to show arrived
+      } else if (_required || _available != null) {
+        notifyListeners(); // the version to show, or the one to offer, arrived
       }
     } on Object catch (error) {
       // Not this gate's to decide: the app goes on, and a 426 still turns
@@ -66,6 +86,13 @@ class AppUpdateGate extends ChangeNotifier {
     } finally {
       _asking = false;
     }
+  }
+
+  static AppVersion? _version(String? value, String what) {
+    if (value == null) return null;
+    final version = AppVersion.tryParse(value);
+    if (version == null) AppLog.warn('the server named a $what app version that is not a version');
+    return version;
   }
 
   void _onRefusal() {

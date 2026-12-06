@@ -31,6 +31,7 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
   @override
   ColorProfileViewState build() {
     ref.watch(authStateProvider.select((s) => s.user?.id));
+    ref.watch(userDataReloadsProvider); // read again after the maintenance mode
     Future.microtask(_load);
     return const ColorProfileViewState();
   }

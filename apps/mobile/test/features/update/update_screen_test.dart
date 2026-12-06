@@ -150,6 +150,48 @@ void main() {
     }
   });
 
+  testWidgets('iPhone with the App Store link from the server: the button opens it; a failure names the App Store', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      const apple = 'https://apps.apple.com/app/id123456789';
+      final (_, c, launched) = await pumpApp(
+        tester,
+        version: JsonReply(200, {'minimumVersion': '1.2.0', 'storeUrl': apple}),
+        launches: false,
+      );
+      expect(path(c), AtlasRoutes.update);
+      expect(
+        find.text('Lookly’dan foydalanishda davom etish uchun ilovani yangilang. Bu bir daqiqa vaqt oladi.'),
+        findsOneWidget,
+      );
+      final button = find.byKey(const Key('update.store'));
+      await tester.ensureVisible(button);
+      await tester.pump();
+      await tester.tap(button);
+      await settle(tester);
+      expect(launched, [Uri.parse(apple)]);
+      expect(find.text('App Store ochilmadi. Uni o‘zingiz oching va Lookly’ni yangilang.'), findsOneWidget);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
+  testWidgets('Android with the Play link from the server: the button opens the server\'s link', (tester) async {
+    const play = 'https://play.google.com/store/apps/details?id=uz.lookly.app&hl=uz';
+    final (_, _, launched) = await pumpApp(
+      tester,
+      version: JsonReply(200, {'minimumVersion': '1.2.0', 'storeUrl': play}),
+    );
+    final button = find.byKey(const Key('update.store'));
+    await tester.ensureVisible(button);
+    await tester.pump();
+    await tester.tap(button);
+    await settle(tester);
+    expect(launched, [Uri.parse(play)]);
+  });
+
   testWidgets('a small phone at the largest text size: everything fits and the button can be pressed', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
@@ -173,6 +215,30 @@ void main() {
     expect(id, androidApplicationId);
     expect(storeLinkFor(TargetPlatform.android), Uri.parse('https://play.google.com/store/apps/details?id=$id'));
     expect(storeLinkFor(TargetPlatform.iOS), isNull);
+  });
+
+  test('the store link the server names wins over the built-in one; only an https link is used', () {
+    final apple = Uri.parse('https://apps.apple.com/app/id123456789');
+    expect(storeLinkFor(TargetPlatform.iOS, server: apple), apple);
+    final play = Uri.parse('https://play.google.com/store/apps/details?id=uz.lookly.app&hl=uz');
+    expect(storeLinkFor(TargetPlatform.android, server: play), play);
+    expect(
+      storeLinkFor(TargetPlatform.android, server: Uri.parse('http://play.google.com/store/apps/details?id=x')),
+      Uri.parse(_playLink),
+      reason: 'not https: the built-in link',
+    );
+    expect(storeLinkFor(TargetPlatform.iOS, server: Uri.parse('market://details?id=x')), isNull);
+    // Each platform's link leads only to its own store, without a user, password or port.
+    for (final other in [
+      'https://apps.apple.com/app/id1',
+      'https://play.google.com.evil.example/x',
+      'https://user@play.google.com/x',
+      'https://play.google.com:8443/x',
+      'https://evil.example/play.google.com/x',
+    ]) {
+      expect(storeLinkFor(TargetPlatform.android, server: Uri.parse(other)), Uri.parse(_playLink), reason: other);
+    }
+    expect(storeLinkFor(TargetPlatform.iOS, server: Uri.parse(_playLink)), isNull);
   });
 
   testWidgets(

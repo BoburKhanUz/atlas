@@ -35,6 +35,14 @@ String clockTime(DateTime t) {
   return '${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
 }
 
+/// "6-dekabr, 14:30": the date and time of [t] in Tashkent (UTC+5, no
+/// daylight saving), whatever the phone's own time zone; for times the
+/// owner sets (the expected end of a maintenance).
+String tashkentDayTime(DateTime t) {
+  final l = t.toUtc().add(const Duration(hours: 5));
+  return '${uzbekDayMonth(l)}, ${l.hour.toString().padLeft(2, '0')}:${l.minute.toString().padLeft(2, '0')}';
+}
+
 /// "2026-yil noyabridan" (since that month; every month's name ends in a
 /// consonant, so "-idan" follows it).
 String uzbekSinceMonth(DateTime d) => '${d.year}-yil ${_months[d.month - 1]}idan';
