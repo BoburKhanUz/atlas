@@ -47,3 +47,25 @@ SELECT r."at", r."feature", r."provider", r."model", r."outcome", COALESCE(r."er
    AND NOT (r."feature" = 'color_analysis' AND r."errorCode" IN ('invalid_request', 'error'))
  ORDER BY r."at" DESC, r."id" DESC
  LIMIT 20;
+
+-- name: AdminAiLatency :many
+-- The successful calls of [from, to) per part: their number and the median
+-- and 95th percentile of their latency (P1.2, docs/plan/P1-admin-insights.md).
+SELECT r."feature", count(*)::int AS calls,
+       (percentile_disc(0.5) WITHIN GROUP (ORDER BY r."latencyMs"))::int AS p50_ms,
+       (percentile_disc(0.95) WITHIN GROUP (ORDER BY r."latencyMs"))::int AS p95_ms
+  FROM "AiCall" r
+ WHERE r."at" >= sqlc.arg(from_at)::timestamptz AND r."at" < sqlc.arg(to_at)::timestamptz AND r."outcome" = 'ok'
+ GROUP BY r."feature";
+
+-- name: AdminAiErrorCodes :many
+-- The failed calls of [from, to) (the failure rule above) per part, outcome
+-- and error code, most frequent first, at most 10.
+SELECT r."feature", r."outcome", COALESCE(r."errorCode", 'unknown')::text AS error_code, count(*)::int AS calls
+  FROM "AiCall" r
+ WHERE r."at" >= sqlc.arg(from_at)::timestamptz AND r."at" < sqlc.arg(to_at)::timestamptz
+   AND r."outcome" <> 'ok' AND r."errorCode" IS DISTINCT FROM 'cancelled'
+   AND NOT (r."feature" = 'color_analysis' AND r."errorCode" IN ('invalid_request', 'error'))
+ GROUP BY 1, 2, 3
+ ORDER BY calls DESC, 1, 2, 3
+ LIMIT 10;

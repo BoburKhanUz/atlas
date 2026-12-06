@@ -357,8 +357,8 @@ class ServiceApi {
     );
   }
 
-  /// Error reports from the apps (crash monitoring): scrubbed and written to the server log, never stored
-  ///
+  /// Error reports from the apps (crash monitoring): scrubbed, written to the server log and stored without the stack for 90 days
+  /// Logs each report (scrubbed). Each report is also stored without its stack, with no user, for 90 days, for the admin panel&#39;s error statistics.
   ///
   /// Parameters:
   /// * [clientErrorsRequest]

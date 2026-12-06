@@ -628,7 +628,10 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   session): 1 to 10 reports per request, each one `client error` line in the log at
   level ERROR, its texts scrubbed (e-mail addresses, Bearer values, JWTs, URL queries,
   long opaque values; ids in the route as `:id`) and redacted again as the Next.js log
-  did; nothing is stored. Limits: 30 requests in 10 minutes per address (when the
+  did; each report is also stored without its stack in `ClientError` for the admin
+  panel's error statistics (P1.3, `clienterrors.Records`; a failed write is logged and
+  the request still succeeds), deleted after 90 days by the cleanup. Limits: 30
+  requests in 10 minutes per address (when the
   address is known), 300 for everyone. `GET /api/v1/openapi.json` serves the contract
   as it is (a copy in `internal/httpapi/contract`, kept by `scripts/generate.sh`).
 - **Support contacts** (`appsettings.Service`, `GET /api/v1/app/support`, no session,
@@ -692,6 +695,16 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   versions, daily limits). The worker's `ai_budget_check` e-mails every active Super
   Admin once a month per threshold when the month's cost reaches 70% and 90% of the
   budget (reaching 90% at once sends the 90% warning only; `admin/budget_warning.go`).
+  P1.2 adds each part's median and 95th-percentile time of its successful calls and the
+  period's failed calls per part, outcome and error code (at most 10).
+- **Insights** (`admin.InsightsService`, P1, `docs/plan/P1-admin-insights.md`):
+  `GET /api/admin/v1/analytics` (the last 30 Tashkent days: active users today, in 7 and
+  30 days and the stickiness from `UserActiveDay`; eight weekly sign-up cohorts and who
+  came back after 1, 7 and 30 days; web and mobile users from the sessions created in
+  the 30 days and their family's `clientType`; the new accounts' first steps) and
+  `GET /api/admin/v1/client-errors` (the stored `ClientError` reports of a period:
+  totals with the period before, per platform and app version, a series, the 20 most
+  frequent groups). Both roles; counts only, read in one snapshot.
 - **Audit log** (`admin.Service.Audit`, `GET /api/admin/v1/audit`, both roles, B8.7b):
   50 entries a page, newest first, with the total and every admin for the filter, read
   in one snapshot; filters by admin, action, period (named, or custom Tashkent days)
@@ -890,7 +903,8 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
 
   It also deletes active days older than 62 Tashkent days (B8.5, the dashboard's
   active users), the admin panel's old records (B8.7: audit entries after 2 years, AI
-  call records after 13 months, admin sessions 30 days after they were revoked or
+  call records after 13 months, client error reports after 90 days (P1.3), admin
+  sessions 30 days after they were revoked or
   expired, the sessions with `SKIP LOCKED`, every cutoff on the UTC clock), expired
   idempotency keys, weather cache rows and ended rate-limit windows (last, and with
   `SKIP LOCKED`, so a sign-in never waits long for a bucket and the two cannot

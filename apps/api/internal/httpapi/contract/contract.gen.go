@@ -60,6 +60,48 @@ func (e AdminAccountTwoFactor) Valid() bool {
 	}
 }
 
+// Defines values for AdminAiErrorCodeFeature.
+const (
+	AdminAiErrorCodeFeatureClothingAnalysis  AdminAiErrorCodeFeature = "clothing_analysis"
+	AdminAiErrorCodeFeatureColorAnalysis     AdminAiErrorCodeFeature = "color_analysis"
+	AdminAiErrorCodeFeatureOutfitExplanation AdminAiErrorCodeFeature = "outfit_explanation"
+	AdminAiErrorCodeFeatureStylistChat       AdminAiErrorCodeFeature = "stylist_chat"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiErrorCodeFeature enum.
+func (e AdminAiErrorCodeFeature) Valid() bool {
+	switch e {
+	case AdminAiErrorCodeFeatureClothingAnalysis:
+		return true
+	case AdminAiErrorCodeFeatureColorAnalysis:
+		return true
+	case AdminAiErrorCodeFeatureOutfitExplanation:
+		return true
+	case AdminAiErrorCodeFeatureStylistChat:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiErrorCodeOutcome.
+const (
+	AdminAiErrorCodeOutcomeError   AdminAiErrorCodeOutcome = "error"
+	AdminAiErrorCodeOutcomeTimeout AdminAiErrorCodeOutcome = "timeout"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiErrorCodeOutcome enum.
+func (e AdminAiErrorCodeOutcome) Valid() bool {
+	switch e {
+	case AdminAiErrorCodeOutcomeError:
+		return true
+	case AdminAiErrorCodeOutcomeTimeout:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminAiFailureFeature.
 const (
 	AdminAiFailureFeatureClothingAnalysis  AdminAiFailureFeature = "clothing_analysis"
@@ -86,16 +128,40 @@ func (e AdminAiFailureFeature) Valid() bool {
 
 // Defines values for AdminAiFailureOutcome.
 const (
-	Error   AdminAiFailureOutcome = "error"
-	Timeout AdminAiFailureOutcome = "timeout"
+	AdminAiFailureOutcomeError   AdminAiFailureOutcome = "error"
+	AdminAiFailureOutcomeTimeout AdminAiFailureOutcome = "timeout"
 )
 
 // Valid indicates whether the value is a known member of the AdminAiFailureOutcome enum.
 func (e AdminAiFailureOutcome) Valid() bool {
 	switch e {
-	case Error:
+	case AdminAiFailureOutcomeError:
 		return true
-	case Timeout:
+	case AdminAiFailureOutcomeTimeout:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiLatencyFeature.
+const (
+	AdminAiLatencyFeatureClothingAnalysis  AdminAiLatencyFeature = "clothing_analysis"
+	AdminAiLatencyFeatureColorAnalysis     AdminAiLatencyFeature = "color_analysis"
+	AdminAiLatencyFeatureOutfitExplanation AdminAiLatencyFeature = "outfit_explanation"
+	AdminAiLatencyFeatureStylistChat       AdminAiLatencyFeature = "stylist_chat"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiLatencyFeature enum.
+func (e AdminAiLatencyFeature) Valid() bool {
+	switch e {
+	case AdminAiLatencyFeatureClothingAnalysis:
+		return true
+	case AdminAiLatencyFeatureColorAnalysis:
+		return true
+	case AdminAiLatencyFeatureOutfitExplanation:
+		return true
+	case AdminAiLatencyFeatureStylistChat:
 		return true
 	default:
 		return false
@@ -420,6 +486,102 @@ func (e AdminBlockRequestReason) Valid() bool {
 	}
 }
 
+// Defines values for AdminClientErrorGroupKind.
+const (
+	AdminClientErrorGroupKindAndroidAnr    AdminClientErrorGroupKind = "android_anr"
+	AdminClientErrorGroupKindAndroidJava   AdminClientErrorGroupKind = "android_java"
+	AdminClientErrorGroupKindAndroidNative AdminClientErrorGroupKind = "android_native"
+	AdminClientErrorGroupKindDart          AdminClientErrorGroupKind = "dart"
+	AdminClientErrorGroupKindFlutter       AdminClientErrorGroupKind = "flutter"
+	AdminClientErrorGroupKindReact         AdminClientErrorGroupKind = "react"
+	AdminClientErrorGroupKindWebError      AdminClientErrorGroupKind = "web_error"
+	AdminClientErrorGroupKindWebRejection  AdminClientErrorGroupKind = "web_rejection"
+)
+
+// Valid indicates whether the value is a known member of the AdminClientErrorGroupKind enum.
+func (e AdminClientErrorGroupKind) Valid() bool {
+	switch e {
+	case AdminClientErrorGroupKindAndroidAnr:
+		return true
+	case AdminClientErrorGroupKindAndroidJava:
+		return true
+	case AdminClientErrorGroupKindAndroidNative:
+		return true
+	case AdminClientErrorGroupKindDart:
+		return true
+	case AdminClientErrorGroupKindFlutter:
+		return true
+	case AdminClientErrorGroupKindReact:
+		return true
+	case AdminClientErrorGroupKindWebError:
+		return true
+	case AdminClientErrorGroupKindWebRejection:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminClientErrorGroupPlatform.
+const (
+	AdminClientErrorGroupPlatformAndroid AdminClientErrorGroupPlatform = "android"
+	AdminClientErrorGroupPlatformIos     AdminClientErrorGroupPlatform = "ios"
+	AdminClientErrorGroupPlatformWeb     AdminClientErrorGroupPlatform = "web"
+)
+
+// Valid indicates whether the value is a known member of the AdminClientErrorGroupPlatform enum.
+func (e AdminClientErrorGroupPlatform) Valid() bool {
+	switch e {
+	case AdminClientErrorGroupPlatformAndroid:
+		return true
+	case AdminClientErrorGroupPlatformIos:
+		return true
+	case AdminClientErrorGroupPlatformWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminClientErrorsPlatformsPlatform.
+const (
+	AdminClientErrorsPlatformsPlatformAndroid AdminClientErrorsPlatformsPlatform = "android"
+	AdminClientErrorsPlatformsPlatformIos     AdminClientErrorsPlatformsPlatform = "ios"
+	AdminClientErrorsPlatformsPlatformWeb     AdminClientErrorsPlatformsPlatform = "web"
+)
+
+// Valid indicates whether the value is a known member of the AdminClientErrorsPlatformsPlatform enum.
+func (e AdminClientErrorsPlatformsPlatform) Valid() bool {
+	switch e {
+	case AdminClientErrorsPlatformsPlatformAndroid:
+		return true
+	case AdminClientErrorsPlatformsPlatformIos:
+		return true
+	case AdminClientErrorsPlatformsPlatformWeb:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminClientErrorsSeriesUnit.
+const (
+	AdminClientErrorsSeriesUnitDay  AdminClientErrorsSeriesUnit = "day"
+	AdminClientErrorsSeriesUnitHour AdminClientErrorsSeriesUnit = "hour"
+)
+
+// Valid indicates whether the value is a known member of the AdminClientErrorsSeriesUnit enum.
+func (e AdminClientErrorsSeriesUnit) Valid() bool {
+	switch e {
+	case AdminClientErrorsSeriesUnitDay:
+		return true
+	case AdminClientErrorsSeriesUnitHour:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminDashboardPartCallsFeature.
 const (
 	AdminDashboardPartCallsFeatureClothingAnalysis  AdminDashboardPartCallsFeature = "clothing_analysis"
@@ -456,6 +618,36 @@ func (e AdminDashboardSeriesUnit) Valid() bool {
 	case AdminDashboardSeriesUnitDay:
 		return true
 	case AdminDashboardSeriesUnitHour:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminFunnelStepStep.
+const (
+	AdminFunnelStepStepOutfit     AdminFunnelStepStep = "outfit"
+	AdminFunnelStepStepProfile    AdminFunnelStepStep = "profile"
+	AdminFunnelStepStepRegistered AdminFunnelStepStep = "registered"
+	AdminFunnelStepStepSaved      AdminFunnelStepStep = "saved"
+	AdminFunnelStepStepStylist    AdminFunnelStepStep = "stylist"
+	AdminFunnelStepStepWardrobe   AdminFunnelStepStep = "wardrobe"
+)
+
+// Valid indicates whether the value is a known member of the AdminFunnelStepStep enum.
+func (e AdminFunnelStepStep) Valid() bool {
+	switch e {
+	case AdminFunnelStepStepOutfit:
+		return true
+	case AdminFunnelStepStepProfile:
+		return true
+	case AdminFunnelStepStepRegistered:
+		return true
+	case AdminFunnelStepStepSaved:
+		return true
+	case AdminFunnelStepStepStylist:
+		return true
+	case AdminFunnelStepStepWardrobe:
 		return true
 	default:
 		return false
@@ -878,34 +1070,34 @@ func (e AdminWardrobeStatisticsSeriesUnit) Valid() bool {
 
 // Defines values for ClientErrorReportKind.
 const (
-	AndroidAnr    ClientErrorReportKind = "android_anr"
-	AndroidJava   ClientErrorReportKind = "android_java"
-	AndroidNative ClientErrorReportKind = "android_native"
-	Dart          ClientErrorReportKind = "dart"
-	Flutter       ClientErrorReportKind = "flutter"
-	React         ClientErrorReportKind = "react"
-	WebError      ClientErrorReportKind = "web_error"
-	WebRejection  ClientErrorReportKind = "web_rejection"
+	ClientErrorReportKindAndroidAnr    ClientErrorReportKind = "android_anr"
+	ClientErrorReportKindAndroidJava   ClientErrorReportKind = "android_java"
+	ClientErrorReportKindAndroidNative ClientErrorReportKind = "android_native"
+	ClientErrorReportKindDart          ClientErrorReportKind = "dart"
+	ClientErrorReportKindFlutter       ClientErrorReportKind = "flutter"
+	ClientErrorReportKindReact         ClientErrorReportKind = "react"
+	ClientErrorReportKindWebError      ClientErrorReportKind = "web_error"
+	ClientErrorReportKindWebRejection  ClientErrorReportKind = "web_rejection"
 )
 
 // Valid indicates whether the value is a known member of the ClientErrorReportKind enum.
 func (e ClientErrorReportKind) Valid() bool {
 	switch e {
-	case AndroidAnr:
+	case ClientErrorReportKindAndroidAnr:
 		return true
-	case AndroidJava:
+	case ClientErrorReportKindAndroidJava:
 		return true
-	case AndroidNative:
+	case ClientErrorReportKindAndroidNative:
 		return true
-	case Dart:
+	case ClientErrorReportKindDart:
 		return true
-	case Flutter:
+	case ClientErrorReportKindFlutter:
 		return true
-	case React:
+	case ClientErrorReportKindReact:
 		return true
-	case WebError:
+	case ClientErrorReportKindWebError:
 		return true
-	case WebRejection:
+	case ClientErrorReportKindWebRejection:
 		return true
 	default:
 		return false
@@ -1163,22 +1355,22 @@ func (e OkResponseOk) Valid() bool {
 
 // Defines values for OutfitFeedbackRequestFeedback.
 const (
-	Disliked OutfitFeedbackRequestFeedback = "disliked"
-	Liked    OutfitFeedbackRequestFeedback = "liked"
-	Rejected OutfitFeedbackRequestFeedback = "rejected"
-	Saved    OutfitFeedbackRequestFeedback = "saved"
+	OutfitFeedbackRequestFeedbackDisliked OutfitFeedbackRequestFeedback = "disliked"
+	OutfitFeedbackRequestFeedbackLiked    OutfitFeedbackRequestFeedback = "liked"
+	OutfitFeedbackRequestFeedbackRejected OutfitFeedbackRequestFeedback = "rejected"
+	OutfitFeedbackRequestFeedbackSaved    OutfitFeedbackRequestFeedback = "saved"
 )
 
 // Valid indicates whether the value is a known member of the OutfitFeedbackRequestFeedback enum.
 func (e OutfitFeedbackRequestFeedback) Valid() bool {
 	switch e {
-	case Disliked:
+	case OutfitFeedbackRequestFeedbackDisliked:
 		return true
-	case Liked:
+	case OutfitFeedbackRequestFeedbackLiked:
 		return true
-	case Rejected:
+	case OutfitFeedbackRequestFeedbackRejected:
 		return true
-	case Saved:
+	case OutfitFeedbackRequestFeedbackSaved:
 		return true
 	default:
 		return false
@@ -2124,6 +2316,27 @@ func (e ListAdminAuditParamsPeriod) Valid() bool {
 	}
 }
 
+// Defines values for GetAdminClientErrorsParamsPeriod.
+const (
+	GetAdminClientErrorsParamsPeriodN30d  GetAdminClientErrorsParamsPeriod = "30d"
+	GetAdminClientErrorsParamsPeriodN7d   GetAdminClientErrorsParamsPeriod = "7d"
+	GetAdminClientErrorsParamsPeriodToday GetAdminClientErrorsParamsPeriod = "today"
+)
+
+// Valid indicates whether the value is a known member of the GetAdminClientErrorsParamsPeriod enum.
+func (e GetAdminClientErrorsParamsPeriod) Valid() bool {
+	switch e {
+	case GetAdminClientErrorsParamsPeriodN30d:
+		return true
+	case GetAdminClientErrorsParamsPeriodN7d:
+		return true
+	case GetAdminClientErrorsParamsPeriodToday:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetAdminDashboardParamsPeriod.
 const (
 	GetAdminDashboardParamsPeriodN30d  GetAdminDashboardParamsPeriod = "30d"
@@ -2428,6 +2641,12 @@ type AdminAiCentre struct {
 	// Budget This month's AI cost against the monthly budget (the Tashkent calendar month). The budget only warns; it never stops the AI.
 	Budget AdminAiBudget `json:"budget"`
 
+	// ErrorCodes The period's failed calls (the failure rule of totals) per part, outcome and error code, most frequent first, at most 10.
+	ErrorCodes []AdminAiErrorCode `json:"errorCodes"`
+
+	// Latency Per part, in the order of parts: the latency of the period's successful calls.
+	Latency []AdminAiLatency `json:"latency"`
+
 	// Models Each provider and model with calls in the period, the most calls first.
 	Models []AdminAiModel `json:"models"`
 
@@ -2447,6 +2666,22 @@ type AdminAiCentre struct {
 	// Totals AI call records of a period (docs/plan/B8.md: AI call records, AI figures from the records). With no call the counts are 0 and the share and average null (the panel shows "Hozircha ma’lumot yo‘q").
 	Totals AdminAiFigures `json:"totals"`
 }
+
+// AdminAiErrorCode defines model for AdminAiErrorCode.
+type AdminAiErrorCode struct {
+	Calls int `json:"calls"`
+
+	// ErrorCode The error code; unknown when none was recorded.
+	ErrorCode string                  `json:"errorCode"`
+	Feature   AdminAiErrorCodeFeature `json:"feature"`
+	Outcome   AdminAiErrorCodeOutcome `json:"outcome"`
+}
+
+// AdminAiErrorCodeFeature defines model for AdminAiErrorCode.Feature.
+type AdminAiErrorCodeFeature string
+
+// AdminAiErrorCodeOutcome defines model for AdminAiErrorCode.Outcome.
+type AdminAiErrorCodeOutcome string
 
 // AdminAiFailure A failed call: no user, no prompt, no answer.
 type AdminAiFailure struct {
@@ -2490,6 +2725,22 @@ type AdminAiKey struct {
 	Provider string `json:"provider"`
 	Set      bool   `json:"set"`
 }
+
+// AdminAiLatency defines model for AdminAiLatency.
+type AdminAiLatency struct {
+	// Calls The period's successful calls of the part.
+	Calls   int                   `json:"calls"`
+	Feature AdminAiLatencyFeature `json:"feature"`
+
+	// P50Ms The median latency of those calls; null when there are none.
+	P50Ms nullable.Nullable[int] `json:"p50Ms"`
+
+	// P95Ms The 95th percentile latency of those calls; null when there are none.
+	P95Ms nullable.Nullable[int] `json:"p95Ms"`
+}
+
+// AdminAiLatencyFeature defines model for AdminAiLatency.Feature.
+type AdminAiLatencyFeature string
 
 // AdminAiLimit defines model for AdminAiLimit.
 type AdminAiLimit struct {
@@ -2577,6 +2828,59 @@ type AdminAiUse struct {
 
 // AdminAiUseFeature defines model for AdminAiUse.Feature.
 type AdminAiUseFeature string
+
+// AdminAnalytics The user analytics (Analitika, docs/plan/P1-admin-insights.md): counts and shares only, no user.
+type AdminAnalytics struct {
+	ActiveUsers struct {
+		// Month Users active in the last 30 days, today included.
+		Month int `json:"month"`
+
+		// Stickiness The average daily active users of the 30 days over month; null when month is 0.
+		Stickiness nullable.Nullable[float64] `json:"stickiness"`
+
+		// Today Users active today.
+		Today int `json:"today"`
+
+		// Week Users active in the last 7 days, today included.
+		Week int `json:"week"`
+	} `json:"activeUsers"`
+
+	// Clients A user who used both counts in both.
+	Clients struct {
+		// Mobile Users who signed in or refreshed through the mobile app in the 30 days.
+		Mobile int `json:"mobile"`
+
+		// Web Users who signed in or refreshed through the website in the 30 days.
+		Web int `json:"web"`
+	} `json:"clients"`
+
+	// Days The 30 days, oldest first.
+	Days []AdminAnalyticsDay `json:"days"`
+
+	// From The first of the 30 Tashkent days.
+	From string `json:"from"`
+
+	// Funnel The accounts created in the 30 days and their first steps, each counted by itself, in this order.
+	Funnel []AdminFunnelStep `json:"funnel"`
+
+	// Retention Eight weekly cohorts, newest first; the newest is the 7 days ending yesterday.
+	Retention []AdminRetentionCohort `json:"retention"`
+
+	// To Now (the database clock).
+	To time.Time `json:"to"`
+}
+
+// AdminAnalyticsDay defines model for AdminAnalyticsDay.
+type AdminAnalyticsDay struct {
+	// Active Users active that day (a sign-in or a session refresh).
+	Active int `json:"active"`
+
+	// Day The Tashkent day.
+	Day string `json:"day"`
+
+	// NewUsers Accounts created that day.
+	NewUsers int `json:"newUsers"`
+}
 
 // AdminAppPolicyEffective Amalda: what the gate is using now, as opposed to what is saved.
 type AdminAppPolicyEffective struct {
@@ -2677,6 +2981,81 @@ type AdminBlockRequestReason string
 type AdminBlockResponse struct {
 	Block AdminUserBlock `json:"block"`
 }
+
+// AdminClientErrorBucket defines model for AdminClientErrorBucket.
+type AdminClientErrorBucket struct {
+	// Reports Reports received in the bucket.
+	Reports int `json:"reports"`
+
+	// Start The bucket's first instant (a Tashkent hour or day).
+	Start time.Time `json:"start"`
+}
+
+// AdminClientErrorGroup Reports with the same platform, kind, error type and message start.
+type AdminClientErrorGroup struct {
+	// AppVersion The app version of the group's last report.
+	AppVersion string `json:"appVersion"`
+	ErrorType  string `json:"errorType"`
+
+	// Fatal The group's reports marked fatal.
+	Fatal int                       `json:"fatal"`
+	Kind  AdminClientErrorGroupKind `json:"kind"`
+
+	// LastAt When the group's last report was received.
+	LastAt time.Time `json:"lastAt"`
+
+	// Message The first 200 characters of the scrubbed message.
+	Message  string                        `json:"message"`
+	Platform AdminClientErrorGroupPlatform `json:"platform"`
+	Reports  int                           `json:"reports"`
+}
+
+// AdminClientErrorGroupKind defines model for AdminClientErrorGroup.Kind.
+type AdminClientErrorGroupKind string
+
+// AdminClientErrorGroupPlatform defines model for AdminClientErrorGroup.Platform.
+type AdminClientErrorGroupPlatform string
+
+// AdminClientErrors The client error statistics (Xatoliklar, docs/plan/P1-admin-insights.md): the stored reports carry no user and no stack; they are kept 90 days.
+type AdminClientErrors struct {
+	// AppVersions The 10 app versions with the most reports in the period, most first.
+	AppVersions []struct {
+		AppVersion string `json:"appVersion"`
+		Reports    int    `json:"reports"`
+	} `json:"appVersions"`
+
+	// Fatal The period's reports marked fatal.
+	Fatal int `json:"fatal"`
+
+	// Groups The 20 groups with the most reports in the period, most first.
+	Groups []AdminClientErrorGroup `json:"groups"`
+	Period AdminAiPeriod           `json:"period"`
+
+	// Platforms android, ios and web, in this order.
+	Platforms []struct {
+		Platform AdminClientErrorsPlatformsPlatform `json:"platform"`
+
+		// Reports The period's reports from the platform.
+		Reports int `json:"reports"`
+	} `json:"platforms"`
+
+	// Reports A count of the period and of the period before it (as the AI centre counts the periods).
+	Reports AdminPeriodCount `json:"reports"`
+
+	// Series Reports per hour of today or per Tashkent day of the period, oldest first.
+	Series struct {
+		Buckets []AdminClientErrorBucket `json:"buckets"`
+
+		// Unit hour for today, day for 7d and 30d.
+		Unit AdminClientErrorsSeriesUnit `json:"unit"`
+	} `json:"series"`
+}
+
+// AdminClientErrorsPlatformsPlatform defines model for AdminClientErrors.Platforms.Platform.
+type AdminClientErrorsPlatformsPlatform string
+
+// AdminClientErrorsSeriesUnit hour for today, day for 7d and 30d.
+type AdminClientErrorsSeriesUnit string
 
 // AdminCodeRequest defines model for AdminCodeRequest.
 type AdminCodeRequest struct {
@@ -2813,6 +3192,19 @@ type AdminEnrolment struct {
 	// Uri otpauth://totp/...
 	Uri string `json:"uri"`
 }
+
+// AdminFunnelStep defines model for AdminFunnelStep.
+type AdminFunnelStep struct {
+	// Share users of the registered accounts; null when there are none.
+	Share nullable.Nullable[float64] `json:"share"`
+	Step  AdminFunnelStepStep        `json:"step"`
+
+	// Users The period's new accounts that took the step (at any time since).
+	Users int `json:"users"`
+}
+
+// AdminFunnelStepStep defines model for AdminFunnelStep.Step.
+type AdminFunnelStepStep string
 
 // AdminInviteRequest defines model for AdminInviteRequest.
 type AdminInviteRequest struct {
@@ -3019,6 +3411,31 @@ type AdminProfile struct {
 
 	// TwoFactor The authenticator is set (always true for a signed-in admin)
 	TwoFactor bool `json:"twoFactor"`
+}
+
+// AdminRetentionCohort A weekly sign-up cohort and how many came back.
+type AdminRetentionCohort struct {
+	Day1  AdminRetentionDay `json:"day1"`
+	Day30 AdminRetentionDay `json:"day30"`
+	Day7  AdminRetentionDay `json:"day7"`
+
+	// From The cohort's first sign-up day (Tashkent).
+	From string `json:"from"`
+
+	// Size Accounts created in the cohort's days that still exist.
+	Size int `json:"size"`
+
+	// To The cohort's last sign-up day (Tashkent).
+	To string `json:"to"`
+}
+
+// AdminRetentionDay defines model for AdminRetentionDay.
+type AdminRetentionDay struct {
+	// Share users of the cohort's size; null when users is null or the cohort is empty.
+	Share nullable.Nullable[float64] `json:"share"`
+
+	// Users Members active exactly N days after their sign-up day; null until day N has ended for every member.
+	Users nullable.Nullable[int] `json:"users"`
 }
 
 // AdminRole defines model for AdminRole.
@@ -4349,6 +4766,14 @@ type ListAdminAuditParams struct {
 // ListAdminAuditParamsPeriod defines parameters for ListAdminAudit.
 type ListAdminAuditParamsPeriod string
 
+// GetAdminClientErrorsParams defines parameters for GetAdminClientErrors.
+type GetAdminClientErrorsParams struct {
+	Period *GetAdminClientErrorsParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
+}
+
+// GetAdminClientErrorsParamsPeriod defines parameters for GetAdminClientErrors.
+type GetAdminClientErrorsParamsPeriod string
+
 // GetAdminDashboardParams defines parameters for GetAdminDashboard.
 type GetAdminDashboardParams struct {
 	Period *GetAdminDashboardParamsPeriod `form:"period,omitempty" json:"period,omitempty"`
@@ -4721,6 +5146,9 @@ type ServerInterface interface {
 	// GetAdminAiCentre AI centre
 	// (GET /api/admin/v1/ai)
 	GetAdminAiCentre(w http.ResponseWriter, r *http.Request, params GetAdminAiCentreParams)
+	// GetAdminAnalytics User analytics
+	// (GET /api/admin/v1/analytics)
+	GetAdminAnalytics(w http.ResponseWriter, r *http.Request)
 	// ListAdminAudit The audit log, newest first, 50 a page
 	// (GET /api/admin/v1/audit)
 	ListAdminAudit(w http.ResponseWriter, r *http.Request, params ListAdminAuditParams)
@@ -4736,6 +5164,9 @@ type ServerInterface interface {
 	// AdminLogout Admin sign-out
 	// (POST /api/admin/v1/auth/logout)
 	AdminLogout(w http.ResponseWriter, r *http.Request)
+	// GetAdminClientErrors Client error statistics
+	// (GET /api/admin/v1/client-errors)
+	GetAdminClientErrors(w http.ResponseWriter, r *http.Request, params GetAdminClientErrorsParams)
 	// GetAdminDashboard Dashboard
 	// (GET /api/admin/v1/dashboard)
 	GetAdminDashboard(w http.ResponseWriter, r *http.Request, params GetAdminDashboardParams)
@@ -4829,7 +5260,7 @@ type ServerInterface interface {
 	// Register Create an account and sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/register)
 	Register(w http.ResponseWriter, r *http.Request, params RegisterParams)
-	// ReportClientErrors Error reports from the apps (crash monitoring): scrubbed and written to the server log, never stored
+	// ReportClientErrors Error reports from the apps (crash monitoring): scrubbed, written to the server log and stored without the stack for 90 days
 	// (POST /api/v1/client-errors)
 	ReportClientErrors(w http.ResponseWriter, r *http.Request)
 	// DeleteColorProfile Delete the colour profile and the selfie-derived skin tone, undertone, hair and eye colour (idempotent; selfies are never stored)
@@ -5106,6 +5537,20 @@ func (siw *ServerInterfaceWrapper) GetAdminAiCentre(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetAdminAnalytics operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminAnalytics(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminAnalytics(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAdminAudit operation middleware
 func (siw *ServerInterfaceWrapper) ListAdminAudit(w http.ResponseWriter, r *http.Request) {
 
@@ -5264,6 +5709,39 @@ func (siw *ServerInterfaceWrapper) AdminLogout(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AdminLogout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminClientErrors operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminClientErrors(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAdminClientErrorsParams
+
+	// ------------- Optional query parameter "period" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "period", r.URL.Query(), &params.Period, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "period"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "period", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminClientErrors(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6763,6 +7241,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/mobile-app/android", wrapper.PutAdminAndroidPolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/mobile-app/ios", wrapper.PutAdminIosPolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/maintenance", wrapper.PutAdminMaintenanceSettings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/analytics", wrapper.GetAdminAnalytics)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/client-errors", wrapper.GetAdminClientErrors)
 
 	return m
 }
@@ -7689,6 +8169,55 @@ func (response GetAdminAiCentre500JSONResponse) VisitGetAdminAiCentreResponse(w 
 	return err
 }
 
+type GetAdminAnalyticsRequestObject struct {
+}
+
+type GetAdminAnalyticsResponseObject interface {
+	VisitGetAdminAnalyticsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminAnalytics200JSONResponse AdminAnalytics
+
+func (response GetAdminAnalytics200JSONResponse) VisitGetAdminAnalyticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAnalytics401JSONResponse ErrorResponse
+
+func (response GetAdminAnalytics401JSONResponse) VisitGetAdminAnalyticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAnalytics500JSONResponse ErrorResponse
+
+func (response GetAdminAnalytics500JSONResponse) VisitGetAdminAnalyticsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListAdminAuditRequestObject struct {
 	Params ListAdminAuditParams
 }
@@ -8179,6 +8708,70 @@ func (response AdminLogout403JSONResponse) VisitAdminLogoutResponse(w http.Respo
 type AdminLogout500JSONResponse ErrorResponse
 
 func (response AdminLogout500JSONResponse) VisitAdminLogoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminClientErrorsRequestObject struct {
+	Params GetAdminClientErrorsParams
+}
+
+type GetAdminClientErrorsResponseObject interface {
+	VisitGetAdminClientErrorsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminClientErrors200JSONResponse AdminClientErrors
+
+func (response GetAdminClientErrors200JSONResponse) VisitGetAdminClientErrorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminClientErrors400JSONResponse ErrorResponse
+
+func (response GetAdminClientErrors400JSONResponse) VisitGetAdminClientErrorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminClientErrors401JSONResponse ErrorResponse
+
+func (response GetAdminClientErrors401JSONResponse) VisitGetAdminClientErrorsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminClientErrors500JSONResponse ErrorResponse
+
+func (response GetAdminClientErrors500JSONResponse) VisitGetAdminClientErrorsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -14514,6 +15107,9 @@ type StrictServerInterface interface {
 	// GetAdminAiCentre AI centre
 	// (GET /api/admin/v1/ai)
 	GetAdminAiCentre(ctx context.Context, request GetAdminAiCentreRequestObject) (GetAdminAiCentreResponseObject, error)
+	// GetAdminAnalytics User analytics
+	// (GET /api/admin/v1/analytics)
+	GetAdminAnalytics(ctx context.Context, request GetAdminAnalyticsRequestObject) (GetAdminAnalyticsResponseObject, error)
 	// ListAdminAudit The audit log, newest first, 50 a page
 	// (GET /api/admin/v1/audit)
 	ListAdminAudit(ctx context.Context, request ListAdminAuditRequestObject) (ListAdminAuditResponseObject, error)
@@ -14529,6 +15125,9 @@ type StrictServerInterface interface {
 	// AdminLogout Admin sign-out
 	// (POST /api/admin/v1/auth/logout)
 	AdminLogout(ctx context.Context, request AdminLogoutRequestObject) (AdminLogoutResponseObject, error)
+	// GetAdminClientErrors Client error statistics
+	// (GET /api/admin/v1/client-errors)
+	GetAdminClientErrors(ctx context.Context, request GetAdminClientErrorsRequestObject) (GetAdminClientErrorsResponseObject, error)
 	// GetAdminDashboard Dashboard
 	// (GET /api/admin/v1/dashboard)
 	GetAdminDashboard(ctx context.Context, request GetAdminDashboardRequestObject) (GetAdminDashboardResponseObject, error)
@@ -14622,7 +15221,7 @@ type StrictServerInterface interface {
 	// Register Create an account and sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/register)
 	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
-	// ReportClientErrors Error reports from the apps (crash monitoring): scrubbed and written to the server log, never stored
+	// ReportClientErrors Error reports from the apps (crash monitoring): scrubbed, written to the server log and stored without the stack for 90 days
 	// (POST /api/v1/client-errors)
 	ReportClientErrors(ctx context.Context, request ReportClientErrorsRequestObject) (ReportClientErrorsResponseObject, error)
 	// DeleteColorProfile Delete the colour profile and the selfie-derived skin tone, undertone, hair and eye colour (idempotent; selfies are never stored)
@@ -14956,6 +15555,30 @@ func (sh *strictHandler) GetAdminAiCentre(w http.ResponseWriter, r *http.Request
 	}
 }
 
+// GetAdminAnalytics operation middleware
+func (sh *strictHandler) GetAdminAnalytics(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminAnalyticsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminAnalytics(ctx, request.(GetAdminAnalyticsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminAnalytics")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminAnalyticsResponseObject); ok {
+		if err := validResponse.VisitGetAdminAnalyticsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAdminAudit operation middleware
 func (sh *strictHandler) ListAdminAudit(w http.ResponseWriter, r *http.Request, params ListAdminAuditParams) {
 	var request ListAdminAuditRequestObject
@@ -15092,6 +15715,32 @@ func (sh *strictHandler) AdminLogout(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AdminLogoutResponseObject); ok {
 		if err := validResponse.VisitAdminLogoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminClientErrors operation middleware
+func (sh *strictHandler) GetAdminClientErrors(w http.ResponseWriter, r *http.Request, params GetAdminClientErrorsParams) {
+	var request GetAdminClientErrorsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminClientErrors(ctx, request.(GetAdminClientErrorsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminClientErrors")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminClientErrorsResponseObject); ok {
+		if err := validResponse.VisitGetAdminClientErrorsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

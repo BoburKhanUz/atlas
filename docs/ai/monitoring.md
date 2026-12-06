@@ -174,7 +174,7 @@ Suggested windows: 15 minutes for error, timeout and availability; 1 hour for p9
 
 ## Client errors (crash monitoring)
 
-Our own crash monitoring, no third party: the mobile app (`lib/core/logging/crash_reporter.dart`: Flutter framework errors and uncaught Dart errors; on Android also the crashes outside Dart, below) and the web pages (`src/lib/client-errors.ts`: uncaught errors, unhandled rejections, error boundaries) send reports to `POST /api/v1/client-errors`. The server writes one `client error` line (level `error`; the Go server writes `ERROR`) per report and stores nothing.
+Our own crash monitoring, no third party: the mobile app (`lib/core/logging/crash_reporter.dart`: Flutter framework errors and uncaught Dart errors; on Android also the crashes outside Dart, below) and the web pages (`src/lib/client-errors.ts`: uncaught errors, unhandled rejections, error boundaries) send reports to `POST /api/v1/client-errors`. The server writes one `client error` line (level `error`; the Go server writes `ERROR`) per report and stores each report without its stack in the `ClientError` table for the admin panel's **Xatoliklar** page (P1.3, `docs/plan/P1-admin-insights.md`); the hourly cleanup deletes stored reports after 90 days.
 
 | Field | Content |
 |---|---|
@@ -191,7 +191,7 @@ deploy/compose.sh logs --since 24h api | grep '"msg":"client error"' | grep -o '
 deploy/compose.sh logs --since 24h api | grep '"msg":"client error"' | grep '"kind":"android_'   # crashes outside Dart
 ```
 
-Watch for a new `errorType` after a release, or one `appVersion` producing most reports. INITIAL rule (to calibrate with real traffic): more than 20 reports of one `errorType` in an hour is worth a look the same day.
+The admin panel's **Xatoliklar** page shows the same reports per period (today, 7 or 30 days): totals against the period before, per platform and app version, and the 20 most frequent groups (platform, kind, error type, message start). Watch for a new `errorType` after a release, or one `appVersion` producing most reports. INITIAL rule (to calibrate with real traffic): more than 20 reports of one `errorType` in an hour is worth a look the same day.
 
 ### Android crashes outside Dart
 

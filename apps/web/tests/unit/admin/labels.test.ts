@@ -32,7 +32,9 @@ describe('the panel names every value the contract sends', () => {
     expect(kinds.length).toBeGreaterThan(5)
     // and the plain "error" of a failure that is not the provider's (client.go: Outcome "error")
     expect(readFileSync(path.resolve(__dirname, '../../../../api/internal/ai/client.go'), 'utf8')).toContain('record.Outcome = "error"')
-    expect(Object.keys(AI_ERROR_LABELS).sort()).toEqual([...kinds, 'error'].sort())
+    // and "unknown", what the AI centre's error types call a failure recorded without a code (admin_ai.sql: AdminAiErrorCodes)
+    expect(readFileSync(path.resolve(__dirname, '../../../../api/internal/store/queries/admin_ai.sql'), 'utf8')).toContain(`COALESCE(r."errorCode", 'unknown')`)
+    expect(Object.keys(AI_ERROR_LABELS).sort()).toEqual([...kinds, 'error', 'unknown'].sort())
     expect(AI_ERROR_LABELS.timeout).toBe('Vaqt tugadi')
   })
   it('a code with no label is shown as sent, even one named like an object property', () => {

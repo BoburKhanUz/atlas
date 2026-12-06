@@ -256,6 +256,23 @@
           },
           "totals": {
             "$ref": "#/components/schemas/AdminAiFigures"
+          },
+          "latency": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAiLatency"
+            },
+            "description": "Per part, in the order of parts: the latency of the period's successful calls.",
+            "minItems": 4,
+            "maxItems": 4
+          },
+          "errorCodes": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/AdminAiErrorCode"
+            },
+            "description": "The period's failed calls (the failure rule of totals) per part, outcome and error code, most frequent first, at most 10."
           }
         },
         "required": [
@@ -266,7 +283,9 @@
           "models",
           "recentFailures",
           "budget",
-          "settings"
+          "settings",
+          "latency",
+          "errorCodes"
         ],
         "type": "object"
       },
@@ -6935,6 +6954,541 @@
           "endsAt"
         ],
         "type": "object"
+      },
+      "AdminAnalyticsDay": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The Tashkent day."
+          },
+          "active": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Users active that day (a sign-in or a session refresh)."
+          },
+          "newUsers": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Accounts created that day."
+          }
+        },
+        "required": [
+          "day",
+          "active",
+          "newUsers"
+        ],
+        "type": "object"
+      },
+      "AdminRetentionDay": {
+        "additionalProperties": false,
+        "properties": {
+          "users": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Members active exactly N days after their sign-up day; null until day N has ended for every member."
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "users of the cohort's size; null when users is null or the cohort is empty."
+          }
+        },
+        "required": [
+          "users",
+          "share"
+        ],
+        "type": "object"
+      },
+      "AdminRetentionCohort": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "The cohort's first sign-up day (Tashkent)."
+          },
+          "to": {
+            "type": "string",
+            "format": "date",
+            "description": "The cohort's last sign-up day (Tashkent)."
+          },
+          "size": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Accounts created in the cohort's days that still exist."
+          },
+          "day1": {
+            "$ref": "#/components/schemas/AdminRetentionDay"
+          },
+          "day7": {
+            "$ref": "#/components/schemas/AdminRetentionDay"
+          },
+          "day30": {
+            "$ref": "#/components/schemas/AdminRetentionDay"
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "size",
+          "day1",
+          "day7",
+          "day30"
+        ],
+        "type": "object",
+        "description": "A weekly sign-up cohort and how many came back."
+      },
+      "AdminFunnelStep": {
+        "additionalProperties": false,
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "registered",
+              "profile",
+              "wardrobe",
+              "outfit",
+              "saved",
+              "stylist"
+            ]
+          },
+          "users": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The period's new accounts that took the step (at any time since)."
+          },
+          "share": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "users of the registered accounts; null when there are none."
+          }
+        },
+        "required": [
+          "step",
+          "users",
+          "share"
+        ],
+        "type": "object"
+      },
+      "AdminAnalytics": {
+        "additionalProperties": false,
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date",
+            "description": "The first of the 30 Tashkent days."
+          },
+          "to": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Now (the database clock)."
+          },
+          "activeUsers": {
+            "additionalProperties": false,
+            "properties": {
+              "today": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Users active today."
+              },
+              "week": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Users active in the last 7 days, today included."
+              },
+              "month": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Users active in the last 30 days, today included."
+              },
+              "stickiness": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The average daily active users of the 30 days over month; null when month is 0."
+              }
+            },
+            "required": [
+              "today",
+              "week",
+              "month",
+              "stickiness"
+            ],
+            "type": "object"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminAnalyticsDay"
+            },
+            "description": "The 30 days, oldest first.",
+            "minItems": 30,
+            "maxItems": 30
+          },
+          "retention": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminRetentionCohort"
+            },
+            "description": "Eight weekly cohorts, newest first; the newest is the 7 days ending yesterday.",
+            "minItems": 8,
+            "maxItems": 8
+          },
+          "clients": {
+            "additionalProperties": false,
+            "properties": {
+              "web": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Users who signed in or refreshed through the website in the 30 days."
+              },
+              "mobile": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "Users who signed in or refreshed through the mobile app in the 30 days."
+              }
+            },
+            "required": [
+              "web",
+              "mobile"
+            ],
+            "type": "object",
+            "description": "A user who used both counts in both."
+          },
+          "funnel": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminFunnelStep"
+            },
+            "description": "The accounts created in the 30 days and their first steps, each counted by itself, in this order.",
+            "minItems": 6,
+            "maxItems": 6
+          }
+        },
+        "required": [
+          "from",
+          "to",
+          "activeUsers",
+          "days",
+          "retention",
+          "clients",
+          "funnel"
+        ],
+        "type": "object",
+        "description": "The user analytics (Analitika, docs/plan/P1-admin-insights.md): counts and shares only, no user."
+      },
+      "AdminAiLatency": {
+        "additionalProperties": false,
+        "properties": {
+          "feature": {
+            "type": "string",
+            "enum": [
+              "clothing_analysis",
+              "outfit_explanation",
+              "stylist_chat",
+              "color_analysis"
+            ]
+          },
+          "calls": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The period's successful calls of the part."
+          },
+          "p50Ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The median latency of those calls; null when there are none."
+          },
+          "p95Ms": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The 95th percentile latency of those calls; null when there are none."
+          }
+        },
+        "required": [
+          "feature",
+          "calls",
+          "p50Ms",
+          "p95Ms"
+        ],
+        "type": "object"
+      },
+      "AdminAiErrorCode": {
+        "additionalProperties": false,
+        "properties": {
+          "feature": {
+            "type": "string",
+            "enum": [
+              "clothing_analysis",
+              "outfit_explanation",
+              "stylist_chat",
+              "color_analysis"
+            ]
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "timeout",
+              "error"
+            ]
+          },
+          "errorCode": {
+            "type": "string",
+            "description": "The error code; unknown when none was recorded."
+          },
+          "calls": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "feature",
+          "outcome",
+          "errorCode",
+          "calls"
+        ],
+        "type": "object"
+      },
+      "AdminClientErrorBucket": {
+        "additionalProperties": false,
+        "properties": {
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "description": "The bucket's first instant (a Tashkent hour or day)."
+          },
+          "reports": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Reports received in the bucket."
+          }
+        },
+        "required": [
+          "start",
+          "reports"
+        ],
+        "type": "object"
+      },
+      "AdminClientErrorGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "android",
+              "ios",
+              "web"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "flutter",
+              "dart",
+              "android_java",
+              "android_native",
+              "android_anr",
+              "web_error",
+              "web_rejection",
+              "react"
+            ]
+          },
+          "errorType": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "The first 200 characters of the scrubbed message."
+          },
+          "reports": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "fatal": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The group's reports marked fatal."
+          },
+          "lastAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the group's last report was received."
+          },
+          "appVersion": {
+            "type": "string",
+            "description": "The app version of the group's last report."
+          }
+        },
+        "required": [
+          "platform",
+          "kind",
+          "errorType",
+          "message",
+          "reports",
+          "fatal",
+          "lastAt",
+          "appVersion"
+        ],
+        "type": "object",
+        "description": "Reports with the same platform, kind, error type and message start."
+      },
+      "AdminClientErrors": {
+        "additionalProperties": false,
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/AdminAiPeriod"
+          },
+          "reports": {
+            "$ref": "#/components/schemas/AdminPeriodCount"
+          },
+          "fatal": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "The period's reports marked fatal."
+          },
+          "platforms": {
+            "type": "array",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "platform": {
+                  "type": "string",
+                  "enum": [
+                    "android",
+                    "ios",
+                    "web"
+                  ]
+                },
+                "reports": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "description": "The period's reports from the platform."
+                }
+              },
+              "required": [
+                "platform",
+                "reports"
+              ],
+              "type": "object"
+            },
+            "description": "android, ios and web, in this order.",
+            "minItems": 3,
+            "maxItems": 3
+          },
+          "appVersions": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "appVersion": {
+                  "type": "string"
+                },
+                "reports": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              },
+              "required": [
+                "appVersion",
+                "reports"
+              ],
+              "type": "object"
+            },
+            "description": "The 10 app versions with the most reports in the period, most first."
+          },
+          "series": {
+            "additionalProperties": false,
+            "properties": {
+              "unit": {
+                "type": "string",
+                "enum": [
+                  "hour",
+                  "day"
+                ],
+                "description": "hour for today, day for 7d and 30d."
+              },
+              "buckets": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/AdminClientErrorBucket"
+                }
+              }
+            },
+            "required": [
+              "unit",
+              "buckets"
+            ],
+            "type": "object",
+            "description": "Reports per hour of today or per Tashkent day of the period, oldest first."
+          },
+          "groups": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/AdminClientErrorGroup"
+            },
+            "description": "The 20 groups with the most reports in the period, most first."
+          }
+        },
+        "required": [
+          "period",
+          "reports",
+          "fatal",
+          "platforms",
+          "appVersions",
+          "series",
+          "groups"
+        ],
+        "type": "object",
+        "description": "The client error statistics (Xatoliklar, docs/plan/P1-admin-insights.md): the stored reports carry no user and no stack; they are kept 90 days."
       }
     },
     "securitySchemes": {
@@ -7894,7 +8448,7 @@
     },
     "/api/admin/v1/ai": {
       "get": {
-        "description": "The AI centre for a period of Tashkent days, today included (today, 7d, 30d), against the period just before it of the same length so far; the month's cost against the budget; the last failures; the AI settings.",
+        "description": "The AI centre for a period of Tashkent days, today included (today, 7d, 30d), against the period just before it of the same length so far; the month's cost against the budget; the last failures; the AI settings. It also gives each part's latency of successful calls (median and 95th percentile) and the most frequent error codes of the failed calls.",
         "operationId": "getAdminAiCentre",
         "parameters": [
           {
@@ -11487,10 +12041,11 @@
           }
         },
         "security": [],
-        "summary": "Error reports from the apps (crash monitoring): scrubbed and written to the server log, never stored",
+        "summary": "Error reports from the apps (crash monitoring): scrubbed, written to the server log and stored without the stack for 90 days",
         "tags": [
           "service"
-        ]
+        ],
+        "description": "Logs each report (scrubbed). Each report is also stored without its stack, with no user, for 90 days, for the admin panel's error statistics."
       }
     },
     "/api/v1/color-profile": {
@@ -15575,6 +16130,143 @@
           "admin"
         ],
         "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/analytics": {
+      "get": {
+        "description": "The user analytics (Analitika) over the last 30 Tashkent days, today included: active users today, in 7 and in 30 days and the stickiness; active users and new accounts per day; eight weekly sign-up cohorts and how many came back after 1, 7 and 30 days; the users of the website and of the mobile app; and the first steps of the new accounts. Counts and shares only: no user.",
+        "operationId": "getAdminAnalytics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAnalytics"
+                }
+              }
+            },
+            "description": "User analytics"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "User analytics",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
+    },
+    "/api/admin/v1/client-errors": {
+      "get": {
+        "description": "The client error statistics (Xatoliklar) for a period of Tashkent days, today included (today, 7d, 30d), from the stored client error reports (kept 90 days; no user, no stack): the reports against the period before it of the same length so far, the fatal ones, per platform and app version, per hour (today) or day, and the most frequent error groups.",
+        "operationId": "getAdminClientErrors",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "period",
+            "required": false,
+            "schema": {
+              "default": "7d",
+              "enum": [
+                "today",
+                "7d",
+                "30d"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminClientErrors"
+                }
+              }
+            },
+            "description": "Client error statistics"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: VALIDATION_ERROR",
+            "x-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Client error statistics",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
       }
     }
   },

@@ -110,6 +110,20 @@ type AppSetting struct {
 	UpdatedAt time.Time
 }
 
+type ClientError struct {
+	ID         int64
+	At         time.Time
+	Platform   string
+	Kind       string
+	Fatal      bool
+	AppVersion string
+	OsVersion  *string
+	ErrorType  string
+	Message    string
+	Route      *string
+	OccurredAt *time.Time
+}
+
 type ColorProfile struct {
 	ID                  string
 	UserId              string

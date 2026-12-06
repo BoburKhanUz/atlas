@@ -537,10 +537,11 @@ func TestOldActiveDaysAreDeleted(t *testing.T) {
 }
 
 // The admin panel's records (docs/plan/B8.md): audit entries are kept 2 years
-// (owner decision D4), AI call records 13 months, and an admin session 30 days
-// after it ended (revoked, or expired, whichever came first). On 1 December
-// 2026 (UTC) the oldest kept are an entry of 1 December 2024, a record of 1
-// November 2025 and a session that ended on 1 November 2026. The cleanup runs
+// (owner decision D4), AI call records 13 months, client error reports 90 days
+// (docs/plan/P1-admin-insights.md) and an admin session 30 days after it ended
+// (revoked, or expired, whichever came first). On 1 December 2026 (UTC) the
+// oldest kept are an entry of 1 December 2024, a record of 1 November 2025, a
+// report of 2 September 2026 and a session that ended on 1 November 2026. The cleanup runs
 // through a connection whose time zone is not UTC: the cutoffs must not move.
 func TestOldAdminRecordsAreDeleted(t *testing.T) {
 	t.Parallel()
@@ -557,6 +558,11 @@ func TestOldAdminRecordsAreDeleted(t *testing.T) {
 	d.exec(`INSERT INTO "AiCall" (at, feature, provider, model, outcome, "latencyMs") VALUES
 		($1, 'kept', 'openai', 'm', 'ok', 1), ($2, 'gone', 'openai', 'm', 'ok', 1), ($3, 'recent', 'openai', 'm', 'ok', 1)`,
 		callKept, callGone, now.Add(-time.Hour))
+
+	reportKept, reportGone := time.Date(2026, 9, 2, 0, 0, 0, 0, time.UTC), time.Date(2026, 9, 1, 23, 59, 59, 0, time.UTC)
+	d.exec(`INSERT INTO "ClientError" (at, platform, kind, fatal, "appVersion", "errorType", message) VALUES
+		($1, 'android', 'flutter', false, '1', 'kept', 'm'), ($2, 'android', 'flutter', false, '1', 'gone', 'm'), ($3, 'ios', 'dart', true, '1', 'recent', 'm')`,
+		reportKept, reportGone, now.Add(-time.Hour))
 
 	ago := func(days int) time.Time { return now.Add(-time.Duration(days) * day) }
 	revoked := func(id string, at time.Time) {
@@ -582,7 +588,7 @@ func TestOldAdminRecordsAreDeleted(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if report.OldAuditEntries != 1 || report.OldAICalls != 1 || report.EndedAdminSessions != 4 {
+	if report.OldAuditEntries != 1 || report.OldAICalls != 1 || report.OldClientErrors != 1 || report.EndedAdminSessions != 4 {
 		t.Errorf("report %+v", report)
 	}
 	if got := d.ids(`SELECT string_agg(action, ',' ORDER BY action) FROM "AdminAuditLog"`); got != "kept,recent" {
@@ -590,6 +596,9 @@ func TestOldAdminRecordsAreDeleted(t *testing.T) {
 	}
 	if got := d.ids(`SELECT string_agg(feature, ',' ORDER BY feature) FROM "AiCall"`); got != "kept,recent" {
 		t.Errorf("AI call records left: %s", got)
+	}
+	if got := d.ids(`SELECT string_agg("errorType", ',' ORDER BY "errorType") FROM "ClientError"`); got != "kept,recent" {
+		t.Errorf("client error reports left: %s", got)
 	}
 	want := "expired-29-days-ago,expired-30-days-ago,live,revoked-29-days-ago,revoked-30-days-ago"
 	if got := d.ids(`SELECT string_agg(id, ',' ORDER BY id) FROM "AdminSession"`); got != want {

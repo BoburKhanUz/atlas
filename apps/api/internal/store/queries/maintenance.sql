@@ -80,6 +80,11 @@ DELETE FROM "AdminAuditLog" WHERE at < (atlas_now() - interval '2 years') AT TIM
 -- centre's figures and the month before it. Only ever added, as the audit log.
 DELETE FROM "AiCall" WHERE at < (atlas_now() - interval '13 months') AT TIME ZONE 'UTC';
 
+-- name: DeleteOldClientErrors :execrows
+-- Stored client error reports are kept 90 days (docs/plan/P1-admin-insights.md,
+-- owner decision of 2026-12-06).
+DELETE FROM "ClientError" WHERE at < (atlas_now() - interval '90 days') AT TIME ZONE 'UTC';
+
 -- name: DeleteEndedAdminSessions :execrows
 -- Admin sessions 30 days after they ended: revoked, or expired, whichever
 -- came first (LEAST skips a NULL revocation; "sign out everywhere" also

@@ -94,6 +94,8 @@ output-options:
     - putAdminAndroidPolicy
     - putAdminIosPolicy
     - putAdminMaintenanceSettings
+    - getAdminAnalytics
+    - getAdminClientErrors
     - blockAdminUser
     - unblockAdminUser
     - deleteAdminUser

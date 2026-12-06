@@ -1,8 +1,9 @@
 // Package clienterrors is the apps' error reports (POST
 // /api/v1/client-errors): our own crash monitoring, no third party. Each
-// report becomes one "client error" line in the server log; nothing is
-// stored. The apps scrub reports before sending; the same rules run again
-// here, then the Next.js log's redaction, as the Next.js server does
+// report becomes one "client error" line in the server log and is stored
+// without its stack for the admin panel for 90 days (Records). The apps
+// scrub reports before sending; the same rules run again here, then the
+// Next.js log's redaction, as the Next.js server does
 // (apps/web/src/server/client-errors.ts, src/lib/error-scrub.ts,
 // src/server/log.ts), held to it by testdata/golden/client-errors.json.
 package clienterrors
@@ -81,23 +82,52 @@ func redact(s string) string {
 	return scrubEmail.ReplaceAllLiteralString(s, "[REDACTED_EMAIL]")
 }
 
+// clean is a report as it is logged and stored: every text redacted, the
+// error texts scrubbed, the route normalised; an absent or empty stack and
+// route are nil. The log line (Fields) and the stored copy (stored) both
+// take it, so a rule added here reaches both.
+func clean(r Report) Report {
+	out := Report{
+		Platform: redact(r.Platform), AppVersion: redact(r.AppVersion), Kind: redact(r.Kind), Fatal: r.Fatal,
+		ErrorType: redact(Scrub(r.ErrorType)), Message: redact(Scrub(r.Message)),
+	}
+	if r.OSVersion != nil {
+		v := redact(*r.OSVersion)
+		out.OSVersion = &v
+	}
+	if r.Stack != nil && *r.Stack != "" {
+		v := redact(Scrub(*r.Stack))
+		out.Stack = &v
+	}
+	if r.Route != nil && *r.Route != "" {
+		v := redact(NormalizeRoute(*r.Route))
+		out.Route = &v
+	}
+	if r.OccurredAt != nil {
+		v := r.OccurredAt.UTC()
+		out.OccurredAt = &v
+	}
+	return out
+}
+
 // Fields are a report's log fields, in the Next.js order; an absent member
 // is not written.
 func Fields(r Report) []slog.Attr {
-	attrs := []slog.Attr{slog.String("platform", redact(r.Platform)), slog.String("appVersion", redact(r.AppVersion))}
-	if r.OSVersion != nil {
-		attrs = append(attrs, slog.String("osVersion", redact(*r.OSVersion)))
+	c := clean(r)
+	attrs := []slog.Attr{slog.String("platform", c.Platform), slog.String("appVersion", c.AppVersion)}
+	if c.OSVersion != nil {
+		attrs = append(attrs, slog.String("osVersion", *c.OSVersion))
 	}
-	attrs = append(attrs, slog.String("kind", redact(r.Kind)), slog.Bool("fatal", r.Fatal),
-		slog.String("errorType", redact(Scrub(r.ErrorType))), slog.String("message", redact(Scrub(r.Message))))
-	if r.Stack != nil && *r.Stack != "" {
-		attrs = append(attrs, slog.String("stack", redact(Scrub(*r.Stack))))
+	attrs = append(attrs, slog.String("kind", c.Kind), slog.Bool("fatal", c.Fatal),
+		slog.String("errorType", c.ErrorType), slog.String("message", c.Message))
+	if c.Stack != nil {
+		attrs = append(attrs, slog.String("stack", *c.Stack))
 	}
-	if r.Route != nil && *r.Route != "" {
-		attrs = append(attrs, slog.String("route", redact(NormalizeRoute(*r.Route))))
+	if c.Route != nil {
+		attrs = append(attrs, slog.String("route", *c.Route))
 	}
-	if r.OccurredAt != nil {
-		attrs = append(attrs, slog.String("occurredAt", r.OccurredAt.UTC().Format(time.RFC3339Nano)))
+	if c.OccurredAt != nil {
+		attrs = append(attrs, slog.String("occurredAt", c.OccurredAt.Format(time.RFC3339Nano)))
 	}
 	return attrs
 }
@@ -127,19 +157,25 @@ type Limiter interface {
 	Take(ctx context.Context, hits ...ratelimit.Hit) (ratelimit.Decision, error)
 }
 
+// Store keeps the reports (*Records).
+type Store interface {
+	StoreReports(ctx context.Context, reports []Report)
+}
+
 // Service takes the reports.
 type Service struct {
 	limiter Limiter
 	log     *slog.Logger
+	store   Store
 }
 
 // NewService returns the service.
-func NewService(limiter Limiter, log *slog.Logger) *Service {
-	return &Service{limiter: limiter, log: log}
+func NewService(limiter Limiter, log *slog.Logger, store Store) *Service {
+	return &Service{limiter: limiter, log: log, store: store}
 }
 
-// Report logs the reports of a request from addr (the client's address,
-// when it is known), within the limits.
+// Report logs and stores the reports of a request from addr (the client's
+// address, when it is known), within the limits.
 func (s *Service) Report(ctx context.Context, addr string, reports []Report) error {
 	hits := []ratelimit.Hit{ForAll.For("all")}
 	if addr != "" {
@@ -153,5 +189,6 @@ func (s *Service) Report(ctx context.Context, addr string, reports []Report) err
 		return &LimitedError{RetryAfter: decision.RetryAfter}
 	}
 	Log(ctx, s.log, reports)
+	s.store.StoreReports(ctx, reports)
 	return nil
 }

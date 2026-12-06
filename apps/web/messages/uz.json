@@ -190,7 +190,9 @@
         "settings": "Tizim sozlamalari",
         "status": "Tizim holati",
         "audit": "Audit jurnali",
-        "admins": "Adminlar"
+        "admins": "Adminlar",
+        "analytics": "Analitika",
+        "clientErrors": "Xatoliklar"
       },
       "period": {
         "label": "Davr",
@@ -487,7 +489,10 @@
         "at": "Vaqt",
         "code": "Xato kodi",
         "duration": "Davomiyligi",
-        "provider": "Provayder"
+        "provider": "Provayder",
+        "p50": "Median",
+        "p95": "95-persentil",
+        "outcome": "Natija"
       },
       "recentFailures": "So‘nggi xatolar",
       "recentNote": "Oxirgi 20 ta muvaffaqiyatsiz so‘rov, davrdan qat’i nazar. Foydalanuvchi, so‘rov va javob matni ko‘rsatilmaydi.",
@@ -508,7 +513,16 @@
         "colorAnalysis": "Rang tahlili"
       },
       "limits": "Kunlik limit (bir foydalanuvchiga)",
-      "limitValue": "Kuniga {limit} ta"
+      "limitValue": "Kuniga {limit} ta",
+      "speed": "Javob tezligi",
+      "speedNote": "Muvaffaqiyatli so‘rovlar: median va 95-persentil (so‘rovlarning 95% i shu vaqtdan tez).",
+      "errorCodes": "Xato turlari",
+      "errorCodesNote": "Davrdagi muvaffaqiyatsiz so‘rovlar, eng ko‘p uchraganlari (10 tagacha). Bekor qilingan so‘rovlar hisoblanmaydi.",
+      "noErrors": "Xato yo‘q",
+      "outcome": {
+        "timeout": "Vaqt tugadi",
+        "error": "Xato"
+      }
     },
     "settings": {
       "title": "Tizim sozlamalari",
@@ -610,6 +624,65 @@
       "none": "Yozuvlar topilmadi",
       "pastEnd": "Bu sahifada yozuv yo‘q. Jami: {total}",
       "noValue": "—"
+    },
+    "analytics": {
+      "title": "Analitika",
+      "private": "Foydalanuvchilar ko‘rsatilmaydi: faqat sonlar va ulushlar",
+      "range": "So‘nggi 30 kun ({from} – bugun)",
+      "activeToday": "Bugun faol",
+      "activeWeek": "7 kunda faol",
+      "activeMonth": "30 kunda faol",
+      "activeCaption": "Kirgan yoki seansini yangilagan",
+      "stickiness": "Qaytish darajasi (DAU/MAU)",
+      "stickinessCaption": "30 kunlik faollarning har kuni o‘rtacha qismi",
+      "chart": "Faol va yangi foydalanuvchilar · 30 kun",
+      "chartActive": "Faol",
+      "chartNew": "Yangi",
+      "retention": "Qaytib kelish",
+      "retentionNote": "Ro‘yxatdan o‘tgan haftasi bo‘yicha: necha kishi 1, 7 va 30 kundan keyin yana kirgan. Hali kelmagan kun ko‘rsatilmaydi.",
+      "cohort": "Ro‘yxatdan o‘tgan hafta",
+      "size": "Soni",
+      "day1": "1-kun",
+      "day7": "7-kun",
+      "day30": "30-kun",
+      "notYet": "hali emas",
+      "clients": "Qayerdan foydalanadi · 30 kun",
+      "clientsNote": "Ikkalasidan ham foydalangan kishi ikkala qatorda sanaladi.",
+      "web": "Veb-sayt",
+      "mobile": "Mobil ilova",
+      "funnel": "Yangi foydalanuvchilarning birinchi qadamlari · 30 kun",
+      "funnelNote": "So‘nggi 30 kunda ro‘yxatdan o‘tganlar; har bir qadam alohida sanaladi.",
+      "step": {
+        "registered": "Ro‘yxatdan o‘tdi",
+        "profile": "Profilni to‘ldirdi",
+        "wardrobe": "Kiyim qo‘shdi",
+        "outfit": "Obraz oldi",
+        "saved": "Obraz saqladi",
+        "stylist": "Stilistga yozdi"
+      }
+    },
+    "clientErrors": {
+      "title": "Xatoliklar",
+      "private": "Hisobotlarda foydalanuvchi va stack yo‘q; ular 90 kun saqlanadi",
+      "reports": "Xato hisobotlari",
+      "fatal": "Ilovani to‘xtatgan",
+      "fatalCaption": "Shu davrdagi hisobotlardan",
+      "platforms": "Platformalar bo‘yicha",
+      "platform": {
+        "android": "Android",
+        "ios": "iOS",
+        "web": "Veb-sayt"
+      },
+      "versions": "Ilova versiyalari bo‘yicha",
+      "chart": "Xato hisobotlari",
+      "chartLabel": "Hisobotlar",
+      "groups": "Eng ko‘p uchragan xatolar",
+      "groupsNote": "Bir xil platforma, tur, xato turi va xabar boshi bir guruhga birlashtirildi (20 tagacha).",
+      "error": "Xato",
+      "count": "Soni",
+      "lastAt": "Oxirgi marta",
+      "fatalCount": "{count} tasi ilovani to‘xtatgan",
+      "version": "Versiya {version}"
     }
   }
 }

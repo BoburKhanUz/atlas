@@ -30,6 +30,7 @@ func (s *Server) GetAdminAiCentre(ctx context.Context, request contract.GetAdmin
 		Totals:   aiFigures(c.Totals),
 		Previous: aiFigures(c.Previous),
 		Parts:    []contract.AdminAiPart{}, Models: []contract.AdminAiModel{}, RecentFailures: []contract.AdminAiFailure{},
+		Latency: []contract.AdminAiLatency{}, ErrorCodes: []contract.AdminAiErrorCode{},
 		Budget: contract.AdminAiBudget{
 			Month: c.Budget.Month, CostUsd: optionalNumber(c.Budget.CostUSD), BudgetUsd: optionalInt(c.Budget.BudgetUSD), Share: optionalNumber(c.Budget.Share),
 		},
@@ -51,6 +52,16 @@ func (s *Server) GetAdminAiCentre(ctx context.Context, request contract.GetAdmin
 		out.RecentFailures = append(out.RecentFailures, contract.AdminAiFailure{
 			At: f.At.UTC(), Feature: contract.AdminAiFailureFeature(f.Feature), Provider: f.Provider, Model: f.Model,
 			Outcome: contract.AdminAiFailureOutcome(f.Outcome), ErrorCode: f.ErrorCode, LatencyMs: f.LatencyMs,
+		})
+	}
+	for _, l := range c.Latency {
+		out.Latency = append(out.Latency, contract.AdminAiLatency{
+			Feature: contract.AdminAiLatencyFeature(l.Feature), Calls: l.Calls, P50Ms: optionalInt(l.P50), P95Ms: optionalInt(l.P95),
+		})
+	}
+	for _, e := range c.ErrorCodes {
+		out.ErrorCodes = append(out.ErrorCodes, contract.AdminAiErrorCode{
+			Feature: contract.AdminAiErrorCodeFeature(e.Feature), Outcome: contract.AdminAiErrorCodeOutcome(e.Outcome), ErrorCode: e.ErrorCode, Calls: e.Calls,
 		})
 	}
 	for _, r := range c.Settings.Routes {

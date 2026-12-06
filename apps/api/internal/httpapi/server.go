@@ -57,6 +57,9 @@ type Services struct {
 	AdminDashboard *admin.DashboardService
 	// AdminStatistics computes the wardrobe and outfit statistics.
 	AdminStatistics *admin.StatisticsService
+	// AdminInsights computes the user analytics and the client error
+	// statistics (P1).
+	AdminInsights *admin.InsightsService
 	// AdminSettings changes the settings' values (Tizim sozlamalari).
 	AdminSettings *admin.SettingsService
 	// AdminStatus reads the system status (Tizim holati).

@@ -83,6 +83,8 @@ export type AdminAiCentre = {
   parts: { feature: AiPart; figures: AiFigures }[]
   models: { provider: string; model: string; figures: AiFigures }[]
   recentFailures: { at: string; feature: AiPart; provider: string; model: string; outcome: 'timeout' | 'error'; errorCode: string; latencyMs: number }[]
+  latency: { feature: AiPart; calls: number; p50Ms: number | null; p95Ms: number | null }[]
+  errorCodes: { feature: AiPart; outcome: 'timeout' | 'error'; errorCode: string; calls: number }[]
   budget: AiBudget
   settings: {
     routes: { feature: AiPart; provider: string; model: string }[]
@@ -178,4 +180,33 @@ export type AdminOutfitStatistics = {
   feedback: { liked: number; disliked: number; saved: number; rejected: number }
   occasions: { byOccasion: { occasion: Occasion; candidates: number }[]; withoutOccasion: number }
   series: { unit: 'hour' | 'day'; buckets: { start: string; candidates: number; savedOutfits: number }[] }
+}
+
+/** A weekly sign-up cohort's day N: null until day N has ended for every member. */
+export type RetentionDay = { users: number | null; share: number | null }
+
+export type FunnelStepId = 'registered' | 'profile' | 'wardrobe' | 'outfit' | 'saved' | 'stylist'
+
+/** Analitika (docs/plan/P1-admin-insights.md): the last 30 Tashkent days; counts and shares only. */
+export type AdminAnalytics = {
+  from: string
+  to: string
+  activeUsers: { today: number; week: number; month: number; stickiness: number | null }
+  days: { day: string; active: number; newUsers: number }[]
+  retention: { from: string; to: string; size: number; day1: RetentionDay; day7: RetentionDay; day30: RetentionDay }[]
+  clients: { web: number; mobile: number }
+  funnel: { step: FunnelStepId; users: number; share: number | null }[]
+}
+
+export type ClientPlatform = 'android' | 'ios' | 'web'
+
+/** Xatoliklar (docs/plan/P1-admin-insights.md): the stored client error reports of a period. */
+export type AdminClientErrors = {
+  period: { key: Period; from: string; to: string }
+  reports: { current: number; previous: number }
+  fatal: number
+  platforms: { platform: ClientPlatform; reports: number }[]
+  appVersions: { appVersion: string; reports: number }[]
+  series: { unit: 'hour' | 'day'; buckets: { start: string; reports: number }[] }
+  groups: { platform: ClientPlatform; kind: string; errorType: string; message: string; reports: number; fatal: number; lastAt: string; appVersion: string }[]
 }
