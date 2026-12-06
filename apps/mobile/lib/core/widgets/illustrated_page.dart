@@ -21,12 +21,22 @@ class IllustrationLabel {
 /// One of the owner's illustrations (4:3, assets/illustrations) with its
 /// labels, scaled together. Decorative: screen readers skip it.
 class Illustration extends StatelessWidget {
-  const Illustration({super.key, required this.asset, this.labels = const []});
+  const Illustration({super.key, required this.asset});
 
   final String asset;
-  final List<IllustrationLabel> labels;
 
   static const aspectRatio = 1448 / 1086;
+
+  /// The words each picture has an empty place for. They go with the
+  /// picture, so no screen can show it with an empty pill or bubble.
+  static const labelsOf = <String, List<IllustrationLabel>>{
+    // The weather pill beside the sun.
+    'assets/illustrations/intro_outfit.webp': [IllustrationLabel('+18°', Rect.fromLTWH(0.68, 0.106, 0.135, 0.115))],
+    // The question bubble beside the avatar.
+    'assets/illustrations/intro_stylist.webp': [
+      IllustrationLabel('To‘yga nima kiyay?', Rect.fromLTWH(0.376, 0.152, 0.37, 0.092)),
+    ],
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -38,7 +48,7 @@ class Illustration extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               Image.asset(asset, fit: BoxFit.contain),
-              for (final label in labels)
+              for (final label in labelsOf[asset] ?? const <IllustrationLabel>[])
                 Positioned(
                   left: label.area.left * box.maxWidth,
                   top: label.area.top * box.maxHeight,
@@ -80,13 +90,11 @@ class IllustrationBlock extends StatelessWidget {
     required this.pictureHeight,
     required this.width,
     this.illustrationKey,
-    this.labels = const [],
     this.textInset = 0,
   });
 
   final String illustration;
   final Key? illustrationKey;
-  final List<IllustrationLabel> labels;
   final String title;
   final String message;
   final double pictureHeight;
@@ -107,7 +115,7 @@ class IllustrationBlock extends StatelessWidget {
         SizedBox(
           height: pictureHeight,
           child: Center(
-            child: Illustration(key: illustrationKey, asset: illustration, labels: labels),
+            child: Illustration(key: illustrationKey, asset: illustration),
           ),
         ),
         const SizedBox(height: AtlasSpacing.lg),

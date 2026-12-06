@@ -575,6 +575,10 @@ class _Composer extends ConsumerWidget {
     final weather = ref.watch(weatherControllerProvider.notifier).freshWeather;
     ref.watch(weatherControllerProvider);
     const events = [null, ...outfitOccasions];
+    // With large text the composer would take about 40% of a small screen:
+    // there the pencil makes room for the placeholder and the note folds to
+    // one line.
+    final compact = MediaQuery.textScalerOf(context).scale(10) > 13;
     return Padding(
       padding: const EdgeInsets.only(top: AtlasSpacing.xs, bottom: AtlasSpacing.sm),
       child: Column(
@@ -616,8 +620,10 @@ class _Composer extends ConsumerWidget {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              const LucideIcon(LucideGlyph.pencil, size: 20, color: AtlasColors.textSecondary),
-                              const SizedBox(width: AtlasSpacing.xs),
+                              if (!compact) ...[
+                                const LucideIcon(LucideGlyph.pencil, size: 20, color: AtlasColors.textSecondary),
+                                const SizedBox(width: AtlasSpacing.xs),
+                              ],
                               Expanded(
                                 child: TextField(
                                   key: const Key('chat.input'),
@@ -629,9 +635,16 @@ class _Composer extends ConsumerWidget {
                                   textInputAction: TextInputAction.newline,
                                   style: text.bodyLarge?.copyWith(color: AtlasColors.ink),
                                   decoration: InputDecoration(
-                                    hintText: 'Stilistga yozing…',
-                                    hintMaxLines: 1,
-                                    hintStyle: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                                    // Shrinks rather than ending in "…" (a narrow phone, large text).
+                                    hint: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(
+                                        'Stilistga yozing…',
+                                        maxLines: 1,
+                                        style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                                      ),
+                                    ),
                                     filled: false,
                                     border: InputBorder.none,
                                     enabledBorder: InputBorder.none,
@@ -661,31 +674,94 @@ class _Composer extends ConsumerWidget {
               },
             ),
           ),
-          const SizedBox(height: AtlasSpacing.xs),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 1),
-                  child: LucideIcon(LucideGlyph.info, size: 16, color: AtlasColors.textSecondary),
-                ),
-                const SizedBox(width: AtlasSpacing.xs),
-                Expanded(
-                  child: Text(
-                    [
-                      if (weather != null) 'Hozirgi ob-havo hisobga olinadi.',
-                      'Stilist suhbatda aytgan afzalliklaringizni eslab qolishi mumkin.',
-                    ].join(' '),
-                    key: const Key('chat.disclosure'),
-                    style: text.labelSmall?.copyWith(color: AtlasColors.textSecondary, fontWeight: FontWeight.w500),
-                  ),
-                ),
-              ],
-            ),
+          SizedBox(height: compact ? 0 : AtlasSpacing.xs),
+          _Disclosure(
+            text: [
+              if (weather != null) 'Hozirgi ob-havo hisobga olinadi.',
+              'Stilist suhbatda aytgan afzalliklaringizni eslab qolishi mumkin.',
+            ].join(' '),
+            foldable: compact,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// What the stylist takes into account and may remember, under the input.
+/// [foldable] (large text): one line ending in "…", a tap shows it whole
+/// and another folds it; screen readers always read it whole.
+class _Disclosure extends StatefulWidget {
+  const _Disclosure({required this.text, required this.foldable});
+  final String text;
+  final bool foldable;
+
+  @override
+  State<_Disclosure> createState() => _DisclosureState();
+}
+
+class _DisclosureState extends State<_Disclosure> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final folded = widget.foldable && !_open;
+    final row = Row(
+      crossAxisAlignment: folded ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 1),
+          child: LucideIcon(LucideGlyph.info, size: 16, color: AtlasColors.textSecondary),
+        ),
+        const SizedBox(width: AtlasSpacing.xs),
+        Expanded(
+          child: Text(
+            widget.text,
+            key: const Key('chat.disclosure'),
+            maxLines: folded ? 1 : null,
+            overflow: folded ? TextOverflow.ellipsis : null,
+            style: Theme.of(context).textTheme.labelSmall
+                ?.copyWith(color: AtlasColors.textSecondary, fontWeight: FontWeight.w500),
+          ),
+        ),
+        if (widget.foldable) ...[
+          const SizedBox(width: AtlasSpacing.xs),
+          LucideIcon(
+            _open ? LucideGlyph.chevronUp : LucideGlyph.chevronDown,
+            size: 16,
+            color: AtlasColors.textSecondary,
+          ),
+        ],
+      ],
+    );
+    if (!widget.foldable) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
+        child: row,
+      );
+    }
+    void toggle() => setState(() => _open = !_open);
+    return Semantics(
+      button: true,
+      expanded: _open,
+      label: widget.text,
+      onTap: toggle,
+      excludeSemantics: true,
+      // Its own transparent Material, so the ripple shows over the
+      // page's gradient.
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          key: const Key('chat.disclosure.toggle'),
+          onTap: toggle,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: kAtlasMinTouchTarget),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
+              child: row,
+            ),
+          ),
+        ),
       ),
     );
   }

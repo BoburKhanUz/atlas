@@ -266,6 +266,8 @@ void main() {
     expect(find.descendant(of: recent, matching: find.text('Hali obraz yo‘q')), findsOneWidget);
     final outfit = tester.widget<Image>(find.descendant(of: recent, matching: find.byType(Image)));
     expect((outfit.image as AssetImage).assetName, 'assets/illustrations/intro_outfit.webp');
+    // The picture's weather pill carries its words, as on the intro slide.
+    expect(find.descendant(of: recent, matching: find.text('+18°')), findsOneWidget);
   });
 
   for (final (w, scale) in [(360.0, 1.3), (375.0, 1.6), (393.0, 1.3), (412.0, 1.6)]) {

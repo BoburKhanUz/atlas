@@ -167,7 +167,7 @@ void main() {
     expect(find.text('Moslik 86%'), findsOneWidget);
     expect(find.text('Kiyimlar'), findsOneWidget);
     for (final (name, line) in [
-      ('Palto', 'Tashqi kiyim · Kulrang'),
+      ('Palto', 'Ustki kiyim · Kulrang'),
       ('Trikotaj', 'Ustki qism · Bej'),
       ('Klassik shim', 'Pastki qism · To‘q ko‘k'),
       ('Botinka', 'Poyabzal · Qora'),
@@ -440,7 +440,7 @@ void main() {
     expect(
       tester.getSemantics(_key('outfitDetail.item.coat1')),
       matchesSemantics(
-        label: 'Palto, Tashqi kiyim, Kulrang',
+        label: 'Palto, Ustki kiyim, Kulrang',
         isButton: true,
         hasEnabledState: true,
         isEnabled: true,

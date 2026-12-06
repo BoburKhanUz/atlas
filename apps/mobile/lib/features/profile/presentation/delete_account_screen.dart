@@ -207,6 +207,22 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       ];
     }
 
+    final pill = LooklyPillButton(
+      key: const Key('delete.confirm'),
+      label: 'Hisobni butunlay o‘chirish',
+      glyph: LucideGlyph.trash,
+      danger: true,
+      expand: true,
+      loading: busy,
+      onPressed: matches ? () => c.delete(typed: _typed.text) : null,
+    );
+    // The red pill stays on screen under the page (keyboard up included).
+    // With large text it would take the room the field needs, leaving a
+    // disabled button in view and the field that enables it out of view:
+    // there it is part of the page, right after the field. After a lost
+    // answer "Tekshirish" sits under its card instead.
+    final inPage = MediaQuery.textScalerOf(context).scale(10) > 13;
+
     return PopScope(
       canPop: !busy,
       child: Scaffold(
@@ -229,15 +245,16 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                         AtlasSpacing.screen,
                         AtlasSpacing.md,
                         AtlasSpacing.screen,
-                        AtlasSpacing.md + (unknown ? MediaQuery.paddingOf(context).bottom : 0),
+                        AtlasSpacing.md + (unknown || inPage ? MediaQuery.paddingOf(context).bottom : 0),
                       ),
-                      children: children,
+                      children: [
+                        ...children,
+                        if (!unknown && inPage) ...[const SizedBox(height: AtlasSpacing.md), pill],
+                      ],
                     ),
                   ),
                 ),
-                // The red pill stays on screen (keyboard up, large text); after a
-                // lost answer "Tekshirish" sits under its card instead.
-                if (!unknown)
+                if (!unknown && !inPage)
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       AtlasSpacing.screen,
@@ -245,15 +262,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                       AtlasSpacing.screen,
                       AtlasSpacing.md + MediaQuery.paddingOf(context).bottom,
                     ),
-                    child: LooklyPillButton(
-                      key: const Key('delete.confirm'),
-                      label: 'Hisobni butunlay o‘chirish',
-                      glyph: LucideGlyph.trash,
-                      danger: true,
-                      expand: true,
-                      loading: busy,
-                      onPressed: matches ? () => c.delete(typed: _typed.text) : null,
-                    ),
+                    child: pill,
                   ),
               ],
             ),

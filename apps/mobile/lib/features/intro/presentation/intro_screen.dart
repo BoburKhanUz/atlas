@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/illustrated_page.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../providers.dart';
@@ -12,12 +13,11 @@ import '../providers.dart';
 /// design/m5-intro-*.jpg).
 @immutable
 class _Slide {
-  const _Slide({required this.illustration, required this.title, required this.message, this.labels = const []});
+  const _Slide({required this.illustration, required this.title, required this.message});
 
   final String illustration;
   final String title;
   final String message;
-  final List<IllustrationLabel> labels;
 }
 
 const _slides = [
@@ -30,15 +30,11 @@ const _slides = [
     illustration: 'assets/illustrations/intro_outfit.webp',
     title: 'Har kuni tayyor obraz',
     message: 'Ob-havo va vaziyatga qarab garderobingizdan obraz tanlaymiz.',
-    // The empty weather pill beside the sun.
-    labels: [IllustrationLabel('+18°', Rect.fromLTWH(0.68, 0.106, 0.135, 0.115))],
   ),
   _Slide(
     illustration: 'assets/illustrations/intro_stylist.webp',
     title: 'Stilistdan so‘rang',
     message: 'Shaxsiy AI stilist savollaringizga garderobingiz asosida javob beradi.',
-    // The empty question bubble beside the avatar.
-    labels: [IllustrationLabel('To‘yga nima kiyay?', Rect.fromLTWH(0.376, 0.152, 0.37, 0.092))],
   ),
 ];
 
@@ -139,20 +135,25 @@ class _SlideView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // With large text the words can run past the slide's area: it scrolls,
+    // and its edges fade (over empty room when everything fits), so cut
+    // words show that there is more instead of looking lost.
     return LayoutBuilder(
-      builder: (context, constraints) => SingleChildScrollView(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: constraints.maxHeight),
-          child: Center(
-            child: IllustrationBlock(
-              illustration: slide.illustration,
-              labels: slide.labels,
-              title: slide.title,
-              message: slide.message,
-              textInset: AtlasSpacing.screen,
-              width: constraints.maxWidth,
-              // The full width, and at most 55% of the slide's height.
-              pictureHeight: math.min(constraints.maxHeight * 0.55, constraints.maxWidth / Illustration.aspectRatio),
+      builder: (context, constraints) => FadedEdges(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.md),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: math.max(0, constraints.maxHeight - 2 * AtlasSpacing.md)),
+            child: Center(
+              child: IllustrationBlock(
+                illustration: slide.illustration,
+                title: slide.title,
+                message: slide.message,
+                textInset: AtlasSpacing.screen,
+                width: constraints.maxWidth,
+                // The full width, and at most 55% of the slide's height.
+                pictureHeight: math.min(constraints.maxHeight * 0.55, constraints.maxWidth / Illustration.aspectRatio),
+              ),
             ),
           ),
         ),

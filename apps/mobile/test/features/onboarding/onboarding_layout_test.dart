@@ -197,6 +197,13 @@ void main() {
     expect(picture.bottom, lessThanOrEqualTo(title.top));
     expect(title.bottom, lessThanOrEqualTo(body.top));
     expect(picture.height, greaterThanOrEqualTo(180), reason: 'a large picture on a common phone');
+    // The picture's weather pill is not empty: it says "+18°", as on the
+    // intro slide, inside the pill's place on the picture.
+    final label = find.descendant(of: find.byKey(const Key('onboarding.illustration')), matching: find.text('+18°'));
+    expect(label, findsOneWidget);
+    final box = tester.getRect(label);
+    expect(box.left, greaterThan(picture.left + picture.width * 0.6));
+    expect(box.bottom, lessThan(picture.top + picture.height * 0.3));
   });
 
   testWidgets('the like and dislike cards carry a thumbs up and a thumbs down', (tester) async {

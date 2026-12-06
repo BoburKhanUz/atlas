@@ -68,7 +68,13 @@ void main() {
       expect(tester.getSize(find.byKey(const Key('chat.send'))), const Size(52, 52));
       expect(tester.getSize(find.byKey(const Key('chat.back'))), const Size(48, 48));
       expect(tester.getSize(find.byKey(const Key('chat.event.work'))).height, greaterThanOrEqualTo(48));
-      expectWhole(tester, find.byKey(const Key('chat.disclosure')), 'the disclosure');
+      if (scale <= 1.3) {
+        expectWhole(tester, find.byKey(const Key('chat.disclosure')), 'the disclosure');
+      } else {
+        // Folded to one line with large text; the compact composer test
+        // checks it whole after a tap.
+        expect(tester.widget<Text>(find.byKey(const Key('chat.disclosure'))).maxLines, 1);
+      }
       // The composer above the bottom edge.
       expect(tester.getRect(find.byKey(const Key('chat.input'))).bottom, lessThanOrEqualTo(h - bottom));
 
@@ -86,6 +92,95 @@ void main() {
       expect(find.text('15:00'), findsNothing, reason: 'times are local clock times');
     });
   }
+
+  Future<void> openThread(WidgetTester tester, StylistApp app) async {
+    await app.tap(find.byKey(const Key('stylist.conversation.c1')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+  }
+
+  const note = 'Stilist suhbatda aytgan afzalliklaringizni eslab qolishi mumkin.';
+
+  for (final (w, h, top, bottom) in [
+    (390.0, 844.0, 47.0, 34.0),
+    (360.0, 740.0, 24.0, 16.0),
+    (320.0, 568.0, 20.0, 0.0),
+  ]) {
+    testWidgets('$w×$h at text 1.6: a compact composer — the note on one line, whole on a tap; the '
+        'placeholder whole; the conversation keeps most of the screen', (tester) async {
+      final app = await start(tester, w, h, top, bottom, 1.6);
+      await openThread(tester, app);
+      expect(tester.takeException(), isNull);
+
+      // The note: one line, ending in "…", read whole by screen readers.
+      final disclosure = find.byKey(const Key('chat.disclosure'));
+      expect(tester.widget<Text>(disclosure).maxLines, 1);
+      expect(tester.renderObject<RenderParagraph>(disclosure).didExceedMaxLines, isTrue);
+      final semantics = tester.ensureSemantics();
+      expect(find.bySemanticsLabel(RegExp(RegExp.escape(note))), findsOneWidget);
+      semantics.dispose();
+
+      // No pencil: its room goes to the placeholder, which shows whole (no
+      // "…"). On the narrowest phone it shrinks a little (about 10% at
+      // 320 pt), never below its size at text 1.3 (measured as drawn).
+      final input = find.ancestor(of: find.byKey(const Key('chat.input')), matching: find.byType(LooklyCard)).first;
+      expect(
+        find.descendant(
+          of: input,
+          matching: find.byWidgetPredicate((w) => w is LucideIcon && w.glyph == LucideGlyph.pencil),
+        ),
+        findsNothing,
+      );
+      final hint = find.text('Stilistga yozing…');
+      final laidOut = tester.renderObject<RenderParagraph>(hint);
+      expect(laidOut.didExceedMaxLines, isFalse);
+      expect(
+        tester.getRect(hint).width,
+        greaterThanOrEqualTo(laidOut.size.width * 1.3 / 1.6),
+        reason: 'not smaller than at text 1.3',
+      );
+      if (w >= 360) expect(tester.getRect(hint).width, closeTo(laidOut.size.width, 0.5), reason: 'not shrunk');
+
+      // The composer (the occasions, the input, the note with its 48 pt
+      // toggle) within a third of the screen (it took about 40% before):
+      // the conversation keeps the rest.
+      final composerTop = tester.getRect(find.byKey(const Key('chat.event.none'))).top;
+      final composerBottom = tester.getRect(find.byKey(const Key('chat.disclosure.toggle'))).bottom;
+      expect(composerBottom - composerTop, lessThanOrEqualTo(h / 3));
+
+      // A tap shows the whole note; another folds it again. The toggle is 48 pt.
+      final toggle = find.byKey(const Key('chat.disclosure.toggle'));
+      expect(tester.getSize(toggle).height, greaterThanOrEqualTo(48));
+      await app.tap(toggle);
+      expect(tester.widget<Text>(disclosure).maxLines, isNull);
+      expect(tester.renderObject<RenderParagraph>(disclosure).didExceedMaxLines, isFalse);
+      expectWhole(tester, disclosure, 'the whole note');
+      expect(tester.getRect(disclosure).bottom, lessThanOrEqualTo(h - bottom), reason: 'on screen');
+      await app.tap(toggle);
+      expect(tester.widget<Text>(disclosure).maxLines, 1);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('390×844 at text 1.0: the composer as in the mockup — the whole note, the pencil, nothing to tap', (
+    tester,
+  ) async {
+    final app = await start(tester, 390, 844, 47, 34, 1.0);
+    await openThread(tester, app);
+    final disclosure = find.byKey(const Key('chat.disclosure'));
+    expect(tester.widget<Text>(disclosure).maxLines, isNull);
+    expect(tester.renderObject<RenderParagraph>(disclosure).didExceedMaxLines, isFalse);
+    expect(find.textContaining('eslab qolishi mumkin'), findsOneWidget);
+    expect(find.byKey(const Key('chat.disclosure.toggle')), findsNothing);
+    final input = find.ancestor(of: find.byKey(const Key('chat.input')), matching: find.byType(LooklyCard)).first;
+    expect(
+      find.descendant(
+        of: input,
+        matching: find.byWidgetPredicate((w) => w is LucideIcon && w.glyph == LucideGlyph.pencil),
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('a conversation\'s messages show their time on the phone\'s clock', (tester) async {
     final app = StylistApp(tester);

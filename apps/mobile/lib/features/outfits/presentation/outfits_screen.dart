@@ -10,6 +10,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/format/uzbek_date.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/atlas_page.dart';
+import '../../../core/widgets/illustrated_page.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_header_card.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
@@ -356,11 +357,14 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.all(AtlasSpacing.lg),
       child: Column(
         children: [
-          Image.asset(
-            savedOnly ? 'assets/illustrations/empty_saved.webp' : 'assets/illustrations/intro_outfit.webp',
-            height: 220,
-            excludeFromSemantics: true,
-          ),
+          if (savedOnly)
+            Image.asset('assets/illustrations/empty_saved.webp', height: 220, excludeFromSemantics: true)
+          else
+            // With its "+18°" (the picture's weather pill is empty without it).
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 220),
+              child: const Illustration(asset: 'assets/illustrations/intro_outfit.webp'),
+            ),
           const SizedBox(height: AtlasSpacing.md),
           Text(
             savedOnly ? 'Saqlangan obrazlar yo‘q' : 'Hali obraz yo‘q',

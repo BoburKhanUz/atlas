@@ -403,10 +403,16 @@ void main() {
   for (final (w, h, top, bottom, scale) in [
     (390.0, 844.0, 47.0, 34.0, 1.0),
     (390.0, 844.0, 47.0, 34.0, 1.6),
+    (360.0, 740.0, 24.0, 16.0, 1.6),
     (320.0, 568.0, 20.0, 0.0, 1.0),
     (320.0, 568.0, 20.0, 0.0, 1.6),
   ]) {
-    testWidgets('$w×$h at text $scale: nothing cut, inside the margins, the pill pinned and 48 pt', (tester) async {
+    // With large text the pill is part of the page, right after the field
+    // that enables it (a pinned pill took the room the field needed, so
+    // the field was out of view under a disabled button).
+    final large = scale > 1.3;
+    testWidgets('$w×$h at text $scale: nothing cut, inside the margins, the pill 48 pt and '
+        '${large ? 'right after the field, in the page' : 'pinned under the page'}', (tester) async {
       _phone(tester, w: w, h: h, top: top, bottom: bottom);
       tester.platformDispatcher.textScaleFactorTestValue = scale;
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -415,12 +421,6 @@ void main() {
       final back = tester.getRect(_key('delete.back'));
       expect(back.height, greaterThanOrEqualTo(48 - 0.01));
       expect(back.top, greaterThanOrEqualTo(top));
-
-      final pill = tester.getRect(_key('delete.confirm'));
-      expect(pill.height, greaterThanOrEqualTo(48 - 0.01));
-      expect(pill.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5));
-      expect(pill.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5));
-      expect(pill.bottom, lessThanOrEqualTo(h - bottom + 0.5), reason: 'above the home indicator');
 
       expectWhole(tester, 'top');
       for (var i = 0; i < 40; i++) {
@@ -436,11 +436,17 @@ void main() {
         position.jumpTo((position.pixels + h / 2).clamp(0, position.maxScrollExtent));
         await tester.pump();
       }
-      expect(
-        tester.getRect(_key('delete.typed')).bottom,
-        lessThanOrEqualTo(tester.getRect(_key('delete.confirm')).top),
-        reason: 'the field scrolls clear of the pill',
-      );
+      // At the end of the page: the pill whole, inside the margins, above
+      // the home indicator, with the field above it and on screen.
+      expect(find.descendant(of: _list(), matching: _key('delete.confirm')), large ? findsOneWidget : findsNothing);
+      final pill = tester.getRect(_key('delete.confirm'));
+      expect(pill.height, greaterThanOrEqualTo(48 - 0.01));
+      expect(pill.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5));
+      expect(pill.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5));
+      expect(pill.bottom, lessThanOrEqualTo(h - bottom + 0.5), reason: 'above the home indicator');
+      final field = tester.getRect(_key('delete.typed'));
+      expect(field.top, greaterThanOrEqualTo(tester.getRect(_list()).top - 0.5), reason: 'the field in view');
+      expect(field.bottom, lessThanOrEqualTo(pill.top), reason: 'the field scrolls clear of the pill');
       expect(tester.takeException(), isNull);
     });
 
@@ -460,7 +466,7 @@ void main() {
     });
   }
 
-  testWidgets('320×568 at text 1.6 with the keyboard up and a refusal: nothing overflows, the pill shows', (
+  testWidgets('320×568 at text 1.6 with the keyboard up and a refusal: nothing overflows, the pill scrolls into view', (
     tester,
   ) async {
     _phone(tester, w: 320, h: 568, top: 20, bottom: 0);
@@ -478,7 +484,12 @@ void main() {
     await tester.pump();
     await app.settle();
     expect(tester.takeException(), isNull);
+    // The pill is in the page at this size: it scrolls into view above the
+    // keyboard, the refusal with it.
+    await tester.drag(_list(), const Offset(0, -2000));
+    await app.settle();
     final pill = tester.getRect(_key('delete.confirm'));
     expect(pill.bottom, lessThanOrEqualTo(568 - 253 + 0.5), reason: 'above the keyboard');
+    expect(tester.getRect(_key('delete.failed')).bottom, lessThanOrEqualTo(pill.top));
   });
 }

@@ -16,14 +16,16 @@ abstract final class OutfitLabels {
   };
 
   /// Saved roles (`top`, `bottom`, `shoes`, `accessory`) and the layering
-  /// roles of a generated outfit (`dress`, `outerwear`, `footwear`).
+  /// roles of a generated outfit (`dress`, `outerwear`, `footwear`). A coat
+  /// is "Ustki kiyim", the wardrobe category's name (and the server's and
+  /// the stylist's), so one garment has one name.
   static const _roles = {
     'top': 'Ustki qism',
     'bottom': 'Pastki qism',
     'shoes': 'Poyabzal',
     'accessory': 'Aksessuar',
     'dress': 'Ko‘ylak',
-    'outerwear': 'Tashqi kiyim',
+    'outerwear': 'Ustki kiyim',
     'footwear': 'Poyabzal',
   };
 

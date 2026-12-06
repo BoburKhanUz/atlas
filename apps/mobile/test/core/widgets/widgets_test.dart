@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:atlas_mobile/core/design/theme.dart';
+import 'package:atlas_mobile/core/widgets/illustrated_page.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/skeleton.dart';
@@ -100,5 +103,12 @@ void main() {
       expect(find.bySemanticsLabel('Yuklanmoqda'), findsOneWidget);
       handle.dispose();
     });
+  });
+
+  test('every picture with labels is a real asset, so no label is lost to a typo or a rename', () {
+    expect(Illustration.labelsOf, isNotEmpty);
+    for (final asset in Illustration.labelsOf.keys) {
+      expect(File(asset).existsSync(), isTrue, reason: asset);
+    }
   });
 }

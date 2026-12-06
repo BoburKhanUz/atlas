@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/design/tokens.dart';
+import 'package:atlas_mobile/core/widgets/faded_edges.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/features/intro/intro_gate.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart' show TextSelection;
-import 'package:flutter/widgets.dart' show Key, Offset, Size, SizedBox;
+import 'package:flutter/widgets.dart' show Key, Offset, Scrollable, ScrollableState, Size, SizedBox;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -150,5 +152,58 @@ void main() {
     await tap(tester, 'intro.next');
     final pill = tester.widget<LooklyPillButton>(find.widgetWithText(LooklyPillButton, 'Boshlash'));
     expect(pill.filled, isTrue);
+  });
+
+  const messages = [
+    'Lookly ularni o‘zi taniydi va garderobingizga qo‘shadi.',
+    'Ob-havo va vaziyatga qarab garderobingizdan obraz tanlaymiz.',
+    'Shaxsiy AI stilist savollaringizga garderobingiz asosida javob beradi.',
+  ];
+
+  Finder slideScroll(String message) => find.ancestor(of: find.text(message), matching: find.byType(Scrollable)).first;
+
+  for (final (w, h, scale) in [(360.0, 740.0, 1.6), (320.0, 568.0, 1.6)]) {
+    testWidgets('$w×$h at text $scale: words past a slide\'s area fade out at its edge, and scroll into view whole', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(w, h);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpApp(tester);
+      for (final (i, message) in messages.indexed) {
+        expect(
+          find.ancestor(of: find.text(message), matching: find.byType(FadedEdges)),
+          findsOneWidget,
+          reason: 'slide ${i + 1}: a cut edge fades, never a hard cut',
+        );
+        await tester.drag(slideScroll(message), const Offset(0, -2000));
+        await settle(tester);
+        final area = tester.getRect(slideScroll(message));
+        final text = tester.getRect(find.text(message));
+        expect(
+          text.bottom,
+          lessThanOrEqualTo(area.bottom - AtlasSpacing.md + 0.5),
+          reason: 'slide ${i + 1}: clear of the fade',
+        );
+        if (i < messages.length - 1) await tap(tester, 'intro.next');
+      }
+    });
+  }
+
+  testWidgets('390×844 at text 1.0: every slide fits, its words clear of the faded edges', (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpApp(tester);
+    for (final (i, message) in messages.indexed) {
+      final area = tester.getRect(slideScroll(message));
+      final text = tester.getRect(find.text(message));
+      expect(text.bottom, lessThanOrEqualTo(area.bottom - AtlasSpacing.md + 0.5), reason: 'slide ${i + 1}');
+      final position = tester.state<ScrollableState>(slideScroll(message)).position;
+      expect(position.maxScrollExtent, 0, reason: 'slide ${i + 1}: nothing to scroll');
+      if (i < messages.length - 1) await tap(tester, 'intro.next');
+    }
   });
 }

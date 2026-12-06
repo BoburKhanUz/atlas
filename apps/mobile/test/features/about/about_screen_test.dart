@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/links/link_launcher.dart';
 import 'package:atlas_mobile/core/widgets/faded_edges.dart';
+import 'package:atlas_mobile/core/widgets/lookly_card.dart';
 import 'package:atlas_mobile/core/widgets/lookly_settings_row.dart';
+import 'package:atlas_mobile/core/widgets/lookly_top_bar.dart';
 import 'package:atlas_mobile/core/widgets/skeleton.dart';
 import 'package:atlas_mobile/features/about/presentation/about_screen.dart';
 import 'package:atlas_mobile/features/legal/presentation/legal_document_screen.dart';
@@ -143,6 +145,29 @@ void main() {
     expect(find.byType(AboutScreen), findsNothing);
     expect(app.container.read(routerProvider).routerDelegate.currentConfiguration.uri.path, AtlasRoutes.profile);
   });
+
+  for (final (w, h, top, bottom, scale) in [(390.0, 844.0, 47.0, 34.0, 1.0), (360.0, 740.0, 24.0, 16.0, 1.6)]) {
+    testWidgets('$w×$h at text $scale: the header is the other pushed pages\' one — round back button, '
+        'title centred and whole, no capsule', (tester) async {
+      tester.view.physicalSize = Size(w * 3, h * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+      tester.view.viewPadding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await openAbout(tester);
+      final bar = find.byType(LooklyTopBar);
+      expect(bar, findsOneWidget);
+      expect(find.descendant(of: bar, matching: find.byKey(const Key('about.back'))), findsOneWidget);
+      expect(find.descendant(of: bar, matching: find.text('Ilova haqida')), findsOneWidget);
+      expect(find.ancestor(of: find.byKey(const Key('about.back')), matching: find.byType(LooklyCard)), findsNothing);
+      final title = tester.getRect(find.text('Ilova haqida'));
+      expect(title.center.dx, moreOrLessEquals(w / 2, epsilon: 0.5), reason: 'centred on the screen');
+      expect(title.left, greaterThanOrEqualTo(tester.getRect(find.byKey(const Key('about.back'))).right));
+      expect(tester.renderObject<RenderParagraph>(find.text('Ilova haqida')).didExceedMaxLines, isFalse);
+    });
+  }
 
   testWidgets('the page fades out under the header instead of covering its shadow', (tester) async {
     await openAbout(tester);

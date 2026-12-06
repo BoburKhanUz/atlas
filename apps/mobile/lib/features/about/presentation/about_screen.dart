@@ -14,8 +14,8 @@ import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_mark.dart';
 import '../../../core/widgets/lookly_settings_row.dart';
+import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
-import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart';
 
 /// "Ilova haqida" (the owner's mockup `design/m5-about.jpg`, in the approved
@@ -42,41 +42,12 @@ class AboutScreen extends ConsumerWidget {
           bottom: false,
           child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xxs, AtlasSpacing.screen, 0),
-                child: LooklyCard(
-                  padding: const EdgeInsets.fromLTRB(
-                    AtlasSpacing.xxs,
-                    AtlasSpacing.xxs,
-                    AtlasSpacing.md,
-                    AtlasSpacing.xxs,
-                  ),
-                  radius: const BorderRadius.all(Radius.circular(AtlasRadii.pill)),
-                  child: Row(
-                    children: [
-                      RoundIconButton(
-                        key: const Key('about.back'),
-                        glyph: LucideGlyph.chevronLeft,
-                        label: 'Orqaga',
-                        onPressed: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
-                      ),
-                      const SizedBox(width: AtlasSpacing.xs),
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            'Ilova haqida',
-                            style: text.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
-                              color: AtlasColors.ink,
-                              fontSize: 21,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              // The pushed pages' header (round back button, centred title),
+              // as in the mockup.
+              LooklyTopBar(
+                title: 'Ilova haqida',
+                backKey: const Key('about.back'),
+                onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
               ),
               Expanded(
                 child: FadedEdges(
