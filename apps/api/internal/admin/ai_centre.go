@@ -170,6 +170,20 @@ func NewAISettings(cfg config.AI, color AIRoute, prompts PromptVersions) AISetti
 	return out
 }
 
+// AILatency is the latency of a part's successful calls (P1.2): their
+// number, median and 95th percentile (nil without a call).
+type AILatency struct {
+	Feature  ai.Feature
+	Calls    int
+	P50, P95 *int
+}
+
+// AIErrorCode is the failed calls of a part with one outcome and error code.
+type AIErrorCode struct {
+	Feature, Outcome, ErrorCode string
+	Calls                       int
+}
+
 // AICentre is the AI centre of a period.
 type AICentre struct {
 	Period         string
@@ -179,6 +193,8 @@ type AICentre struct {
 	Parts          []AIPart
 	Models         []AIModel
 	RecentFailures []AIFailure
+	Latency        []AILatency
+	ErrorCodes     []AIErrorCode
 	Budget         AIBudget
 	Settings       AISettings
 }
@@ -241,6 +257,17 @@ func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, er
 		for _, f := range quota.Limited() {
 			out.Parts = append(out.Parts, AIPart{Feature: f, Figures: current.parts[f]})
 		}
+		if out.Latency, err = latencyOf(ctx, q, w); err != nil {
+			return err
+		}
+		codes, err := q.AdminAiErrorCodes(ctx, store.AdminAiErrorCodesParams{FromAt: instant(w.from), ToAt: instant(w.end)})
+		if err != nil {
+			return fmt.Errorf("read the error codes: %w", err)
+		}
+		out.ErrorCodes = []AIErrorCode{}
+		for _, r := range codes {
+			out.ErrorCodes = append(out.ErrorCodes, AIErrorCode{Feature: r.Feature, Outcome: r.Outcome, ErrorCode: r.ErrorCode, Calls: int(r.Calls)})
+		}
 		failures, err := q.AdminAiRecentFailures(ctx)
 		if err != nil {
 			return fmt.Errorf("read the last failures: %w", err)
@@ -255,6 +282,29 @@ func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, er
 	})
 	if err != nil {
 		return AICentre{}, fmt.Errorf("ai centre: %w", err)
+	}
+	return out, nil
+}
+
+// latencyOf is each part's latency of successful calls in w, in the order
+// of the parts.
+func latencyOf(ctx context.Context, q *store.Queries, w window) ([]AILatency, error) {
+	rows, err := q.AdminAiLatency(ctx, store.AdminAiLatencyParams{FromAt: instant(w.from), ToAt: instant(w.end)})
+	if err != nil {
+		return nil, fmt.Errorf("read the latency: %w", err)
+	}
+	byPart := map[string]store.AdminAiLatencyRow{}
+	for _, r := range rows {
+		byPart[r.Feature] = r
+	}
+	out := []AILatency{}
+	for _, f := range quota.Limited() {
+		l := AILatency{Feature: f}
+		if r, ok := byPart[string(f)]; ok && r.Calls > 0 {
+			p50, p95 := int(r.P50Ms), int(r.P95Ms)
+			l.Calls, l.P50, l.P95 = int(r.Calls), &p50, &p95
+		}
+		out = append(out, l)
 	}
 	return out, nil
 }

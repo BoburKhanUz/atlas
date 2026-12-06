@@ -2,7 +2,7 @@
 
 import { useId, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { Boxes, CircleCheck, Clock, Coins, Cpu, KeyRound, Layers, Settings2, Sparkles, TriangleAlert, Wallet } from 'lucide-react'
+import { Boxes, CircleCheck, Clock, Coins, Cpu, Gauge, KeyRound, Layers, ListOrdered, Settings2, Sparkles, TriangleAlert, Wallet } from 'lucide-react'
 import { formatCount, formatPercent, formatSeconds, formatUsd, tashkentDateTime, tashkentDay } from '@/lib/admin/format'
 import { AI_ERROR_LABELS, AI_PART_LABELS, AI_PROVIDER_LABELS, labelOf } from '@/lib/admin/labels'
 import type { AdminAiCentre, AiFigures } from '@/lib/admin/types'
@@ -16,8 +16,10 @@ import { useAdminData } from './use-admin-data'
 /**
  * AI markazi (docs/plan/B8.md: Page map, B8.4): the period's AI calls, tokens,
  * cost, failure share and average time, per part and per model; the last 20
- * failed calls (no user, no prompt, no answer: the API sends none); the
- * budget; and the server's AI settings, read only. One answer (GET
+ * failed calls (no user, no prompt, no answer: the API sends none); each
+ * part's speed and the period's error types (P1.2,
+ * docs/plan/P1-admin-insights.md); the budget; and the server's AI settings,
+ * read only. One answer (GET
  * /ai?period) fills every card.
  */
 
@@ -203,6 +205,96 @@ function Failures({ c }: { c: AdminAiCentre }) {
   )
 }
 
+/** P1.2: each part's median and 95th percentile time of its successful calls. */
+function Speed({ c }: { c: AdminAiCentre }) {
+  const t = useTranslations('admin.ai')
+  const none = <NoData className="justify-end text-sm" />
+  return (
+    <Card title={t('speed')} icon={Gauge}>
+      <p className="-mt-2 text-sm text-muted-foreground">{t('speedNote')}</p>
+      {c.latency.every((l) => l.calls === 0) ? (
+        <NoData className="text-base" />
+      ) : (
+        <Scroll label={t('speed')}>
+          <table className="w-full min-w-[26rem] border-collapse text-left text-[15px]">
+            <caption className="sr-only">{t('speed')}</caption>
+            <thead>
+              <tr className="border-b border-border/70 text-sm text-muted-foreground">
+                <th scope="col" className={TH}>
+                  {t('columns.part')}
+                </th>
+                {(['calls', 'p50', 'p95'] as const).map((col) => (
+                  <th key={col} scope="col" className={cn(TH, 'text-right')}>
+                    {t(`columns.${col}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {c.latency.map((l) => (
+                <tr key={l.feature} className="border-b border-border/70 last:border-0">
+                  <th scope="row" className={cn(TD, 'font-normal')}>
+                    {AI_PART_LABELS[l.feature]}
+                  </th>
+                  <td className={cn(TD, 'text-right tabular-nums')}>{formatCount(l.calls)}</td>
+                  <td className={cn(TD, 'text-right tabular-nums')}>{l.p50Ms === null ? none : formatSeconds(l.p50Ms)}</td>
+                  <td className={cn(TD, 'text-right tabular-nums')}>{l.p95Ms === null ? none : formatSeconds(l.p95Ms)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
+      )}
+    </Card>
+  )
+}
+
+/** P1.2: the period's failed calls per part, outcome and error code, most frequent first. */
+function ErrorCodes({ c }: { c: AdminAiCentre }) {
+  const t = useTranslations('admin.ai')
+  return (
+    <Card title={t('errorCodes')} icon={ListOrdered}>
+      <p className="-mt-2 text-sm text-muted-foreground">{t('errorCodesNote')}</p>
+      {c.errorCodes.length === 0 ? (
+        <p className="flex items-center gap-2 font-semibold text-success">
+          <CircleCheck aria-hidden className="size-5" />
+          {t('noErrors')}
+        </p>
+      ) : (
+        <Scroll label={t('errorCodes')}>
+          <table className="w-full min-w-[30rem] border-collapse text-left text-[15px]">
+            <caption className="sr-only">{t('errorCodes')}</caption>
+            <thead>
+              <tr className="border-b border-border/70 text-sm text-muted-foreground">
+                {(['part', 'outcome', 'code', 'calls'] as const).map((col) => (
+                  <th key={col} scope="col" className={cn(TH, col === 'calls' && 'text-right')}>
+                    {t(`columns.${col}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {c.errorCodes.map((e) => (
+                <tr key={`${e.feature}/${e.outcome}/${e.errorCode}`} className="border-b border-border/70 align-top last:border-0">
+                  <td className={TD}>{AI_PART_LABELS[e.feature]}</td>
+                  <td className={TD}>{t(`outcome.${e.outcome}`)}</td>
+                  <td className={TD}>
+                    <span className="flex flex-col">
+                      <span>{labelOf(AI_ERROR_LABELS, e.errorCode)}</span>
+                      <code className="text-sm text-muted-foreground">{e.errorCode}</code>
+                    </span>
+                  </td>
+                  <td className={cn(TD, 'text-right tabular-nums font-bold')}>{formatCount(e.calls)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroll>
+      )}
+    </Card>
+  )
+}
+
 function Section({ icon: Icon, title, children }: { icon: typeof KeyRound; title: string; children: ReactNode }) {
   const id = useId()
   return (
@@ -295,6 +387,10 @@ export function AiCentrePage() {
           <Parts c={result.data} />
           <BudgetCard budget={result.data.budget} canChange={superAdmin} />
           <Models c={result.data} />
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <Speed c={result.data} />
+            <ErrorCodes c={result.data} />
+          </div>
           <Failures c={result.data} />
           <Settings c={result.data} />
         </>

@@ -28,7 +28,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | Generated API client equals the contract | `tool/openapi/generate_api.sh --check` in CI |
 | Account deletion in the app | Profile → delete account; widget and backend tests; public page `/delete-account` (W0) |
 | Privacy policy and terms at a public address | `/privacy`, `/terms` on the website, linked in the app. The texts are drafts until legal review (below) |
-| Crash reports | Dart errors and Android native crashes reach the server log (`POST /api/v1/client-errors`, `docs/ai/monitoring.md`) |
+| Crash reports | Dart errors and Android native crashes reach the server log and are kept without the stack for 90 days for the admin panel (`POST /api/v1/client-errors`, `docs/ai/monitoring.md`) |
 | Old apps are sent to the store | The per-platform policy in the admin panel (`LOOKLY_MIN_APP_VERSION` for requests without a platform); the update screen with the owner's store link or the built-in Google Play link (M7, P0, `docs/plan/M7.md`, `docs/plan/P0-app-policy.md`); device check A48 |
 | A new version is offered; the app can be paused | The optional update sheet ("Keyinroq": 3 days per version) and the maintenance screen (P0.5, `docs/plan/P0-app-policy.md`); device checks A49, A50 |
 | A demo account for store reviewers | `lookly demo-seed` (B7.8) |
@@ -44,7 +44,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | Upload key and Play App Signing | Owner, with Claude's steps | The key stays outside the repository (a GitHub secret and a password manager) |
 | Version for the store | Claude, at release | `pubspec.yaml` `version` and `build_info.dart` together (a test keeps them equal); the server's release commit recorded |
 | Release App Bundle on the internal testing track | Claude builds, owner uploads | Internal → closed → production; staged rollout 1% → 5% → 20% → 100% |
-| Data safety form | Owner, with Claude's draft | Account e-mail and name, style preferences, wardrobe photos (EXIF removed), approximate location (sent rounded, not stored), selfie (analysed once, colours kept), chat messages, crash reports |
+| Data safety form | Owner, with Claude's draft | Account e-mail and name, style preferences, wardrobe photos (EXIF removed), approximate location (sent rounded, not stored), selfie (analysed once, colours kept), chat messages, crash reports (kept 90 days on our server, no stack) |
 | Store listing in Uzbek: text, screenshots, content rating | Owner, with Claude's draft | The rating questionnaire must agree with the age rule: 13 and older, 13 to 17 with a parent's or guardian's consent |
 | AI-generated content labelled in the app | Decide in M6 | The stylist and the outfit explanations come from AI; check what Google Play asks for at submission |
 | Legal texts final | Owner: company name and a lawyer | The privacy policy and terms carry draft placeholders; changing them bumps the legal version |

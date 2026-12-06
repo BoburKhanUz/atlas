@@ -199,7 +199,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 			Pool: pool, Keys: keys, Client: models, Quotas: quotas, Monitor: monitor, Route: cfg.AI.Stylist, Rollout: cfg.AI.Rollout, Log: log,
 		}),
 		Colors:          color.NewService(pool, pictures, monitor, records, quotas, log),
-		Reports:         clienterrors.NewService(limiter, log),
+		Reports:         clienterrors.NewService(limiter, log, clienterrors.NewRecords(pool, log)),
 		Settings:        settings,
 		Admin:           admins,
 		AdminAccounts:   admin.NewAccounts(admin.AccountsConfig{Service: adminAccounts, Limiter: limiter, Queue: queue, MailEnabled: cfg.Mail.Enabled()}),
@@ -207,6 +207,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		AdminAI:         admin.NewAICentre(pool, settings, AdminAISettings(cfg.AI)),
 		AdminDashboard:  admin.NewDashboard(pool, settings),
 		AdminStatistics: admin.NewStatistics(pool),
+		AdminInsights:   admin.NewInsights(pool),
 		AdminSettings:   adminSettings,
 		AdminStatus: admin.NewSystemStatus(admin.SystemStatusConfig{
 			Pool: pool, Storage: storage.CheckOf(images), Jobs: jobs.Scheduled(),

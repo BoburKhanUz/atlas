@@ -12,6 +12,56 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const adminAiErrorCodes = `-- name: AdminAiErrorCodes :many
+SELECT r."feature", r."outcome", COALESCE(r."errorCode", 'unknown')::text AS error_code, count(*)::int AS calls
+  FROM "AiCall" r
+ WHERE r."at" >= $1::timestamptz AND r."at" < $2::timestamptz
+   AND r."outcome" <> 'ok' AND r."errorCode" IS DISTINCT FROM 'cancelled'
+   AND NOT (r."feature" = 'color_analysis' AND r."errorCode" IN ('invalid_request', 'error'))
+ GROUP BY 1, 2, 3
+ ORDER BY calls DESC, 1, 2, 3
+ LIMIT 10
+`
+
+type AdminAiErrorCodesParams struct {
+	FromAt pgtype.Timestamptz
+	ToAt   pgtype.Timestamptz
+}
+
+type AdminAiErrorCodesRow struct {
+	Feature   string
+	Outcome   string
+	ErrorCode string
+	Calls     int32
+}
+
+// The failed calls of [from, to) (the failure rule above) per part, outcome
+// and error code, most frequent first, at most 10.
+func (q *Queries) AdminAiErrorCodes(ctx context.Context, arg AdminAiErrorCodesParams) ([]AdminAiErrorCodesRow, error) {
+	rows, err := q.db.Query(ctx, adminAiErrorCodes, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AdminAiErrorCodesRow
+	for rows.Next() {
+		var i AdminAiErrorCodesRow
+		if err := rows.Scan(
+			&i.Feature,
+			&i.Outcome,
+			&i.ErrorCode,
+			&i.Calls,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const adminAiFigures = `-- name: AdminAiFigures :many
 WITH c AS (
   SELECT r."feature", r."provider", r."model", r."latencyMs", r."inputTokens", r."outputTokens", r."costUsd",
@@ -84,6 +134,54 @@ func (q *Queries) AdminAiFigures(ctx context.Context, arg AdminAiFiguresParams) 
 			&i.OutputTokens,
 			&i.CostUsd,
 			&i.Unpriced,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const adminAiLatency = `-- name: AdminAiLatency :many
+SELECT r."feature", count(*)::int AS calls,
+       (percentile_disc(0.5) WITHIN GROUP (ORDER BY r."latencyMs"))::int AS p50_ms,
+       (percentile_disc(0.95) WITHIN GROUP (ORDER BY r."latencyMs"))::int AS p95_ms
+  FROM "AiCall" r
+ WHERE r."at" >= $1::timestamptz AND r."at" < $2::timestamptz AND r."outcome" = 'ok'
+ GROUP BY r."feature"
+`
+
+type AdminAiLatencyParams struct {
+	FromAt pgtype.Timestamptz
+	ToAt   pgtype.Timestamptz
+}
+
+type AdminAiLatencyRow struct {
+	Feature string
+	Calls   int32
+	P50Ms   int32
+	P95Ms   int32
+}
+
+// The successful calls of [from, to) per part: their number and the median
+// and 95th percentile of their latency (P1.2, docs/plan/P1-admin-insights.md).
+func (q *Queries) AdminAiLatency(ctx context.Context, arg AdminAiLatencyParams) ([]AdminAiLatencyRow, error) {
+	rows, err := q.db.Query(ctx, adminAiLatency, arg.FromAt, arg.ToAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AdminAiLatencyRow
+	for rows.Next() {
+		var i AdminAiLatencyRow
+		if err := rows.Scan(
+			&i.Feature,
+			&i.Calls,
+			&i.P50Ms,
+			&i.P95Ms,
 		); err != nil {
 			return nil, err
 		}

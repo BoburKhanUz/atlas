@@ -1,6 +1,9 @@
 package contracttest
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // The validator must reject what the contract forbids, including 3.1
 // keywords (const, oneOf by const) and the lookahead email pattern.
@@ -37,6 +40,28 @@ func TestTheValidatorEnforcesTheContract(t *testing.T) {
 		schema := Document(t).Components.Schemas[c.schema].Value
 		if err := visit(schema, []byte(c.body)); (err == nil) != c.ok {
 			t.Errorf("%s %s: want ok=%v, got err=%v", c.schema, c.body, c.ok, err)
+		}
+	}
+}
+
+// The client error statistics serve stored reports as they were accepted:
+// the kinds and platforms a report may have are the ones the admin answer
+// may show (docs/plan/P1-admin-insights.md), or a stored report would break
+// the admin page's contract.
+func TestTheClientErrorStatisticsShowEveryKindAReportMayHave(t *testing.T) {
+	t.Parallel()
+	schemas := Document(t).Components.Schemas
+	enum := func(schema, property string) []string {
+		var out []string
+		for _, v := range schemas[schema].Value.Properties[property].Value.Enum {
+			out = append(out, v.(string))
+		}
+		slices.Sort(out)
+		return out
+	}
+	for _, property := range []string{"kind", "platform"} {
+		if report, group := enum("ClientErrorReport", property), enum("AdminClientErrorGroup", property); !slices.Equal(report, group) || len(report) == 0 {
+			t.Errorf("%s: a report may have %v, the admin answer shows %v", property, report, group)
 		}
 	}
 }

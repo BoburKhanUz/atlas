@@ -315,6 +315,27 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 	})
 	// 00009_feedback_index: the outfit statistics' feedback by time.
 	want[`index public."OutfitFeedback_createdAt_idx"`] = `CREATE INDEX "OutfitFeedback_createdAt_idx" ON public."OutfitFeedback" USING btree ("createdAt")`
+	// 00010_client_error: the stored client error reports.
+	maps.Copy(want, map[string]string{
+		`column public."ClientError"."appVersion"`:                     `text not null`,
+		`column public."ClientError"."errorType"`:                      `text not null`,
+		`column public."ClientError"."occurredAt"`:                     `timestamp with time zone`,
+		`column public."ClientError"."osVersion"`:                      `text`,
+		`column public."ClientError".at`:                               `timestamp with time zone not null default now()`,
+		`column public."ClientError".fatal`:                            `boolean not null`,
+		`column public."ClientError".id`:                               `bigint not null identity a`,
+		`column public."ClientError".kind`:                             `text not null`,
+		`column public."ClientError".message`:                          `text not null`,
+		`column public."ClientError".platform`:                         `text not null`,
+		`column public."ClientError".route`:                            `text`,
+		`constraint public."ClientError"."ClientError_pkey"`:           `PRIMARY KEY (id)`,
+		`constraint public."ClientError"."ClientError_platform_check"`: `CHECK ((platform = ANY (ARRAY['android'::text, 'ios'::text, 'web'::text])))`,
+		`index public."ClientError_at_idx"`:                            `CREATE INDEX "ClientError_at_idx" ON public."ClientError" USING btree (at)`,
+		`index public."ClientError_pkey"`:                              `CREATE UNIQUE INDEX "ClientError_pkey" ON public."ClientError" USING btree (id)`,
+		`rows public."ClientError"`:                                    `0`,
+		`table public."ClientError"`:                                   `r`,
+		`table public."ClientError_id_seq"`:                            `S`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -644,4 +665,39 @@ func TestTheFeedbackIndexMigrationKeepsTheRowsAndRollsBack(t *testing.T) {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 	feedback("after the roll back")
+}
+
+// 00010 adds a table only: the accounts stay, and rolling back leaves the
+// schema of 00009.
+func TestTheClientErrorMigrationKeepsTheRowsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 9)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now())`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 10); err != nil {
+		t.Fatalf("migrate up to 10: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "ClientError" (platform, kind, fatal, "appVersion", "errorType", message) VALUES ('android', 'flutter', false, '1.0.0', 'StateError', 'm')`); err != nil {
+		t.Fatalf("store a report: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "ClientError" (platform, kind, fatal, "appVersion", "errorType", message) VALUES ('windows', 'flutter', false, '1.0.0', 'StateError', 'm')`); err == nil {
+		t.Error("a report of an unknown platform was stored")
+	}
+	if _, err := p.DownTo(ctx, 9); err != nil {
+		t.Fatalf("roll back to 00009: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 9))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User"`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("after the roll back: %d accounts (%v), want 1", n, err)
+	}
 }

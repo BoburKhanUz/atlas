@@ -43,6 +43,8 @@ English term.
 | **AI budget** | AI byudjeti | The monthly AI cost limit in dollars a Super Admin sets; warnings e-mailed at 70% and 90%. It never stops the AI. | quota (that is per user), cap |
 | **Outfit generation record** | — | One row per outfit generation that answered (`OutfitGeneration`): when, whose, the occasion, how many candidates; no text. | |
 | **Active day** | Faollik | A Tashkent day on which a user signed in or refreshed a session (`UserActiveDay`); active users are counted from these. | visit, login count |
+| **Retention cohort** | Qaytib kelish | The accounts created in one week and the share of them active exactly 1, 7 and 30 days after their sign-up day (Analitika, P1.1). | churn table |
+| **Client error report** | Xato hisoboti | One error the app or a web page sent to `POST /api/v1/client-errors`: scrubbed, logged, and stored without the stack for 90 days (`ClientError`); no user. | crash log, bug report |
 | **System status** | Tizim holati | The panel's page of the database, worker, storage, AI and versions, each with its state. | health page (that is `/api/health`) |
 | **Released version** | Joriy versiya | The app version (`x.y.z`) that is out in the stores, one for Android and iOS (P0); its build number (`latestBuild` in the API) is information only. The installed app's own version is its build metadata (`pubspec.yaml`). | current build, newest app |
 | **Release status** | Holat | Where the released version is on one platform: Chiqarilmagan, Ko‘rib chiqilmoqda, Bosqichma-bosqich chiqarilmoqda, Chiqarilgan. Only "Chiqarilgan" offers the update and allows force update. | store status |

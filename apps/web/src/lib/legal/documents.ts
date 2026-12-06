@@ -50,7 +50,7 @@ const PRIVACY: LegalDocument = {
         '• Joylashuv: ob-havo uchun ruxsat bersangiz, taxminiy joylashuvingiz (taxminan 1 km aniqlikkacha yaxlitlanadi) yoki siz tanlagan shahar. Joylashuv serverda hisobingizga bog‘lab saqlanmaydi; tanlagan shahringiz faqat qurilmangizda saqlanadi.',
         '• Faollik kunlari: ilovadan qaysi kunlari foydalanganingiz (har kunning birinchi kirish vaqti). Bu faqat umumiy statistika uchun ishlatiladi va 62 kundan keyin o‘chiriladi.',
         '• Texnik ma’lumotlar: kirish sessiyalari (qurilma nomi, ilova yoki brauzer turi). IP manzilingiz faqat suiiste’molni cheklash uchun vaqtincha ishlatiladi va saqlanmaydi. Xizmat jurnallariga xabarlaringiz, rasmlaringiz va email manzilingiz yozilmaydi.',
-        '• Xatolar haqidagi hisobotlar: ilovada yoki veb-sahifada xato yuz bersa, uning texnik tavsifi (xato turi va matni, ilova versiyasi, qurilma va tizim turi, ochiq ekran) bizning serverimizga yuboriladi va xizmat jurnaliga yoziladi. Hisobotdan email manzillari, tokenlar va havola parametrlari olib tashlanadi; u hisobingizga bog‘lanmaydi va uchinchi tomonga berilmaydi.',
+        '• Xatolar haqidagi hisobotlar: ilovada yoki veb-sahifada xato yuz bersa, uning texnik tavsifi (xato turi va matni, ilova versiyasi, qurilma va tizim turi, ochiq ekran) bizning serverimizga yuboriladi, xizmat jurnaliga yoziladi va xizmat sifatini kuzatish uchun 90 kun saqlanadi (xatoning dastur ichidagi izi saqlanmaydi). Hisobotdan email manzillari, tokenlar va havola parametrlari olib tashlanadi; u hisobingizga bog‘lanmaydi va uchinchi tomonga berilmaydi.',
       ],
     },
     {
@@ -81,7 +81,7 @@ const PRIVACY: LegalDocument = {
         'Ma’lumotlaringiz hisobingiz mavjud bo‘lguncha saqlanadi. Kiyim, obraz va rang profilini istalgan vaqtda alohida o‘chirishingiz mumkin. Stilist suhbatlarini hozircha alohida o‘chirib bo‘lmaydi: ular hisob bilan birga o‘chiriladi.',
         'Hisobni o‘chirsangiz, barcha ma’lumotlaringiz va rasmlaringiz darhol o‘chiriladi. Zaxira nusxalardan ular [zaxira nusxalar saqlanish muddati] ichida o‘chib ketadi.',
         'Bitta istisno: administratorlar hisobingiz bilan qilgan amallar (hisob kartasini ochish, hisobni cheklash, cheklovni olish yoki o‘chirish) xavfsizlik uchun administratorlar amallari jurnaliga email manzilingiz bilan yoziladi. Bu yozuvlar hisob o‘chirilgandan keyin ham 2 yil saqlanadi, so‘ng o‘chiriladi.',
-        'Parolni tiklash havolasi 60 daqiqa amal qiladi va ishlatilgach o‘chiriladi. Xizmat jurnallari, jumladan xatolar haqidagi hisobotlar, [jurnallar saqlanish muddati] saqlanadi.',
+        'Parolni tiklash havolasi 60 daqiqa amal qiladi va ishlatilgach o‘chiriladi. Xizmat jurnallari, jumladan xatolar haqidagi hisobotlar, [jurnallar saqlanish muddati] saqlanadi; xatolar haqidagi hisobotlarning statistika uchun saqlangan nusxasi 90 kundan keyin o‘chiriladi.',
       ],
     },
     {

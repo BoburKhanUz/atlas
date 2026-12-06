@@ -38,6 +38,7 @@ type Report struct {
 	OldActiveDays               int64
 	OldAuditEntries             int64
 	OldAICalls                  int64
+	OldClientErrors             int64
 	EndedAdminSessions          int64
 }
 
@@ -55,6 +56,7 @@ func (r Report) LogValue() slog.Value {
 		slog.Int64("oldActiveDays", r.OldActiveDays),
 		slog.Int64("oldAuditEntries", r.OldAuditEntries),
 		slog.Int64("oldAICalls", r.OldAICalls),
+		slog.Int64("oldClientErrors", r.OldClientErrors),
 		slog.Int64("endedAdminSessions", r.EndedAdminSessions),
 	)
 }
@@ -135,6 +137,10 @@ func (s *Service) Cleanup(ctx context.Context) (Report, error) {
 			}},
 			{"delete old AI call records", func() (err error) {
 				r.OldAICalls, err = q.DeleteOldAICalls(ctx)
+				return err
+			}},
+			{"delete old client error reports", func() (err error) {
+				r.OldClientErrors, err = q.DeleteOldClientErrors(ctx)
 				return err
 			}},
 			{"delete ended admin sessions", func() (err error) {

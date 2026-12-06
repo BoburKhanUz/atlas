@@ -25,7 +25,8 @@ func clientReports(body contract.ClientErrorsRequest) []clienterrors.Report {
 	return out
 }
 
-// ReportClientErrors: the apps' error reports, logged and never stored. No
+// ReportClientErrors: the apps' error reports, logged and stored without
+// their stack for the admin panel (clienterrors.Records). No
 // session is needed (errors happen before sign-in too). The gate's body
 // rule has judged the body.
 func (s *Server) ReportClientErrors(ctx context.Context, request contract.ReportClientErrorsRequestObject) (contract.ReportClientErrorsResponseObject, error) {

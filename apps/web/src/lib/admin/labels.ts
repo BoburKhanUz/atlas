@@ -29,6 +29,8 @@ export const AI_ERROR_LABELS: Record<string, string> = {
   provider_error: 'Provayder xatosi',
   // apps/api/internal/ai/client.go: a failure that is not the provider's (the server's own).
   error: 'Ichki xato',
+  // The record has no error code (P1.2's error types name it so).
+  unknown: 'Noma’lum',
 }
 
 /** Who answers a part (AdminAiRoute.provider): the colour analysis is the app's own (its model is the analysis' version). */

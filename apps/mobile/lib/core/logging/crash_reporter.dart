@@ -47,7 +47,8 @@ abstract final class ErrorScrub {
 typedef ErrorReportSender = Future<void> Function(List<ClientErrorReport> reports);
 
 /// Crash monitoring on our own server (POST /api/v1/client-errors, written to
-/// its log, never stored): Flutter framework errors and uncaught async errors.
+/// its log and stored without the stack for 90 days): Flutter framework errors
+/// and uncaught async errors.
 /// Each distinct error once, at most [maxPerRun] per app run, sent in batches
 /// of [maxBatch] shortly after the first one. No user id; every text goes
 /// through [ErrorScrub]. A failing send is dropped and never reported itself.

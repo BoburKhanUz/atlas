@@ -188,6 +188,20 @@ func (q *Queries) DeleteOldAdminAuditEntries(ctx context.Context) (int64, error)
 	return result.RowsAffected(), nil
 }
 
+const deleteOldClientErrors = `-- name: DeleteOldClientErrors :execrows
+DELETE FROM "ClientError" WHERE at < (atlas_now() - interval '90 days') AT TIME ZONE 'UTC'
+`
+
+// Stored client error reports are kept 90 days (docs/plan/P1-admin-insights.md,
+// owner decision of 2026-12-06).
+func (q *Queries) DeleteOldClientErrors(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldClientErrors)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteOldRotatedSessions = `-- name: DeleteOldRotatedSessions :execrows
 DELETE FROM "Session"
  WHERE "id" IN (

@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Activity, ArrowLeft, Bot, UserCog, FileText, CreditCard, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeft, Bot, Bug, ChartLine, UserCog, FileText, CreditCard, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded, errorText } from '@/lib/admin/api'
 import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
@@ -24,10 +24,12 @@ type NavItem = { href: string; key: string; icon: LucideIcon }
 // The menu in the design's order; Adminlar is the Super Admin's.
 const NAV: NavItem[] = [
   { href: '/admin', key: 'dashboard', icon: LayoutGrid },
+  { href: '/admin/analytics', key: 'analytics', icon: ChartLine },
   { href: '/admin/users', key: 'users', icon: Users },
   { href: '/admin/wardrobe', key: 'wardrobe', icon: Shirt },
   { href: '/admin/outfits', key: 'outfits', icon: Images },
   { href: '/admin/ai', key: 'ai', icon: Bot },
+  { href: '/admin/errors', key: 'clientErrors', icon: Bug },
 ]
 // After Obuna va to‘lovlar.
 const NAV_AFTER: NavItem[] = [

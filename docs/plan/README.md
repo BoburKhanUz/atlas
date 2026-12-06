@@ -77,6 +77,7 @@ an AI server of our own, so the AI cost no longer grows with OpenAI's and Gemini
 | W1 (within B7) | The user web pages retired (ADR 0012); what remains (landing, legal, reset link, admin) calls the Go API only | No server module imported by pages; e2e green |
 | W2 | Admin panel UI, with the landing page's settings (store links and their state) (spec `B8.md`, built with B8; started at `caa987f`; **done** 2026-12-06 with B8, approved by the owner) | Admin Playwright specs green |
 | P0 | The mobile app's version policy per platform and the maintenance mode, set in the admin panel (spec `P0-app-policy.md`; owner request and decisions 2026-12-06; started at `dfdb6a3`). Server and panel built (P0.1–P0.4); the app's part (P0.5) built 2026-12-06 (device checks A48–A50 pending); production only with the owner's go-ahead | Gate, settings and contract tests green; admin Playwright specs green; P0.5: the app's tests green |
+| P1 | Admin insights: Analitika (active users, retention, web/mobile, first steps), the AI centre's speed and error types, and Xatoliklar (client error reports stored 90 days) (spec `P1-admin-insights.md`; owner request 2026-12-06; started at `b9bdec9`; **built** 2026-12-06, owner approval of the whole stage). P1.4 (feature flags) waits until the app can read them | Integration, contract and migration tests green; admin Playwright specs green |
 
 ## Final
 

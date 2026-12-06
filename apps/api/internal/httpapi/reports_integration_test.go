@@ -38,7 +38,7 @@ func clientErrorLines(a *api) []map[string]any {
 	return out
 }
 
-func TestReportsAreLoggedScrubbedAndNeverNeedASession(t *testing.T) {
+func TestReportsAreLoggedStoredScrubbedAndNeverNeedASession(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{})
 	got := a.do(call{path: reportsPath, body: reportBody(2)})
@@ -60,9 +60,10 @@ func TestReportsAreLoggedScrubbedAndNeverNeedASession(t *testing.T) {
 	if strings.Contains(a.logs(), "aziza@example.uz") {
 		t.Error("an address reached the log")
 	}
-	// Nothing is stored.
-	if n := query[int](a, `SELECT count(*)::int FROM information_schema.tables WHERE table_name ILIKE '%clienterror%'`); n != 0 {
-		t.Errorf("%d tables", n)
+	// Each is stored for the admin panel, scrubbed and without its stack
+	// (admin_insights_integration_test.go has the rest).
+	if n := query[int](a, `SELECT count(*)::int FROM "ClientError" WHERE message = 'Bad state for [REDACTED_EMAIL]' AND route = '/wardrobe/item/:id'`); n != 3 {
+		t.Errorf("%d stored reports", n)
 	}
 	bad := a.do(call{path: reportsPath, body: map[string]any{"reports": []any{}}})
 	a.is(bad, http.StatusBadRequest, "VALIDATION_ERROR")
