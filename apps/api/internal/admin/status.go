@@ -10,6 +10,7 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"lookly/internal/apppolicy"
 	"lookly/internal/store"
 )
 
@@ -394,4 +395,19 @@ func openAIState(calls, failed int, medianMs int64) OpenAIStatus {
 		out.State = StateSlow
 	}
 	return out
+}
+
+// AppPolicyState is the state of the Ilova siyosati card
+// (docs/plan/P0-app-policy.md): down while the policy in force is not the
+// stored one (stale or unavailable: nothing more is refused than before,
+// and maintenance may not be in force); slow while a stored setting is not
+// valid and is ignored; ok otherwise.
+func AppPolicyState(snap apppolicy.Snapshot) string {
+	switch {
+	case snap.State != apppolicy.OK:
+		return StateDown
+	case len(snap.Policy.Invalid) > 0:
+		return StateSlow
+	}
+	return StateOK
 }

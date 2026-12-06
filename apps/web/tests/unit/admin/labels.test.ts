@@ -11,6 +11,9 @@ import {
   CLIENT_LABELS,
   JOB_LABELS,
   labelOf,
+  MAINTENANCE_STATE_LABELS,
+  POLICY_STATE_LABELS,
+  RELEASE_STATUS_LABELS,
   STATUS_STATE_LABELS,
   ROLE_LABELS,
   TWO_FACTOR_LABELS,
@@ -50,6 +53,13 @@ describe('the panel names every value the contract sends', () => {
     expect(Object.keys(ADMIN_STATUS_LABELS).sort()).toEqual([...schemas.AdminAccount.properties.status.enum].sort())
     expect(Object.keys(TWO_FACTOR_LABELS).sort()).toEqual([...schemas.AdminAccount.properties.twoFactor.enum].sort())
     expect(ADMIN_STATUS_LABELS).toEqual({ active: 'Faol', disabled: 'O‘chirilgan', invited: 'Taklif yuborilgan' })
+  })
+  it('the mobile app’s release states, maintenance states and policy states (docs/plan/P0-app-policy.md)', () => {
+    expect(Object.keys(RELEASE_STATUS_LABELS)).toEqual(enumOf('AdminAppReleaseStatus'))
+    expect(Object.keys(MAINTENANCE_STATE_LABELS)).toEqual(schemas.AdminMaintenanceSettings.properties.state.enum)
+    expect(Object.keys(POLICY_STATE_LABELS)).toEqual(schemas.AdminAppPolicyEffective.properties.policy.enum)
+    expect(Object.keys(POLICY_STATE_LABELS)).toEqual(schemas.AdminSystemStatus.properties.appPolicy.properties.policy.enum)
+    expect(RELEASE_STATUS_LABELS.released).toBe('Chiqarilgan')
   })
   it('audit actions', () => {
     expect(Object.keys(AUDIT_ACTION_LABELS).sort()).toEqual([...enumOf('AdminAuditAction')].sort())

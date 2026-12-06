@@ -30,12 +30,17 @@ type SettingsService struct {
 	service  *Service
 	limiter  Limiter
 	settings *appsettings.Service
+	saved    func(context.Context)
 }
 
 // NewSettings is a SettingsService; settings reads the values back.
 func NewSettings(service *Service, limiter Limiter, settings *appsettings.Service) *SettingsService {
 	return &SettingsService{service: service, limiter: limiter, settings: settings}
 }
+
+// AfterSave sets what runs after each save has committed: the app policy's
+// cache reads the settings again, so the gate applies a save at once.
+func (s *SettingsService) AfterSave(fn func(context.Context)) { s.saved = fn }
 
 // Save stores the values a Super Admin saved (key → value; nil clears the
 // key) and writes one audit entry per value that changed. Each value must
@@ -49,6 +54,9 @@ func (s *SettingsService) Save(ctx context.Context, who Identity, values map[str
 	}
 	if err := s.save(ctx, who, values); err != nil {
 		return appsettings.Settings{}, err
+	}
+	if s.saved != nil {
+		s.saved(ctx)
 	}
 	return s.settings.All(ctx)
 }
@@ -80,6 +88,23 @@ func (s *SettingsService) save(ctx context.Context, who Identity, values map[str
 		old := map[string]string{}
 		for _, r := range rows {
 			old[r.Key] = r.Value
+		}
+		// The rules between the policy's values are checked against what is
+		// stored, under the lock (docs/plan/P0-app-policy.md, Validation).
+		if touchesPolicy(values) {
+			policyRows, err := q.AppSettings(ctx, appsettings.PolicyKeys())
+			if err != nil {
+				return fmt.Errorf("read the app policy: %w", err)
+			}
+			stored := map[string]string{}
+			for _, r := range policyRows {
+				if appsettings.Valid(r.Key, r.Value) {
+					stored[r.Key] = r.Value
+				}
+			}
+			if refusal := policyRefusal(stored, values, s.service.now()); refusal != nil {
+				return refusal
+			}
 		}
 		for _, key := range keys {
 			before, had := old[key]

@@ -58,6 +58,19 @@ const SETTING_LABELS: Record<string, string> = {
   'store.googlePlayUrl': 'Google Play havolasi',
   'store.appStoreUrl': 'App Store havolasi',
   'ai.monthlyBudgetUsd': 'AI byudjeti',
+  'app.latestVersion': 'Joriy versiya',
+  'app.latestBuild': 'Build raqami',
+  'app.releaseNotes': 'Yangilanish izohi',
+  'app.android.minimumVersion': 'Android: minimal versiya',
+  'app.android.forceUpdate': 'Android: majburiy yangilash',
+  'app.android.status': 'Android: holat',
+  'app.ios.minimumVersion': 'iOS: minimal versiya',
+  'app.ios.forceUpdate': 'iOS: majburiy yangilash',
+  'app.ios.status': 'iOS: holat',
+  'maintenance.enabled': 'Texnik tanaffus',
+  'maintenance.message': 'Texnik tanaffus: xabar',
+  'maintenance.startsAt': 'Texnik tanaffus: boshlanish',
+  'maintenance.endsAt': 'Texnik tanaffus: tugash',
 }
 
 export function settingLabel(key: string): string {

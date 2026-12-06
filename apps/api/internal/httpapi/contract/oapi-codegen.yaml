@@ -90,6 +90,10 @@ output-options:
     - putAdminSupportSettings
     - putAdminStoreSettings
     - putAdminAiBudgetSettings
+    - putAdminMobileAppSettings
+    - putAdminAndroidPolicy
+    - putAdminIosPolicy
+    - putAdminMaintenanceSettings
     - blockAdminUser
     - unblockAdminUser
     - deleteAdminUser

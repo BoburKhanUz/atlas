@@ -141,7 +141,9 @@ deploy/compose.sh up -d --wait api web caddy
 
 ### Sending old apps to the update screen
 
-`LOOKLY_MIN_APP_VERSION` in `deploy/server.env` is the oldest app version the server still serves (`x.y.z`, such as `1.2.0`; empty: every version). Raise it only after the newer version is live in the stores, then `deploy/compose.sh up -d --wait api web caddy`. An older app then shows "Yangi versiya chiqdi" with its store link; the user stays signed in (docs/plan/M7.md). On production this is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8). Check it with `curl -s https://<domain>/api/v1/app/version`.
+Since P0 (docs/plan/P0-app-policy.md) a Super Admin sets the minimum per platform in the admin panel (Tizim sozlamalari → Mobil ilova): the minimum version, "Majburiy yangilash" (only while it is on are older apps refused) and the release status, and the change applies at once, without a restart. The maintenance mode is set there too (Texnik tanaffus); it stops only the mobile app, never the panel, the website or the health check. Both are audited.
+
+`LOOKLY_MIN_APP_VERSION` in `deploy/server.env` now applies only to mobile requests that name no platform (`X-Lookly-Platform`), which is every build before the app sends that header (`x.y.z`, such as `1.2.0`; empty: every version). Raise it only after the newer version is live in the stores, then `deploy/compose.sh up -d --wait api web caddy`. Empty it once a build that sends the platform header is in production; it is to be removed later (owner decision, 2026-12-06). An older app shows "Yangi versiya chiqdi" with its store link; the user stays signed in (docs/plan/M7.md). On production this is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8). Check the answer for each platform with `curl -s -H 'X-Lookly-Platform: android' https://<domain>/api/v1/app/version`; Tizim holati shows each platform's enforced minimum and whether the server could read the policy ("Ilova siyosati").
 
 ## 7. Backups and restore
 

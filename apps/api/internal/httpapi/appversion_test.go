@@ -106,8 +106,10 @@ func TestTheVersionCheckNamesTheMinimum(t *testing.T) {
 		min  *appversion.Version
 		want string
 	}{
-		{nil, `{"minimumVersion":null}`},
-		{minimum(t, "1.2.0"), `{"minimumVersion":"1.2.0"}`},
+		// A request that names no platform (today's app): the server
+		// setting, and no platform values (docs/plan/P0-app-policy.md).
+		{nil, `{"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":null,"startsAt":null},"minimumVersion":null,"releaseNotes":null,"storeUrl":null}`},
+		{minimum(t, "1.2.0"), `{"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":null,"startsAt":null},"minimumVersion":"1.2.0","releaseNotes":null,"storeUrl":null}`},
 	} {
 		s := httpapi.NewServer(httpapi.Services{MinAppVersion: c.min})
 		h := httpapi.New(s, slog.New(slog.NewJSONHandler(io.Discard, nil)), &httpapi.Gate{MinAppVersion: c.min})

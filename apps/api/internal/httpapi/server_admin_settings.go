@@ -3,6 +3,9 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"time"
+
+	"github.com/oapi-codegen/nullable"
 
 	"lookly/internal/appsettings"
 	"lookly/internal/httpapi/contract"
@@ -75,7 +78,7 @@ func (s *Server) saveSettings(ctx context.Context, values map[string]*string) (c
 	if err != nil {
 		return contract.AdminSettings{}, err
 	}
-	return adminSettingsOf(all), nil
+	return s.adminSettingsOf(ctx, all), nil
 }
 
 func (s *Server) adminSettings(ctx context.Context) (contract.AdminSettings, error) {
@@ -83,14 +86,60 @@ func (s *Server) adminSettings(ctx context.Context) (contract.AdminSettings, err
 	if err != nil {
 		return contract.AdminSettings{}, err
 	}
-	return adminSettingsOf(all), nil
+	return s.adminSettingsOf(ctx, all), nil
 }
 
-func adminSettingsOf(all appsettings.Settings) contract.AdminSettings {
+// adminSettingsOf is the settings as saved, with the policy the gate uses
+// now (Amalda) beside them.
+func (s *Server) adminSettingsOf(ctx context.Context, all appsettings.Settings) contract.AdminSettings {
+	inForce := s.appPolicy(ctx)
+	saved := all.Policy
+	platform := func(p appsettings.Platform) contract.AdminPlatformPolicy {
+		pp := saved.Platform(p)
+		return contract.AdminPlatformPolicy{
+			MinimumVersion:     versionText(pp.MinimumVersion),
+			ForceUpdate:        pp.ForceUpdate,
+			Status:             contract.AdminAppReleaseStatus(pp.Status),
+			StoreUrl:           optionalText(pp.StoreURL),
+			StoreUrlMatchesApp: pp.StoreURL != nil && appsettings.StoreLinkMatchesApp(p, *pp.StoreURL),
+			EnforcedMinimum:    versionText(inForce.Policy.EnforcedMinimum(p)),
+		}
+	}
+	now := s.now()
+	m := saved.Maintenance
+	invalid := inForce.Policy.Invalid
+	if invalid == nil {
+		invalid = []string{}
+	}
+	since := nullable.NewNullNullable[time.Time]()
+	if !inForce.Since.IsZero() {
+		since = nullable.NewNullableWithValue(inForce.Since.UTC())
+	}
 	return contract.AdminSettings{
 		Support:  supportOf(all.Support),
 		Stores:   storesOf(all.Stores),
 		AiBudget: contract.AdminAiBudgetSetting{MonthlyBudgetUsd: optionalInt(all.MonthlyAIBudget)},
+		MobileApp: contract.AdminMobileAppSettings{
+			LatestVersion:        versionText(saved.LatestVersion),
+			LatestBuild:          optionalInt(saved.LatestBuild),
+			ReleaseNotes:         optionalText(saved.ReleaseNotes),
+			Android:              platform(appsettings.Android),
+			Ios:                  platform(appsettings.IOS),
+			LegacyMinimumVersion: versionText(s.s.MinAppVersion),
+		},
+		Maintenance: contract.AdminMaintenanceSettings{
+			Enabled:  m.Enabled,
+			Message:  optionalText(m.Message),
+			StartsAt: optionalTime(m.StartsAt),
+			EndsAt:   optionalTime(m.EndsAt),
+			State:    contract.AdminMaintenanceSettingsState(m.State(now)),
+		},
+		Effective: contract.AdminAppPolicyEffective{
+			Policy:            contract.AdminAppPolicyEffectivePolicy(inForce.State),
+			Since:             since,
+			MaintenanceActive: inForce.Policy.Maintenance.State(now) == appsettings.MaintenanceActive,
+			InvalidKeys:       invalid,
+		},
 	}
 }
 

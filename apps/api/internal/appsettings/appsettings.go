@@ -1,7 +1,8 @@
 // Package appsettings reads the app's settings that the owner edits in the
 // admin panel (B8): the support contacts the app's "About and help" screen
 // shows (GET /api/v1/app/support), the store links of the landing page (GET
-// /api/v1/app/landing) and the monthly AI budget. Every value is checked
+// /api/v1/app/landing), the monthly AI budget, and the mobile app's version
+// policy and maintenance mode (docs/plan/P0-app-policy.md). Every value is checked
 // when it is read: one that is not valid is served as not set, and logged,
 // never passed on as stored. A save checks it with the same rule (Valid).
 package appsettings
@@ -61,7 +62,8 @@ func Valid(key, value string) bool {
 		_, ok := MonthlyAIBudgetFrom(value)
 		return ok
 	}
-	return false
+	valid, _ := validPolicyValue(key, value)
+	return valid
 }
 
 // The monthly AI budget's range in dollars (docs/plan/B8.md: AI byudjeti).
@@ -75,7 +77,8 @@ var monthlyBudget = regexp.MustCompile(`^[1-9][0-9]{0,5}$`)
 
 // Known says whether key is one of the settings the owner edits.
 func Known(key string) bool {
-	return slices.Contains(SupportKeys(), key) || slices.Contains(StoreKeys(), key) || key == KeyAIMonthlyBudget
+	_, policy := validPolicyValue(key, "")
+	return slices.Contains(SupportKeys(), key) || slices.Contains(StoreKeys(), key) || key == KeyAIMonthlyBudget || policy
 }
 
 // MonthlyAIBudgetValue is a budget in dollars as stored (MonthlyAIBudgetFrom
@@ -201,6 +204,8 @@ type Settings struct {
 	Support         Support
 	Stores          Stores
 	MonthlyAIBudget *int
+	// Policy is the mobile app's version policy and maintenance mode.
+	Policy Policy
 }
 
 // Service reads the settings from the database.
@@ -283,9 +288,11 @@ func (s *Service) Stores(ctx context.Context) (Stores, error) {
 	return stores, nil
 }
 
-// All reads every setting the admin panel shows, in one query.
+// All reads every setting the admin panel shows, in one query. The policy's
+// invalid values are not logged here: the policy's cache logs them
+// (apppolicy), and the panel names them.
 func (s *Service) All(ctx context.Context) (Settings, error) {
-	keys := append(append(SupportKeys(), StoreKeys()...), KeyAIMonthlyBudget)
+	keys := append(append(append(SupportKeys(), StoreKeys()...), KeyAIMonthlyBudget), PolicyKeys()...)
 	values, err := s.values(ctx, keys)
 	if err != nil {
 		return Settings{}, fmt.Errorf("read the settings: %w", err)
@@ -293,5 +300,15 @@ func (s *Service) All(ctx context.Context) (Settings, error) {
 	support, invalidSupport := SupportFrom(values)
 	stores, invalidStores := StoresFrom(values)
 	s.logInvalid(ctx, append(invalidSupport, invalidStores...))
-	return Settings{Support: support, Stores: stores, MonthlyAIBudget: s.budgetFrom(ctx, values)}, nil
+	return Settings{Support: support, Stores: stores, MonthlyAIBudget: s.budgetFrom(ctx, values), Policy: PolicyFrom(values)}, nil
+}
+
+// Policy reads the mobile app's version policy and maintenance mode (the
+// cache in apppolicy logs what is not valid).
+func (s *Service) Policy(ctx context.Context) (Policy, error) {
+	values, err := s.values(ctx, PolicyKeys())
+	if err != nil {
+		return Policy{}, fmt.Errorf("read the app policy: %w", err)
+	}
+	return PolicyFrom(values), nil
 }

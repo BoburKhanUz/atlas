@@ -11,6 +11,9 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"lookly/internal/apppolicy"
+	"lookly/internal/appsettings"
 )
 
 // storageCheck is a storage check that answers when told to (with err), and
@@ -160,4 +163,25 @@ func TestAFailingStorageCheckIsLogged(t *testing.T) {
 			t.Errorf("the log: %q", log.String())
 		}
 	})
+}
+
+func TestTheAppPolicyCardIsDownUnlessThePolicyInForceIsTheStoredOne(t *testing.T) {
+	t.Parallel()
+	read := appsettings.PolicyFrom(map[string]string{appsettings.KeyLatestVersion: "1.2.0"})
+	bad := appsettings.PolicyFrom(map[string]string{appsettings.KeyLatestVersion: "1.2"})
+	for _, c := range []struct {
+		name string
+		snap apppolicy.Snapshot
+		want string
+	}{
+		{"read", apppolicy.Snapshot{Policy: read, State: apppolicy.OK}, StateOK},
+		{"a stored value ignored", apppolicy.Snapshot{Policy: bad, State: apppolicy.OK}, StateSlow},
+		{"the last read failed: the last good policy in force", apppolicy.Snapshot{Policy: read, State: apppolicy.Stale}, StateDown},
+		{"never read: nothing in force", apppolicy.Snapshot{State: apppolicy.Unavailable}, StateDown},
+		{"stale wins over an ignored value", apppolicy.Snapshot{Policy: bad, State: apppolicy.Stale}, StateDown},
+	} {
+		if got := AppPolicyState(c.snap); got != c.want {
+			t.Errorf("%s: %s, want %s", c.name, got, c.want)
+		}
+	}
 }

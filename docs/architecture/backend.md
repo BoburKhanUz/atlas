@@ -649,6 +649,20 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   path starting with `/` right after the host (the contract's pattern), or it is `null`. A Super Admin edits these, the support contacts and the AI budget with
   `admin.SettingsService` (B8.6): each value is checked with `appsettings.Valid`, the
   rule the reading applies, and every changed value is audited.
+- **The mobile app's version policy and maintenance mode** (P0,
+  docs/plan/P0-app-policy.md): `AppSetting` keys `app.*` (the released version, its
+  build and notes; per platform the minimum, force update and release status) and
+  `maintenance.*`, with the store links above. `appsettings.PolicyFrom` reads them
+  (an invalid value is ignored and named; a force update that cannot hold refuses
+  nothing). The gate reads them from `apppolicy.Cache`: an in-process snapshot read
+  again after 15 seconds, at once after a save (`SettingsService.AfterSave`), the
+  last good one kept when a read fails, nothing enforced before the first good read;
+  a change of state is logged once and shown in Tizim holati. A mobile request that
+  names a platform (`X-Lookly-Platform`) is held to that platform's enforced minimum,
+  one without to `LOOKLY_MIN_APP_VERSION`; while maintenance is active, a mobile
+  request on a route that is not exempt gets `503 MAINTENANCE` with `Retry-After`.
+  A save of these values is also checked against the stored ones under the settings'
+  lock (the rules V5–V12), and refused with the field when it would break one.
 - **Admin sign-in** (`admin.Auth`, B8.2): the e-mail and password (bcrypt; an
   unknown, disabled or invited e-mail costs the same bcrypt work against a decoy
   hash and gets the same answer), then the authenticator's code (RFC 6238, 6 digits,

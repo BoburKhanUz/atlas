@@ -219,6 +219,51 @@ func (e AdminAiUseFeature) Valid() bool {
 	}
 }
 
+// Defines values for AdminAppPolicyEffectivePolicy.
+const (
+	AdminAppPolicyEffectivePolicyOk          AdminAppPolicyEffectivePolicy = "ok"
+	AdminAppPolicyEffectivePolicyStale       AdminAppPolicyEffectivePolicy = "stale"
+	AdminAppPolicyEffectivePolicyUnavailable AdminAppPolicyEffectivePolicy = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the AdminAppPolicyEffectivePolicy enum.
+func (e AdminAppPolicyEffectivePolicy) Valid() bool {
+	switch e {
+	case AdminAppPolicyEffectivePolicyOk:
+		return true
+	case AdminAppPolicyEffectivePolicyStale:
+		return true
+	case AdminAppPolicyEffectivePolicyUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAppReleaseStatus.
+const (
+	InReview    AdminAppReleaseStatus = "in_review"
+	NotReleased AdminAppReleaseStatus = "not_released"
+	Released    AdminAppReleaseStatus = "released"
+	RollingOut  AdminAppReleaseStatus = "rolling_out"
+)
+
+// Valid indicates whether the value is a known member of the AdminAppReleaseStatus enum.
+func (e AdminAppReleaseStatus) Valid() bool {
+	switch e {
+	case InReview:
+		return true
+	case NotReleased:
+		return true
+	case Released:
+		return true
+	case RollingOut:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminAuditAction.
 const (
 	Admin2faReset         AdminAuditAction = "admin.2fa_reset"
@@ -417,6 +462,30 @@ func (e AdminDashboardSeriesUnit) Valid() bool {
 	}
 }
 
+// Defines values for AdminMaintenanceSettingsState.
+const (
+	AdminMaintenanceSettingsStateActive    AdminMaintenanceSettingsState = "active"
+	AdminMaintenanceSettingsStateEnded     AdminMaintenanceSettingsState = "ended"
+	AdminMaintenanceSettingsStateOff       AdminMaintenanceSettingsState = "off"
+	AdminMaintenanceSettingsStateScheduled AdminMaintenanceSettingsState = "scheduled"
+)
+
+// Valid indicates whether the value is a known member of the AdminMaintenanceSettingsState enum.
+func (e AdminMaintenanceSettingsState) Valid() bool {
+	switch e {
+	case AdminMaintenanceSettingsStateActive:
+		return true
+	case AdminMaintenanceSettingsStateEnded:
+		return true
+	case AdminMaintenanceSettingsStateOff:
+		return true
+	case AdminMaintenanceSettingsStateScheduled:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminOutfitOccasionOccasion.
 const (
 	AdminOutfitOccasionOccasionCasual  AdminOutfitOccasionOccasion = "casual"
@@ -540,6 +609,27 @@ func (e AdminStatusState) Valid() bool {
 	case AdminStatusStateSlow:
 		return true
 	case AdminStatusStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminSystemStatusAppPolicyPolicy.
+const (
+	AdminSystemStatusAppPolicyPolicyOk          AdminSystemStatusAppPolicyPolicy = "ok"
+	AdminSystemStatusAppPolicyPolicyStale       AdminSystemStatusAppPolicyPolicy = "stale"
+	AdminSystemStatusAppPolicyPolicyUnavailable AdminSystemStatusAppPolicyPolicy = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the AdminSystemStatusAppPolicyPolicy enum.
+func (e AdminSystemStatusAppPolicyPolicy) Valid() bool {
+	switch e {
+	case AdminSystemStatusAppPolicyPolicyOk:
+		return true
+	case AdminSystemStatusAppPolicyPolicyStale:
+		return true
+	case AdminSystemStatusAppPolicyPolicyUnavailable:
 		return true
 	default:
 		return false
@@ -891,6 +981,7 @@ const (
 	INTERNAL                 ErrorResponseCode = "INTERNAL"
 	INVALIDIMAGE             ErrorResponseCode = "INVALID_IMAGE"
 	INVALIDTOKEN             ErrorResponseCode = "INVALID_TOKEN"
+	MAINTENANCE              ErrorResponseCode = "MAINTENANCE"
 	NOTAGARMENT              ErrorResponseCode = "NOT_A_GARMENT"
 	NOTFOUND                 ErrorResponseCode = "NOT_FOUND"
 	PASSWORDRESETUNAVAILABLE ErrorResponseCode = "PASSWORD_RESET_UNAVAILABLE"
@@ -944,6 +1035,8 @@ func (e ErrorResponseCode) Valid() bool {
 	case INVALIDIMAGE:
 		return true
 	case INVALIDTOKEN:
+		return true
+	case MAINTENANCE:
 		return true
 	case NOTAGARMENT:
 		return true
@@ -2485,6 +2578,27 @@ type AdminAiUse struct {
 // AdminAiUseFeature defines model for AdminAiUse.Feature.
 type AdminAiUseFeature string
 
+// AdminAppPolicyEffective Amalda: what the gate is using now, as opposed to what is saved.
+type AdminAppPolicyEffective struct {
+	// InvalidKeys Settings whose stored value is not valid and is ignored (sorted).
+	InvalidKeys []string `json:"invalidKeys"`
+
+	// MaintenanceActive Maintenance is in force now by the policy in use.
+	MaintenanceActive bool `json:"maintenanceActive"`
+
+	// Policy ok: the policy in force was read with the last read; stale: the last read failed and the last good policy is in force; unavailable: no policy could be read since the server started, so nothing is refused and maintenance is off.
+	Policy AdminAppPolicyEffectivePolicy `json:"policy"`
+
+	// Since Since when the policy has been in this state; null when unavailable from the start.
+	Since nullable.Nullable[time.Time] `json:"since"`
+}
+
+// AdminAppPolicyEffectivePolicy ok: the policy in force was read with the last read; stale: the last read failed and the last good policy is in force; unavailable: no policy could be read since the server started, so nothing is refused and maintenance is off.
+type AdminAppPolicyEffectivePolicy string
+
+// AdminAppReleaseStatus A platform's release state of latestVersion: not_released (Chiqarilmagan), in_review (Ko‘rib chiqilmoqda), rolling_out (Bosqichma-bosqich chiqarilmoqda), released (Chiqarilgan).
+type AdminAppReleaseStatus string
+
 // AdminAuditAction An action the audit log records.
 type AdminAuditAction string
 
@@ -2715,9 +2829,63 @@ type AdminLoginRequest struct {
 	Password string `json:"password"`
 }
 
+// AdminMaintenanceSettings Texnik tanaffus as saved.
+type AdminMaintenanceSettings struct {
+	Enabled bool `json:"enabled"`
+
+	// EndsAt The end; null: until turned off.
+	EndsAt  nullable.Nullable[time.Time] `json:"endsAt"`
+	Message nullable.Nullable[string]    `json:"message"`
+
+	// StartsAt The scheduled start; null: at once.
+	StartsAt nullable.Nullable[time.Time] `json:"startsAt"`
+
+	// State off (O‘chiq: not enabled), scheduled (Rejalashtirilgan: enabled, start ahead), active (Faol), ended (Tugagan: enabled, end passed).
+	State AdminMaintenanceSettingsState `json:"state"`
+}
+
+// AdminMaintenanceSettingsState off (O‘chiq: not enabled), scheduled (Rejalashtirilgan: enabled, start ahead), active (Faol), ended (Tugagan: enabled, end passed).
+type AdminMaintenanceSettingsState string
+
+// AdminMaintenanceSettingsRequest The maintenance mode; startsAt and endsAt are optional (null).
+type AdminMaintenanceSettingsRequest struct {
+	Enabled  bool                         `json:"enabled"`
+	EndsAt   nullable.Nullable[time.Time] `json:"endsAt"`
+	Message  nullable.Nullable[string]    `json:"message"`
+	StartsAt nullable.Nullable[time.Time] `json:"startsAt"`
+}
+
 // AdminMeResponse defines model for AdminMeResponse.
 type AdminMeResponse struct {
 	Admin AdminProfile `json:"admin"`
+}
+
+// AdminMobileAppSettings Mobil ilova: the released version (common to both platforms) and each platform's policy.
+type AdminMobileAppSettings struct {
+	// Android One platform's update policy.
+	Android AdminPlatformPolicy `json:"android"`
+
+	// Ios One platform's update policy.
+	Ios AdminPlatformPolicy `json:"ios"`
+
+	// LatestBuild The released build number: information only, never compared.
+	LatestBuild nullable.Nullable[int] `json:"latestBuild"`
+
+	// LatestVersion The released version (x.y.z); null when not set.
+	LatestVersion nullable.Nullable[string] `json:"latestVersion"`
+
+	// LegacyMinimumVersion The server setting LOOKLY_MIN_APP_VERSION, applied only to mobile requests that name no platform; null when empty. Read-only.
+	LegacyMinimumVersion nullable.Nullable[string] `json:"legacyMinimumVersion"`
+
+	// ReleaseNotes The release notes; null when not set.
+	ReleaseNotes nullable.Nullable[string] `json:"releaseNotes"`
+}
+
+// AdminMobileAppSettingsRequest The released version, its build number and release notes; null or an empty text clears one.
+type AdminMobileAppSettingsRequest struct {
+	LatestBuild   nullable.Nullable[int]    `json:"latestBuild"`
+	LatestVersion nullable.Nullable[string] `json:"latestVersion"`
+	ReleaseNotes  nullable.Nullable[string] `json:"releaseNotes"`
 }
 
 // AdminOutfitBucket defines model for AdminOutfitBucket.
@@ -2812,6 +2980,36 @@ type AdminPeriodCount struct {
 	Previous int `json:"previous"`
 }
 
+// AdminPlatformPolicy One platform's update policy.
+type AdminPlatformPolicy struct {
+	// EnforcedMinimum The minimum the gate enforces for this platform now (from the policy in force); null: none.
+	EnforcedMinimum nullable.Nullable[string] `json:"enforcedMinimum"`
+
+	// ForceUpdate Majburiy yangilash: apps below minimumVersion are answered 426.
+	ForceUpdate bool `json:"forceUpdate"`
+
+	// MinimumVersion The minimum version; refused below it only while forceUpdate is on.
+	MinimumVersion nullable.Nullable[string] `json:"minimumVersion"`
+
+	// Status A platform's release state of latestVersion: not_released (Chiqarilmagan), in_review (Ko‘rib chiqilmoqda), rolling_out (Bosqichma-bosqich chiqarilmoqda), released (Chiqarilgan).
+	Status AdminAppReleaseStatus `json:"status"`
+
+	// StoreUrl The platform's store link, read-only here (edited in the “Landing sahifa” card); null when not set.
+	StoreUrl nullable.Nullable[string] `json:"storeUrl"`
+
+	// StoreUrlMatchesApp The store link is Lookly's own page (Google Play: id=uz.lookly.app; App Store: /id<digits>); false when not set or not ("tekshiring").
+	StoreUrlMatchesApp bool `json:"storeUrlMatchesApp"`
+}
+
+// AdminPlatformPolicyRequest One platform's policy; the store link is not part of it (edited in the “Landing sahifa” card).
+type AdminPlatformPolicyRequest struct {
+	ForceUpdate    bool                      `json:"forceUpdate"`
+	MinimumVersion nullable.Nullable[string] `json:"minimumVersion"`
+
+	// Status A platform's release state of latestVersion: not_released (Chiqarilmagan), in_review (Ko‘rib chiqilmoqda), rolling_out (Bosqichma-bosqich chiqarilmoqda), released (Chiqarilgan).
+	Status AdminAppReleaseStatus `json:"status"`
+}
+
 // AdminProfile defines model for AdminProfile.
 type AdminProfile struct {
 	Email string    `json:"email"`
@@ -2834,8 +3032,17 @@ type AdminRoleBody struct {
 // AdminSettings Tizim sozlamalari: the settings as served. A value that is not set, or whose stored form is not valid, is null.
 type AdminSettings struct {
 	AiBudget AdminAiBudgetSetting `json:"aiBudget"`
-	Stores   AppLandingResponse   `json:"stores"`
-	Support  AppSupportResponse   `json:"support"`
+
+	// Effective Amalda: what the gate is using now, as opposed to what is saved.
+	Effective AdminAppPolicyEffective `json:"effective"`
+
+	// Maintenance Texnik tanaffus as saved.
+	Maintenance AdminMaintenanceSettings `json:"maintenance"`
+
+	// MobileApp Mobil ilova: the released version (common to both platforms) and each platform's policy.
+	MobileApp AdminMobileAppSettings `json:"mobileApp"`
+	Stores    AppLandingResponse     `json:"stores"`
+	Support   AppSupportResponse     `json:"support"`
 }
 
 // AdminSignInStep The password was right (or, on the invite page, set); the next step: a code (step code) or, at the first sign-in, adding the authenticator and confirming it with a code (step enrol, with enrolment)
@@ -2897,6 +3104,20 @@ type AdminSystemStatus struct {
 		State   AdminStatusState `json:"state"`
 		Version string           `json:"version"`
 	} `json:"api"`
+
+	// AppPolicy Ilova siyosati: the version policy and maintenance setting the gate uses. ok when read; down when stale or unavailable; slow when a stored setting is not valid (ignored).
+	AppPolicy struct {
+		InvalidKeys []string `json:"invalidKeys"`
+
+		// Policy ok: the policy in force was read with the last read; stale: the last read failed and the last good policy is in force; unavailable: no policy could be read since the server started, so nothing is refused and maintenance is off.
+		Policy AdminSystemStatusAppPolicyPolicy `json:"policy"`
+
+		// Since Since when the policy has been in this state.
+		Since nullable.Nullable[time.Time] `json:"since"`
+
+		// State A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
+		State AdminStatusState `json:"state"`
+	} `json:"appPolicy"`
 	CheckedAt time.Time `json:"checkedAt"`
 
 	// Database The database ping (2 s limit): over 200 ms slow, failing down (pingMs null).
@@ -2936,7 +3157,13 @@ type AdminSystemStatus struct {
 
 	// Versions The versions.
 	Versions struct {
-		// MinAppVersion The oldest mobile app version served; null: every version.
+		// Android The minimum enforced for Android now (the panel's policy); null: none.
+		Android nullable.Nullable[string] `json:"android"`
+
+		// Ios The minimum enforced for iOS now (the panel's policy); null: none.
+		Ios nullable.Nullable[string] `json:"ios"`
+
+		// MinAppVersion The server setting LOOKLY_MIN_APP_VERSION: the oldest version served to mobile requests that name no platform; null: every version.
 		MinAppVersion nullable.Nullable[string] `json:"minAppVersion"`
 
 		// Schema The last applied migration's number.
@@ -2952,6 +3179,9 @@ type AdminSystemStatus struct {
 		State AdminStatusState `json:"state"`
 	} `json:"worker"`
 }
+
+// AdminSystemStatusAppPolicyPolicy ok: the policy in force was read with the last read; stale: the last read failed and the last good policy is in force; unavailable: no policy could be read since the server started, so nothing is refused and maintenance is off.
+type AdminSystemStatusAppPolicyPolicy string
 
 // AdminUserBlock defines model for AdminUserBlock.
 type AdminUserBlock struct {
@@ -3157,6 +3387,21 @@ type AppLandingResponse struct {
 	GooglePlay nullable.Nullable[string] `json:"googlePlay"`
 }
 
+// AppMaintenance The app's maintenance mode (docs/plan/P0-app-policy.md). While active, every route of a mobile request except the exempt ones is answered 503 MAINTENANCE.
+type AppMaintenance struct {
+	// Active In force now: enabled, its start (when set) reached and its end (when set) not yet reached.
+	Active bool `json:"active"`
+
+	// EndsAt The expected end, when the mode ends by itself; null: it lasts until it is turned off.
+	EndsAt nullable.Nullable[time.Time] `json:"endsAt"`
+
+	// Message The message for the maintenance screen; null when the mode is not enabled.
+	Message nullable.Nullable[string] `json:"message"`
+
+	// StartsAt The scheduled start; null when not set or the mode is not enabled.
+	StartsAt nullable.Nullable[time.Time] `json:"startsAt"`
+}
+
 // AppSupportResponse defines model for AppSupportResponse.
 type AppSupportResponse struct {
 	// Email The support e-mail address; null when not set
@@ -3169,10 +3414,25 @@ type AppSupportResponse struct {
 	Telegram nullable.Nullable[string] `json:"telegram"`
 }
 
-// AppVersionResponse defines model for AppVersionResponse.
+// AppVersionResponse The version policy for the platform the request names (X-Lookly-Platform: android | ios) and the maintenance mode. Only minimumVersion is required: a server without the P0 policy answers {"minimumVersion": ...} alone, and an app must read that as no released version, no store link from the server and no maintenance; this server always sends every field.
 type AppVersionResponse struct {
-	// MinimumVersion The oldest app version (major.minor.patch) the server still serves; null when every version is served
+	// LatestBuild The released build number, information only (never compared); null when latestVersion is.
+	LatestBuild nullable.Nullable[int] `json:"latestBuild,omitempty"`
+
+	// LatestVersion The released app version, set only when this platform's release status is released; null otherwise. An app older than it may offer the optional update.
+	LatestVersion nullable.Nullable[string] `json:"latestVersion,omitempty"`
+
+	// Maintenance The maintenance mode; absent from a server without it (read as not active).
+	Maintenance *AppMaintenance `json:"maintenance,omitempty"`
+
+	// MinimumVersion The minimum the server enforces for this request (426 below it): the platform's minimum when its force update is on; for a request that names no platform, the server setting LOOKLY_MIN_APP_VERSION. null: no version is refused.
 	MinimumVersion nullable.Nullable[string] `json:"minimumVersion"`
+
+	// ReleaseNotes The release notes of latestVersion; null when latestVersion is or none were written.
+	ReleaseNotes nullable.Nullable[string] `json:"releaseNotes,omitempty"`
+
+	// StoreUrl This platform's store link (the landing page's store links); null when not set or the platform is not named.
+	StoreUrl nullable.Nullable[string] `json:"storeUrl,omitempty"`
 }
 
 // AuthResponse defines model for AuthResponse.
@@ -4236,6 +4496,18 @@ type ChangeAdminPasswordJSONRequestBody = AdminPasswordRequest
 // PutAdminAiBudgetSettingsJSONRequestBody defines body for PutAdminAiBudgetSettings for application/json ContentType.
 type PutAdminAiBudgetSettingsJSONRequestBody = AdminAiBudgetSettingsRequest
 
+// PutAdminMaintenanceSettingsJSONRequestBody defines body for PutAdminMaintenanceSettings for application/json ContentType.
+type PutAdminMaintenanceSettingsJSONRequestBody = AdminMaintenanceSettingsRequest
+
+// PutAdminMobileAppSettingsJSONRequestBody defines body for PutAdminMobileAppSettings for application/json ContentType.
+type PutAdminMobileAppSettingsJSONRequestBody = AdminMobileAppSettingsRequest
+
+// PutAdminAndroidPolicyJSONRequestBody defines body for PutAdminAndroidPolicy for application/json ContentType.
+type PutAdminAndroidPolicyJSONRequestBody = AdminPlatformPolicyRequest
+
+// PutAdminIosPolicyJSONRequestBody defines body for PutAdminIosPolicy for application/json ContentType.
+type PutAdminIosPolicyJSONRequestBody = AdminPlatformPolicyRequest
+
 // PutAdminStoreSettingsJSONRequestBody defines body for PutAdminStoreSettings for application/json ContentType.
 type PutAdminStoreSettingsJSONRequestBody = AdminStoreSettingsRequest
 
@@ -4482,6 +4754,18 @@ type ServerInterface interface {
 	// PutAdminAiBudgetSettings Save the AI budget
 	// (PUT /api/admin/v1/settings/ai-budget)
 	PutAdminAiBudgetSettings(w http.ResponseWriter, r *http.Request)
+	// PutAdminMaintenanceSettings Save the maintenance mode
+	// (PUT /api/admin/v1/settings/maintenance)
+	PutAdminMaintenanceSettings(w http.ResponseWriter, r *http.Request)
+	// PutAdminMobileAppSettings Save the released app version
+	// (PUT /api/admin/v1/settings/mobile-app)
+	PutAdminMobileAppSettings(w http.ResponseWriter, r *http.Request)
+	// PutAdminAndroidPolicy Save the Android update policy
+	// (PUT /api/admin/v1/settings/mobile-app/android)
+	PutAdminAndroidPolicy(w http.ResponseWriter, r *http.Request)
+	// PutAdminIosPolicy Save the iOS update policy
+	// (PUT /api/admin/v1/settings/mobile-app/ios)
+	PutAdminIosPolicy(w http.ResponseWriter, r *http.Request)
 	// PutAdminStoreSettings Save the store links
 	// (PUT /api/admin/v1/settings/stores)
 	PutAdminStoreSettings(w http.ResponseWriter, r *http.Request)
@@ -4521,7 +4805,7 @@ type ServerInterface interface {
 	// GetAppSupport The support contacts the app shows (e-mail, Telegram, FAQ link)
 	// (GET /api/v1/app/support)
 	GetAppSupport(w http.ResponseWriter, r *http.Request)
-	// GetAppVersion The oldest mobile app version the server still serves (the app asks at every start)
+	// GetAppVersion The version policy for the app's platform and the maintenance mode (the app asks at every start)
 	// (GET /api/v1/app/version)
 	GetAppVersion(w http.ResponseWriter, r *http.Request)
 	// Login Sign in (web: cookies; mobile: tokens in the body)
@@ -5102,6 +5386,62 @@ func (siw *ServerInterfaceWrapper) PutAdminAiBudgetSettings(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutAdminAiBudgetSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminMaintenanceSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminMaintenanceSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminMaintenanceSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminMobileAppSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminMobileAppSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminMobileAppSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminAndroidPolicy operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminAndroidPolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminAndroidPolicy(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminIosPolicy operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminIosPolicy(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminIosPolicy(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6419,6 +6759,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/wardrobe/items/{id}", wrapper.UpdateWardrobeItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/weather/current", wrapper.GetCurrentWeather)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/status", wrapper.GetAdminStatus)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/mobile-app", wrapper.PutAdminMobileAppSettings)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/mobile-app/android", wrapper.PutAdminAndroidPolicy)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/mobile-app/ios", wrapper.PutAdminIosPolicy)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/maintenance", wrapper.PutAdminMaintenanceSettings)
 
 	return m
 }
@@ -8304,6 +8648,470 @@ func (response PutAdminAiBudgetSettings500JSONResponse) VisitPutAdminAiBudgetSet
 	return err
 }
 
+type PutAdminMaintenanceSettingsRequestObject struct {
+	Body *PutAdminMaintenanceSettingsJSONRequestBody
+}
+
+type PutAdminMaintenanceSettingsResponseObject interface {
+	VisitPutAdminMaintenanceSettingsResponse(w http.ResponseWriter) error
+}
+
+type PutAdminMaintenanceSettings200JSONResponse AdminSettings
+
+func (response PutAdminMaintenanceSettings200JSONResponse) VisitPutAdminMaintenanceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMaintenanceSettings400JSONResponse ErrorResponse
+
+func (response PutAdminMaintenanceSettings400JSONResponse) VisitPutAdminMaintenanceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMaintenanceSettings401JSONResponse ErrorResponse
+
+func (response PutAdminMaintenanceSettings401JSONResponse) VisitPutAdminMaintenanceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMaintenanceSettings403JSONResponse ErrorResponse
+
+func (response PutAdminMaintenanceSettings403JSONResponse) VisitPutAdminMaintenanceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMaintenanceSettings413JSONResponse ErrorResponse
+
+func (response PutAdminMaintenanceSettings413JSONResponse) VisitPutAdminMaintenanceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMaintenanceSettings429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminMaintenanceSettings429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminMaintenanceSettings429ResponseHeaders
+}
+
+func (response PutAdminMaintenanceSettings429JSONResponse) VisitPutAdminMaintenanceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMaintenanceSettings500JSONResponse ErrorResponse
+
+func (response PutAdminMaintenanceSettings500JSONResponse) VisitPutAdminMaintenanceSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMobileAppSettingsRequestObject struct {
+	Body *PutAdminMobileAppSettingsJSONRequestBody
+}
+
+type PutAdminMobileAppSettingsResponseObject interface {
+	VisitPutAdminMobileAppSettingsResponse(w http.ResponseWriter) error
+}
+
+type PutAdminMobileAppSettings200JSONResponse AdminSettings
+
+func (response PutAdminMobileAppSettings200JSONResponse) VisitPutAdminMobileAppSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMobileAppSettings400JSONResponse ErrorResponse
+
+func (response PutAdminMobileAppSettings400JSONResponse) VisitPutAdminMobileAppSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMobileAppSettings401JSONResponse ErrorResponse
+
+func (response PutAdminMobileAppSettings401JSONResponse) VisitPutAdminMobileAppSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMobileAppSettings403JSONResponse ErrorResponse
+
+func (response PutAdminMobileAppSettings403JSONResponse) VisitPutAdminMobileAppSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMobileAppSettings413JSONResponse ErrorResponse
+
+func (response PutAdminMobileAppSettings413JSONResponse) VisitPutAdminMobileAppSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMobileAppSettings429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminMobileAppSettings429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminMobileAppSettings429ResponseHeaders
+}
+
+func (response PutAdminMobileAppSettings429JSONResponse) VisitPutAdminMobileAppSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminMobileAppSettings500JSONResponse ErrorResponse
+
+func (response PutAdminMobileAppSettings500JSONResponse) VisitPutAdminMobileAppSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAndroidPolicyRequestObject struct {
+	Body *PutAdminAndroidPolicyJSONRequestBody
+}
+
+type PutAdminAndroidPolicyResponseObject interface {
+	VisitPutAdminAndroidPolicyResponse(w http.ResponseWriter) error
+}
+
+type PutAdminAndroidPolicy200JSONResponse AdminSettings
+
+func (response PutAdminAndroidPolicy200JSONResponse) VisitPutAdminAndroidPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAndroidPolicy400JSONResponse ErrorResponse
+
+func (response PutAdminAndroidPolicy400JSONResponse) VisitPutAdminAndroidPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAndroidPolicy401JSONResponse ErrorResponse
+
+func (response PutAdminAndroidPolicy401JSONResponse) VisitPutAdminAndroidPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAndroidPolicy403JSONResponse ErrorResponse
+
+func (response PutAdminAndroidPolicy403JSONResponse) VisitPutAdminAndroidPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAndroidPolicy413JSONResponse ErrorResponse
+
+func (response PutAdminAndroidPolicy413JSONResponse) VisitPutAdminAndroidPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAndroidPolicy429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminAndroidPolicy429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminAndroidPolicy429ResponseHeaders
+}
+
+func (response PutAdminAndroidPolicy429JSONResponse) VisitPutAdminAndroidPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminAndroidPolicy500JSONResponse ErrorResponse
+
+func (response PutAdminAndroidPolicy500JSONResponse) VisitPutAdminAndroidPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminIosPolicyRequestObject struct {
+	Body *PutAdminIosPolicyJSONRequestBody
+}
+
+type PutAdminIosPolicyResponseObject interface {
+	VisitPutAdminIosPolicyResponse(w http.ResponseWriter) error
+}
+
+type PutAdminIosPolicy200JSONResponse AdminSettings
+
+func (response PutAdminIosPolicy200JSONResponse) VisitPutAdminIosPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminIosPolicy400JSONResponse ErrorResponse
+
+func (response PutAdminIosPolicy400JSONResponse) VisitPutAdminIosPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminIosPolicy401JSONResponse ErrorResponse
+
+func (response PutAdminIosPolicy401JSONResponse) VisitPutAdminIosPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminIosPolicy403JSONResponse ErrorResponse
+
+func (response PutAdminIosPolicy403JSONResponse) VisitPutAdminIosPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminIosPolicy413JSONResponse ErrorResponse
+
+func (response PutAdminIosPolicy413JSONResponse) VisitPutAdminIosPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminIosPolicy429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminIosPolicy429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminIosPolicy429ResponseHeaders
+}
+
+func (response PutAdminIosPolicy429JSONResponse) VisitPutAdminIosPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminIosPolicy500JSONResponse ErrorResponse
+
+func (response PutAdminIosPolicy500JSONResponse) VisitPutAdminIosPolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type PutAdminStoreSettingsRequestObject struct {
 	Body *PutAdminStoreSettingsJSONRequestBody
 }
@@ -9385,6 +10193,30 @@ func (response DeleteAccount500JSONResponse) VisitDeleteAccountResponse(w http.R
 	return err
 }
 
+type DeleteAccount503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DeleteAccount503JSONResponse struct {
+	Body    ErrorResponse
+	Headers DeleteAccount503ResponseHeaders
+}
+
+func (response DeleteAccount503JSONResponse) VisitDeleteAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAppLandingRequestObject struct {
 }
 
@@ -9645,6 +10477,30 @@ func (response Login500JSONResponse) VisitLoginResponse(w http.ResponseWriter) e
 	return err
 }
 
+type Login503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type Login503JSONResponse struct {
+	Body    ErrorResponse
+	Headers Login503ResponseHeaders
+}
+
+func (response Login503JSONResponse) VisitLoginResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type LogoutRequestObject struct {
 	Params LogoutParams
 	Body   *LogoutJSONRequestBody
@@ -9839,6 +10695,30 @@ func (response GetMe500JSONResponse) VisitGetMeResponse(w http.ResponseWriter) e
 	return err
 }
 
+type GetMe503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetMe503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetMe503ResponseHeaders
+}
+
+func (response GetMe503JSONResponse) VisitGetMeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RequestPasswordResetRequestObject struct {
 	Body *RequestPasswordResetJSONRequestBody
 }
@@ -9941,15 +10821,25 @@ func (response RequestPasswordReset500JSONResponse) VisitRequestPasswordResetRes
 	return err
 }
 
-type RequestPasswordReset503JSONResponse ErrorResponse
+type RequestPasswordReset503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestPasswordReset503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestPasswordReset503ResponseHeaders
+}
 
 func (response RequestPasswordReset503JSONResponse) VisitRequestPasswordResetResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
 	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
@@ -10335,6 +11225,30 @@ func (response Register500JSONResponse) VisitRegisterResponse(w http.ResponseWri
 	return err
 }
 
+type Register503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type Register503JSONResponse struct {
+	Body    ErrorResponse
+	Headers Register503ResponseHeaders
+}
+
+func (response Register503JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReportClientErrorsRequestObject struct {
 	Body *ReportClientErrorsJSONRequestBody
 }
@@ -10500,6 +11414,30 @@ func (response DeleteColorProfile500JSONResponse) VisitDeleteColorProfileRespons
 	return err
 }
 
+type DeleteColorProfile503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DeleteColorProfile503JSONResponse struct {
+	Body    ErrorResponse
+	Headers DeleteColorProfile503ResponseHeaders
+}
+
+func (response DeleteColorProfile503JSONResponse) VisitDeleteColorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetColorProfileRequestObject struct {
 }
 
@@ -10581,6 +11519,30 @@ func (response GetColorProfile500JSONResponse) VisitGetColorProfileResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetColorProfile503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetColorProfile503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetColorProfile503ResponseHeaders
+}
+
+func (response GetColorProfile503JSONResponse) VisitGetColorProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -10743,15 +11705,25 @@ func (response AnalyzeColorProfile500JSONResponse) VisitAnalyzeColorProfileRespo
 	return err
 }
 
-type AnalyzeColorProfile503JSONResponse ErrorResponse
+type AnalyzeColorProfile503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type AnalyzeColorProfile503JSONResponse struct {
+	Body    ErrorResponse
+	Headers AnalyzeColorProfile503ResponseHeaders
+}
 
 func (response AnalyzeColorProfile503JSONResponse) VisitAnalyzeColorProfileResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
 	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
@@ -10802,6 +11774,30 @@ func (response GetLegalDocuments500JSONResponse) VisitGetLegalDocumentsResponse(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetLegalDocuments503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetLegalDocuments503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetLegalDocuments503ResponseHeaders
+}
+
+func (response GetLegalDocuments503JSONResponse) VisitGetLegalDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -10908,6 +11904,30 @@ func (response AcceptLegalDocuments500JSONResponse) VisitAcceptLegalDocumentsRes
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptLegalDocuments503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type AcceptLegalDocuments503JSONResponse struct {
+	Body    ErrorResponse
+	Headers AcceptLegalDocuments503ResponseHeaders
+}
+
+func (response AcceptLegalDocuments503JSONResponse) VisitAcceptLegalDocumentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11039,6 +12059,30 @@ func (response ListOutfits500JSONResponse) VisitListOutfitsResponse(w http.Respo
 	return err
 }
 
+type ListOutfits503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ListOutfits503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ListOutfits503ResponseHeaders
+}
+
+func (response ListOutfits503JSONResponse) VisitListOutfitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SaveOutfitRequestObject struct {
 	Body *SaveOutfitJSONRequestBody
 }
@@ -11141,6 +12185,30 @@ func (response SaveOutfit500JSONResponse) VisitSaveOutfitResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveOutfit503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SaveOutfit503JSONResponse struct {
+	Body    ErrorResponse
+	Headers SaveOutfit503ResponseHeaders
+}
+
+func (response SaveOutfit503JSONResponse) VisitSaveOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11275,6 +12343,30 @@ func (response GenerateOutfits500JSONResponse) VisitGenerateOutfitsResponse(w ht
 	return err
 }
 
+type GenerateOutfits503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GenerateOutfits503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GenerateOutfits503ResponseHeaders
+}
+
+func (response GenerateOutfits503JSONResponse) VisitGenerateOutfitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteOutfitRequestObject struct {
 	Id string `json:"id"`
 }
@@ -11381,6 +12473,30 @@ func (response DeleteOutfit500JSONResponse) VisitDeleteOutfitResponse(w http.Res
 	return err
 }
 
+type DeleteOutfit503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DeleteOutfit503JSONResponse struct {
+	Body    ErrorResponse
+	Headers DeleteOutfit503ResponseHeaders
+}
+
+func (response DeleteOutfit503JSONResponse) VisitDeleteOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetOutfitRequestObject struct {
 	Id string `json:"id"`
 }
@@ -11483,6 +12599,30 @@ func (response GetOutfit500JSONResponse) VisitGetOutfitResponse(w http.ResponseW
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOutfit503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetOutfit503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetOutfit503ResponseHeaders
+}
+
+func (response GetOutfit503JSONResponse) VisitGetOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11608,6 +12748,30 @@ func (response UpdateOutfit500JSONResponse) VisitUpdateOutfitResponse(w http.Res
 	return err
 }
 
+type UpdateOutfit503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type UpdateOutfit503JSONResponse struct {
+	Body    ErrorResponse
+	Headers UpdateOutfit503ResponseHeaders
+}
+
+func (response UpdateOutfit503JSONResponse) VisitUpdateOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SendOutfitFeedbackRequestObject struct {
 	Id   string `json:"id"`
 	Body *SendOutfitFeedbackJSONRequestBody
@@ -11729,6 +12893,30 @@ func (response SendOutfitFeedback500JSONResponse) VisitSendOutfitFeedbackRespons
 	return err
 }
 
+type SendOutfitFeedback503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SendOutfitFeedback503JSONResponse struct {
+	Body    ErrorResponse
+	Headers SendOutfitFeedback503ResponseHeaders
+}
+
+func (response SendOutfitFeedback503JSONResponse) VisitSendOutfitFeedbackResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetProfileRequestObject struct {
 }
 
@@ -11816,6 +13004,30 @@ func (response GetProfile500JSONResponse) VisitGetProfileResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetProfile503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetProfile503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetProfile503ResponseHeaders
+}
+
+func (response GetProfile503JSONResponse) VisitGetProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -11922,6 +13134,30 @@ func (response UpdateProfile500JSONResponse) VisitUpdateProfileResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateProfile503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type UpdateProfile503JSONResponse struct {
+	Body    ErrorResponse
+	Headers UpdateProfile503ResponseHeaders
+}
+
+func (response UpdateProfile503JSONResponse) VisitUpdateProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -12206,6 +13442,30 @@ func (response ListConversations500JSONResponse) VisitListConversationsResponse(
 	return err
 }
 
+type ListConversations503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ListConversations503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ListConversations503ResponseHeaders
+}
+
+func (response ListConversations503JSONResponse) VisitListConversationsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetConversationRequestObject struct {
 	Id string `json:"id"`
 }
@@ -12312,6 +13572,30 @@ func (response GetConversation500JSONResponse) VisitGetConversationResponse(w ht
 	return err
 }
 
+type GetConversation503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetConversation503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetConversation503ResponseHeaders
+}
+
+func (response GetConversation503JSONResponse) VisitGetConversationResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListWardrobeItemsRequestObject struct {
 	Params ListWardrobeItemsParams
 }
@@ -12400,6 +13684,30 @@ func (response ListWardrobeItems500JSONResponse) VisitListWardrobeItemsResponse(
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWardrobeItems503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ListWardrobeItems503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ListWardrobeItems503ResponseHeaders
+}
+
+func (response ListWardrobeItems503JSONResponse) VisitListWardrobeItemsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -12741,6 +14049,30 @@ func (response DeleteWardrobeItem500JSONResponse) VisitDeleteWardrobeItemRespons
 	return err
 }
 
+type DeleteWardrobeItem503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DeleteWardrobeItem503JSONResponse struct {
+	Body    ErrorResponse
+	Headers DeleteWardrobeItem503ResponseHeaders
+}
+
+func (response DeleteWardrobeItem503JSONResponse) VisitDeleteWardrobeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetWardrobeItemRequestObject struct {
 	Id string `json:"id"`
 }
@@ -12843,6 +14175,30 @@ func (response GetWardrobeItem500JSONResponse) VisitGetWardrobeItemResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWardrobeItem503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetWardrobeItem503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetWardrobeItem503ResponseHeaders
+}
+
+func (response GetWardrobeItem503JSONResponse) VisitGetWardrobeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -12968,6 +14324,30 @@ func (response UpdateWardrobeItem500JSONResponse) VisitUpdateWardrobeItemRespons
 	return err
 }
 
+type UpdateWardrobeItem503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type UpdateWardrobeItem503JSONResponse struct {
+	Body    ErrorResponse
+	Headers UpdateWardrobeItem503ResponseHeaders
+}
+
+func (response UpdateWardrobeItem503JSONResponse) VisitUpdateWardrobeItemResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCurrentWeatherRequestObject struct {
 	Params GetCurrentWeatherParams
 }
@@ -13084,6 +14464,30 @@ func (response GetCurrentWeather500JSONResponse) VisitGetCurrentWeatherResponse(
 	return err
 }
 
+type GetCurrentWeather503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetCurrentWeather503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetCurrentWeather503ResponseHeaders
+}
+
+func (response GetCurrentWeather503JSONResponse) VisitGetCurrentWeatherResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 // StrictServerInterface represents all server handlers.
 type StrictServerInterface interface {
 	// ListAdminAccounts List the admins
@@ -13143,6 +14547,18 @@ type StrictServerInterface interface {
 	// PutAdminAiBudgetSettings Save the AI budget
 	// (PUT /api/admin/v1/settings/ai-budget)
 	PutAdminAiBudgetSettings(ctx context.Context, request PutAdminAiBudgetSettingsRequestObject) (PutAdminAiBudgetSettingsResponseObject, error)
+	// PutAdminMaintenanceSettings Save the maintenance mode
+	// (PUT /api/admin/v1/settings/maintenance)
+	PutAdminMaintenanceSettings(ctx context.Context, request PutAdminMaintenanceSettingsRequestObject) (PutAdminMaintenanceSettingsResponseObject, error)
+	// PutAdminMobileAppSettings Save the released app version
+	// (PUT /api/admin/v1/settings/mobile-app)
+	PutAdminMobileAppSettings(ctx context.Context, request PutAdminMobileAppSettingsRequestObject) (PutAdminMobileAppSettingsResponseObject, error)
+	// PutAdminAndroidPolicy Save the Android update policy
+	// (PUT /api/admin/v1/settings/mobile-app/android)
+	PutAdminAndroidPolicy(ctx context.Context, request PutAdminAndroidPolicyRequestObject) (PutAdminAndroidPolicyResponseObject, error)
+	// PutAdminIosPolicy Save the iOS update policy
+	// (PUT /api/admin/v1/settings/mobile-app/ios)
+	PutAdminIosPolicy(ctx context.Context, request PutAdminIosPolicyRequestObject) (PutAdminIosPolicyResponseObject, error)
 	// PutAdminStoreSettings Save the store links
 	// (PUT /api/admin/v1/settings/stores)
 	PutAdminStoreSettings(ctx context.Context, request PutAdminStoreSettingsRequestObject) (PutAdminStoreSettingsResponseObject, error)
@@ -13182,7 +14598,7 @@ type StrictServerInterface interface {
 	// GetAppSupport The support contacts the app shows (e-mail, Telegram, FAQ link)
 	// (GET /api/v1/app/support)
 	GetAppSupport(ctx context.Context, request GetAppSupportRequestObject) (GetAppSupportResponseObject, error)
-	// GetAppVersion The oldest mobile app version the server still serves (the app asks at every start)
+	// GetAppVersion The version policy for the app's platform and the maintenance mode (the app asks at every start)
 	// (GET /api/v1/app/version)
 	GetAppVersion(ctx context.Context, request GetAppVersionRequestObject) (GetAppVersionResponseObject, error)
 	// Login Sign in (web: cookies; mobile: tokens in the body)
@@ -13838,6 +15254,130 @@ func (sh *strictHandler) PutAdminAiBudgetSettings(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutAdminAiBudgetSettingsResponseObject); ok {
 		if err := validResponse.VisitPutAdminAiBudgetSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminMaintenanceSettings operation middleware
+func (sh *strictHandler) PutAdminMaintenanceSettings(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminMaintenanceSettingsRequestObject
+
+	var body PutAdminMaintenanceSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminMaintenanceSettings(ctx, request.(PutAdminMaintenanceSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminMaintenanceSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminMaintenanceSettingsResponseObject); ok {
+		if err := validResponse.VisitPutAdminMaintenanceSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminMobileAppSettings operation middleware
+func (sh *strictHandler) PutAdminMobileAppSettings(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminMobileAppSettingsRequestObject
+
+	var body PutAdminMobileAppSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminMobileAppSettings(ctx, request.(PutAdminMobileAppSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminMobileAppSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminMobileAppSettingsResponseObject); ok {
+		if err := validResponse.VisitPutAdminMobileAppSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminAndroidPolicy operation middleware
+func (sh *strictHandler) PutAdminAndroidPolicy(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminAndroidPolicyRequestObject
+
+	var body PutAdminAndroidPolicyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminAndroidPolicy(ctx, request.(PutAdminAndroidPolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminAndroidPolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminAndroidPolicyResponseObject); ok {
+		if err := validResponse.VisitPutAdminAndroidPolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminIosPolicy operation middleware
+func (sh *strictHandler) PutAdminIosPolicy(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminIosPolicyRequestObject
+
+	var body PutAdminIosPolicyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminIosPolicy(ctx, request.(PutAdminIosPolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminIosPolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminIosPolicyResponseObject); ok {
+		if err := validResponse.VisitPutAdminIosPolicyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
