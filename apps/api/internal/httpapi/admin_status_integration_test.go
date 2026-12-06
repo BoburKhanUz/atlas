@@ -186,8 +186,12 @@ func TestTheSystemStatusShowsEveryCard(t *testing.T) {
 		"jobs": `[{"intervalMinutes":60,"kind":"maintenance_cleanup","lastSuccessAt":"` + noon.Add(-30*time.Minute).UTC().Format(time.RFC3339) + `","state":"ok"},` +
 			`{"intervalMinutes":60,"kind":"storage_sweep","lastSuccessAt":null,"state":"unknown"},` +
 			`{"intervalMinutes":15,"kind":"ai_budget_check","lastSuccessAt":"` + noon.Add(-30*time.Minute).UTC().Format(time.RFC3339) + `","state":"ok"}]`,
-		"queue":    `{"failed24h":2,"retrying":1,"waiting":2}`,
-		"versions": `{"minAppVersion":"1.2.0","schema":` + strconv.Itoa(lastMigration(t)) + `,"server":"test"}`,
+		"queue": `{"failed24h":2,"retrying":1,"waiting":2}`,
+		// No platform policy is set: the per-platform minimums are none;
+		// the server setting applies only to requests that name no
+		// platform (docs/plan/P0-app-policy.md).
+		"versions":  `{"android":null,"ios":null,"minAppVersion":"1.2.0","schema":` + strconv.Itoa(lastMigration(t)) + `,"server":"test"}`,
+		"appPolicy": `{"invalidKeys":[],"policy":"ok","since":"2026-12-01T07:30:00Z","state":"ok"}`,
 	}
 	for key, w := range want {
 		if g := jsonText(t, got.body[key]); g != w {

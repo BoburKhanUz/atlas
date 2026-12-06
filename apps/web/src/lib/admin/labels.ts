@@ -95,3 +95,24 @@ export type BlockReason = keyof typeof BLOCK_REASON_LABELS
 /** The kind of client of a user's last session (ilova / veb). */
 export const CLIENT_LABELS = { mobile: 'Ilova', web: 'Veb' } as const
 export type ClientKind = keyof typeof CLIENT_LABELS
+
+/** A platform's release state of the released version (AdminAppReleaseStatus), in the panel's order. */
+export const RELEASE_STATUS_LABELS = {
+  not_released: 'Chiqarilmagan',
+  in_review: 'Ko‘rib chiqilmoqda',
+  rolling_out: 'Bosqichma-bosqich chiqarilmoqda',
+  released: 'Chiqarilgan',
+} as const
+export type ReleaseStatus = keyof typeof RELEASE_STATUS_LABELS
+
+/** The maintenance mode as saved, at this moment (AdminMaintenanceSettings.state). */
+export const MAINTENANCE_STATE_LABELS = { off: 'O‘chiq', scheduled: 'Rejalashtirilgan', active: 'Faol', ended: 'Tugagan' } as const
+export type MaintenanceState = keyof typeof MAINTENANCE_STATE_LABELS
+
+/** Whether the policy the server uses is the saved one (AdminAppPolicyEffective.policy). */
+export const POLICY_STATE_LABELS = {
+  ok: 'Siyosat ishlayapti',
+  stale: 'Sozlamalar o‘qilmadi: oxirgi to‘g‘ri qiymat ishlatilmoqda',
+  unavailable: 'Sozlamalar o‘qilmadi: hech qanday siyosat qo‘llanmayapti',
+} as const
+export type PolicyState = keyof typeof POLICY_STATE_LABELS

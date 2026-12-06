@@ -1551,12 +1551,24 @@
           },
           "aiBudget": {
             "$ref": "#/components/schemas/AdminAiBudgetSetting"
+          },
+          "mobileApp": {
+            "$ref": "#/components/schemas/AdminMobileAppSettings"
+          },
+          "maintenance": {
+            "$ref": "#/components/schemas/AdminMaintenanceSettings"
+          },
+          "effective": {
+            "$ref": "#/components/schemas/AdminAppPolicyEffective"
           }
         },
         "required": [
           "support",
           "stores",
-          "aiBudget"
+          "aiBudget",
+          "mobileApp",
+          "maintenance",
+          "effective"
         ],
         "type": "object"
       },
@@ -2364,13 +2376,72 @@
                 "type": "null"
               }
             ],
-            "description": "The oldest app version (major.minor.patch) the server still serves; null when every version is served"
+            "description": "The minimum the server enforces for this request (426 below it): the platform's minimum when its force update is on; for a request that names no platform, the server setting LOOKLY_MIN_APP_VERSION. null: no version is refused."
+          },
+          "latestVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The released app version, set only when this platform's release status is released; null otherwise. An app older than it may offer the optional update."
+          },
+          "latestBuild": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999999
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The released build number, information only (never compared); null when latestVersion is."
+          },
+          "releaseNotes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The release notes of latestVersion; null when latestVersion is or none were written."
+          },
+          "storeUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048,
+                "pattern": "^https://(play\\.google\\.com|apps\\.apple\\.com)/[!-~]*$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "This platform's store link (the landing page's store links); null when not set or the platform is not named."
+          },
+          "maintenance": {
+            "$ref": "#/components/schemas/AppMaintenance"
           }
         },
         "required": [
-          "minimumVersion"
+          "minimumVersion",
+          "latestVersion",
+          "latestBuild",
+          "releaseNotes",
+          "storeUrl",
+          "maintenance"
         ],
-        "type": "object"
+        "type": "object",
+        "description": "The version policy for the platform the request names (X-Lookly-Platform: android | ios) and the maintenance mode."
       },
       "AuthResponse": {
         "anyOf": [
@@ -3146,7 +3217,8 @@
               "PASSWORD_RESET_UNAVAILABLE",
               "CONSENT_REQUIRED",
               "APP_UPDATE_REQUIRED",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "MAINTENANCE"
             ],
             "type": "string"
           },
@@ -6181,7 +6253,8 @@
           "openai",
           "jobs",
           "queue",
-          "versions"
+          "versions",
+          "appPolicy"
         ],
         "properties": {
           "checkedAt": {
@@ -6346,7 +6419,9 @@
             "required": [
               "server",
               "schema",
-              "minAppVersion"
+              "minAppVersion",
+              "android",
+              "ios"
             ],
             "properties": {
               "server": {
@@ -6362,13 +6437,508 @@
                   "string",
                   "null"
                 ],
-                "description": "The oldest mobile app version served; null: every version."
+                "description": "The server setting LOOKLY_MIN_APP_VERSION: the oldest version served to mobile requests that name no platform; null: every version."
+              },
+              "android": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The minimum enforced for Android now (the panel's policy); null: none."
+              },
+              "ios": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The minimum enforced for iOS now (the panel's policy); null: none."
               }
             },
             "description": "The versions."
+          },
+          "appPolicy": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "state",
+              "policy",
+              "since",
+              "invalidKeys"
+            ],
+            "properties": {
+              "state": {
+                "$ref": "#/components/schemas/AdminStatusState"
+              },
+              "policy": {
+                "type": "string",
+                "enum": [
+                  "ok",
+                  "stale",
+                  "unavailable"
+                ],
+                "description": "ok: the policy in force was read with the last read; stale: the last read failed and the last good policy is in force; unavailable: no policy could be read since the server started, so nothing is refused and maintenance is off."
+              },
+              "since": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "Since when the policy has been in this state."
+              },
+              "invalidKeys": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Ilova siyosati: the version policy and maintenance setting the gate uses. ok when read; down when stale or unavailable; slow when a stored setting is not valid (ignored)."
           }
         },
         "description": "The system status (docs/plan/B8.md, Tizim holati)."
+      },
+      "AppMaintenance": {
+        "additionalProperties": false,
+        "description": "The app's maintenance mode (docs/plan/P0-app-policy.md). While active, every route of a mobile request except the exempt ones is answered 503 MAINTENANCE.",
+        "properties": {
+          "active": {
+            "type": "boolean",
+            "description": "In force now: enabled, its start (when set) reached and its end (when set) not yet reached."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The message for the maintenance screen; null when the mode is not enabled."
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scheduled start; null when not set or the mode is not enabled."
+          },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The expected end, when the mode ends by itself; null: it lasts until it is turned off."
+          }
+        },
+        "required": [
+          "active",
+          "message",
+          "startsAt",
+          "endsAt"
+        ],
+        "type": "object"
+      },
+      "AdminAppReleaseStatus": {
+        "type": "string",
+        "enum": [
+          "not_released",
+          "in_review",
+          "rolling_out",
+          "released"
+        ],
+        "description": "A platform's release state of latestVersion: not_released (Chiqarilmagan), in_review (Ko‘rib chiqilmoqda), rolling_out (Bosqichma-bosqich chiqarilmoqda), released (Chiqarilgan)."
+      },
+      "AdminPlatformPolicy": {
+        "additionalProperties": false,
+        "description": "One platform's update policy.",
+        "properties": {
+          "minimumVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The minimum version; refused below it only while forceUpdate is on."
+          },
+          "forceUpdate": {
+            "type": "boolean",
+            "description": "Majburiy yangilash: apps below minimumVersion are answered 426."
+          },
+          "status": {
+            "$ref": "#/components/schemas/AdminAppReleaseStatus"
+          },
+          "storeUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2048
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The platform's store link, read-only here (edited in Do‘kon havolalari); null when not set."
+          },
+          "storeUrlMatchesApp": {
+            "type": "boolean",
+            "description": "The store link is Lookly's own page (Google Play: id=uz.lookly.app; App Store: /id<digits>); false when not set or not (\"tekshiring\")."
+          },
+          "enforcedMinimum": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The minimum the gate enforces for this platform now (from the policy in force); null: none."
+          }
+        },
+        "required": [
+          "minimumVersion",
+          "forceUpdate",
+          "status",
+          "storeUrl",
+          "storeUrlMatchesApp",
+          "enforcedMinimum"
+        ],
+        "type": "object"
+      },
+      "AdminMobileAppSettings": {
+        "additionalProperties": false,
+        "description": "Mobil ilova: the released version (common to both platforms) and each platform's policy.",
+        "properties": {
+          "latestVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The released version (x.y.z); null when not set."
+          },
+          "latestBuild": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999999
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The released build number: information only, never compared."
+          },
+          "releaseNotes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The release notes; null when not set."
+          },
+          "android": {
+            "$ref": "#/components/schemas/AdminPlatformPolicy"
+          },
+          "ios": {
+            "$ref": "#/components/schemas/AdminPlatformPolicy"
+          },
+          "legacyMinimumVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The server setting LOOKLY_MIN_APP_VERSION, applied only to mobile requests that name no platform; null when empty. Read-only."
+          }
+        },
+        "required": [
+          "latestVersion",
+          "latestBuild",
+          "releaseNotes",
+          "android",
+          "ios",
+          "legacyMinimumVersion"
+        ],
+        "type": "object"
+      },
+      "AdminMaintenanceSettings": {
+        "additionalProperties": false,
+        "description": "Texnik tanaffus as saved.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scheduled start; null: at once."
+          },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The end; null: until turned off."
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "off",
+              "scheduled",
+              "active",
+              "ended"
+            ],
+            "description": "off (O‘chiq: not enabled), scheduled (Rejalashtirilgan: enabled, start ahead), active (Faol), ended (Tugagan: enabled, end passed)."
+          }
+        },
+        "required": [
+          "enabled",
+          "message",
+          "startsAt",
+          "endsAt",
+          "state"
+        ],
+        "type": "object"
+      },
+      "AdminAppPolicyEffective": {
+        "additionalProperties": false,
+        "description": "Amalda: what the gate is using now, as opposed to what is saved.",
+        "properties": {
+          "policy": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "stale",
+              "unavailable"
+            ],
+            "description": "ok: the policy in force was read with the last read; stale: the last read failed and the last good policy is in force; unavailable: no policy could be read since the server started, so nothing is refused and maintenance is off."
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Since when the policy has been in this state; null when unavailable from the start."
+          },
+          "maintenanceActive": {
+            "type": "boolean",
+            "description": "Maintenance is in force now by the policy in use."
+          },
+          "invalidKeys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Settings whose stored value is not valid and is ignored (sorted)."
+          }
+        },
+        "required": [
+          "policy",
+          "since",
+          "maintenanceActive",
+          "invalidKeys"
+        ],
+        "type": "object"
+      },
+      "AdminMobileAppSettingsRequest": {
+        "additionalProperties": false,
+        "description": "The released version, its build number and release notes; null or an empty text clears one.",
+        "properties": {
+          "latestVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 14,
+                "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "latestBuild": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 999999999
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "releaseNotes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "latestVersion",
+          "latestBuild",
+          "releaseNotes"
+        ],
+        "type": "object"
+      },
+      "AdminPlatformPolicyRequest": {
+        "additionalProperties": false,
+        "description": "One platform's policy; the store link is not part of it (Do‘kon havolalari).",
+        "properties": {
+          "minimumVersion": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 14,
+                "pattern": "^(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})\\.(0|[1-9][0-9]{0,3})$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "forceUpdate": {
+            "type": "boolean"
+          },
+          "status": {
+            "$ref": "#/components/schemas/AdminAppReleaseStatus"
+          }
+        },
+        "required": [
+          "minimumVersion",
+          "forceUpdate",
+          "status"
+        ],
+        "type": "object"
+      },
+      "AdminMaintenanceSettingsRequest": {
+        "additionalProperties": false,
+        "description": "The maintenance mode; startsAt and endsAt are optional (null).",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 300
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "startsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "enabled",
+          "message",
+          "startsAt",
+          "endsAt"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -6393,7 +6963,7 @@
     }
   },
   "info": {
-    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) on every request; when the server has a minimum app version, a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked.",
+    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked.",
     "title": "ATLAS API",
     "version": "0.2.1"
   },
@@ -8529,7 +9099,7 @@
     },
     "/api/admin/v1/settings/stores": {
       "put": {
-        "description": "Saves the store links the landing page shows (GET /api/v1/app/landing answers with them at once). A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429); every save that reaches the service counts. Each value that changes writes an audit entry with the old and the new value; a save that changes nothing writes none.",
+        "description": "Saves the store links the landing page shows (GET /api/v1/app/landing answers with them at once). A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429); every save that reaches the service counts. Each value that changes writes an audit entry with the old and the new value; a save that changes nothing writes none. A link is also refused when it is not Lookly's own page (Google Play: id=uz.lookly.app; App Store: /id<digits>), or when it is cleared while that platform's force update is on (docs/plan/P0-app-policy.md, V11, V12).",
         "operationId": "putAdminStoreSettings",
         "requestBody": {
           "content": {
@@ -9691,6 +10261,27 @@
             "x-error-codes": [
               "INTERNAL"
             ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
           }
         },
         "security": [
@@ -9794,7 +10385,7 @@
     },
     "/api/v1/app/version": {
       "get": {
-        "description": "Answers every app, one older than the minimum included (its update screen shows the version needed): the route is exempt from the version check. Every other gated operation answers such an app 426 APP_UPDATE_REQUIRED.",
+        "description": "Answers every app, one older than the minimum included (its update screen shows the version needed), also during maintenance: the route is exempt from the version check and from maintenance. The platform comes from X-Lookly-Platform (android | ios); a request without it gets the server setting's minimum and no platform values. Every other gated operation answers an app below the enforced minimum 426 APP_UPDATE_REQUIRED, and a mobile request during maintenance 503 MAINTENANCE.",
         "operationId": "getAppVersion",
         "responses": {
           "200": {
@@ -9805,7 +10396,7 @@
                 }
               }
             },
-            "description": "The oldest app version served"
+            "description": "The version policy and the maintenance mode"
           },
           "500": {
             "content": {
@@ -9822,7 +10413,7 @@
           }
         },
         "security": [],
-        "summary": "The oldest mobile app version the server still serves (the app asks at every start)",
+        "summary": "The version policy for the app's platform and the maintenance mode (the app asks at every start)",
         "tags": [
           "service"
         ]
@@ -9972,6 +10563,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -10189,6 +10801,27 @@
             "x-error-codes": [
               "INTERNAL"
             ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
           }
         },
         "security": [
@@ -10311,9 +10944,18 @@
                 }
               }
             },
-            "description": "Error. code: PASSWORD_RESET_UNAVAILABLE",
+            "description": "Error. code: PASSWORD_RESET_UNAVAILABLE | MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "x-error-codes": [
-              "PASSWORD_RESET_UNAVAILABLE"
+              "PASSWORD_RESET_UNAVAILABLE",
+              "MAINTENANCE"
             ]
           }
         },
@@ -10431,7 +11073,7 @@
                 }
               }
             },
-            "description": "Error. code: SESSION_BUSY",
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -10441,7 +11083,8 @@
               }
             },
             "x-error-codes": [
-              "SESSION_BUSY"
+              "SESSION_BUSY",
+              "MAINTENANCE"
             ]
           }
         },
@@ -10731,6 +11374,27 @@
             "x-error-codes": [
               "INTERNAL"
             ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
           }
         },
         "security": [],
@@ -10900,6 +11564,27 @@
             "x-error-codes": [
               "INTERNAL"
             ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
           }
         },
         "security": [
@@ -10979,6 +11664,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -11169,9 +11875,18 @@
                 }
               }
             },
-            "description": "Error. code: ANALYSIS_UNAVAILABLE",
+            "description": "Error. code: ANALYSIS_UNAVAILABLE | MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "x-error-codes": [
-              "ANALYSIS_UNAVAILABLE"
+              "ANALYSIS_UNAVAILABLE",
+              "MAINTENANCE"
             ]
           }
         },
@@ -11227,6 +11942,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -11339,6 +12075,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -11591,6 +12348,27 @@
             "x-error-codes": [
               "INTERNAL"
             ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
           }
         },
         "security": [
@@ -11708,6 +12486,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -11850,6 +12649,27 @@
             "x-error-codes": [
               "INTERNAL"
             ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
           }
         },
         "security": [
@@ -11970,6 +12790,27 @@
             "x-error-codes": [
               "INTERNAL"
             ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
           }
         },
         "security": [
@@ -12086,6 +12927,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -12228,6 +13090,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -12373,6 +13256,27 @@
             "x-error-codes": [
               "INTERNAL"
             ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
           }
         },
         "security": [
@@ -12467,6 +13371,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -12585,6 +13510,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -12791,7 +13737,7 @@
                 }
               }
             },
-            "description": "Error. code: AI_UNAVAILABLE",
+            "description": "Error. code: AI_UNAVAILABLE | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -12801,7 +13747,8 @@
               }
             },
             "x-error-codes": [
-              "AI_UNAVAILABLE"
+              "AI_UNAVAILABLE",
+              "MAINTENANCE"
             ]
           }
         },
@@ -12884,6 +13831,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -13003,6 +13971,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -13139,6 +14128,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -13387,7 +14397,7 @@
                 }
               }
             },
-            "description": "Error. code: AI_UNAVAILABLE",
+            "description": "Error. code: AI_UNAVAILABLE | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -13397,7 +14407,8 @@
               }
             },
             "x-error-codes": [
-              "AI_UNAVAILABLE"
+              "AI_UNAVAILABLE",
+              "MAINTENANCE"
             ]
           }
         },
@@ -13519,6 +14530,27 @@
             "x-error-codes": [
               "INTERNAL"
             ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
           }
         },
         "security": [
@@ -13635,6 +14667,27 @@
             "description": "Error. code: INTERNAL",
             "x-error-codes": [
               "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
             ]
           }
         },
@@ -13778,6 +14831,27 @@
             "x-error-codes": [
               "INTERNAL"
             ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
           }
         },
         "security": [
@@ -13916,6 +14990,27 @@
             "x-error-codes": [
               "INTERNAL"
             ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
           }
         },
         "security": [
@@ -13984,6 +15079,506 @@
           "admin"
         ],
         "x-admin-role": "admin"
+      }
+    },
+    "/api/admin/v1/settings/mobile-app": {
+      "put": {
+        "description": "Saves the released version (common to Android and iOS), its build number (information only) and release notes. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5–V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
+        "operationId": "putAdminMobileAppSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminMobileAppSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Saved: all the settings as now served"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Save the released app version",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/settings/mobile-app/android": {
+      "put": {
+        "description": "Saves Android's minimum version, force update and release status; never touches iOS's. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5–V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
+        "operationId": "putAdminAndroidPolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPlatformPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Saved: all the settings as now served"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Save the Android update policy",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/settings/mobile-app/ios": {
+      "put": {
+        "description": "Saves iOS's minimum version, force update and release status; never touches Android's. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5–V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
+        "operationId": "putAdminIosPolicy",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPlatformPolicyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Saved: all the settings as now served"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Save the iOS update policy",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
+      }
+    },
+    "/api/admin/v1/settings/maintenance": {
+      "put": {
+        "description": "Saves the app's maintenance mode: on or off, the message, an optional start and an optional end (without an end it lasts until turned off). It applies to mobile requests only; the admin panel, the website and the exempt routes keep working. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5–V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
+        "operationId": "putAdminMaintenanceSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminMaintenanceSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Saved: all the settings as now served"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Save the maintenance mode",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
       }
     }
   },

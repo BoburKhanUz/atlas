@@ -8,6 +8,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"lookly/internal/appsettings"
 	"lookly/internal/auth"
 	"lookly/internal/session"
 )
@@ -27,7 +28,23 @@ const (
 	// AppVersionHeader is the mobile app's version, as pubspec.yaml writes
 	// it (0.1.0+1); the gate compares it with the oldest version served.
 	AppVersionHeader = "X-Lookly-App-Version"
+	// PlatformHeader is the mobile app's platform, android or ios
+	// (docs/plan/P0-app-policy.md): the gate applies that platform's policy.
+	PlatformHeader = "X-Lookly-Platform"
 )
+
+// RequestPlatform is the platform a request names (PlatformHeader, any
+// letter case); named is false when it names none or another value.
+func RequestPlatform(r *http.Request) (p appsettings.Platform, named bool) {
+	value, _ := header(r, PlatformHeader)
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case string(appsettings.Android):
+		return appsettings.Android, true
+	case string(appsettings.IOS):
+		return appsettings.IOS, true
+	}
+	return "", false
+}
 
 // header is a request header as the Fetch API gives it: every value of the
 // name, joined with ", "; present is false when the header was not sent.

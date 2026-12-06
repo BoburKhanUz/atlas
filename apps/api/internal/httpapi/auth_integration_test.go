@@ -36,7 +36,9 @@ import (
 	"lookly/internal/aicalls"
 	"lookly/internal/apierr"
 	"lookly/internal/app"
+	"lookly/internal/apppolicy"
 	"lookly/internal/appsettings"
+	"lookly/internal/appversion"
 	"lookly/internal/auth"
 	"lookly/internal/clienterrors"
 	"lookly/internal/color"
@@ -180,9 +182,12 @@ type api struct {
 	analyzer  *vision.Analyzer
 	sessions  *session.Service
 	gate      *httpapi.Gate
-	admins    *admin.Service
-	accounts  *admin.Accounts
-	admin     *admin.Auth
+	// policy is the app's policy in force; appSettings saves the settings.
+	policy      *apppolicy.Cache
+	appSettings *admin.SettingsService
+	admins      *admin.Service
+	accounts    *admin.Accounts
+	admin       *admin.Auth
 	// adminShift moves the admin panel's clock ahead (adminLater).
 	adminShift *atomic.Int64
 	// adminClient is the address the admin requests come from (through a
@@ -279,7 +284,13 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	}
 	a.accounts = admin.NewAccounts(admin.AccountsConfig{Service: a.admins, Limiter: limiter, Queue: inviteQueue, MailEnabled: !o.mailDisabled})
 	a.admin = admin.NewAuth(admin.AuthConfig{Service: a.admins, Limiter: limiter, Keys: admin.Keys{Active: key}, Log: log})
+	// The app's policy as the server keeps it (docs/plan/P0-app-policy.md),
+	// timed by a fixed clock: a save reads it again at once.
+	a.policy = apppolicy.New(apppolicy.Config{Loader: appsettings.New(pool, log), Now: func() time.Time { return statusStarted }, Log: log})
+	a.appSettings = admin.NewSettings(a.admins, limiter, appsettings.New(pool, log))
+	a.appSettings.AfterSave(a.policy.Refresh)
 	server := httpapi.NewServer(httpapi.Services{
+		AppPolicy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion),
 		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, Profile: profile.New(pool),
 		Weather: weatherService, Outfits: outfits.New(pool, weatherService, limiter, newRanker(t, pool, log, o.ai, o.aiAt, o.rankingBudget, o.rankingAttempt), log),
 		Wardrobe: wardrobe.New(pool, a.images, log), Media: a.media, Images: a.images, Now: o.now,
@@ -295,14 +306,23 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		AdminAI:         admin.NewAICentre(pool, appsettings.New(pool, log), app.AdminAISettings(aiSettings)),
 		AdminDashboard:  admin.NewDashboard(pool, appsettings.New(pool, log)),
 		AdminStatistics: admin.NewStatistics(pool),
-		AdminSettings:   admin.NewSettings(a.admins, limiter, appsettings.New(pool, log)),
+		AdminSettings:   a.appSettings,
 		AdminStatus:     admin.NewSystemStatus(statusConfig(pool, a.images, log, o)),
 		Settings:        appsettings.New(pool, log),
 		CookieSecure:    o.cookieSecure, TrustProxy: o.trustProxy,
 	})
-	a.gate = &httpapi.Gate{Tokens: a.tokens, Sessions: a.sessions, Consent: consent, Users: users, Admins: a.admin, TrustProxy: o.trustProxy, HTTPSOnly: o.cookieSecure}
+	a.gate = &httpapi.Gate{Tokens: a.tokens, Sessions: a.sessions, Consent: consent, Users: users, Admins: a.admin, TrustProxy: o.trustProxy, HTTPSOnly: o.cookieSecure, Policy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion)}
 	a.handler = httpapi.New(server, log, a.gate)
 	return a
+}
+
+// minAppVersionOf is the server setting LOOKLY_MIN_APP_VERSION of a test
+// server; nil for "".
+func minAppVersionOf(t *testing.T, s string) *appversion.Version {
+	if s == "" {
+		return nil
+	}
+	return minimum(t, s)
 }
 
 // statusStarted is when the test servers say they started.
@@ -433,8 +453,11 @@ func (a *api) do(c call) answer {
 	if strings.HasPrefix(c.path, "/api/admin/") {
 		wantCache = "no-store" // nothing the admin API answers is kept
 	}
-	if (c.path == "/api/v1/app/support" || c.path == "/api/v1/app/landing") && w.Code == http.StatusOK {
+	if (c.path == "/api/v1/app/support" || c.path == "/api/v1/app/landing" || c.path == "/api/v1/app/version") && w.Code == http.StatusOK {
 		wantCache = "no-store" // a value the owner saves shows at once
+	}
+	if c.path == "/api/health" {
+		wantCache = "no-store" // the database's state now
 	}
 	if c.path == "/api/v1/openapi.json" && w.Code == http.StatusOK {
 		wantCache = "public, max-age=300" // the contract may be cached a while

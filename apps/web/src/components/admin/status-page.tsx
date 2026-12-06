@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { Bot, CalendarClock, Database, HardDrive, ListOrdered, RotateCw, Server, ServerCog, Tag, type LucideIcon } from 'lucide-react'
+import { Bot, CalendarClock, Database, HardDrive, ListOrdered, RotateCw, Server, ServerCog, Smartphone, Tag, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { formatCount, formatInterval, formatPercent, tashkentDateTime } from '@/lib/admin/format'
-import { JOB_LABELS, type StatusState } from '@/lib/admin/labels'
+import { settingLabel } from '@/lib/admin/audit'
+import { JOB_LABELS, POLICY_STATE_LABELS, type StatusState } from '@/lib/admin/labels'
 import type { AdminSystemStatus } from '@/lib/admin/types'
 import { AdminPage } from './shell'
 import { StatePill } from './state'
@@ -133,6 +134,19 @@ function Jobs({ s }: { s: AdminSystemStatus }) {
   )
 }
 
+/** Ilova siyosati (docs/plan/P0-app-policy.md): whether the version policy and maintenance mode the server uses are the saved ones. */
+function AppPolicyCard({ s }: { s: AdminSystemStatus }) {
+  const t = useTranslations('admin.status')
+  const { appPolicy } = s
+  return (
+    <StateCard title={t('appPolicy')} icon={Smartphone} state={appPolicy.state}>
+      <p>{POLICY_STATE_LABELS[appPolicy.policy]}</p>
+      {appPolicy.since && <p>{t('appPolicySince', { time: tashkentDateTime(appPolicy.since) })}</p>}
+      {appPolicy.invalidKeys.length > 0 && <p>{appPolicy.invalidKeys.map(settingLabel).join(', ')}</p>}
+    </StateCard>
+  )
+}
+
 function Figures({ title, icon, rows }: { title: string; icon: LucideIcon; rows: [string, string][] }) {
   return (
     <Card title={title} icon={icon}>
@@ -225,7 +239,7 @@ export function StatusPage() {
         <>
           <States s={result.data} />
           <Jobs s={result.data} />
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
             <Figures
               title={t('status.queue')}
               icon={ListOrdered}
@@ -241,9 +255,12 @@ export function StatusPage() {
               rows={[
                 [t('status.server'), result.data.versions.server],
                 [t('status.schema'), String(result.data.versions.schema)],
+                [t('status.minAppAndroid'), result.data.versions.android ?? t('status.notSet')],
+                [t('status.minAppIos'), result.data.versions.ios ?? t('status.notSet')],
                 [t('status.minApp'), result.data.versions.minAppVersion ?? t('status.notSet')],
               ]}
             />
+            <AppPolicyCard s={result.data} />
           </div>
         </>
       )}

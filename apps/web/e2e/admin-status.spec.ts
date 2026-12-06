@@ -14,7 +14,8 @@ type Status = {
   openai: { state: State; calls: number; failed: number; medianMs: number | null }
   jobs: { kind: 'maintenance_cleanup' | 'storage_sweep' | 'ai_budget_check'; intervalMinutes: number; lastSuccessAt: string | null; state: State }[]
   queue: { waiting: number; retrying: number; failed24h: number }
-  versions: { server: string; schema: number; minAppVersion: string | null }
+  versions: { server: string; schema: number; minAppVersion: string | null; android: string | null; ios: string | null }
+  appPolicy: { state: State; policy: 'ok' | 'stale' | 'unavailable'; since: string | null; invalidKeys: string[] }
 }
 
 const STATE: Record<State, string> = { ok: 'Ishlayapti', slow: 'Sekin', down: 'Ishlamayapti', unknown: 'Ma’lumot yo‘q' }
@@ -41,7 +42,8 @@ function sample(real: Status): Status {
       { kind: 'ai_budget_check', intervalMinutes: 15, lastSuccessAt: null, state: 'unknown' },
     ],
     queue: { waiting: 3, retrying: 1, failed24h: 1250 },
-    versions: { server: '1.4.0', schema: 42, minAppVersion: null },
+    versions: { server: '1.4.0', schema: 42, minAppVersion: null, android: '1.1.0', ios: null },
+    appPolicy: { state: 'down', policy: 'stale', since: '2026-12-05T10:20:00Z', invalidKeys: [] },
   }
 }
 
@@ -82,7 +84,14 @@ test.describe('admin system status', () => {
     const rows = card(page, 'Rejali ishlar').locator('tbody tr')
     await expect(rows).toHaveCount(s.jobs.length)
     for (const [i, j] of s.jobs.entries()) await expect(rows.nth(i)).toContainText(JOB[j.kind])
-    await expect(card(page, 'Versiyalar').getByRole('definition')).toHaveText([s.versions.server, String(s.versions.schema), s.versions.minAppVersion ?? 'Belgilanmagan'])
+    await expect(card(page, 'Versiyalar').getByRole('definition')).toHaveText([
+      s.versions.server,
+      String(s.versions.schema),
+      s.versions.android ?? 'Belgilanmagan',
+      s.versions.ios ?? 'Belgilanmagan',
+      s.versions.minAppVersion ?? 'Belgilanmagan',
+    ])
+    await expect(card(page, 'Ilova siyosati')).toContainText(STATE[s.appPolicy.state])
   })
 
   test('every state and figure as the answer gives them, in Tashkent time', async ({ page }) => {
@@ -115,8 +124,34 @@ test.describe('admin system status', () => {
     await expect(queue.getByRole('term')).toHaveText(['Kutmoqda', 'Qayta urinilmoqda', 'Xato (24 soat)'])
     await expect(queue.getByRole('definition')).toHaveText(['3', '1', '1 250'])
     const versions = card(page, 'Versiyalar')
-    await expect(versions.getByRole('term')).toHaveText(['Server', 'Ma’lumotlar bazasi sxemasi', 'Ilovaning eng eski versiyasi'])
-    await expect(versions.getByRole('definition')).toHaveText(['1.4.0', '42', 'Belgilanmagan'])
+    await expect(versions.getByRole('term')).toHaveText([
+      'Server',
+      'Ma’lumotlar bazasi sxemasi',
+      'Android: majburiy minimal versiya',
+      'iOS: majburiy minimal versiya',
+      'Platformasiz so‘rovlar: eng eski versiya (server sozlamasi)',
+    ])
+    await expect(versions.getByRole('definition')).toHaveText(['1.4.0', '42', '1.1.0', 'Belgilanmagan', 'Belgilanmagan'])
+    // Ilova siyosati (docs/plan/P0-app-policy.md): the policy the server uses is not the saved one, since when.
+    const policy = card(page, 'Ilova siyosati')
+    await expect(policy).toContainText('Ishlamayapti')
+    await expect(policy).toContainText('Sozlamalar o‘qilmadi: oxirgi to‘g‘ri qiymat ishlatilmoqda')
+    await expect(policy).toContainText('05.12.2026 15:20 dan beri')
+  })
+
+  test('Ilova siyosati: a stored setting that is not valid is named, by the settings page’s words', async ({ page }) => {
+    await page.route('**/api/admin/v1/status', async (route) => {
+      const s = sample((await (await route.fetch()).json()) as Status)
+      await route.fulfill({
+        json: { ...s, appPolicy: { state: 'slow', policy: 'ok', since: '2026-12-05T10:00:00Z', invalidKeys: ['app.android.forceUpdate'] } },
+        headers: { 'cache-control': 'no-store' },
+      })
+    })
+    await openStatus(page)
+    const policy = card(page, 'Ilova siyosati')
+    await expect(policy).toContainText('Sekin')
+    await expect(policy).toContainText('Siyosat ishlayapti')
+    await expect(policy).toContainText('Android: majburiy yangilash')
   })
 
   test('the worker leading and OpenAI in use: until when, the calls, the failures and the median', async ({ page }) => {

@@ -1,9 +1,9 @@
 # P0 — Mobile app version policy and maintenance mode (admin panel)
 
-**Status:** specification only, **not approved for implementation**. Written on
-2026-12-06 from technical plan v3 and the owner's decisions of the same day (listed
-under "Decisions"). No code, contract, database or app change is made until the owner
-approves this document separately. Start commit: none yet.
+**Status:** written on 2026-12-06 from technical plan v3 and the owner's decisions of
+the same day (listed under "Decisions"); the owner asked for it to be built the same
+day ("Davom et p0 ni yop"). Started at `dfdb6a3`. The server and the admin panel are
+built (P0.1–P0.4, see "State"); the app's part (P0.5) waits for the other mobile work.
 
 ## Problem
 
@@ -32,7 +32,7 @@ without a developer. Today:
 | `GET /api/v1/app/version` → `{"minimumVersion": "x.y.z" \| null}`, never cached | `apps/api/internal/httpapi/server.go:140` |
 | Version parsing and comparison (`x.y.z`, each part 0–9999; client build up to 9 digits; build ignored) | `apps/api/internal/appversion/appversion.go` |
 | `AppSetting` key/value table | `apps/api/migrations/00002_app_setting.sql` |
-| Store links `store.googlePlayUrl`, `store.appStoreUrl` with strict hosts (`play.google.com`, `apps.apple.com`, https only), edited in the "Do‘kon havolalari" card | `apps/api/internal/appsettings/appsettings.go:36–43`, `validStoreURL` `:155` |
+| Store links `store.googlePlayUrl`, `store.appStoreUrl` with strict hosts (`play.google.com`, `apps.apple.com`, https only), edited in the "Landing sahifa" card (the store links) | `apps/api/internal/appsettings/appsettings.go:36–43`, `validStoreURL` `:155` |
 | Settings save: Super Admin only (gate `superAdminSession` and the service's own check), serialized under a table lock, one `setting.changed` audit entry per changed key with old and new value, 60 changes per admin per hour | `apps/api/internal/admin/settings.go:21, 46–120`; `gate.go:209–211` |
 | The app's update gate (start check, any 426 turns it on, offline never blocks) and the update screen, which wins over every other route and cannot be left | `apps/mobile/lib/features/update/app_update_gate.dart`, `apps/mobile/lib/app/router.dart:143` |
 | Refresh answered with any 5xx keeps the session (treated as a network error) | `apps/mobile/lib/core/session/recovery.dart:96` |
@@ -49,7 +49,7 @@ changes below affect no released app.
 2. **Per-platform policy.** The minimum version, the force-update switch and the release
    status are set separately for Android and iOS. Store links are per platform too, in
    the existing keys.
-3. **Store links stay in the existing "Do‘kon havolalari" card**, which is edited there
+3. **Store links stay in the existing "Landing sahifa" card (the store links)**, which is edited there
    only. The new "Mobil ilova" card shows them read-only with a link to that card.
 4. **Optional update:** after "Keyinroq", the hint for that version is not shown again
    for 3 days.
@@ -309,7 +309,8 @@ the `worker` serves no HTTP (`docker-compose.yml:131`); the plan has one server
 Shown in three places:
 
 1. **Tizim holati**: a new "Ilova siyosati" card using the existing `AdminStatusState`:
-   `ok` (snapshot refreshed within 60 s), `down` ("Versiya siyosati va tanaffus
+   `ok` (the last read succeeded; a snapshot older than 15 s is read again on the
+   next request, the status page's included), `down` ("Versiya siyosati va tanaffus
    sozlamasi o‘qilmadi — HH:MM dan beri oxirgi to‘g‘ri qiymat ishlatilmoqda" or "…hech
    qanday siyosat qo‘llanmayapti"), `slow` (an invalid key, named).
 2. **Tizim sozlamalari**: an "Amalda" line on the "Mobil ilova" and "Texnik tanaffus"
@@ -325,7 +326,7 @@ alerting (SMS, e-mail) does not exist and is not part of P0.
 ## Admin panel UI
 
 The existing Tizim sozlamalari layout and card style (`apps/web/src/components/admin/settings-page.tsx`)
-are kept; no menu item is added; the "Do‘kon havolalari" card is unchanged.
+are kept; no menu item is added; the "Landing sahifa" card (the store links) is unchanged.
 
 **"Mobil ilova" card**
 
@@ -337,7 +338,7 @@ are kept; no menu item is added; the "Do‘kon havolalari" card is unchanged.
 3. **Android** and **iOS** (two columns on a wide screen, stacked on a phone): status
    (prominent), minimum version, "Majburiy yangilash" switch, the version offered on
    this platform ("—, holat chiqarilmagan" when not `released`), the store link
-   read-only with "Do‘kon havolalari kartasida tahrirlanadi"; each with its own Saqlash
+   read-only with "“Landing sahifa” kartasida tahrirlanadi"; each with its own Saqlash
    (E2, E3).
 
 **"Texnik tanaffus" card**: enable switch, message, start and end times (optional,
@@ -423,7 +424,7 @@ source (panel or server setting); the new "Ilova siyosati" card.
 **Playwright**
 - Super Admin saves: confirmation dialog, then the audit entry.
 - Admin sees the cards read-only.
-- The store link on the new card leads to the "Do‘kon havolalari" card.
+- The store link on the new card leads to the "Landing sahifa" card (the store links).
 - The "Amalda" line and the maintenance state badge.
 - Tizim holati shows the new card and the per-platform minimums.
 
@@ -482,4 +483,18 @@ unknown error code as `unknown`.
 
 ## State
 
-Specification written on 2026-12-06; awaiting the owner's approval. Nothing built.
+- **P0.1–P0.3 (Go):** `appsettings` (the keys, each value's rule, `PolicyFrom`, the
+  rules between values `Violations`, `StoreLinkMatchesApp`), `apppolicy.Cache`, the
+  gate's per-platform version step and maintenance step (`maintenanceExempt`),
+  `MAINTENANCE` (503), `GET /api/v1/app/version` extended, E1–E4, M1, M2, the
+  settings' cross-key check under the lock (`admin/settings_policy.go`), Tizim
+  holati's "Ilova siyosati" and per-platform minimums. Tests: `mobileapp_test.go`,
+  `apppolicy_test.go` (race), `httpapi/apppolicy_test.go` (the gate, the contract's
+  503 documentation), `admin_app_policy_integration_test.go` (PostgreSQL: saves,
+  rules, audit, roles, the gate following a save at once, maintenance end to end).
+- **P0.4 (web):** `app-policy-cards.tsx` (Mobil ilova, Texnik tanaffus),
+  `lib/admin/app-policy.ts` (confirmations, Tashkent-time boxes), Tizim holati's card;
+  unit tests and `e2e/admin-app-policy.spec.ts`, `admin-status.spec.ts`,
+  `admin-settings.spec.ts`.
+- **P0.5 (Flutter):** not started (decision 10).
+- **Production:** not deployed (decision 11).

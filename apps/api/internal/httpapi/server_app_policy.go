@@ -1,0 +1,161 @@
+package httpapi
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/oapi-codegen/nullable"
+
+	"lookly/internal/apppolicy"
+	"lookly/internal/appsettings"
+	"lookly/internal/appversion"
+	"lookly/internal/httpapi/contract"
+)
+
+// The mobile app's version policy and maintenance mode
+// (docs/plan/P0-app-policy.md): what the app reads at start, and what the
+// admin panel saves and shows.
+
+// appPolicy is the policy in force; none without an AppPolicy.
+func (s *Server) appPolicy(ctx context.Context) apppolicy.Snapshot {
+	if s.s.AppPolicy == nil {
+		return apppolicy.Snapshot{State: apppolicy.Unavailable}
+	}
+	return s.s.AppPolicy.Current(ctx)
+}
+
+func versionText(v *appversion.Version) nullable.Nullable[string] {
+	if v == nil {
+		return nullable.NewNullNullable[string]()
+	}
+	return nullable.NewNullableWithValue(v.String())
+}
+
+// GetAppVersion: the policy for the platform the request names, and the
+// maintenance mode. Every app gets it (the route is exempt from the version
+// check and from maintenance), so the update and maintenance screens can
+// say what is needed. Never cached: the answer changes with the settings.
+func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequestObject) (contract.GetAppVersionResponseObject, error) {
+	snap := s.appPolicy(ctx)
+	p := snap.Policy
+	body := contract.AppVersionResponse{
+		MinimumVersion: versionText(s.s.MinAppVersion),
+		LatestVersion:  nullable.NewNullNullable[string](),
+		LatestBuild:    nullable.NewNullNullable[int](),
+		ReleaseNotes:   nullable.NewNullNullable[string](),
+		StoreUrl:       nullable.NewNullNullable[string](),
+		Maintenance:    appMaintenance(p.Maintenance, s.now()),
+	}
+	if r := requestFrom(ctx); r != nil {
+		if platform, named := RequestPlatform(r); named {
+			body.MinimumVersion = versionText(p.EnforcedMinimum(platform))
+			body.StoreUrl = optionalText(p.Platform(platform).StoreURL)
+			if offered := p.Offered(platform); offered != nil {
+				body.LatestVersion = versionText(offered)
+				body.LatestBuild = optionalInt(p.LatestBuild)
+				body.ReleaseNotes = optionalText(p.ReleaseNotes)
+			}
+		}
+	}
+	return appVersionResponse{body: body}, nil
+}
+
+// appMaintenance is the maintenance mode as the app reads it: its message
+// and times while it is scheduled or active, nothing otherwise.
+func appMaintenance(m appsettings.Maintenance, now time.Time) contract.AppMaintenance {
+	state := m.State(now)
+	out := contract.AppMaintenance{
+		Active:   state == appsettings.MaintenanceActive,
+		Message:  nullable.NewNullNullable[string](),
+		StartsAt: nullable.NewNullNullable[time.Time](),
+		EndsAt:   nullable.NewNullNullable[time.Time](),
+	}
+	if state == appsettings.MaintenanceActive || state == appsettings.MaintenanceScheduled {
+		out.Message = optionalText(m.Message)
+		out.StartsAt = optionalTime(m.StartsAt)
+		out.EndsAt = optionalTime(m.EndsAt)
+	}
+	return out
+}
+
+type appVersionResponse struct{ body contract.AppVersionResponse }
+
+func (r appVersionResponse) VisitGetAppVersionResponse(w http.ResponseWriter) error {
+	w.Header().Set("Cache-Control", "no-store")
+	return writeJSON(w, http.StatusOK, r.body)
+}
+
+// PutAdminMobileAppSettings saves the released version, its build number
+// and release notes (a Super Admin's, which the gate checks; the body rule
+// has checked each value, the service checks the rules between them).
+func (s *Server) PutAdminMobileAppSettings(ctx context.Context, request contract.PutAdminMobileAppSettingsRequestObject) (contract.PutAdminMobileAppSettingsResponseObject, error) {
+	b := request.Body
+	var build *string
+	if b.LatestBuild.IsSpecified() && !b.LatestBuild.IsNull() {
+		v := strconv.Itoa(b.LatestBuild.MustGet())
+		build = &v
+	}
+	settings, err := s.saveSettings(ctx, map[string]*string{
+		appsettings.KeyLatestVersion: given(b.LatestVersion),
+		appsettings.KeyLatestBuild:   build,
+		appsettings.KeyReleaseNotes:  given(b.ReleaseNotes),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return contract.PutAdminMobileAppSettings200JSONResponse(settings), nil
+}
+
+// PutAdminAndroidPolicy saves Android's policy (as above); iOS's keys are
+// not part of the save.
+func (s *Server) PutAdminAndroidPolicy(ctx context.Context, request contract.PutAdminAndroidPolicyRequestObject) (contract.PutAdminAndroidPolicyResponseObject, error) {
+	settings, err := s.saveSettings(ctx, platformPolicyValues(appsettings.Android, *request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return contract.PutAdminAndroidPolicy200JSONResponse(settings), nil
+}
+
+// PutAdminIosPolicy saves iOS's policy (as above); Android's keys are not
+// part of the save.
+func (s *Server) PutAdminIosPolicy(ctx context.Context, request contract.PutAdminIosPolicyRequestObject) (contract.PutAdminIosPolicyResponseObject, error) {
+	settings, err := s.saveSettings(ctx, platformPolicyValues(appsettings.IOS, *request.Body))
+	if err != nil {
+		return nil, err
+	}
+	return contract.PutAdminIosPolicy200JSONResponse(settings), nil
+}
+
+func platformPolicyValues(p appsettings.Platform, b contract.AdminPlatformPolicyRequest) map[string]*string {
+	force, status := strconv.FormatBool(b.ForceUpdate), string(b.Status)
+	return map[string]*string{
+		appsettings.KeyMinimumVersion(p): given(b.MinimumVersion),
+		appsettings.KeyForceUpdate(p):    &force,
+		appsettings.KeyReleaseStatus(p):  &status,
+	}
+}
+
+// PutAdminMaintenanceSettings saves the maintenance mode (as above).
+func (s *Server) PutAdminMaintenanceSettings(ctx context.Context, request contract.PutAdminMaintenanceSettingsRequestObject) (contract.PutAdminMaintenanceSettingsResponseObject, error) {
+	b := request.Body
+	enabled := strconv.FormatBool(b.Enabled)
+	instant := func(v nullable.Nullable[time.Time]) *string {
+		if !v.IsSpecified() || v.IsNull() {
+			return nil
+		}
+		t := appsettings.TimeValue(v.MustGet())
+		return &t
+	}
+	settings, err := s.saveSettings(ctx, map[string]*string{
+		appsettings.KeyMaintenanceEnabled:  &enabled,
+		appsettings.KeyMaintenanceMessage:  given(b.Message),
+		appsettings.KeyMaintenanceStartsAt: instant(b.StartsAt),
+		appsettings.KeyMaintenanceEndsAt:   instant(b.EndsAt),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return contract.PutAdminMaintenanceSettings200JSONResponse(settings), nil
+}

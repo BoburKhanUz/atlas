@@ -373,7 +373,7 @@ func AdminSupportSettingsBody(raw []byte) ([]byte, *apierr.Error) {
 }
 
 // AdminStoreSettingsBody is the body of PUT /api/admin/v1/settings/stores:
-// the two store links, each on its store's own host.
+// the two store links, each on its store's own host and Lookly's own page.
 func AdminStoreSettingsBody(raw []byte) ([]byte, *apierr.Error) {
 	v, err := readObject(raw)
 	if err != nil {
@@ -382,6 +382,17 @@ func AdminStoreSettingsBody(raw []byte) ([]byte, *apierr.Error) {
 	out := map[string]any{}
 	v.setting(out, "googlePlay", appsettings.KeyGooglePlayURL, 2048, msgSettingGooglePlay, nil)
 	v.setting(out, "appStore", appsettings.KeyAppStoreURL, 2048, msgSettingAppStore, nil)
+	// A link saved now must be Lookly's own page (V12,
+	// docs/plan/P0-app-policy.md): the app sends users to it to update.
+	for _, m := range []struct {
+		name    string
+		p       appsettings.Platform
+		message string
+	}{{"googlePlay", appsettings.Android, msgSettingGooglePlayID}, {"appStore", appsettings.IOS, msgSettingAppStoreID}} {
+		if link, ok := out[m.name].(string); ok && !appsettings.StoreLinkMatchesApp(m.p, link) {
+			v.report(m.name, m.message)
+		}
+	}
 	return v.result(out)
 }
 

@@ -1,0 +1,32 @@
+// The mobile app's part of Tizim sozlamalari (docs/plan/P0-app-policy.md) as the API answers it, for the specs that
+// answer the settings themselves.
+export type ReleaseStatus = 'not_released' | 'in_review' | 'rolling_out' | 'released'
+export type PlatformPolicy = {
+  minimumVersion: string | null
+  forceUpdate: boolean
+  status: ReleaseStatus
+  storeUrl: string | null
+  storeUrlMatchesApp: boolean
+  enforcedMinimum: string | null
+}
+export type PolicyParts = {
+  mobileApp: {
+    latestVersion: string | null
+    latestBuild: number | null
+    releaseNotes: string | null
+    android: PlatformPolicy
+    ios: PlatformPolicy
+    legacyMinimumVersion: string | null
+  }
+  maintenance: { enabled: boolean; message: string | null; startsAt: string | null; endsAt: string | null; state: 'off' | 'scheduled' | 'active' | 'ended' }
+  effective: { policy: 'ok' | 'stale' | 'unavailable'; since: string | null; maintenanceActive: boolean; invalidKeys: string[] }
+}
+
+const unsetPlatform: PlatformPolicy = { minimumVersion: null, forceUpdate: false, status: 'not_released', storeUrl: null, storeUrlMatchesApp: false, enforcedMinimum: null }
+
+/** Nothing of the mobile app's policy set, maintenance off, the policy read. */
+export const POLICY_UNSET: PolicyParts = {
+  mobileApp: { latestVersion: null, latestBuild: null, releaseNotes: null, android: unsetPlatform, ios: unsetPlatform, legacyMinimumVersion: null },
+  maintenance: { enabled: false, message: null, startsAt: null, endsAt: null, state: 'off' },
+  effective: { policy: 'ok', since: '2026-12-05T10:00:00Z', maintenanceActive: false, invalidKeys: [] },
+}

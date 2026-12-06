@@ -34,6 +34,7 @@ import (
 	"lookly/internal/admin"
 	"lookly/internal/ai"
 	"lookly/internal/aicalls"
+	"lookly/internal/apppolicy"
 	"lookly/internal/appsettings"
 	"lookly/internal/appversion"
 	"lookly/internal/auth"
@@ -165,6 +166,12 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	// The admin panel's sign-in (B8): its authenticator secrets are sealed
 	// under keys derived from the session encryption keys.
 	adminAccounts := admin.New(admin.Config{Pool: pool, Hasher: auth.Bcrypt{}})
+	// The mobile app's version policy and maintenance mode
+	// (docs/plan/P0-app-policy.md): the gate reads it on every request of the
+	// app; a Super Admin's save reads it again at once.
+	appPolicy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log})
+	adminSettings := admin.NewSettings(adminAccounts, limiter, settings)
+	adminSettings.AfterSave(appPolicy.Refresh)
 	admins := admin.NewAuth(admin.AuthConfig{
 		Service: adminAccounts,
 		Limiter: limiter,
@@ -200,7 +207,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		AdminAI:         admin.NewAICentre(pool, settings, AdminAISettings(cfg.AI)),
 		AdminDashboard:  admin.NewDashboard(pool, settings),
 		AdminStatistics: admin.NewStatistics(pool),
-		AdminSettings:   admin.NewSettings(adminAccounts, limiter, settings),
+		AdminSettings:   adminSettings,
 		AdminStatus: admin.NewSystemStatus(admin.SystemStatusConfig{
 			Pool: pool, Storage: storage.CheckOf(images), Jobs: jobs.Scheduled(),
 			Version: version, StartedAt: time.Now(), MinAppVersion: minAppVersionText(cfg.MinAppVersion), Log: log,
@@ -210,10 +217,11 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		CookieSecure:  cfg.CookieSecure,
 		TrustProxy:    cfg.TrustProxy,
 		MinAppVersion: cfg.MinAppVersion,
+		AppPolicy:     appPolicy,
 	})
 	return httpapi.New(server, log, &httpapi.Gate{
 		Tokens: tokens, Sessions: sessions, Consent: consent, Users: users, Admins: admins, TrustProxy: cfg.TrustProxy, HTTPSOnly: cfg.CookieSecure,
-		MinAppVersion: cfg.MinAppVersion,
+		MinAppVersion: cfg.MinAppVersion, Policy: appPolicy,
 	}), nil
 }
 

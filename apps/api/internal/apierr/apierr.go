@@ -47,6 +47,7 @@ const (
 	ConsentRequired          Code = "CONSENT_REQUIRED"
 	AppUpdateRequired        Code = "APP_UPDATE_REQUIRED"
 	AccountBlocked           Code = "ACCOUNT_BLOCKED"
+	Maintenance              Code = "MAINTENANCE"
 )
 
 type entry struct {
@@ -93,11 +94,14 @@ var table = map[Code]entry{
 	AppUpdateRequired:        {http.StatusUpgradeRequired, "Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang."},
 	// Owner decision D5 (docs/plan/B8.md); the app adds the support contacts.
 	AccountBlocked: {http.StatusForbidden, "Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing."},
+	// The app's maintenance mode (docs/plan/P0-app-policy.md); the app shows
+	// the owner's own message from GET /api/v1/app/version.
+	Maintenance: {http.StatusServiceUnavailable, "Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring."},
 }
 
 // order is the contract's order (for Codes).
 var order = []Code{
-	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired, AccountBlocked,
+	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired, AccountBlocked, Maintenance,
 }
 
 // Codes returns every code, in the contract's order.
