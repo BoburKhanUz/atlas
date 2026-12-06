@@ -3414,25 +3414,25 @@ type AppSupportResponse struct {
 	Telegram nullable.Nullable[string] `json:"telegram"`
 }
 
-// AppVersionResponse The version policy for the platform the request names (X-Lookly-Platform: android | ios) and the maintenance mode.
+// AppVersionResponse The version policy for the platform the request names (X-Lookly-Platform: android | ios) and the maintenance mode. Only minimumVersion is required: a server without the P0 policy answers {"minimumVersion": ...} alone, and an app must read that as no released version, no store link from the server and no maintenance; this server always sends every field.
 type AppVersionResponse struct {
 	// LatestBuild The released build number, information only (never compared); null when latestVersion is.
-	LatestBuild nullable.Nullable[int] `json:"latestBuild"`
+	LatestBuild nullable.Nullable[int] `json:"latestBuild,omitempty"`
 
 	// LatestVersion The released app version, set only when this platform's release status is released; null otherwise. An app older than it may offer the optional update.
-	LatestVersion nullable.Nullable[string] `json:"latestVersion"`
+	LatestVersion nullable.Nullable[string] `json:"latestVersion,omitempty"`
 
-	// Maintenance The app's maintenance mode (docs/plan/P0-app-policy.md). While active, every route of a mobile request except the exempt ones is answered 503 MAINTENANCE.
-	Maintenance AppMaintenance `json:"maintenance"`
+	// Maintenance The maintenance mode; absent from a server without it (read as not active).
+	Maintenance *AppMaintenance `json:"maintenance,omitempty"`
 
 	// MinimumVersion The minimum the server enforces for this request (426 below it): the platform's minimum when its force update is on; for a request that names no platform, the server setting LOOKLY_MIN_APP_VERSION. null: no version is refused.
 	MinimumVersion nullable.Nullable[string] `json:"minimumVersion"`
 
 	// ReleaseNotes The release notes of latestVersion; null when latestVersion is or none were written.
-	ReleaseNotes nullable.Nullable[string] `json:"releaseNotes"`
+	ReleaseNotes nullable.Nullable[string] `json:"releaseNotes,omitempty"`
 
 	// StoreUrl This platform's store link (the landing page's store links); null when not set or the platform is not named.
-	StoreUrl nullable.Nullable[string] `json:"storeUrl"`
+	StoreUrl nullable.Nullable[string] `json:"storeUrl,omitempty"`
 }
 
 // AuthResponse defines model for AuthResponse.

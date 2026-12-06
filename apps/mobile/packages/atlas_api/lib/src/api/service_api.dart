@@ -158,8 +158,8 @@ class ServiceApi {
     );
   }
 
-  /// The oldest mobile app version the server still serves (the app asks at every start)
-  /// Answers every app, one older than the minimum included (its update screen shows the version needed): the route is exempt from the version check. Every other gated operation answers such an app 426 APP_UPDATE_REQUIRED.
+  /// The version policy for the app&#39;s platform and the maintenance mode (the app asks at every start)
+  /// Answers every app, one older than the minimum included (its update screen shows the version needed), also during maintenance: the route is exempt from the version check and from maintenance. The platform comes from X-Lookly-Platform (android | ios); a request without it gets the server setting&#39;s minimum and no platform values. Every other gated operation answers an app below the enforced minimum 426 APP_UPDATE_REQUIRED, and a mobile request during maintenance 503 MAINTENANCE.
   ///
   /// Parameters:
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation

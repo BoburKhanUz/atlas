@@ -21,6 +21,7 @@ lib/src/auth/bearer_auth.dart
 lib/src/auth/oauth.dart
 lib/src/date_serializer.dart
 lib/src/model/app_landing_response.dart
+lib/src/model/app_maintenance.dart
 lib/src/model/app_support_response.dart
 lib/src/model/app_version_response.dart
 lib/src/model/auth_response.dart

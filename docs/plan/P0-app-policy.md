@@ -204,6 +204,11 @@ Request headers: `X-Atlas-Client: mobile`, `X-Lookly-Platform: android`,
 }
 ```
 
+- Only `minimumVersion` is required (owner decision, 2026-12-06, after the mobile
+  session found that required fields break a new app against a server without P0):
+  a server without the policy answers `{"minimumVersion": ...}` alone, and the app
+  reads a missing field as no released version, no store link from the server and no
+  maintenance. This server always sends every field.
 - `minimumVersion`: the minimum actually enforced for this request (the platform's when
   `forceUpdate = true`, otherwise null; for a request without a platform, the value of
   `LOOKLY_MIN_APP_VERSION`).

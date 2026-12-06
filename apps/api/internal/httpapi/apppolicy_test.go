@@ -330,3 +330,34 @@ func TestTheVersionCheckAnswersThePlatformsPolicy(t *testing.T) {
 		t.Errorf("during maintenance: %d %s", w.Code, w.Body)
 	}
 }
+
+// A new app must read the answer of a server without the policy (only
+// minimumVersion), and the answer of this server: the contract takes both;
+// this server always sends every field.
+func TestTheVersionAnswerOfAnOlderServerStillMeetsTheContract(t *testing.T) {
+	t.Parallel()
+	for _, body := range []string{
+		`{"minimumVersion":"1.2.0"}`,
+		`{"minimumVersion":null}`,
+		`{"latestBuild":15,"latestVersion":"1.2.0","maintenance":{"active":false,"endsAt":null,"message":null,"startsAt":null},"minimumVersion":"1.1.0","releaseNotes":"Yangi obraz tavsiyalari.","storeUrl":"` + playStore + `"}`,
+	} {
+		contracttest.Response(t, http.MethodGet, "/api/v1/app/version", http.StatusOK, http.Header{"Content-Type": {"application/json"}}, []byte(body))
+	}
+	// (minimumVersion stays required: contracttest's own table.)
+	// This server sends every field, with or without a platform.
+	for _, header := range []http.Header{mobileOn("android", "1.0.0"), mobileOn("", "1.0.0")} {
+		policy := snapshotOf(forceOn(appsettings.Android))
+		s := httpapi.NewServer(httpapi.Services{AppPolicy: policy})
+		h := httpapi.New(s, slog.New(slog.NewJSONHandler(io.Discard, nil)), &httpapi.Gate{Policy: policy})
+		w := do(h, http.MethodGet, "/api/v1/app/version", nil, header)
+		var got map[string]any
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+			t.Fatal(err)
+		}
+		for _, key := range []string{"minimumVersion", "latestVersion", "latestBuild", "releaseNotes", "storeUrl", "maintenance"} {
+			if _, ok := got[key]; !ok {
+				t.Errorf("%v: %s missing from %s", header, key, w.Body)
+			}
+		}
+	}
+}

@@ -3,19 +3,41 @@
 //
 
 // ignore_for_file: unused_element
+import 'package:atlas_api/src/model/app_maintenance.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
 
 part 'app_version_response.g.dart';
 
-/// AppVersionResponse
+/// The version policy for the platform the request names (X-Lookly-Platform: android | ios) and the maintenance mode. Only minimumVersion is required: a server without the P0 policy answers {\"minimumVersion\": ...} alone, and an app must read that as no released version, no store link from the server and no maintenance; this server always sends every field.
 ///
 /// Properties:
 /// * [minimumVersion]
+/// * [latestVersion]
+/// * [latestBuild]
+/// * [releaseNotes]
+/// * [storeUrl]
+/// * [maintenance] - The maintenance mode; absent from a server without it (read as not active).
 @BuiltValue()
 abstract class AppVersionResponse implements Built<AppVersionResponse, AppVersionResponseBuilder> {
   @BuiltValueField(wireName: r'minimumVersion')
   String? get minimumVersion;
+
+  @BuiltValueField(wireName: r'latestVersion')
+  String? get latestVersion;
+
+  @BuiltValueField(wireName: r'latestBuild')
+  int? get latestBuild;
+
+  @BuiltValueField(wireName: r'releaseNotes')
+  String? get releaseNotes;
+
+  @BuiltValueField(wireName: r'storeUrl')
+  String? get storeUrl;
+
+  /// The maintenance mode; absent from a server without it (read as not active).
+  @BuiltValueField(wireName: r'maintenance')
+  AppMaintenance? get maintenance;
 
   AppVersionResponse._();
 
@@ -44,6 +66,26 @@ class _$AppVersionResponseSerializer implements PrimitiveSerializer<AppVersionRe
     yield object.minimumVersion == null
         ? null
         : serializers.serialize(object.minimumVersion, specifiedType: const FullType.nullable(String));
+    if (object.latestVersion != null) {
+      yield r'latestVersion';
+      yield serializers.serialize(object.latestVersion, specifiedType: const FullType.nullable(String));
+    }
+    if (object.latestBuild != null) {
+      yield r'latestBuild';
+      yield serializers.serialize(object.latestBuild, specifiedType: const FullType.nullable(int));
+    }
+    if (object.releaseNotes != null) {
+      yield r'releaseNotes';
+      yield serializers.serialize(object.releaseNotes, specifiedType: const FullType.nullable(String));
+    }
+    if (object.storeUrl != null) {
+      yield r'storeUrl';
+      yield serializers.serialize(object.storeUrl, specifiedType: const FullType.nullable(String));
+    }
+    if (object.maintenance != null) {
+      yield r'maintenance';
+      yield serializers.serialize(object.maintenance, specifiedType: const FullType(AppMaintenance));
+    }
   }
 
   @override
@@ -71,6 +113,31 @@ class _$AppVersionResponseSerializer implements PrimitiveSerializer<AppVersionRe
           final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
           if (valueDes == null) continue;
           result.minimumVersion = valueDes;
+          break;
+        case r'latestVersion':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
+          if (valueDes == null) continue;
+          result.latestVersion = valueDes;
+          break;
+        case r'latestBuild':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(int)) as int?;
+          if (valueDes == null) continue;
+          result.latestBuild = valueDes;
+          break;
+        case r'releaseNotes':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
+          if (valueDes == null) continue;
+          result.releaseNotes = valueDes;
+          break;
+        case r'storeUrl':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
+          if (valueDes == null) continue;
+          result.storeUrl = valueDes;
+          break;
+        case r'maintenance':
+          final valueDes =
+              serializers.deserialize(value, specifiedType: const FullType(AppMaintenance)) as AppMaintenance;
+          result.maintenance.replace(valueDes);
           break;
         default:
           unhandled.add(key);

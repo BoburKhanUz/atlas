@@ -46,8 +46,11 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 		LatestBuild:    nullable.NewNullNullable[int](),
 		ReleaseNotes:   nullable.NewNullNullable[string](),
 		StoreUrl:       nullable.NewNullNullable[string](),
-		Maintenance:    appMaintenance(p.Maintenance, s.now()),
 	}
+	// Every field is sent, though only minimumVersion is required (a
+	// server without the policy answers it alone, docs/plan/P0-app-policy.md).
+	maintenance := appMaintenance(p.Maintenance, s.now())
+	body.Maintenance = &maintenance
 	if r := requestFrom(ctx); r != nil {
 		if platform, named := RequestPlatform(r); named {
 			body.MinimumVersion = versionText(p.EnforcedMinimum(platform))
