@@ -181,6 +181,36 @@ void main() {
     });
   }
 
+  for (final (w, h, scale) in [
+    (390.0, 844.0, 1.0),
+    (390.0, 844.0, 1.6),
+    (360.0, 740.0, 1.6),
+    (320.0, 568.0, 1.0),
+    (320.0, 568.0, 1.6),
+  ]) {
+    testWidgets('$w×$h at text $scale: the colours step keeps the limit\'s number and "ta" on one line', (
+      tester,
+    ) async {
+      tester.view.physicalSize = Size(w * 3, h * 3);
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pumpOnboarding(tester);
+      for (var i = 0; i < 3; i++) {
+        await tapKey(tester, 'onboarding.next');
+      }
+      final p = tester.renderObject<RenderParagraph>(find.textContaining('ko‘pi bilan'));
+      final text = p.text.toPlainText();
+      final number = text.indexOf('20');
+      final ta = text.indexOf('ta)', number);
+      expect(number, isNonNegative);
+      expect(ta, greaterThan(number));
+      double lineTop(int i) => p.getBoxesForSelection(TextSelection(baseOffset: i, extentOffset: i + 1)).single.top;
+      expect(lineTop(ta), lineTop(number), reason: '"20 ta)." on one line, no "ta)." alone');
+    });
+  }
+
   testWidgets('the welcome as in the mockup: the logo, the picture, the title and the text centred', (tester) async {
     tester.view.physicalSize = const Size(390 * 3, 844 * 3);
     tester.view.devicePixelRatio = 3;

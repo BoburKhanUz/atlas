@@ -146,6 +146,8 @@ void main() {
     await reporter.flush();
     final sent = backend.to('/api/v1/client-errors').single;
     expect(sent.header('Authorization'), isNull);
+    // Error reports name the platform as every other request does (docs/plan/P0-app-policy.md).
+    expect(sent.header('X-Lookly-Platform'), 'android');
     expect(jsonDecode(sent.bodyText), {
       'reports': [
         {

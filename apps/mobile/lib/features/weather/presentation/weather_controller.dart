@@ -104,6 +104,7 @@ class WeatherController extends Notifier<WeatherState> {
   @override
   WeatherState build() {
     _userId = ref.watch(authStateProvider.select((s) => s.user?.id));
+    ref.watch(userDataReloadsProvider); // read again after the maintenance mode
     _cache.clear();
     _location = null;
     _running = null;

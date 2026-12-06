@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/widgets/lookly_choice_pill.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
+import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_catalog.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/edit_item_screen.dart';
@@ -220,6 +222,22 @@ void main() {
     for (var i = 1; i < tops.length; i++) {
       expect(tops[i], greaterThan(tops[i - 1]), reason: '${_choices.keys.elementAt(i).field} after the one before');
     }
+  });
+
+  testWidgets('"Saqlash" carries the check icon, as on Profile edit; a failed save "Qayta urinish" the refresh', (
+    tester,
+  ) async {
+    final app = _app(tester, patch: (_) => JsonReply(503, errorBody('INTERNAL_ERROR')));
+    await app.start();
+    await _openEditor(app);
+    var save = tester.widget<LooklyPillButton>(find.byKey(const Key('edit.save')));
+    expect((save.label, save.glyph), ('Saqlash', LucideGlyph.check));
+    await tester.ensureVisible(find.byKey(const Key('edit.fit.slim')));
+    await app.tap(find.byKey(const Key('edit.fit.slim')));
+    await app.tap(find.byKey(const Key('edit.save')));
+    expect(find.byKey(const Key('edit.failure')), findsOneWidget);
+    save = tester.widget<LooklyPillButton>(find.byKey(const Key('edit.save')));
+    expect((save.label, save.glyph), ('Qayta urinish', LucideGlyph.refresh));
   });
 
   testWidgets('nothing to check: no notice and no "Past ishonch"', (tester) async {

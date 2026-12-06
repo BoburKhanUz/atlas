@@ -9,6 +9,7 @@ import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/core/widgets/tab_reselect.dart';
 import 'package:atlas_mobile/features/intro/providers.dart';
 import 'package:atlas_mobile/features/legal/providers.dart';
+import 'package:atlas_mobile/features/maintenance/providers.dart';
 import 'package:atlas_mobile/features/onboarding/providers.dart';
 import 'package:atlas_mobile/features/update/providers.dart';
 import 'package:flutter/services.dart';
@@ -40,6 +41,7 @@ Future<(GoRouter, SessionHarness)> pumpSignedIn(WidgetTester tester) async {
           consent: ref.watch(consentGateProvider),
           onboarding: ref.watch(onboardingGateProvider),
           update: ref.watch(appUpdateGateProvider),
+          maintenance: ref.watch(maintenanceGateProvider),
           intro: ref.watch(introGateProvider),
           fullScreenRoutes: [_itemRoute],
         );

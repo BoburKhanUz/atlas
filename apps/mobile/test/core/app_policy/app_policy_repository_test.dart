@@ -1,0 +1,61 @@
+import 'package:atlas_mobile/core/app_policy/app_policy_repository.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/fake_http.dart';
+
+/// GET /api/v1/app/version as the app reads it (docs/plan/P0-app-policy.md, M3).
+void main() {
+  test('the answer of a server without the P0 policy: the minimum only, nothing offered, no maintenance', () async {
+    final h = Harness([
+      JsonReply(200, {'minimumVersion': '1.0.0'}),
+    ]);
+    final p = await AppPolicyRepository(h.client).get();
+    expect(h.sent.single.uri.path, '/api/v1/app/version');
+    expect(p.minimumVersion, '1.0.0');
+    expect(p.latestVersion, isNull);
+    expect(p.releaseNotes, isNull);
+    expect(p.storeUrl, isNull);
+    expect(p.maintenance.active, isFalse);
+    expect(p.maintenance.endsAt, isNull);
+  });
+
+  test('the full answer: released version, notes, store link and maintenance (times in UTC)', () async {
+    final h = Harness([
+      JsonReply(200, {
+        'minimumVersion': null,
+        'latestVersion': '1.2.0',
+        'latestBuild': 15,
+        'releaseNotes': 'Yangi obraz tavsiyalari.',
+        'storeUrl': 'https://play.google.com/store/apps/details?id=uz.lookly.app',
+        'maintenance': {
+          'active': true,
+          'message': 'Server yangilanmoqda.',
+          'startsAt': '2026-12-06T10:00:00+05:00',
+          'endsAt': '2026-12-06T07:30:00Z',
+        },
+      }),
+    ]);
+    final p = await AppPolicyRepository(h.client).get();
+    expect(p.minimumVersion, isNull);
+    expect(p.latestVersion, '1.2.0');
+    expect(p.releaseNotes, 'Yangi obraz tavsiyalari.');
+    expect(p.storeUrl, Uri.parse('https://play.google.com/store/apps/details?id=uz.lookly.app'));
+    expect(p.maintenance.active, isTrue);
+    expect(p.maintenance.message, 'Server yangilanmoqda.');
+    expect(p.maintenance.endsAt, DateTime.utc(2026, 12, 6, 7, 30));
+  });
+
+  test('blank notes and a blank maintenance message read as none', () async {
+    final h = Harness([
+      JsonReply(200, {
+        'minimumVersion': null,
+        'latestVersion': '1.2.0',
+        'releaseNotes': '  ',
+        'maintenance': {'active': false, 'message': '', 'startsAt': null, 'endsAt': null},
+      }),
+    ]);
+    final p = await AppPolicyRepository(h.client).get();
+    expect(p.releaseNotes, isNull);
+    expect(p.maintenance.message, isNull);
+  });
+}

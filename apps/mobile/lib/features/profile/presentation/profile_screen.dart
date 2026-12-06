@@ -233,9 +233,11 @@ class _ProfileHeader extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
+                      // A long name shrinks to keep each word whole, never "Karimo / va".
+                      FittedTitle(
                         hasName ? trimmed : 'Ismingizni kiriting',
                         key: const Key('profile.name'),
+                        header: false,
                         style: text.headlineSmall?.copyWith(
                           color: AtlasColors.onAccent,
                           fontWeight: FontWeight.w800,

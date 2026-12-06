@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:atlas_mobile/core/network/api_error_code.dart';
@@ -44,6 +45,7 @@ const _contract = <(String, int, ApiErrorKind, bool)>[
   ('CONSENT_REQUIRED', 403, ApiErrorKind.consentRequired, false),
   ('APP_UPDATE_REQUIRED', 426, ApiErrorKind.updateRequired, false),
   ('ACCOUNT_BLOCKED', 403, ApiErrorKind.accountBlocked, false),
+  ('MAINTENANCE', 503, ApiErrorKind.maintenance, true),
 ];
 
 Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> headers = const {}}) => Response<dynamic>(
@@ -54,11 +56,35 @@ Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> hea
 );
 
 void main() {
-  test('the mapper knows exactly the 33 contract codes', () {
+  test('the mapper knows exactly the 34 contract codes', () {
     expect(
       ApiErrorCode.values.where((c) => c != ApiErrorCode.unknown).map((c) => c.wire).toSet(),
       _contract.map((c) => c.$1).toSet(),
     );
+  });
+
+  test('the list above is ErrorResponse.code of docs/api/openapi.json', () {
+    final spec = jsonDecode(File('../../docs/api/openapi.json').readAsStringSync()) as Map<String, dynamic>;
+    final schemas = (spec['components'] as Map<String, dynamic>)['schemas'] as Map<String, dynamic>;
+    final code = ((schemas['ErrorResponse'] as Map<String, dynamic>)['properties'] as Map<String, dynamic>)['code'];
+    expect(((code as Map<String, dynamic>)['enum'] as List<dynamic>).toSet(), _contract.map((c) => c.$1).toSet());
+  });
+
+  test('MAINTENANCE reads as the server says it: maintenance, with its Retry-After', () {
+    final f = ApiErrorMapper.fromResponse(
+      _resp(
+        503,
+        errorBody('MAINTENANCE'),
+        headers: {
+          'retry-after': ['300'],
+        },
+      ),
+    );
+    expect(f, isA<ApiHttpFailure>());
+    f as ApiHttpFailure;
+    expect(f.code, ApiErrorCode.maintenance);
+    expect(f.retryAfter, const Duration(seconds: 300));
+    expect(f.userMessage, 'Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring.');
   });
 
   group('every backend error code', () {

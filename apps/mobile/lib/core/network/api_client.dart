@@ -77,9 +77,11 @@ class AtlasApiClient {
     required DeviceNetwork network,
     RefusalSignal? consentRefusals,
     RefusalSignal? updateRefusals,
+    RefusalSignal? maintenanceRefusals,
   }) : _network = network, // ignore: prefer_initializing_formals
        _consentRefusals = consentRefusals, // ignore: prefer_initializing_formals
        _updateRefusals = updateRefusals, // ignore: prefer_initializing_formals
+       _maintenanceRefusals = maintenanceRefusals, // ignore: prefer_initializing_formals
        // `interceptors: const []` — never add the generated auth interceptors:
        // its ApiKeyAuthInterceptor would send the token as an `atlas_at`
        // cookie (cookieAuth), which the mobile client must never do.
@@ -90,6 +92,7 @@ class AtlasApiClient {
   final DeviceNetwork _network;
   final RefusalSignal? _consentRefusals;
   final RefusalSignal? _updateRefusals;
+  final RefusalSignal? _maintenanceRefusals;
 
   /// Runs one generated operation, e.g.
   /// `client.call((api) => api.getWardrobeApi().listWardrobeItems(limit: 20))`.
@@ -150,6 +153,8 @@ class AtlasApiClient {
         _consentRefusals?.report();
       case ApiHttpFailure(code: ApiErrorCode.appUpdateRequired):
         _updateRefusals?.report();
+      case ApiHttpFailure(code: ApiErrorCode.maintenance):
+        _maintenanceRefusals?.report();
       default:
     }
     return failure;

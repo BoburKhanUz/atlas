@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:dio/dio.dart';
 
 import '../config/build_info.dart';
+import '../config/client_platform.dart';
 import '../config/environment_config.dart';
 import '../logging/app_log.dart';
 import 'access_token_source.dart';
@@ -74,11 +75,13 @@ class AtlasClientHeadersInterceptor extends Interceptor {
       );
       return;
     }
-    _removeHeaders(options.headers, const {'cookie', 'x-atlas-client', 'x-lookly-app-version'});
+    _removeHeaders(options.headers, const {'cookie', 'x-atlas-client', 'x-lookly-app-version', 'x-lookly-platform'});
     options.headers['X-Atlas-Client'] = 'mobile';
     // The server sends an app older than it serves to the update screen
-    // (426 APP_UPDATE_REQUIRED, docs/plan/M7.md).
+    // (426 APP_UPDATE_REQUIRED, docs/plan/M7.md), by its platform's policy
+    // (docs/plan/P0-app-policy.md).
     options.headers['X-Lookly-App-Version'] = atlasAppVersion;
+    if (platformHeaderValue() case final platform?) options.headers[platformHeader] = platform;
     options.headers.putIfAbsent('Accept', () => 'application/json');
     handler.next(options);
   }

@@ -301,6 +301,7 @@ class _Editor extends StatelessWidget {
                 LooklyPillButton(
                   key: const Key('edit.save'),
                   label: state.status == EditStatus.failed ? 'Qayta urinish' : 'Saqlash',
+                  glyph: state.status == EditStatus.failed ? LucideGlyph.refresh : LucideGlyph.check,
                   expand: true,
                   loading: saving,
                   onPressed: problem == null ? controller.save : null,

@@ -33,7 +33,7 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
   bool _busy = false;
   String? _error;
 
-  Future<void> _open(Uri link) async {
+  Future<void> _open(Uri link, {required String store}) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -50,45 +50,49 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      if (!opened) _error = 'Google Play ochilmadi. Uni o‘zingiz oching va Lookly’ni yangilang.';
+      if (!opened) _error = '$store ochilmadi. Uni o‘zingiz oching va Lookly’ni yangilang.';
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final gate = ref.watch(appUpdateGateProvider);
-    final link = storeLinkFor(Theme.of(context).platform);
+    final platform = Theme.of(context).platform;
+    final store = platform == TargetPlatform.iOS ? 'App Store' : 'Google Play';
     return ListenableBuilder(
-      // The version needed can arrive after the screen opens.
+      // The version needed and the store link can arrive after the screen opens.
       listenable: gate,
-      builder: (context, _) => IllustratedPage(
-        illustration: 'assets/illustrations/update.webp',
-        illustrationKey: const Key('update.illustration'),
-        title: 'Yangi versiya chiqdi',
-        message: link != null
-            ? 'Lookly’dan foydalanishda davom etish uchun ilovani yangilang. Bu bir daqiqa vaqt oladi.'
-            : 'Lookly’dan foydalanishda davom etish uchun ilovani App Store’da yangilang.',
-        bottom: [
-          if (_error != null) AuthNotice(key: const Key('update.error'), message: _error!),
-          if (link != null)
-            LooklyPillButton(
-              key: const Key('update.store'),
-              label: 'Yangilash',
-              expand: true,
-              loading: _busy,
-              onPressed: () => _open(link),
-            ),
-          if (_versionLine(gate.currentVersion, gate.minimumVersion) case final version?) ...[
-            const SizedBox(height: AtlasSpacing.md),
-            Text(
-              version,
-              key: const Key('update.version'),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
-            ),
+      builder: (context, _) {
+        final link = storeLinkFor(platform, server: gate.serverStoreLink);
+        return IllustratedPage(
+          illustration: 'assets/illustrations/update.webp',
+          illustrationKey: const Key('update.illustration'),
+          title: 'Yangi versiya chiqdi',
+          message: link != null
+              ? 'Lookly’dan foydalanishda davom etish uchun ilovani yangilang. Bu bir daqiqa vaqt oladi.'
+              : 'Lookly’dan foydalanishda davom etish uchun ilovani App Store’da yangilang.',
+          bottom: [
+            if (_error != null) AuthNotice(key: const Key('update.error'), message: _error!),
+            if (link != null)
+              LooklyPillButton(
+                key: const Key('update.store'),
+                label: 'Yangilash',
+                expand: true,
+                loading: _busy,
+                onPressed: () => _open(link, store: store),
+              ),
+            if (_versionLine(gate.currentVersion, gate.minimumVersion) case final version?) ...[
+              const SizedBox(height: AtlasSpacing.md),
+              Text(
+                version,
+                key: const Key('update.version'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+              ),
+            ],
           ],
-        ],
-      ),
+        );
+      },
     );
   }
 }

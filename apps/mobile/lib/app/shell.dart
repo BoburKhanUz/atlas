@@ -6,6 +6,7 @@ import '../core/widgets/lookly_tab_bar.dart';
 import '../core/widgets/lucide_icon.dart';
 import '../core/widgets/network_banner.dart';
 import '../core/widgets/tab_reselect.dart';
+import '../features/update/presentation/optional_update_sheet.dart';
 
 /// Order matches the router branches.
 const atlasTabs = <LooklyTab>[
@@ -60,7 +61,9 @@ class _AtlasShellState extends State<AtlasShell> {
       },
       child: Scaffold(
         extendBody: true,
-        body: TabReselect(taps: _reselect, child: shell),
+        body: OptionalUpdatePrompt(
+          child: TabReselect(taps: _reselect, child: shell),
+        ),
         // The bar and the offline banner stand on the page background, from
         // a short fade above them down to the bottom edge: no page content
         // shows beside, between or under them. The pages leave this much room

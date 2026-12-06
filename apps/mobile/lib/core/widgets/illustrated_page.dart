@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
 import '../design/typography.dart';
+import 'faded_edges.dart';
 import 'fitted_title.dart';
 
 /// Text the app draws over an illustration where the owner's picture has
@@ -197,27 +198,31 @@ class IllustratedPage extends StatelessWidget {
       backgroundColor: background,
       body: SafeArea(
         child: LayoutBuilder(
-          builder: (context, constraints) => SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.maxHeight),
-              child: IntrinsicHeight(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Spacer(),
-                    IllustrationBlock(
-                      illustration: illustration,
-                      illustrationKey: illustrationKey,
-                      title: title,
-                      message: message,
-                      pictureHeight: IllustrationBlock.pictureHeightFor(constraints.biggest),
-                      width: constraints.maxWidth - 2 * AtlasSpacing.screen,
-                    ),
-                    const SizedBox(height: AtlasSpacing.xl),
-                    ...bottom,
-                    const Spacer(flex: 2),
-                  ],
+          // On a small phone with large text the page scrolls: its edges fade
+          // (with room for the fade), so the button below is seen to be there.
+          builder: (context, constraints) => FadedEdges(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen, vertical: AtlasSpacing.md),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: math.max(0, constraints.maxHeight - 2 * AtlasSpacing.md)),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Spacer(),
+                      IllustrationBlock(
+                        illustration: illustration,
+                        illustrationKey: illustrationKey,
+                        title: title,
+                        message: message,
+                        pictureHeight: IllustrationBlock.pictureHeightFor(constraints.biggest),
+                        width: constraints.maxWidth - 2 * AtlasSpacing.screen,
+                      ),
+                      const SizedBox(height: AtlasSpacing.xl),
+                      ...bottom,
+                      const Spacer(flex: 2),
+                    ],
+                  ),
                 ),
               ),
             ),

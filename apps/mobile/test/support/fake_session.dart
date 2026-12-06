@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
 import 'package:atlas_mobile/core/network/connectivity.dart';
@@ -318,6 +319,7 @@ class SessionHarness {
       deviceName: 'Test device',
       startupWait: startupWait,
       updateRefusals: updateRefusals,
+      maintenanceRefusals: maintenanceRefusals,
     );
     dio = buildAtlasDio(
       config: config,
@@ -333,6 +335,7 @@ class SessionHarness {
       network: network,
       consentRefusals: consentRefusals,
       updateRefusals: updateRefusals,
+      maintenanceRefusals: maintenanceRefusals,
     );
   }
 
@@ -345,6 +348,7 @@ class SessionHarness {
   final reachability = ApiReachability();
   final consentRefusals = RefusalSignal();
   final updateRefusals = RefusalSignal();
+  final maintenanceRefusals = RefusalSignal();
   final FakeNetwork network;
   final Duration startupWait;
   late final TokenStore store;
@@ -417,7 +421,7 @@ List<Override> appOverrides(
       }),
     if (!realUpdateCheck)
       appUpdateGateProvider.overrideWith((ref) {
-        final gate = AppUpdateGate(check: () async => null, refusals: h.updateRefusals.stream);
+        final gate = AppUpdateGate(check: () async => const AppPolicy(), refusals: h.updateRefusals.stream);
         ref.onDispose(gate.dispose);
         return gate;
       }),
@@ -440,6 +444,7 @@ List<Override> appOverrides(
     dioProvider.overrideWithValue(h.dio),
     consentRefusalsProvider.overrideWithValue(h.consentRefusals),
     updateRefusalsProvider.overrideWithValue(h.updateRefusals),
+    maintenanceRefusalsProvider.overrideWithValue(h.maintenanceRefusals),
     atlasApiClientProvider.overrideWithValue(h.client),
     deviceLocatorProvider.overrideWithValue(h.locator),
   ];

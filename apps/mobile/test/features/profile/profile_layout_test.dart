@@ -150,6 +150,49 @@ void main() {
     expect(find.bySemanticsLabel(RegExp('^Sizga mos ranglar')), findsNothing);
   });
 
+  for (final (w, h, top, bottom, scale) in [
+    (390.0, 844.0, 47.0, 34.0, 1.0),
+    (360.0, 740.0, 24.0, 16.0, 1.6),
+    (320.0, 568.0, 20.0, 0.0, 1.6),
+  ]) {
+    for (final name in ['Aziza Karimova', 'Muhammadamin Abdurahmonov']) {
+      testWidgets('$w×$h at text $scale: the name "$name" never breaks inside a word', (tester) async {
+        tester.view.physicalSize = Size(w * 3, h * 3);
+        tester.view.devicePixelRatio = 3;
+        tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+        tester.view.viewPadding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final app = ProfileApp(tester);
+        app.h.backend.handlers[P.profile] = (_) => JsonReply(200, profileJson(name: name));
+        await app.start();
+        expect(tester.takeException(), isNull);
+        final shown = find.descendant(of: find.byKey(const Key('profile.name')), matching: find.byType(RichText));
+        final p = tester.renderObject<RenderParagraph>(shown);
+        expect(p.text.toPlainText(), name);
+        expect(
+          p.size.width,
+          greaterThanOrEqualTo(p.getMinIntrinsicWidth(double.infinity) - 0.5),
+          reason: 'no word split across lines',
+        );
+      });
+    }
+  }
+
+  testWidgets('390×844 at text 1.0: a name that fits keeps the card\'s 24 pt', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final app = ProfileApp(tester);
+    app.h.backend.handlers[P.profile] = (_) => JsonReply(200, profileJson(name: 'Aziza Karimova'));
+    await app.start();
+    final p = tester.renderObject<RenderParagraph>(
+      find.descendant(of: find.byKey(const Key('profile.name')), matching: find.byType(RichText)),
+    );
+    expect(p.text.style?.fontSize, 24);
+  });
+
   for (final scale in [1.0, 1.6]) {
     testWidgets('320 pt at text $scale: a long email stays readable and whole (it wraps, it is not shrunk)', (
       tester,
