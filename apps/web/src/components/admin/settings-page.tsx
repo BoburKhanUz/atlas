@@ -6,6 +6,7 @@ import { Headset, Store, Wallet, type LucideIcon } from 'lucide-react'
 import { adminSend, errorText } from '@/lib/admin/api'
 import { formatUsd } from '@/lib/admin/format'
 import type { AdminSettings } from '@/lib/admin/types'
+import { MaintenanceCard, MobileAppCard } from './app-policy-cards'
 import { AdminPage, useAdmin } from './shell'
 import { Card, Field, FormDone, FormError, LoadError, PrimaryButton, Skeleton } from './ui'
 import { useAdminData } from './use-admin-data'
@@ -13,9 +14,11 @@ import { useAdminData } from './use-admin-data'
 /**
  * Tizim sozlamalari (docs/plan/B8.md: Page map, stories 22 and 23): the
  * support contacts, the landing page's store links and the monthly AI
- * budget, from GET /settings. A Super Admin saves each group whole (PUT
- * /settings/support, /stores, /ai-budget; the server checks each value and
- * audits each change); an Admin sees the values and no "Saqlash".
+ * budget, from GET /settings; and the mobile app's version policy and
+ * maintenance mode (docs/plan/P0-app-policy.md, app-policy-cards.tsx). A
+ * Super Admin saves each group whole (PUT /settings/support, /stores,
+ * /ai-budget, …; the server checks each value and audits each change); an
+ * Admin sees the values and no "Saqlash".
  */
 
 type FieldDef = { key: string; label: string; hint?: string; type?: HTMLInputTypeAttribute; inputMode?: 'email' | 'url' | 'numeric' | 'text'; max: number }
@@ -129,11 +132,15 @@ function Group({
 
 type GroupKey = keyof AdminSettings
 
-function Groups({ settings, onSaved }: { settings: AdminSettings; onSaved: <K extends GroupKey>(group: K, value: AdminSettings[K]) => void }) {
+function Groups({ settings, onSaved }: { settings: AdminSettings; onSaved: (parts: Partial<AdminSettings>) => void }) {
   const t = useTranslations('admin.settings')
   const editable = useAdmin().role === 'super_admin'
-  // Each answer holds every setting, but only the saved group is taken from it: answers to two saves can arrive in either order.
-  const put = async <K extends GroupKey>(path: string, group: K, body: unknown) => onSaved(group, (await adminSend<AdminSettings>('PUT', `/settings/${path}`, body))[group])
+  // Each answer holds every setting, but only the groups the save changes are taken from it: answers to two saves can
+  // arrive in either order. A store link is shown on the mobile app's card too.
+  const put = async (path: string, groups: GroupKey[], body: unknown) => {
+    const answer = await adminSend<AdminSettings>('PUT', `/settings/${path}`, body)
+    onSaved(Object.fromEntries(groups.map((g) => [g, answer[g]])))
+  }
   const { support, stores, aiBudget } = settings
   // A link to a group (the dashboard's to #ai-budget) arrives before the groups are drawn: go to it once they are.
   useEffect(() => {
@@ -142,6 +149,7 @@ function Groups({ settings, onSaved }: { settings: AdminSettings; onSaved: <K ex
   }, [])
   return (
     <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+      <MobileAppCard app={settings.mobileApp} effective={settings.effective} editable={editable} onSaved={onSaved} />
       <Group
         id="support"
         title={t('support')}
@@ -154,7 +162,7 @@ function Groups({ settings, onSaved }: { settings: AdminSettings; onSaved: <K ex
         ]}
         saved={{ email: support.email ?? '', telegram: support.telegram ?? '', faqUrl: support.faqUrl ?? '' }}
         shown={(key, value) => (key === 'telegram' ? `@${value}` : value)}
-        save={(v) => put('support', 'support', { email: orNull(v.email), telegram: orNull(v.telegram), faqUrl: orNull(v.faqUrl) })}
+        save={(v) => put('support', ['support'], { email: orNull(v.email), telegram: orNull(v.telegram), faqUrl: orNull(v.faqUrl) })}
       />
       <Group
         id="stores"
@@ -168,7 +176,7 @@ function Groups({ settings, onSaved }: { settings: AdminSettings; onSaved: <K ex
         ]}
         saved={{ googlePlay: stores.googlePlay ?? '', appStore: stores.appStore ?? '' }}
         shown={(_, value) => value}
-        save={(v) => put('stores', 'stores', { googlePlay: orNull(v.googlePlay), appStore: orNull(v.appStore) })}
+        save={(v) => put('stores', ['stores', 'mobileApp', 'effective'], { googlePlay: orNull(v.googlePlay), appStore: orNull(v.appStore) })}
       />
       <Group
         id="ai-budget"
@@ -184,9 +192,10 @@ function Groups({ settings, onSaved }: { settings: AdminSettings; onSaved: <K ex
           // (admin_rules.go msgSettingBudget): the contract takes only a number or null, so another text is stopped here.
           const text = v.budget.replace(/\s/g, '')
           if (text !== '' && !/^\d+$/.test(text)) throw new Error(t('budgetInvalid'))
-          await put('ai-budget', 'aiBudget', { monthlyBudgetUsd: text === '' ? null : Number(text) })
+          await put('ai-budget', ['aiBudget'], { monthlyBudgetUsd: text === '' ? null : Number(text) })
         }}
       />
+      <MaintenanceCard maintenance={settings.maintenance} effective={settings.effective} editable={editable} onSaved={onSaved} />
     </div>
   )
 }
@@ -197,7 +206,7 @@ export function SettingsPage() {
   return (
     <AdminPage title={t('settings.title')}>
       {result.state === 'ready' ? (
-        <Groups settings={result.data} onSaved={(group, value) => update((s) => ({ ...s, [group]: value }))} />
+        <Groups settings={result.data} onSaved={(parts) => update((s) => ({ ...s, ...parts }))} />
       ) : result.state === 'error' ? (
         <LoadError message={result.message} onRetry={retry} />
       ) : (

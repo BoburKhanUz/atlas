@@ -25,6 +25,13 @@ func TestTheValidatorEnforcesTheContract(t *testing.T) {
 		{"LoginRequest", `{"email":"a@b.uz","password":"x"}`, true},
 		{"LoginRequest", `{"email":".a@b.uz","password":"x"}`, false},
 		{"LoginRequest", `{"email":"a..b@b.uz","password":"x"}`, false},
+		// The version answer: a server without the P0 policy sends
+		// minimumVersion alone; minimumVersion is always required.
+		{"AppVersionResponse", `{"minimumVersion":"1.2.0"}`, true},
+		{"AppVersionResponse", `{"minimumVersion":null}`, true},
+		{"AppVersionResponse", `{"latestVersion":"1.2.0"}`, false},
+		{"AppVersionResponse", `{"minimumVersion":"1.2.0","maintenance":null}`, false},
+		{"AppVersionResponse", `{"minimumVersion":"1.2.0","latestVersion":"1.2"}`, false},
 	}
 	for _, c := range cases {
 		schema := Document(t).Components.Schemas[c.schema].Value

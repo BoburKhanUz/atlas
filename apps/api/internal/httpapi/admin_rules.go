@@ -382,6 +382,8 @@ func AdminStoreSettingsBody(raw []byte) ([]byte, *apierr.Error) {
 	out := map[string]any{}
 	v.setting(out, "googlePlay", appsettings.KeyGooglePlayURL, 2048, msgSettingGooglePlay, nil)
 	v.setting(out, "appStore", appsettings.KeyAppStoreURL, 2048, msgSettingAppStore, nil)
+	// A link that changes must be Lookly's own page (V12): the service
+	// checks it against the stored one.
 	return v.result(out)
 }
 

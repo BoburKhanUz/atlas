@@ -6,6 +6,8 @@ import (
 
 	"github.com/oapi-codegen/nullable"
 
+	"lookly/internal/admin"
+	"lookly/internal/appsettings"
 	"lookly/internal/httpapi/contract"
 )
 
@@ -34,6 +36,20 @@ func (s *Server) GetAdminStatus(ctx context.Context, _ contract.GetAdminStatusRe
 	}
 	out.Queue.Waiting, out.Queue.Retrying, out.Queue.Failed24h = st.Queue.Waiting, st.Queue.Retrying, st.Queue.Failed
 	out.Versions.Server, out.Versions.Schema, out.Versions.MinAppVersion = st.Versions.Server, int(st.Versions.Schema), optionalText(st.Versions.MinApp)
+	// The app's policy as the gate uses it now (docs/plan/P0-app-policy.md).
+	policy := s.appPolicy(ctx)
+	out.Versions.Android = versionText(policy.Policy.EnforcedMinimum(appsettings.Android))
+	out.Versions.Ios = versionText(policy.Policy.EnforcedMinimum(appsettings.IOS))
+	out.AppPolicy.State = contract.AdminStatusState(admin.AppPolicyState(policy))
+	out.AppPolicy.Policy = contract.AdminSystemStatusAppPolicyPolicy(policy.State)
+	out.AppPolicy.Since = nullable.NewNullNullable[time.Time]()
+	if !policy.Since.IsZero() {
+		out.AppPolicy.Since = nullable.NewNullableWithValue(policy.Since.UTC())
+	}
+	out.AppPolicy.InvalidKeys = policy.Policy.Invalid
+	if out.AppPolicy.InvalidKeys == nil {
+		out.AppPolicy.InvalidKeys = []string{}
+	}
 	return contract.GetAdminStatus200JSONResponse(out), nil
 }
 

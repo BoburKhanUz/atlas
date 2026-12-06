@@ -9,6 +9,7 @@
 package httpapi_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -22,9 +23,37 @@ import (
 
 // The settings as the migrations seed them: the support e-mail and the FAQ
 // link (migration 00002), nothing else.
-const seededSettings = `{"aiBudget":{"monthlyBudgetUsd":null},` +
+var seededSettings = withDefaultPolicy(`{"aiBudget":{"monthlyBudgetUsd":null},` +
 	`"stores":{"appStore":null,"googlePlay":null},` +
-	`"support":{"email":"support@lookly.uz","faqUrl":"https://lookly.uz/#savollar","telegram":null}}`
+	`"support":{"email":"support@lookly.uz","faqUrl":"https://lookly.uz/#savollar","telegram":null}}`)
+
+// policyPart is the mobile app's part of the settings while none of it is
+// set (docs/plan/P0-app-policy.md): nothing forced, not released, no
+// maintenance, the policy read (at the test servers' fixed time), and the
+// store links given ("" for none; the links are the landing page's).
+func policyPart(googlePlay, appStore string) string {
+	link := func(s string) string {
+		if s == "" {
+			return `"storeUrl":null,"storeUrlMatchesApp":false`
+		}
+		return `"storeUrl":"` + s + `","storeUrlMatchesApp":true`
+	}
+	return `"effective":{"invalidKeys":[],"maintenanceActive":false,"policy":"ok","since":"2026-12-01T07:30:00Z"},` +
+		`"maintenance":{"enabled":false,"endsAt":null,"message":null,"startsAt":null,"state":"off"},` +
+		`"mobileApp":{` +
+		`"android":{"enforcedMinimum":null,"forceUpdate":false,"minimumVersion":null,"status":"not_released",` + link(googlePlay) + `},` +
+		`"ios":{"enforcedMinimum":null,"forceUpdate":false,"minimumVersion":null,"status":"not_released",` + link(appStore) + `},` +
+		`"latestBuild":null,"latestVersion":null,"legacyMinimumVersion":null,"releaseNotes":null},`
+}
+
+// withDefaultPolicy is the settings (their B8 part, as compact JSON) with
+// the mobile app's part unset, in the order the answer's keys sort in.
+func withDefaultPolicy(b8 string) string { return withPolicy(b8, "", "") }
+
+func withPolicy(b8, googlePlay, appStore string) string {
+	at := strings.Index(b8, `"stores":`)
+	return b8[:at] + policyPart(googlePlay, appStore) + b8[at:]
+}
 
 func (a *api) adminSettings(token string) answer {
 	a.t.Helper()
@@ -94,8 +123,8 @@ func TestASuperAdminChangesTheSettingsAndTheAppAndWebsiteFollow(t *testing.T) {
 	// cleared.
 	got := a.putSettings(token, "support", map[string]any{"email": "  yordam@lookly.uz ", "telegram": "@lookly_uz", "faqUrl": ""})
 	a.is(got, http.StatusOK, "")
-	want := `{"aiBudget":{"monthlyBudgetUsd":null},"stores":{"appStore":null,"googlePlay":null},` +
-		`"support":{"email":"yordam@lookly.uz","faqUrl":null,"telegram":"lookly_uz"}}`
+	want := withDefaultPolicy(`{"aiBudget":{"monthlyBudgetUsd":null},"stores":{"appStore":null,"googlePlay":null},` +
+		`"support":{"email":"yordam@lookly.uz","faqUrl":null,"telegram":"lookly_uz"}}`)
 	if c := compactJSON(t, got.body); c != want {
 		t.Errorf("after the contacts:\n got %s\nwant %s", c, want)
 	}
@@ -154,8 +183,8 @@ func TestASuperAdminChangesTheSettingsAndTheAppAndWebsiteFollow(t *testing.T) {
 		{"ai.monthlyBudgetUsd", "50", "100000"},
 		{"ai.monthlyBudgetUsd", "100000", nil},
 	})
-	want = `{"aiBudget":{"monthlyBudgetUsd":null},"stores":{"appStore":null,"googlePlay":"` + gp + `"},` +
-		`"support":{"email":"yordam@lookly.uz","faqUrl":null,"telegram":"lookly_uz"}}`
+	want = withPolicy(`{"aiBudget":{"monthlyBudgetUsd":null},"stores":{"appStore":null,"googlePlay":"`+gp+`"},`+
+		`"support":{"email":"yordam@lookly.uz","faqUrl":null,"telegram":"lookly_uz"}}`, gp, "")
 	if c := compactJSON(t, a.adminSettings(token).body); c != want {
 		t.Errorf("settings at the end:\n got %s\nwant %s", c, want)
 	}
@@ -231,8 +260,12 @@ func TestStoredValuesThatAreNotValidAreServedAsNull(t *testing.T) {
 	if c := a.publicJSON("/api/v1/app/landing"); c != `{"appStore":null,"googlePlay":null}` {
 		t.Errorf("landing: %s", c)
 	}
-	want := `{"aiBudget":{"monthlyBudgetUsd":null},"stores":{"appStore":null,"googlePlay":null},` +
-		`"support":{"email":"support@lookly.uz","faqUrl":"https://lookly.uz/#savollar","telegram":null}}`
+	// The policy in force reads the store links too, and names the ones it
+	// ignores (docs/plan/P0-app-policy.md).
+	want := strings.Replace(withDefaultPolicy(`{"aiBudget":{"monthlyBudgetUsd":null},"stores":{"appStore":null,"googlePlay":null},`+
+		`"support":{"email":"support@lookly.uz","faqUrl":"https://lookly.uz/#savollar","telegram":null}}`),
+		`"invalidKeys":[]`, `"invalidKeys":["store.appStoreUrl","store.googlePlayUrl"]`, 1)
+	a.policy.Refresh(context.Background()) // the values were written underneath the server
 	if c := compactJSON(t, a.adminSettings(token).body); c != want {
 		t.Errorf("settings:\n got %s\nwant %s", c, want)
 	}
@@ -289,7 +322,7 @@ func TestSettingSavesAreLimitedPerAdmin(t *testing.T) {
 		t.Fatalf("%d entries for 60 saves of 30 values", n)
 	}
 	before := len(a.adminAudit())
-	got := a.putSettings(token, "stores", map[string]any{"googlePlay": "https://play.google.com/x", "appStore": nil})
+	got := a.putSettings(token, "stores", map[string]any{"googlePlay": "https://play.google.com/store/apps/details?id=uz.lookly.app", "appStore": nil})
 	wantError(t, got, http.StatusTooManyRequests, "RATE_LIMITED", "")
 	if got.header.Get("Retry-After") == "" {
 		t.Errorf("no Retry-After: %v", got.header)
@@ -302,5 +335,5 @@ func TestSettingSavesAreLimitedPerAdmin(t *testing.T) {
 		t.Errorf("a refused save changed the links: %s", c)
 	}
 	dbtest.SetClock(t, a.pool, time.Now().Add(admin.ChangesPerAdmin.Window+time.Minute))
-	a.is(a.putSettings(token, "stores", map[string]any{"googlePlay": "https://play.google.com/x", "appStore": nil}), http.StatusOK, "")
+	a.is(a.putSettings(token, "stores", map[string]any{"googlePlay": "https://play.google.com/store/apps/details?id=uz.lookly.app", "appStore": nil}), http.StatusOK, "")
 }

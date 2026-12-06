@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright'
 import type { Page, Request } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { signedInSuperAdmin, type TestAdmin } from './admin-helpers'
+import { POLICY_UNSET, type PolicyParts } from './admin-app-policy-data'
 
 // Tizim sozlamalari (docs/plan/B8.md: Page map, stories 22 and 23): a Super Admin saves each group, an Admin only reads.
 // The store links and the AI budget are shared by the landing and the dashboard specs running beside this one, so their
@@ -10,7 +11,7 @@ type Settings = {
   support: { email: string | null; telegram: string | null; faqUrl: string | null }
   stores: { googlePlay: string | null; appStore: string | null }
   aiBudget: { monthlyBudgetUsd: number | null }
-}
+} & PolicyParts
 type AuditList = { entries: { action: string; target: { id: string | null } | null; details: Record<string, unknown> }[]; admins: { id: string; email: string }[] }
 
 const headers = { 'cache-control': 'no-store' }
@@ -169,6 +170,7 @@ test.describe('admin settings', () => {
       support: { email: 'help@lookly.uz', telegram: 'lookly_help', faqUrl: null },
       stores: { googlePlay: LONG_LINK, appStore: null },
       aiBudget: { monthlyBudgetUsd: 1500 },
+      ...POLICY_UNSET,
     })
     await openSettings(page, 'settings-admin')
     await expect(page.getByRole('button', { name: 'Saqlash' })).toHaveCount(0)

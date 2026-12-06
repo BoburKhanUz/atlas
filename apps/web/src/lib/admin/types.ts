@@ -4,7 +4,7 @@
  * answer the pages receive against the contract (e2e/fixtures.ts).
  */
 import type { CatalogColor, Category, Occasion } from './catalog'
-import type { AiPart, AdminRole, AdminStatus, AuditAction, BlockReason, ClientKind, JobKind, StatusState, TwoFactorState, UserStatus } from './labels'
+import type { AiPart, AdminRole, AdminStatus, AuditAction, BlockReason, ClientKind, JobKind, MaintenanceState, PolicyState, ReleaseStatus, StatusState, TwoFactorState, UserStatus } from './labels'
 
 export type Period = 'today' | '7d' | '30d'
 
@@ -49,7 +49,8 @@ export type AdminSystemStatus = {
   openai: { state: StatusState; calls: number; failed: number; medianMs: number | null }
   jobs: { kind: JobKind; intervalMinutes: number; lastSuccessAt: string | null; state: StatusState }[]
   queue: { waiting: number; retrying: number; failed24h: number }
-  versions: { server: string; schema: number; minAppVersion: string | null }
+  versions: { server: string; schema: number; minAppVersion: string | null; android: string | null; ios: string | null }
+  appPolicy: { state: StatusState; policy: PolicyState; since: string | null; invalidKeys: string[] }
 }
 
 export type AuditEntry = {
@@ -96,7 +97,36 @@ export type AdminSettings = {
   support: { email: string | null; telegram: string | null; faqUrl: string | null }
   stores: { googlePlay: string | null; appStore: string | null }
   aiBudget: { monthlyBudgetUsd: number | null }
+  mobileApp: AdminMobileAppSettings
+  maintenance: AdminMaintenanceSettings
+  effective: AdminAppPolicyEffective
 }
+
+export type Platform = 'android' | 'ios'
+
+/** One platform's update policy (docs/plan/P0-app-policy.md); the store link is the landing page's, read-only here. */
+export type AdminPlatformPolicy = {
+  minimumVersion: string | null
+  forceUpdate: boolean
+  status: ReleaseStatus
+  storeUrl: string | null
+  storeUrlMatchesApp: boolean
+  enforcedMinimum: string | null
+}
+
+export type AdminMobileAppSettings = {
+  latestVersion: string | null
+  latestBuild: number | null
+  releaseNotes: string | null
+  android: AdminPlatformPolicy
+  ios: AdminPlatformPolicy
+  legacyMinimumVersion: string | null
+}
+
+export type AdminMaintenanceSettings = { enabled: boolean; message: string | null; startsAt: string | null; endsAt: string | null; state: MaintenanceState }
+
+/** Amalda: what the server uses now. */
+export type AdminAppPolicyEffective = { policy: PolicyState; since: string | null; maintenanceActive: boolean; invalidKeys: string[] }
 
 export type AdminAuditList = {
   entries: AuditEntry[]

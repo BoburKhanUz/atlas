@@ -7,8 +7,6 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/oapi-codegen/nullable"
-
 	"lookly/internal/accounts"
 	"lookly/internal/admin"
 	"lookly/internal/apierr"
@@ -75,10 +73,13 @@ type Services struct {
 	// TrustProxy: the client's address is read from the reverse proxy's
 	// headers (TRUST_PROXY).
 	TrustProxy bool
-	// MinAppVersion is the oldest mobile app version served
-	// (LOOKLY_MIN_APP_VERSION; nil: every version). The gate refuses older
-	// apps; GetAppVersion names it.
+	// MinAppVersion is the oldest mobile app version served to requests
+	// that name no platform (LOOKLY_MIN_APP_VERSION; nil: every version).
+	// The gate refuses older apps; GetAppVersion names it.
 	MinAppVersion *appversion.Version
+	// AppPolicy is the mobile app's version policy and maintenance mode in
+	// force (apppolicy.Cache; nil: none), shared with the gate.
+	AppPolicy AppPolicy
 }
 
 // Server implements the generated contract interface. Each method decodes
@@ -131,25 +132,6 @@ type healthResponse struct {
 func (r healthResponse) VisitGetHealthResponse(w http.ResponseWriter) error {
 	w.Header().Set("Cache-Control", "no-store")
 	return writeJSON(w, r.status, r.body)
-}
-
-// GetAppVersion: the oldest app version served, or null. The app asks at
-// every start; an older app gets the answer too (the route is exempt from
-// the version check), and its update screen shows the version needed.
-// Never cached: the answer changes with the setting.
-func (s *Server) GetAppVersion(context.Context, contract.GetAppVersionRequestObject) (contract.GetAppVersionResponseObject, error) {
-	body := contract.AppVersionResponse{MinimumVersion: nullable.NewNullNullable[string]()}
-	if s.s.MinAppVersion != nil {
-		body.MinimumVersion = nullable.NewNullableWithValue(s.s.MinAppVersion.String())
-	}
-	return appVersionResponse{body: body}, nil
-}
-
-type appVersionResponse struct{ body contract.AppVersionResponse }
-
-func (r appVersionResponse) VisitGetAppVersionResponse(w http.ResponseWriter) error {
-	w.Header().Set("Cache-Control", "no-store")
-	return writeJSON(w, http.StatusOK, r.body)
 }
 
 // GetAppSupport: the support contacts of the app's "About and help" screen,

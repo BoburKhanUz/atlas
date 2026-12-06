@@ -3,6 +3,7 @@ package httpapi
 import (
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"lookly/internal/apierr"
@@ -48,6 +49,18 @@ func VersionExemptRoutes() []string {
 	var out []string
 	for pattern, rule := range routes {
 		if rule.versionExempt {
+			out = append(out, pattern)
+		}
+	}
+	return out
+}
+
+// MaintenanceExemptRoutes are the patterns the maintenance step never
+// refuses: the app's exempt routes and every admin route.
+func MaintenanceExemptRoutes() []string {
+	var out []string
+	for pattern, rule := range routes {
+		if rule.maintenanceExempt || strings.Contains(pattern, " /api/admin/") {
 			out = append(out, pattern)
 		}
 	}

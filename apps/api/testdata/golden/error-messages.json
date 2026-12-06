@@ -1,6 +1,6 @@
 {
  "generatedBy": "the DEFAULT_MESSAGES table of apps/web/src/server/http.ts at e57764f (the last commit with the Next.js server), read as TestMessagesMatchTheNodeServer read it",
- "note": "The Uzbek error messages the clients have shown since before the cutover; a deliberate change of one updates this record and says why. Codes added after the cutover are recorded here when they are added: APP_UPDATE_REQUIRED (M7, docs/plan/M7.md); ACCOUNT_BLOCKED (B8, the owner’s text D5 in docs/plan/B8.md).",
+ "note": "The Uzbek error messages the clients have shown since before the cutover; a deliberate change of one updates this record and says why. Codes added after the cutover are recorded here when they are added: APP_UPDATE_REQUIRED (M7, docs/plan/M7.md); ACCOUNT_BLOCKED (B8, the owner’s text D5 in docs/plan/B8.md); MAINTENANCE (P0, docs/plan/P0-app-policy.md).",
  "messages": {
   "ACCOUNT_BLOCKED": "Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing.",
   "AI_QUOTA_EXCEEDED": "Bugungi AI limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.",
@@ -18,6 +18,7 @@
   "INTERNAL": "Serverda xatolik yuz berdi. Keyinroq qayta urinib ko‘ring.",
   "INVALID_IMAGE": "Rasm faylini o‘qib bo‘lmadi",
   "INVALID_TOKEN": "Sessiya topilmadi. Qayta kiring.",
+  "MAINTENANCE": "Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring.",
   "NOT_A_GARMENT": "Rasmda bitta kiyim aniq ko‘rinmadi. Bitta kiyimni yorug‘ joyda suratga oling.",
   "NOT_FOUND": "Topilmadi",
   "PASSWORD_RESET_UNAVAILABLE": "Parolni tiklash hozircha ishlamayapti. Keyinroq qayta urinib ko‘ring.",

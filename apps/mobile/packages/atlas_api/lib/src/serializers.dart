@@ -15,6 +15,7 @@ import 'package:atlas_api/src/date_serializer.dart';
 import 'package:atlas_api/src/model/date.dart';
 
 import 'package:atlas_api/src/model/app_landing_response.dart';
+import 'package:atlas_api/src/model/app_maintenance.dart';
 import 'package:atlas_api/src/model/app_support_response.dart';
 import 'package:atlas_api/src/model/app_version_response.dart';
 import 'package:atlas_api/src/model/auth_response.dart';
@@ -112,6 +113,7 @@ part 'serializers.g.dart';
 
 @SerializersFor([
   AppLandingResponse,
+  AppMaintenance,
   AppSupportResponse,
   AppVersionResponse,
   AuthResponse,

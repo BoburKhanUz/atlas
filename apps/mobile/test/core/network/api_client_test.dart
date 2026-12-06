@@ -321,7 +321,7 @@ void main() {
           'ACCOUNT_BLOCKED',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 34); // 33 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 35); // 34 contract codes + unknown_default_open_api
     });
   });
 }
