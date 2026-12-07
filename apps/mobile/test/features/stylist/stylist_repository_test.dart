@@ -48,7 +48,7 @@ void main() {
         const StylistReply(
           conversationId: 'c7',
           assistantMessage: 'Ko‘k shim mos keladi.',
-          contextSummary: StylistContextSummary(wardrobeItemCount: 40, weatherProvided: true, eventProvided: true),
+          contextSummary: StylistContextSummary(wardrobeItemCount: 40, weatherProvided: true, occasionProvided: true),
         ),
       );
       final sent = h.backend.to(P.chat).single;
@@ -82,7 +82,7 @@ void main() {
         const StylistReply(
           conversationId: 'c1',
           assistantMessage: 'Salom!',
-          contextSummary: StylistContextSummary(wardrobeItemCount: 0, weatherProvided: false, eventProvided: false),
+          contextSummary: StylistContextSummary(wardrobeItemCount: 0, weatherProvided: false, occasionProvided: false),
         ),
       );
       expect(jsonDecode(h.backend.to(P.chat).single.bodyText), {'message': 'Salom'});

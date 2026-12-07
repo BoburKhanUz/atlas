@@ -7,9 +7,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// change that adds one fails here. Lower [allowed] when you remove some.
 const allowed = 0;
 
-/// Screens and notifiers see the feature's domain models, never the
-/// generated API models (lookly-flutter, M2): no presentation file imports
-/// `atlas_api`; repositories map the API models.
+/// Screens, notifiers, provider files and domain models see the feature's
+/// domain models, never the generated API models (lookly-flutter, M2): only
+/// repositories and core plumbing import `atlas_api`.
 const allowedApiModelFiles = 0;
 
 /// [relative] (a Dart import) resolved against [fromDir], both under lib/.
@@ -52,11 +52,13 @@ void main() {
     expect(found.length, lessThanOrEqualTo(allowed), reason: (found..sort()).join('\n'));
   });
 
-  test('presentation files that import the generated API models do not grow', () {
+  test('no screen, notifier, provider file or domain model imports the generated API models', () {
     final found = [
       for (final f in Directory('lib').listSync(recursive: true).whereType<File>())
         if (f.path.endsWith('.dart') &&
-            RegExp(r'lib/(app|features/[^/]+/presentation)/').hasMatch(f.path.replaceAll(r'\', '/')) &&
+            RegExp(
+              r'lib/(app/|core/widgets/|core/[^/]+/(presentation|domain)/|features/[^/]+/(presentation/|domain/|providers\.dart))',
+            ).hasMatch(f.path.replaceAll(r'\', '/')) &&
             f.readAsLinesSync().any((l) => RegExp(r"^\s*import\s+'package:atlas_api/").hasMatch(l)))
           f.path,
     ];

@@ -1,13 +1,13 @@
 import '../../../core/domain/same_list.dart';
-import 'outfit_candidate.dart';
+import '../../../core/weather/domain/weather.dart';
 
 /// The user's mark on an outfit.
 enum OutfitFeedback { liked, disliked }
 
 /// A stored image of a wardrobe item, with signed URLs that stop working at
 /// [urlExpiresAt].
-class ItemImage {
-  const ItemImage({
+class OutfitImage {
+  const OutfitImage({
     required this.id,
     required this.url,
     required this.thumbnailUrl,
@@ -27,7 +27,7 @@ class ItemImage {
 
   @override
   bool operator ==(Object other) =>
-      other is ItemImage &&
+      other is OutfitImage &&
       other.id == id &&
       other.url == url &&
       other.thumbnailUrl == thumbnailUrl &&
@@ -39,7 +39,7 @@ class ItemImage {
 
   /// Never prints the signed URLs.
   @override
-  String toString() => 'ItemImage($id)';
+  String toString() => 'OutfitImage($id)';
 }
 
 /// The weather a stored outfit was made for: only what the app reads of the
@@ -135,7 +135,7 @@ class OutfitSummaryItem {
 
   /// Its role in the outfit, as stored.
   final String? role;
-  final ItemImage? image;
+  final OutfitImage? image;
 
   @override
   bool operator ==(Object other) =>
@@ -273,7 +273,7 @@ class OutfitWardrobeItem {
   final String category;
   final String? subcategory;
   final List<String> colors;
-  final List<ItemImage> images;
+  final List<OutfitImage> images;
 
   @override
   bool operator ==(Object other) =>

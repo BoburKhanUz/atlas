@@ -16,7 +16,8 @@ import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import 'outfit_fixtures.dart';
 
-/// The candidate of `candidateJson(id)`.
+/// The candidate of `candidateJson(id)`, without the items' signed image
+/// URLs (they are never sent back).
 OutfitCandidate candidate([String id = 't1']) => OutfitCandidate(
   tempId: id,
   score: 82.4,

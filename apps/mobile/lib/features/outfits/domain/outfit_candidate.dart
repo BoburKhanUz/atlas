@@ -1,29 +1,6 @@
 import '../../../core/domain/same_list.dart';
 import '../../../core/weather/domain/weather.dart';
 
-/// The weather an outfit is made for, as the generate and save requests
-/// send it and the generate answer returns it.
-typedef WeatherFields = ({
-  num temperature,
-  num feelsLike,
-  String condition,
-  num precipitationProbability,
-  num humidity,
-  num windSpeed,
-  num uvIndex,
-});
-
-/// The fields of [w] the outfit requests accept.
-WeatherFields weatherFieldsOf(Weather w) => (
-  temperature: w.temperature,
-  feelsLike: w.feelsLike,
-  condition: w.condition,
-  precipitationProbability: w.precipitationProbability,
-  humidity: w.humidity,
-  windSpeed: w.windSpeed,
-  uvIndex: w.uvIndex,
-);
-
 /// One generate answer (POST /api/v1/outfits/generate). Its candidates are
 /// NOT stored on the server (they only have a `tempId`).
 class GeneratedOutfits {

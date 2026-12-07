@@ -289,7 +289,7 @@ void main() {
             OutfitSummaryItem(
               id: 'top1',
               role: 'top',
-              image: ItemImage(
+              image: OutfitImage(
                 id: 'img-top1',
                 url: '/m/top1.webp?sig=d',
                 thumbnailUrl: '/m/top1_thumb.webp?sig=t',
@@ -388,7 +388,7 @@ void main() {
         OutfitSummaryItem(
           id: 'scarf1',
           role: 'neckwear',
-          image: ItemImage(
+          image: OutfitImage(
             id: 'img-scarf1',
             url: '/m/scarf1.webp?sig=d',
             thumbnailUrl: null,
@@ -478,14 +478,14 @@ void main() {
                 subcategory: 'tshirt',
                 colors: const ['white', 'navy'],
                 images: [
-                  ItemImage(
+                  OutfitImage(
                     id: 'img-a',
                     url: '/m/a.webp?sig=1',
                     thumbnailUrl: '/m/a_thumb.webp?sig=2',
                     urlExpiresAt: DateTime.utc(2100),
                     isPrimary: false,
                   ),
-                  ItemImage(
+                  OutfitImage(
                     id: 'img-b',
                     url: '/m/b.webp?sig=3',
                     thumbnailUrl: null,

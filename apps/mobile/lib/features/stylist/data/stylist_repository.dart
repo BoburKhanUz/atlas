@@ -2,6 +2,7 @@ import 'package:atlas_api/atlas_api.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/nullable_text.dart';
+import '../../../core/weather/domain/weather.dart';
 import '../domain/conversation.dart';
 
 /// Limits of `StylistChatRequest`.
@@ -30,7 +31,7 @@ class StylistRepository {
     required String idempotencyKey,
     String? conversationId,
     String? event,
-    StylistWeather? weather,
+    WeatherFields? weather,
   }) async {
     final request = StylistChatRequest(
       (b) => b
@@ -58,7 +59,7 @@ class StylistRepository {
       contextSummary: StylistContextSummary(
         wardrobeItemCount: summary.wardrobeItemCount,
         weatherProvided: summary.weatherProvided,
-        eventProvided: summary.eventProvided,
+        occasionProvided: summary.eventProvided,
       ),
     );
   }

@@ -8,6 +8,7 @@ import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/idempotency_key.dart';
 import '../../../core/network/request_outcome.dart';
+import '../../../core/weather/domain/weather.dart';
 import '../../../core/weather/providers.dart';
 import '../data/stylist_repository.dart';
 import '../domain/conversation.dart';
@@ -112,7 +113,7 @@ enum SendResult { sent, invalid, blocked, needsConfirmation, failed, unknown }
 
 /// One send exactly as it went out, kept after an unknown outcome so that a
 /// confirmed re-send repeats it with the same Idempotency-Key.
-typedef _Outgoing = ({String key, String message, String? conversationId, String? event, StylistWeather? weather});
+typedef _Outgoing = ({String key, String message, String? conversationId, String? event, WeatherFields? weather});
 
 /// One conversation. Sending is ONE POST per explicit action, never retried
 /// automatically; the draft stays in the composer until the server
@@ -183,7 +184,7 @@ class ChatController extends Notifier<ChatState> {
             conversationId: state.conversationId,
             event: sendEvent,
             weather: switch (ref.read(weatherControllerProvider.notifier).freshWeather) {
-              final w? => stylistWeatherOf(w),
+              final w? => weatherFieldsOf(w),
               null => null,
             },
           );

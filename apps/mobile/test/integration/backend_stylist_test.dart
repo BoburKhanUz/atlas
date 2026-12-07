@@ -75,7 +75,7 @@ void main() {
         conversationId: first.conversationId,
       );
       expect(second.conversationId, first.conversationId);
-      expect(first.contextSummary.eventProvided, isTrue);
+      expect(first.contextSummary.occasionProvided, isTrue);
       final c = await repo.conversation(first.conversationId);
       expect(c.messages.map((m) => m.role), ['user', 'assistant', 'user', 'assistant']);
       expect(c.messages.where((m) => m.fromUser).map((m) => m.content), ['Birinchi', 'Ikkinchi']);

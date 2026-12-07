@@ -1,3 +1,5 @@
+import '../../../core/domain/same_list.dart';
+
 /// One stored photo of an item. Its URLs are signed and stop working at
 /// [urlExpiresAt]; the full-resolution master is never exposed.
 final class ItemImage {
@@ -124,19 +126,19 @@ final class WardrobeItem {
       other.id == id &&
       other.category == category &&
       other.subcategory == subcategory &&
-      _sameList(other.colors, colors) &&
+      sameList(other.colors, colors) &&
       other.pattern == pattern &&
       other.material == material &&
       other.style == style &&
-      _sameList(other.season, season) &&
+      sameList(other.season, season) &&
       other.sleeveLength == sleeveLength &&
       other.fit == fit &&
       other.formality == formality &&
       other.gender == gender &&
       _sameMap(other.confidences, confidences) &&
-      _sameList(other.correctionLog, correctionLog) &&
+      sameList(other.correctionLog, correctionLog) &&
       other.wasCorrected == wasCorrected &&
-      _sameList(other.images, images) &&
+      sameList(other.images, images) &&
       other.primaryImage == primaryImage &&
       other.createdAt == createdAt &&
       other.updatedAt == updatedAt;
@@ -166,14 +168,6 @@ final class WardrobeItem {
 
   @override
   String toString() => 'WardrobeItem($id)';
-}
-
-bool _sameList<T>(List<T> a, List<T> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
 }
 
 bool _sameMap<K, V>(Map<K, V> a, Map<K, V> b) {

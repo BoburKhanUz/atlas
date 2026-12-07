@@ -73,3 +73,26 @@ class Weather {
   @override
   String toString() => 'Weather($condition, $temperature°, fetched $fetchedAt)';
 }
+
+/// The weather fields a request sends with an outfit or a stylist message
+/// (the generate, save and stylist requests take the same seven).
+typedef WeatherFields = ({
+  num temperature,
+  num feelsLike,
+  String condition,
+  num precipitationProbability,
+  num humidity,
+  num windSpeed,
+  num uvIndex,
+});
+
+/// The fields of [w] the outfit and stylist requests accept.
+WeatherFields weatherFieldsOf(Weather w) => (
+  temperature: w.temperature,
+  feelsLike: w.feelsLike,
+  condition: w.condition,
+  precipitationProbability: w.precipitationProbability,
+  humidity: w.humidity,
+  windSpeed: w.windSpeed,
+  uvIndex: w.uvIndex,
+);

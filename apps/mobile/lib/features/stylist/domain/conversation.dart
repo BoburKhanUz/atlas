@@ -1,26 +1,4 @@
 import '../../../core/domain/same_list.dart';
-import '../../../core/weather/domain/weather.dart';
-
-/// The weather fields the stylist accepts (only FRESH weather is ever sent).
-typedef StylistWeather = ({
-  num temperature,
-  num feelsLike,
-  String condition,
-  num precipitationProbability,
-  num humidity,
-  num windSpeed,
-  num uvIndex,
-});
-
-StylistWeather stylistWeatherOf(Weather w) => (
-  temperature: w.temperature,
-  feelsLike: w.feelsLike,
-  condition: w.condition,
-  precipitationProbability: w.precipitationProbability,
-  humidity: w.humidity,
-  windSpeed: w.windSpeed,
-  uvIndex: w.uvIndex,
-);
 
 /// One message of a conversation.
 class ChatMessage {
@@ -127,24 +105,24 @@ class StylistContextSummary {
   const StylistContextSummary({
     required this.wardrobeItemCount,
     required this.weatherProvided,
-    required this.eventProvided,
+    required this.occasionProvided,
   });
 
   /// Wardrobe items given to the stylist (at most 40).
   final int wardrobeItemCount;
   final bool weatherProvided;
-  final bool eventProvided;
+  final bool occasionProvided;
 
   @override
   bool operator ==(Object other) =>
       other is StylistContextSummary &&
       other.wardrobeItemCount == wardrobeItemCount &&
       other.weatherProvided == weatherProvided &&
-      other.eventProvided == eventProvided;
+      other.occasionProvided == occasionProvided;
 
   @override
-  int get hashCode => Object.hash(wardrobeItemCount, weatherProvided, eventProvided);
+  int get hashCode => Object.hash(wardrobeItemCount, weatherProvided, occasionProvided);
 
   @override
-  String toString() => 'StylistContextSummary($wardrobeItemCount, $weatherProvided, $eventProvided)';
+  String toString() => 'StylistContextSummary($wardrobeItemCount, $weatherProvided, $occasionProvided)';
 }

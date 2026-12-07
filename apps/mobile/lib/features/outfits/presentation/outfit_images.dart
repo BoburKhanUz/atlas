@@ -5,20 +5,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/logging/app_log.dart';
+import '../../../core/media/item_thumbnail.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/time/refresh_throttle.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/signed_image.dart';
 import '../domain/outfit.dart';
 import '../providers.dart';
-
-/// Thumbnail reference of a stored image.
-SignedImageRef thumbRefOf(ItemImage image) => SignedImageRef(
-  imageId: image.id,
-  url: image.thumbnailUrl ?? image.url,
-  expiresAt: image.urlExpiresAt,
-  variant: image.thumbnailUrl != null ? ImageVariant.thumbnail : ImageVariant.display,
-);
 
 /// The image of a GENERATED outfit item: the response only has a bare signed
 /// `imageUrl` (no image id, no expiry). It is cached in memory under the
@@ -130,7 +123,7 @@ class StoredItemImage extends StatelessWidget {
     this.semanticLabel,
     this.fit = BoxFit.cover,
   });
-  final ItemImage? image;
+  final OutfitImage? image;
   final VoidCallback onExpired;
   final String? semanticLabel;
 
@@ -141,6 +134,16 @@ class StoredItemImage extends StatelessWidget {
   Widget build(BuildContext context) {
     final image = this.image;
     if (image == null) return const _NoImage();
-    return SignedImage(image: thumbRefOf(image), onExpired: onExpired, semanticLabel: semanticLabel, fit: fit);
+    return SignedImage(
+      image: thumbnailRef(
+        imageId: image.id,
+        url: image.url,
+        thumbnailUrl: image.thumbnailUrl,
+        expiresAt: image.urlExpiresAt,
+      ),
+      onExpired: onExpired,
+      semanticLabel: semanticLabel,
+      fit: fit,
+    );
   }
 }

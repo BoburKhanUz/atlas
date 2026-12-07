@@ -52,8 +52,9 @@ class ProfileRepository {
     final ProfilePatchRequest request;
     try {
       request = standardSerializers.deserializeWith(ProfilePatchRequest.serializer, patch)!;
-    } on Object {
-      throw ArgumentError('value outside the contract');
+    } on Object catch (_, stack) {
+      // The cause's text can quote the value, so only its place is kept.
+      Error.throwWithStackTrace(ArgumentError('value outside the contract'), stack);
     }
     await _client.call((api) => api.getProfileApi().updateProfile(profilePatchRequest: request));
   }

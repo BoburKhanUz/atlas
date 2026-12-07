@@ -7,6 +7,7 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/request_outcome.dart';
 import '../../../core/session/providers.dart';
+import '../../../core/weather/domain/weather.dart';
 import '../../../core/weather/providers.dart';
 import '../data/outfits_repository.dart';
 import '../data/save_check.dart';

@@ -20,7 +20,7 @@ Code is organised by feature, with a thin shared core. There are no use-case cla
 apps/mobile/
   lib/
     main.dart                  entry: validate AtlasEnvironmentConfig, start ProviderScope
-    app/                       app root, router, tab shell
+    app/                       app root, router, tab shell, Home (composition of the features)
     core/
       config/                  AtlasEnvironmentConfig (environment, URL, logging, timeouts, retry)
       design/                  tokens (colours, spacing, radii, motion), typography, ThemeData
@@ -28,18 +28,24 @@ apps/mobile/
       logging/                 redacting logger (silent in release), crash reports to our server
                                (Android: also crashes outside Dart, kept by android/…/CrashRecords.kt)
       network/                 Dio + interceptors, ApiFailure + error mapper, retry, connectivity
+      weather/                 location permission, current weather, weather card (Home, outfits, stylist)
+      profile/                 profile data, onboarding choices, the one profile repository
+      catalog/                 outfit and wardrobe labels, the occasion list
+      media/                   image pipeline, photo picking, item thumbnails
+      legal/                   legal texts, consent gate
       session/       (3.3)     token store (secure storage), refresh coordinator (recovery vectors)
     features/
       auth/          (3.3)     login, register, logout
       onboarding/    (3.4)     gate (who sees it), steps, one PATCH /profile on Finish
-      home/                    today: weather and outfit entry points
       wardrobe/      (3.5–3.6) list, add (camera/gallery/upload), item detail and edit
       outfits/       (3.7)     generate, list, detail, save, feedback (implemented)
-      weather/       (3.7)     location permission, current weather (implemented)
       stylist/       (3.8)     conversations and chat (implemented)
       profile/       (3.9)     profile, preferences, colour profile, account deletion (implemented)
-      <feature>/data           API calls and mapping for that feature (when it has any)
-      <feature>/presentation   screens, widgets, controllers (Riverpod Notifiers)
+      <feature>/data           API calls; maps the generated models to the feature's domain models
+      <feature>/domain         plain Dart models and pure rules of the feature
+      <feature>/presentation   screens, widgets, controllers (Riverpod Notifiers); never atlas_api
+                               (a feature never imports another feature: shared code is in core,
+                               composition in app, M2)
   packages/atlas_api/          client generated from docs/api/openapi.json (never edited by hand)
   tool/openapi/                generation pipeline (prepare spec → openapi-generator → build_runner)
   config/                      --dart-define files per environment (no secrets)

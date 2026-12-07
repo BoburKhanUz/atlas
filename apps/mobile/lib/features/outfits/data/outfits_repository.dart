@@ -8,6 +8,7 @@ import '../../../core/media/item_thumbnail.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/nullable_text.dart';
 import '../../../core/weather/data/location.dart';
+import '../../../core/weather/domain/weather.dart';
 import '../../../core/widgets/signed_image.dart';
 import '../domain/outfit.dart';
 import '../domain/outfit_candidate.dart';
@@ -171,8 +172,13 @@ WeatherSnapshot _snapshotOf(JsonObject snapshot) {
   return WeatherSnapshot(temperature: t is num ? t : null, condition: c is String ? c : null);
 }
 
-ItemImage _imageOf(gen.ImageObject i) =>
-    ItemImage(id: i.id, url: i.url, thumbnailUrl: i.thumbnailUrl, urlExpiresAt: i.urlExpiresAt, isPrimary: i.isPrimary);
+OutfitImage _imageOf(gen.ImageObject i) => OutfitImage(
+  id: i.id,
+  url: i.url,
+  thumbnailUrl: i.thumbnailUrl,
+  urlExpiresAt: i.urlExpiresAt,
+  isPrimary: i.isPrimary,
+);
 
 OutfitSummary _summaryOf(gen.OutfitSummary o) => OutfitSummary(
   id: o.id,

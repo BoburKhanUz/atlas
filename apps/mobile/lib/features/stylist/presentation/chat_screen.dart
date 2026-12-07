@@ -207,7 +207,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               [
                                 '${sum.wardrobeItemCount} ta kiyim hisobga olindi',
                                 if (sum.weatherProvided) 'ob-havo',
-                                if (sum.eventProvided) 'tadbir',
+                                if (sum.occasionProvided) 'tadbir',
                               ].join(' · '),
                               key: const Key('chat.summary'),
                               style: text.labelSmall,
