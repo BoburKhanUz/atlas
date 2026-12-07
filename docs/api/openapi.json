@@ -7539,25 +7539,7 @@
             "description": "Obraz izohlarida AI: off makes outfits with the engine's own order and explanation."
           },
           "serverAi": {
-            "additionalProperties": false,
-            "description": "The server's own AI switches (AI_STYLIST_ENABLED, AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), read only: the AI is used only when both the server's and the panel's switch are on.",
-            "properties": {
-              "stylist": {
-                "type": "boolean"
-              },
-              "visionAi": {
-                "type": "boolean"
-              },
-              "outfitAi": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "stylist",
-              "visionAi",
-              "outfitAi"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/AdminServerAiSwitches"
           }
         },
         "required": [
@@ -7589,6 +7571,27 @@
         "required": [
           "stylist",
           "colorProfile",
+          "visionAi",
+          "outfitAi"
+        ],
+        "type": "object"
+      },
+      "AdminServerAiSwitches": {
+        "additionalProperties": false,
+        "description": "The server's own AI switches (AI_STYLIST_ENABLED, AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), read only: the AI is used only when both the server's and the panel's switch are on (and, for the stylist, clothing analysis and outfit explanations, the user is in the server's rollout).",
+        "properties": {
+          "stylist": {
+            "type": "boolean"
+          },
+          "visionAi": {
+            "type": "boolean"
+          },
+          "outfitAi": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stylist",
           "visionAi",
           "outfitAi"
         ],

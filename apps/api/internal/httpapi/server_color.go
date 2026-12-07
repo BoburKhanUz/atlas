@@ -67,6 +67,11 @@ func (s *Server) AnalyzeColorProfile(ctx context.Context, request contract.Analy
 	if !ok {
 		return nil, apierr.New(apierr.Unauthorized)
 	}
+	// The owner turned the colour profile off (P1.4): refused before a byte
+	// of the body is read.
+	if s.features(ctx).ColorProfileOff {
+		return nil, apierr.New(apierr.FeatureDisabled)
+	}
 	// Before a byte of the body is read: a user's pictures one at a time.
 	leave, ok := s.uploads.enter(id.UserID)
 	if !ok {

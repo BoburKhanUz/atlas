@@ -697,6 +697,14 @@ Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
   budget (reaching 90% at once sends the 90% warning only; `admin/budget_warning.go`).
   P1.2 adds each part's median and 95th-percentile time of its successful calls and the
   period's failed calls per part, outcome and error code (at most 10).
+- **Feature switches** (P1.4, `PUT /api/admin/v1/settings/features`, Super Admin): four
+  `AppSetting` booleans (`features.*`, on unless stored as `false`) read with the app
+  policy through `apppolicy.Cache` (15 s, refreshed after a save, fail-open). The
+  stylist chat and the colour analysis refuse new requests with `FEATURE_DISABLED`
+  (503) while theirs is off; the vision analyzer and the outfit ranker take an
+  `ai.Allowed` (the cache's `VisionAIAllowed`, `OutfitAIAllowed`) and, when it says no,
+  use their non-AI path with the reason `admin_disabled`. `GET /api/v1/app/version`
+  sends `features`. `AdminSettings.features` also shows the server's own AI switches.
 - **Insights** (`admin.InsightsService`, P1, `docs/plan/P1-admin-insights.md`):
   `GET /api/admin/v1/analytics` (the last 30 Tashkent days: active users today, in 7 and
   30 days and the stickiness from `UserActiveDay`; eight weekly sign-up cohorts and who

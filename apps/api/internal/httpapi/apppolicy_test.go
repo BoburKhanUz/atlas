@@ -304,11 +304,11 @@ func TestTheVersionCheckAnswersThePlatformsPolicy(t *testing.T) {
 		want   string
 	}{
 		{"Android", mobileOn("android", "1.0.0"),
-			`{"latestBuild":15,"latestVersion":"1.2.0","maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":"1.1.0","releaseNotes":"Yangi obraz tavsiyalari.","storeUrl":"` + playStore + `"}`},
+			`{"features":{"colorProfile":true,"stylist":true},"latestBuild":15,"latestVersion":"1.2.0","maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":"1.1.0","releaseNotes":"Yangi obraz tavsiyalari.","storeUrl":"` + playStore + `"}`},
 		{"iOS in review: nothing offered, nothing forced", mobileOn("ios", "1.0.0"),
-			`{"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":null,"releaseNotes":null,"storeUrl":"` + appStore + `"}`},
+			`{"features":{"colorProfile":true,"stylist":true},"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":null,"releaseNotes":null,"storeUrl":"` + appStore + `"}`},
 		{"no platform", mobileOn("", "1.0.0"),
-			`{"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":null,"releaseNotes":null,"storeUrl":null}`},
+			`{"features":{"colorProfile":true,"stylist":true},"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":null,"releaseNotes":null,"storeUrl":null}`},
 	} {
 		s := httpapi.NewServer(httpapi.Services{AppPolicy: policy, Now: func() time.Time { return maintenanceNow }})
 		g := &httpapi.Gate{Policy: policy, Now: func() time.Time { return maintenanceNow }}
@@ -339,7 +339,7 @@ func TestTheVersionAnswerOfAnOlderServerStillMeetsTheContract(t *testing.T) {
 	for _, body := range []string{
 		`{"minimumVersion":"1.2.0"}`,
 		`{"minimumVersion":null}`,
-		`{"latestBuild":15,"latestVersion":"1.2.0","maintenance":{"active":false,"endsAt":null,"message":null,"startsAt":null},"minimumVersion":"1.1.0","releaseNotes":"Yangi obraz tavsiyalari.","storeUrl":"` + playStore + `"}`,
+		`{"features":{"colorProfile":true,"stylist":true},"latestBuild":15,"latestVersion":"1.2.0","maintenance":{"active":false,"endsAt":null,"message":null,"startsAt":null},"minimumVersion":"1.1.0","releaseNotes":"Yangi obraz tavsiyalari.","storeUrl":"` + playStore + `"}`,
 	} {
 		contracttest.Response(t, http.MethodGet, "/api/v1/app/version", http.StatusOK, http.Header{"Content-Type": {"application/json"}}, []byte(body))
 	}
@@ -359,5 +359,28 @@ func TestTheVersionAnswerOfAnOlderServerStillMeetsTheContract(t *testing.T) {
 				t.Errorf("%v: %s missing from %s", header, key, w.Body)
 			}
 		}
+	}
+}
+
+// The app reads the sections switched on at every start (P1.4); a policy
+// that could not be read turns nothing off.
+func TestTheVersionCheckNamesTheSectionsSwitchedOff(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name   string
+		policy policyOf
+		want   string
+	}{
+		{"stylist off", snapshotOf(map[string]string{appsettings.KeyFeatureStylist: "false", appsettings.KeyFeatureVisionAI: "false"}), `"features":{"colorProfile":true,"stylist":false}`},
+		{"colour profile off", snapshotOf(map[string]string{appsettings.KeyFeatureColorProfile: "false"}), `"features":{"colorProfile":false,"stylist":true}`},
+		{"no policy read", policyOf{snap: apppolicy.Snapshot{State: apppolicy.Unavailable}}, `"features":{"colorProfile":true,"stylist":true}`},
+	} {
+		s := httpapi.NewServer(httpapi.Services{AppPolicy: c.policy, Now: func() time.Time { return maintenanceNow }})
+		h := httpapi.New(s, slog.New(slog.NewJSONHandler(io.Discard, nil)), &httpapi.Gate{Policy: c.policy, Now: func() time.Time { return maintenanceNow }})
+		w := do(h, http.MethodGet, "/api/v1/app/version", nil, mobileOn("android", "1.0.0"))
+		if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), c.want) {
+			t.Errorf("%s: %d %s", c.name, w.Code, w.Body)
+		}
+		contracttest.Response(t, http.MethodGet, "/api/v1/app/version", w.Code, w.Header(), w.Body.Bytes())
 	}
 }

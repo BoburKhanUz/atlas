@@ -96,6 +96,7 @@ output-options:
     - putAdminMaintenanceSettings
     - getAdminAnalytics
     - getAdminClientErrors
+    - putAdminFeatureSettings
     - blockAdminUser
     - unblockAdminUser
     - deleteAdminUser

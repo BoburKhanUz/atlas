@@ -587,7 +587,28 @@
       "confirmTitle": "Saqlashni tasdiqlang",
       "confirm": "Ha, saqlash",
       "cancel": "Bekor qilish",
-      "buildInvalid": "Build raqami 1 dan 999 999 999 gacha butun son bo‘lsin"
+      "buildInvalid": "Build raqami 1 dan 999 999 999 gacha butun son bo‘lsin",
+      "features": "Funksiyalar",
+      "featuresNote": "Ilovadagi bo‘limlarni vaqtincha o‘chirish. Android, iOS va sayt uchun bir xil; o‘zgarish 15 soniya ichida kuchga kiradi.",
+      "feature": {
+        "stylist": "Stilist suhbati",
+        "colorProfile": "Rang profili",
+        "visionAi": "Kiyim tahlilida AI",
+        "outfitAi": "Obraz izohlarida AI"
+      },
+      "featureHint": {
+        "stylist": "O‘chirilsa, bo‘lim “Bu bo‘lim vaqtincha ishlamayapti” deb ko‘rsatiladi; eski suhbatlar o‘qiladi.",
+        "colorProfile": "O‘chirilsa, yangi tahlil qilinmaydi; saqlangan rang profili ko‘rinadi.",
+        "visionAi": "O‘chirilsa, kiyim qo‘shish ishlayveradi, faqat AI tahlilisiz.",
+        "outfitAi": "O‘chirilsa, obrazlar tuzilaveradi, faqat AI izohisiz."
+      },
+      "featureOff": {
+        "stylist": "Foydalanuvchilar stilistga yangi xabar yoza olmaydi.",
+        "colorProfile": "Foydalanuvchilar yangi rang tahlilini o‘tkaza olmaydi.",
+        "visionAi": "Yangi kiyimlar AI’siz tahlil qilinadi.",
+        "outfitAi": "Obrazlar AI izohisiz tuziladi."
+      },
+      "serverAiOff": "Serverning o‘z AI sozlamasi o‘chiq: AI ikkalasi yoqilganda ishlaydi."
     },
     "audit": {
       "title": "Audit jurnali",

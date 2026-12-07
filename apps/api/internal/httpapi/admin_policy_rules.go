@@ -19,6 +19,7 @@ const (
 	msgSettingForce   = "Majburiy yangilash yoqilgan yoki o‘chirilgan bo‘lsin"
 	msgSettingMessage = "Xabar 300 belgidan oshmasin"
 	msgSettingEnabled = "Tanaffus yoqilgan yoki o‘chirilgan bo‘lsin"
+	msgFeatureSwitch  = "Yoqilgan yoki o‘chirilgan bo‘lsin"
 	msgSettingTime    = "Vaqt to‘liq sana va vaqt bo‘lsin (masalan, 2026-12-10T21:00:00Z)"
 )
 
@@ -169,5 +170,19 @@ func AdminMaintenanceSettingsBody(raw []byte) ([]byte, *apierr.Error) {
 	v.settingText(out, "message", appsettings.KeyMaintenanceMessage, appsettings.MaxMaintenanceMessage, msgSettingMessage)
 	v.instant(out, "startsAt")
 	v.instant(out, "endsAt")
+	return v.result(out)
+}
+
+// AdminFeatureSettingsBody is the body of PUT /api/admin/v1/settings/features
+// (P1.4): the four switches, each on or off.
+func AdminFeatureSettingsBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	for _, name := range []string{"stylist", "colorProfile", "visionAi", "outfitAi"} {
+		v.requiredBoolean(out, name, msgFeatureSwitch)
+	}
 	return v.result(out)
 }

@@ -140,6 +140,11 @@ func (s *Server) adminSettingsOf(ctx context.Context, all appsettings.Settings) 
 			MaintenanceActive: inForce.Policy.Maintenance.State(now) == appsettings.MaintenanceActive,
 			InvalidKeys:       invalid,
 		},
+		Features: contract.AdminFeatureSettings{
+			Stylist: !saved.Features.StylistOff, ColorProfile: !saved.Features.ColorProfileOff,
+			VisionAi: !saved.Features.VisionAIOff, OutfitAi: !saved.Features.OutfitAIOff,
+			ServerAi: contract.AdminServerAiSwitches{OutfitAi: s.s.ServerAI.Outfit, Stylist: s.s.ServerAI.Stylist, VisionAi: s.s.ServerAI.Vision},
+		},
 	}
 }
 

@@ -71,6 +71,10 @@ const SETTING_LABELS: Record<string, string> = {
   'maintenance.message': 'Texnik tanaffus: xabar',
   'maintenance.startsAt': 'Texnik tanaffus: boshlanish',
   'maintenance.endsAt': 'Texnik tanaffus: tugash',
+  'features.stylist': 'Stilist suhbati',
+  'features.colorProfile': 'Rang profili',
+  'features.visionAi': 'Kiyim tahlilida AI',
+  'features.outfitAi': 'Obraz izohlarida AI',
 }
 
 export function settingLabel(key: string): string {

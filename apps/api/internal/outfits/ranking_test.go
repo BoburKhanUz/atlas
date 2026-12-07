@@ -107,3 +107,29 @@ func TestACancelledRequestIsNotADeadline(t *testing.T) {
 		t.Fatalf("fallback %v, records %+v", fallback, seen.list)
 	}
 }
+
+// The owner's switch (P1.4): off, the engine's answer and no call, the
+// monitoring saying why; on, the model is asked.
+func TestTheOwnersSwitchKeepsTheEngineAndAsksNoModel(t *testing.T) {
+	t.Parallel()
+	for _, allowed := range []bool{false, true} {
+		model, seen := &slowModel{}, &records{}
+		r := outfits.NewRanker(outfits.RankerConfig{
+			Client: model, Quotas: allowAll{}, Monitor: seen,
+			Route:   config.AIRoute{Provider: config.AIOpenAI, Model: "gpt-test", Timeout: 15 * time.Second},
+			Rollout: config.AIRollout{Outfit: true, Percent: 100},
+			Allowed: func(context.Context) bool { return allowed },
+			Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
+		})
+		_, fallback := r.Rank(context.Background(), "u1", candidates, "casual", nil, nil)
+		if allowed {
+			if model.asked == 0 {
+				t.Error("on: the model was not asked")
+			}
+			continue
+		}
+		if !fallback || model.asked != 0 || len(seen.list) != 1 || seen.list[0].Outcome != "disabled" || seen.list[0].Reason != ai.AdminDisabled {
+			t.Errorf("off: fallback %v, asked %d, records %+v", fallback, model.asked, seen.list)
+		}
+	}
+}

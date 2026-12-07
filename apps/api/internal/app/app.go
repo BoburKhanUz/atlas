@@ -187,12 +187,12 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Wardrobe: wardrobe.New(pool, images, log),
 		Weather:  forecasts,
 		Outfits: outfits.New(pool, forecasts, limiter, outfits.NewRanker(outfits.RankerConfig{
-			Client: models, Quotas: quotas, Monitor: monitor, Route: cfg.AI.Outfit, Rollout: cfg.AI.Rollout, Log: log,
+			Client: models, Quotas: quotas, Monitor: monitor, Route: cfg.AI.Outfit, Rollout: cfg.AI.Rollout, Allowed: appPolicy.OutfitAIAllowed, Log: log,
 		}), log),
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
 			Pool: pool, Images: images, Processor: pictures, Limiter: limiter, Keys: keys, Log: log,
 			Analyzer: vision.NewAnalyzer(vision.AnalyzerConfig{
-				Client: models, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Log: log,
+				Client: models, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: appPolicy.VisionAIAllowed, Log: log,
 			}),
 		}),
 		Stylist: stylist.New(stylist.Config{
@@ -219,6 +219,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		TrustProxy:    cfg.TrustProxy,
 		MinAppVersion: cfg.MinAppVersion,
 		AppPolicy:     appPolicy,
+		ServerAI:      httpapi.ServerAI{Stylist: cfg.AI.Rollout.Stylist, Vision: cfg.AI.Rollout.Vision, Outfit: cfg.AI.Rollout.Outfit},
 	})
 	return httpapi.New(server, log, &httpapi.Gate{
 		Tokens: tokens, Sessions: sessions, Consent: consent, Users: users, Admins: admins, TrustProxy: cfg.TrustProxy, HTTPSOnly: cfg.CookieSecure,
