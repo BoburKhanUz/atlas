@@ -322,7 +322,11 @@ func (o codeOutcome) wrongTry() bool { return o == codeWrong || o == codeFiveWro
 // takeVerifyTry counts a try on a code against the client's limit of wrong
 // tries, before the code is looked at: a refused try (RATE_LIMITED) never
 // reaches the code, so it uses none of the code's tries. The caller gives
-// the try back (giveBack) unless the code was wrong.
+// the try back (giveBack) unless the code was wrong. The outcome is set
+// only inside the code's transaction, and a wrong one ends it without an
+// error, so a transaction that failed (busy, an internal error) left the
+// outcome at codeRight and its try is given back; only a commit that fails
+// after a wrong try would keep the try counted, erring toward the limit.
 func (s *Service) takeVerifyTry(ctx context.Context, c Client) ([]ratelimit.Hit, error) {
 	hits := []ratelimit.Hit{perClient(c, PhoneVerifyPerAddress, PhoneVerifyShared)}
 	if err := s.take(ctx, hits...); err != nil {
@@ -402,7 +406,6 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client
 		err = s.sessions.InTransaction(ctx, attempt)
 	}
 	if err != nil {
-		outcome = codeExpired // rolled back: no wrong try was counted
 		return session.User{}, session.Issued{}, false, err
 	}
 	if outcome != codeRight {
@@ -486,9 +489,6 @@ func (s *Service) VerifyLink(ctx context.Context, userID, phone, code string, c 
 		}
 		return nil
 	})
-	if err != nil {
-		outcome = codeExpired // rolled back: no wrong try was counted
-	}
 	if isUniqueViolation(err, "User_phone_key") {
 		// Another account took the number between the check and the
 		// update (two links at once).

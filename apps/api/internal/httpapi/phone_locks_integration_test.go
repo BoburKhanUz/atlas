@@ -154,6 +154,46 @@ func TestLinkingTakesTheUsersRowForUpdateFromTheStart(t *testing.T) {
 	}
 }
 
+// A sign-in that waits for its code longer than the session store's lock
+// timeout is "busy, try again" (SESSION_BUSY), and the try is not counted.
+func TestASignInThatWaitsTooLongIsBusyAndCostsNoTry(t *testing.T) {
+	t.Parallel()
+	a, box := phoneAPI(t, apiOptions{lockTimeout: 200 * time.Millisecond})
+	a.is(a.askCode(testPhone), http.StatusOK, "")
+	code := box.lastCode(t, testPhone)
+	ctx := context.Background()
+	other := connectTo(t, a)
+	held, err := other.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = held.Rollback(ctx) }()
+	if _, err := held.Exec(ctx, `SELECT 1 FROM "PhoneCode" WHERE "phone" = $1 FOR UPDATE`, testPhone); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan answer, 1)
+	go func() { done <- a.verifyCode(testPhone, wrongCode(code), true) }()
+	var busy answer
+	select {
+	case busy = <-done:
+	case <-time.After(5 * time.Second):
+		_ = held.Rollback(ctx)
+		<-done
+		t.Fatal("the sign-in waited for the code without a lock timeout")
+	}
+	if err := held.Rollback(ctx); err != nil {
+		t.Fatal(err)
+	}
+	a.is(busy, http.StatusServiceUnavailable, apierr.SessionBusy)
+	if busy.header.Get("Retry-After") != "1" {
+		t.Errorf("Retry-After %q", busy.header.Get("Retry-After"))
+	}
+	if n := query[int](a, `SELECT "attempts" FROM "PhoneCode" WHERE "phone" = $1`, testPhone); n != 0 {
+		t.Errorf("%d tries counted", n)
+	}
+	a.is(a.verifyCode(testPhone, code, true), http.StatusCreated, "")
+}
+
 // A link that waits for the user's row longer than the session store's
 // lock timeout is "busy, try again" (SESSION_BUSY), not an internal error,
 // and the try is not counted.
