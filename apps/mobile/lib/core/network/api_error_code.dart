@@ -35,6 +35,7 @@ enum ApiErrorCode {
   appUpdateRequired('APP_UPDATE_REQUIRED', ApiErrorKind.updateRequired),
   accountBlocked('ACCOUNT_BLOCKED', ApiErrorKind.accountBlocked),
   maintenance('MAINTENANCE', ApiErrorKind.maintenance),
+  featureDisabled('FEATURE_DISABLED', ApiErrorKind.featureDisabled),
   unknown('', ApiErrorKind.unknown);
 
   const ApiErrorCode(this.wire, this.kind);
@@ -110,6 +111,12 @@ enum ApiErrorKind {
   /// refused until it ends (the maintenance screen, which checks again). Not
   /// retried automatically; the session is kept.
   maintenance(retryable: true),
+
+  /// 503 FEATURE_DISABLED: the owner switched a section off in the admin
+  /// panel (the stylist chat or the colour analysis; P1.4, see
+  /// docs/architecture/mobile-app.md). Nothing was done or stored. Repeating it does not help until the
+  /// owner switches the section on again: the section shows its notice.
+  featureDisabled(retryable: false),
   unknown(retryable: false);
 
   const ApiErrorKind({required this.retryable});

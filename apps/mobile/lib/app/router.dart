@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/app_policy/app_policy.dart';
+import '../core/app_policy/feature_recheck.dart';
 import '../core/legal/legal_document_kind.dart';
 import '../core/logging/crash_reporter.dart';
 import '../core/session/auth_state.dart';
@@ -216,8 +218,14 @@ GoRouter buildRouter({
     GoRoute(path: AtlasRoutes.intro, builder: (_, _) => const IntroScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.wardrobeAdd, builder: (_, _) => const AddItemScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileEdit, builder: (_, _) => const ProfileEditScreen()),
-    atlasFullScreenRoute(path: AtlasRoutes.profileColor, builder: (_, _) => const ColorProfileScreen()),
-    atlasFullScreenRoute(path: AtlasRoutes.profileColorAnalyze, builder: (_, _) => const SelfieAnalysisScreen()),
+    atlasFullScreenRoute(
+      path: AtlasRoutes.profileColor,
+      builder: (_, _) => const FeatureRecheck(feature: AppFeature.colorProfile, child: ColorProfileScreen()),
+    ),
+    atlasFullScreenRoute(
+      path: AtlasRoutes.profileColorAnalyze,
+      builder: (_, _) => const FeatureRecheck(feature: AppFeature.colorProfile, child: SelfieAnalysisScreen()),
+    ),
     atlasFullScreenRoute(path: AtlasRoutes.profileDelete, builder: (_, _) => const DeleteAccountScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileAbout, builder: (_, _) => const AboutScreen()),
     for (final kind in LegalDocumentKind.values)
@@ -235,11 +243,17 @@ GoRouter buildRouter({
     ),
     atlasFullScreenRoute(
       path: AtlasRoutes.stylistNew,
-      builder: (_, _) => const ChatScreen(chatKey: newChatKey),
+      builder: (_, _) => const FeatureRecheck(
+        feature: AppFeature.stylist,
+        child: ChatScreen(chatKey: newChatKey),
+      ),
     ),
     atlasFullScreenRoute(
       path: '/stylist/chat/:id',
-      builder: (_, state) => ChatScreen(chatKey: state.pathParameters['id']!),
+      builder: (_, state) => FeatureRecheck(
+        feature: AppFeature.stylist,
+        child: ChatScreen(chatKey: state.pathParameters['id']!),
+      ),
     ),
     atlasFullScreenRoute(
       path: '/outfits/item/:id',
@@ -259,7 +273,12 @@ GoRouter buildRouter({
           routes: [GoRoute(path: AtlasRoutes.outfits, builder: (_, _) => const OutfitsScreen())],
         ),
         StatefulShellBranch(
-          routes: [GoRoute(path: AtlasRoutes.stylist, builder: (_, _) => const StylistScreen())],
+          routes: [
+            GoRoute(
+              path: AtlasRoutes.stylist,
+              builder: (_, _) => const FeatureRecheck(feature: AppFeature.stylist, child: StylistScreen()),
+            ),
+          ],
         ),
         StatefulShellBranch(
           routes: [GoRoute(path: AtlasRoutes.profile, builder: (_, _) => const ProfileScreen())],

@@ -55,6 +55,11 @@ func (s *Server) StylistChat(ctx context.Context, request contract.StylistChatRe
 	if request.Body == nil {
 		return nil, errors.New("stylist chat: the gate's body rule left no body")
 	}
+	// The owner turned the stylist off (P1.4): refused before anything is
+	// claimed or stored.
+	if s.features(ctx).StylistOff {
+		return nil, apierr.New(apierr.FeatureDisabled)
+	}
 	key, _, refusal := IdempotencyKey(requestFrom(ctx))
 	if refusal != nil {
 		return nil, refusal

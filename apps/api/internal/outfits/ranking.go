@@ -45,6 +45,10 @@ type RankerConfig struct {
 	// Route is the outfit explanation's settings (its time limit).
 	Route   config.AIRoute
 	Rollout config.AIRollout
+	// Allowed is the admin panel's switch for the AI in outfit explanations
+	// (P1.4); off keeps the engine's order and explanation, as the server's
+	// own switch does.
+	Allowed ai.Allowed
 	Log     *slog.Logger
 	// Budget bounds both attempts together, and Attempt one (zero: the
 	// Next.js server's 25 s and 15 s).
@@ -100,7 +104,12 @@ func (r *Ranker) Rank(ctx context.Context, userID string, candidates []engine.Ca
 			Corrected: &corrected, Billable: billable, Latency: &latency,
 		})
 	}
-	// The rollout: not eligible, the engine stays the authority; no call.
+	// The owner's switch, then the rollout: not allowed or not eligible,
+	// the engine stays the authority; no call.
+	if r.c.Allowed != nil && !r.c.Allowed(ctx) {
+		request("disabled", ai.AdminDisabled, false)
+		return deterministic()
+	}
 	if eligible, reason := ai.Eligible(ai.OutfitExplanation, userID, r.c.Rollout); !eligible {
 		request("disabled", reason, false)
 		return deterministic()

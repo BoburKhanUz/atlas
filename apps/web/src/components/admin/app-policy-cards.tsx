@@ -2,7 +2,7 @@
 
 import { useId, useState, type ComponentProps, type FormEvent, type ReactNode } from 'react'
 import { useTranslations } from 'next-intl'
-import { Smartphone, Wrench } from 'lucide-react'
+import { Smartphone, ToggleRight, Wrench } from 'lucide-react'
 import { adminSend, errorText } from '@/lib/admin/api'
 import {
   isoFromTashkentInput,
@@ -15,7 +15,7 @@ import {
 import { settingLabel } from '@/lib/admin/audit'
 import { tashkentDateTime } from '@/lib/admin/format'
 import { MAINTENANCE_STATE_LABELS, POLICY_STATE_LABELS, RELEASE_STATUS_LABELS, type MaintenanceState, type ReleaseStatus } from '@/lib/admin/labels'
-import type { AdminAppPolicyEffective, AdminMaintenanceSettings, AdminMobileAppSettings, AdminSettings, Platform } from '@/lib/admin/types'
+import type { AdminAppPolicyEffective, AdminFeatureSettings, AdminMaintenanceSettings, AdminMobileAppSettings, AdminSettings, Platform } from '@/lib/admin/types'
 import { Dialog } from './dialog'
 import { Card, Field, FormDone, FormError, Pill, PrimaryButton, type PillTone } from './ui'
 
@@ -27,7 +27,7 @@ import { Card, Field, FormDone, FormError, Pill, PrimaryButton, type PillTone } 
  */
 
 /** The parts of the settings a save answers with that these cards show. */
-export type PolicyParts = Pick<AdminSettings, 'mobileApp' | 'maintenance' | 'effective'>
+export type PolicyParts = Pick<AdminSettings, 'mobileApp' | 'maintenance' | 'effective' | 'features'>
 type Saved = (parts: Partial<PolicyParts>) => void
 
 const STATUS_TONE: Record<ReleaseStatus, PillTone> = { not_released: 'muted', in_review: 'warning', rolling_out: 'primary', released: 'success' }
@@ -443,6 +443,60 @@ export function MaintenanceCard({ maintenance, effective, editable, onSaved }: {
             <Row label={t('maintenanceMessage')}>{maintenance.message ?? <NotSet />}</Row>
             <Row label={t('startsAt')}>{maintenance.startsAt ? tashkentDateTime(maintenance.startsAt) : <NotSet />}</Row>
             <Row label={t('endsAt')}>{maintenance.endsAt ? tashkentDateTime(maintenance.endsAt) : <NotSet />}</Row>
+          </dl>
+        )}
+      </Card>
+    </div>
+  )
+}
+
+const FEATURES = ['stylist', 'colorProfile', 'visionAi', 'outfitAi'] as const
+type FeatureKey = (typeof FEATURES)[number]
+
+/**
+ * Funksiyalar (P1.4, docs/plan/P1-admin-insights.md): four switches, the same for every platform. Turning one off asks
+ * first, naming what users lose; an AI switch says what keeps working. The server's own AI switch is shown beside it:
+ * the AI runs only when both are on.
+ */
+export function FeaturesCard({ features, editable, onSaved }: { features: AdminFeatureSettings; editable: boolean; onSaved: Saved }) {
+  const t = useTranslations('admin.settings')
+  const saved = { stylist: features.stylist, colorProfile: features.colorProfile, visionAi: features.visionAi, outfitAi: features.outfitAi }
+  const [draft, setDraft] = useState<typeof saved | null>(null)
+  const values = draft ?? saved
+  const save = useSave(onSaved)
+  const errorId = useId()
+  const edit = (key: FeatureKey, value: boolean) => {
+    setDraft({ ...values, [key]: value })
+    save.reset()
+  }
+  const serverOff = (key: FeatureKey) => key !== 'colorProfile' && !features.serverAi[key]
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const turnedOff = FEATURES.filter((k) => saved[k] && !values[k])
+    const confirmation = turnedOff.length === 0 ? null : turnedOff.map((k) => t(`featureOff.${k}`)).join(' ')
+    save.submit(confirmation, () => put('features', values, ['features', 'effective']), () => setDraft(null))
+  }
+  return (
+    <div id="features" className="scroll-mt-24">
+      <Card title={t('features')} icon={ToggleRight}>
+        <p className="-mt-2 text-sm text-muted-foreground">{t('featuresNote')}</p>
+        {editable ? (
+          <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+            <fieldset disabled={save.busy} className="flex min-w-0 flex-col gap-4">
+              {FEATURES.map((k) => (
+                <Switch key={k} label={t(`feature.${k}`)} hint={serverOff(k) ? `${t(`featureHint.${k}`)} ${t('serverAiOff')}` : t(`featureHint.${k}`)} checked={values[k]} onChange={(v) => edit(k, v)} />
+              ))}
+            </fieldset>
+            <SaveRow save={save} errorId={errorId} />
+          </form>
+        ) : (
+          <dl className="flex flex-col">
+            {FEATURES.map((k) => (
+              <Row key={k} label={t(`feature.${k}`)}>
+                {features[k] ? t('on') : t('off')}
+                {serverOff(k) && <span className="block text-sm font-normal text-muted-foreground">{t('serverAiOff')}</span>}
+              </Row>
+            ))}
           </dl>
         )}
       </Card>

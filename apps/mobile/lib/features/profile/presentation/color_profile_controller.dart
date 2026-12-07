@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_policy/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
@@ -38,6 +41,8 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
 
   Future<void> refresh() async {
     if (state.status == ColorProfileStatus.loading || state.status == ColorProfileStatus.refreshing) return;
+    // A switched-off colour analysis is asked about again on a refresh.
+    unawaited(ref.read(featureSwitchesProvider.notifier).recheck());
     state = ColorProfileViewState(
       status: state.current == null ? ColorProfileStatus.loading : ColorProfileStatus.refreshing,
       current: state.current,

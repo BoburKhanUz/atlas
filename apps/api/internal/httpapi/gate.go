@@ -247,6 +247,7 @@ var routes = map[string]routeRule{
 	"PUT /api/admin/v1/settings/mobile-app":         {access: superAdminSession, body: AdminMobileAppSettingsBody, versionExempt: true},
 	"PUT /api/admin/v1/settings/mobile-app/android": {access: superAdminSession, body: AdminPlatformPolicyBody, versionExempt: true},
 	"PUT /api/admin/v1/settings/mobile-app/ios":     {access: superAdminSession, body: AdminPlatformPolicyBody, versionExempt: true},
+	"PUT /api/admin/v1/settings/features":           {access: superAdminSession, body: AdminFeatureSettingsBody, versionExempt: true},
 	"PUT /api/admin/v1/settings/maintenance":        {access: superAdminSession, body: AdminMaintenanceSettingsBody, versionExempt: true},
 	"GET /api/admin/v1/users/{id}":                  {access: adminSession, itemID: true, versionExempt: true},
 	"POST /api/admin/v1/users/{id}/block":           {access: adminSession, itemID: true, body: AdminBlockBody, versionExempt: true},

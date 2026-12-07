@@ -15,9 +15,14 @@ abstract final class UserMessages {
   static const generic = 'Nimadir xato ketdi. Qayta urinib ko‘ring.';
   static const signInRequired = 'Davom etish uchun tizimga kiring.';
 
+  static const maintenance = 'Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  /// The owner switched the section off (FEATURE_DISABLED); the section's
+  /// screen shows it in place of its action.
+  static const featureDisabled = 'Bu bo‘lim vaqtincha ishlamayapti.';
+
   /// An admin blocked the account (docs/plan/B8.md, D5); the sign-in screen
   /// shows the support contacts with it.
-  static const maintenance = 'Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring.';
   static const accountBlocked = 'Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing.';
   static const secureStorage =
       'Sessiyani qurilmada xavfsiz saqlab bo‘lmadi. Qayta urinib ko‘ring yoki qurilmani qayta ishga tushiring.';
@@ -74,6 +79,7 @@ abstract final class UserMessages {
       ApiErrorCode.appUpdateRequired => 'Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang.',
       ApiErrorCode.accountBlocked => accountBlocked,
       ApiErrorCode.maintenance => maintenance,
+      ApiErrorCode.featureDisabled => featureDisabled,
       ApiErrorCode.unknown => null,
     };
     if (specific != null) return specific;

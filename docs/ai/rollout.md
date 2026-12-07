@@ -67,7 +67,7 @@ lookly ai-digest <userId> [<userId> …]      # or: deploy/compose.sh run --rm -
 `ai.Eligible(feature, userID, rollout)` in `apps/api/internal/ai/rollout.go` (ported from `decideAiEligibility` in `apps/web/src/lib/ai/rollout.ts`, removed in B7.6; git history at e57764f):
 
 1. **AI configured, production fail-closed.** Enforced at startup by `internal/config/ai.go`. A misconfigured server does not start, so there is nothing to decide.
-2. **Feature switch off** → not eligible (`feature_disabled`).
+2. **Feature switch off** → not eligible (`feature_disabled`). Before it, for clothing analysis and outfit explanations, the admin panel's switch (P1.4, `docs/plan/P1-admin-insights.md`): off → no AI, reason `admin_disabled`. The AI runs only when both switches are on.
 3. **User on the allowlist** → eligible (`allowlisted`).
 4. **Bucket < percentage** → eligible (`rollout_selected`).
 5. **Otherwise** → not eligible (`rollout_not_selected`). The non-AI path is used.
@@ -83,7 +83,7 @@ An eligible request then follows the unchanged Phase 4 path: quota, provider, va
 
 - The existing `ai.request` event carries the decision:
   - `outcome: "disabled"`;
-  - `reason: "feature_disabled"` or `"rollout_not_selected"`;
+  - `reason: "feature_disabled"` (the server's switch), `"admin_disabled"` (the admin panel's switch, P1.4) or `"rollout_not_selected"`;
   - `billable: false`.
 - No new field and no new event.
 - `disabled` is logged at info level. It is not a failure in the dashboard or the alerts.

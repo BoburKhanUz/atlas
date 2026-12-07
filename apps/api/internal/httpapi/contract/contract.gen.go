@@ -1166,6 +1166,7 @@ const (
 	CLIENTMISMATCH           ErrorResponseCode = "CLIENT_MISMATCH"
 	CONFLICT                 ErrorResponseCode = "CONFLICT"
 	CONSENTREQUIRED          ErrorResponseCode = "CONSENT_REQUIRED"
+	FEATUREDISABLED          ErrorResponseCode = "FEATURE_DISABLED"
 	FORBIDDEN                ErrorResponseCode = "FORBIDDEN"
 	IDEMPOTENCYINPROGRESS    ErrorResponseCode = "IDEMPOTENCY_IN_PROGRESS"
 	IDEMPOTENCYKEYMISMATCH   ErrorResponseCode = "IDEMPOTENCY_KEY_MISMATCH"
@@ -1213,6 +1214,8 @@ func (e ErrorResponseCode) Valid() bool {
 	case CONFLICT:
 		return true
 	case CONSENTREQUIRED:
+		return true
+	case FEATUREDISABLED:
 		return true
 	case FORBIDDEN:
 		return true
@@ -3193,6 +3196,32 @@ type AdminEnrolment struct {
 	Uri string `json:"uri"`
 }
 
+// AdminFeatureSettings Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+type AdminFeatureSettings struct {
+	// ColorProfile Rang profili: off refuses a new analysis (FEATURE_DISABLED).
+	ColorProfile bool `json:"colorProfile"`
+
+	// OutfitAi Obraz izohlarida AI: off makes outfits with the engine's own order and explanation.
+	OutfitAi bool `json:"outfitAi"`
+
+	// ServerAi The server's own AI switches (AI_STYLIST_ENABLED, AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), read only: the AI is used only when both the server's and the panel's switch are on (and, for the stylist, clothing analysis and outfit explanations, the user is in the server's rollout).
+	ServerAi AdminServerAiSwitches `json:"serverAi"`
+
+	// Stylist Stilist suhbati: off refuses new messages (FEATURE_DISABLED).
+	Stylist bool `json:"stylist"`
+
+	// VisionAi Kiyim tahlilida AI: off analyses new clothing without AI.
+	VisionAi bool `json:"visionAi"`
+}
+
+// AdminFeatureSettingsRequest The four switches.
+type AdminFeatureSettingsRequest struct {
+	ColorProfile bool `json:"colorProfile"`
+	OutfitAi     bool `json:"outfitAi"`
+	Stylist      bool `json:"stylist"`
+	VisionAi     bool `json:"visionAi"`
+}
+
 // AdminFunnelStep defines model for AdminFunnelStep.
 type AdminFunnelStep struct {
 	// Share users of the registered accounts; null when there are none.
@@ -3446,12 +3475,22 @@ type AdminRoleBody struct {
 	Role AdminRole `json:"role"`
 }
 
+// AdminServerAiSwitches The server's own AI switches (AI_STYLIST_ENABLED, AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), read only: the AI is used only when both the server's and the panel's switch are on (and, for the stylist, clothing analysis and outfit explanations, the user is in the server's rollout).
+type AdminServerAiSwitches struct {
+	OutfitAi bool `json:"outfitAi"`
+	Stylist  bool `json:"stylist"`
+	VisionAi bool `json:"visionAi"`
+}
+
 // AdminSettings Tizim sozlamalari: the settings as served. A value that is not set, or whose stored form is not valid, is null.
 type AdminSettings struct {
 	AiBudget AdminAiBudgetSetting `json:"aiBudget"`
 
 	// Effective Amalda: what the gate is using now, as opposed to what is saved.
 	Effective AdminAppPolicyEffective `json:"effective"`
+
+	// Features Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+	Features AdminFeatureSettings `json:"features"`
 
 	// Maintenance Texnik tanaffus as saved.
 	Maintenance AdminMaintenanceSettings `json:"maintenance"`
@@ -3795,6 +3834,15 @@ type AdminWardrobeStatistics struct {
 // AdminWardrobeStatisticsSeriesUnit hour for today, day for 7d and 30d.
 type AdminWardrobeStatisticsSeriesUnit string
 
+// AppFeatures The sections the owner has switched on (P1.4). An app shows a switched-off section in place with the message “Bu bo‘lim vaqtincha ishlamayapti” and its action disabled.
+type AppFeatures struct {
+	// ColorProfile The colour profile takes a new analysis.
+	ColorProfile bool `json:"colorProfile"`
+
+	// Stylist The stylist chat takes new messages.
+	Stylist bool `json:"stylist"`
+}
+
 // AppLandingResponse defines model for AppLandingResponse.
 type AppLandingResponse struct {
 	// AppStore The App Store link: an https address on apps.apple.com; null when not set (the landing page then shows "Tez kunda").
@@ -3833,6 +3881,9 @@ type AppSupportResponse struct {
 
 // AppVersionResponse The version policy for the platform the request names (X-Lookly-Platform: android | ios) and the maintenance mode. Only minimumVersion is required: a server without the P0 policy answers {"minimumVersion": ...} alone, and an app must read that as no released version, no store link from the server and no maintenance; this server always sends every field.
 type AppVersionResponse struct {
+	// Features The sections switched on; absent from a server without them (read as all on). This server always sends it.
+	Features *AppFeatures `json:"features,omitempty"`
+
 	// LatestBuild The released build number, information only (never compared); null when latestVersion is.
 	LatestBuild nullable.Nullable[int] `json:"latestBuild,omitempty"`
 
@@ -4921,6 +4972,9 @@ type ChangeAdminPasswordJSONRequestBody = AdminPasswordRequest
 // PutAdminAiBudgetSettingsJSONRequestBody defines body for PutAdminAiBudgetSettings for application/json ContentType.
 type PutAdminAiBudgetSettingsJSONRequestBody = AdminAiBudgetSettingsRequest
 
+// PutAdminFeatureSettingsJSONRequestBody defines body for PutAdminFeatureSettings for application/json ContentType.
+type PutAdminFeatureSettingsJSONRequestBody = AdminFeatureSettingsRequest
+
 // PutAdminMaintenanceSettingsJSONRequestBody defines body for PutAdminMaintenanceSettings for application/json ContentType.
 type PutAdminMaintenanceSettingsJSONRequestBody = AdminMaintenanceSettingsRequest
 
@@ -5185,6 +5239,9 @@ type ServerInterface interface {
 	// PutAdminAiBudgetSettings Save the AI budget
 	// (PUT /api/admin/v1/settings/ai-budget)
 	PutAdminAiBudgetSettings(w http.ResponseWriter, r *http.Request)
+	// PutAdminFeatureSettings Save the feature switches
+	// (PUT /api/admin/v1/settings/features)
+	PutAdminFeatureSettings(w http.ResponseWriter, r *http.Request)
 	// PutAdminMaintenanceSettings Save the maintenance mode
 	// (PUT /api/admin/v1/settings/maintenance)
 	PutAdminMaintenanceSettings(w http.ResponseWriter, r *http.Request)
@@ -5864,6 +5921,20 @@ func (siw *ServerInterfaceWrapper) PutAdminAiBudgetSettings(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutAdminAiBudgetSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminFeatureSettings operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminFeatureSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminFeatureSettings(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7243,6 +7314,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/maintenance", wrapper.PutAdminMaintenanceSettings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/analytics", wrapper.GetAdminAnalytics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/client-errors", wrapper.GetAdminClientErrors)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/features", wrapper.PutAdminFeatureSettings)
 
 	return m
 }
@@ -9230,6 +9302,122 @@ func (response PutAdminAiBudgetSettings429JSONResponse) VisitPutAdminAiBudgetSet
 type PutAdminAiBudgetSettings500JSONResponse ErrorResponse
 
 func (response PutAdminAiBudgetSettings500JSONResponse) VisitPutAdminAiBudgetSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminFeatureSettingsRequestObject struct {
+	Body *PutAdminFeatureSettingsJSONRequestBody
+}
+
+type PutAdminFeatureSettingsResponseObject interface {
+	VisitPutAdminFeatureSettingsResponse(w http.ResponseWriter) error
+}
+
+type PutAdminFeatureSettings200JSONResponse AdminSettings
+
+func (response PutAdminFeatureSettings200JSONResponse) VisitPutAdminFeatureSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminFeatureSettings400JSONResponse ErrorResponse
+
+func (response PutAdminFeatureSettings400JSONResponse) VisitPutAdminFeatureSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminFeatureSettings401JSONResponse ErrorResponse
+
+func (response PutAdminFeatureSettings401JSONResponse) VisitPutAdminFeatureSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminFeatureSettings403JSONResponse ErrorResponse
+
+func (response PutAdminFeatureSettings403JSONResponse) VisitPutAdminFeatureSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminFeatureSettings413JSONResponse ErrorResponse
+
+func (response PutAdminFeatureSettings413JSONResponse) VisitPutAdminFeatureSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminFeatureSettings429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminFeatureSettings429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminFeatureSettings429ResponseHeaders
+}
+
+func (response PutAdminFeatureSettings429JSONResponse) VisitPutAdminFeatureSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminFeatureSettings500JSONResponse ErrorResponse
+
+func (response PutAdminFeatureSettings500JSONResponse) VisitPutAdminFeatureSettingsResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -15146,6 +15334,9 @@ type StrictServerInterface interface {
 	// PutAdminAiBudgetSettings Save the AI budget
 	// (PUT /api/admin/v1/settings/ai-budget)
 	PutAdminAiBudgetSettings(ctx context.Context, request PutAdminAiBudgetSettingsRequestObject) (PutAdminAiBudgetSettingsResponseObject, error)
+	// PutAdminFeatureSettings Save the feature switches
+	// (PUT /api/admin/v1/settings/features)
+	PutAdminFeatureSettings(ctx context.Context, request PutAdminFeatureSettingsRequestObject) (PutAdminFeatureSettingsResponseObject, error)
 	// PutAdminMaintenanceSettings Save the maintenance mode
 	// (PUT /api/admin/v1/settings/maintenance)
 	PutAdminMaintenanceSettings(ctx context.Context, request PutAdminMaintenanceSettingsRequestObject) (PutAdminMaintenanceSettingsResponseObject, error)
@@ -15903,6 +16094,37 @@ func (sh *strictHandler) PutAdminAiBudgetSettings(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PutAdminAiBudgetSettingsResponseObject); ok {
 		if err := validResponse.VisitPutAdminAiBudgetSettingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminFeatureSettings operation middleware
+func (sh *strictHandler) PutAdminFeatureSettings(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminFeatureSettingsRequestObject
+
+	var body PutAdminFeatureSettingsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminFeatureSettings(ctx, request.(PutAdminFeatureSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminFeatureSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminFeatureSettingsResponseObject); ok {
+		if err := validResponse.VisitPutAdminFeatureSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

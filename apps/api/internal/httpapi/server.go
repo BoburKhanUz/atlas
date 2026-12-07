@@ -83,6 +83,10 @@ type Services struct {
 	// AppPolicy is the mobile app's version policy and maintenance mode in
 	// force (apppolicy.Cache; nil: none), shared with the gate.
 	AppPolicy AppPolicy
+	// ServerAI is the server's own AI switches (AI_STYLIST_ENABLED,
+	// AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), shown read only beside the
+	// admin panel's feature switches (P1.4).
+	ServerAI ServerAI
 }
 
 // Server implements the generated contract interface. Each method decodes
@@ -419,3 +423,6 @@ func clearSessionCookies(w http.ResponseWriter, secure bool) {
 	http.SetCookie(w, sessionCookie(AccessCookie, "", 0, secure))
 	http.SetCookie(w, sessionCookie(RefreshCookie, "", 0, secure))
 }
+
+// ServerAI is the server's own AI switches.
+type ServerAI struct{ Stylist, Vision, Outfit bool }

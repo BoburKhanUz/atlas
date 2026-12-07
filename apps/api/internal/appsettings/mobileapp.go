@@ -82,12 +82,13 @@ var (
 	mobileAppKey = regexp.MustCompile(`^app\.(latestVersion|latestBuild|releaseNotes|(android|ios)\.(minimumVersion|forceUpdate|status))$`)
 )
 
-// PolicyKeys are every key the version policy and the maintenance mode are
-// read from, the store links included, sorted.
+// PolicyKeys are every key the version policy, the maintenance mode and the
+// feature switches (P1.4) are read from, the store links included, sorted.
 func PolicyKeys() []string {
 	keys := []string{KeyLatestVersion, KeyLatestBuild, KeyReleaseNotes,
 		KeyMaintenanceEnabled, KeyMaintenanceMessage, KeyMaintenanceStartsAt, KeyMaintenanceEndsAt,
 		KeyGooglePlayURL, KeyAppStoreURL}
+	keys = append(keys, FeatureKeys...)
 	for _, p := range Platforms {
 		keys = append(keys, KeyMinimumVersion(p), KeyForceUpdate(p), KeyReleaseStatus(p))
 	}
@@ -103,7 +104,7 @@ func validPolicyValue(key, value string) (valid, known bool) {
 		return buildNumber.MatchString(value), true
 	case KeyReleaseNotes:
 		return validText(value, MaxReleaseNotes), true
-	case KeyMaintenanceEnabled:
+	case KeyMaintenanceEnabled, KeyFeatureStylist, KeyFeatureColorProfile, KeyFeatureVisionAI, KeyFeatureOutfitAI:
 		return value == "true" || value == "false", true
 	case KeyMaintenanceMessage:
 		return validText(value, MaxMaintenanceMessage), true
@@ -220,6 +221,7 @@ type Policy struct {
 	ReleaseNotes  *string
 	Android, IOS  PlatformPolicy
 	Maintenance   Maintenance
+	Features      Features
 	Invalid       []string
 }
 
@@ -289,6 +291,7 @@ func PolicyFrom(values map[string]string) Policy {
 			Enabled: flag(KeyMaintenanceEnabled), Message: text(KeyMaintenanceMessage),
 			StartsAt: instant(KeyMaintenanceStartsAt), EndsAt: instant(KeyMaintenanceEndsAt),
 		},
+		Features: featuresFrom(text),
 	}
 	if v := text(KeyLatestBuild); v != nil {
 		n := 0

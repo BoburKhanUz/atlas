@@ -70,6 +70,9 @@ const ErrorResponseCodeEnum _$errorResponseCodeEnum_APP_UPDATE_REQUIRED = const 
 );
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_ACCOUNT_BLOCKED = const ErrorResponseCodeEnum._('ACCOUNT_BLOCKED');
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_MAINTENANCE = const ErrorResponseCodeEnum._('MAINTENANCE');
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_FEATURE_DISABLED = const ErrorResponseCodeEnum._(
+  'FEATURE_DISABLED',
+);
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_unknownDefaultOpenApi = const ErrorResponseCodeEnum._(
   'unknownDefaultOpenApi',
 );
@@ -144,6 +147,8 @@ ErrorResponseCodeEnum _$errorResponseCodeEnumValueOf(String name) {
       return _$errorResponseCodeEnum_ACCOUNT_BLOCKED;
     case 'MAINTENANCE':
       return _$errorResponseCodeEnum_MAINTENANCE;
+    case 'FEATURE_DISABLED':
+      return _$errorResponseCodeEnum_FEATURE_DISABLED;
     case 'unknownDefaultOpenApi':
       return _$errorResponseCodeEnum_unknownDefaultOpenApi;
     default:
@@ -187,6 +192,7 @@ final BuiltSet<ErrorResponseCodeEnum> _$errorResponseCodeEnumValues = BuiltSet<E
     _$errorResponseCodeEnum_APP_UPDATE_REQUIRED,
     _$errorResponseCodeEnum_ACCOUNT_BLOCKED,
     _$errorResponseCodeEnum_MAINTENANCE,
+    _$errorResponseCodeEnum_FEATURE_DISABLED,
     _$errorResponseCodeEnum_unknownDefaultOpenApi,
   ],
 );
@@ -229,6 +235,7 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'APP_UPDATE_REQUIRED': 'APP_UPDATE_REQUIRED',
     'ACCOUNT_BLOCKED': 'ACCOUNT_BLOCKED',
     'MAINTENANCE': 'MAINTENANCE',
+    'FEATURE_DISABLED': 'FEATURE_DISABLED',
     'unknownDefaultOpenApi': 'unknown_default_open_api',
   };
   static const Map<Object, String> _fromWire = const <Object, String>{
@@ -266,6 +273,7 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'APP_UPDATE_REQUIRED': 'APP_UPDATE_REQUIRED',
     'ACCOUNT_BLOCKED': 'ACCOUNT_BLOCKED',
     'MAINTENANCE': 'MAINTENANCE',
+    'FEATURE_DISABLED': 'FEATURE_DISABLED',
     'unknown_default_open_api': 'unknownDefaultOpenApi',
   };
 

@@ -1,0 +1,151 @@
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
+import 'package:atlas_mobile/core/network/providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/fake_http.dart';
+
+Map<String, Object?> _version({required bool stylist, required bool colorProfile}) => {
+  'minimumVersion': null,
+  'features': {'stylist': stylist, 'colorProfile': colorProfile},
+};
+
+/// The sections the owner switched off (P1.4), as the app learns them.
+void main() {
+  late DateTime now;
+  ProviderContainer containerFor(Harness h) {
+    final c = ProviderContainer(
+      overrides: [
+        atlasApiClientProvider.overrideWithValue(h.client),
+        featureSwitchesClockProvider.overrideWithValue(() => now),
+      ],
+    );
+    addTearDown(c.dispose);
+    return c;
+  }
+
+  setUp(() => now = DateTime.utc(2026, 12, 7, 10));
+
+  test('all on until the server says otherwise; nothing is asked while all are on', () async {
+    final h = Harness([JsonReply(200, _version(stylist: true, colorProfile: true))]);
+    final c = containerFor(h);
+    expect(c.read(featureSwitchesProvider), AppFeatures.allOn);
+    await c.read(featureSwitchesProvider.notifier).recheck();
+    expect(h.sent, isEmpty);
+  });
+
+  test('any read of the app policy updates the switches (no request of their own)', () async {
+    final h = Harness([JsonReply(200, _version(stylist: false, colorProfile: true))]);
+    final c = containerFor(h);
+    await c.read(appPolicyRepositoryProvider).get();
+    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false));
+    expect(h.sent, hasLength(1));
+  });
+
+  test('a refusal switches that section off and leaves the other as it is', () {
+    final c = containerFor(Harness([JsonReply(200, _version(stylist: true, colorProfile: true))]));
+    c.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.colorProfile);
+    expect(c.read(featureSwitchesProvider), const AppFeatures(colorProfile: false));
+    c.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.stylist);
+    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false, colorProfile: false));
+  });
+
+  test('while off, a recheck asks the server at most every 30 s and the section comes back', () async {
+    final h = Harness([JsonReply(200, _version(stylist: true, colorProfile: true))]);
+    final c = containerFor(h);
+    final switches = c.read(featureSwitchesProvider.notifier);
+    switches.switchedOff(AppFeature.stylist);
+
+    await switches.recheck(); // just learned it: not asked again
+    now = now.add(const Duration(seconds: 29));
+    await switches.recheck();
+    expect(h.sent, isEmpty);
+
+    now = now.add(const Duration(seconds: 1));
+    await switches.recheck();
+    expect(h.sent.single.uri.path, '/api/v1/app/version');
+    expect(c.read(featureSwitchesProvider), AppFeatures.allOn);
+  });
+
+  test('an "on" answer within 30 s of a refusal is older than it: that section stays off', () {
+    final c = containerFor(Harness([JsonReply(200, _version(stylist: true, colorProfile: true))]));
+    final switches = c.read(featureSwitchesProvider.notifier);
+    switches.switchedOff(AppFeature.stylist);
+    now = now.add(const Duration(seconds: 29));
+    switches.apply(AppFeatures.allOn);
+    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false));
+    switches.apply(const AppFeatures(colorProfile: false));
+    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false, colorProfile: false));
+    now = now.add(const Duration(seconds: 1));
+    switches.apply(AppFeatures.allOn);
+    expect(c.read(featureSwitchesProvider), AppFeatures.allOn);
+  });
+
+  test('two rechecks at once ask once', () async {
+    final h = Harness([JsonReply(200, _version(stylist: false, colorProfile: true))]);
+    final c = containerFor(h);
+    final switches = c.read(featureSwitchesProvider.notifier);
+    switches.switchedOff(AppFeature.stylist);
+    now = now.add(const Duration(minutes: 1));
+    await Future.wait([switches.recheck(), switches.recheck()]);
+    expect(h.sent, hasLength(1));
+    expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false));
+  });
+
+  test('a failed recheck keeps the section off and waits 30 s before the next', () async {
+    final h = Harness([
+      JsonReply(404, errorBody('NOT_FOUND')),
+      JsonReply(200, _version(stylist: true, colorProfile: true)),
+    ]);
+    final c = containerFor(h);
+    final switches = c.read(featureSwitchesProvider.notifier);
+    switches.switchedOff(AppFeature.colorProfile);
+    now = now.add(const Duration(minutes: 1));
+    await switches.recheck();
+    expect(c.read(featureSwitchesProvider), const AppFeatures(colorProfile: false));
+    await switches.recheck();
+    expect(h.sent, hasLength(1));
+    now = now.add(const Duration(seconds: 30));
+    await switches.recheck();
+    expect(h.sent, hasLength(2));
+    expect(c.read(featureSwitchesProvider), AppFeatures.allOn);
+  });
+
+  test('the next recheck is due 30 s after the last one asked, however long its answer took', () async {
+    final h = Harness([JsonReply(200, _version(stylist: false, colorProfile: true))]);
+    var t = DateTime.utc(2026, 12, 7, 10);
+    final c = ProviderContainer(
+      overrides: [
+        atlasApiClientProvider.overrideWithValue(h.client),
+        // Every read of the clock is 2 s later than the one before: the
+        // answer arrives 2 s after its request went out.
+        featureSwitchesClockProvider.overrideWithValue(() => t = t.add(const Duration(seconds: 2))),
+      ],
+    );
+    addTearDown(c.dispose);
+    final switches = c.read(featureSwitchesProvider.notifier);
+    switches.switchedOff(AppFeature.stylist); // 10:00:02
+    t = t.add(const Duration(seconds: 28));
+    await switches.recheck(); // asks at 10:00:32, the answer at 10:00:34
+    expect(h.sent, hasLength(1));
+    t = t.add(const Duration(seconds: 26));
+    await switches.recheck(); // 10:01:02: 30 s after the last ask
+    expect(h.sent, hasLength(2));
+  });
+
+  test('a device clock set back does not hold the section off', () async {
+    final h = Harness([JsonReply(200, _version(stylist: true, colorProfile: true))]);
+    final c = containerFor(h);
+    final switches = c.read(featureSwitchesProvider.notifier);
+    switches.switchedOff(AppFeature.stylist);
+    now = now.subtract(const Duration(hours: 1));
+    await switches.recheck();
+    expect(h.sent, hasLength(1), reason: 'not waiting an hour for the clock to catch up');
+    expect(
+      c.read(featureSwitchesProvider),
+      AppFeatures.allOn,
+      reason: 'the "on" is not taken as older than the refusal',
+    );
+  });
+}

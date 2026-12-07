@@ -1,0 +1,99 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+
+part of 'app_features.dart';
+
+// **************************************************************************
+// BuiltValueGenerator
+// **************************************************************************
+
+class _$AppFeatures extends AppFeatures {
+  @override
+  final bool stylist;
+  @override
+  final bool colorProfile;
+
+  factory _$AppFeatures([void Function(AppFeaturesBuilder)? updates]) =>
+      (AppFeaturesBuilder()..update(updates))._build();
+
+  _$AppFeatures._({required this.stylist, required this.colorProfile}) : super._();
+  @override
+  AppFeatures rebuild(void Function(AppFeaturesBuilder) updates) => (toBuilder()..update(updates)).build();
+
+  @override
+  AppFeaturesBuilder toBuilder() => AppFeaturesBuilder()..replace(this);
+
+  @override
+  bool operator ==(Object other) {
+    if (identical(other, this)) return true;
+    return other is AppFeatures && stylist == other.stylist && colorProfile == other.colorProfile;
+  }
+
+  @override
+  int get hashCode {
+    var _$hash = 0;
+    _$hash = $jc(_$hash, stylist.hashCode);
+    _$hash = $jc(_$hash, colorProfile.hashCode);
+    _$hash = $jf(_$hash);
+    return _$hash;
+  }
+
+  @override
+  String toString() {
+    return (newBuiltValueToStringHelper(r'AppFeatures')
+          ..add('stylist', stylist)
+          ..add('colorProfile', colorProfile))
+        .toString();
+  }
+}
+
+class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
+  _$AppFeatures? _$v;
+
+  bool? _stylist;
+  bool? get stylist => _$this._stylist;
+  set stylist(bool? stylist) => _$this._stylist = stylist;
+
+  bool? _colorProfile;
+  bool? get colorProfile => _$this._colorProfile;
+  set colorProfile(bool? colorProfile) => _$this._colorProfile = colorProfile;
+
+  AppFeaturesBuilder() {
+    AppFeatures._defaults(this);
+  }
+
+  AppFeaturesBuilder get _$this {
+    final $v = _$v;
+    if ($v != null) {
+      _stylist = $v.stylist;
+      _colorProfile = $v.colorProfile;
+      _$v = null;
+    }
+    return this;
+  }
+
+  @override
+  void replace(AppFeatures other) {
+    _$v = other as _$AppFeatures;
+  }
+
+  @override
+  void update(void Function(AppFeaturesBuilder)? updates) {
+    if (updates != null) updates(this);
+  }
+
+  @override
+  AppFeatures build() => _build();
+
+  _$AppFeatures _build() {
+    final _$result =
+        _$v ??
+        _$AppFeatures._(
+          stylist: BuiltValueNullFieldError.checkNotNull(stylist, r'AppFeatures', 'stylist'),
+          colorProfile: BuiltValueNullFieldError.checkNotNull(colorProfile, r'AppFeatures', 'colorProfile'),
+        );
+    replace(_$result);
+    return _$result;
+  }
+}
+
+// ignore_for_file: deprecated_member_use_from_same_package,type=lint

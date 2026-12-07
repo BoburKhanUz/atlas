@@ -131,6 +131,17 @@ func (c *Cache) claim() {
 	c.reading, c.readDone, c.readAt = true, make(chan struct{}), c.now()
 }
 
+// VisionAIAllowed and OutfitAIAllowed are the admin panel's AI switches
+// (P1.4) in the policy in force: on unless turned off, and on while no
+// policy could be read (fail-open, as everything else here).
+func (c *Cache) VisionAIAllowed(ctx context.Context) bool {
+	return !c.Current(ctx).Policy.Features.VisionAIOff
+}
+
+func (c *Cache) OutfitAIAllowed(ctx context.Context) bool {
+	return !c.Current(ctx).Policy.Features.OutfitAIOff
+}
+
 // Refresh reads the settings now and returns when the read has ended (after
 // a Super Admin's save). A read already in progress is waited for and a new
 // one made after it, so a save is never followed by what was read before

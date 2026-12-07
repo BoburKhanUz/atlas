@@ -46,6 +46,7 @@ const _contract = <(String, int, ApiErrorKind, bool)>[
   ('APP_UPDATE_REQUIRED', 426, ApiErrorKind.updateRequired, false),
   ('ACCOUNT_BLOCKED', 403, ApiErrorKind.accountBlocked, false),
   ('MAINTENANCE', 503, ApiErrorKind.maintenance, true),
+  ('FEATURE_DISABLED', 503, ApiErrorKind.featureDisabled, false),
 ];
 
 Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> headers = const {}}) => Response<dynamic>(
@@ -56,7 +57,7 @@ Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> hea
 );
 
 void main() {
-  test('the mapper knows exactly the 34 contract codes', () {
+  test('the mapper knows exactly the 35 contract codes', () {
     expect(
       ApiErrorCode.values.where((c) => c != ApiErrorCode.unknown).map((c) => c.wire).toSet(),
       _contract.map((c) => c.$1).toSet(),
@@ -85,6 +86,14 @@ void main() {
     expect(f.code, ApiErrorCode.maintenance);
     expect(f.retryAfter, const Duration(seconds: 300));
     expect(f.userMessage, 'Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring.');
+  });
+
+  test('FEATURE_DISABLED: the section is switched off, not retried, in the contract\'s words', () {
+    final f = ApiErrorMapper.fromResponse(_resp(503, errorBody('FEATURE_DISABLED'))) as ApiHttpFailure;
+    expect(f.code, ApiErrorCode.featureDisabled);
+    expect(f.retryable, isFalse);
+    expect(f.retryAfter, isNull);
+    expect(f.userMessage, 'Bu bo‘lim vaqtincha ishlamayapti.');
   });
 
   group('every backend error code', () {

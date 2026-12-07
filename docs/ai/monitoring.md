@@ -71,7 +71,7 @@ All events carry `environment` (`production`, `development`, `test` or `unknown`
 | Field | Type | Meaning |
 |---|---|---|
 | `feature`, `provider`, `model` | code | as above (the model is the configured one) |
-| `outcome` | code | `ok`, `fallback` (outfit: deterministic order), `ai_unavailable`, `quota_exceeded`, `not_a_garment`, `image_rejected`, `replay` (idempotent replay: no call, no charge), `disabled` (PHASE 5.0 rollout: switch off or user outside the rollout; reason `feature_disabled` or `rollout_not_selected`; no call, no charge; info level, not a failure), `internal_error` |
+| `outcome` | code | `ok`, `fallback` (outfit: deterministic order), `ai_unavailable`, `quota_exceeded`, `not_a_garment`, `image_rejected`, `replay` (idempotent replay: no call, no charge), `disabled` (PHASE 5.0 rollout: switch off or user outside the rollout; reason `feature_disabled` (the server's switch), `admin_disabled` (the admin panel's switch, P1.4; clothing analysis and outfit explanations) or `rollout_not_selected`; no call, no charge; info level, not a failure), `internal_error` |
 | `reason` | code | why: `provider_<errorCode>`, `malformed_output`, `ungrounded_after_correction`, `invalid_output`, `invalid_after_correction_<reason>`, `deadline`, `quota_exceeded`, `quota_error`, `mock_provider`, `content_filtered`, `unprocessable_image`, a vision subject (`multiple_garments`, …), `internal_error` |
 | `corrected` | boolean | the single correction ran (stylist: ungrounded references; outfit: any invalid answer) |
 | `billable` | boolean | the request consumed **and kept** a quota unit |

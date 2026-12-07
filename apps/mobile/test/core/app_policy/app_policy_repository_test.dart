@@ -1,3 +1,4 @@
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
 import 'package:atlas_mobile/core/app_policy/app_policy_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,6 +18,7 @@ void main() {
     expect(p.storeUrl, isNull);
     expect(p.maintenance.active, isFalse);
     expect(p.maintenance.endsAt, isNull);
+    expect(p.features, AppFeatures.allOn);
   });
 
   test('the full answer: released version, notes, store link and maintenance (times in UTC)', () async {
@@ -43,6 +45,35 @@ void main() {
     expect(p.maintenance.active, isTrue);
     expect(p.maintenance.message, 'Server yangilanmoqda.');
     expect(p.maintenance.endsAt, DateTime.utc(2026, 12, 6, 7, 30));
+  });
+
+  test('the sections switched off as the server sends them (P1.4)', () async {
+    final h = Harness([
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': false, 'colorProfile': true},
+      }),
+    ]);
+    final p = await AppPolicyRepository(h.client).get();
+    expect(p.features, const AppFeatures(stylist: false));
+    expect(p.features.isOn(AppFeature.stylist), isFalse);
+    expect(p.features.isOn(AppFeature.colorProfile), isTrue);
+  });
+
+  test('every answer is told to onAnswer; a failed read tells nothing', () async {
+    final told = <AppPolicy>[];
+    final h = Harness([
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': false},
+      }),
+      JsonReply(500, errorBody('INTERNAL')),
+    ]);
+    final repo = AppPolicyRepository(h.client, onAnswer: told.add);
+    final p = await repo.get();
+    expect(told.single, same(p));
+    await expectLater(repo.get(), throwsA(anything));
+    expect(told, hasLength(1));
   });
 
   test('blank notes and a blank maintenance message read as none', () async {

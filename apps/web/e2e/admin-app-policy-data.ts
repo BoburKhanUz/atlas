@@ -20,13 +20,15 @@ export type PolicyParts = {
   }
   maintenance: { enabled: boolean; message: string | null; startsAt: string | null; endsAt: string | null; state: 'off' | 'scheduled' | 'active' | 'ended' }
   effective: { policy: 'ok' | 'stale' | 'unavailable'; since: string | null; maintenanceActive: boolean; invalidKeys: string[] }
+  features: { stylist: boolean; colorProfile: boolean; visionAi: boolean; outfitAi: boolean; serverAi: { stylist: boolean; visionAi: boolean; outfitAi: boolean } }
 }
 
 const unsetPlatform: PlatformPolicy = { minimumVersion: null, forceUpdate: false, status: 'not_released', storeUrl: null, storeUrlMatchesApp: false, enforcedMinimum: null }
 
-/** Nothing of the mobile app's policy set, maintenance off, the policy read. */
+/** Nothing of the mobile app's policy set, maintenance off, the policy read, every feature switch on (P1.4). */
 export const POLICY_UNSET: PolicyParts = {
   mobileApp: { latestVersion: null, latestBuild: null, releaseNotes: null, android: unsetPlatform, ios: unsetPlatform, legacyMinimumVersion: null },
   maintenance: { enabled: false, message: null, startsAt: null, endsAt: null, state: 'off' },
   effective: { policy: 'ok', since: '2026-12-05T10:00:00Z', maintenanceActive: false, invalidKeys: [] },
+  features: { stylist: true, colorProfile: true, visionAi: true, outfitAi: true, serverAi: { stylist: true, visionAi: true, outfitAi: true } },
 }

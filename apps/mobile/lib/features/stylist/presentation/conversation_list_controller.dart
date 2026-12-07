@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_policy/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../data/stylist_repository.dart';
@@ -41,6 +44,8 @@ class ConversationListController extends Notifier<ConversationListState> {
   }
 
   Future<void> _load() async {
+    // A switched-off stylist is asked about again when the list loads.
+    unawaited(ref.read(featureSwitchesProvider.notifier).recheck());
     try {
       final list = await ref.read(stylistRepositoryProvider).conversations();
       if (!ref.mounted) return;

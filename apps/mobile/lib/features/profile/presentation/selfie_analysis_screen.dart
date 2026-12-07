@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/user_messages.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -22,7 +24,8 @@ import 'selfie_analysis_controller.dart';
 
 /// Consent → camera (front) or gallery → analysis (the owner's mockup
 /// `design/m5-color-profile.png`). No permission is asked before the user
-/// has read the consent and chosen a source.
+/// has read the consent and chosen a source. While the owner has the colour
+/// analysis switched off (P1.4), the notice says so and nothing can be sent.
 class SelfieAnalysisScreen extends ConsumerWidget {
   const SelfieAnalysisScreen({super.key});
 
@@ -38,10 +41,12 @@ class SelfieAnalysisScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(selfieAnalysisControllerProvider);
     final c = ref.read(selfieAnalysisControllerProvider.notifier);
+    final on = ref.watch(featureSwitchesProvider.select((f) => f.colorProfile));
     final text = Theme.of(context).textTheme;
     final busy = s.phase == SelfiePhase.picking || s.phase == SelfiePhase.preparing || s.phase == SelfiePhase.analysing;
     final bottom = AtlasSpacing.md + MediaQuery.paddingOf(context).bottom;
     final padding = EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, bottom);
+    const disabled = LooklyNotice(key: Key('selfie.disabled'), message: UserMessages.featureDisabled, liveRegion: true);
     final errorStyle = text.bodyMedium?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600);
     // Opened directly there is nothing to go back to: land on the colour profile.
     void leave() => context.canPop() ? context.pop() : context.go(AtlasRoutes.profileColor);
@@ -132,13 +137,14 @@ class SelfieAnalysisScreen extends ConsumerWidget {
             ),
           ],
           const SizedBox(height: AtlasSpacing.lg),
+          if (!on) ...[disabled, const SizedBox(height: AtlasSpacing.sm)],
           LooklyPillButton(
             key: const Key('selfie.camera'),
             label: 'Roziman — selfi olish',
             glyph: LucideGlyph.camera,
             expand: true,
             loading: s.phase == SelfiePhase.picking,
-            onPressed: () => c.pick(PhotoSource.camera),
+            onPressed: on ? () => c.pick(PhotoSource.camera) : null,
           ),
           const SizedBox(height: AtlasSpacing.sm),
           LooklyPillButton(
@@ -147,7 +153,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
             glyph: LucideGlyph.image,
             filled: false,
             expand: true,
-            onPressed: s.phase == SelfiePhase.picking ? null : () => c.pick(PhotoSource.gallery),
+            onPressed: s.phase == SelfiePhase.picking || !on ? null : () => c.pick(PhotoSource.gallery),
           ),
         ],
       ),
@@ -216,12 +222,13 @@ class SelfieAnalysisScreen extends ConsumerWidget {
         padding: padding,
         text: s.failure?.userMessage ?? 'Tahlil qilinmadi.',
         actions: [
+          if (!on) disabled,
           LooklyPillButton(
             key: const Key('selfie.retry'),
             label: 'Qayta urinish',
             glyph: LucideGlyph.refresh,
             expand: true,
-            onPressed: c.analyse,
+            onPressed: on ? c.analyse : null,
           ),
           LooklyPillButton(
             key: const Key('selfie.other'),
@@ -251,12 +258,13 @@ class SelfieAnalysisScreen extends ConsumerWidget {
           },
           const SizedBox(height: AtlasSpacing.md),
           if (s.hasImage) ...[
+            if (!on) ...[disabled, const SizedBox(height: AtlasSpacing.sm)],
             LooklyPillButton(
               key: const Key('selfie.analyseAgain'),
               label: 'Qayta tahlil qilish',
               glyph: LucideGlyph.refresh,
               expand: true,
-              onPressed: c.analyse,
+              onPressed: on ? c.analyse : null,
             ),
             const SizedBox(height: AtlasSpacing.sm),
           ],

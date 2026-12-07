@@ -51,6 +51,7 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 	// server without the policy answers it alone, docs/plan/P0-app-policy.md).
 	maintenance := appMaintenance(p.Maintenance, s.now())
 	body.Maintenance = &maintenance
+	body.Features = &contract.AppFeatures{Stylist: !p.Features.StylistOff, ColorProfile: !p.Features.ColorProfileOff}
 	if r := requestFrom(ctx); r != nil {
 		if platform, named := RequestPlatform(r); named {
 			body.MinimumVersion = versionText(p.EnforcedMinimum(platform))
@@ -161,4 +162,30 @@ func (s *Server) PutAdminMaintenanceSettings(ctx context.Context, request contra
 		return nil, err
 	}
 	return contract.PutAdminMaintenanceSettings200JSONResponse(settings), nil
+}
+
+// PutAdminFeatureSettings saves the feature switches (P1.4,
+// docs/plan/P1-admin-insights.md).
+func (s *Server) PutAdminFeatureSettings(ctx context.Context, request contract.PutAdminFeatureSettingsRequestObject) (contract.PutAdminFeatureSettingsResponseObject, error) {
+	b := request.Body
+	value := func(on bool) *string {
+		v := strconv.FormatBool(on)
+		return &v
+	}
+	settings, err := s.saveSettings(ctx, map[string]*string{
+		appsettings.KeyFeatureStylist:      value(b.Stylist),
+		appsettings.KeyFeatureColorProfile: value(b.ColorProfile),
+		appsettings.KeyFeatureVisionAI:     value(b.VisionAi),
+		appsettings.KeyFeatureOutfitAI:     value(b.OutfitAi),
+	})
+	if err != nil {
+		return nil, err
+	}
+	return contract.PutAdminFeatureSettings200JSONResponse(settings), nil
+}
+
+// features are the feature switches in force (P1.4): every section on
+// while no policy could be read.
+func (s *Server) features(ctx context.Context) appsettings.Features {
+	return s.appPolicy(ctx).Policy.Features
 }

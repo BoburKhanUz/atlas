@@ -8,6 +8,7 @@ part of 'serializers.dart';
 
 Serializers _$serializers =
     (Serializers().toBuilder()
+          ..add(AppFeatures.serializer)
           ..add(AppLandingResponse.serializer)
           ..add(AppMaintenance.serializer)
           ..add(AppSupportResponse.serializer)

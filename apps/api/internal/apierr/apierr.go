@@ -48,6 +48,7 @@ const (
 	AppUpdateRequired        Code = "APP_UPDATE_REQUIRED"
 	AccountBlocked           Code = "ACCOUNT_BLOCKED"
 	Maintenance              Code = "MAINTENANCE"
+	FeatureDisabled          Code = "FEATURE_DISABLED"
 )
 
 type entry struct {
@@ -97,11 +98,14 @@ var table = map[Code]entry{
 	// The app's maintenance mode (docs/plan/P0-app-policy.md); the app shows
 	// the owner's own message from GET /api/v1/app/version.
 	Maintenance: {http.StatusServiceUnavailable, "Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring."},
+	// A section the owner turned off in the admin panel (P1.4,
+	// docs/plan/P1-admin-insights.md); the app shows it in place.
+	FeatureDisabled: {http.StatusServiceUnavailable, "Bu bo‘lim vaqtincha ishlamayapti."},
 }
 
 // order is the contract's order (for Codes).
 var order = []Code{
-	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired, AccountBlocked, Maintenance,
+	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired, AccountBlocked, Maintenance, FeatureDisabled,
 }
 
 // Codes returns every code, in the contract's order.

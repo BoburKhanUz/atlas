@@ -19,6 +19,8 @@ class _$AppVersionResponse extends AppVersionResponse {
   final String? storeUrl;
   @override
   final AppMaintenance? maintenance;
+  @override
+  final AppFeatures? features;
 
   factory _$AppVersionResponse([void Function(AppVersionResponseBuilder)? updates]) =>
       (AppVersionResponseBuilder()..update(updates))._build();
@@ -30,6 +32,7 @@ class _$AppVersionResponse extends AppVersionResponse {
     this.releaseNotes,
     this.storeUrl,
     this.maintenance,
+    this.features,
   }) : super._();
   @override
   AppVersionResponse rebuild(void Function(AppVersionResponseBuilder) updates) =>
@@ -47,7 +50,8 @@ class _$AppVersionResponse extends AppVersionResponse {
         latestBuild == other.latestBuild &&
         releaseNotes == other.releaseNotes &&
         storeUrl == other.storeUrl &&
-        maintenance == other.maintenance;
+        maintenance == other.maintenance &&
+        features == other.features;
   }
 
   @override
@@ -59,6 +63,7 @@ class _$AppVersionResponse extends AppVersionResponse {
     _$hash = $jc(_$hash, releaseNotes.hashCode);
     _$hash = $jc(_$hash, storeUrl.hashCode);
     _$hash = $jc(_$hash, maintenance.hashCode);
+    _$hash = $jc(_$hash, features.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -71,7 +76,8 @@ class _$AppVersionResponse extends AppVersionResponse {
           ..add('latestBuild', latestBuild)
           ..add('releaseNotes', releaseNotes)
           ..add('storeUrl', storeUrl)
-          ..add('maintenance', maintenance))
+          ..add('maintenance', maintenance)
+          ..add('features', features))
         .toString();
   }
 }
@@ -103,6 +109,10 @@ class AppVersionResponseBuilder implements Builder<AppVersionResponse, AppVersio
   AppMaintenanceBuilder get maintenance => _$this._maintenance ??= AppMaintenanceBuilder();
   set maintenance(AppMaintenanceBuilder? maintenance) => _$this._maintenance = maintenance;
 
+  AppFeaturesBuilder? _features;
+  AppFeaturesBuilder get features => _$this._features ??= AppFeaturesBuilder();
+  set features(AppFeaturesBuilder? features) => _$this._features = features;
+
   AppVersionResponseBuilder() {
     AppVersionResponse._defaults(this);
   }
@@ -116,6 +126,7 @@ class AppVersionResponseBuilder implements Builder<AppVersionResponse, AppVersio
       _releaseNotes = $v.releaseNotes;
       _storeUrl = $v.storeUrl;
       _maintenance = $v.maintenance?.toBuilder();
+      _features = $v.features?.toBuilder();
       _$v = null;
     }
     return this;
@@ -146,12 +157,15 @@ class AppVersionResponseBuilder implements Builder<AppVersionResponse, AppVersio
             releaseNotes: releaseNotes,
             storeUrl: storeUrl,
             maintenance: _maintenance?.build(),
+            features: _features?.build(),
           );
     } catch (_) {
       late String _$failedField;
       try {
         _$failedField = 'maintenance';
         _maintenance?.build();
+        _$failedField = 'features';
+        _features?.build();
       } catch (e) {
         throw BuiltValueNestedFieldError(r'AppVersionResponse', _$failedField, e.toString());
       }

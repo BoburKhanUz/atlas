@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/binary"
 	"encoding/hex"
@@ -21,7 +22,15 @@ const (
 	Allowlisted        = "allowlisted"
 	RolloutSelected    = "rollout_selected"
 	RolloutNotSelected = "rollout_not_selected"
+	// AdminDisabled: the owner turned the feature's AI off in the admin
+	// panel (P1.4, docs/plan/P1-admin-insights.md); checked before the
+	// server's own switch.
+	AdminDisabled = "admin_disabled"
 )
+
+// Allowed says whether the owner allows a feature's AI now (the admin
+// panel's switch, P1.4). A nil Allowed allows it.
+type Allowed func(ctx context.Context) bool
 
 // RolloutBucket is a user's stable bucket, 0 to 99: the same id is always
 // in the same bucket.
