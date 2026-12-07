@@ -89,13 +89,18 @@ func (q *Queries) LockLinkCode(ctx context.Context, userID string) (LockLinkCode
 }
 
 const lockPhoneLinkUser = `-- name: LockPhoneLinkUser :one
-SELECT "id" FROM "User" WHERE "id" = $1 FOR NO KEY UPDATE
+SELECT "id" FROM "User" WHERE "id" = $1 FOR UPDATE
 `
 
 // The account's row, locked before its link code: an account deletion
 // takes the user's row before the codes its cascade removes, so a link
 // that took the code first could deadlock with it
-// (docs/architecture/sessions.md, lock order).
+// (docs/architecture/sessions.md, lock order). FOR UPDATE, not NO KEY:
+// linking changes the number, a unique key, and that update takes the row
+// FOR UPDATE; a weaker lock strengthened there could deadlock with a
+// transaction that holds a row referring to the user (its foreign key's
+// KEY SHARE) and then locks the user's row. A deletion's DELETE takes the
+// same lock.
 func (q *Queries) LockPhoneLinkUser(ctx context.Context, id string) (string, error) {
 	row := q.db.QueryRow(ctx, lockPhoneLinkUser, id)
 	var id_2 string
