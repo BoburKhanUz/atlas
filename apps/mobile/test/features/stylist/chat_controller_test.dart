@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/app_policy/app_policy.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/features/stylist/data/stylist_repository.dart';
 import 'package:atlas_mobile/features/stylist/presentation/chat_controller.dart';
 import 'package:atlas_mobile/features/stylist/providers.dart';
@@ -16,7 +18,13 @@ import 'stylist_fixtures.dart';
 
 class Chat {
   Chat({this.key = newChatKey}) {
-    c = ProviderContainer(overrides: [...appOverrides(h), weatherClockProvider.overrideWithValue(() => clock)]);
+    c = ProviderContainer(
+      overrides: [
+        ...appOverrides(h),
+        weatherClockProvider.overrideWithValue(() => clock),
+        featureSwitchesClockProvider.overrideWithValue(() => clock),
+      ],
+    );
     addTearDown(c.dispose);
     h.backend.script(P.chat, [JsonReply(200, chatJson('c1'))]);
     h.backend.script(P.weather, [JsonReply(200, weatherJson(fetchedAt: DateTime.utc(2026, 10, 5, 10)))]);
@@ -323,6 +331,74 @@ void main() {
         expect(ch.state.resendNeedsConfirmation, isTrue);
       },
     );
+  });
+
+  group('P1.4: the stylist switched off', () {
+    test(
+      '503 FEATURE_DISABLED → the switch goes off; no error, no unknown; the draft is the user\'s; nothing re-sent',
+      () async {
+        final ch = Chat(key: 'c1');
+        ch.h.backend.script(P.chat, [JsonReply(503, errorBody('FEATURE_DISABLED'))]);
+        await ch.start();
+        expect(await ch.ctl.send('Salom'), SendResult.failed);
+        expect(ch.c.read(featureSwitchesProvider), const AppFeatures(stylist: false));
+        expect(ch.state.send, SendStatus.idle);
+        expect(ch.state.failure, isNull);
+        expect(ch.state.pending, isNull);
+        expect(ch.state.resendNeedsConfirmation, isFalse);
+        expect(ch.state.sent, 0, reason: 'the composer keeps the draft');
+        expect(ch.state.messages.map((m) => m.content), ['Salom', 'Assalomu alaykum!']);
+        expect(ch.h.backend.calls(P.chat), 1);
+      },
+    );
+
+    test('while off, nothing is sent', () async {
+      final ch = Chat();
+      await ch.start();
+      ch.c.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.stylist);
+      expect(await ch.ctl.send('Salom'), SendResult.blocked);
+      expect(ch.h.backend.calls(P.chat), 0);
+    });
+
+    test('the refusal switches the stylist off even when the chat was closed meanwhile', () async {
+      final ch = Chat();
+      final gate = ch.h.backend.gates[P.chat] = Gate();
+      ch.h.backend.script(P.chat, [JsonReply(503, errorBody('FEATURE_DISABLED'))]);
+      final sub = ch.c.listen(chatControllerProvider(newChatKey), (_, _) {});
+      await ch.h.session.restore();
+      final sending = ch.ctl.send('Salom');
+      await pumpEventQueue();
+      sub.close();
+      await pumpEventQueue();
+      gate.open();
+      expect(await sending, SendResult.failed);
+      expect(ch.c.read(featureSwitchesProvider).stylist, isFalse);
+    });
+
+    test('a refused confirmed re-send of a lost message keeps its outcome unknown and its key', () async {
+      final ch = Chat();
+      ch.h.backend.script(P.chat, [
+        TransportFailure(DioExceptionType.receiveTimeout),
+        JsonReply(503, errorBody('FEATURE_DISABLED')),
+        JsonReply(200, chatJson('c1')),
+      ]);
+      await ch.start();
+      expect(await ch.ctl.send('Salom'), SendResult.unknown);
+      expect(await ch.ctl.send('Salom', confirmResend: true), SendResult.failed);
+      expect(ch.c.read(featureSwitchesProvider).stylist, isFalse);
+      expect(ch.state.send, SendStatus.unknown, reason: 'the first attempt may still have been stored');
+      expect(ch.state.resendNeedsConfirmation, isTrue);
+
+      // Back on: an answer at least 30 s after the refusal.
+      ch.clock = ch.clock.add(const Duration(seconds: 30));
+      ch.c.read(featureSwitchesProvider.notifier).apply(AppFeatures.allOn);
+      expect(await ch.ctl.send('Salom'), SendResult.needsConfirmation);
+      expect(await ch.ctl.send('Salom', confirmResend: true), SendResult.sent);
+      final keys = [for (final r in ch.h.backend.to(P.chat)) r.header('Idempotency-Key')];
+      expect(keys, hasLength(3));
+      expect(keys[2], keys[0], reason: 'the server can still return the stored answer');
+      expect(ch.state.messages.where((m) => m.fromUser), hasLength(1));
+    });
   });
 
   group('loading', () {

@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart';
+
 /// What the server says about this app (`GET /api/v1/app/version`,
 /// docs/plan/P0-app-policy.md): the oldest version it serves, the released
-/// version it offers, the store link and the maintenance mode.
+/// version it offers, the store link, the maintenance mode and the sections
+/// the owner switched off.
 ///
 /// A server without the P0 policy answers only the minimum; every other
 /// field is then absent and reads as "nothing to offer, no maintenance".
@@ -11,6 +14,7 @@ class AppPolicy {
     this.releaseNotes,
     this.storeUrl,
     this.maintenance = AppMaintenanceState.off,
+    this.features = AppFeatures.allOn,
   });
 
   /// The oldest version served to this app (x.y.z), or null: none refused.
@@ -27,6 +31,9 @@ class AppPolicy {
   final Uri? storeUrl;
 
   final AppMaintenanceState maintenance;
+
+  /// The sections switched on; a server without the switches has all on.
+  final AppFeatures features;
 }
 
 /// The maintenance mode as the server reports it.
@@ -43,4 +50,47 @@ class AppMaintenanceState {
 
   /// The expected end (UTC); null: it lasts until it is turned off.
   final DateTime? endsAt;
+}
+
+/// A section the owner can switch off in the admin panel (P1.4). Off, it
+/// stays in place with its notice and its action disabled; what was already
+/// made (conversations, the colour profile) can still be read.
+enum AppFeature {
+  /// New messages to the stylist.
+  stylist,
+
+  /// A new colour analysis (the selfie).
+  colorProfile,
+}
+
+/// Which [AppFeature]s are on.
+@immutable
+class AppFeatures {
+  const AppFeatures({this.stylist = true, this.colorProfile = true});
+
+  static const allOn = AppFeatures();
+
+  final bool stylist;
+  final bool colorProfile;
+
+  bool isOn(AppFeature feature) => switch (feature) {
+    AppFeature.stylist => stylist,
+    AppFeature.colorProfile => colorProfile,
+  };
+
+  /// The same with [feature] off.
+  AppFeatures without(AppFeature feature) => AppFeatures(
+    stylist: stylist && feature != AppFeature.stylist,
+    colorProfile: colorProfile && feature != AppFeature.colorProfile,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is AppFeatures && other.stylist == stylist && other.colorProfile == colorProfile;
+
+  @override
+  int get hashCode => Object.hash(stylist, colorProfile);
+
+  @override
+  String toString() => 'AppFeatures(stylist: $stylist, colorProfile: $colorProfile)';
 }

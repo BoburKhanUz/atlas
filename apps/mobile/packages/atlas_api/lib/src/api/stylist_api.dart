@@ -176,7 +176,7 @@ class StylistApi {
   }
 
   /// Send a message to the AI stylist. The user message and the answer are stored together, only when the turn succeeds: any error (incl. 503 AI_UNAVAILABLE and 429 AI_QUOTA_EXCEEDED) stores nothing. An unknown or foreign conversationId is 404 (never a new conversation).
-  ///
+  /// While the owner has turned the stylist off in the admin panel (P1.4), every new message is refused with 503 FEATURE_DISABLED before anything is stored; the conversations stay readable.
   ///
   /// Parameters:
   /// * [stylistChatRequest]

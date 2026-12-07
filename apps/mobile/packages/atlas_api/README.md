@@ -106,6 +106,7 @@ Class | Method | HTTP request | Description
 
 ## Documentation For Models
 
+ - [AppFeatures](doc/AppFeatures.md)
  - [AppLandingResponse](doc/AppLandingResponse.md)
  - [AppMaintenance](doc/AppMaintenance.md)
  - [AppSupportResponse](doc/AppSupportResponse.md)

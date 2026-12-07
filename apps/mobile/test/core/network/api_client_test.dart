@@ -386,9 +386,11 @@ void main() {
           'CONSENT_REQUIRED',
           'APP_UPDATE_REQUIRED',
           'ACCOUNT_BLOCKED',
+          'MAINTENANCE',
+          'FEATURE_DISABLED',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 35); // 34 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 36); // 35 contract codes + unknown_default_open_api
     });
   });
 }

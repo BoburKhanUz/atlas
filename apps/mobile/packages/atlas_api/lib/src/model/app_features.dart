@@ -1,0 +1,103 @@
+//
+// AUTO-GENERATED FILE, DO NOT MODIFY!
+//
+
+// ignore_for_file: unused_element
+import 'package:built_value/built_value.dart';
+import 'package:built_value/serializer.dart';
+
+part 'app_features.g.dart';
+
+/// The sections the owner has switched on (P1.4). An app shows a switched-off section in place with the message “Bu bo‘lim vaqtincha ishlamayapti” and its action disabled.
+///
+/// Properties:
+/// * [stylist] - The stylist chat takes new messages.
+/// * [colorProfile] - The colour profile takes a new analysis.
+@BuiltValue()
+abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
+  /// The stylist chat takes new messages.
+  @BuiltValueField(wireName: r'stylist')
+  bool get stylist;
+
+  /// The colour profile takes a new analysis.
+  @BuiltValueField(wireName: r'colorProfile')
+  bool get colorProfile;
+
+  AppFeatures._();
+
+  factory AppFeatures([void updates(AppFeaturesBuilder b)]) = _$AppFeatures;
+
+  @BuiltValueHook(initializeBuilder: true)
+  static void _defaults(AppFeaturesBuilder b) => b;
+
+  @BuiltValueSerializer(custom: true)
+  static Serializer<AppFeatures> get serializer => _$AppFeaturesSerializer();
+}
+
+class _$AppFeaturesSerializer implements PrimitiveSerializer<AppFeatures> {
+  @override
+  final Iterable<Type> types = const [AppFeatures, _$AppFeatures];
+
+  @override
+  final String wireName = r'AppFeatures';
+
+  Iterable<Object?> _serializeProperties(
+    Serializers serializers,
+    AppFeatures object, {
+    FullType specifiedType = FullType.unspecified,
+  }) sync* {
+    yield r'stylist';
+    yield serializers.serialize(object.stylist, specifiedType: const FullType(bool));
+    yield r'colorProfile';
+    yield serializers.serialize(object.colorProfile, specifiedType: const FullType(bool));
+  }
+
+  @override
+  Object serialize(Serializers serializers, AppFeatures object, {FullType specifiedType = FullType.unspecified}) {
+    return _serializeProperties(serializers, object, specifiedType: specifiedType).toList();
+  }
+
+  void _deserializeProperties(
+    Serializers serializers,
+    Object serialized, {
+    FullType specifiedType = FullType.unspecified,
+    required List<Object?> serializedList,
+    required AppFeaturesBuilder result,
+    required List<Object?> unhandled,
+  }) {
+    for (var i = 0; i < serializedList.length; i += 2) {
+      final key = serializedList[i] as String;
+      final value = serializedList[i + 1];
+      switch (key) {
+        case r'stylist':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.stylist = valueDes;
+          break;
+        case r'colorProfile':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.colorProfile = valueDes;
+          break;
+        default:
+          unhandled.add(key);
+          unhandled.add(value);
+          break;
+      }
+    }
+  }
+
+  @override
+  AppFeatures deserialize(Serializers serializers, Object serialized, {FullType specifiedType = FullType.unspecified}) {
+    final result = AppFeaturesBuilder();
+    final serializedList = (serialized as Iterable<Object?>).toList();
+    final unhandled = <Object?>[];
+    _deserializeProperties(
+      serializers,
+      serialized,
+      specifiedType: specifiedType,
+      serializedList: serializedList,
+      unhandled: unhandled,
+      result: result,
+    );
+    return result.build();
+  }
+}

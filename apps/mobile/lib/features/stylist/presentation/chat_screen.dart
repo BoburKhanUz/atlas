@@ -3,9 +3,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/uzbek_date.dart' show clockTime;
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/user_messages.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -72,6 +74,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final provider = chatControllerProvider(widget.chatKey);
     final s = ref.watch(provider);
     final c = ref.read(provider.notifier);
+    // Switched off by the owner (P1.4): the history stays readable, nothing
+    // new can be written.
+    final on = ref.watch(featureSwitchesProvider.select((f) => f.stylist));
     // The draft is cleared only once the server confirmed the message.
     ref.listen(provider.select((x) => x.sent), (prev, next) {
       if (next > (prev ?? 0)) _draft.clear();
@@ -91,10 +96,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.retryLoad),
       ChatStatus.ready => _Messages(
         state: s,
-        onSuggest: (q) => _draft.value = TextEditingValue(
-          text: q,
-          selection: TextSelection.collapsed(offset: q.length),
-        ),
+        onSuggest: on
+            ? (q) => _draft.value = TextEditingValue(
+                text: q,
+                selection: TextSelection.collapsed(offset: q.length),
+              )
+            : null,
       ),
     };
 
@@ -176,6 +183,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             text: 'Oldingi suhbat topilmadi — server yangi suhbat boshladi.',
                             color: AtlasColors.textSecondary,
                           ),
+                        if (!on)
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
+                            child: LooklyNotice(
+                              key: Key('chat.disabled'),
+                              message: UserMessages.featureDisabled,
+                              liveRegion: true,
+                              compact: true,
+                            ),
+                          ),
                         if (s.send == SendStatus.unknown) _UnknownBanner(chatKey: widget.chatKey, state: s),
                         if (s.send == SendStatus.failed)
                           _Notice(
@@ -200,6 +217,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           draft: _draft,
                           focus: _focus,
                           state: s,
+                          enabled: on,
                           event: _event,
                           onEvent: (e) => setState(() => _event = e),
                           onSend: _send,
@@ -221,7 +239,8 @@ class _Messages extends StatelessWidget {
   final ChatState state;
 
   /// Puts a suggested question into the composer (sent only by the user).
-  final ValueChanged<String> onSuggest;
+  /// Null: disabled (the stylist is switched off).
+  final ValueChanged<String>? onSuggest;
 
   static const suggestions = [
     ('Bugun ishga nima kiyay?', LucideGlyph.briefcase),
@@ -273,7 +292,15 @@ class _Messages extends StatelessWidget {
           for (final (i, (q, glyph)) in suggestions.indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: AtlasSpacing.xs),
-              child: _Suggestion(key: Key('chat.suggestion.$i'), label: q, glyph: glyph, onTap: () => onSuggest(q)),
+              child: _Suggestion(
+                key: Key('chat.suggestion.$i'),
+                label: q,
+                glyph: glyph,
+                onTap: switch (onSuggest) {
+                  final suggest? => () => suggest(q),
+                  null => null,
+                },
+              ),
             ),
         ],
       );
@@ -299,41 +326,45 @@ class _Suggestion extends StatelessWidget {
   const _Suggestion({super.key, required this.label, required this.glyph, required this.onTap});
   final String label;
   final LucideGlyph glyph;
-  final VoidCallback onTap;
+
+  /// Null: disabled, and shown faded.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final card = LooklyCard(
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.sm, AtlasSpacing.xs, AtlasSpacing.xs, AtlasSpacing.xs),
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(12)),
+              child: Center(child: LucideIcon(glyph, size: 22, color: AtlasColors.accent)),
+            ),
+            const SizedBox(width: AtlasSpacing.sm),
+            Expanded(
+              child: Text(
+                label,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 16),
+              ),
+            ),
+            const LucideIcon(LucideGlyph.chevronRight, size: 22, color: AtlasColors.ink),
+          ],
+        ),
+      ),
+    );
     return Semantics(
       button: true,
+      enabled: onTap != null,
       label: label,
       onTap: onTap,
       excludeSemantics: true,
-      child: LooklyCard(
-        padding: const EdgeInsets.fromLTRB(AtlasSpacing.sm, AtlasSpacing.xs, AtlasSpacing.xs, AtlasSpacing.xs),
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(12)),
-                child: Center(child: LucideIcon(glyph, size: 22, color: AtlasColors.accent)),
-              ),
-              const SizedBox(width: AtlasSpacing.sm),
-              Expanded(
-                child: Text(
-                  label,
-                  style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 16),
-                ),
-              ),
-              const LucideIcon(LucideGlyph.chevronRight, size: 22, color: AtlasColors.ink),
-            ],
-          ),
-        ),
-      ),
+      child: onTap == null ? Opacity(opacity: 0.5, child: card) : card,
     );
   }
 }
@@ -554,6 +585,7 @@ class _Composer extends ConsumerWidget {
     required this.draft,
     required this.focus,
     required this.state,
+    required this.enabled,
     required this.event,
     required this.onEvent,
     required this.onSend,
@@ -564,6 +596,9 @@ class _Composer extends ConsumerWidget {
   /// padding) puts the cursor there.
   final FocusNode focus;
   final ChatState state;
+
+  /// False while the stylist is switched off: nothing can be written.
+  final bool enabled;
   final String? event;
   final void Function(String?) onEvent;
   final VoidCallback onSend;
@@ -572,6 +607,7 @@ class _Composer extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final sending = state.send == SendStatus.sending;
+    final writable = enabled && !sending;
     final weather = ref.watch(weatherControllerProvider.notifier).freshWeather;
     ref.watch(weatherControllerProvider);
     const events = [null, ...outfitOccasions];
@@ -594,7 +630,7 @@ class _Composer extends ConsumerWidget {
                   selected: event == o,
                 ),
             ],
-            onSelected: sending ? null : (i) => onEvent(events[i]),
+            onSelected: writable ? (i) => onEvent(events[i]) : null,
           ),
           const SizedBox(height: AtlasSpacing.xs),
           Padding(
@@ -604,7 +640,7 @@ class _Composer extends ConsumerWidget {
               builder: (context, value, _) {
                 final length = value.text.trim().length;
                 final valid = StylistLimits.validMessage(value.text) != null;
-                final canSend = valid && !state.busy;
+                final canSend = enabled && valid && !state.busy;
                 return Row(
                   children: [
                     Expanded(
@@ -613,7 +649,7 @@ class _Composer extends ConsumerWidget {
                       child: GestureDetector(
                         excludeFromSemantics: true,
                         behavior: HitTestBehavior.opaque,
-                        onTap: sending ? null : focus.requestFocus,
+                        onTap: writable ? focus.requestFocus : null,
                         child: LooklyCard(
                           radius: const BorderRadius.all(Radius.circular(26)),
                           padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, 2, AtlasSpacing.md, 2),
@@ -629,7 +665,9 @@ class _Composer extends ConsumerWidget {
                                   key: const Key('chat.input'),
                                   controller: draft,
                                   focusNode: focus,
+                                  // Switched off: the kept draft can still be read and copied.
                                   enabled: !sending,
+                                  readOnly: !enabled,
                                   minLines: 1,
                                   maxLines: 5,
                                   textInputAction: TextInputAction.newline,
