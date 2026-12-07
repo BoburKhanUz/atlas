@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Search } from 'lucide-react'
-import { formatCount, tashkentDate, tashkentDateTime } from '@/lib/admin/format'
+import { accountName, formatCount, tashkentDate, tashkentDateTime } from '@/lib/admin/format'
 import { USER_STATUS_LABELS } from '@/lib/admin/labels'
 import type { AdminUserList } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
@@ -15,8 +15,8 @@ import { CARD, LoadError, Pill, PrimaryButton, Skeleton } from './ui'
 import { useAdminData } from './use-admin-data'
 
 /**
- * Foydalanuvchilar (docs/plan/B8.md: Page map, story 9): the e-mail search
- * (part of the address, at least 3 characters; the API refuses a shorter
+ * Foydalanuvchilar (docs/plan/B8.md: Page map, story 9): the search by e-mail or number
+ * (B9; part of it, at least 3 characters; the API refuses a shorter
  * one, so none is sent), Holat and Ro‘yxatdan o‘tgan, 25 a page, newest
  * first; a row opens the user's card. The search, the filters and the page
  * are in the address, so a reload or a link keeps them (the top bar's
@@ -66,11 +66,11 @@ function UsersTable({ list }: { list: AdminUserList }) {
           {list.users.map((u) => {
             const href = `/admin/users/${encodeURIComponent(u.id)}`
             return (
-              // The e-mail is the row's link (keyboard and screen readers); a click anywhere on the row does the same.
+              // The account name (the e-mail, else the number) is the row's link (keyboard and screen readers); a click anywhere on the row does the same.
               <tr key={u.id} onClick={() => router.push(href)} className="cursor-pointer border-b border-border/70 last:border-0 hover:bg-secondary/50">
                 <td className="max-w-[18rem] px-4 py-3 font-semibold [overflow-wrap:anywhere]">
                   <Link href={href} onClick={(e) => e.stopPropagation()} className="text-primary hover:underline">
-                    {u.email}
+                    {accountName(u)}
                   </Link>
                 </td>
                 <td className="px-4 py-3">{u.name ?? none}</td>

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/profile_counts.dart';
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/format/uz_phone.dart';
 import '../../../core/format/uzbek_date.dart';
 import '../../../core/legal/legal_document_kind.dart';
 import '../../../core/network/api_failure.dart';
@@ -85,6 +86,7 @@ class ProfileScreen extends ConsumerWidget {
                 _ProfileHeader(
                   name: p.name,
                   email: p.email,
+                  phone: p.phone,
                   since: p.createdAt,
                   onTap: auth is LoggingOut ? null : edit,
                 ),
@@ -185,9 +187,19 @@ class ProfileScreen extends ConsumerWidget {
 }
 
 class _ProfileHeader extends StatelessWidget {
-  const _ProfileHeader({required this.name, required this.email, required this.since, required this.onTap});
+  const _ProfileHeader({
+    required this.name,
+    required this.email,
+    required this.phone,
+    required this.since,
+    required this.onTap,
+  });
   final String? name;
-  final String email;
+
+  /// The e-mail is shown when there is one; an account made by phone shows
+  /// its number instead.
+  final String? email;
+  final String? phone;
   final DateTime? since;
   final VoidCallback? onTap;
 
@@ -196,6 +208,11 @@ class _ProfileHeader extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final trimmed = name?.trim();
     final hasName = trimmed != null && trimmed.isNotEmpty;
+    final contactStyle = text.bodyLarge?.copyWith(
+      color: AtlasColors.onAccent,
+      fontWeight: FontWeight.w500,
+      fontSize: 16,
+    );
     return Material(
       key: const Key('profile.card'),
       color: Colors.transparent,
@@ -247,16 +264,15 @@ class _ProfileHeader extends StatelessWidget {
                       const SizedBox(height: 2),
                       // An address has no spaces: it may wrap after "@" and each "." (an
                       // invisible break there), never shrink or be cut.
-                      Text(
-                        email.replaceAllMapped(RegExp('[@.]'), (m) => '${m[0]}\u200B'),
-                        key: const Key('profile.email'),
-                        semanticsLabel: email,
-                        style: text.bodyLarge?.copyWith(
-                          color: AtlasColors.onAccent,
-                          fontWeight: FontWeight.w500,
-                          fontSize: 16,
-                        ),
-                      ),
+                      if (email case final email?)
+                        Text(
+                          email.replaceAllMapped(RegExp('[@.]'), (m) => '${m[0]}\u200B'),
+                          key: const Key('profile.email'),
+                          semanticsLabel: email,
+                          style: contactStyle,
+                        )
+                      else if (phone case final phone?)
+                        Text(formatUzPhone(phone), key: const Key('profile.phone'), style: contactStyle),
                       if (since != null) ...[
                         const SizedBox(height: AtlasSpacing.xxs),
                         Text(

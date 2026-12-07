@@ -143,7 +143,8 @@ func (s *Server) adminSettingsOf(ctx context.Context, all appsettings.Settings) 
 		Features: contract.AdminFeatureSettings{
 			Stylist: !saved.Features.StylistOff, ColorProfile: !saved.Features.ColorProfileOff,
 			VisionAi: !saved.Features.VisionAIOff, OutfitAi: !saved.Features.OutfitAIOff,
-			ServerAi: contract.AdminServerAiSwitches{OutfitAi: s.s.ServerAI.Outfit, Stylist: s.s.ServerAI.Stylist, VisionAi: s.s.ServerAI.Vision},
+			ServerAi:  contract.AdminServerAiSwitches{OutfitAi: s.s.ServerAI.Outfit, Stylist: s.s.ServerAI.Stylist, VisionAi: s.s.ServerAI.Vision},
+			SmsSignIn: saved.Features.SMSSignInOn, ServerSms: s.s.Accounts.SMSAvailable(),
 		},
 	}
 }

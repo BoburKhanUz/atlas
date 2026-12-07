@@ -47,6 +47,10 @@ const _contract = <(String, int, ApiErrorKind, bool)>[
   ('ACCOUNT_BLOCKED', 403, ApiErrorKind.accountBlocked, false),
   ('MAINTENANCE', 503, ApiErrorKind.maintenance, true),
   ('FEATURE_DISABLED', 503, ApiErrorKind.featureDisabled, false),
+  ('PHONE_CODE_INVALID', 400, ApiErrorKind.invalidRequest, false),
+  ('PHONE_CODE_EXPIRED', 400, ApiErrorKind.invalidRequest, false),
+  ('PHONE_IN_USE', 409, ApiErrorKind.conflict, false),
+  ('SMS_UNAVAILABLE', 503, ApiErrorKind.server, true),
 ];
 
 Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> headers = const {}}) => Response<dynamic>(
@@ -57,7 +61,7 @@ Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> hea
 );
 
 void main() {
-  test('the mapper knows exactly the 35 contract codes', () {
+  test('the mapper knows exactly the 39 contract codes', () {
     expect(
       ApiErrorCode.values.where((c) => c != ApiErrorCode.unknown).map((c) => c.wire).toSet(),
       _contract.map((c) => c.$1).toSet(),
@@ -69,6 +73,19 @@ void main() {
     final schemas = (spec['components'] as Map<String, dynamic>)['schemas'] as Map<String, dynamic>;
     final code = ((schemas['ErrorResponse'] as Map<String, dynamic>)['properties'] as Map<String, dynamic>)['code'];
     expect(((code as Map<String, dynamic>)['enum'] as List<dynamic>).toSet(), _contract.map((c) => c.$1).toSet());
+  });
+
+  test('the SMS sign-in codes read in the server\'s own words (apps/api/internal/apierr)', () {
+    for (final (code, status, text) in [
+      ('PHONE_CODE_INVALID', 400, 'Kod noto‘g‘ri. Qayta urinib ko‘ring.'),
+      ('PHONE_CODE_EXPIRED', 400, 'Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.'),
+      ('PHONE_IN_USE', 409, 'Bu telefon raqami boshqa hisobga bog‘langan.'),
+      ('SMS_UNAVAILABLE', 503, 'SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.'),
+    ]) {
+      final f = ApiErrorMapper.fromResponse(_resp(status, errorBody(code))) as ApiHttpFailure;
+      expect(f.code.wire, code);
+      expect(f.userMessage, text, reason: code);
+    }
   });
 
   test('MAINTENANCE reads as the server says it: maintenance, with its Retry-After', () {

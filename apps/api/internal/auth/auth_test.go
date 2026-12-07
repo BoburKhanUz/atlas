@@ -22,6 +22,35 @@ var goStricter = map[string]string{
 	"padded signature": "strict base64url: JWT parts are unpadded",
 }
 
+// goLooser: tokens the TypeScript verifier refused and Go accepts on purpose.
+var goLooser = map[string]string{
+	// B9: an account made by phone sign-in has no e-mail, so its tokens carry
+	// no "email" claim. An "email" that is there must still be a string.
+	"no email": "an account without an e-mail (phone sign-in)",
+}
+
+// A token of an account without an e-mail (B9) carries no "email" claim and
+// verifies back to the same claims.
+func TestATokenWithoutAnEmailHasNoEmailClaim(t *testing.T) {
+	t.Parallel()
+	tokens := auth.NewTokens([]byte("a-test-secret-of-enough-length-1234567"))
+	issued := time.Unix(1_800_000_000, 0)
+	token := tokens.Sign(auth.Claims{Sub: "u", SID: "s"}, issued, issued.Add(time.Minute))
+	_, rest, _ := strings.Cut(token, ".")
+	body, _, _ := strings.Cut(rest, ".")
+	raw, err := base64.RawURLEncoding.DecodeString(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "email") {
+		t.Errorf("payload %s names an e-mail", raw)
+	}
+	got, ok := tokens.Verify(token, issued)
+	if !ok || got != (auth.Claims{Sub: "u", SID: "s"}) {
+		t.Errorf("verify = %+v, %v", got, ok)
+	}
+}
+
 // bearerStricter: headers the TypeScript parser takes a token from and Go
 // does not. Node reads header bytes as Latin-1, so the byte 0xA0 (no-break
 // space) counted as white space after "Bearer"; in Go only space and tab do.
@@ -43,6 +72,15 @@ func TestVerifyMatchesTheTypeScriptVerifier(t *testing.T) {
 			}
 			want = nil
 		}
+		if _, looser := goLooser[c.Name]; looser {
+			if want != nil {
+				t.Errorf("%s: listed as looser in Go, but TypeScript accepts it too", c.Name)
+			}
+			if !ok || got.Sub == "" || got.Email != "" {
+				t.Errorf("%s: got %+v, %v; want accepted without an e-mail", c.Name, got, ok)
+			}
+			continue
+		}
 		switch {
 		case want == nil && ok:
 			t.Errorf("%s: accepted %+v, want refused", c.Name, got)
@@ -50,6 +88,11 @@ func TestVerifyMatchesTheTypeScriptVerifier(t *testing.T) {
 			t.Errorf("%s: refused, want %+v", c.Name, *want)
 		case want != nil && (got.Sub != want.Sub || got.Email != want.Email || got.SID != want.SID):
 			t.Errorf("%s: got %+v, want %+v", c.Name, got, *want)
+		}
+	}
+	for name := range goLooser {
+		if !seen[name] {
+			t.Errorf("looser case %q is not in the vectors", name)
 		}
 	}
 	for name := range goStricter {

@@ -72,6 +72,8 @@ type Config struct {
 	// image links); "" when not configured.
 	PublicBaseURL string
 	Mail          Mail
+	// SMS sends the phone sign-in codes (B9); no provider by default.
+	SMS SMS
 	// StorageDriver is where the images are kept: StorageLocal or StorageR2.
 	StorageDriver string
 	// StorageLocalDir is where the local storage driver keeps images: the
@@ -347,6 +349,7 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 		c.PublicBaseURL = origin
 	}
 	c.Mail = loadMail(c.Env, c.PublicBaseURL, value, getenv, fail)
+	c.SMS = loadSMS(c.Env, value, getenv, fail)
 
 	if v, ok := value("LOOKLY_MIN_APP_VERSION"); ok {
 		minimum, err := appversion.ParseMinimum(v)
@@ -517,6 +520,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Bool("smtpSecure", c.Mail.Secure),
 		slog.String("smtpCredentials", setOrNot(c.Mail.Password)),
 		slog.String("mailOutboxDir", c.Mail.OutboxDir),
+		slog.Any("sms", c.SMS),
 		slog.String("storageDriver", c.StorageDriver),
 		slog.String("storageLocalDir", c.StorageLocalDir),
 		slog.String("r2Endpoint", c.R2.Endpoint),
@@ -534,10 +538,10 @@ func (c Config) String() string {
 	return fmt.Sprintf("Config{Env:%s HTTPAddr:%s DatabaseURL:[set] DBMaxConns:%d LogLevel:%s ShutdownGrace:%s "+
 		"JWTSecret:[set] SessionEncKey:[set] DecryptOnlyKeys:%d AccessTokenTTL:%s RefreshTokenTTL:%s CookieSecure:%t TrustProxy:%t "+
 		"MediaSigningSecret:[set] MediaURLTTL:%s "+
-		"PublicBaseURL:%s %s StorageDriver:%s StorageLocalDir:%s %s SweepMaxRemovals:%d WeatherProvider:%s MinAppVersion:%s %s}",
+		"PublicBaseURL:%s %s %s StorageDriver:%s StorageLocalDir:%s %s SweepMaxRemovals:%d WeatherProvider:%s MinAppVersion:%s %s}",
 		c.Env, c.HTTPAddr, c.DBMaxConns, c.LogLevel, c.ShutdownGrace,
 		len(c.SessionDecryptKeys), c.AccessTokenTTL, c.RefreshTokenTTL, c.CookieSecure, c.TrustProxy, c.MediaURLTTL,
-		c.PublicBaseURL, c.Mail, c.StorageDriver, c.StorageLocalDir, c.R2, c.SweepMaxRemovals, c.WeatherProvider, c.minAppVersion(), c.AI)
+		c.PublicBaseURL, c.Mail, c.SMS, c.StorageDriver, c.StorageLocalDir, c.R2, c.SweepMaxRemovals, c.WeatherProvider, c.minAppVersion(), c.AI)
 }
 
 // minAppVersion is the oldest app version served, or "any".

@@ -35,6 +35,7 @@ void main() {
         'user',
         'id',
         'email',
+        'phone',
         'name',
         'accessToken',
         'accessTokenExpiresAt',
@@ -44,6 +45,38 @@ void main() {
         'serverClockOffsetMs',
         'accessTokenIssuedAt',
       });
+    });
+
+    test('a phone-only account (no e-mail) comes from a mobile auth response and survives storage', () {
+      final r = MobileAuthResponse(
+        (b) => b
+          ..user.id = 'u2'
+          ..user.email = null
+          ..user.phone = '+998901234567'
+          ..accessToken = access(1)
+          ..accessTokenExpiresAt = t0.add(const Duration(minutes: 15))
+          ..refreshToken = refresh(1)
+          ..refreshTokenExpiresAt = t0.add(const Duration(days: 30))
+          ..sessionExpiresAt = t0.add(const Duration(days: 90)),
+      );
+      final tokens = SessionTokens.fromMobileAuth(r, receivedAt: t0);
+      expect(tokens.user, const SessionUser(id: 'u2', email: null, phone: '+998901234567'));
+      expect(SessionTokens.decode(tokens.encode()).user, tokens.user);
+    });
+
+    test('a session stored before phone sign-in (no phone in it) still reads, with no phone', () {
+      final old = pair(1).encode().replaceFirst('"phone":null,', '');
+      expect(old, isNot(contains('phone')));
+      final back = SessionTokens.decode(old);
+      expect(back.user.email, 'a@test.local');
+      expect(back.user.phone, isNull);
+    });
+
+    test('the phone is part of the user: same id and e-mail with another phone is another user value', () {
+      expect(
+        const SessionUser(id: 'u1', email: 'a@test.local', phone: '+998901234567'),
+        isNot(const SessionUser(id: 'u1', email: 'a@test.local')),
+      );
     });
 
     test('toString never contains a token', () {

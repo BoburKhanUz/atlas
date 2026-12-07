@@ -47,7 +47,7 @@ import 'package:atlas_api/src/model/legal_response.dart';
 import 'package:atlas_api/src/model/legal_section.dart';
 import 'package:atlas_api/src/model/login_request.dart';
 import 'package:atlas_api/src/model/me_response.dart';
-import 'package:atlas_api/src/model/me_response_user.dart';
+import 'package:atlas_api/src/model/me_user.dart';
 import 'package:atlas_api/src/model/media_query.dart';
 import 'package:atlas_api/src/model/mobile_auth_response.dart';
 import 'package:atlas_api/src/model/mobile_logout_request.dart';
@@ -82,6 +82,11 @@ import 'package:atlas_api/src/model/outfit_summary.dart';
 import 'package:atlas_api/src/model/outfit_summary_item.dart';
 import 'package:atlas_api/src/model/password_forgot_request.dart';
 import 'package:atlas_api/src/model/password_reset_request.dart';
+import 'package:atlas_api/src/model/phone_code_request.dart';
+import 'package:atlas_api/src/model/phone_code_response.dart';
+import 'package:atlas_api/src/model/phone_link_response.dart';
+import 'package:atlas_api/src/model/phone_link_verify_request.dart';
+import 'package:atlas_api/src/model/phone_verify_request.dart';
 import 'package:atlas_api/src/model/preferences_row.dart';
 import 'package:atlas_api/src/model/profile_patch_request.dart';
 import 'package:atlas_api/src/model/profile_patch_request_preferences.dart';
@@ -146,7 +151,7 @@ part 'serializers.g.dart';
   LegalSection,
   LoginRequest,
   MeResponse,
-  MeResponseUser,
+  MeUser,
   MediaQuery,
   MobileAuthResponse,
   MobileLogoutRequest,
@@ -181,6 +186,11 @@ part 'serializers.g.dart';
   OutfitSummaryItem,
   PasswordForgotRequest,
   PasswordResetRequest,
+  PhoneCodeRequest,
+  PhoneCodeResponse,
+  PhoneLinkResponse,
+  PhoneLinkVerifyRequest,
+  PhoneVerifyRequest,
   PreferencesRow,
   ProfilePatchRequest,
   ProfilePatchRequestPreferences,

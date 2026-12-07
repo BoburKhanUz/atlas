@@ -28,7 +28,9 @@ const Issuer = "ai-fashion-stylist"
 
 // Claims is what an access token says about its bearer.
 type Claims struct {
-	Sub   string // user id
+	Sub string // user id
+	// Email is "" for an account without one (phone sign-in, B9): its
+	// tokens carry no "email" claim.
 	Email string
 	SID   string // session id; empty on tokens issued before sessions carried one
 }
@@ -52,7 +54,9 @@ var b64 = base64.RawURLEncoding.Strict()
 func (t Tokens) Sign(c Claims, issuedAt, expiresAt time.Time) string {
 	payload := make([]byte, 0, 160)
 	payload = appendJSONString(append(payload, `{"sub":`...), c.Sub)
-	payload = appendJSONString(append(payload, `,"email":`...), c.Email)
+	if c.Email != "" {
+		payload = appendJSONString(append(payload, `,"email":`...), c.Email)
+	}
 	if c.SID != "" {
 		payload = appendJSONString(append(payload, `,"sid":`...), c.SID)
 	}
@@ -75,7 +79,9 @@ func (t Tokens) mac(signed string) []byte {
 // secret by HS256, issued by Issuer and not expired at now. It accepts what
 // the TypeScript verifier (jose) accepts, except that it also refuses a
 // token without an expiry, an empty subject, and any part that is not strict
-// unpadded base64url; our signers produce none of these.
+// unpadded base64url; our signers produce none of these. It accepts a token
+// without an "email" claim, which jose's verifier in the old server did not
+// (B9: an account made by phone sign-in has no e-mail).
 func (t Tokens) Verify(token string, now time.Time) (Claims, bool) {
 	head, rest, ok := strings.Cut(token, ".")
 	if !ok {
@@ -134,8 +140,12 @@ func (t Tokens) Verify(token string, now time.Time) (Claims, bool) {
 	if c.Sub, ok = jsonString(claims["sub"]); !ok || c.Sub == "" {
 		return Claims{}, false
 	}
-	if c.Email, ok = jsonString(claims["email"]); !ok {
-		return Claims{}, false
+	// No "email" claim: an account without an e-mail (B9). One that is
+	// there must be a string.
+	if raw, has := claims["email"]; has {
+		if c.Email, ok = jsonString(raw); !ok {
+			return Claims{}, false
+		}
 	}
 	c.SID, _ = jsonString(claims["sid"]) // anything but a string: no session id
 	return c, true

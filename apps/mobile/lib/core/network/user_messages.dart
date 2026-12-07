@@ -80,6 +80,10 @@ abstract final class UserMessages {
       ApiErrorCode.accountBlocked => accountBlocked,
       ApiErrorCode.maintenance => maintenance,
       ApiErrorCode.featureDisabled => featureDisabled,
+      ApiErrorCode.phoneCodeInvalid => 'Kod noto‘g‘ri. Qayta urinib ko‘ring.',
+      ApiErrorCode.phoneCodeExpired => 'Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.',
+      ApiErrorCode.phoneInUse => 'Bu telefon raqami boshqa hisobga bog‘langan.',
+      ApiErrorCode.smsUnavailable => 'SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.',
       ApiErrorCode.unknown => null,
     };
     if (specific != null) return specific;

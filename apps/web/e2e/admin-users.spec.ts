@@ -5,7 +5,7 @@ import { nextCode, signedInSuperAdmin, type TestAdmin } from './admin-helpers'
 import { registerViaApi, uniqueUser } from './helpers'
 
 // Foydalanuvchilar and the user's card (docs/plan/B8.md: Page map, stories 9–14): every figure shown is the API's.
-type Row = { id: string; email: string; name: string | null; createdAt: string; lastActiveAt: string | null; items: number; savedOutfits: number; status: 'active' | 'blocked' }
+type Row = { id: string; email: string | null; phone: string | null; name: string | null; createdAt: string; lastActiveAt: string | null; items: number; savedOutfits: number; status: 'active' | 'blocked' }
 type List = { users: Row[]; page: number; pageSize: 25; total: number }
 
 const TASHKENT_MS = 5 * 60 * 60 * 1000
@@ -39,7 +39,7 @@ async function openUsers(page: Page) {
 async function search(page: Page, text: string) {
   // sent trimmed, as typed (the server matches in any case)
   const answer = page.waitForResponse((r) => isList(r) && new URL(r.url()).searchParams.get('search') === text.trim())
-  await page.getByRole('searchbox', { name: 'E-mail bo‘yicha qidirish' }).fill(text)
+  await page.getByRole('searchbox', { name: 'E-mail yoki telefon bo‘yicha qidirish' }).fill(text)
   await page.getByRole('button', { name: 'Qidirish', exact: true }).click()
   return (await (await answer).json()) as List
 }
@@ -57,12 +57,12 @@ test.describe('admin users', () => {
     await expect(page).toHaveURL(new RegExp(`[?&]search=${tag.toUpperCase()}`))
 
     const table = page.getByRole('table', { name: 'Foydalanuvchilar' })
-    await expect(table.getByRole('columnheader')).toHaveText(['E-mail', 'Ism', 'Ro‘yxatdan o‘tgan', 'Oxirgi faollik', 'Kiyimlar', 'Saqlangan obrazlar', 'Holat'])
+    await expect(table.getByRole('columnheader')).toHaveText(['E-mail yoki telefon', 'Ism', 'Ro‘yxatdan o‘tgan', 'Oxirgi faollik', 'Kiyimlar', 'Saqlangan obrazlar', 'Holat'])
     const rows = table.locator('tbody tr')
     await expect(rows).toHaveCount(3)
     for (const [i, u] of list.users.entries()) {
       await expect(rows.nth(i).getByRole('cell')).toHaveText([
-        u.email,
+        u.email!,
         u.name ?? '—',
         day(u.createdAt),
         u.lastActiveAt ? dayTime(u.lastActiveAt) : '—',
@@ -76,7 +76,7 @@ test.describe('admin users', () => {
     // the row opens the card
     await rows.nth(0).getByRole('cell').nth(2).click()
     await expect(page).toHaveURL(new RegExp(`/admin/users/${list.users[0].id}$`))
-    await expect(page.getByRole('heading', { level: 1, name: list.users[0].email })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: list.users[0].email! })).toBeVisible()
   })
 
   test('a search shorter than 3 characters is not sent; nobody found says so', async ({ page }) => {
@@ -84,7 +84,7 @@ test.describe('admin users', () => {
     await openUsers(page)
     const sent: Request[] = []
     page.on('request', (r) => isList(r) && sent.push(r))
-    await page.getByRole('searchbox', { name: 'E-mail bo‘yicha qidirish' }).fill(' ab ')
+    await page.getByRole('searchbox', { name: 'E-mail yoki telefon bo‘yicha qidirish' }).fill(' ab ')
     await page.getByRole('button', { name: 'Qidirish', exact: true }).click()
     await expect(page.getByText('Qidirish uchun kamida 3 ta belgi kiriting')).toBeVisible()
     await expect(page.getByText('Hozircha ma’lumot yo‘q')).toHaveCount(0) // the rule, not "no data yet"
@@ -106,6 +106,7 @@ test.describe('admin users', () => {
       const users = Array.from({ length: n === 1 ? 25 : n === 2 ? 5 : 0 }, (_, i) => ({
         id: `user-${n}-${i}`,
         email: `q${n}-${i}@example.test`,
+        phone: null,
         name: null,
         createdAt: new Date().toISOString(),
         lastActiveAt: null,
@@ -160,7 +161,7 @@ test.describe('admin users', () => {
     await page.reload()
     await expect(holat).toHaveValue('active')
     await expect(joined).toHaveValue('7d')
-    await expect(page.getByRole('searchbox', { name: 'E-mail bo‘yicha qidirish' })).toHaveValue(tag)
+    await expect(page.getByRole('searchbox', { name: 'E-mail yoki telefon bo‘yicha qidirish' })).toHaveValue(tag)
   })
 
   test('25 a page: Keyingi and Oldingi move through the pages', async ({ page }) => {
@@ -170,6 +171,7 @@ test.describe('admin users', () => {
       const users = Array.from({ length: n < 3 ? 25 : 10 }, (_, i) => ({
         id: `user-${n}-${i}`,
         email: `p${n}-${i}@example.test`,
+        phone: null,
         name: null,
         createdAt: new Date().toISOString(),
         lastActiveAt: null,
@@ -201,12 +203,12 @@ test.describe('admin users', () => {
     const tag = `top${Date.now().toString(36)}`
     const [u] = [await registerViaApi(page.request, uniqueUser(tag))]
     const answer = page.waitForResponse((r) => isList(r) && listParams(r.request()).search === tag)
-    const box = page.getByRole('search').getByRole('searchbox', { name: 'Foydalanuvchi qidirish (e-mail)' })
+    const box = page.getByRole('search').getByRole('searchbox', { name: 'Foydalanuvchi qidirish (e-mail yoki telefon)' })
     await box.fill(tag)
     await box.press('Enter')
     await answer
     await expect(page.getByRole('heading', { level: 1, name: 'Foydalanuvchilar' })).toBeVisible()
-    await expect(page.getByRole('searchbox', { name: 'E-mail bo‘yicha qidirish' })).toHaveValue(tag)
+    await expect(page.getByRole('searchbox', { name: 'E-mail yoki telefon bo‘yicha qidirish' })).toHaveValue(tag)
     await expect(page.getByRole('table', { name: 'Foydalanuvchilar' }).locator('tbody tr')).toHaveText([new RegExp(u.email)])
   })
 
@@ -430,6 +432,52 @@ test.describe('admin users', () => {
     await expect(page.getByRole('heading', { level: 1, name: user.email })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Bloklash' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Hisobni o‘chirish' })).toHaveCount(0)
+  })
+
+  test('a phone-only account (B9) is named by its number in the list and the card; deleting it asks for the number', async ({ page }) => {
+    // The suite's server has no SMS provider, so the account is answered here (the contract checks each answer); the
+    // server's side, deleting by the typed number, is the Go integration suite's.
+    const id = 'phone-only-e2e'
+    const createdAt = new Date().toISOString()
+    const row = { id, email: null, phone: '+998901234567', name: null, createdAt, lastActiveAt: null, items: 0, savedOutfits: 0, status: 'active' }
+    await page.route('**/api/admin/v1/users?*', (route) => route.fulfill({ json: { users: [row], page: 1, pageSize: 25, total: 1 }, headers: { 'cache-control': 'no-store' } }))
+    await page.route(`**/api/admin/v1/users/${id}`, (route) =>
+      route.fulfill({
+        json: {
+          user: { id, email: null, phone: '+998901234567', name: null, createdAt, lastActiveAt: null, lastClient: null, status: 'active' },
+          counts: { items: 0, savedOutfits: 0, candidatesShown: 0, conversations: 0, colorProfile: false },
+          aiUse: [],
+          block: null,
+        },
+        headers: { 'cache-control': 'no-store' },
+      }),
+    )
+    let deleteBody: unknown = null
+    await page.route(`**/api/admin/v1/users/${id}/delete`, async (route) => {
+      deleteBody = route.request().postDataJSON()
+      await route.fulfill({ json: { ok: true } })
+    })
+    await signedInSuperAdmin(page, 'users-phone')
+    await openUsers(page)
+    const rows = page.getByRole('table', { name: 'Foydalanuvchilar' }).locator('tbody tr')
+    await expect(rows).toHaveCount(1)
+    await expect(rows.first().getByRole('cell').first()).toHaveText('+998 90 123 45 67')
+
+    await page.getByRole('link', { name: '+998 90 123 45 67' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: '+998 90 123 45 67' })).toBeVisible()
+    await page.getByRole('button', { name: 'Hisobni o‘chirish' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Hisobni o‘chirish' })
+    await expect(dialog).toContainText('Tasdiqlash uchun +998 90 123 45 67 ni kiriting.')
+    const number = dialog.getByRole('textbox', { name: 'Foydalanuvchining telefon raqami' })
+    const submit = dialog.getByRole('button', { name: 'Hisobni o‘chirish' })
+    await dialog.getByRole('textbox', { name: 'Tasdiqlash kodi' }).fill('123456')
+    await number.fill('+998 90 123 45 68')
+    await expect(submit).toBeDisabled() // another number
+    // the number in a usual form, as the server reads it
+    await number.fill(' (90) 123-45-67 ')
+    await submit.click()
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('Hisob o‘chirildi')
+    expect(deleteBody).toEqual({ email: '(90) 123-45-67', code: '123456' })
   })
 
   test('an unknown user’s card says so, with the way back', async ({ page }) => {

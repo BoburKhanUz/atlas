@@ -11,8 +11,10 @@ import (
 // Admin turns a section off; the app reads it at its next start, new
 // actions in it are refused with FEATURE_DISABLED and reads keep working.
 
+// featureSwitches is the body of a save: the four sections and SMS sign-in
+// (B9), which stays off unless a test turns it on (smsSwitches).
 func featureSwitches(stylist, colorProfile, visionAi, outfitAi bool) map[string]any {
-	return map[string]any{"stylist": stylist, "colorProfile": colorProfile, "visionAi": visionAi, "outfitAi": outfitAi}
+	return map[string]any{"stylist": stylist, "colorProfile": colorProfile, "visionAi": visionAi, "outfitAi": outfitAi, "smsSignIn": false}
 }
 
 func TestASuperAdminTurnsASectionOffAndTheAppIsToldAtOnce(t *testing.T) {
@@ -24,10 +26,10 @@ func TestASuperAdminTurnsASectionOffAndTheAppIsToldAtOnce(t *testing.T) {
 	// All on until turned off.
 	got := a.adminSettings(token)
 	a.is(got, http.StatusOK, "")
-	if want := `{"colorProfile":true,"outfitAi":true,"serverAi":{"outfitAi":false,"stylist":false,"visionAi":false},"stylist":true,"visionAi":true}`; section(t, got, "features") != want {
+	if want := `{"colorProfile":true,"outfitAi":true,"serverAi":{"outfitAi":false,"stylist":false,"visionAi":false},"serverSms":false,"smsSignIn":false,"stylist":true,"visionAi":true}`; section(t, got, "features") != want {
 		t.Errorf("features before %s, want %s", section(t, got, "features"), want)
 	}
-	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"colorProfile":true,"stylist":true}` {
+	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"colorProfile":true,"smsSignIn":false,"stylist":true}` {
 		t.Errorf("the app before: %s", v.raw)
 	}
 
@@ -37,7 +39,7 @@ func TestASuperAdminTurnsASectionOffAndTheAppIsToldAtOnce(t *testing.T) {
 		t.Errorf("features after the save: %v", f)
 	}
 	// The cache was refreshed by the save: the app is told at once.
-	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"colorProfile":false,"stylist":false}` {
+	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"colorProfile":false,"smsSignIn":false,"stylist":false}` {
 		t.Errorf("the app after: %s", v.raw)
 	}
 
@@ -71,6 +73,7 @@ func TestASuperAdminTurnsASectionOffAndTheAppIsToldAtOnce(t *testing.T) {
 	sameAudits(t, a.settingAudits(), [][3]any{
 		{"features.colorProfile", nil, "false"},
 		{"features.outfitAi", nil, "true"},
+		{"features.smsSignIn", nil, "false"},
 		{"features.stylist", nil, "false"},
 		{"features.visionAi", nil, "false"},
 		{"features.colorProfile", "false", "true"},
@@ -91,8 +94,12 @@ func TestOnlyASuperAdminChangesTheSwitchesAndEachIsRequired(t *testing.T) {
 	if got := a.putSettings("", "features", featureSwitches(false, true, true, true)); got.status != http.StatusUnauthorized {
 		t.Errorf("no session: %d", got.status)
 	}
-	a.refused(a.putSettings(token, "features", map[string]any{"stylist": "false", "colorProfile": true, "visionAi": true, "outfitAi": true}), "stylist", "Yoqilgan yoki o‘chirilgan bo‘lsin")
-	a.refused(a.putSettings(token, "features", map[string]any{"stylist": true, "colorProfile": true, "visionAi": true}), "outfitAi", "Yoqilgan yoki o‘chirilgan bo‘lsin")
+	a.refused(a.putSettings(token, "features", map[string]any{"stylist": "false", "colorProfile": true, "visionAi": true, "outfitAi": true, "smsSignIn": false}), "stylist", "Yoqilgan yoki o‘chirilgan bo‘lsin")
+	a.refused(a.putSettings(token, "features", map[string]any{"stylist": true, "colorProfile": true, "visionAi": true, "smsSignIn": false}), "outfitAi", "Yoqilgan yoki o‘chirilgan bo‘lsin")
+	// The fifth switch (B9) is required too: a panel that does not know it
+	// cannot leave it as it happens to be.
+	a.refused(a.putSettings(token, "features", map[string]any{"stylist": true, "colorProfile": true, "visionAi": true, "outfitAi": true}), "smsSignIn", "Yoqilgan yoki o‘chirilgan bo‘lsin")
+	a.refused(a.putSettings(token, "features", map[string]any{"stylist": true, "colorProfile": true, "visionAi": true, "outfitAi": true, "smsSignIn": "true"}), "smsSignIn", "Yoqilgan yoki o‘chirilgan bo‘lsin")
 	if n := len(a.settingAudits()); n != 0 {
 		t.Errorf("%d changes audited", n)
 	}

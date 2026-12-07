@@ -280,7 +280,7 @@ func (s *Server) GetMe(ctx context.Context, _ contract.GetMeRequestObject) (cont
 		return nil, err
 	}
 	var body meBody
-	body.User.ID, body.User.Email, body.User.Name = me.ID, me.Email, me.Name
+	body.User.ID, body.User.Email, body.User.Phone, body.User.Name = me.ID, me.Email, me.Phone, me.Name
 	body.User.CreatedAt = isoMillis(me.CreatedAt)
 	body.ConsentRequired = me.ConsentRequired
 	return meResponse{body}, nil
@@ -292,9 +292,12 @@ func (s *Server) GetMe(ctx context.Context, _ contract.GetMeRequestObject) (cont
 // carry one Set-Cookie value (two are needed) and write times in another
 // form than the Next.js API (which always sends milliseconds).
 
+// userBody is the signed-in user. Email is null for an account made by
+// phone sign-in, phone is null when no number is linked (B9).
 type userBody struct {
 	ID    string  `json:"id"`
-	Email string  `json:"email"`
+	Email *string `json:"email"`
+	Phone *string `json:"phone"`
 	Name  *string `json:"name"`
 }
 
@@ -314,7 +317,8 @@ type mobileAuthBody struct {
 type meBody struct {
 	User struct {
 		ID        string  `json:"id"`
-		Email     string  `json:"email"`
+		Email     *string `json:"email"`
+		Phone     *string `json:"phone"`
 		Name      *string `json:"name"`
 		CreatedAt string  `json:"createdAt"`
 	} `json:"user"`
@@ -345,7 +349,7 @@ type signedIn struct {
 }
 
 func (r signedIn) write(w http.ResponseWriter) error {
-	user := userBody{ID: r.user.ID, Email: r.user.Email, Name: r.user.Name}
+	user := userBody{ID: r.user.ID, Email: r.user.Email, Phone: r.user.Phone, Name: r.user.Name}
 	if r.mode == session.Mobile {
 		// Tokens in a body: never to be stored (RFC 6749, 5.1). The mobile
 		// client is not a browser and reads every body.

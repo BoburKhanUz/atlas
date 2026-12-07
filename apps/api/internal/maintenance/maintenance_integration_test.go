@@ -536,6 +536,31 @@ func TestOldActiveDaysAreDeleted(t *testing.T) {
 	}
 }
 
+// SMS codes (B9) go a day after they expired: a code that expired exactly a
+// day ago goes, one that expired a millisecond later stays, as does a code
+// still valid.
+func TestOldSMSCodesAreDeleted(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	now := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	d.exec(`INSERT INTO "PhoneCode" (id, purpose, phone, "userId", "codeHash", "sentAt", "expiresAt") VALUES
+		('pc_old', 'sign_in', '+998901234567', NULL, 'h', $1, $2),
+		('pc_day', 'sign_in', '+998901234568', NULL, 'h', $1, $3),
+		('pc_live', 'link', '+998901234569', 'mu', 'h', $4, $5)`,
+		now.Add(-25*time.Hour), now.Add(-24*time.Hour), now.Add(-24*time.Hour+time.Millisecond), now, now.Add(5*time.Minute))
+	dbtest.SetClock(t, d.pool, now)
+	report, err := service(d).Cleanup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.OldPhoneCodes != 1 {
+		t.Errorf("report %+v", report)
+	}
+	if got := d.ids(`SELECT string_agg(id, ',' ORDER BY id) FROM "PhoneCode"`); got != "pc_day,pc_live" {
+		t.Errorf("codes left: %s", got)
+	}
+}
+
 // The admin panel's records (docs/plan/B8.md): audit entries are kept 2 years
 // (owner decision D4), AI call records 13 months, client error reports 90 days
 // (docs/plan/P1-admin-insights.md) and an admin session 30 days after it ended

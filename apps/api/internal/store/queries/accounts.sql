@@ -3,18 +3,19 @@
 -- the caller, times from the database clock in UTC.
 
 -- name: UserByEmail :one
-SELECT "id", "email", "name", "passwordHash", "blockedAt" FROM "User" WHERE "email" = $1;
+SELECT "id", "email", "phone", "name", "passwordHash", "blockedAt" FROM "User" WHERE "email" = sqlc.arg(email)::text;
 
 -- name: UserIsBlocked :one
 -- Whether an account is blocked by an admin (B8); false for no account.
 SELECT EXISTS (SELECT 1 FROM "User" WHERE "id" = $1 AND "blockedAt" IS NOT NULL) AS blocked;
 
 -- name: UserByID :one
-SELECT "id", "email", "name", "createdAt" FROM "User" WHERE "id" = $1;
+SELECT "id", "email", "phone", "name", "createdAt" FROM "User" WHERE "id" = $1;
 
 -- name: CreateUser :exec
+-- An account made by e-mail registration: it has an e-mail and a password.
 INSERT INTO "User" ("id", "email", "name", "passwordHash", "birthDate", "createdAt", "updatedAt")
-VALUES (sqlc.arg(id), sqlc.arg(email), sqlc.narg(name), sqlc.arg(password_hash), sqlc.narg(birth_date), atlas_now(), atlas_now());
+VALUES (sqlc.arg(id), sqlc.arg(email)::text, sqlc.narg(name), sqlc.arg(password_hash)::text, sqlc.narg(birth_date), atlas_now(), atlas_now());
 
 -- name: CreateUserProfile :exec
 INSERT INTO "UserProfile" ("id", "userId", "createdAt", "updatedAt")
@@ -35,8 +36,8 @@ VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(version), sqlc.arg(age_confirm
 -- A stronger hash of the same password, after a successful sign-in. Only if
 -- the stored hash is still the one that was verified: a password changed in
 -- between is not overwritten.
-UPDATE "User" SET "passwordHash" = sqlc.arg(new_hash), "updatedAt" = atlas_now()
- WHERE "id" = sqlc.arg(id) AND "passwordHash" = sqlc.arg(old_hash);
+UPDATE "User" SET "passwordHash" = sqlc.arg(new_hash)::text, "updatedAt" = atlas_now()
+ WHERE "id" = sqlc.arg(id) AND "passwordHash" = sqlc.arg(old_hash)::text;
 
 -- name: ConsentVersions :many
 -- The versions of the legal texts the user accepted, the newest consents
@@ -85,7 +86,7 @@ DELETE FROM "PasswordResetToken" WHERE "userId" = $1;
 DELETE FROM "PasswordResetToken" WHERE "tokenHash" = $1;
 
 -- name: SetPasswordHash :exec
-UPDATE "User" SET "passwordHash" = sqlc.arg(password_hash), "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);
+UPDATE "User" SET "passwordHash" = sqlc.arg(password_hash)::text, "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);
 
 -- name: DeleteUser :execrows
 -- The schema completes it: every row the user owns goes with it (ON DELETE

@@ -3,7 +3,7 @@ import { contractViolation } from '../../api-e2e/contract'
 
 /** The API journey suite's contract check (api-e2e/contract.ts) finds what is wrong. */
 describe('contractViolation', () => {
-  const me = { consentRequired: false, user: { id: 'u1', email: 'a@example.test', name: 'A', createdAt: '2026-11-28T10:00:00.000Z' } }
+  const me = { consentRequired: false, user: { id: 'u1', email: 'a@example.test', phone: null, name: 'A', createdAt: '2026-11-28T10:00:00.000Z' } }
   const err = (code: string) => ({ error: 'x', code, requestId: 'r1' })
 
   it('a documented answer with the right body passes', () => {

@@ -4,18 +4,20 @@
 
 -- name: ListAdminUsers :many
 -- A page of users, newest first. "search" is part of the e-mail in lower
--- case (strpos: the admin's text is not a LIKE pattern); "joined_days" is
+-- case or of the phone number (strpos: the admin's text is not a LIKE
+-- pattern; an account without an e-mail or a number does not match on it); "joined_days" is
 -- the sign-up period in Tashkent calendar days, today included (0: any
 -- time), on the database clock that stamped "createdAt". The page is taken
 -- first, so the last session is looked up for its rows only; that session
 -- (the latest started or refreshed) gives the last activity.
-SELECT p."id", p."email", p."name", p."createdAt", p.blocked, p.items, p.saved_outfits,
+SELECT p."id", p."email", p."phone", p."name", p."createdAt", p.blocked, p.items, p.saved_outfits,
        ls."lastUsedAt" AS last_used_at, ls."createdAt" AS last_session_at
-  FROM (SELECT u."id", u."email", u."name", u."createdAt", (u."blockedAt" IS NOT NULL)::boolean AS blocked,
+  FROM (SELECT u."id", u."email", u."phone", u."name", u."createdAt", (u."blockedAt" IS NOT NULL)::boolean AS blocked,
                (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,
                (SELECT count(*) FROM "Outfit" o WHERE o."userId" = u."id" AND o."isSaved")::int AS saved_outfits
           FROM "User" u
-         WHERE (sqlc.narg(search)::text IS NULL OR strpos(lower(u."email"), sqlc.narg(search)::text) > 0)
+         WHERE (sqlc.narg(search)::text IS NULL OR strpos(lower(u."email"), sqlc.narg(search)::text) > 0
+                OR strpos(u."phone", sqlc.narg(phone_search)::text) > 0)
            AND (sqlc.narg(blocked)::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = sqlc.narg(blocked)::boolean)
            AND (sqlc.arg(joined_days)::int = 0
                 OR u."createdAt" >= ((atlas_now() + interval '5 hours')::date - (sqlc.arg(joined_days)::int - 1)) - interval '5 hours')
@@ -32,14 +34,15 @@ SELECT p."id", p."email", p."name", p."createdAt", p.blocked, p.items, p.saved_o
 -- How many users the same filters match.
 SELECT count(*)::int AS total
   FROM "User" u
- WHERE (sqlc.narg(search)::text IS NULL OR strpos(lower(u."email"), sqlc.narg(search)::text) > 0)
+ WHERE (sqlc.narg(search)::text IS NULL OR strpos(lower(u."email"), sqlc.narg(search)::text) > 0
+                OR strpos(u."phone", sqlc.narg(phone_search)::text) > 0)
    AND (sqlc.narg(blocked)::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = sqlc.narg(blocked)::boolean)
    AND (sqlc.arg(joined_days)::int = 0
         OR u."createdAt" >= ((atlas_now() + interval '5 hours')::date - (sqlc.arg(joined_days)::int - 1)) - interval '5 hours');
 
 -- name: AdminUserCard :one
 -- A user's card: the account, its counts, the block and the last session.
-SELECT u."id", u."email", u."name", u."createdAt",
+SELECT u."id", u."email", u."phone", u."name", u."createdAt",
        u."blockedAt", u."blockedReason", u."blockedNote", a."email" AS blocked_by,
        (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,
        (SELECT count(*) FROM "Outfit" o WHERE o."userId" = u."id" AND o."isSaved")::int AS saved_outfits,
@@ -74,7 +77,7 @@ SELECT g."feature",
 -- NO KEY UPDATE: block and unblock change no key, so the user's own writes
 -- to rows that refer to them (sessions, usage) do not wait (a deletion
 -- takes the stronger lock itself).
-SELECT u."id", u."email", u."blockedAt" FROM "User" u WHERE u."id" = sqlc.arg(id) FOR NO KEY UPDATE;
+SELECT u."id", u."email", u."phone", u."blockedAt" FROM "User" u WHERE u."id" = sqlc.arg(id) FOR NO KEY UPDATE;
 
 -- name: BlockUser :exec
 UPDATE "User"

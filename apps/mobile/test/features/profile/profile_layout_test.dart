@@ -34,9 +34,16 @@ void main() {
   }
 
   /// A profile with 24 clothes, [saved] saved outfits and 5 conversations.
-  Future<ProfileApp> open(WidgetTester tester, {int saved = 8, bool analysed = true, String? email}) async {
+  Future<ProfileApp> open(
+    WidgetTester tester, {
+    int saved = 8,
+    bool analysed = true,
+    String? email,
+    Map<String, Object?>? profile,
+  }) async {
     final app = ProfileApp(tester);
     if (email != null) app.h.backend.handlers[P.profile] = (_) => JsonReply(200, profileJson(email: email));
+    if (profile != null) app.h.backend.handlers[P.profile] = (_) => JsonReply(200, profile);
     app.h.backend.handlers[P.wardrobe] = (_) => JsonReply(200, {
       'items': [for (var i = 0; i < 24; i++) wardrobeItemJson()..['id'] = 'w$i'],
       'nextCursor': null,
@@ -212,6 +219,22 @@ void main() {
       expect(p.didExceedMaxLines, isFalse);
     });
   }
+
+  testWidgets('an account made by phone has no e-mail: the card shows its number instead', (tester) async {
+    await open(tester, profile: profileJson(email: null, phone: '+998901234567'));
+    expect(find.byKey(const Key('profile.email')), findsNothing);
+    final phone = tester.widget<Text>(find.byKey(const Key('profile.phone')));
+    expect(phone.data, '+998 90 123 45 67');
+  });
+
+  testWidgets('an e-mail account keeps showing its e-mail, even with a linked phone', (tester) async {
+    await open(
+      tester,
+      profile: profileJson(email: 'a@test.local', phone: '+998901234567'),
+    );
+    expect(find.byKey(const Key('profile.email')), findsOneWidget);
+    expect(find.byKey(const Key('profile.phone')), findsNothing);
+  });
 
   testWidgets('pulling to refresh retries a number that failed to load', (tester) async {
     final app = ProfileApp(tester);

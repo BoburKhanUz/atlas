@@ -112,3 +112,29 @@ export function auditTime(iso: string, now: Date): string {
   if (t.month === n.month && t.day === n.day) return clock
   return `${two(t.day)}.${two(t.month + 1)} ${clock}`
 }
+
+/** A number as the API stores it ("+998901234567", B9) shown in groups: "+998 90 123 45 67". Anything else is shown as it is. */
+export function formatPhone(phone: string): string {
+  const m = /^\+998(\d{2})(\d{3})(\d{2})(\d{2})$/.exec(phone)
+  return m ? `+998 ${m[1]} ${m[2]} ${m[3]} ${m[4]}` : phone
+}
+
+/**
+ * A typed Uzbek number read as the server reads it (platform.NormalizeUzPhone): spaces, dashes and parentheses are
+ * ignored, a "+" may only come first (after spaces), and what is left must be 998 and 9 digits, or (without the "+")
+ * the 9 digits alone. Returns "+998XXXXXXXXX", or null.
+ */
+export function normalizeUzPhone(input: string): string | null {
+  const plus = /^ *\+/.test(input)
+  const rest = input.replace(/^ *\+/, '')
+  if (!/^[0-9 ()-]*$/.test(rest)) return null
+  const digits = rest.replace(/[ ()-]/g, '')
+  if (digits.length === 12 && digits.startsWith('998')) return `+${digits}`
+  if (digits.length === 9 && !plus) return `+998${digits}`
+  return null
+}
+
+/** How the admin panel names a user's account: the e-mail, else the phone number (a phone-only account, B9). */
+export function accountName(user: { id: string; email: string | null; phone: string | null }): string {
+  return user.email ?? (user.phone ? formatPhone(user.phone) : user.id)
+}

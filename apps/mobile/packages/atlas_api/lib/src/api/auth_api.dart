@@ -17,6 +17,9 @@ import 'package:atlas_api/src/model/mobile_refresh_request.dart';
 import 'package:atlas_api/src/model/ok_response.dart';
 import 'package:atlas_api/src/model/password_forgot_request.dart';
 import 'package:atlas_api/src/model/password_reset_request.dart';
+import 'package:atlas_api/src/model/phone_code_request.dart';
+import 'package:atlas_api/src/model/phone_code_response.dart';
+import 'package:atlas_api/src/model/phone_verify_request.dart';
 import 'package:atlas_api/src/model/register_request.dart';
 
 class AuthApi {
@@ -536,6 +539,91 @@ class AuthApi {
     );
   }
 
+  /// Send a sign-in code by SMS to an Uzbek phone number
+  /// The same answer whether or not the number has an account. At most 5 SMS per number per Tashkent day, 20 per client address per day (200 shared when the server has no trusted client address), and one per number per 60 seconds, counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After: the seconds left of the 60, or to Tashkent midnight). A send the provider refuses is SMS_UNAVAILABLE and counts against no limit. Off (FEATURE_DISABLED) unless the owner switched SMS sign-in on (GET /api/v1/app/version features.smsSignIn). The code is never stored, only its keyed hash; a new code replaces the earlier one (docs/plan/B9.md).
+  ///
+  /// Parameters:
+  /// * [phoneCodeRequest]
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [PhoneCodeResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<PhoneCodeResponse>> requestPhoneCode({
+    required PhoneCodeRequest phoneCodeRequest,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/phone/code';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(PhoneCodeRequest);
+      _bodyData = _serializers.serialize(phoneCodeRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    PhoneCodeResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(PhoneCodeResponse))
+                as PhoneCodeResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<PhoneCodeResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
   /// Set a new password with the e-mailed token. Every session of the account is signed out.
   ///
   ///
@@ -609,6 +697,92 @@ class AuthApi {
     }
 
     return Response<OkResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
+  /// A right code signs the number&#39;s account in, or creates an account for a number that has none (no e-mail, no password; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent; the birth date can then be given with PATCH /api/v1/profile. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is PHONE_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.
+  ///
+  /// Parameters:
+  /// * [phoneVerifyRequest]
+  /// * [xAtlasClient] - `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [AuthResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<AuthResponse>> verifyPhoneCode({
+    required PhoneVerifyRequest phoneVerifyRequest,
+    String? xAtlasClient,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/phone/verify';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{if (xAtlasClient != null) r'X-Atlas-Client': xAtlasClient, ...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(PhoneVerifyRequest);
+      _bodyData = _serializers.serialize(phoneVerifyRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    AuthResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(AuthResponse)) as AuthResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<AuthResponse>(
       data: _responseData,
       headers: _response.headers,
       isRedirect: _response.isRedirect,

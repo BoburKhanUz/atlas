@@ -105,13 +105,18 @@ export type AdminSettings = {
   features: AdminFeatureSettings
 }
 
-/** Funksiyalar (P1.4): the owner's switches, and the server's own AI switches (read only). */
+/**
+ * Funksiyalar (P1.4): the owner's switches, the server's own AI switches (read only), and SMS sign-in (B9): off until
+ * turned on, and working only when the server also has an SMS provider (serverSms, read only).
+ */
 export type AdminFeatureSettings = {
   stylist: boolean
   colorProfile: boolean
   visionAi: boolean
   outfitAi: boolean
+  smsSignIn: boolean
   serverAi: { stylist: boolean; visionAi: boolean; outfitAi: boolean }
+  serverSms: boolean
 }
 
 export type Platform = 'android' | 'ios'
@@ -148,9 +153,11 @@ export type AdminAuditList = {
   admins: { id: string; name: string; email: string }[]
 }
 
+/** A user of the list: a phone-only account (B9) has no e-mail; phone is +998 and 9 digits, or null. */
 export type AdminUserRow = {
   id: string
-  email: string
+  email: string | null
+  phone: string | null
   name: string | null
   createdAt: string
   lastActiveAt: string | null
@@ -164,7 +171,7 @@ export type AdminUserList = { users: AdminUserRow[]; page: number; pageSize: 25;
 export type AdminUserBlock = { at: string; by: string | null; reason: BlockReason; note: string | null }
 
 export type AdminUserCard = {
-  user: { id: string; email: string; name: string | null; createdAt: string; lastActiveAt: string | null; lastClient: ClientKind | null; status: UserStatus }
+  user: { id: string; email: string | null; phone: string | null; name: string | null; createdAt: string; lastActiveAt: string | null; lastClient: ClientKind | null; status: UserStatus }
   counts: { items: number; savedOutfits: number; candidatesShown: number; conversations: number; colorProfile: boolean }
   aiUse: { feature: AiPart; today: number; dailyLimit: number; last30Days: number }[]
   block: AdminUserBlock | null

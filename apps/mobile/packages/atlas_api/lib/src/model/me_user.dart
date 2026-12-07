@@ -3,74 +3,80 @@
 //
 
 // ignore_for_file: unused_element
-import 'package:atlas_api/src/model/color_analysis_response_color_profile_contrast_level.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
 
-part 'me_response_user.g.dart';
+part 'me_user.g.dart';
 
-/// MeResponseUser
+/// The signed-in user (GET /api/v1/auth/me)
 ///
 /// Properties:
 /// * [createdAt] - ISO 8601, UTC
 /// * [email]
 /// * [id]
 /// * [name]
+/// * [phone]
 @BuiltValue()
-abstract class MeResponseUser implements Built<MeResponseUser, MeResponseUserBuilder> {
+abstract class MeUser implements Built<MeUser, MeUserBuilder> {
   /// ISO 8601, UTC
   @BuiltValueField(wireName: r'createdAt')
   DateTime get createdAt;
 
   @BuiltValueField(wireName: r'email')
-  String get email;
+  String? get email;
 
   @BuiltValueField(wireName: r'id')
   String get id;
 
   @BuiltValueField(wireName: r'name')
-  ColorAnalysisResponseColorProfileContrastLevel? get name;
+  String? get name;
 
-  MeResponseUser._();
+  @BuiltValueField(wireName: r'phone')
+  String? get phone;
 
-  factory MeResponseUser([void updates(MeResponseUserBuilder b)]) = _$MeResponseUser;
+  MeUser._();
+
+  factory MeUser([void updates(MeUserBuilder b)]) = _$MeUser;
 
   @BuiltValueHook(initializeBuilder: true)
-  static void _defaults(MeResponseUserBuilder b) => b;
+  static void _defaults(MeUserBuilder b) => b;
 
   @BuiltValueSerializer(custom: true)
-  static Serializer<MeResponseUser> get serializer => _$MeResponseUserSerializer();
+  static Serializer<MeUser> get serializer => _$MeUserSerializer();
 }
 
-class _$MeResponseUserSerializer implements PrimitiveSerializer<MeResponseUser> {
+class _$MeUserSerializer implements PrimitiveSerializer<MeUser> {
   @override
-  final Iterable<Type> types = const [MeResponseUser, _$MeResponseUser];
+  final Iterable<Type> types = const [MeUser, _$MeUser];
 
   @override
-  final String wireName = r'MeResponseUser';
+  final String wireName = r'MeUser';
 
   Iterable<Object?> _serializeProperties(
     Serializers serializers,
-    MeResponseUser object, {
+    MeUser object, {
     FullType specifiedType = FullType.unspecified,
   }) sync* {
     yield r'createdAt';
     yield serializers.serialize(object.createdAt, specifiedType: const FullType(DateTime));
     yield r'email';
-    yield serializers.serialize(object.email, specifiedType: const FullType(String));
+    yield object.email == null
+        ? null
+        : serializers.serialize(object.email, specifiedType: const FullType.nullable(String));
     yield r'id';
     yield serializers.serialize(object.id, specifiedType: const FullType(String));
     yield r'name';
     yield object.name == null
         ? null
-        : serializers.serialize(
-            object.name,
-            specifiedType: const FullType.nullable(ColorAnalysisResponseColorProfileContrastLevel),
-          );
+        : serializers.serialize(object.name, specifiedType: const FullType.nullable(String));
+    yield r'phone';
+    yield object.phone == null
+        ? null
+        : serializers.serialize(object.phone, specifiedType: const FullType.nullable(String));
   }
 
   @override
-  Object serialize(Serializers serializers, MeResponseUser object, {FullType specifiedType = FullType.unspecified}) {
+  Object serialize(Serializers serializers, MeUser object, {FullType specifiedType = FullType.unspecified}) {
     return _serializeProperties(serializers, object, specifiedType: specifiedType).toList();
   }
 
@@ -79,7 +85,7 @@ class _$MeResponseUserSerializer implements PrimitiveSerializer<MeResponseUser> 
     Object serialized, {
     FullType specifiedType = FullType.unspecified,
     required List<Object?> serializedList,
-    required MeResponseUserBuilder result,
+    required MeUserBuilder result,
     required List<Object?> unhandled,
   }) {
     for (var i = 0; i < serializedList.length; i += 2) {
@@ -91,7 +97,8 @@ class _$MeResponseUserSerializer implements PrimitiveSerializer<MeResponseUser> 
           result.createdAt = valueDes;
           break;
         case r'email':
-          final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
+          if (valueDes == null) continue;
           result.email = valueDes;
           break;
         case r'id':
@@ -99,12 +106,14 @@ class _$MeResponseUserSerializer implements PrimitiveSerializer<MeResponseUser> 
           result.id = valueDes;
           break;
         case r'name':
-          final valueDes = serializers.deserialize(
-            value,
-            specifiedType: const FullType.nullable(ColorAnalysisResponseColorProfileContrastLevel),
-          ) as ColorAnalysisResponseColorProfileContrastLevel?;
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
           if (valueDes == null) continue;
-          result.name.replace(valueDes);
+          result.name = valueDes;
+          break;
+        case r'phone':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
+          if (valueDes == null) continue;
+          result.phone = valueDes;
           break;
         default:
           unhandled.add(key);
@@ -115,12 +124,8 @@ class _$MeResponseUserSerializer implements PrimitiveSerializer<MeResponseUser> 
   }
 
   @override
-  MeResponseUser deserialize(
-    Serializers serializers,
-    Object serialized, {
-    FullType specifiedType = FullType.unspecified,
-  }) {
-    final result = MeResponseUserBuilder();
+  MeUser deserialize(Serializers serializers, Object serialized, {FullType specifiedType = FullType.unspecified}) {
+    final result = MeUserBuilder();
     final serializedList = (serialized as Iterable<Object?>).toList();
     final unhandled = <Object?>[];
     _deserializeProperties(

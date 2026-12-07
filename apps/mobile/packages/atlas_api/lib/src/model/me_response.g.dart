@@ -10,7 +10,7 @@ class _$MeResponse extends MeResponse {
   @override
   final bool consentRequired;
   @override
-  final MeResponseUser user;
+  final MeUser user;
 
   factory _$MeResponse([void Function(MeResponseBuilder)? updates]) => (MeResponseBuilder()..update(updates))._build();
 
@@ -52,9 +52,9 @@ class MeResponseBuilder implements Builder<MeResponse, MeResponseBuilder> {
   bool? get consentRequired => _$this._consentRequired;
   set consentRequired(bool? consentRequired) => _$this._consentRequired = consentRequired;
 
-  MeResponseUserBuilder? _user;
-  MeResponseUserBuilder get user => _$this._user ??= MeResponseUserBuilder();
-  set user(MeResponseUserBuilder? user) => _$this._user = user;
+  MeUserBuilder? _user;
+  MeUserBuilder get user => _$this._user ??= MeUserBuilder();
+  set user(MeUserBuilder? user) => _$this._user = user;
 
   MeResponseBuilder() {
     MeResponse._defaults(this);

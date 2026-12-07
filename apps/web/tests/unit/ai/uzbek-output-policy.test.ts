@@ -62,7 +62,7 @@ describe('policy table is derived from the catalog (no invented translations)', 
   })
 
   it('the Flutter label copy matches the Dart sources exactly (read-only; drift fails this test)', () => {
-    const mobile = path.resolve(__dirname, '../../../../mobile/lib/features')
+    const mobile = path.resolve(__dirname, '../../../../mobile/lib')
     const read = (f: string) => readFileSync(path.join(mobile, f), 'utf8')
     const mapBlock = (src: string, name: string) => {
       const start = src.indexOf(`${name} = {`)
@@ -80,11 +80,11 @@ describe('policy table is derived from the catalog (no invented translations)', 
     }
     const entry = /'([a-z_]+)':\s*'([^']+)'/g
     const option = /\w+\('([a-z_]+)',\s*'([^']+)'/g
-    const wardrobe = read('wardrobe/presentation/wardrobe_labels.dart')
+    const wardrobe = read('features/wardrobe/presentation/wardrobe_labels.dart')
     for (const m of ['categories', '_subcategories', '_patterns', '_materials', '_sleeves', '_fits', '_formality']) add(mapBlock(wardrobe, m), entry)
-    const options = read('onboarding/data/options.dart')
+    const options = read('core/profile/options.dart')
     for (const e of ['StyleOption', 'ColorOption', 'FitOption']) add(enumBlock(options, e), option)
-    const occasions = [...mapBlock(read('outfits/presentation/outfit_labels.dart'), '_occasions').matchAll(entry)].filter(([, id]) => id === 'casual')
+    const occasions = [...mapBlock(read('features/outfits/presentation/outfit_labels.dart'), '_occasions').matchAll(entry)].filter(([, id]) => id === 'casual')
     for (const [, id, label] of occasions) parsed.set(id, new Set([...(parsed.get(id) ?? []), label]))
     parsed.delete('all') // the "Hammasi" filter tab is not a catalog id
     expect(new Set(Object.keys(MOBILE_LABELS))).toEqual(new Set(parsed.keys()))

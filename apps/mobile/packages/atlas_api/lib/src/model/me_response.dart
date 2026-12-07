@@ -3,9 +3,7 @@
 //
 
 // ignore_for_file: unused_element
-import 'package:atlas_api/src/model/me_response_user.dart';
-import 'package:built_collection/built_collection.dart';
-import 'package:built_value/json_object.dart';
+import 'package:atlas_api/src/model/me_user.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
 
@@ -23,7 +21,7 @@ abstract class MeResponse implements Built<MeResponse, MeResponseBuilder> {
   bool get consentRequired;
 
   @BuiltValueField(wireName: r'user')
-  MeResponseUser get user;
+  MeUser get user;
 
   MeResponse._();
 
@@ -51,7 +49,7 @@ class _$MeResponseSerializer implements PrimitiveSerializer<MeResponse> {
     yield r'consentRequired';
     yield serializers.serialize(object.consentRequired, specifiedType: const FullType(bool));
     yield r'user';
-    yield serializers.serialize(object.user, specifiedType: const FullType(MeResponseUser));
+    yield serializers.serialize(object.user, specifiedType: const FullType(MeUser));
   }
 
   @override
@@ -76,8 +74,7 @@ class _$MeResponseSerializer implements PrimitiveSerializer<MeResponse> {
           result.consentRequired = valueDes;
           break;
         case r'user':
-          final valueDes =
-              serializers.deserialize(value, specifiedType: const FullType(MeResponseUser)) as MeResponseUser;
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(MeUser)) as MeUser;
           result.user.replace(valueDes);
           break;
         default:

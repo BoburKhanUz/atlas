@@ -336,6 +336,38 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`table public."ClientError"`:                                   `r`,
 		`table public."ClientError_id_seq"`:                            `S`,
 	})
+	// 00011_phone_sign_in: phone-only accounts (no e-mail, no password) and
+	// the SMS codes (B9).
+	maps.Copy(want, map[string]string{
+		`column public."User".email`:                               `text`,
+		`column public."User"."passwordHash"`:                      `text`,
+		`column public."User".phone`:                               `text`,
+		`constraint public."User"."User_identity_check"`:           `CHECK (((email IS NOT NULL) OR (phone IS NOT NULL)))`,
+		`constraint public."User"."User_password_check"`:           `CHECK (((email IS NULL) = ("passwordHash" IS NULL)))`,
+		`constraint public."User"."User_phone_check"`:              `CHECK ((phone ~ '^\+998[0-9]{9}$'::text))`,
+		`index public."User_phone_key"`:                            `CREATE UNIQUE INDEX "User_phone_key" ON public."User" USING btree (phone)`,
+		`column public."PhoneCode"."codeHash"`:                     `text not null`,
+		`column public."PhoneCode"."expiresAt"`:                    `timestamp(3) without time zone not null`,
+		`column public."PhoneCode"."sentAt"`:                       `timestamp(3) without time zone not null`,
+		`column public."PhoneCode"."userId"`:                       `text`,
+		`column public."PhoneCode".attempts`:                       `integer not null default 0`,
+		`column public."PhoneCode".id`:                             `text not null`,
+		`column public."PhoneCode".ip`:                             `text`,
+		`column public."PhoneCode".phone`:                          `text not null`,
+		`column public."PhoneCode".purpose`:                        `text not null`,
+		`constraint public."PhoneCode"."PhoneCode_attempts_check"`: `CHECK ((attempts >= 0))`,
+		`constraint public."PhoneCode"."PhoneCode_phone_check"`:    `CHECK ((phone ~ '^\+998[0-9]{9}$'::text))`,
+		`constraint public."PhoneCode"."PhoneCode_pkey"`:           `PRIMARY KEY (id)`,
+		`constraint public."PhoneCode"."PhoneCode_purpose_check"`:  `CHECK ((purpose = ANY (ARRAY['sign_in'::text, 'link'::text])))`,
+		`constraint public."PhoneCode"."PhoneCode_userId_fkey"`:    `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."PhoneCode"."PhoneCode_user_check"`:     `CHECK (((purpose = 'link'::text) = ("userId" IS NOT NULL)))`,
+		`index public."PhoneCode_expiresAt_idx"`:                   `CREATE INDEX "PhoneCode_expiresAt_idx" ON public."PhoneCode" USING btree ("expiresAt")`,
+		`index public."PhoneCode_link_key"`:                        `CREATE UNIQUE INDEX "PhoneCode_link_key" ON public."PhoneCode" USING btree ("userId") WHERE (purpose = 'link'::text)`,
+		`index public."PhoneCode_pkey"`:                            `CREATE UNIQUE INDEX "PhoneCode_pkey" ON public."PhoneCode" USING btree (id)`,
+		`index public."PhoneCode_sign_in_key"`:                     `CREATE UNIQUE INDEX "PhoneCode_sign_in_key" ON public."PhoneCode" USING btree (phone) WHERE (purpose = 'sign_in'::text)`,
+		`rows public."PhoneCode"`:                                  `0`,
+		`table public."PhoneCode"`:                                 `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -699,5 +731,91 @@ func TestTheClientErrorMigrationKeepsTheRowsAndRollsBack(t *testing.T) {
 	var n int
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User"`).Scan(&n); err != nil || n != 1 {
 		t.Errorf("after the roll back: %d accounts (%v), want 1", n, err)
+	}
+}
+
+// 00011 makes the e-mail and the password optional together and adds the
+// phone number and the SMS codes: the existing accounts keep their e-mail
+// and password; the checks refuse an account with neither identity, an
+// e-mail without a password, a malformed or duplicate number and a code of
+// an unknown purpose; rolling back leaves the schema of 00010, and refuses
+// while a phone-only account exists.
+func TestThePhoneMigrationKeepsTheAccountsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 10)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now())`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 11); err != nil {
+		t.Fatalf("migrate up to 11: %v", err)
+	}
+	var email, hash string
+	var phone *string
+	if err := pool.QueryRow(ctx, `SELECT email, "passwordHash", phone FROM "User" WHERE id = 'u1'`).Scan(&email, &hash, &phone); err != nil {
+		t.Fatal(err)
+	}
+	if email != "old@test.local" || hash != "x" || phone != nil {
+		t.Errorf("the existing account reads %q %q %v", email, hash, phone)
+	}
+	for _, c := range []struct{ sql, constraint string }{
+		{`INSERT INTO "User" (id, "updatedAt") VALUES ('n1', now())`, "User_identity_check"},
+		{`INSERT INTO "User" (id, email, "updatedAt") VALUES ('n2', 'a@test.local', now())`, "User_password_check"},
+		{`INSERT INTO "User" (id, phone, "passwordHash", "updatedAt") VALUES ('n3', '+998901234567', 'x', now())`, "User_password_check"},
+		{`INSERT INTO "User" (id, phone, "updatedAt") VALUES ('n4', '998901234567', now())`, "User_phone_check"},
+		{`INSERT INTO "User" (id, phone, "updatedAt") VALUES ('n5', '+99890123456', now())`, "User_phone_check"},
+		{`INSERT INTO "PhoneCode" (id, purpose, phone, "codeHash", "sentAt", "expiresAt") VALUES ('c1', 'reset', '+998901234567', 'h', now(), now())`, "PhoneCode_purpose_check"},
+		{`INSERT INTO "PhoneCode" (id, purpose, phone, "codeHash", "sentAt", "expiresAt") VALUES ('c2', 'link', '+998901234567', 'h', now(), now())`, "PhoneCode_user_check"},
+		{`INSERT INTO "PhoneCode" (id, purpose, phone, "userId", "codeHash", "sentAt", "expiresAt") VALUES ('c3', 'sign_in', '+998901234567', 'u1', 'h', now(), now())`, "PhoneCode_user_check"},
+	} {
+		if _, err := pool.Exec(ctx, c.sql); err == nil || !strings.Contains(err.Error(), c.constraint) {
+			t.Errorf("%s: err %v, want %s", c.sql, err, c.constraint)
+		}
+	}
+	// A phone-only account, and a number on an e-mail account.
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, phone, "updatedAt") VALUES ('p1', '+998901234567', now());
+		UPDATE "User" SET phone = '+998935550011' WHERE id = 'u1'`); err != nil {
+		t.Fatalf("phone accounts: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "User" SET phone = '+998901234567' WHERE id = 'u1'`); err == nil || !strings.Contains(err.Error(), "User_phone_key") {
+		t.Errorf("a duplicate number: %v", err)
+	}
+	// One sign-in code per number, one link code per account.
+	if _, err := pool.Exec(ctx, `INSERT INTO "PhoneCode" (id, purpose, phone, "codeHash", "sentAt", "expiresAt") VALUES ('s1', 'sign_in', '+998901234567', 'h', now(), now());
+		INSERT INTO "PhoneCode" (id, purpose, phone, "userId", "codeHash", "sentAt", "expiresAt") VALUES ('l1', 'link', '+998901234567', 'u1', 'h', now(), now())`); err != nil {
+		t.Fatalf("codes: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "PhoneCode" (id, purpose, phone, "codeHash", "sentAt", "expiresAt") VALUES ('s2', 'sign_in', '+998901234567', 'h', now(), now())`); err == nil || !strings.Contains(err.Error(), "PhoneCode_sign_in_key") {
+		t.Errorf("a second sign-in code: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "PhoneCode" (id, purpose, phone, "userId", "codeHash", "sentAt", "expiresAt") VALUES ('l2', 'link', '+998935550011', 'u1', 'h', now(), now())`); err == nil || !strings.Contains(err.Error(), "PhoneCode_link_key") {
+		t.Errorf("a second link code: %v", err)
+	}
+
+	// Rolling back is refused while the phone-only account exists, and
+	// changes nothing.
+	if _, err := p.DownTo(ctx, 10); err == nil {
+		t.Fatal("rolled back over a phone-only account")
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "PhoneCode"`).Scan(&n); err != nil || n != 2 {
+		t.Errorf("after the refused roll back: %d codes (%v), want 2", n, err)
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM "User" WHERE id = 'p1'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.DownTo(ctx, 10); err != nil {
+		t.Fatalf("roll back to 00010: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 10))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	if err := pool.QueryRow(ctx, `SELECT email, "passwordHash" FROM "User" WHERE id = 'u1'`).Scan(&email, &hash); err != nil || email != "old@test.local" || hash != "x" {
+		t.Errorf("after the roll back: %q %q (%v)", email, hash, err)
 	}
 }

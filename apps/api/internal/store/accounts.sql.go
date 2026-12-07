@@ -111,7 +111,7 @@ func (q *Queries) CreateResetToken(ctx context.Context, arg CreateResetTokenPara
 
 const createUser = `-- name: CreateUser :exec
 INSERT INTO "User" ("id", "email", "name", "passwordHash", "birthDate", "createdAt", "updatedAt")
-VALUES ($1, $2, $3, $4, $5, atlas_now(), atlas_now())
+VALUES ($1, $2::text, $3, $4::text, $5, atlas_now(), atlas_now())
 `
 
 type CreateUserParams struct {
@@ -122,6 +122,7 @@ type CreateUserParams struct {
 	BirthDate    *time.Time
 }
 
+// An account made by e-mail registration: it has an e-mail and a password.
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 	_, err := q.db.Exec(ctx, createUser,
 		arg.ID,
@@ -237,8 +238,8 @@ func (q *Queries) LockUser(ctx context.Context, id string) (string, error) {
 }
 
 const replacePasswordHash = `-- name: ReplacePasswordHash :execrows
-UPDATE "User" SET "passwordHash" = $1, "updatedAt" = atlas_now()
- WHERE "id" = $2 AND "passwordHash" = $3
+UPDATE "User" SET "passwordHash" = $1::text, "updatedAt" = atlas_now()
+ WHERE "id" = $2 AND "passwordHash" = $3::text
 `
 
 type ReplacePasswordHashParams struct {
@@ -273,7 +274,7 @@ func (q *Queries) ResetTokenUser(ctx context.Context, tokenhash string) (string,
 }
 
 const setPasswordHash = `-- name: SetPasswordHash :exec
-UPDATE "User" SET "passwordHash" = $1, "updatedAt" = atlas_now() WHERE "id" = $2
+UPDATE "User" SET "passwordHash" = $1::text, "updatedAt" = atlas_now() WHERE "id" = $2
 `
 
 type SetPasswordHashParams struct {
@@ -288,14 +289,15 @@ func (q *Queries) SetPasswordHash(ctx context.Context, arg SetPasswordHashParams
 
 const userByEmail = `-- name: UserByEmail :one
 
-SELECT "id", "email", "name", "passwordHash", "blockedAt" FROM "User" WHERE "email" = $1
+SELECT "id", "email", "phone", "name", "passwordHash", "blockedAt" FROM "User" WHERE "email" = $1::text
 `
 
 type UserByEmailRow struct {
 	ID           string
-	Email        string
+	Email        *string
+	Phone        *string
 	Name         *string
-	PasswordHash string
+	PasswordHash *string
 	BlockedAt    *time.Time
 }
 
@@ -308,6 +310,7 @@ func (q *Queries) UserByEmail(ctx context.Context, email string) (UserByEmailRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Phone,
 		&i.Name,
 		&i.PasswordHash,
 		&i.BlockedAt,
@@ -316,12 +319,13 @@ func (q *Queries) UserByEmail(ctx context.Context, email string) (UserByEmailRow
 }
 
 const userByID = `-- name: UserByID :one
-SELECT "id", "email", "name", "createdAt" FROM "User" WHERE "id" = $1
+SELECT "id", "email", "phone", "name", "createdAt" FROM "User" WHERE "id" = $1
 `
 
 type UserByIDRow struct {
 	ID        string
-	Email     string
+	Email     *string
+	Phone     *string
 	Name      *string
 	CreatedAt time.Time
 }
@@ -332,6 +336,7 @@ func (q *Queries) UserByID(ctx context.Context, id string) (UserByIDRow, error) 
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Phone,
 		&i.Name,
 		&i.CreatedAt,
 	)

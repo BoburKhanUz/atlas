@@ -82,6 +82,12 @@ type Config struct {
 	// MailEnabled: e-mail can be sent. Without it a password reset cannot
 	// be asked for.
 	MailEnabled bool
+	// SMS sends the phone sign-in codes (B9); nil when the server has no
+	// provider, and phone sign-in is then unavailable.
+	SMS SMSSender
+	// CodeSecret is the server's signing secret: the key of the codes'
+	// hashes is derived from it.
+	CodeSecret []byte
 }
 
 // Service is the account use cases.
@@ -94,6 +100,8 @@ type Service struct {
 	log         *slog.Logger
 	queue       Queue
 	mailEnabled bool
+	sms         SMSSender
+	codeKey     []byte
 
 	decoyOnce                 sync.Once
 	decoyCurrent, decoyLegacy string
@@ -105,7 +113,7 @@ type Service struct {
 func New(c Config) *Service {
 	s := &Service{
 		pool: c.Pool, sessions: c.Sessions, limiter: c.Limiter, consent: c.Consent, hasher: c.Hasher, log: c.Log,
-		queue: c.Queue, mailEnabled: c.MailEnabled,
+		queue: c.Queue, mailEnabled: c.MailEnabled, sms: c.SMS, codeKey: codeKeyFrom(c.CodeSecret),
 	}
 	go s.decoys() // short and bounded: two hashes, then it ends
 	return s
@@ -195,7 +203,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (ses
 		return session.User{}, session.Issued{}, fmt.Errorf("hash the password: %w", err)
 	}
 
-	user := session.User{ID: platform.NewID(), Email: email, Name: storable(in.Name)}
+	user := session.User{ID: platform.NewID(), Email: &email, Name: storable(in.Name)}
 	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		if err := q.CreateUser(ctx, store.CreateUserParams{ID: user.ID, Email: email, Name: user.Name, PasswordHash: hash, BirthDate: in.BirthDate}); err != nil {
@@ -253,16 +261,19 @@ func (s *Service) Login(ctx context.Context, in LoginInput, c Client) (session.U
 	q := store.New(s.pool)
 	row, err := q.UserByEmail(ctx, email)
 	decoyCurrent, decoyLegacy := s.decoys()
-	if errors.Is(err, pgx.ErrNoRows) {
+	// An account found by its e-mail always has a password (the schema's
+	// check: an e-mail and a password, or neither). Were one ever without,
+	// it would be answered as an unknown e-mail, never compared with "".
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && row.PasswordHash == nil) {
 		s.hasher.Verify(in.Password, decoyCurrent)
 		s.hasher.Verify(in.Password, decoyLegacy)
 		return session.User{}, session.Issued{}, apierr.With(apierr.Unauthorized, MsgInvalidCredentials)
 	} else if err != nil {
 		return session.User{}, session.Issued{}, fmt.Errorf("look up the user: %w", err)
 	}
-	if !s.hasher.Verify(in.Password, row.PasswordHash) {
+	if !s.hasher.Verify(in.Password, *row.PasswordHash) {
 		// The other half of a failure's work (see decoys).
-		if s.hasher.NeedsRehash(row.PasswordHash) {
+		if s.hasher.NeedsRehash(*row.PasswordHash) {
 			s.hasher.Verify(in.Password, decoyCurrent)
 		} else {
 			s.hasher.Verify(in.Password, decoyLegacy)
@@ -280,9 +291,9 @@ func (s *Service) Login(ctx context.Context, in LoginInput, c Client) (session.U
 	if err := s.limiter.Refund(ctx, hits...); err != nil {
 		s.log.WarnContext(ctx, "sign-in: the attempt could not be given back to the rate limiter", "err", err.Error())
 	}
-	s.strengthen(ctx, row.ID, in.Password, row.PasswordHash)
+	s.strengthen(ctx, row.ID, in.Password, *row.PasswordHash)
 
-	user := session.User{ID: row.ID, Email: row.Email, Name: row.Name}
+	user := session.User{ID: row.ID, Email: row.Email, Phone: row.Phone, Name: row.Name}
 	issued, err := s.sessions.Start(ctx, user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName})
 	if err != nil {
 		// The account was deleted after its password was checked: the new
@@ -324,8 +335,11 @@ func (s *Service) strengthen(ctx context.Context, userID, password, oldHash stri
 
 // Me is the signed-in user.
 type Me struct {
-	ID        string
-	Email     string
+	ID string
+	// Email is nil for an account made by phone sign-in; Phone is nil until
+	// a number is linked (B9).
+	Email     *string
+	Phone     *string
 	Name      *string
 	CreatedAt time.Time
 	// ConsentRequired: the legal texts changed; the user must accept them
@@ -368,7 +382,7 @@ func (s *Service) Me(ctx context.Context, userID string) (Me, error) {
 	if err != nil {
 		return Me{}, err
 	}
-	return Me{ID: row.ID, Email: row.Email, Name: row.Name, CreatedAt: row.CreatedAt, ConsentRequired: required}, nil
+	return Me{ID: row.ID, Email: row.Email, Phone: row.Phone, Name: row.Name, CreatedAt: row.CreatedAt, ConsentRequired: required}, nil
 }
 
 // storable is a name as it can be stored: PostgreSQL refuses the NUL

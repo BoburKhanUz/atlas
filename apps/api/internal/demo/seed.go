@@ -117,9 +117,9 @@ func (s *Seeder) Seed(ctx context.Context, a Account, m Manifest, photos *Photos
 	// The same password keeps its hash (and the sessions) unless the hash
 	// is weaker than the server's cost; a new one is hashed as at
 	// registration.
-	samePassword := found && auth.VerifyPassword(a.Password, existing.PasswordHash)
+	samePassword := found && auth.VerifyPassword(a.Password, text(existing.PasswordHash))
 	var hash string
-	if !samePassword || auth.NeedsRehash(existing.PasswordHash) {
+	if !samePassword || auth.NeedsRehash(text(existing.PasswordHash)) {
 		if hash, err = auth.HashPassword(a.Password); err != nil {
 			return Outcome{}, fmt.Errorf("hash the password: %w", err)
 		}
@@ -210,8 +210,8 @@ func (s *Seeder) update(ctx context.Context, existing store.UserByEmailRow, hash
 			return fmt.Errorf("lock the user: %w", err)
 		}
 		// What was decided before the lock still holds.
-		now, err := q.UserByEmail(ctx, existing.Email)
-		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (now.ID != id || now.PasswordHash != existing.PasswordHash)) {
+		now, err := q.UserByEmail(ctx, text(existing.Email))
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && (now.ID != id || text(now.PasswordHash) != text(existing.PasswordHash))) {
 			return errChanged
 		} else if err != nil {
 			return fmt.Errorf("look up the account: %w", err)
@@ -352,3 +352,12 @@ func jsonText(list []string) string {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// text is a nullable column read as found by its e-mail: such an account
+// always has its e-mail and password (the schema's check, B9).
+func text(v *string) string {
+	if v == nil {
+		return ""
+	}
+	return *v
+}

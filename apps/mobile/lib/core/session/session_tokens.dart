@@ -4,24 +4,32 @@ import 'package:atlas_api/atlas_api.dart' show MobileAuthResponse;
 import 'package:flutter/foundation.dart';
 
 /// `SessionUser` of the contract (login / register / refresh responses).
+/// [email] is null for an account made by phone sign-in; [phone] is null
+/// when no number is linked (B9).
 @immutable
 class SessionUser {
-  const SessionUser({required this.id, required this.email, this.name});
+  const SessionUser({required this.id, required this.email, this.phone, this.name});
 
   final String id;
-  final String email;
+  final String? email;
+  final String? phone;
   final String? name;
 
-  Map<String, Object?> toJson() => {'id': id, 'email': email, 'name': name};
+  Map<String, Object?> toJson() => {'id': id, 'email': email, 'phone': phone, 'name': name};
 
-  static SessionUser fromJson(Map<String, Object?> json) =>
-      SessionUser(id: json['id']! as String, email: json['email']! as String, name: json['name'] as String?);
+  /// A session stored before phone sign-in has no `phone`: it reads as none.
+  static SessionUser fromJson(Map<String, Object?> json) => SessionUser(
+    id: json['id']! as String,
+    email: json['email'] as String?,
+    phone: json['phone'] as String?,
+    name: json['name'] as String?,
+  );
 
   @override
   bool operator ==(Object other) =>
-      other is SessionUser && other.id == id && other.email == email && other.name == name;
+      other is SessionUser && other.id == id && other.email == email && other.phone == phone && other.name == name;
   @override
-  int get hashCode => Object.hash(id, email, name);
+  int get hashCode => Object.hash(id, email, phone, name);
 
   @override
   String toString() => 'SessionUser($id)';
@@ -75,7 +83,7 @@ class SessionTokens {
   /// response's `Date` header and [receivedAt] the device time it arrived.
   static SessionTokens fromMobileAuth(MobileAuthResponse r, {DateTime? serverDate, required DateTime receivedAt}) =>
       SessionTokens(
-        user: SessionUser(id: r.user.id, email: r.user.email, name: r.user.name),
+        user: SessionUser(id: r.user.id, email: r.user.email, phone: r.user.phone, name: r.user.name),
         accessToken: r.accessToken,
         accessTokenExpiresAt: r.accessTokenExpiresAt.toUtc(),
         refreshToken: r.refreshToken,

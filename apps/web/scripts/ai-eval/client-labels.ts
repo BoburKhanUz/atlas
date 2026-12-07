@@ -9,7 +9,7 @@
  * tests/unit/ai/uzbek-output-policy.test.ts:
  * - apps/mobile/lib/features/wardrobe/presentation/wardrobe_labels.dart
  *   (categories, _subcategories, _patterns, _materials, _sleeves, _fits, _formality)
- * - apps/mobile/lib/features/onboarding/data/options.dart (StyleOption, ColorOption, FitOption)
+ * - apps/mobile/lib/core/profile/options.dart (StyleOption, ColorOption, FitOption)
  * - apps/mobile/lib/features/outfits/presentation/outfit_labels.dart (_occasions)
  * Outfit roles, weather conditions, seasons and genders are out of scope.
  */

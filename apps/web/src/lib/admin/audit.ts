@@ -75,6 +75,7 @@ const SETTING_LABELS: Record<string, string> = {
   'features.colorProfile': 'Rang profili',
   'features.visionAi': 'Kiyim tahlilida AI',
   'features.outfitAi': 'Obraz izohlarida AI',
+  'features.smsSignIn': 'SMS orqali kirish',
 }
 
 export function settingLabel(key: string): string {

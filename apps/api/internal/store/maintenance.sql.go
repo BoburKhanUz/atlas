@@ -202,6 +202,20 @@ func (q *Queries) DeleteOldClientErrors(ctx context.Context) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const deleteOldPhoneCodes = `-- name: DeleteOldPhoneCodes :execrows
+DELETE FROM "PhoneCode" WHERE "expiresAt" <= atlas_now() - interval '1 day'
+`
+
+// SMS codes (B9) a day after they expired: kept that long for abuse
+// investigation (the address they were asked from), then removed.
+func (q *Queries) DeleteOldPhoneCodes(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldPhoneCodes)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteOldRotatedSessions = `-- name: DeleteOldRotatedSessions :execrows
 DELETE FROM "Session"
  WHERE "id" IN (

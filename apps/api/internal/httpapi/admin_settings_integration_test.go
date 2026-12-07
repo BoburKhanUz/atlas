@@ -40,7 +40,7 @@ func policyPart(googlePlay, appStore string) string {
 		return `"storeUrl":"` + s + `","storeUrlMatchesApp":true`
 	}
 	return `"effective":{"invalidKeys":[],"maintenanceActive":false,"policy":"ok","since":"2026-12-01T07:30:00Z"},` +
-		`"features":{"colorProfile":true,"outfitAi":true,"serverAi":{"outfitAi":false,"stylist":false,"visionAi":false},"stylist":true,"visionAi":true},` +
+		`"features":{"colorProfile":true,"outfitAi":true,"serverAi":{"outfitAi":false,"stylist":false,"visionAi":false},"serverSms":false,"smsSignIn":false,"stylist":true,"visionAi":true},` +
 		`"maintenance":{"enabled":false,"endsAt":null,"message":null,"startsAt":null,"state":"off"},` +
 		`"mobileApp":{` +
 		`"android":{"enforcedMinimum":null,"forceUpdate":false,"minimumVersion":null,"status":"not_released",` + link(googlePlay) + `},` +

@@ -57,6 +57,7 @@ import (
 	"lookly/internal/quota"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
+	"lookly/internal/sms"
 	"lookly/internal/storage"
 	"lookly/internal/stylist"
 	"lookly/internal/vision"
@@ -147,6 +148,8 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	users := accounts.New(accounts.Config{
 		Pool: pool, Sessions: sessions, Limiter: limiter, Consent: consent, Hasher: auth.Bcrypt{}, Log: log,
 		Queue: queue, MailEnabled: cfg.Mail.Enabled(),
+		// Phone sign-in (B9): no sender when no provider is configured.
+		SMS: sms.New(cfg.SMS), CodeSecret: cfg.JWTSecret,
 	})
 	forecasts := weather.New(pool, weatherProvider(cfg), limiter, log)
 	// The AI: every call (and every colour analysis) told to the monitoring

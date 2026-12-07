@@ -36,6 +36,10 @@ enum ApiErrorCode {
   accountBlocked('ACCOUNT_BLOCKED', ApiErrorKind.accountBlocked),
   maintenance('MAINTENANCE', ApiErrorKind.maintenance),
   featureDisabled('FEATURE_DISABLED', ApiErrorKind.featureDisabled),
+  phoneCodeInvalid('PHONE_CODE_INVALID', ApiErrorKind.invalidRequest),
+  phoneCodeExpired('PHONE_CODE_EXPIRED', ApiErrorKind.invalidRequest),
+  phoneInUse('PHONE_IN_USE', ApiErrorKind.conflict),
+  smsUnavailable('SMS_UNAVAILABLE', ApiErrorKind.server),
   unknown('', ApiErrorKind.unknown);
 
   const ApiErrorCode(this.wire, this.kind);

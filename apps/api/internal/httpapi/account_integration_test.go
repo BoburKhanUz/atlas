@@ -293,10 +293,10 @@ func TestTheProfileAfterRegistration(t *testing.T) {
 		t.Fatalf("body %s", got.raw)
 	}
 	user := object(t, got.body, "user")
-	if !slices.Equal(keys(user), []string{"birthDate", "createdAt", "email", "id", "name", "preferences", "profile"}) {
+	if !slices.Equal(keys(user), []string{"birthDate", "createdAt", "email", "id", "name", "phone", "preferences", "profile"}) {
 		t.Errorf("user has %v", keys(user))
 	}
-	if user["id"] != id || user["email"] != m.email || user["name"] != "Aziza" || !isoMillis.MatchString(got.text("user", "createdAt")) || user["birthDate"] != nil {
+	if user["id"] != id || user["email"] != m.email || user["phone"] != nil || user["name"] != "Aziza" || !isoMillis.MatchString(got.text("user", "createdAt")) || user["birthDate"] != nil {
 		t.Errorf("user %v", user)
 	}
 
@@ -383,7 +383,7 @@ func TestChangingTheProfile(t *testing.T) {
 	a.is(got, http.StatusOK, "")
 
 	// The answer: the user with the raw rows, and nothing else.
-	if !slices.Equal(keys(got.body), []string{"user"}) || !slices.Equal(keys(object(t, got.body, "user")), []string{"birthDate", "email", "id", "name", "preferences", "profile"}) {
+	if !slices.Equal(keys(got.body), []string{"user"}) || !slices.Equal(keys(object(t, got.body, "user")), []string{"birthDate", "email", "id", "name", "phone", "preferences", "profile"}) {
 		t.Fatalf("body %s", got.raw)
 	}
 	if got.text("user", "name") != "Aziza Karimova" || got.text("user", "email") != m.email || got.text("user", "id") != id {

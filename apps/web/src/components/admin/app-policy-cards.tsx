@@ -450,17 +450,18 @@ export function MaintenanceCard({ maintenance, effective, editable, onSaved }: {
   )
 }
 
-const FEATURES = ['stylist', 'colorProfile', 'visionAi', 'outfitAi'] as const
+const FEATURES = ['stylist', 'colorProfile', 'visionAi', 'outfitAi', 'smsSignIn'] as const
 type FeatureKey = (typeof FEATURES)[number]
 
 /**
- * Funksiyalar (P1.4, docs/plan/P1-admin-insights.md): four switches, the same for every platform. Turning one off asks
- * first, naming what users lose; an AI switch says what keeps working. The server's own AI switch is shown beside it:
- * the AI runs only when both are on.
+ * Funksiyalar (P1.4, docs/plan/P1-admin-insights.md; SMS sign-in, docs/plan/B9.md): five switches, the same for every
+ * platform. Turning one off asks first, naming what users lose; an AI switch says what keeps working. Turning SMS
+ * sign-in on asks too, since every code is a paid SMS. The server's own AI switch, and whether the server has an SMS
+ * provider, is shown beside its switch: the feature works only when both are on.
  */
 export function FeaturesCard({ features, editable, onSaved }: { features: AdminFeatureSettings; editable: boolean; onSaved: Saved }) {
   const t = useTranslations('admin.settings')
-  const saved = { stylist: features.stylist, colorProfile: features.colorProfile, visionAi: features.visionAi, outfitAi: features.outfitAi }
+  const saved = { stylist: features.stylist, colorProfile: features.colorProfile, visionAi: features.visionAi, outfitAi: features.outfitAi, smsSignIn: features.smsSignIn }
   const [draft, setDraft] = useState<typeof saved | null>(null)
   const values = draft ?? saved
   const save = useSave(onSaved)
@@ -469,11 +470,15 @@ export function FeaturesCard({ features, editable, onSaved }: { features: AdminF
     setDraft({ ...values, [key]: value })
     save.reset()
   }
-  const serverOff = (key: FeatureKey) => key !== 'colorProfile' && !features.serverAi[key]
+  // What the server itself lacks for the feature to work, or null.
+  const serverOff = (key: FeatureKey): string | null => {
+    if (key === 'smsSignIn') return features.serverSms ? null : t('serverSmsOff')
+    return key !== 'colorProfile' && !features.serverAi[key] ? t('serverAiOff') : null
+  }
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    const turnedOff = FEATURES.filter((k) => saved[k] && !values[k])
-    const confirmation = turnedOff.length === 0 ? null : turnedOff.map((k) => t(`featureOff.${k}`)).join(' ')
+    const notes = [...FEATURES.filter((k) => saved[k] && !values[k]).map((k) => t(`featureOff.${k}`)), ...(!saved.smsSignIn && values.smsSignIn ? [t('featureOn.smsSignIn')] : [])]
+    const confirmation = notes.length === 0 ? null : notes.join(' ')
     save.submit(confirmation, () => put('features', values, ['features', 'effective']), () => setDraft(null))
   }
   return (
@@ -484,7 +489,7 @@ export function FeaturesCard({ features, editable, onSaved }: { features: AdminF
           <form onSubmit={submit} noValidate className="flex flex-col gap-4">
             <fieldset disabled={save.busy} className="flex min-w-0 flex-col gap-4">
               {FEATURES.map((k) => (
-                <Switch key={k} label={t(`feature.${k}`)} hint={serverOff(k) ? `${t(`featureHint.${k}`)} ${t('serverAiOff')}` : t(`featureHint.${k}`)} checked={values[k]} onChange={(v) => edit(k, v)} />
+                <Switch key={k} label={t(`feature.${k}`)} hint={[t(`featureHint.${k}`), serverOff(k)].filter(Boolean).join(' ')} checked={values[k]} onChange={(v) => edit(k, v)} />
               ))}
             </fieldset>
             <SaveRow save={save} errorId={errorId} />
@@ -494,7 +499,7 @@ export function FeaturesCard({ features, editable, onSaved }: { features: AdminF
             {FEATURES.map((k) => (
               <Row key={k} label={t(`feature.${k}`)}>
                 {features[k] ? t('on') : t('off')}
-                {serverOff(k) && <span className="block text-sm font-normal text-muted-foreground">{t('serverAiOff')}</span>}
+                {serverOff(k) && <span className="block text-sm font-normal text-muted-foreground">{serverOff(k)}</span>}
               </Row>
             ))}
           </dl>

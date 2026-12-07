@@ -35,7 +35,7 @@ String refresh(int n) => testToken('ref', n);
 
 final t0 = DateTime.utc(2026, 10, 5, 10);
 
-Map<String, Object?> sessionUserJson() => {'id': 'u1', 'email': 'a@test.local', 'name': null};
+Map<String, Object?> sessionUserJson() => {'id': 'u1', 'email': 'a@test.local', 'phone': null, 'name': null};
 
 /// A mobile auth body (login / register / refresh) for pair [n].
 Map<String, Object?> pairJson(
@@ -269,6 +269,7 @@ Map<String, Object?> defaultProfileJson() => {
   'user': {
     'id': 'u1',
     'email': 'a@test.local',
+    'phone': null,
     'name': null,
     'createdAt': '2026-10-01T00:00:00.000Z',
     'profile': null,
@@ -279,7 +280,7 @@ Map<String, Object?> defaultProfileJson() => {
 };
 
 Map<String, Object?> meJson({bool consentRequired = false}) => {
-  'user': {'id': 'u1', 'email': 'a@test.local', 'name': null, 'createdAt': '2026-10-01T00:00:00.000Z'},
+  'user': {'id': 'u1', 'email': 'a@test.local', 'phone': null, 'name': null, 'createdAt': '2026-10-01T00:00:00.000Z'},
   'consentRequired': consentRequired,
 };
 

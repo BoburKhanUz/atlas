@@ -219,6 +219,18 @@ type PasswordResetToken struct {
 	ExpiresAt time.Time
 }
 
+type PhoneCode struct {
+	ID        string
+	Purpose   string
+	Phone     string
+	UserId    *string
+	CodeHash  string
+	Attempts  int32
+	SentAt    time.Time
+	ExpiresAt time.Time
+	Ip        *string
+}
+
 type RateLimitBucket struct {
 	Key     string
 	Count   int32
@@ -272,9 +284,9 @@ type SystemMarker struct {
 
 type User struct {
 	ID            string
-	Email         string
+	Email         *string
 	Name          *string
-	PasswordHash  string
+	PasswordHash  *string
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	BirthDate     *time.Time
@@ -282,6 +294,7 @@ type User struct {
 	BlockedBy     *string
 	BlockedReason *string
 	BlockedNote   *string
+	Phone         *string
 }
 
 type UserActiveDay struct {

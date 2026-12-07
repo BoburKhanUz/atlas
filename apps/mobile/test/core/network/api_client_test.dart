@@ -388,9 +388,13 @@ void main() {
           'ACCOUNT_BLOCKED',
           'MAINTENANCE',
           'FEATURE_DISABLED',
+          'PHONE_CODE_INVALID',
+          'PHONE_CODE_EXPIRED',
+          'PHONE_IN_USE',
+          'SMS_UNAVAILABLE',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 36); // 35 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 40); // 39 contract codes + unknown_default_open_api
     });
   });
 }

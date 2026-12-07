@@ -1186,7 +1186,7 @@
         "additionalProperties": false,
         "properties": {
           "email": {
-            "description": "The user's e-mail, typed by the Super Admin to confirm (any case).",
+            "description": "The user's e-mail, typed by the Super Admin to confirm (any case); for an account without an e-mail (phone sign-in, B9), its phone number in any usual form (+998 90 123 45 67).",
             "maxLength": 254,
             "minLength": 1,
             "type": "string"
@@ -1810,7 +1810,15 @@
                 "type": "string"
               },
               "email": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null for an account made by phone sign-in (B9), which has no e-mail"
               },
               "id": {
                 "type": "string"
@@ -1854,11 +1862,24 @@
               },
               "status": {
                 "$ref": "#/components/schemas/AdminUserStatus"
+              },
+              "phone": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\+998[0-9]{9}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The phone number, +998 and 9 digits; null when none."
               }
             },
             "required": [
               "id",
               "email",
+              "phone",
               "name",
               "createdAt",
               "lastActiveAt",
@@ -1918,7 +1939,15 @@
             "type": "string"
           },
           "email": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for an account made by phone sign-in (B9), which has no e-mail"
           },
           "id": {
             "type": "string"
@@ -1956,11 +1985,24 @@
           },
           "status": {
             "$ref": "#/components/schemas/AdminUserStatus"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+998[0-9]{9}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The phone number, +998 and 9 digits; null when none."
           }
         },
         "required": [
           "id",
           "email",
+          "phone",
           "name",
           "createdAt",
           "lastActiveAt",
@@ -3242,7 +3284,11 @@
               "APP_UPDATE_REQUIRED",
               "ACCOUNT_BLOCKED",
               "MAINTENANCE",
-              "FEATURE_DISABLED"
+              "FEATURE_DISABLED",
+              "PHONE_CODE_INVALID",
+              "PHONE_CODE_EXPIRED",
+              "PHONE_IN_USE",
+              "SMS_UNAVAILABLE"
             ],
             "type": "string"
           },
@@ -3502,37 +3548,7 @@
             "type": "boolean"
           },
           "user": {
-            "additionalProperties": false,
-            "properties": {
-              "createdAt": {
-                "description": "ISO 8601, UTC",
-                "format": "date-time",
-                "type": "string"
-              },
-              "email": {
-                "type": "string"
-              },
-              "id": {
-                "type": "string"
-              },
-              "name": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              }
-            },
-            "required": [
-              "id",
-              "email",
-              "name",
-              "createdAt"
-            ],
-            "type": "object"
+            "$ref": "#/components/schemas/MeUser"
           }
         },
         "required": [
@@ -3540,6 +3556,61 @@
           "consentRequired"
         ],
         "type": "object"
+      },
+      "MeUser": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "description": "ISO 8601, UTC",
+            "format": "date-time",
+            "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for an account made by phone sign-in (B9), which has no e-mail"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+998[0-9]{9}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner."
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "phone",
+          "name",
+          "createdAt"
+        ],
+        "type": "object",
+        "description": "The signed-in user (GET /api/v1/auth/me)"
       },
       "MediaQuery": {
         "properties": {
@@ -5194,7 +5265,15 @@
           "user": {
             "properties": {
               "email": {
-                "type": "string"
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "null for an account made by phone sign-in (B9), which has no e-mail"
               },
               "id": {
                 "type": "string"
@@ -5240,11 +5319,24 @@
                   }
                 ],
                 "description": "YYYY-MM-DD; null when the user has not given it"
+              },
+              "phone": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^\\+998[0-9]{9}$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner."
               }
             },
             "required": [
               "id",
               "email",
+              "phone",
               "name",
               "birthDate",
               "profile",
@@ -5355,7 +5447,15 @@
             "type": "string"
           },
           "email": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for an account made by phone sign-in (B9), which has no e-mail"
           },
           "id": {
             "type": "string"
@@ -5401,11 +5501,24 @@
               }
             ],
             "description": "YYYY-MM-DD; null when the user has not given it"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+998[0-9]{9}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner."
           }
         },
         "required": [
           "id",
           "email",
+          "phone",
           "name",
           "createdAt",
           "birthDate",
@@ -5470,7 +5583,15 @@
         "additionalProperties": false,
         "properties": {
           "email": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for an account made by phone sign-in (B9), which has no e-mail"
           },
           "id": {
             "type": "string"
@@ -5484,11 +5605,24 @@
                 "type": "null"
               }
             ]
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^\\+998[0-9]{9}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner."
           }
         },
         "required": [
           "id",
           "email",
+          "phone",
           "name"
         ],
         "type": "object"
@@ -7510,6 +7644,10 @@
           "colorProfile": {
             "type": "boolean",
             "description": "The colour profile takes a new analysis."
+          },
+          "smsSignIn": {
+            "type": "boolean",
+            "description": "Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off."
           }
         },
         "required": [
@@ -7520,7 +7658,7 @@
       },
       "AdminFeatureSettings": {
         "additionalProperties": false,
-        "description": "Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.",
+        "description": "Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, which is off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.",
         "properties": {
           "stylist": {
             "type": "boolean",
@@ -7540,6 +7678,14 @@
           },
           "serverAi": {
             "$ref": "#/components/schemas/AdminServerAiSwitches"
+          },
+          "smsSignIn": {
+            "type": "boolean",
+            "description": "SMS orqali kirish: off by default; off refuses the phone sign-in and the linking of a number (FEATURE_DISABLED) and the app hides them."
+          },
+          "serverSms": {
+            "type": "boolean",
+            "description": "The server has an SMS provider configured (LOOKLY_SMS_PROVIDER); without one the phone sign-in stays off whatever the switch says. Read only."
           }
         },
         "required": [
@@ -7547,13 +7693,15 @@
           "colorProfile",
           "visionAi",
           "outfitAi",
-          "serverAi"
+          "serverAi",
+          "smsSignIn",
+          "serverSms"
         ],
         "type": "object"
       },
       "AdminFeatureSettingsRequest": {
         "additionalProperties": false,
-        "description": "The four switches.",
+        "description": "The five switches.",
         "properties": {
           "stylist": {
             "type": "boolean"
@@ -7566,13 +7714,17 @@
           },
           "outfitAi": {
             "type": "boolean"
+          },
+          "smsSignIn": {
+            "type": "boolean"
           }
         },
         "required": [
           "stylist",
           "colorProfile",
           "visionAi",
-          "outfitAi"
+          "outfitAi",
+          "smsSignIn"
         ],
         "type": "object"
       },
@@ -7596,6 +7748,105 @@
           "outfitAi"
         ],
         "type": "object"
+      },
+      "PhoneCodeRequest": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: \"Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting.\""
+          }
+        },
+        "required": [
+          "phone"
+        ]
+      },
+      "PhoneCodeResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A code was sent by SMS. It works once, for expiresInSeconds; a new one can be asked for after resendAfterSeconds.",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+998[0-9]{9}$",
+            "description": "The number the code was sent to, as stored."
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "resendAfterSeconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "phone",
+          "expiresInSeconds",
+          "resendAfterSeconds"
+        ]
+      },
+      "PhoneVerifyRequest": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: \"Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting.\""
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The six digits from the SMS. Anything else is refused on field `code`: \"Kod 6 ta raqamdan iborat bo‘lishi kerak.\""
+          },
+          "deviceName": {
+            "description": "Mobile only: a label for the device in the session list (ignored for web).",
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "code"
+        ]
+      },
+      "PhoneLinkVerifyRequest": {
+        "type": "object",
+        "properties": {
+          "phone": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "description": "An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: \"Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting.\""
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The six digits from the SMS. Anything else is refused on field `code`: \"Kod 6 ta raqamdan iborat bo‘lishi kerak.\""
+          }
+        },
+        "required": [
+          "phone",
+          "code"
+        ]
+      },
+      "PhoneLinkResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "phone": {
+            "type": "string",
+            "pattern": "^\\+998[0-9]{9}$",
+            "description": "The number now linked to the account."
+          }
+        },
+        "required": [
+          "phone"
+        ]
       }
     },
     "securitySchemes": {
@@ -16503,6 +16754,637 @@
           "admin"
         ],
         "x-admin-role": "super_admin"
+      }
+    },
+    "/api/v1/auth/phone/code": {
+      "post": {
+        "operationId": "requestPhoneCode",
+        "summary": "Send a sign-in code by SMS to an Uzbek phone number",
+        "description": "The same answer whether or not the number has an account. At most 5 SMS per number per Tashkent day, 20 per client address per day (200 shared when the server has no trusted client address), and one per number per 60 seconds, counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After: the seconds left of the 60, or to Tashkent midnight). A send the provider refuses is SMS_UNAVAILABLE and counts against no limit. Off (FEATURE_DISABLED) unless the owner switched SMS sign-in on (GET /api/v1/app/version features.smsSignIn). The code is never stored, only its keyed hash; a new code replaces the earlier one (docs/plan/B9.md).",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneCodeResponse"
+                }
+              }
+            },
+            "description": "Code sent"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN (a write from another site)",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | SMS_UNAVAILABLE | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "SMS_UNAVAILABLE",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/phone/verify": {
+      "post": {
+        "operationId": "verifyPhoneCode",
+        "summary": "Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one",
+        "description": "A right code signs the number's account in, or creates an account for a number that has none (no e-mail, no password; 201) and signs it in. A new account has accepted no legal texts: every other route answers CONSENT_REQUIRED until POST /api/v1/legal/consent; the birth date can then be given with PATCH /api/v1/profile. A wrong code is PHONE_CODE_INVALID and its message counts the tries left; the fifth wrong try ends the code. An expired, used or ended code, or none, is PHONE_CODE_EXPIRED: ask for a new one. A blocked account is ACCOUNT_BLOCKED after the right code.",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
+            "in": "header",
+            "name": "X-Atlas-Client",
+            "required": false,
+            "schema": {
+              "enum": [
+                "mobile"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description": "Signed in to the account of the number",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Web mode only: atlas_at and atlas_rt (HttpOnly)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description": "A new account was created for the number and signed in",
+            "headers": {
+              "Set-Cookie": {
+                "description": "Web mode only: atlas_at and atlas_rt (HttpOnly)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR | PHONE_CODE_INVALID | PHONE_CODE_EXPIRED",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              "PHONE_CODE_INVALID",
+              "PHONE_CODE_EXPIRED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/phone/code": {
+      "post": {
+        "operationId": "requestPhoneLinkCode",
+        "summary": "Send a code by SMS to a phone number to link it to the signed-in account",
+        "description": "The account's own number is refused (VALIDATION_ERROR on `phone`). Whether the number belongs to another account is checked only with the right code (verifyPhoneLink). At most 5 SMS per number per Tashkent day, 20 per client address per day (200 shared when the server has no trusted client address), and one per number per 60 seconds, counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After: the seconds left of the 60, or to Tashkent midnight). A send the provider refuses is SMS_UNAVAILABLE and counts against no limit. Off (FEATURE_DISABLED) unless the owner switched SMS sign-in on (GET /api/v1/app/version features.smsSignIn). The code is never stored, only its keyed hash; a new code replaces the earlier one (docs/plan/B9.md).",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneCodeResponse"
+                }
+              }
+            },
+            "description": "Code sent"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | SMS_UNAVAILABLE | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "SMS_UNAVAILABLE",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/profile/phone/verify": {
+      "post": {
+        "operationId": "verifyPhoneLink",
+        "summary": "Link the phone number to the signed-in account with the SMS code (replaces a number linked before)",
+        "description": "The code must be the one sent to this number for this account. A number linked to another account is PHONE_IN_USE (which account is never said). Codes, tries and expiry as in verifyPhoneCode. Afterwards the number signs in to this account.",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PhoneLinkVerifyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneLinkResponse"
+                }
+              }
+            },
+            "description": "Linked"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR | PHONE_CODE_INVALID | PHONE_CODE_EXPIRED",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              "PHONE_CODE_INVALID",
+              "PHONE_CODE_EXPIRED"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PHONE_IN_USE",
+            "x-error-codes": [
+              "PHONE_IN_USE"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | MAINTENANCE",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
       }
     }
   },

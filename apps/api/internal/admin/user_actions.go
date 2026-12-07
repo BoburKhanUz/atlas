@@ -37,6 +37,9 @@ const (
 	MsgNotBlocked     = "Foydalanuvchi bloklanmagan"
 	MsgEmailMismatch  = "E-mail foydalanuvchinikiga mos kelmadi"
 	MsgEmailRequired  = "Tasdiqlash uchun foydalanuvchining e-mailini kiriting"
+	// MsgPhoneMismatch: an account without an e-mail (phone sign-in, B9) is
+	// confirmed by its phone number, typed in the same field.
+	MsgPhoneMismatch = "Telefon raqami foydalanuvchinikiga mos kelmadi"
 )
 
 // BlockReasons are the reasons an admin picks from (Spam, Qoidabuzarlik,
@@ -95,6 +98,32 @@ func (u *UserActions) take(ctx context.Context, who Identity) error {
 
 // lockUser locks the user the action is on (after the session families,
 // in the session protocol's order).
+// userLabel names a user in the audit log: the e-mail, or for an account
+// without one (phone sign-in, B9) the phone number.
+func userLabel(email, phone *string) string {
+	switch {
+	case email != nil:
+		return *email
+	case phone != nil:
+		return *phone
+	}
+	return ""
+}
+
+// confirmed: what the Super Admin typed to confirm a deletion is the
+// account's e-mail (any case) or, for an account without one, its phone
+// number in any form people type it.
+func confirmed(typed string, email, phone *string) bool {
+	if email != nil {
+		return strings.EqualFold(strings.TrimSpace(typed), *email)
+	}
+	if phone != nil {
+		n, ok := platform.NormalizeUzPhone(typed)
+		return ok && n == *phone
+	}
+	return false
+}
+
 func lockUser(ctx context.Context, q *store.Queries, userID string) (store.LockUserForAdminRow, error) {
 	row, err := q.LockUserForAdmin(ctx, userID)
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -157,7 +186,7 @@ func (u *UserActions) Block(ctx context.Context, who Identity, userID, reason st
 		}
 		return audit(ctx, q, at, Entry{
 			AdminID: who.AdminID, AdminEmail: who.Email, Action: ActionUserBlocked,
-			TargetType: "user", TargetID: row.ID, TargetLabel: row.Email, Details: details, IP: who.IP,
+			TargetType: "user", TargetID: row.ID, TargetLabel: userLabel(row.Email, row.Phone), Details: details, IP: who.IP,
 		})
 	})
 	return block, err
@@ -183,7 +212,7 @@ func (u *UserActions) Unblock(ctx context.Context, who Identity, userID string) 
 		}
 		return audit(ctx, q, u.service.now(), Entry{
 			AdminID: who.AdminID, AdminEmail: who.Email, Action: ActionUserUnblocked,
-			TargetType: "user", TargetID: row.ID, TargetLabel: row.Email, IP: who.IP,
+			TargetType: "user", TargetID: row.ID, TargetLabel: userLabel(row.Email, row.Phone), IP: who.IP,
 		})
 	})
 }
@@ -209,8 +238,12 @@ func (u *UserActions) Delete(ctx context.Context, who Identity, userID, typedEma
 			return err
 		}
 		var details []apierr.Detail
-		if !strings.EqualFold(strings.TrimSpace(typedEmail), row.Email) {
-			details = append(details, apierr.Detail{Path: "email", Message: MsgEmailMismatch})
+		if !confirmed(typedEmail, row.Email, row.Phone) {
+			message := MsgEmailMismatch
+			if row.Email == nil {
+				message = MsgPhoneMismatch
+			}
+			details = append(details, apierr.Detail{Path: "email", Message: message})
 		}
 		ok, err := u.codes.UseCodeTx(ctx, tx, who.AdminID, code)
 		if err != nil {
@@ -224,7 +257,7 @@ func (u *UserActions) Delete(ctx context.Context, who Identity, userID, typedEma
 		}
 		return audit(ctx, q, u.service.now(), Entry{
 			AdminID: who.AdminID, AdminEmail: who.Email, Action: ActionUserDeleted,
-			TargetType: "user", TargetID: row.ID, TargetLabel: row.Email, IP: who.IP,
+			TargetType: "user", TargetID: row.ID, TargetLabel: userLabel(row.Email, row.Phone), IP: who.IP,
 		})
 	})
 }

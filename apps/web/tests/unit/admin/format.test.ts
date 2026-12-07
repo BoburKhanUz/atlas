@@ -13,6 +13,9 @@ import {
   tashkentDateTime,
   tashkentDay,
   auditTime,
+  accountName,
+  formatPhone,
+  normalizeUzPhone,
 } from '@/lib/admin/format'
 
 const nb = ' ' // the thousands separator: a space that never breaks a number across lines
@@ -116,5 +119,27 @@ describe('admin number and time formats (docs/plan/B8.md: "1 232", Tashkent time
     expect(auditTime('2026-12-04T18:59:00Z', now)).toBe('04.12 23:59')
     expect(auditTime('2026-11-05T05:42:00Z', now)).toBe('05.11 10:42') // the same day of an earlier month
     expect(auditTime('2025-12-31T10:00:00Z', now)).toBe('31.12.2025 15:00')
+  })
+})
+
+describe('phone numbers in the admin panel (B9: +998 numbers only)', () => {
+  it('shows a stored number in groups, and anything else as it is', () => {
+    expect(formatPhone('+998901234567')).toBe('+998 90 123 45 67')
+    expect(formatPhone('+99890123456')).toBe('+99890123456')
+  })
+
+  it('reads a typed number as the server does', () => {
+    for (const typed of ['+998901234567', ' +998 90 123 45 67 ', '998901234567', '90 123 45 67', '(90) 123-45-67', '+998 (90) 123-45-67']) {
+      expect(normalizeUzPhone(typed), typed).toBe('+998901234567')
+    }
+    for (const typed of ['', '+901234567', '+7 901 234 56 78', '99890123456', '9989012345678', '+998+901234567', '(+998901234567', '90.123.45.67', '٩٠١٢٣٤٥٦٧', 'a90 123 45 67']) {
+      expect(normalizeUzPhone(typed), typed).toBeNull()
+    }
+  })
+
+  it('names an account by its e-mail, else its number', () => {
+    expect(accountName({ id: 'u1', email: 'a@example.test', phone: '+998901234567' })).toBe('a@example.test')
+    expect(accountName({ id: 'u1', email: null, phone: '+998901234567' })).toBe('+998 90 123 45 67')
+    expect(accountName({ id: 'u1', email: null, phone: null })).toBe('u1')
   })
 })

@@ -33,3 +33,28 @@ func TestTheFeatureSwitchesAreOnUnlessTurnedOff(t *testing.T) {
 		}
 	}
 }
+
+// The SMS sign-in switch (B9) is the other way round: off unless stored as
+// "true", so nothing stored, a value that is not valid and a policy that
+// could not be read all leave it off.
+func TestTheSMSSignInSwitchIsOffUnlessTurnedOn(t *testing.T) {
+	t.Parallel()
+	if appsettings.PolicyFrom(nil).Features.SMSSignInOn || (appsettings.Features{}).SMSSignInOn {
+		t.Error("on with nothing stored")
+	}
+	if !appsettings.PolicyFrom(map[string]string{appsettings.KeyFeatureSMSSignIn: "true"}).Features.SMSSignInOn {
+		t.Error("off when stored as true")
+	}
+	for _, v := range []string{"false", "yes", "1", "TRUE"} {
+		p := appsettings.PolicyFrom(map[string]string{appsettings.KeyFeatureSMSSignIn: v})
+		if p.Features.SMSSignInOn {
+			t.Errorf("%q: on", v)
+		}
+		if invalid := slices.Contains(p.Invalid, appsettings.KeyFeatureSMSSignIn); invalid == (v == "false") {
+			t.Errorf("%q: named invalid %v", v, invalid)
+		}
+	}
+	if !slices.Contains(appsettings.FeatureKeys, appsettings.KeyFeatureSMSSignIn) {
+		t.Error("the switch is not one of the feature keys")
+	}
+}

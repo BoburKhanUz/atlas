@@ -57,6 +57,11 @@ DELETE FROM "SessionFamily"
 -- name: DeleteExpiredResetTokens :execrows
 DELETE FROM "PasswordResetToken" WHERE "expiresAt" <= atlas_now();
 
+-- name: DeleteOldPhoneCodes :execrows
+-- SMS codes (B9) a day after they expired: kept that long for abuse
+-- investigation (the address they were asked from), then removed.
+DELETE FROM "PhoneCode" WHERE "expiresAt" <= atlas_now() - interval '1 day';
+
 -- name: DeleteExpiredIdempotencyKeys :execrows
 DELETE FROM "IdempotencyKey" WHERE "expiresAt" <= atlas_now();
 

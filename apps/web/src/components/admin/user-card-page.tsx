@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useTranslations } from 'next-intl'
 import { Ban, BarChart3, CircleCheck, Sparkles, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import { AdminApiError, adminSend, errorText } from '@/lib/admin/api'
-import { formatCount, tashkentDateTime } from '@/lib/admin/format'
+import { accountName, formatCount, formatPhone, normalizeUzPhone, tashkentDateTime } from '@/lib/admin/format'
 import { AI_PART_LABELS, BLOCK_REASON_LABELS, CLIENT_LABELS, USER_STATUS_LABELS, type BlockReason } from '@/lib/admin/labels'
 import type { AdminUserBlock, AdminUserCard } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
@@ -176,14 +176,22 @@ function UnblockDialog({ userId, open, onClose, onOutcome }: { userId: string; o
   )
 }
 
-function DeleteDialog({ userId, email, open, onClose, onDeleted }: { userId: string; email: string; open: boolean; onClose: () => void; onDeleted: () => void }) {
+/** What the Super Admin types to confirm a deletion: the e-mail, or for a phone-only account (B9) the number. */
+type DeleteConfirmation = { email: string } | { phone: string }
+
+function DeleteDialog({ userId, confirm, open, onClose, onDeleted }: { userId: string; confirm: DeleteConfirmation; open: boolean; onClose: () => void; onDeleted: () => void }) {
   const t = useTranslations('admin.user')
   const [typed, setTyped] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  // The same check the server makes (trimmed, any case); the server checks it again.
-  const matches = typed.trim().toLowerCase() === email.toLowerCase()
+  // The same check the server makes (the e-mail trimmed, in any case; the number as typed, read as +998 and 9 digits);
+  // the server checks it again. Either goes in the request's "email".
+  const matches = 'email' in confirm ? typed.trim().toLowerCase() === confirm.email.toLowerCase() : normalizeUzPhone(typed) === confirm.phone
+  const field =
+    'email' in confirm
+      ? { label: t('deleteEmail'), hint: t('deleteEmailHint', { email: confirm.email }) }
+      : { label: t('deletePhone'), hint: t('deletePhoneHint', { phone: formatPhone(confirm.phone) }) }
   const close = () => {
     setTyped('')
     setCode('')
@@ -208,7 +216,7 @@ function DeleteDialog({ userId, email, open, onClose, onDeleted }: { userId: str
     <Dialog open={open} title={t('deleteTitle')} tone="danger" busy={busy} onClose={close}>
       <form onSubmit={submit} className="flex flex-col gap-4">
         <p className="rounded-xl bg-destructive-soft px-3 py-2.5 text-[15px] font-medium text-destructive">{t('deleteIntro')}</p>
-        <Field label={t('deleteEmail')} hint={t('deleteEmailHint', { email })} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} maxLength={254} />
+        <Field label={field.label} hint={field.hint} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} maxLength={254} />
         <Field
           label={t('deleteCode')}
           hint={t('deleteCodeHint')}
@@ -269,7 +277,7 @@ function CardBody({ card, update, reload }: { card: AdminUserCard; update: (chan
 
   if (deleted) {
     return (
-      <AdminPage title={user.email} back={{ href: '/admin/users', label: t('back') }}>
+      <AdminPage title={accountName(user)} back={{ href: '/admin/users', label: t('back') }}>
         <div className={cn(CARD, 'flex flex-col gap-4 p-6')}>
           <Notice notice={{ tone: 'done', text: t('deleted') }} />
           <p className="text-[15px] text-muted-foreground">{t('deletedHint')}</p>
@@ -283,7 +291,7 @@ function CardBody({ card, update, reload }: { card: AdminUserCard; update: (chan
 
   return (
     <AdminPage
-      title={user.email}
+      title={accountName(user)}
       back={{ href: '/admin/users', label: t('back') }}
       subtitle={
         <span className="flex flex-wrap items-center gap-2">
@@ -332,6 +340,7 @@ function CardBody({ card, update, reload }: { card: AdminUserCard; update: (chan
             <Line label={t('joined')}>{tashkentDateTime(user.createdAt)}</Line>
             <Line label={t('lastActive')}>{user.lastActiveAt ? tashkentDateTime(user.lastActiveAt) : unknown}</Line>
             <Line label={t('lastClient')}>{user.lastClient ? CLIENT_LABELS[user.lastClient] : unknown}</Line>
+            {user.email !== null && user.phone !== null && <Line label={t('phone')}>{formatPhone(user.phone)}</Line>}
           </dl>
         </Card>
         <Card title={t('counts')} icon={BarChart3}>
@@ -381,7 +390,7 @@ function CardBody({ card, update, reload }: { card: AdminUserCard; update: (chan
       {admin.role === 'super_admin' && (
         <DeleteDialog
           userId={user.id}
-          email={user.email}
+          confirm={user.email !== null ? { email: user.email } : { phone: user.phone ?? '' }}
           open={dialog === 'delete'}
           onClose={() => setDialog(null)}
           onDeleted={() => {

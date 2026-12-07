@@ -27,7 +27,7 @@ SELECT "id", "userId", "familyId", "tokenHash", "expiresAt", "revokedAt", "repla
 SELECT "value" FROM "SystemMarker" WHERE "key" = 'legacyCutoverAt';
 
 -- name: SessionUser :one
-SELECT "id", "email", "name" FROM "User" WHERE "id" = $1;
+SELECT "id", "email", "phone", "name" FROM "User" WHERE "id" = $1;
 
 -- name: CreateSessionFamily :exec
 INSERT INTO "SessionFamily" ("id", "userId", "clientType", "createdAt", "absoluteExpiresAt")

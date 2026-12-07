@@ -91,6 +91,11 @@ func (m *ResetMailer) Send(ctx context.Context, userID string, requestedAt time.
 	} else if err != nil {
 		return fmt.Errorf("load user %s: %w", userID, err)
 	}
+	if user.Email == nil {
+		// An account without an e-mail (phone sign-in, B9) is never found by
+		// the request's look-up; one whose e-mail went meanwhile gets nothing.
+		return nil
+	}
 	token := auth.NewRefreshToken() // 32 random bytes, base64url
 	tokenHash := auth.HashToken(token)
 	err = q.CreateResetToken(ctx, store.CreateResetTokenParams{
@@ -102,7 +107,7 @@ func (m *ResetMailer) Send(ctx context.Context, userID string, requestedAt time.
 	} else if err != nil {
 		return fmt.Errorf("store the reset link of user %s: %w", userID, err)
 	}
-	if err := m.sender.Send(ctx, ResetEmail(user.Email, ResetLink(m.origin, token))); err != nil {
+	if err := m.sender.Send(ctx, ResetEmail(*user.Email, ResetLink(m.origin, token))); err != nil {
 		// The link never left: it must not stay valid. (The job's own
 		// context may be the reason the send failed.)
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)

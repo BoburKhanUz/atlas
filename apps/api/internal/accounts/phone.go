@@ -1,0 +1,450 @@
+package accounts
+
+import (
+	"context"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"math/big"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"lookly/internal/apierr"
+	"lookly/internal/platform"
+	"lookly/internal/ratelimit"
+	"lookly/internal/session"
+	"lookly/internal/sms"
+	"lookly/internal/store"
+)
+
+// Sign-in with a phone number and an SMS code, and linking a number to an
+// account (B9, docs/plan/B9.md; owner decisions of 2026-12-07).
+
+// SMSSender sends one text message (internal/sms).
+type SMSSender interface {
+	Send(ctx context.Context, phone, text string) error
+}
+
+// The code's rules (owner decisions).
+const (
+	PhoneCodeTTL      = 5 * time.Minute
+	PhoneCodeResend   = 60 * time.Second
+	PhoneCodeMaxTries = 5
+	// smsSendTimeout bounds the provider's call; the request waits for it.
+	smsSendTimeout = 10 * time.Second
+)
+
+// The SMS limits. Every request for a code that passes validation counts,
+// for sign-in and linking together; a send that fails is given back. The
+// daily limits' windows end at Tashkent midnight (see dayHit).
+var (
+	SMSPerNumberResend = ratelimit.Rule{Name: "sms:number:resend", Limit: 1, Window: PhoneCodeResend}
+	SMSPerNumberDay    = ratelimit.Rule{Name: "sms:number:day", Limit: 5}
+	SMSPerAddressDay   = ratelimit.Rule{Name: "sms:address:day", Limit: 20}
+	// SMSSharedDay applies when the client's address is not known (no
+	// trusted proxy): one bucket for everybody (B2's rule).
+	SMSSharedDay = ratelimit.Rule{Name: "sms:shared:day", Limit: 200}
+)
+
+// Messages of the phone operations.
+const (
+	msgResendTooSoon     = "Yangi kodni so‘rashdan oldin biroz kuting."
+	msgNumberDayUsed     = "Bugun bu raqamga yuboriladigan kodlar soni tugadi. Ertaga qayta urinib ko‘ring."
+	msgAddressDayUsed    = "Bugun juda ko‘p kod so‘raldi. Ertaga qayta urinib ko‘ring."
+	msgFiveWrongTries    = "Kod 5 marta noto‘g‘ri kiritildi. Yangi kod so‘rang."
+	msgWrongCodeTriesFmt = "Kod noto‘g‘ri. Yana %d marta urinib ko‘rishingiz mumkin."
+	// MsgPhoneAlreadyYours: the number to link is the account's own.
+	MsgPhoneAlreadyYours = "Bu raqam hisobingizga allaqachon bog‘langan."
+)
+
+// The purposes of a code, as stored.
+const (
+	purposeSignIn = "sign_in"
+	purposeLink   = "link"
+)
+
+// CodeSent answers a request for a code.
+type CodeSent struct {
+	Phone       string
+	ExpiresIn   time.Duration
+	ResendAfter time.Duration
+}
+
+// SMSAvailable reports whether the server can send codes at all (a
+// provider is configured).
+func (s *Service) SMSAvailable() bool { return s != nil && s.sms != nil }
+
+// codeKeyFrom derives the key of the codes' hashes from the server's
+// signing secret, for this use only (as the rate limiter derives its own).
+func codeKeyFrom(secret []byte) []byte {
+	derive := hmac.New(sha256.New, secret)
+	derive.Write([]byte("lookly sms code hashes v1"))
+	return derive.Sum(nil)
+}
+
+// codeHash is the stored form of a code: a keyed hash over the purpose,
+// the number, the account (for a link) and the code. Without the server's
+// secret a copy of the table does not give the codes.
+func (s *Service) codeHash(purpose, phone, userID, code string) string {
+	mac := hmac.New(sha256.New, s.codeKey)
+	for _, part := range []string{purpose, phone, userID} {
+		mac.Write([]byte(part))
+		mac.Write([]byte{0}) // no part holds NUL: parts cannot run together
+	}
+	mac.Write([]byte(code))
+	return hex.EncodeToString(mac.Sum(nil))
+}
+
+// sameCode compares a code with a stored hash in constant time.
+func (s *Service) sameCode(storedHash, purpose, phone, userID, code string) bool {
+	return hmac.Equal([]byte(storedHash), []byte(s.codeHash(purpose, phone, userID, code)))
+}
+
+// newCode is six random digits.
+func newCode() (string, error) {
+	n, err := rand.Int(rand.Reader, big.NewInt(1_000_000))
+	if err != nil {
+		return "", fmt.Errorf("make a code: %w", err)
+	}
+	return fmt.Sprintf("%06d", n.Int64()), nil
+}
+
+// dayHit is one attempt under a daily rule: the bucket is the subject's on
+// the Tashkent date of now, and its window ends at the next Tashkent
+// midnight, so Retry-After says when the day ends.
+func dayHit(r ratelimit.Rule, now time.Time, subject string) ratelimit.Hit {
+	wall := platform.TashkentWall(now)
+	midnight := wall.Truncate(24 * time.Hour).Add(24 * time.Hour)
+	r.Window = midnight.Sub(wall)
+	return r.For(wall.Format("2006-01-02") + "|" + subject)
+}
+
+// takeSMSLimits counts a request for a code to phone against the limits,
+// one rule after another so that a refusal names the limit reached; a
+// refused request is counted nowhere. It returns the hits to give back if
+// the send fails.
+func (s *Service) takeSMSLimits(ctx context.Context, phone string, c Client) ([]ratelimit.Hit, error) {
+	now, err := store.New(s.pool).PhoneClock(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("read the database clock: %w", err)
+	}
+	client := dayHit(SMSSharedDay, now, "all")
+	if c.HasAddr {
+		client = dayHit(SMSPerAddressDay, now, ratelimit.AddressSubject(c.Addr))
+	}
+	steps := []struct {
+		hit     ratelimit.Hit
+		message string
+	}{
+		{SMSPerNumberResend.For(phone), msgResendTooSoon},
+		{dayHit(SMSPerNumberDay, now, phone), msgNumberDayUsed},
+		{client, msgAddressDayUsed},
+	}
+	var taken []ratelimit.Hit
+	for _, step := range steps {
+		decision, err := s.limiter.Take(ctx, step.hit)
+		if err == nil && decision.Allowed {
+			taken = append(taken, step.hit)
+			continue
+		}
+		s.giveBack(ctx, taken)
+		if err != nil {
+			return nil, err
+		}
+		e := apierr.With(apierr.RateLimited, step.message)
+		e.RetryAfter = decision.RetryAfter
+		return nil, e
+	}
+	return taken, nil
+}
+
+func (s *Service) giveBack(ctx context.Context, hits []ratelimit.Hit) {
+	if len(hits) == 0 {
+		return
+	}
+	if err := s.limiter.Refund(context.WithoutCancel(ctx), hits...); err != nil {
+		s.log.WarnContext(ctx, "sms: the request could not be given back to the rate limiter", "err", err.Error())
+	}
+}
+
+// RequestSignInCode sends a sign-in code to phone (normalised by the
+// caller). It answers the same whether the number has an account or not.
+func (s *Service) RequestSignInCode(ctx context.Context, phone string, c Client) (CodeSent, error) {
+	return s.requestCode(ctx, purposeSignIn, phone, "", c)
+}
+
+// RequestLinkCode sends a code for linking phone to the user's account.
+// Whether another account has the number is not said here (see VerifyLink).
+func (s *Service) RequestLinkCode(ctx context.Context, userID, phone string, c Client) (CodeSent, error) {
+	current, err := store.New(s.pool).UserPhone(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return CodeSent{}, apierr.New(apierr.Unauthorized) // deleted after the gate let the request in
+	} else if err != nil {
+		return CodeSent{}, fmt.Errorf("look up the user's number: %w", err)
+	}
+	if current != nil && *current == phone {
+		return CodeSent{}, apierr.Validation(MsgPhoneAlreadyYours, apierr.Detail{Path: "phone", Message: MsgPhoneAlreadyYours})
+	}
+	return s.requestCode(ctx, purposeLink, phone, userID, c)
+}
+
+func (s *Service) requestCode(ctx context.Context, purpose, phone, userID string, c Client) (CodeSent, error) {
+	if s.sms == nil {
+		return CodeSent{}, apierr.New(apierr.FeatureDisabled)
+	}
+	hits, err := s.takeSMSLimits(ctx, phone, c)
+	if err != nil {
+		return CodeSent{}, err
+	}
+	code, err := newCode()
+	if err != nil {
+		s.giveBack(ctx, hits)
+		return CodeSent{}, err
+	}
+	hash := s.codeHash(purpose, phone, userID, code)
+	var ip *string
+	if c.HasAddr {
+		a := c.Addr.String()
+		ip = &a
+	}
+	q := store.New(s.pool)
+	ttl := PhoneCodeTTL.Seconds()
+	var id string
+	if purpose == purposeSignIn {
+		id, err = q.PutSignInCode(ctx, store.PutSignInCodeParams{ID: platform.NewID(), Phone: phone, CodeHash: hash, TtlSeconds: ttl, Ip: ip})
+	} else {
+		id, err = q.PutLinkCode(ctx, store.PutLinkCodeParams{ID: platform.NewID(), Phone: phone, UserID: userID, CodeHash: hash, TtlSeconds: ttl, Ip: ip})
+	}
+	if err != nil {
+		s.giveBack(ctx, hits)
+		return CodeSent{}, fmt.Errorf("store the code: %w", err)
+	}
+
+	// Sent in the request, bounded, and not cut short by a client that
+	// stops waiting: what the answer says matches what was sent.
+	sendCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), smsSendTimeout)
+	err = s.sms.Send(sendCtx, phone, sms.CodeText(code))
+	cancel()
+	if err != nil {
+		// Nothing was sent (or nothing is known to have been): no code is
+		// left behind and nothing stays counted.
+		if derr := store.New(s.pool).DeleteUnsentPhoneCode(context.WithoutCancel(ctx), store.DeleteUnsentPhoneCodeParams{ID: id, CodeHash: hash}); derr != nil {
+			s.log.WarnContext(ctx, "sms: the unsent code could not be removed", "err", derr.Error())
+		}
+		s.giveBack(ctx, hits)
+		s.log.WarnContext(ctx, "sms: the code could not be sent", "purpose", purpose, "phone", platform.MaskPhone(phone), "err", err.Error())
+		return CodeSent{}, apierr.New(apierr.SmsUnavailable)
+	}
+	s.log.InfoContext(ctx, "sms: code sent", "purpose", purpose, "phone", platform.MaskPhone(phone))
+	return CodeSent{Phone: phone, ExpiresIn: PhoneCodeTTL, ResendAfter: PhoneCodeResend}, nil
+}
+
+// codeOutcome is what a try on a code came to, decided inside the code's
+// transaction and answered after it committed (a wrong try must stay
+// counted).
+type codeOutcome int
+
+const (
+	codeRight codeOutcome = iota
+	codeExpired
+	codeWrong
+	codeFiveWrong
+)
+
+func (o codeOutcome) err(triesLeft int) error {
+	switch o {
+	case codeExpired:
+		return apierr.New(apierr.PhoneCodeExpired)
+	case codeFiveWrong:
+		return apierr.With(apierr.PhoneCodeExpired, msgFiveWrongTries)
+	case codeWrong:
+		return apierr.With(apierr.PhoneCodeInvalid, fmt.Sprintf(msgWrongCodeTriesFmt, triesLeft))
+	}
+	return nil
+}
+
+// tryCode decides a try on a locked code row: an expired or used-up code
+// is removed; otherwise the try is counted before the code is compared,
+// and a right code is removed (it works once).
+func (s *Service) tryCode(ctx context.Context, q *store.Queries, id, storedHash string, attempts int32, expired bool, purpose, phone, userID, code string) (codeOutcome, int, error) {
+	if expired || attempts >= PhoneCodeMaxTries {
+		if err := q.DeletePhoneCode(ctx, id); err != nil {
+			return 0, 0, fmt.Errorf("remove the code: %w", err)
+		}
+		return codeExpired, 0, nil
+	}
+	tries, err := q.CountPhoneCodeTry(ctx, id)
+	if err != nil {
+		return 0, 0, fmt.Errorf("count the try: %w", err)
+	}
+	if !s.sameCode(storedHash, purpose, phone, userID, code) {
+		if tries >= PhoneCodeMaxTries {
+			if err := q.DeletePhoneCode(ctx, id); err != nil {
+				return 0, 0, fmt.Errorf("remove the code: %w", err)
+			}
+			return codeFiveWrong, 0, nil
+		}
+		return codeWrong, PhoneCodeMaxTries - int(tries), nil
+	}
+	if err := q.DeletePhoneCode(ctx, id); err != nil {
+		return 0, 0, fmt.Errorf("remove the code: %w", err)
+	}
+	return codeRight, 0, nil
+}
+
+// VerifySignIn signs in with a code sent to phone: to the number's account,
+// or to a new account made for it (created true). A new account has no
+// e-mail, no password and no consent yet: the app asks for the consent
+// next (CONSENT_REQUIRED), as after an e-mail registration.
+func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client) (session.User, session.Issued, bool, error) {
+	if s.sms == nil {
+		return session.User{}, session.Issued{}, false, apierr.New(apierr.FeatureDisabled)
+	}
+	var (
+		outcome   codeOutcome
+		triesLeft int
+		user      session.User
+		created   bool
+		blocked   bool
+	)
+	attempt := func(tx pgx.Tx) error {
+		q := store.New(tx)
+		created, blocked = false, false
+		row, err := q.LockSignInCode(ctx, phone)
+		if errors.Is(err, pgx.ErrNoRows) {
+			outcome = codeExpired
+			return nil
+		} else if err != nil {
+			return fmt.Errorf("look up the code: %w", err)
+		}
+		outcome, triesLeft, err = s.tryCode(ctx, q, row.ID, row.CodeHash, row.Attempts, row.Expired, purposeSignIn, phone, "", code)
+		if err != nil || outcome != codeRight {
+			return err
+		}
+		found, err := q.UserByPhone(ctx, phone)
+		switch {
+		case err == nil:
+			user = session.User{ID: found.ID, Email: found.Email, Phone: found.Phone, Name: found.Name}
+			blocked = found.BlockedAt != nil
+			return nil
+		case !errors.Is(err, pgx.ErrNoRows):
+			return fmt.Errorf("look up the number's account: %w", err)
+		}
+		number := phone
+		user = session.User{ID: platform.NewID(), Phone: &number}
+		if err := q.CreatePhoneUser(ctx, store.CreatePhoneUserParams{ID: user.ID, Phone: phone}); err != nil {
+			return fmt.Errorf("create the user: %w", err)
+		}
+		if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
+			return fmt.Errorf("create the profile: %w", err)
+		}
+		if err := q.CreateUserPreferences(ctx, store.CreateUserPreferencesParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
+			return fmt.Errorf("create the preferences: %w", err)
+		}
+		created = true
+		return nil
+	}
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, attempt)
+	if isUniqueViolation(err, "User_phone_key") {
+		// The number was linked to an account while this one was being
+		// made: the whole try is rolled back and run again, and then finds
+		// that account.
+		err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, attempt)
+	}
+	if err != nil {
+		return session.User{}, session.Issued{}, false, err
+	}
+	if outcome != codeRight {
+		return session.User{}, session.Issued{}, false, outcome.err(triesLeft)
+	}
+	// A blocked account (B8) is told so after the right code, as after a
+	// right password; the code is used up.
+	if blocked {
+		return session.User{}, session.Issued{}, false, apierr.New(apierr.AccountBlocked)
+	}
+	if created {
+		s.log.InfoContext(ctx, "phone sign-in: account created", "userId", user.ID, "phone", platform.MaskPhone(phone))
+	}
+	issued, err := s.sessions.Start(ctx, user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName})
+	if err != nil {
+		var pg *pgconn.PgError
+		if errors.As(err, &pg) && pg.Code == foreignKeyViolation {
+			// The account was deleted after the code was checked.
+			return session.User{}, session.Issued{}, false, apierr.New(apierr.PhoneCodeExpired)
+		}
+		return session.User{}, session.Issued{}, false, err
+	}
+	return user, issued, created, nil
+}
+
+// VerifyLink links phone to the user's account with the code sent to it,
+// replacing the account's earlier number. A number another account has is
+// refused (PHONE_IN_USE) without saying which account, and only after the
+// right code: asking for a code never tells whether a number is taken.
+func (s *Service) VerifyLink(ctx context.Context, userID, phone, code string) (string, error) {
+	if s.sms == nil {
+		return "", apierr.New(apierr.FeatureDisabled)
+	}
+	var (
+		outcome   codeOutcome
+		triesLeft int
+		taken     bool
+	)
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		row, err := q.LockLinkCode(ctx, userID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			outcome = codeExpired
+			return nil
+		} else if err != nil {
+			return fmt.Errorf("look up the code: %w", err)
+		}
+		if row.Phone != phone {
+			// The code was sent to another number: no code for this one
+			// (and the try is not counted against the other number's).
+			outcome = codeExpired
+			return nil
+		}
+		outcome, triesLeft, err = s.tryCode(ctx, q, row.ID, row.CodeHash, row.Attempts, row.Expired, purposeLink, phone, userID, code)
+		if err != nil || outcome != codeRight {
+			return err
+		}
+		if taken, err = q.PhoneTakenByOther(ctx, store.PhoneTakenByOtherParams{Phone: phone, UserID: userID}); err != nil || taken {
+			return err // taken: the code stays used up
+		}
+		n, err := q.SetUserPhone(ctx, store.SetUserPhoneParams{Phone: phone, ID: userID})
+		if err != nil {
+			return fmt.Errorf("link the number: %w", err)
+		}
+		if n == 0 {
+			return apierr.New(apierr.Unauthorized) // the account was deleted meanwhile
+		}
+		return nil
+	})
+	if isUniqueViolation(err, "User_phone_key") {
+		// Another account took the number between the check and the
+		// update (two links at once).
+		return "", apierr.New(apierr.PhoneInUse)
+	}
+	if err != nil {
+		return "", err
+	}
+	if outcome != codeRight {
+		return "", outcome.err(triesLeft)
+	}
+	if taken {
+		return "", apierr.New(apierr.PhoneInUse)
+	}
+	s.log.InfoContext(ctx, "phone linked", "userId", userID, "phone", platform.MaskPhone(phone))
+	return phone, nil
+}
+
+func isUniqueViolation(err error, constraint string) bool {
+	var pg *pgconn.PgError
+	return errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == constraint
+}

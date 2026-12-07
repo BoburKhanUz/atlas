@@ -54,7 +54,7 @@ lib/src/model/legal_response.dart
 lib/src/model/legal_section.dart
 lib/src/model/login_request.dart
 lib/src/model/me_response.dart
-lib/src/model/me_response_user.dart
+lib/src/model/me_user.dart
 lib/src/model/media_query.dart
 lib/src/model/mobile_auth_response.dart
 lib/src/model/mobile_logout_request.dart
@@ -89,6 +89,11 @@ lib/src/model/outfit_summary.dart
 lib/src/model/outfit_summary_item.dart
 lib/src/model/password_forgot_request.dart
 lib/src/model/password_reset_request.dart
+lib/src/model/phone_code_request.dart
+lib/src/model/phone_code_response.dart
+lib/src/model/phone_link_response.dart
+lib/src/model/phone_link_verify_request.dart
+lib/src/model/phone_verify_request.dart
 lib/src/model/preferences_row.dart
 lib/src/model/profile_patch_request.dart
 lib/src/model/profile_patch_request_preferences.dart

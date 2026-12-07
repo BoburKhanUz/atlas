@@ -15,6 +15,7 @@ abstract final class ProfileLimits {
 class ProfileData {
   const ProfileData({
     required this.email,
+    this.phone,
     required this.name,
     this.preferredStyles = const {},
     this.dislikedStyles = const {},
@@ -23,7 +24,11 @@ class ProfileData {
     this.createdAt,
   });
 
-  final String email;
+  /// Null for an account made by phone sign-in (B9).
+  final String? email;
+
+  /// The linked number (`+998` and 9 digits), null when none.
+  final String? phone;
   final String? name;
   final Set<StyleOption> preferredStyles;
   final Set<StyleOption> dislikedStyles;

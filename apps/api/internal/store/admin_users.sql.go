@@ -49,7 +49,7 @@ func (q *Queries) AdminUserAIUse(ctx context.Context, userID string) ([]AdminUse
 }
 
 const adminUserCard = `-- name: AdminUserCard :one
-SELECT u."id", u."email", u."name", u."createdAt",
+SELECT u."id", u."email", u."phone", u."name", u."createdAt",
        u."blockedAt", u."blockedReason", u."blockedNote", a."email" AS blocked_by,
        (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,
        (SELECT count(*) FROM "Outfit" o WHERE o."userId" = u."id" AND o."isSaved")::int AS saved_outfits,
@@ -70,7 +70,8 @@ SELECT u."id", u."email", u."name", u."createdAt",
 
 type AdminUserCardRow struct {
 	ID              string
-	Email           string
+	Email           *string
+	Phone           *string
 	Name            *string
 	CreatedAt       time.Time
 	BlockedAt       *time.Time
@@ -94,6 +95,7 @@ func (q *Queries) AdminUserCard(ctx context.Context, id string) (AdminUserCardRo
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Phone,
 		&i.Name,
 		&i.CreatedAt,
 		&i.BlockedAt,
@@ -140,21 +142,28 @@ func (q *Queries) BlockUser(ctx context.Context, arg BlockUserParams) error {
 const countAdminUsers = `-- name: CountAdminUsers :one
 SELECT count(*)::int AS total
   FROM "User" u
- WHERE ($1::text IS NULL OR strpos(lower(u."email"), $1::text) > 0)
-   AND ($2::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = $2::boolean)
-   AND ($3::int = 0
-        OR u."createdAt" >= ((atlas_now() + interval '5 hours')::date - ($3::int - 1)) - interval '5 hours')
+ WHERE ($1::text IS NULL OR strpos(lower(u."email"), $1::text) > 0
+                OR strpos(u."phone", $2::text) > 0)
+   AND ($3::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = $3::boolean)
+   AND ($4::int = 0
+        OR u."createdAt" >= ((atlas_now() + interval '5 hours')::date - ($4::int - 1)) - interval '5 hours')
 `
 
 type CountAdminUsersParams struct {
-	Search     *string
-	Blocked    *bool
-	JoinedDays int32
+	Search      *string
+	PhoneSearch *string
+	Blocked     *bool
+	JoinedDays  int32
 }
 
 // How many users the same filters match.
 func (q *Queries) CountAdminUsers(ctx context.Context, arg CountAdminUsersParams) (int32, error) {
-	row := q.db.QueryRow(ctx, countAdminUsers, arg.Search, arg.Blocked, arg.JoinedDays)
+	row := q.db.QueryRow(ctx, countAdminUsers,
+		arg.Search,
+		arg.PhoneSearch,
+		arg.Blocked,
+		arg.JoinedDays,
+	)
 	var total int32
 	err := row.Scan(&total)
 	return total, err
@@ -162,18 +171,19 @@ func (q *Queries) CountAdminUsers(ctx context.Context, arg CountAdminUsersParams
 
 const listAdminUsers = `-- name: ListAdminUsers :many
 
-SELECT p."id", p."email", p."name", p."createdAt", p.blocked, p.items, p.saved_outfits,
+SELECT p."id", p."email", p."phone", p."name", p."createdAt", p.blocked, p.items, p.saved_outfits,
        ls."lastUsedAt" AS last_used_at, ls."createdAt" AS last_session_at
-  FROM (SELECT u."id", u."email", u."name", u."createdAt", (u."blockedAt" IS NOT NULL)::boolean AS blocked,
+  FROM (SELECT u."id", u."email", u."phone", u."name", u."createdAt", (u."blockedAt" IS NOT NULL)::boolean AS blocked,
                (SELECT count(*) FROM "WardrobeItem" w WHERE w."userId" = u."id")::int AS items,
                (SELECT count(*) FROM "Outfit" o WHERE o."userId" = u."id" AND o."isSaved")::int AS saved_outfits
           FROM "User" u
-         WHERE ($1::text IS NULL OR strpos(lower(u."email"), $1::text) > 0)
-           AND ($2::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = $2::boolean)
-           AND ($3::int = 0
-                OR u."createdAt" >= ((atlas_now() + interval '5 hours')::date - ($3::int - 1)) - interval '5 hours')
+         WHERE ($1::text IS NULL OR strpos(lower(u."email"), $1::text) > 0
+                OR strpos(u."phone", $2::text) > 0)
+           AND ($3::boolean IS NULL OR (u."blockedAt" IS NOT NULL) = $3::boolean)
+           AND ($4::int = 0
+                OR u."createdAt" >= ((atlas_now() + interval '5 hours')::date - ($4::int - 1)) - interval '5 hours')
          ORDER BY u."createdAt" DESC, u."id" DESC
-         LIMIT $5::int OFFSET $4::int) p
+         LIMIT $6::int OFFSET $5::int) p
   LEFT JOIN "Session" ls ON ls."id" = (
         SELECT s."id" FROM "Session" s
          WHERE s."userId" = p."id"
@@ -183,16 +193,18 @@ SELECT p."id", p."email", p."name", p."createdAt", p.blocked, p.items, p.saved_o
 `
 
 type ListAdminUsersParams struct {
-	Search     *string
-	Blocked    *bool
-	JoinedDays int32
-	PageOffset int32
-	PageSize   int32
+	Search      *string
+	PhoneSearch *string
+	Blocked     *bool
+	JoinedDays  int32
+	PageOffset  int32
+	PageSize    int32
 }
 
 type ListAdminUsersRow struct {
 	ID            string
-	Email         string
+	Email         *string
+	Phone         *string
 	Name          *string
 	CreatedAt     time.Time
 	Blocked       bool
@@ -206,7 +218,8 @@ type ListAdminUsersRow struct {
 // counts and dates only, never pictures, clothes, messages, the colour
 // profile's result or birth date.
 // A page of users, newest first. "search" is part of the e-mail in lower
-// case (strpos: the admin's text is not a LIKE pattern); "joined_days" is
+// case or of the phone number (strpos: the admin's text is not a LIKE
+// pattern; an account without an e-mail or a number does not match on it); "joined_days" is
 // the sign-up period in Tashkent calendar days, today included (0: any
 // time), on the database clock that stamped "createdAt". The page is taken
 // first, so the last session is looked up for its rows only; that session
@@ -214,6 +227,7 @@ type ListAdminUsersRow struct {
 func (q *Queries) ListAdminUsers(ctx context.Context, arg ListAdminUsersParams) ([]ListAdminUsersRow, error) {
 	rows, err := q.db.Query(ctx, listAdminUsers,
 		arg.Search,
+		arg.PhoneSearch,
 		arg.Blocked,
 		arg.JoinedDays,
 		arg.PageOffset,
@@ -229,6 +243,7 @@ func (q *Queries) ListAdminUsers(ctx context.Context, arg ListAdminUsersParams) 
 		if err := rows.Scan(
 			&i.ID,
 			&i.Email,
+			&i.Phone,
 			&i.Name,
 			&i.CreatedAt,
 			&i.Blocked,
@@ -248,12 +263,13 @@ func (q *Queries) ListAdminUsers(ctx context.Context, arg ListAdminUsersParams) 
 }
 
 const lockUserForAdmin = `-- name: LockUserForAdmin :one
-SELECT u."id", u."email", u."blockedAt" FROM "User" u WHERE u."id" = $1 FOR NO KEY UPDATE
+SELECT u."id", u."email", u."phone", u."blockedAt" FROM "User" u WHERE u."id" = $1 FOR NO KEY UPDATE
 `
 
 type LockUserForAdminRow struct {
 	ID        string
-	Email     string
+	Email     *string
+	Phone     *string
 	BlockedAt *time.Time
 }
 
@@ -265,7 +281,12 @@ type LockUserForAdminRow struct {
 func (q *Queries) LockUserForAdmin(ctx context.Context, id string) (LockUserForAdminRow, error) {
 	row := q.db.QueryRow(ctx, lockUserForAdmin, id)
 	var i LockUserForAdminRow
-	err := row.Scan(&i.ID, &i.Email, &i.BlockedAt)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Phone,
+		&i.BlockedAt,
+	)
 	return i, err
 }
 

@@ -30,7 +30,7 @@ import {
   type CatalogEntry,
 } from '../../scripts/ai-eval/catalog'
 
-const mobile = path.resolve(__dirname, '../../../mobile/lib/features')
+const mobile = path.resolve(__dirname, '../../../mobile/lib')
 const read = (f: string) => readFileSync(path.join(mobile, f), 'utf8')
 
 /** Text from `start` to the first closing brace (the Dart maps and enums here have no nested braces). */
@@ -51,10 +51,10 @@ function dartEnum(src: string, name: string): { id: string; label: string; hex?:
   )
 }
 
-const wardrobeLabels = read('wardrobe/presentation/wardrobe_labels.dart')
-const options = read('onboarding/data/options.dart')
-const outfitLabels = read('outfits/presentation/outfit_labels.dart')
-const outfitsRepository = read('outfits/data/outfits_repository.dart')
+const wardrobeLabels = read('features/wardrobe/presentation/wardrobe_labels.dart')
+const options = read('core/profile/options.dart')
+const outfitLabels = read('features/outfits/presentation/outfit_labels.dart')
+const outfitsRepository = read('features/outfits/data/outfits_repository.dart')
 
 const { all: _allTab, ...mobileCategories } = dartMap(wardrobeLabels, 'categories')
 const colorOptions = dartEnum(options, 'ColorOption')

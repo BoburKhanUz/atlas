@@ -190,11 +190,15 @@ var routes = map[string]routeRule{
 	"GET /api/v1/auth/me":               {consentExempt: true},
 	"POST /api/v1/auth/password/forgot": {access: public, body: PasswordForgotBody},
 	"POST /api/v1/auth/password/reset":  {access: public, body: PasswordResetBody},
+	"POST /api/v1/auth/phone/code":      {access: public, body: PhoneCodeBody},
+	"POST /api/v1/auth/phone/verify":    {access: public, body: PhoneVerifyBody},
 	"GET /api/v1/legal":                 {access: public},
 	"POST /api/v1/legal/consent":        {consentExempt: true, body: LegalConsentBody},
 	"DELETE /api/v1/account":            {consentExempt: true, goneIsNotFound: true},
 	"GET /api/v1/profile":               {},
 	"PATCH /api/v1/profile":             {body: ProfilePatchBody},
+	"POST /api/v1/profile/phone/code":   {body: PhoneCodeBody},
+	"POST /api/v1/profile/phone/verify": {body: PhoneLinkVerifyBody},
 	mediaRoute:                          {access: public, versionExempt: true, maintenanceExempt: true}, // the signed link is the credential
 
 	"GET /api/v1/wardrobe/items":             {query: WardrobeListQuery},
