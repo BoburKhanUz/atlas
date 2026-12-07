@@ -10,3 +10,8 @@ ece5d8c7812cb65f5e2b03a5c4b94bd6a07aa44c:apps/web/scripts/golden-client-errors.t
 # in base32, in the expected enrolment URI of the TOTP test: a test vector,
 # never a key. The next commit joins the URI from parts.
 fdb7d47ded15e6b7ea47d88bfb0523bd9dbaa7d6:apps/api/internal/admin/totp_test.go:generic-api-key:66
+
+# The OpenSSH private key's BEGIN and END marker lines, written as literal
+# strings in the Deploy workflow (it rebuilds a copied key between them): text
+# a key starts and ends with, no key. The next commit builds them from parts.
+3372f0c6d97e717729c8e786600953de3c3bb3ee:.github/workflows/deploy.yml:private-key:63

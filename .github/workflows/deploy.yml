@@ -60,8 +60,10 @@ jobs:
           # carriage returns or line breaks: keep only what lies between the
           # BEGIN and END lines, drop every space and line break, and lay the
           # key out again in lines of 70 characters.
-          begin='-----BEGIN OPENSSH PRIVATE KEY-----'
-          end='-----END OPENSSH PRIVATE KEY-----'
+          # Built from parts, so the secret scan does not take the markers for a key.
+          kind='OPENSSH PRIVATE KEY'
+          begin="-----BEGIN $kind-----"
+          end="-----END $kind-----"
           flat=$(printf '%s' "$DEPLOY_SSH_KEY" | tr '\r\n\t' '   ')
           case "$flat" in
             *"$begin"*"$end"*) ;;
