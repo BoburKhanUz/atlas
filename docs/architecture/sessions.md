@@ -59,6 +59,14 @@ deadlock. The server does (password reset and account deletion:
 deletion). The Next.js password reset, until B7.6, locked the user's row first;
 a deadlock there was detected by PostgreSQL and answered `SESSION_BUSY`.
 
+**A user's own rows come after the user's row.** An account deletion takes the
+families, then the user's row, then (by the cascade) everything that belongs to
+the account, the phone link code among them. Linking a phone number (B9,
+`internal/accounts/phone.go`) therefore locks the user's row
+`FOR NO KEY UPDATE` before the account's link code, never the other way round.
+Linking and phone sign-in run as session-protocol transactions (lock and
+statement timeouts; a lock timeout or a detected deadlock is `SESSION_BUSY`).
+
 | Condition (under the family lock) | Result |
 |---|---|
 | token unknown | 401 `INVALID_TOKEN` |

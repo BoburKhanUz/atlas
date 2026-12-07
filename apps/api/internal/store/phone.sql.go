@@ -74,7 +74,7 @@ type LockLinkCodeRow struct {
 	Expired  bool
 }
 
-// The account's link code, locked as above.
+// The account's link code, locked as above (after the account's row).
 func (q *Queries) LockLinkCode(ctx context.Context, userID string) (LockLinkCodeRow, error) {
 	row := q.db.QueryRow(ctx, lockLinkCode, userID)
 	var i LockLinkCodeRow
@@ -86,6 +86,21 @@ func (q *Queries) LockLinkCode(ctx context.Context, userID string) (LockLinkCode
 		&i.Expired,
 	)
 	return i, err
+}
+
+const lockPhoneLinkUser = `-- name: LockPhoneLinkUser :one
+SELECT "id" FROM "User" WHERE "id" = $1 FOR NO KEY UPDATE
+`
+
+// The account's row, locked before its link code: an account deletion
+// takes the user's row before the codes its cascade removes, so a link
+// that took the code first could deadlock with it
+// (docs/architecture/sessions.md, lock order).
+func (q *Queries) LockPhoneLinkUser(ctx context.Context, id string) (string, error) {
+	row := q.db.QueryRow(ctx, lockPhoneLinkUser, id)
+	var id_2 string
+	err := row.Scan(&id_2)
+	return id_2, err
 }
 
 const lockSignInCode = `-- name: LockSignInCode :one
@@ -215,7 +230,7 @@ func (q *Queries) PutSignInCode(ctx context.Context, arg PutSignInCodeParams) (s
 	return id, err
 }
 
-const setUserPhone = `-- name: SetUserPhone :execrows
+const setUserPhone = `-- name: SetUserPhone :exec
 UPDATE "User" SET "phone" = $1::text, "updatedAt" = atlas_now() WHERE "id" = $2
 `
 
@@ -224,12 +239,9 @@ type SetUserPhoneParams struct {
 	ID    string
 }
 
-func (q *Queries) SetUserPhone(ctx context.Context, arg SetUserPhoneParams) (int64, error) {
-	result, err := q.db.Exec(ctx, setUserPhone, arg.Phone, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) SetUserPhone(ctx context.Context, arg SetUserPhoneParams) error {
+	_, err := q.db.Exec(ctx, setUserPhone, arg.Phone, arg.ID)
+	return err
 }
 
 const userByPhone = `-- name: UserByPhone :one

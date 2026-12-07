@@ -312,7 +312,7 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client
 		created   bool
 		blocked   bool
 	)
-	attempt := func(tx pgx.Tx) error {
+	attempt := func(tx pgx.Tx, _ time.Time) error {
 		q := store.New(tx)
 		created, blocked = false, false
 		row, err := q.LockSignInCode(ctx, phone)
@@ -349,12 +349,14 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client
 		created = true
 		return nil
 	}
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, attempt)
+	// A session-protocol transaction, as linking's: bounded lock waits,
+	// and a store too busy is SESSION_BUSY.
+	err := s.sessions.InTransaction(ctx, attempt)
 	if isUniqueViolation(err, "User_phone_key") {
 		// The number was linked to an account while this one was being
 		// made: the whole try is rolled back and run again, and then finds
 		// that account.
-		err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, attempt)
+		err = s.sessions.InTransaction(ctx, attempt)
 	}
 	if err != nil {
 		return session.User{}, session.Issued{}, false, err
@@ -395,8 +397,17 @@ func (s *Service) VerifyLink(ctx context.Context, userID, phone, code string) (s
 		triesLeft int
 		taken     bool
 	)
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+	// A session-protocol transaction: bounded lock waits, and a store too
+	// busy (a lock timeout, a deadlock) is SESSION_BUSY, not an internal
+	// error. The account's row is locked before its link code, in the
+	// order an account deletion takes them (docs/architecture/sessions.md).
+	err := s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
 		q := store.New(tx)
+		if _, err := q.LockPhoneLinkUser(ctx, userID); errors.Is(err, pgx.ErrNoRows) {
+			return apierr.New(apierr.Unauthorized) // the account was deleted meanwhile
+		} else if err != nil {
+			return fmt.Errorf("lock the user: %w", err)
+		}
 		row, err := q.LockLinkCode(ctx, userID)
 		if errors.Is(err, pgx.ErrNoRows) {
 			outcome = codeExpired
@@ -417,12 +428,8 @@ func (s *Service) VerifyLink(ctx context.Context, userID, phone, code string) (s
 		if taken, err = q.PhoneTakenByOther(ctx, store.PhoneTakenByOtherParams{Phone: phone, UserID: userID}); err != nil || taken {
 			return err // taken: the code stays used up
 		}
-		n, err := q.SetUserPhone(ctx, store.SetUserPhoneParams{Phone: phone, ID: userID})
-		if err != nil {
+		if err := q.SetUserPhone(ctx, store.SetUserPhoneParams{Phone: phone, ID: userID}); err != nil {
 			return fmt.Errorf("link the number: %w", err)
-		}
-		if n == 0 {
-			return apierr.New(apierr.Unauthorized) // the account was deleted meanwhile
 		}
 		return nil
 	})

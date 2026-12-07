@@ -34,8 +34,15 @@ RETURNING c."id";
 SELECT "id", "codeHash", "attempts", ("expiresAt" <= atlas_now())::boolean AS expired
   FROM "PhoneCode" WHERE "purpose" = 'sign_in' AND "phone" = $1 FOR UPDATE;
 
+-- name: LockPhoneLinkUser :one
+-- The account's row, locked before its link code: an account deletion
+-- takes the user's row before the codes its cascade removes, so a link
+-- that took the code first could deadlock with it
+-- (docs/architecture/sessions.md, lock order).
+SELECT "id" FROM "User" WHERE "id" = $1 FOR NO KEY UPDATE;
+
 -- name: LockLinkCode :one
--- The account's link code, locked as above.
+-- The account's link code, locked as above (after the account's row).
 SELECT "id", "phone", "codeHash", "attempts", ("expiresAt" <= atlas_now())::boolean AS expired
   FROM "PhoneCode" WHERE "purpose" = 'link' AND "userId" = sqlc.arg(user_id)::text FOR UPDATE;
 
@@ -64,5 +71,5 @@ SELECT EXISTS (SELECT 1 FROM "User" WHERE "phone" = sqlc.arg(phone)::text AND "i
 -- An account made by phone sign-in: no e-mail, no password, no name.
 INSERT INTO "User" ("id", "phone", "createdAt", "updatedAt") VALUES (sqlc.arg(id), sqlc.arg(phone)::text, atlas_now(), atlas_now());
 
--- name: SetUserPhone :execrows
+-- name: SetUserPhone :exec
 UPDATE "User" SET "phone" = sqlc.arg(phone)::text, "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);

@@ -17370,9 +17370,10 @@
                 }
               }
             },
-            "description": "Error. code: FEATURE_DISABLED | MAINTENANCE",
+            "description": "Error. code: FEATURE_DISABLED | SESSION_BUSY | MAINTENANCE",
             "x-error-codes": [
               "FEATURE_DISABLED",
+              "SESSION_BUSY",
               "MAINTENANCE"
             ],
             "headers": {
