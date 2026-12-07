@@ -29,9 +29,10 @@ type Sender interface {
 // sent (see Sender).
 var ErrNotSent = errors.New("sms: not sent")
 
-// CodeText is the message that carries a code (the owner's text of B9:
-// 48 GSM-7 characters, one SMS part). Eskiz sends only texts registered as
-// a template in its cabinet, so a change here is registered there first.
+// CodeText is the message that carries a code: the text B9 proposes,
+// awaiting the owner's approval (docs/plan/B9.md, "The SMS text"); 48 GSM-7
+// characters, one SMS part. Eskiz sends only texts registered as a
+// template in its cabinet, so a change here is registered there first.
 func CodeText(code string) string {
 	return fmt.Sprintf("Lookly kodingiz: %s. Uni hech kimga bermang.", code)
 }

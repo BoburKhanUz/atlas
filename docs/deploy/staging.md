@@ -94,6 +94,22 @@ Set `ATLAS_DOMAIN` to the host name only (no `https://`) and `LOOKLY_ENV` to `st
 
 Password reset e-mail: fill in the `SMTP_*` values and `MAIL_FROM` of any SMTP provider, then set `MAIL_TRANSPORT=smtp`. With `MAIL_TRANSPORT=disabled` (the template's value) the rest works and "forgot password" says reset is unavailable. The links point to `https://<ATLAS_DOMAIN>/reset-password`. Check it once after the start: request a reset for your own account; a failed send shows in the log as `password reset request failed` with the reason, for example `unable to verify the first certificate` or an authentication error (the user still sees the neutral answer).
 
+SMS sign-in codes (B9, `docs/plan/B9.md`): off by default, twice over. With
+`LOOKLY_SMS_PROVIDER` empty (the template's value) the server has no SMS provider and
+the four phone routes answer `FEATURE_DISABLED` whatever the admin panel says; with a
+provider set, phone sign-in still stays off until a Super Admin turns on "SMS orqali
+kirish" in Tizim sozlamalari. On staging use `LOOKLY_SMS_PROVIDER=fake`: nothing is
+sent, each code is written to a file in the API container's `/data/sms-outbox`
+(readable only by the container's user; lost when the container is recreated). The
+image has no shell, so copy the files out to read a code, for example
+`deploy/compose.sh cp api:/data/sms-outbox /tmp/sms-outbox`, and delete the copy
+afterwards (each file holds a code that signs in). `fake` is refused in production.
+Real SMS go through Eskiz (`LOOKLY_SMS_PROVIDER=eskiz`) with `LOOKLY_SMS_ESKIZ_EMAIL`,
+`LOOKLY_SMS_ESKIZ_PASSWORD` (a secret: only in `deploy/server.env`) and
+`LOOKLY_SMS_ESKIZ_FROM`; every SMS is paid, the text must first be registered as a
+template in the Eskiz cabinet, and a live send needs the owner's approval with a cost
+cap.
+
 ## 3. Start
 
 ```bash

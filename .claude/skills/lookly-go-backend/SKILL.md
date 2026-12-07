@@ -38,6 +38,8 @@ apps/api/
     accounts/ legal/     registration, sign-in, password reset, account deletion; legal texts, consent
     profile/ catalog/    profile and preferences; the fixed vocabularies (styles, colours, fits, ...)
     ratelimit/ mail/     PostgreSQL-backed limits; SMTP and outbox senders
+    sms/                 SMS senders for the phone sign-in codes (B9): Eskiz, and an
+                         outbox for development and staging (refused in production)
     storage/             storage drivers (B3: local owner purge; B4: uploads, reads, R2)
     wardrobe/ media/     items, uploads, image variants, signed URLs
     outfits/ engine/     outfit engine (pure), generate, saved outfits, feedback

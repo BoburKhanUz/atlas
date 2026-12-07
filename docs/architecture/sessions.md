@@ -93,7 +93,7 @@ none) is web. It is not a security boundary: the family's stored
 
 | Endpoint | Web | Mobile |
 |---|---|---|
-| `POST /api/v1/auth/register`, `/login` | `{ user }` + HttpOnly cookies `atlas_at` (Max-Age = access lifetime) and `atlas_rt` (Max-Age = refresh lifetime), `Path=/`, `SameSite=Lax` | body: `{ user, accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, sessionExpiresAt }`, no cookies; optional `deviceName` (≤ 100 chars) in the request |
+| `POST /api/v1/auth/register`, `/login`, `/phone/verify` (B9: 201 for a new account, 200 otherwise) | `{ user }` + HttpOnly cookies `atlas_at` (Max-Age = access lifetime) and `atlas_rt` (Max-Age = refresh lifetime), `Path=/`, `SameSite=Lax` | body: `{ user, accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, sessionExpiresAt }`, no cookies; optional `deviceName` (≤ 100 chars) in the request |
 | `POST /api/v1/auth/refresh` | reads `atlas_rt`; 200 `{ user }` + cookies | body `{ refreshToken }`; 200 with the token body above |
 | `POST /api/v1/auth/logout` | cookies and/or access `sid`; clears cookies | body `{ refreshToken }` and/or Bearer `sid` |
 | other API routes | `atlas_at` cookie | `Authorization: Bearer <accessToken>` |
@@ -104,8 +104,8 @@ left untouched. Terminal (`INVALID_TOKEN`, `SESSION_EXPIRED`,
 `SESSION_REVOKED`, `REFRESH_REUSED`, `CLIENT_MISMATCH`): web cookies are
 cleared; clients discard their tokens and show login. Clients never call
 logout because a refresh failed. A blocked account (B8) is answered 403
-`ACCOUNT_BLOCKED` at sign-in (after a right password), at refresh and on every
-request that needs a session; blocking ended its sessions already. The mobile app
+`ACCOUNT_BLOCKED` at sign-in (after a right password, or after a right SMS code at
+`/auth/phone/verify`, B9), at refresh and on every request that needs a session; blocking ended its sessions already. The mobile app
 treats it like a terminal code with its own reason and shows the support contacts
 (`docs/architecture/mobile-app.md`, "A blocked account").
 
