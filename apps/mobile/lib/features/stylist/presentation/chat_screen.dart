@@ -22,6 +22,7 @@ import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/stylist_avatar.dart';
 import '../data/stylist_repository.dart';
+import '../domain/conversation.dart';
 import '../providers.dart';
 import 'chat_controller.dart';
 

@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show ImageObject;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,10 +9,11 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/time/refresh_throttle.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/signed_image.dart';
+import '../domain/outfit.dart';
 import '../providers.dart';
 
-/// Thumbnail reference of a stored image (`ImageObject`).
-SignedImageRef thumbRefOf(ImageObject image) => SignedImageRef(
+/// Thumbnail reference of a stored image.
+SignedImageRef thumbRefOf(ItemImage image) => SignedImageRef(
   imageId: image.id,
   url: image.thumbnailUrl ?? image.url,
   expiresAt: image.urlExpiresAt,
@@ -130,7 +130,7 @@ class StoredItemImage extends StatelessWidget {
     this.semanticLabel,
     this.fit = BoxFit.cover,
   });
-  final ImageObject? image;
+  final ItemImage? image;
   final VoidCallback onExpired;
   final String? semanticLabel;
 

@@ -1,5 +1,3 @@
-import 'package:built_value/json_object.dart';
-
 import '../design/weather_visuals.dart';
 import '../widgets/lucide_icon.dart';
 
@@ -74,42 +72,33 @@ abstract final class OutfitLabels {
     _ => LucideGlyph.thermometer,
   };
 
-  /// The condition of a stored `weatherSnapshot`, when it has one.
-  static String? snapshotCondition(JsonObject snapshot) {
-    final c = snapshot.isMap ? snapshot.asMap['condition'] : null;
-    return c is String ? c : null;
-  }
-
-  /// "+18° · Bulutli" from a stored `weatherSnapshot` (only known keys; `{}`
-  /// when the outfit was made without weather → null).
-  static String? snapshot(JsonObject snapshot) {
-    final map = snapshot.isMap ? snapshot.asMap : const <Object?, Object?>{};
-    final t = map['temperature'];
-    final c = map['condition'];
-    final parts = [if (t is num) signedTemperature(t), if (c is String) condition(c)];
+  /// "+18° · Bulutli" from the weather a stored outfit was made for (null
+  /// when it was made without weather).
+  static String? snapshot({num? temperature, String? condition}) {
+    final t = temperature;
+    final c = condition;
+    final parts = [if (t != null) signedTemperature(t), if (c != null) OutfitLabels.condition(c)];
     return parts.isEmpty ? null : parts.join(' · ');
   }
 
   /// [snapshot] as a screen reader says it: "8 daraja, Bulutli".
-  static String? spokenSnapshot(JsonObject snapshot) {
-    final map = snapshot.isMap ? snapshot.asMap : const <Object?, Object?>{};
-    final t = map['temperature'];
-    final c = map['condition'];
-    final parts = [if (t is num) spokenTemperature(t), if (c is String) condition(c)];
+  static String? spokenSnapshot({num? temperature, String? condition}) {
+    final t = temperature;
+    final c = condition;
+    final parts = [if (t != null) spokenTemperature(t), if (c != null) OutfitLabels.condition(c)];
     return parts.isEmpty ? null : parts.join(', ');
   }
 
   /// The icon, "+8° · Bulutli" and its spoken form ("8 daraja, Bulutli") of a
   /// list row's weather tag (the signed temperature and the short condition;
   /// null without weather).
-  static (LucideGlyph, String, String)? snapshotTag(JsonObject snapshot) {
-    final map = snapshot.isMap ? snapshot.asMap : const <Object?, Object?>{};
-    final t = map['temperature'];
-    final c = map['condition'];
-    final short = c is String ? shortCondition(c) : null;
-    final shown = [if (t is num) signedTemperature(t), ?short];
+  static (LucideGlyph, String, String)? snapshotTag({num? temperature, String? condition}) {
+    final t = temperature;
+    final c = condition;
+    final short = c == null ? null : shortCondition(c);
+    final shown = [if (t != null) signedTemperature(t), ?short];
     if (shown.isEmpty) return null;
-    final spoken = [if (t is num) spokenTemperature(t), ?short];
-    return (weatherGlyph(c is String ? c : null), shown.join(' · '), spoken.join(', '));
+    final spoken = [if (t != null) spokenTemperature(t), ?short];
+    return (weatherGlyph(c), shown.join(' · '), spoken.join(', '));
   }
 }

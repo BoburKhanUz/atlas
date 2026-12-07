@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show OutfitGenerateResponseOutfitsInner, OutfitSaveRequest;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,9 +8,10 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/network/request_outcome.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/weather/providers.dart';
-import '../data/generated_outfits.dart';
 import '../data/outfits_repository.dart';
 import '../data/save_check.dart';
+import '../domain/outfit.dart';
+import '../domain/outfit_candidate.dart';
 import '../providers.dart';
 
 enum GeneratePhase { idle, generating, ready, failed }
@@ -89,7 +89,7 @@ class CandidateState {
 @immutable
 class PendingSave {
   const PendingSave(this.request, this.attempt);
-  final OutfitSaveRequest request;
+  final NewOutfit request;
   final Stopwatch attempt;
 }
 
@@ -197,7 +197,7 @@ class GenerateController extends Notifier<GenerateState> {
     try {
       final result = await _repo.generate(
         occasion: occasion,
-        weather: current == null ? null : fieldsOfCurrent(current),
+        weather: current == null ? null : weatherFieldsOf(current),
         location: weather.location, // sent only when there is no weather object
         seed: ref.read(outfitSeedProvider)(),
       );
@@ -246,8 +246,7 @@ class GenerateController extends Notifier<GenerateState> {
     await generate(interactive: false);
   }
 
-  OutfitGenerateResponseOutfitsInner? _find(String tempId) =>
-      state.result?.outfits.where((o) => o.tempId == tempId).firstOrNull;
+  OutfitCandidate? _find(String tempId) => state.result?.outfits.where((o) => o.tempId == tempId).firstOrNull;
 
   void _put(String tempId, CandidateState c) {
     if (!ref.mounted) return;
@@ -318,8 +317,8 @@ class GenerateController extends Notifier<GenerateState> {
   }
 
   /// One POST /outfits. True when the outfit is (confirmed) stored.
-  Future<bool> _store(String tempId, OutfitGenerateResponseOutfitsInner candidate, {required bool isSaved}) async {
-    final request = saveRequestFor(
+  Future<bool> _store(String tempId, OutfitCandidate candidate, {required bool isSaved}) async {
+    final request = newOutfitOf(
       candidate,
       occasion: state.result?.occasion,
       weatherUsed: state.result?.weatherUsed,

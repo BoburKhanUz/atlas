@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:atlas_api/atlas_api.dart' show OutfitSummary;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +19,7 @@ import '../../../core/widgets/lookly_pill_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
+import '../domain/outfit.dart';
 import '../providers.dart';
 import 'candidate_card.dart';
 import 'outfit_images.dart';
@@ -403,7 +403,10 @@ class _OutfitRow extends StatelessWidget {
           'casual' => 'Kundalik obraz',
           final o => '${OutfitLabels.occasion(o)} uchun obraz',
         };
-    final weather = OutfitLabels.snapshotTag(outfit.weatherSnapshot);
+    final weather = OutfitLabels.snapshotTag(
+      temperature: outfit.weatherSnapshot.temperature,
+      condition: outfit.weatherSnapshot.condition,
+    );
     final date = uzbekDayMonth(outfit.createdAt.toLocal());
     final items = outfit.items.take(4).toList();
     return LooklyCard(

@@ -6,7 +6,6 @@
 // backend_session_test.dart).
 import 'dart:io';
 
-import 'package:atlas_api/atlas_api.dart' show OutfitSaveRequest, OutfitSaveRequestItemsInner;
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
@@ -16,11 +15,11 @@ import 'package:atlas_mobile/core/weather/data/location.dart';
 import 'package:atlas_mobile/core/weather/data/weather_repository.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/outfits/data/outfits_repository.dart';
+import 'package:atlas_mobile/features/outfits/domain/outfit.dart';
 import 'package:atlas_mobile/features/outfits/presentation/generate_controller.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_repository.dart';
-import 'package:built_collection/built_collection.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -75,7 +74,7 @@ void main() {
       final d = await registered();
       final repo = WeatherRepository(d.client);
       final first = await repo.current(_tashkent);
-      expect(first.source_, 'mock');
+      expect(first.source, 'mock');
       expect(first.conditionLabel, isNotEmpty);
       final second = await repo.current(_tashkent);
       expect(second.cached, isTrue);
@@ -186,17 +185,11 @@ void main() {
       final itemIds = await outfitWardrobe(owner);
       final ownerRepo = OutfitsRepository(owner.client);
       final id = await ownerRepo.save(
-        OutfitSaveRequest(
-          (b) => b
-            ..items = ListBuilder([
-              for (final (i, itemId) in itemIds.indexed)
-                OutfitSaveRequestItemsInner(
-                  (x) => x
-                    ..itemId = itemId
-                    ..role = const ['top', 'bottom', 'shoes'][i],
-                ),
-            ])
-            ..isSaved = true,
+        NewOutfit(
+          items: [
+            for (final (i, itemId) in itemIds.indexed) (itemId: itemId, role: const ['top', 'bottom', 'shoes'][i]),
+          ],
+          isSaved: true,
         ),
       );
       final stranger = await registered();
@@ -219,20 +212,7 @@ void main() {
       );
       expect((await repo.list(savedOnly: false)).outfits, isEmpty);
       expect(
-        await attempt(
-          () => repo.save(
-            OutfitSaveRequest(
-              (b) => b
-                ..items = ListBuilder([
-                  OutfitSaveRequestItemsInner(
-                    (x) => x
-                      ..itemId = itemIds.first
-                      ..role = 'top',
-                  ),
-                ]),
-            ),
-          ),
-        ),
+        await attempt(() => repo.save(NewOutfit(items: [(itemId: itemIds.first, role: 'top')]))),
         failureWith(ApiErrorCode.forbidden, 403),
       );
       expect((await ownerRepo.get(id)).name, isNull, reason: 'untouched');

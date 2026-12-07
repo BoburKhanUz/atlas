@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:atlas_api/atlas_api.dart' show OutfitGenerateResponseOutfitsInner;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,14 +8,13 @@ import '../../../app/router.dart';
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/network/nullable_text.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
 import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
-import '../data/generated_outfits.dart';
-import '../data/outfits_repository.dart';
+import '../domain/outfit.dart';
+import '../domain/outfit_candidate.dart';
 import '../providers.dart';
 import 'generate_controller.dart';
 
@@ -25,7 +23,7 @@ import 'generate_controller.dart';
 /// like / dislike / save, with the honest save status (D4).
 class CandidateCard extends ConsumerStatefulWidget {
   const CandidateCard({super.key, required this.candidate, this.index, this.cold = false});
-  final OutfitGenerateResponseOutfitsInner candidate;
+  final OutfitCandidate candidate;
 
   /// Position among the candidates (1-based), read out as "1-variant".
   final int? index;
@@ -47,9 +45,9 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
     final c = ref.watch(generateControllerProvider.select((s) => s.candidate(id)));
     final ctl = ref.read(generateControllerProvider.notifier);
     final text = Theme.of(context).textTheme;
-    final explanation = o.explanation.text;
+    final explanation = o.explanation;
     final reasons = readableReasons(o);
-    final codes = o.reasons.toList();
+    final codes = o.reasons;
 
     final canFeedback = !(c.busy || c.save == SaveStatus.unknown);
     final like = _feedback(
@@ -214,7 +212,7 @@ LucideGlyph _reasonGlyph(String? code, {required bool cold}) => switch (code) {
 /// Each tile is read as "Palto, tashqi kiyim".
 class _Tiles extends StatelessWidget {
   const _Tiles({required this.candidate});
-  final OutfitGenerateResponseOutfitsInner candidate;
+  final OutfitCandidate candidate;
 
   @override
   Widget build(BuildContext context) {
@@ -234,8 +232,8 @@ class _Tiles extends StatelessWidget {
             separatorBuilder: (_, _) => const SizedBox(width: gap),
             itemBuilder: (context, i) {
               final item = items[i];
-              final name = WardrobeLabels.subcategory(item.subcategory.text ?? item.category);
-              final role = OutfitLabels.role(item.layeringRole.name);
+              final name = WardrobeLabels.subcategory(item.subcategory ?? item.category);
+              final role = OutfitLabels.role(item.layeringRole);
               return Semantics(
                 label: role.isEmpty ? name : '$name, ${role.toLowerCase()}',
                 excludeSemantics: true,
@@ -248,7 +246,7 @@ class _Tiles extends StatelessWidget {
                       height: height,
                       child: Padding(
                         padding: const EdgeInsets.all(6),
-                        child: GeneratedItemImage(itemId: item.id, imageUrl: item.imageUrl.text, fit: BoxFit.contain),
+                        child: GeneratedItemImage(itemId: item.id, imageUrl: item.imageUrl, fit: BoxFit.contain),
                       ),
                     ),
                   ),

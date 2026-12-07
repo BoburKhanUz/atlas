@@ -2,59 +2,57 @@ import 'package:atlas_api/atlas_api.dart'
     show
         OutfitGenerateResponse,
         OutfitGenerateResponseOutfitsInner,
+        OutfitGenerateResponseOutfitsInnerItemsInner,
         OutfitGenerateResponseWeatherUsedAnyOf,
         standardSerializers;
-import 'package:built_collection/built_collection.dart';
 import 'package:built_value/serializer.dart' show DeserializationError;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/network/nullable_text.dart';
+import '../domain/outfit_candidate.dart';
 
-/// The answer of POST /api/v1/outfits/generate. Candidates are NOT stored
-/// on the server (they only have a `tempId`).
-@immutable
-class GeneratedOutfits {
-  const GeneratedOutfits({
-    required this.outfits,
-    required this.weatherUsed,
-    required this.occasion,
-    required this.wardrobeItemCount,
-    this.fallback = true,
-    this.message,
-  });
+/// The answer of POST /api/v1/outfits/generate as the app's [GeneratedOutfits].
+GeneratedOutfits generatedOutfitsOf(OutfitGenerateResponse r, {required bool weatherUsedIsNull}) => GeneratedOutfits(
+  outfits: List.unmodifiable(r.outfits.map(_candidateOf)),
+  weatherUsed: switch (weatherUsedIsNull
+      ? null
+      : r.weatherUsed.anyOf.values.values.whereType<OutfitGenerateResponseWeatherUsedAnyOf>().firstOrNull) {
+    final w? => (
+      temperature: w.temperature,
+      feelsLike: w.feelsLike,
+      condition: w.condition,
+      precipitationProbability: w.precipitationProbability,
+      humidity: w.humidity,
+      windSpeed: w.windSpeed,
+      uvIndex: w.uvIndex,
+    ),
+    null => null,
+  },
+  occasion: r.occasion.text,
+  wardrobeItemCount: r.wardrobeItemCount,
+  fallback: r.fallback,
+  message: r.message,
+);
 
-  factory GeneratedOutfits.from(OutfitGenerateResponse r, {required bool weatherUsedIsNull}) => GeneratedOutfits(
-    outfits: r.outfits,
-    weatherUsed: weatherUsedIsNull
-        ? null
-        : r.weatherUsed.anyOf.values.values.whereType<OutfitGenerateResponseWeatherUsedAnyOf>().firstOrNull,
-    occasion: r.occasion.text,
-    wardrobeItemCount: r.wardrobeItemCount,
-    fallback: r.fallback,
-    message: r.message,
-  );
+OutfitCandidate _candidateOf(OutfitGenerateResponseOutfitsInner o) => OutfitCandidate(
+  tempId: o.tempId,
+  score: o.score,
+  reasons: List.unmodifiable(o.reasons),
+  reasonLabels: List.unmodifiable(o.reasonLabels),
+  explanation: o.explanation.text,
+  items: List.unmodifiable(o.items.map(_itemOf)),
+);
 
-  final BuiltList<OutfitGenerateResponseOutfitsInner> outfits;
-
-  /// The weather the candidates were made for; null when none was used
-  /// (no location, weather unavailable, empty wardrobe).
-  final OutfitGenerateResponseWeatherUsedAnyOf? weatherUsed;
-  final String? occasion;
-  final int wardrobeItemCount;
-
-  /// True when the order and explanations are the app's deterministic ones
-  /// (the AI step was not used or failed).
-  final bool fallback;
-
-  /// Why there are no candidates (e.g. the wardrobe is empty).
-  final String? message;
-}
-
-/// The readable reason labels of a candidate (the server's Uzbek labels; the
-/// internal codes only when an older server sent no labels).
-List<String> readableReasons(OutfitGenerateResponseOutfitsInner o) =>
-    o.reasonLabels.isNotEmpty ? o.reasonLabels.toList() : o.reasons.toList();
+CandidateItem _itemOf(OutfitGenerateResponseOutfitsInnerItemsInner i) => CandidateItem(
+  id: i.id,
+  role: i.role,
+  // A value this client does not know is `unknownDefaultOpenApi` here.
+  layeringRole: i.layeringRole.name,
+  category: i.category,
+  subcategory: i.subcategory.text,
+  imageUrl: i.imageUrl.text,
+);
 
 // ─── TEMPORARY contract/generator workaround (Phase 3.7, decision D1) ──────
 //
@@ -95,7 +93,7 @@ GeneratedOutfits? decodeWithNullWeatherUsed(Object? body) {
   final patched = <String, Object?>{for (final e in body.entries) e.key as String: e.value}
     ..['weatherUsed'] = _placeholderWeather;
   final response = standardSerializers.deserializeWith(OutfitGenerateResponse.serializer, patched)!;
-  return GeneratedOutfits.from(response, weatherUsedIsNull: true);
+  return generatedOutfitsOf(response, weatherUsedIsNull: true);
 }
 
 /// For a failed generated `generateOutfits` call: the decoded answer when the

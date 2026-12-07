@@ -1,13 +1,13 @@
 import 'dart:convert';
 
-import 'package:atlas_api/atlas_api.dart';
+import 'package:atlas_api/atlas_api.dart' show OutfitGenerateResponse, standardSerializers;
 import 'package:atlas_mobile/core/network/api_failure.dart';
-import 'package:atlas_mobile/core/network/nullable_text.dart';
 import 'package:atlas_mobile/core/weather/data/location.dart';
 import 'package:atlas_mobile/features/outfits/data/generated_outfits.dart';
 import 'package:atlas_mobile/features/outfits/data/outfits_repository.dart';
 import 'package:atlas_mobile/features/outfits/data/save_check.dart';
-import 'package:built_collection/built_collection.dart';
+import 'package:atlas_mobile/features/outfits/domain/outfit.dart';
+import 'package:atlas_mobile/features/outfits/domain/outfit_candidate.dart';
 import 'package:built_value/serializer.dart' show DeserializationError, FullType;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,8 +16,40 @@ import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import 'outfit_fixtures.dart';
 
-OutfitGenerateResponseOutfitsInner candidate([String id = 't1']) =>
-    standardSerializers.deserializeWith(OutfitGenerateResponseOutfitsInner.serializer, candidateJson(id))!;
+/// The candidate of `candidateJson(id)`.
+OutfitCandidate candidate([String id = 't1']) => OutfitCandidate(
+  tempId: id,
+  score: 82.4,
+  reasons: const ['weather', 'color_harmony'],
+  reasonLabels: const ['Ob-havoga mos', 'Ranglar uyg‘un'],
+  explanation: null,
+  items: const [
+    CandidateItem(
+      id: 'top1',
+      role: 'top',
+      layeringRole: 'top',
+      category: 'shirt',
+      subcategory: 'tshirt',
+      imageUrl: null,
+    ),
+    CandidateItem(
+      id: 'bottom1',
+      role: 'bottom',
+      layeringRole: 'bottom',
+      category: 'pants',
+      subcategory: 'jeans',
+      imageUrl: null,
+    ),
+    CandidateItem(
+      id: 'shoes1',
+      role: 'shoes',
+      layeringRole: 'footwear',
+      category: 'shoes',
+      subcategory: 'sneakers',
+      imageUrl: null,
+    ),
+  ],
+);
 
 OutfitSummary summary(
   String id, {
@@ -25,17 +57,21 @@ OutfitSummary summary(
   List<(String, String)>? items,
   int? score = 82,
   bool isSaved = true,
-}) => standardSerializers.deserializeWith(
-  OutfitSummary.serializer,
-  summaryJson(
-    id,
-    createdAt: createdAt,
-    items: items ?? const [('top1', 'top'), ('bottom1', 'bottom'), ('shoes1', 'shoes')],
-    score: score,
-    isSaved: isSaved,
-    explanation: null,
-  ),
-)!;
+}) => OutfitSummary(
+  id: id,
+  name: null,
+  occasion: null,
+  score: score,
+  reasons: const ['Ob-havoga mos', 'Ranglar uyg‘un'],
+  explanation: null,
+  isSaved: isSaved,
+  weatherSnapshot: const WeatherSnapshot(),
+  createdAt: createdAt ?? DateTime.utc(2026, 10, 5, 10),
+  items: [
+    for (final (itemId, role) in items ?? const [('top1', 'top'), ('bottom1', 'bottom'), ('shoes1', 'shoes')])
+      OutfitSummaryItem(id: itemId, role: role, image: null),
+  ],
+);
 
 void main() {
   group('D1: weatherUsed may be null (generator workaround)', () {
@@ -50,7 +86,7 @@ void main() {
       final r = decodeWithNullWeatherUsed(generateJson(weatherUsed: null, occasion: 'work'))!;
       expect(r.weatherUsed, isNull);
       expect(r.outfits.map((o) => o.tempId), ['t1', 't2']);
-      expect(r.outfits.first.items.first.imageUrl.text, contains('top1_thumb'));
+      expect(r.outfits.first.items.first.imageUrl, contains('top1_thumb'));
       expect(r.occasion, 'work');
       expect(r.wardrobeItemCount, 6);
       final empty = decodeWithNullWeatherUsed(emptyWardrobeJson())!;
@@ -156,30 +192,39 @@ void main() {
       final c = r.outfits.first;
       expect(c.reasons, ['weather', 'color_harmony']);
       expect(readableReasons(c), ['Ob-havoga mos', 'Ranglar uyg‘un']);
-      expect(c.items.map((i) => i.layeringRole.name), ['top', 'bottom', 'footwear']);
+      expect(c.items.map((i) => i.layeringRole), ['top', 'bottom', 'footwear']);
       expect(c.items.map((i) => i.role), ['top', 'bottom', 'shoes']); // legacy role kept
       expect(decodeWithNullWeatherUsed(generateJson(weatherUsed: null))!.fallback, isTrue);
     });
 
     test('without labels (older server) the reasons themselves are shown', () {
       final json = candidateJson('t9')..['reasonLabels'] = <String>[];
-      final c = standardSerializers.deserializeWith(OutfitGenerateResponseOutfitsInner.serializer, json)!;
+      final c = decodeWithNullWeatherUsed(generateJson(weatherUsed: null, outfits: [json]))!.outfits.single;
       expect(readableReasons(c), ['weather', 'color_harmony']);
     });
   });
 
   group('save request', () {
-    test('items with roles, rounded nothing, weather used, explicit isSaved', () {
-      final req = saveRequestFor(
+    test('items with roles, rounded nothing, weather used, explicit isSaved', () async {
+      final h = SessionHarness(stored: pair(1));
+      await h.session.restore();
+      h.backend.script(P.outfits, [JsonReply(201, saveResponseJson('o1'))]);
+      final outfit = newOutfitOf(
         candidate(),
         occasion: 'date',
-        weatherUsed: standardSerializers.deserializeWith(
-          OutfitGenerateResponseWeatherUsedAnyOf.serializer,
-          weatherUsedJson(),
+        weatherUsed: (
+          temperature: 18,
+          feelsLike: 17,
+          condition: 'cloudy',
+          precipitationProbability: 20,
+          humidity: 55,
+          windSpeed: 12,
+          uvIndex: 3,
         ),
         isSaved: true,
       );
-      expect(standardSerializers.serializeWith(OutfitSaveRequest.serializer, req), {
+      expect(await OutfitsRepository(h.client).save(outfit), 'o1');
+      expect(jsonDecode(h.backend.to(P.outfits).single.bodyText), {
         'items': [
           {'itemId': 'top1', 'role': 'top'},
           {'itemId': 'bottom1', 'role': 'bottom'},
@@ -196,7 +241,7 @@ void main() {
 
   group('D4: confirming a save whose answer was lost', () {
     final serverNow = DateTime.utc(2026, 10, 5, 12, 0, 30);
-    final sent = saveRequestFor(candidate(), occasion: null, weatherUsed: null, isSaved: true);
+    final sent = newOutfitOf(candidate(), occasion: null, weatherUsed: null, isSaved: true);
     String? check(
       List<OutfitSummary> list, {
       DateTime? now,
@@ -288,6 +333,6 @@ void main() {
     final list = await OutfitsRepository(h.client).list(savedOnly: true);
     expect(list.serverDate, DateTime.utc(2026, 10, 5, 12, 0, 30));
     expect(h.backend.to(P.outfits).single.uri.queryParameters, {'saved': 'true'});
-    expect(list.outfits.single.items, isA<BuiltList<OutfitSummaryItem>>());
+    expect(list.outfits.single.items, isA<List<OutfitSummaryItem>>());
   });
 }
