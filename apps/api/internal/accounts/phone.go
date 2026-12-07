@@ -25,7 +25,8 @@ import (
 // Sign-in with a phone number and an SMS code, and linking a number to an
 // account (B9, docs/plan/B9.md; owner decisions of 2026-12-07).
 
-// SMSSender sends one text message (internal/sms).
+// SMSSender sends one text message (internal/sms); an error wrapping
+// sms.ErrNotSent says the message was definitely not sent.
 type SMSSender interface {
 	Send(ctx context.Context, phone, text string) error
 }
@@ -40,8 +41,9 @@ const (
 )
 
 // The SMS limits. Every request for a code that passes validation counts,
-// for sign-in and linking together; a send that fails is given back. The
-// daily limits' windows end at Tashkent midnight (see dayHit).
+// for sign-in and linking together; a send that definitely failed
+// (sms.ErrNotSent) is given back, one whose outcome is unknown is not.
+// The daily limits' windows end at Tashkent midnight (see dayHit).
 var (
 	SMSPerNumberResend = ratelimit.Rule{Name: "sms:number:resend", Limit: 1, Window: PhoneCodeResend}
 	SMSPerNumberDay    = ratelimit.Rule{Name: "sms:number:day", Limit: 5}
@@ -231,13 +233,20 @@ func (s *Service) requestCode(ctx context.Context, purpose, phone, userID string
 	err = s.sms.Send(sendCtx, phone, sms.CodeText(code))
 	cancel()
 	if err != nil {
-		// Nothing was sent (or nothing is known to have been): no code is
-		// left behind and nothing stays counted.
-		if derr := store.New(s.pool).DeleteUnsentPhoneCode(context.WithoutCancel(ctx), store.DeleteUnsentPhoneCodeParams{ID: id, CodeHash: hash}); derr != nil {
-			s.log.WarnContext(ctx, "sms: the unsent code could not be removed", "err", derr.Error())
+		outcome := "unknown"
+		if errors.Is(err, sms.ErrNotSent) {
+			// Definitely not sent (refused, or never reached): no code is
+			// left behind and nothing stays counted.
+			outcome = "not sent"
+			if derr := store.New(s.pool).DeleteUnsentPhoneCode(context.WithoutCancel(ctx), store.DeleteUnsentPhoneCodeParams{ID: id, CodeHash: hash}); derr != nil {
+				s.log.WarnContext(ctx, "sms: the unsent code could not be removed", "err", derr.Error())
+			}
+			s.giveBack(ctx, hits)
 		}
-		s.giveBack(ctx, hits)
-		s.log.WarnContext(ctx, "sms: the code could not be sent", "purpose", purpose, "phone", platform.MaskPhone(phone), "err", err.Error())
+		// Otherwise the message may still arrive: its code stays valid and
+		// the limits stay counted, or a slow provider would make SMS free
+		// of them (B9 review). The user is told nothing was confirmed.
+		s.log.WarnContext(ctx, "sms: the code could not be sent", "purpose", purpose, "phone", platform.MaskPhone(phone), "outcome", outcome, "err", err.Error())
 		return CodeSent{}, apierr.New(apierr.SmsUnavailable)
 	}
 	s.log.InfoContext(ctx, "sms: code sent", "purpose", purpose, "phone", platform.MaskPhone(phone))

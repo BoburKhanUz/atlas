@@ -52,35 +52,42 @@ func NewEskiz(email, password, from string) *Eskiz {
 	}
 }
 
-// ErrEskizRefused: Eskiz answered with an error status (the status is in
-// the wrapping error).
+// ErrEskizRefused: Eskiz refused the sign-in or the message (an error
+// status; the status is in the wrapping error).
 var ErrEskizRefused = errors.New("sms: eskiz refused the request")
 
-// Send sends one message.
+// Send sends one message. Its error wraps ErrNotSent when the message was
+// definitely not sent: the number is not one, the sign-in to Eskiz failed
+// (the message never left), the connection was never made, or Eskiz
+// refused the message (4xx). A timeout, a 5xx or a cut connection during
+// the send leaves the outcome unknown: Eskiz may have taken the message.
 func (e *Eskiz) Send(ctx context.Context, phone, text string) error {
 	if err := checkNumber(phone); err != nil {
 		return err
 	}
 	token, err := e.currentToken(ctx)
 	if err != nil {
-		return err
+		return notSent(err) // no send was attempted
 	}
 	status, err := e.send(ctx, token, phone, text)
 	if err == nil && status == http.StatusUnauthorized {
-		// The token expired or was revoked: sign in again, once.
+		// The token expired or was revoked (the message was refused): sign
+		// in again, once.
 		e.forget(token)
 		if token, err = e.currentToken(ctx); err != nil {
-			return err
+			return notSent(err)
 		}
 		status, err = e.send(ctx, token, phone, text)
 	}
-	if err != nil {
-		return err
+	switch {
+	case err != nil:
+		return err // post says whether the connection was made
+	case status >= 200 && status <= 299:
+		return nil
+	case status >= 400 && status <= 499:
+		return fmt.Errorf("%w: %w: send answered %d", ErrNotSent, ErrEskizRefused, status)
 	}
-	if status < 200 || status > 299 {
-		return fmt.Errorf("%w: send answered %d", ErrEskizRefused, status)
-	}
-	return nil
+	return fmt.Errorf("sms: eskiz send answered %d: the outcome is unknown", status)
 }
 
 // currentToken returns the kept token, signing in when there is none. The
@@ -162,16 +169,23 @@ func (e *Eskiz) post(ctx context.Context, path, token string, fields [][2]string
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		// The cause is kept to its kind (a timeout, a cancellation or a
-		// failed connection): nothing of the request goes into the error.
-		var netErr net.Error
+		// The cause is kept to its kind (a connection never made, a
+		// timeout, a cancellation or a failed exchange): nothing of the
+		// request goes into the error. Only a connection that was never
+		// made says that nothing reached Eskiz.
+		var (
+			opErr  *net.OpError
+			netErr net.Error
+		)
 		switch {
+		case errors.As(err, &opErr) && (opErr.Op == "dial" || opErr.Op == "proxyconnect"):
+			return 0, nil, fmt.Errorf("%w: eskiz %s: the service could not be reached", ErrNotSent, path)
 		case errors.Is(err, context.Canceled):
 			return 0, nil, fmt.Errorf("sms: eskiz %s: cancelled", path)
 		case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()):
 			return 0, nil, fmt.Errorf("sms: eskiz %s: timed out", path)
 		}
-		return 0, nil, fmt.Errorf("sms: eskiz %s: the service could not be reached", path)
+		return 0, nil, fmt.Errorf("sms: eskiz %s: the exchange failed", path)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, eskizMaxAnswer))

@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -40,11 +41,13 @@ const (
 )
 
 // smsBox records the messages instead of sending them; fail makes every
-// send fail.
+// send fail without recording it; late records every message and then
+// fails (a provider that delivers but answers too late).
 type smsBox struct {
 	mu   sync.Mutex
 	sent []sentSMS
 	fail error
+	late error
 }
 
 type sentSMS struct{ phone, text string }
@@ -56,13 +59,19 @@ func (b *smsBox) Send(_ context.Context, phone, text string) error {
 		return b.fail
 	}
 	b.sent = append(b.sent, sentSMS{phone, text})
-	return nil
+	return b.late
 }
 
 func (b *smsBox) failing(err error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.fail = err
+}
+
+func (b *smsBox) answeringLate(err error) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.late = err
 }
 
 func (b *smsBox) count() int {
@@ -515,10 +524,12 @@ func TestTheDailyLimitsPerNumberAndPerAddress(t *testing.T) {
 	}
 }
 
+// A send the provider definitely did not make (it refused the message, or
+// was never reached) gives every limit back and leaves no code.
 func TestAFailedSendCountsNothingAndLeavesNoCode(t *testing.T) {
 	t.Parallel()
 	a, box := phoneAPI(t, apiOptions{})
-	box.failing(errors.New("sms: eskiz send answered 500"))
+	box.failing(fmt.Errorf("%w: %w: send answered 400", sms.ErrNotSent, sms.ErrEskizRefused))
 	for range 7 {
 		got := a.askCode(testPhone)
 		a.is(got, http.StatusServiceUnavailable, apierr.SmsUnavailable)
@@ -531,6 +542,45 @@ func TestAFailedSendCountsNothingAndLeavesNoCode(t *testing.T) {
 	a.is(a.askCode(testPhone), http.StatusOK, "")
 	logs := a.logs()
 	if !strings.Contains(logs, "sms: the code could not be sent") || !strings.Contains(logs, maskedPhone) || strings.Contains(logs, testPhone) {
+		t.Error("the failure's log line")
+	}
+}
+
+// A send whose outcome is unknown (a timeout, a server error, a cut
+// connection) may still be delivered: it answers SMS_UNAVAILABLE, but the
+// code stays valid and every limit stays counted, so a slow provider does
+// not make SMS free of the limits (B9 review).
+func TestASendWithAnUnknownOutcomeKeepsTheCodeAndTheLimits(t *testing.T) {
+	t.Parallel()
+	a, box := phoneAPI(t, apiOptions{})
+	clock := startClock(t, a, time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC))
+	box.answeringLate(errors.New("sms: eskiz /message/sms/send: timed out"))
+
+	got := a.askCode(testPhone)
+	a.is(got, http.StatusServiceUnavailable, apierr.SmsUnavailable)
+	// The 60 seconds are counted.
+	a.is(a.askCode(testPhone), http.StatusTooManyRequests, apierr.RateLimited)
+	// The message did arrive: its code works.
+	code := box.lastCode(t, testPhone)
+	a.is(a.verifyCode(testPhone, code, true), http.StatusCreated, "")
+
+	// The day's five are counted too: the sixth is refused, though every
+	// one of them answered SMS_UNAVAILABLE.
+	for range 4 {
+		clock.add(61 * time.Second)
+		a.is(a.askCode(testPhone), http.StatusServiceUnavailable, apierr.SmsUnavailable)
+	}
+	clock.add(61 * time.Second)
+	sixth := a.askCode(testPhone)
+	a.is(sixth, http.StatusTooManyRequests, apierr.RateLimited)
+	if sixth.body["error"] != "Bugun bu raqamga yuboriladigan kodlar soni tugadi. Ertaga qayta urinib ko‘ring." {
+		t.Errorf("the sixth: %s", sixth.raw)
+	}
+	if box.count() != 5 {
+		t.Errorf("%d messages, want 5", box.count())
+	}
+	logs := a.logs()
+	if !strings.Contains(logs, "sms: the code could not be sent") || !strings.Contains(logs, `"outcome":"unknown"`) {
 		t.Error("the failure's log line")
 	}
 }

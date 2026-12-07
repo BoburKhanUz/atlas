@@ -276,3 +276,123 @@ func TestEskizGivesUpAtTheDeadline(t *testing.T) {
 	}
 	noSecrets(t, err)
 }
+
+// eskizScripted is an Eskiz whose login works and whose send does what
+// the test says.
+func eskizScripted(t *testing.T, send http.HandlerFunc) *sms.Eskiz {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/auth/login" {
+			_, _ = io.WriteString(w, `{"message":"token_generated","data":{"token":"tok-1"}}`)
+			return
+		}
+		send(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	e := sms.NewEskiz("cabinet@example.uz", "s3cret", "4546")
+	e.BaseURL = srv.URL + "/api"
+	return e
+}
+
+// hangUp never answers: it reads the request (so that the server notices
+// the client leaving) and waits until the client gives up.
+func hangUp(_ http.ResponseWriter, r *http.Request) {
+	_, _ = io.Copy(io.Discard, r.Body)
+	<-r.Context().Done()
+}
+
+// A sender says when a message was definitely not sent (ErrNotSent): the
+// provider refused it (4xx), the connection was never made, or the message
+// never left (a login that failed, a number that is not one). Anything else
+// (a timeout, a 5xx, a cut connection) may have been delivered: its outcome
+// is unknown (B9 review).
+func TestTheSendersSayWhatWasDefinitelyNotSent(t *testing.T) {
+	t.Parallel()
+	closed := httptest.NewServer(http.NotFoundHandler())
+	closedURL := closed.URL
+	closed.Close()
+	notADir := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(notADir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name    string
+		send    func(t *testing.T, ctx context.Context) error
+		notSent bool
+	}{
+		{"eskiz refuses the message (400)", func(t *testing.T, ctx context.Context) error {
+			return newEskiz(t, &eskizFake{token: "tok-1", sendCode: http.StatusBadRequest}).Send(ctx, phone, "x")
+		}, true},
+		{"eskiz refuses the renewed token too (401)", func(t *testing.T, ctx context.Context) error {
+			return newEskiz(t, &eskizFake{token: "tok-1", refuseAll: true}).Send(ctx, phone, "x")
+		}, true},
+		{"eskiz refuses the login", func(t *testing.T, ctx context.Context) error {
+			e := newEskiz(t, &eskizFake{token: "tok-1"})
+			e.Password = "wrong"
+			return e.Send(ctx, phone, "x")
+		}, true},
+		{"eskiz's login fails (500)", func(t *testing.T, ctx context.Context) error {
+			return newEskiz(t, &eskizFake{token: "tok-1", loginCode: http.StatusInternalServerError}).Send(ctx, phone, "x")
+		}, true},
+		{"eskiz's login does not answer in time", func(t *testing.T, ctx context.Context) error {
+			srv := httptest.NewServer(http.HandlerFunc(hangUp))
+			t.Cleanup(srv.Close)
+			e := sms.NewEskiz("cabinet@example.uz", "s3cret", "4546")
+			e.BaseURL = srv.URL + "/api"
+			ctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+			defer cancel()
+			return e.Send(ctx, phone, "x")
+		}, true},
+		{"eskiz cannot be reached", func(_ *testing.T, ctx context.Context) error {
+			e := sms.NewEskiz("cabinet@example.uz", "s3cret", "4546")
+			e.BaseURL = closedURL + "/api"
+			return e.Send(ctx, phone, "x")
+		}, true},
+		{"eskiz: not a number", func(t *testing.T, ctx context.Context) error {
+			return newEskiz(t, &eskizFake{token: "tok-1"}).Send(ctx, "+79161234567", "x")
+		}, true},
+		{"eskiz fails while sending (500)", func(t *testing.T, ctx context.Context) error {
+			return newEskiz(t, &eskizFake{token: "tok-1", sendCode: http.StatusInternalServerError}).Send(ctx, phone, "x")
+		}, false},
+		{"eskiz is unavailable (503)", func(t *testing.T, ctx context.Context) error {
+			return newEskiz(t, &eskizFake{token: "tok-1", sendCode: http.StatusServiceUnavailable}).Send(ctx, phone, "x")
+		}, false},
+		{"eskiz does not answer the send in time", func(t *testing.T, ctx context.Context) error {
+			e := eskizScripted(t, hangUp)
+			ctx, cancel := context.WithTimeout(ctx, 200*time.Millisecond)
+			defer cancel()
+			return e.Send(ctx, phone, "x")
+		}, false},
+		{"eskiz cuts the connection during the send", func(t *testing.T, ctx context.Context) error {
+			e := eskizScripted(t, func(w http.ResponseWriter, _ *http.Request) {
+				conn, _, err := w.(http.Hijacker).Hijack()
+				if err != nil {
+					t.Error(err)
+					return
+				}
+				_ = conn.Close()
+			})
+			return e.Send(ctx, phone, "x")
+		}, false},
+		{"outbox: not a number", func(t *testing.T, ctx context.Context) error {
+			return (&sms.Outbox{Dir: t.TempDir()}).Send(ctx, "901234567", "x")
+		}, true},
+		{"outbox: the directory cannot be made", func(_ *testing.T, ctx context.Context) error {
+			return (&sms.Outbox{Dir: filepath.Join(notADir, "outbox")}).Send(ctx, phone, "x")
+		}, true},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			err := c.send(t, context.Background())
+			if err == nil {
+				t.Fatal("no error")
+			}
+			if got := errors.Is(err, sms.ErrNotSent); got != c.notSent {
+				t.Errorf("definitely not sent = %v, want %v (%v)", got, c.notSent, err)
+			}
+			noSecrets(t, err)
+		})
+	}
+}

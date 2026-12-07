@@ -15,9 +15,19 @@ import (
 )
 
 // Sender sends one text message to one number ("+998" and 9 digits).
+//
+// An error wraps ErrNotSent when the message was definitely not sent: the
+// provider refused it, the connection to it was never made, or the
+// message never left (a failed sign-in to the provider, a number that is
+// not one). Any other error (a timeout, a server error, a cut connection)
+// leaves the outcome unknown: the message may still arrive.
 type Sender interface {
 	Send(ctx context.Context, phone, text string) error
 }
+
+// ErrNotSent marks an error after which the message was definitely not
+// sent (see Sender).
+var ErrNotSent = errors.New("sms: not sent")
 
 // CodeText is the message that carries a code (the owner's text of B9:
 // 48 GSM-7 characters, one SMS part). Eskiz sends only texts registered as
@@ -40,8 +50,17 @@ func New(c config.SMS) Sender {
 	}
 }
 
-// errNotANumber: the caller passed something other than a normalised number.
-var errNotANumber = errors.New("sms: the number is not +998 and 9 digits")
+// errNotANumber: the caller passed something other than a normalised
+// number; nothing is sent.
+var errNotANumber = fmt.Errorf("%w: the number is not +998 and 9 digits", ErrNotSent)
+
+// notSent marks err as one after which nothing was sent.
+func notSent(err error) error {
+	if errors.Is(err, ErrNotSent) {
+		return err
+	}
+	return fmt.Errorf("%w: %w", ErrNotSent, err)
+}
 
 func checkNumber(phone string) error {
 	if !platform.ValidUzPhone(phone) {
