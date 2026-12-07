@@ -11,6 +11,9 @@
 set -eu
 cd "$(dirname "$0")"
 fail() { echo "edge: $*" >&2; exit 1; }
+# One change at a time: two runs would share .candidate/ below.
+exec 8>.reload.lock
+flock -w 300 8 || fail "another reload.sh has been running for 5 minutes; run this again when it has finished"
 validate() { # validate <Caddyfile path inside the container>
   if ! out=$(docker compose exec -T caddy caddy validate --config "$1" --adapter caddyfile 2>&1); then
     printf '%s\n' "$out" | grep -v '"level":"info"' >&2
@@ -32,7 +35,11 @@ joined=$(docker inspect -f '{{range $name, $_ := .NetworkSettings.Networks}}{{$n
 for network in $(docker network ls --filter label=edge.entrance=true --format '{{.Name}}'); do
   case " $joined " in
     *" $network "*) ;;
-    *) docker network connect "$network" "$entrance" && echo "edge: connected to $network" ;;
+    *)
+      docker network connect "$network" "$entrance" ||
+        fail "the entrance could not join $network (above); the sites on it would answer 502"
+      echo "edge: connected to $network"
+      ;;
   esac
 done
 

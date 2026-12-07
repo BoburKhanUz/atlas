@@ -102,6 +102,10 @@ latest=$(git rev-parse --verify --quiet "refs/remotes/origin/$branch^{commit}") 
   fail "$commit is not the latest commit of $branch (that is $latest); start Deploy again"
 [ -z "$(git status --porcelain)" ] ||
   fail "$dir has local changes (git status); a deployment builds only what is on GitHub"
+# Forward only: after a force-push the branch's latest commit can be older than
+# what runs, and an older version must not run against a newer database.
+git merge-base --is-ancestor HEAD "$commit" ||
+  fail "$commit does not contain the running version $(git rev-parse --short HEAD) (was the branch force-pushed?); an older version is not deployed"
 git checkout --quiet -B "$branch" "$commit"
 [ "$(git rev-parse HEAD)" = "$commit" ] || fail "the checkout did not move to $commit"
 LOOKLY_VERSION=$(git rev-parse --short HEAD)

@@ -75,7 +75,10 @@ git() { command git -c maintenance.auto=false -c gc.auto=0 "$@" 9>&-; }
 # Root's own clone: a deployment builds and runs as root, so only root may
 # change the files it uses (deploy/remote-deploy.sh refuses anything else).
 here=$(pwd -P)
-if [ "$here" != "$target" ]; then
+# $target as the kernel sees it (the same path when /opt is a link).
+target_real=$target
+if [ -d "$target" ]; then target_real=$(cd "$target" && pwd -P); fi
+if [ "$here" != "$target_real" ]; then
   command -v git >/dev/null 2>&1 || { apt_get update && apt_get install git; }
   in_here() { git -c safe.directory="$here" -C "$here" "$@"; }
   url=$(in_here remote get-url origin) || fail "this checkout has no origin remote"
@@ -247,7 +250,9 @@ done
 v6=$(getent ahostsv6 "$domain" 2>/dev/null | awk '$1 !~ /^::ffff:/ { print $1 }' | sort -u | tr '\n' ' ')
 # Over IPv6, Docker hands every visitor to the entrance from one internal
 # address, so all IPv6 visitors would share one rate limit (and the certificate
-# is checked over IPv6 too): IPv4 only.
+# is checked over IPv6 too). Without an AAAA record browsers and apps use IPv4;
+# a client that connects to the server's IPv6 address directly still gets in,
+# and shares that one limit with every other such client.
 [ -z "$v6" ] || fail "$domain has an IPv6 (AAAA) record ($v6); delete it in the DNS (this server is reached over IPv4 only) and run this again"
 
 step "7/8 Starting Lookly (the first build takes 5 to 15 minutes)"
