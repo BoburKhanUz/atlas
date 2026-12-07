@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/media/image_preparer.dart';
+import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
@@ -10,8 +12,6 @@ import 'package:atlas_mobile/features/profile/presentation/delete_account_screen
 import 'package:atlas_mobile/features/profile/presentation/profile_edit_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_screen.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
-import 'package:atlas_mobile/features/wardrobe/data/image_preparer.dart';
-import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

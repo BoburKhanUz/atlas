@@ -1,7 +1,7 @@
 import 'dart:typed_data';
 
-import 'package:atlas_mobile/features/wardrobe/data/image_preparer.dart';
-import 'package:atlas_mobile/features/wardrobe/data/photo_picker.dart';
+import 'package:atlas_mobile/core/media/image_preparer.dart';
+import 'package:atlas_mobile/core/media/photo_picker.dart';
 
 import '../../support/jpeg_fixtures.dart';
 

@@ -3,7 +3,7 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
-import 'image_preparer.dart';
+import '../../../core/media/image_preparer.dart';
 
 /// One user upload action: the prepared bytes, their file name and ONE
 /// Idempotency-Key. Every retry of the action sends exactly this job; a new

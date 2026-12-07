@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:atlas_mobile/features/wardrobe/data/image_preparer.dart';
-import 'package:atlas_mobile/features/wardrobe/data/image_probe.dart';
-import 'package:atlas_mobile/features/wardrobe/data/jpeg_sanitizer.dart';
+import 'package:atlas_mobile/core/media/image_preparer.dart';
+import 'package:atlas_mobile/core/media/image_probe.dart';
+import 'package:atlas_mobile/core/media/jpeg_sanitizer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/jpeg_fixtures.dart';

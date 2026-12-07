@@ -7,9 +7,9 @@ import 'package:atlas_api/atlas_api.dart'
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
+import '../../../core/media/image_preparer.dart' show PreparedImage;
 import '../../../core/network/api_client.dart';
 import '../../outfits/data/generated_outfits.dart' show NullableText;
-import '../../wardrobe/data/image_preparer.dart' show PreparedImage;
 
 extension on ColorAnalysisResponseColorProfileSecondaryConfidence? {
   num? get number => this?.anyOf.values.values.whereType<num>().firstOrNull;

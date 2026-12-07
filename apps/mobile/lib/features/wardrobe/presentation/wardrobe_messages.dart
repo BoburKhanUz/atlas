@@ -1,6 +1,6 @@
+import '../../../core/media/photo_picker.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
-import '../data/photo_picker.dart';
 import 'add_item_controller.dart';
 
 /// Uzbek texts of the add-item flow.

@@ -2,13 +2,14 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:atlas_mobile/core/media/image_preparer.dart';
+import 'package:atlas_mobile/core/media/jpeg_sanitizer.dart';
+import 'package:atlas_mobile/core/media/photo_picker.dart';
+import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
-import 'package:atlas_mobile/features/wardrobe/data/image_preparer.dart';
-import 'package:atlas_mobile/features/wardrobe/data/jpeg_sanitizer.dart';
-import 'package:atlas_mobile/features/wardrobe/data/photo_picker.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/wardrobe_messages.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';

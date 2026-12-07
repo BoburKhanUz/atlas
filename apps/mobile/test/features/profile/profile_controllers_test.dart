@@ -1,5 +1,9 @@
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/media/image_preparer.dart';
+import 'package:atlas_mobile/core/media/jpeg_sanitizer.dart';
+import 'package:atlas_mobile/core/media/photo_picker.dart';
+import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/session/account_maybe_deleted.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
@@ -10,11 +14,7 @@ import 'package:atlas_mobile/features/profile/presentation/delete_account_contro
 import 'package:atlas_mobile/features/profile/presentation/profile_edit_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_controller.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
-import 'package:atlas_mobile/features/wardrobe/data/image_preparer.dart';
-import 'package:atlas_mobile/features/wardrobe/data/jpeg_sanitizer.dart';
 import 'package:atlas_mobile/features/wardrobe/data/pending_upload_store.dart';
-import 'package:atlas_mobile/features/wardrobe/data/photo_picker.dart';
-import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:atlas_mobile/features/weather/data/city_store.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';

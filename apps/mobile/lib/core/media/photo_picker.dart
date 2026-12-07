@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../core/logging/app_log.dart';
+import '../logging/app_log.dart';
 
 enum PhotoSource { camera, gallery }
 

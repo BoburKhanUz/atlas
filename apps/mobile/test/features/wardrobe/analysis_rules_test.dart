@@ -3,9 +3,9 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:atlas_api/atlas_api.dart';
+import 'package:atlas_mobile/core/media/sha256.dart';
 import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart';
 import 'package:atlas_mobile/features/wardrobe/data/item_edit.dart';
-import 'package:atlas_mobile/features/wardrobe/data/sha256.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_catalog.dart';
 import 'package:built_collection/built_collection.dart';
 import 'package:flutter_test/flutter_test.dart';

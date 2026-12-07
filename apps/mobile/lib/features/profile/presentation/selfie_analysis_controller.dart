@@ -4,11 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_policy/app_policy.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/logging/app_log.dart';
+import '../../../core/media/image_preparer.dart';
+import '../../../core/media/photo_picker.dart';
+import '../../../core/media/providers.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
-import '../../wardrobe/data/image_preparer.dart';
-import '../../wardrobe/data/photo_picker.dart';
-import '../../wardrobe/providers.dart' show imagePreparerProvider, photoPickerProvider;
 import '../data/color_profile_repository.dart';
 import '../providers.dart';
 

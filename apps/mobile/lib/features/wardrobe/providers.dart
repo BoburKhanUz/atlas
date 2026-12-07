@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/providers.dart';
 import '../../core/session/providers.dart';
 import 'data/background_remover.dart';
-import 'data/image_preparer.dart';
 import 'data/pending_upload_store.dart';
-import 'data/photo_picker.dart';
 import 'data/wardrobe_repository.dart';
 import 'presentation/add_item_controller.dart';
 import 'presentation/edit_item_controller.dart';
@@ -19,10 +17,6 @@ export 'presentation/wardrobe_list_controller.dart' show WardrobeOverview;
 final wardrobeRepositoryProvider = Provider<WardrobeRepository>(
   (ref) => WardrobeRepository(ref.watch(atlasApiClientProvider)),
 );
-
-final photoPickerProvider = Provider<PhotoPicker>((ref) => PlatformPhotoPicker());
-
-final imagePreparerProvider = Provider<ImagePreparer>((ref) => const ImagePreparer(PlatformImageCompressor()));
 
 final backgroundRemoverProvider = Provider<BackgroundRemover>((ref) => const PlatformBackgroundRemover());
 

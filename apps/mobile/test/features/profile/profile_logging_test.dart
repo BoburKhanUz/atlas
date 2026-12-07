@@ -4,13 +4,13 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/logging/app_log.dart';
+import 'package:atlas_mobile/core/media/image_preparer.dart';
+import 'package:atlas_mobile/core/media/photo_picker.dart';
+import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/features/onboarding/data/options.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_edit_controller.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
-import 'package:atlas_mobile/features/wardrobe/data/image_preparer.dart';
-import 'package:atlas_mobile/features/wardrobe/data/photo_picker.dart';
-import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
