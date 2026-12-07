@@ -1,7 +1,10 @@
 import 'dart:typed_data';
 
+import 'package:atlas_api/atlas_api.dart' as api;
 import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
+import 'package:atlas_mobile/features/wardrobe/data/wardrobe_mapping.dart';
+import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_item.dart';
 
 import '../../support/jpeg_fixtures.dart';
 
@@ -70,6 +73,10 @@ Map<String, Object?> itemJson(
   'createdAt': '2026-10-05T10:00:00.000Z',
   'updatedAt': '2026-10-05T10:00:00.000Z',
 };
+
+/// The domain item the repository makes of [json] (a contract item body).
+WardrobeItem itemFrom(Map<String, Object?> json) =>
+    wardrobeItemOf(api.standardSerializers.deserializeWith(api.WardrobeItem.serializer, json)!);
 
 Map<String, Object?> pageJson(List<String> ids, {String? next, String category = 'shirt'}) => {
   'items': [for (final id in ids) itemJson(id, category: category)],

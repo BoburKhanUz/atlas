@@ -1,29 +1,18 @@
-import 'package:atlas_api/atlas_api.dart' show Detection, WardrobeItem;
 import 'package:dio/dio.dart';
 
 import '../../../core/network/api_client.dart';
+import '../domain/upload_result.dart';
+import '../domain/wardrobe_item.dart';
+import '../domain/wardrobe_list.dart';
 import 'item_edit.dart';
 import 'upload_job.dart';
+import 'wardrobe_mapping.dart';
 
 /// Wardrobe categories of the list filter (contract enum, `all` = no filter).
 const wardrobeCategories = ['all', 'outerwear', 'shirt', 'pants', 'dress', 'shoes', 'bag', 'accessory'];
 
-class WardrobePage {
-  const WardrobePage(this.items, this.nextCursor);
-  final List<WardrobeItem> items;
-  final String? nextCursor;
-}
-
-class UploadResult {
-  const UploadResult({required this.item, required this.detection, required this.replayed});
-  final WardrobeItem item;
-  final Detection detection;
-
-  /// `Idempotent-Replayed: true`: the server had already processed this key.
-  final bool replayed;
-}
-
-/// Wardrobe operations of docs/api/openapi.json through the generated client.
+/// Wardrobe operations of docs/api/openapi.json through the generated client,
+/// answered in the wardrobe's domain models (the generated ones stay here).
 /// Every method throws `ApiFailure` on failure.
 class WardrobeRepository {
   WardrobeRepository(this._client);
@@ -42,11 +31,11 @@ class WardrobeRepository {
         cursor: cursor,
       ),
     );
-    return WardrobePage(r.items.toList(), r.nextCursor);
+    return WardrobePage([for (final i in r.items) wardrobeItemOf(i)], r.nextCursor);
   }
 
   Future<WardrobeItem> get(String id) async =>
-      (await _client.call((api) => api.getWardrobeApi().getWardrobeItem(id: id))).item;
+      wardrobeItemOf((await _client.call((api) => api.getWardrobeApi().getWardrobeItem(id: id))).item);
 
   /// PATCH /api/v1/wardrobe/items/{id} with exactly [changes] (contract
   /// JSON, validated through the generated types). One request, never
@@ -56,7 +45,7 @@ class WardrobeRepository {
     final r = await _client.call(
       (api) => api.getWardrobeApi().updateWardrobeItem(id: id, wardrobeItemPatchRequest: request),
     );
-    return r.item;
+    return wardrobeItemOf(r.item);
   }
 
   Future<void> delete(String id) => _client.call((api) => api.getWardrobeApi().deleteWardrobeItem(id: id));
@@ -79,8 +68,8 @@ class WardrobeRepository {
     );
     final body = response.data!;
     return UploadResult(
-      item: body.item,
-      detection: body.detection,
+      item: wardrobeItemOf(body.item),
+      analysis: itemAnalysisOf(body.detection),
       replayed: response.headers.value('idempotent-replayed') == 'true',
     );
   }

@@ -52,7 +52,7 @@ void main() {
       final result = await repo.upload(job);
       expect(result.replayed, isFalse);
       expect(result.item.id, isNotEmpty);
-      expect(result.detection.mock, isTrue, reason: 'contract: mock vision for now');
+      expect(result.analysis.mock, isTrue, reason: 'contract: mock vision for now');
       expect(result.item.images, isNotEmpty);
       final list = await repo.list();
       expect(list.items.map((i) => i.id), [result.item.id]);

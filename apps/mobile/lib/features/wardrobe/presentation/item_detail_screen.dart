@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -19,7 +18,9 @@ import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../data/analysis_review.dart';
+import '../domain/wardrobe_item.dart';
 import '../providers.dart';
+import 'item_images.dart';
 import 'review_panel.dart';
 
 /// One garment (the owner's mockup `design/m5-item-detail.png`): its photo,
@@ -210,7 +211,7 @@ class _Details extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final image = item.primaryImage ?? item.images.firstOrNull;
+    final image = itemDisplayImage(item);
     final name = WardrobeLabels.itemName(category: item.category, subcategory: item.subcategory, colors: item.colors);
     final toReview = attributesToReview(item, acknowledged: acknowledged);
     final bottom = MediaQuery.paddingOf(context).bottom;
@@ -230,7 +231,7 @@ class _Details extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.all(AtlasSpacing.sm),
                     child: SignedImage(
-                      image: SignedImageRef(imageId: image.id, url: image.url, expiresAt: image.urlExpiresAt),
+                      image: image,
                       onExpired: onExpired,
                       fit: BoxFit.contain,
                       semanticLabel: 'Kiyim surati',

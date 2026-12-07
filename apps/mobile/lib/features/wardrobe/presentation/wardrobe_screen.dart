@@ -1,4 +1,3 @@
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -6,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/media/item_thumbnail.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -20,7 +18,9 @@ import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/state_views.dart';
 import '../data/analysis_review.dart';
 import '../data/wardrobe_repository.dart';
+import '../domain/wardrobe_item.dart';
 import '../providers.dart';
+import 'item_images.dart';
 import 'wardrobe_list_controller.dart';
 
 /// The wardrobe in the M5 style (Home's approved style): a header card with
@@ -174,7 +174,7 @@ class _ItemTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final thumb = thumbnailOf(item);
+    final thumb = itemThumbnail(item);
     final label = WardrobeLabels.itemName(category: item.category, subcategory: item.subcategory, colors: item.colors);
     final swatches = [for (final c in item.colors.take(3)) ?WardrobeLabels.swatch(c)];
     final text = Theme.of(context).textTheme;

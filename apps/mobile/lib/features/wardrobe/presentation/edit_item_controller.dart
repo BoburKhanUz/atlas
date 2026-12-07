@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +8,7 @@ import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../data/analysis_review.dart';
 import '../data/item_edit.dart';
+import '../domain/wardrobe_item.dart';
 import '../providers.dart';
 
 enum EditStatus { loading, editing, saving, failed, saved, notFound, loadFailed }

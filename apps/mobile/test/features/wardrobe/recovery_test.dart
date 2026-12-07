@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:atlas_api/atlas_api.dart' show CorrectionLogEntry;
 import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
@@ -310,18 +309,15 @@ void main() {
       ]);
       await f.ctl.upload();
       expect(f.state.phase, AddPhase.needsCorrection);
-      final fixed = f.state.item!.rebuild(
-        (b) => b
-          ..wasCorrected = true
-          ..correctionLog.add(
-            CorrectionLogEntry(
-              (e) => e
-                ..field = 'fit'
-                ..from = 'regular'
-                ..to = 'slim'
-                ..at = DateTime.utc(2026, 10, 5),
-            ),
-          ),
+      // The same item as the server returns it after the correction.
+      final fixed = itemFrom(
+        itemJson(
+          'n1',
+          confidences: {'fit': 0.1},
+          correctionLog: [
+            {'field': 'fit', 'from': 'regular', 'to': 'slim', 'at': '2026-10-05T00:00:00.000Z'},
+          ],
+        ),
       );
       f.c.read(wardrobeItemUpdatesProvider.notifier).publish(fixed);
       expect(f.state.phase, AddPhase.completed);

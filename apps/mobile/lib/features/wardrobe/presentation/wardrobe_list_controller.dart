@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -8,6 +7,7 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/time/refresh_throttle.dart';
 import '../data/wardrobe_repository.dart';
+import '../domain/wardrobe_item.dart';
 import '../providers.dart';
 
 enum ListStatus { loading, ready, refreshing, loadingMore }
@@ -68,33 +68,6 @@ class WardrobeListState {
   );
 }
 
-/// The size of the whole wardrobe and its newest clothes (for Home).
-@immutable
-class WardrobeOverview {
-  const WardrobeOverview({required this.count, required this.more, required this.newest});
-
-  /// From an unfiltered list.
-  factory WardrobeOverview.of(WardrobeListState s) =>
-      WardrobeOverview(count: s.items.length, more: s.hasMore, newest: s.items.take(newestShown).toList());
-
-  static const newestShown = 3;
-
-  /// Clothes loaded so far ([more]: the server has further pages).
-  final int count;
-  final bool more;
-  final List<WardrobeItem> newest;
-
-  WardrobeOverview inserted(WardrobeItem item) => newest.any((i) => i.id == item.id)
-      ? this
-      : WardrobeOverview(count: count + 1, more: more, newest: [item, ...newest].take(newestShown).toList());
-
-  WardrobeOverview removed(String id) =>
-      WardrobeOverview(count: count > 0 ? count - 1 : 0, more: more, newest: newest.where((i) => i.id != id).toList());
-
-  WardrobeOverview replaced(WardrobeItem item) =>
-      WardrobeOverview(count: count, more: more, newest: [for (final i in newest) i.id == item.id ? item : i]);
-}
-
 /// The wardrobe list: server pages (cursor), category filter, refresh.
 /// The server is the source of truth; the list is rebuilt per signed-in user.
 class WardrobeListController extends Notifier<WardrobeListState> {
@@ -129,7 +102,7 @@ class WardrobeListController extends Notifier<WardrobeListState> {
   /// updates the overview of the whole wardrobe.
   void _set(WardrobeListState next) {
     final whole = next.category == 'all' && next.status != ListStatus.loading && next.failure == null;
-    state = whole ? next.copyWith(overview: () => WardrobeOverview.of(next)) : next;
+    state = whole ? next.copyWith(overview: () => WardrobeOverview.of(next.items, more: next.hasMore)) : next;
   }
 
   List<WardrobeItem> _withEdits(List<WardrobeItem> items) {

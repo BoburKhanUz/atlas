@@ -1,4 +1,3 @@
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,7 +6,6 @@ import '../../../app/router.dart';
 import '../../../core/analysis/confidence_rules.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/media/item_thumbnail.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_choice_pill.dart';
@@ -20,8 +18,10 @@ import '../../../core/widgets/state_views.dart';
 import '../data/analysis_review.dart';
 import '../data/item_edit.dart';
 import '../data/wardrobe_catalog.dart';
+import '../domain/wardrobe_item.dart';
 import '../providers.dart';
 import 'edit_item_controller.dart';
+import 'item_images.dart';
 import 'review_panel.dart';
 
 /// Correct the detected attributes (the owner's mockup
@@ -327,7 +327,7 @@ class _ItemCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final thumb = thumbnailOf(item);
+    final thumb = itemThumbnail(item);
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
     // Large text on a narrow phone: a smaller photo and name, and the notice

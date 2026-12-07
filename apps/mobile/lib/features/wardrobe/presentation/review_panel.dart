@@ -1,4 +1,3 @@
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/analysis/confidence_rules.dart';
@@ -9,6 +8,7 @@ import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../data/analysis_review.dart';
 import '../data/item_edit.dart';
+import '../domain/wardrobe_item.dart';
 
 /// Uzbek name of an attribute.
 String attributeName(ItemAttribute a) => WardrobeLabels.field(a.field);
