@@ -102,6 +102,16 @@ export type AdminSettings = {
   mobileApp: AdminMobileAppSettings
   maintenance: AdminMaintenanceSettings
   effective: AdminAppPolicyEffective
+  features: AdminFeatureSettings
+}
+
+/** Funksiyalar (P1.4): the owner's switches, and the server's own AI switches (read only). */
+export type AdminFeatureSettings = {
+  stylist: boolean
+  colorProfile: boolean
+  visionAi: boolean
+  outfitAi: boolean
+  serverAi: { stylist: boolean; visionAi: boolean; outfitAi: boolean }
 }
 
 export type Platform = 'android' | 'ios'

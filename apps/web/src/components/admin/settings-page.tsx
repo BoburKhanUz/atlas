@@ -6,7 +6,7 @@ import { Headset, Store, Wallet, type LucideIcon } from 'lucide-react'
 import { adminSend, errorText } from '@/lib/admin/api'
 import { formatUsd } from '@/lib/admin/format'
 import type { AdminSettings } from '@/lib/admin/types'
-import { MaintenanceCard, MobileAppCard } from './app-policy-cards'
+import { FeaturesCard, MaintenanceCard, MobileAppCard } from './app-policy-cards'
 import { AdminPage, useAdmin } from './shell'
 import { Card, Field, FormDone, FormError, LoadError, PrimaryButton, Skeleton } from './ui'
 import { useAdminData } from './use-admin-data'
@@ -196,6 +196,7 @@ function Groups({ settings, onSaved }: { settings: AdminSettings; onSaved: (part
         }}
       />
       <MaintenanceCard maintenance={settings.maintenance} effective={settings.effective} editable={editable} onSaved={onSaved} />
+      <FeaturesCard features={settings.features} editable={editable} onSaved={onSaved} />
     </div>
   )
 }

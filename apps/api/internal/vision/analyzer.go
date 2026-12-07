@@ -82,7 +82,10 @@ type AnalyzerConfig struct {
 	Monitor  Monitor
 	Settings config.AIVision
 	Rollout  config.AIRollout
-	Log      *slog.Logger
+	// Allowed is the admin panel's switch for the AI in clothing analysis
+	// (P1.4); off analyses without AI, as the server's own switch does.
+	Allowed ai.Allowed
+	Log     *slog.Logger
 }
 
 // Analyzer analyses uploaded garments.
@@ -121,6 +124,9 @@ type Analysis struct {
 // when no processing slot came free in time; any other error is the
 // server's (a quota that could not be counted, an unexpected failure).
 func (a *Analyzer) Analyze(ctx context.Context, r Request) (Analysis, error) {
+	if a.c.Allowed != nil && !a.c.Allowed(ctx) {
+		return a.mock(ctx, r, ai.AdminDisabled), nil
+	}
 	provider, _ := a.c.Client.VisionProvider()
 	if eligible, reason := ai.Eligible(ai.ClothingAnalysis, r.UserID, a.c.Rollout); !eligible {
 		return a.mock(ctx, r, reason), nil

@@ -5,8 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/user_messages.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -27,7 +29,9 @@ import 'profile_labels.dart';
 /// The server's current colour profile (the owner's mockup
 /// `design/m5-color-profile.png`): the season, the five attributes, the
 /// palettes and "Qayta aniqlash"; delete at the top. Before any analysis:
-/// the illustration and "Selfi orqali aniqlash".
+/// the illustration and "Selfi orqali aniqlash". While the owner has the
+/// colour analysis switched off (P1.4), the notice says so and a new
+/// analysis cannot be started; the profile can still be read and deleted.
 class ColorProfileScreen extends ConsumerWidget {
   const ColorProfileScreen({super.key});
 
@@ -35,6 +39,7 @@ class ColorProfileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(colorProfileProvider);
     final c = ref.read(colorProfileProvider.notifier);
+    final on = ref.watch(featureSwitchesProvider.select((f) => f.colorProfile));
     ref.listen(colorProfileProvider, (prev, next) {
       final messenger = ScaffoldMessenger.of(context);
       final failure = next.failure;
@@ -48,6 +53,7 @@ class ColorProfileScreen extends ConsumerWidget {
       }
     });
     void analyse() => context.push(AtlasRoutes.profileColorAnalyze);
+    const disabled = LooklyNotice(key: Key('color.disabled'), message: UserMessages.featureDisabled, liveRegion: true);
 
     final Widget body = switch (s.current) {
       null when s.status == ColorProfileStatus.failed =>
@@ -55,7 +61,7 @@ class ColorProfileScreen extends ConsumerWidget {
             ? OfflineStateView(onRetry: c.refresh)
             : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
       null => const LoadingView(items: 2),
-      NotAnalysed() => _NotAnalysed(onAnalyse: analyse),
+      NotAnalysed() => _NotAnalysed(onAnalyse: on ? analyse : null, notice: on ? null : disabled),
       final Analysed a => FadedEdges(
         child: RefreshIndicator(
           onRefresh: c.refresh,
@@ -69,13 +75,14 @@ class ColorProfileScreen extends ConsumerWidget {
             children: [
               ColorProfileView(analysed: a),
               const SizedBox(height: AtlasSpacing.md),
+              if (!on) ...[disabled, const SizedBox(height: AtlasSpacing.sm)],
               LooklyPillButton(
                 key: const Key('color.reanalyze'),
                 label: 'Qayta aniqlash',
                 glyph: LucideGlyph.camera,
                 filled: false,
                 expand: true,
-                onPressed: s.deleting ? null : analyse,
+                onPressed: s.deleting || !on ? null : analyse,
               ),
             ],
           ),
@@ -136,8 +143,13 @@ Future<void> _confirmDelete(BuildContext context, ColorProfileController c) asyn
 
 /// No analysis yet: the illustration, what it is for, and the way to start.
 class _NotAnalysed extends StatelessWidget {
-  const _NotAnalysed({required this.onAnalyse});
-  final VoidCallback onAnalyse;
+  const _NotAnalysed({required this.onAnalyse, this.notice});
+
+  /// Null: disabled (the colour analysis is switched off).
+  final VoidCallback? onAnalyse;
+
+  /// Shown above the button: why it is disabled.
+  final Widget? notice;
 
   @override
   Widget build(BuildContext context) {
@@ -194,12 +206,19 @@ class _NotAnalysed extends StatelessWidget {
             AtlasSpacing.screen,
             AtlasSpacing.sm + MediaQuery.paddingOf(context).bottom,
           ),
-          child: LooklyPillButton(
-            key: const Key('color.analyze'),
-            label: 'Selfi orqali aniqlash',
-            glyph: LucideGlyph.camera,
-            expand: true,
-            onPressed: onAnalyse,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (notice case final n?) ...[n, const SizedBox(height: AtlasSpacing.sm)],
+              LooklyPillButton(
+                key: const Key('color.analyze'),
+                label: 'Selfi orqali aniqlash',
+                glyph: LucideGlyph.camera,
+                expand: true,
+                onPressed: onAnalyse,
+              ),
+            ],
           ),
         ),
       ],

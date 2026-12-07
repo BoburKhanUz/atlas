@@ -2,6 +2,8 @@ import 'package:atlas_api/atlas_api.dart' show StylistChatResponseContextSummary
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_policy/app_policy.dart';
+import '../../../core/app_policy/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
@@ -157,10 +159,15 @@ class ChatController extends Notifier<ChatState> {
   /// Sends [draft] (trimmed, 1–2000 characters) with an optional occasion
   /// and the weather when it is fresh. After an unknown outcome the user
   /// must confirm ([confirmResend]) that sending again may duplicate.
+  /// Nothing is sent while the owner has the stylist switched off.
   Future<SendResult> send(String draft, {String? event, bool confirmResend = false}) async {
     final message = StylistLimits.validMessage(draft);
     if (message == null) return SendResult.invalid;
     if (state.busy || state.status != ChatStatus.ready) return SendResult.blocked;
+    // Kept: the refusal below switches the stylist off even when this
+    // screen was closed meanwhile.
+    final switches = ref.read(featureSwitchesProvider.notifier);
+    if (!switches.isOn(AppFeature.stylist)) return SendResult.blocked;
     if (state.resendNeedsConfirmation && !confirmResend) return SendResult.needsConfirmation;
     final sendEvent = event != null && event.length <= StylistLimits.maxEvent ? event : null;
     final previous = _unknown;
@@ -214,6 +221,28 @@ class ChatController extends Notifier<ChatState> {
     } catch (error, stack) {
       final f = failureOf(error, stack);
       AppLog.info('stylist message: ${f.describe()}');
+      if (f case ApiHttpFailure(code: ApiErrorCode.featureDisabled)) {
+        // The owner switched the stylist off: the screen shows that notice
+        // in place of an error; the draft stays.
+        switches.switchedOff(AppFeature.stylist);
+        if (identical(out, previous)) {
+          // The refused request repeated a lost one: that one may still have
+          // been stored, so its outcome stays unknown and a later re-send
+          // still repeats it (same key) after confirmation.
+          if (ref.mounted) state = state.copyWith(send: SendStatus.unknown, resendNeedsConfirmation: true);
+          return SendResult.failed;
+        }
+        _unknown = null;
+        if (ref.mounted) {
+          state = state.copyWith(
+            send: SendStatus.idle,
+            pending: () => null,
+            failure: () => null,
+            resendNeedsConfirmation: false,
+          );
+        }
+        return SendResult.failed;
+      }
       if (!ref.mounted) return SendResult.failed;
       if (_definitelyNotStored(f)) {
         _unknown = null;

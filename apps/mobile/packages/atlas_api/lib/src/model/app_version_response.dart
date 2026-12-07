@@ -3,6 +3,7 @@
 //
 
 // ignore_for_file: unused_element
+import 'package:atlas_api/src/model/app_features.dart';
 import 'package:atlas_api/src/model/app_maintenance.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
@@ -18,6 +19,7 @@ part 'app_version_response.g.dart';
 /// * [releaseNotes]
 /// * [storeUrl]
 /// * [maintenance] - The maintenance mode; absent from a server without it (read as not active).
+/// * [features] - The sections switched on; absent from a server without them (read as all on). This server always sends it.
 @BuiltValue()
 abstract class AppVersionResponse implements Built<AppVersionResponse, AppVersionResponseBuilder> {
   @BuiltValueField(wireName: r'minimumVersion')
@@ -38,6 +40,10 @@ abstract class AppVersionResponse implements Built<AppVersionResponse, AppVersio
   /// The maintenance mode; absent from a server without it (read as not active).
   @BuiltValueField(wireName: r'maintenance')
   AppMaintenance? get maintenance;
+
+  /// The sections switched on; absent from a server without them (read as all on). This server always sends it.
+  @BuiltValueField(wireName: r'features')
+  AppFeatures? get features;
 
   AppVersionResponse._();
 
@@ -85,6 +91,10 @@ class _$AppVersionResponseSerializer implements PrimitiveSerializer<AppVersionRe
     if (object.maintenance != null) {
       yield r'maintenance';
       yield serializers.serialize(object.maintenance, specifiedType: const FullType(AppMaintenance));
+    }
+    if (object.features != null) {
+      yield r'features';
+      yield serializers.serialize(object.features, specifiedType: const FullType(AppFeatures));
     }
   }
 
@@ -138,6 +148,10 @@ class _$AppVersionResponseSerializer implements PrimitiveSerializer<AppVersionRe
           final valueDes =
               serializers.deserialize(value, specifiedType: const FullType(AppMaintenance)) as AppMaintenance;
           result.maintenance.replace(valueDes);
+          break;
+        case r'features':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(AppFeatures)) as AppFeatures;
+          result.features.replace(valueDes);
           break;
         default:
           unhandled.add(key);

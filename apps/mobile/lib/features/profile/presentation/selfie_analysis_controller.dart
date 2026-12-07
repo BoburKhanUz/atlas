@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/app_policy/app_policy.dart';
+import '../../../core/app_policy/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
@@ -80,6 +82,9 @@ class SelfieAnalysisController extends Notifier<SelfieAnalysisState> {
     return const SelfieAnalysisState();
   }
 
+  /// The owner has not switched the colour analysis off (P1.4).
+  bool get _on => ref.read(featureSwitchesProvider.notifier).isOn(AppFeature.colorProfile);
+
   bool get _busy =>
       state.phase == SelfiePhase.picking ||
       state.phase == SelfiePhase.preparing ||
@@ -88,7 +93,7 @@ class SelfieAnalysisController extends Notifier<SelfieAnalysisState> {
   /// After consent: the system camera (front preferred) or the gallery.
   /// The permission prompt can only appear from here.
   Future<void> pick(PhotoSource source) async {
-    if (_busy) return;
+    if (_busy || !_on) return;
     state = const SelfieAnalysisState(phase: SelfiePhase.picking);
     final PickedPhoto? photo;
     try {
@@ -126,13 +131,23 @@ class SelfieAnalysisController extends Notifier<SelfieAnalysisState> {
       return;
     }
     if (!ref.mounted) return;
+    if (!_on) {
+      // Switched off while the photo was being prepared: nothing is sent and
+      // the screen is back at its start, where the notice says why.
+      _image = null;
+      state = const SelfieAnalysisState();
+      return;
+    }
     await analyse();
   }
 
   /// ONE POST with the prepared selfie (also the explicit "try again").
   Future<void> analyse() async {
     final image = _image;
-    if (image == null || state.phase == SelfiePhase.analysing) return;
+    if (image == null || state.phase == SelfiePhase.analysing || !_on) return;
+    // Kept: the refusal below switches the analysis off even when this
+    // screen was closed meanwhile.
+    final switches = ref.read(featureSwitchesProvider.notifier);
     state = const SelfieAnalysisState(phase: SelfiePhase.analysing, hasImage: true);
     try {
       final result = await ref.read(colorProfileRepositoryProvider).analyze(image);
@@ -142,8 +157,17 @@ class SelfieAnalysisController extends Notifier<SelfieAnalysisState> {
       state = SelfieAnalysisState(phase: SelfiePhase.done, result: result);
     } catch (error, stack) {
       final f = failureOf(error, stack);
-      if (!ref.mounted) return;
       AppLog.info('colour analysis: ${f.describe()}');
+      if (f case ApiHttpFailure(code: ApiErrorCode.featureDisabled)) {
+        // The owner switched the analysis off: nothing was analysed. The
+        // photo is dropped and the screen is back at its start, where the
+        // notice says why.
+        switches.switchedOff(AppFeature.colorProfile);
+        _image = null;
+        if (ref.mounted) state = const SelfieAnalysisState();
+        return;
+      }
+      if (!ref.mounted) return;
       if (f is ApiHttpFailure && f.statusCode == 422) {
         _image = null;
         state = SelfieAnalysisState(phase: SelfiePhase.rejected, failure: f);

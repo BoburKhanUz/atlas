@@ -1,6 +1,6 @@
 {
  "generatedBy": "the DEFAULT_MESSAGES table of apps/web/src/server/http.ts at e57764f (the last commit with the Next.js server), read as TestMessagesMatchTheNodeServer read it",
- "note": "The Uzbek error messages the clients have shown since before the cutover; a deliberate change of one updates this record and says why. Codes added after the cutover are recorded here when they are added: APP_UPDATE_REQUIRED (M7, docs/plan/M7.md); ACCOUNT_BLOCKED (B8, the owner’s text D5 in docs/plan/B8.md); MAINTENANCE (P0, docs/plan/P0-app-policy.md).",
+ "note": "The Uzbek error messages the clients have shown since before the cutover; a deliberate change of one updates this record and says why. Codes added after the cutover are recorded here when they are added: APP_UPDATE_REQUIRED (M7, docs/plan/M7.md); ACCOUNT_BLOCKED (B8, the owner’s text D5 in docs/plan/B8.md); MAINTENANCE (P0, docs/plan/P0-app-policy.md); FEATURE_DISABLED (P1.4, docs/plan/P1-admin-insights.md).",
  "messages": {
   "ACCOUNT_BLOCKED": "Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing.",
   "AI_QUOTA_EXCEEDED": "Bugungi AI limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.",
@@ -11,6 +11,7 @@
   "CLIENT_MISMATCH": "Bu sessiya boshqa ilova turi uchun. Qayta kiring.",
   "CONFLICT": "Ziddiyat",
   "CONSENT_REQUIRED": "Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling.",
+  "FEATURE_DISABLED": "Bu bo‘lim vaqtincha ishlamayapti.",
   "FORBIDDEN": "Ruxsat yo‘q",
   "IDEMPOTENCY_IN_PROGRESS": "Xuddi shu so‘rov hali bajarilmoqda. Birozdan so‘ng qayta urinib ko‘ring.",
   "IDEMPOTENCY_KEY_MISMATCH": "Bu Idempotency-Key boshqa so‘rov uchun ishlatilgan",

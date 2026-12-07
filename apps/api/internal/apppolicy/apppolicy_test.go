@@ -339,3 +339,23 @@ func TestARefreshForACancelledSaveStillReads(t *testing.T) {
 		t.Errorf("after the cancelled save's refresh: %s; want what was saved", latest(s))
 	}
 }
+
+// The admin panel's AI switches (P1.4) as the vision analyzer and the outfit
+// ranker read them: each its own key, on unless turned off, and on while no
+// policy could be read.
+func TestTheAISwitchesReadTheirOwnKeyAndFailOpen(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	vision, _, _ := setup(&loader{policy: appsettings.PolicyFrom(map[string]string{appsettings.KeyFeatureVisionAI: "false"})})
+	if vision.VisionAIAllowed(ctx) || !vision.OutfitAIAllowed(ctx) {
+		t.Error("vision off: the switches read the wrong key")
+	}
+	outfit, _, _ := setup(&loader{policy: appsettings.PolicyFrom(map[string]string{appsettings.KeyFeatureOutfitAI: "false"})})
+	if !outfit.VisionAIAllowed(ctx) || outfit.OutfitAIAllowed(ctx) {
+		t.Error("outfit off: the switches read the wrong key")
+	}
+	unread, _, _ := setup(&loader{err: errors.New("database down")})
+	if !unread.VisionAIAllowed(ctx) || !unread.OutfitAIAllowed(ctx) {
+		t.Error("no policy read: an AI switch turned off")
+	}
+}

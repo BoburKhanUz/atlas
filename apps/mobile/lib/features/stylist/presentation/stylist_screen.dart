@@ -3,13 +3,16 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/uzbek_date.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/user_messages.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_header_card.dart';
+import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
@@ -20,7 +23,9 @@ import '../providers.dart';
 import 'conversation_list_controller.dart';
 
 /// The Stylist tab (the owner's mockup `design/m5-stylist.png`): what the
-/// stylist does, the recent conversations and "Yangi suhbat".
+/// stylist does, the recent conversations and "Yangi suhbat". While the
+/// owner has the stylist switched off (P1.4), the notice says so and a new
+/// conversation cannot be started; the conversations can still be read.
 class StylistScreen extends ConsumerWidget {
   const StylistScreen({super.key});
 
@@ -28,6 +33,7 @@ class StylistScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(conversationListProvider);
     final c = ref.read(conversationListProvider.notifier);
+    final on = ref.watch(featureSwitchesProvider.select((f) => f.stylist));
     void start() => context.push(AtlasRoutes.stylistNew);
     final empty =
         s.conversations.isEmpty &&
@@ -48,10 +54,21 @@ class StylistScreen extends ConsumerWidget {
       floatingActionButton: !empty
           ? _NewChatButton(
               iconOnly: MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(10) > 13,
-              onPressed: start,
+              onPressed: on ? start : null,
             )
           : null,
       slivers: [
+        if (!on)
+          boxed(
+            const Padding(
+              padding: EdgeInsets.only(bottom: AtlasSpacing.sm),
+              child: LooklyNotice(
+                key: Key('stylist.disabled'),
+                message: UserMessages.featureDisabled,
+                liveRegion: true,
+              ),
+            ),
+          ),
         switch (s.status) {
           ConversationListStatus.loading => boxed(const SizedBox(height: 420, child: LoadingView())),
           // The page scrolls the state as a whole, centred in at least 420.
@@ -63,7 +80,7 @@ class StylistScreen extends ConsumerWidget {
                   : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
             ),
           ),
-          _ when empty => boxed(_Empty(onStart: start)),
+          _ when empty => boxed(_Empty(onStart: on ? start : null)),
           _ => SliverPadding(
             padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
             sliver: SliverMainAxisGroup(
@@ -92,7 +109,9 @@ class StylistScreen extends ConsumerWidget {
 class _NewChatButton extends StatelessWidget {
   const _NewChatButton({required this.iconOnly, required this.onPressed});
   final bool iconOnly;
-  final VoidCallback onPressed;
+
+  /// Null: disabled (the stylist is switched off).
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => LooklyPillButton(
@@ -181,7 +200,9 @@ class _Intro extends StatelessWidget {
 /// No conversation yet: the sparkle, a hint and "Suhbat boshlash".
 class _Empty extends StatelessWidget {
   const _Empty({required this.onStart});
-  final VoidCallback onStart;
+
+  /// Null: disabled (the stylist is switched off).
+  final VoidCallback? onStart;
 
   @override
   Widget build(BuildContext context) {

@@ -1579,6 +1579,9 @@
           },
           "effective": {
             "$ref": "#/components/schemas/AdminAppPolicyEffective"
+          },
+          "features": {
+            "$ref": "#/components/schemas/AdminFeatureSettings"
           }
         },
         "required": [
@@ -1587,7 +1590,8 @@
           "aiBudget",
           "mobileApp",
           "maintenance",
-          "effective"
+          "effective",
+          "features"
         ],
         "type": "object"
       },
@@ -2450,6 +2454,10 @@
           "maintenance": {
             "$ref": "#/components/schemas/AppMaintenance",
             "description": "The maintenance mode; absent from a server without it (read as not active)."
+          },
+          "features": {
+            "$ref": "#/components/schemas/AppFeatures",
+            "description": "The sections switched on; absent from a server without them (read as all on). This server always sends it."
           }
         },
         "required": [
@@ -3233,7 +3241,8 @@
               "CONSENT_REQUIRED",
               "APP_UPDATE_REQUIRED",
               "ACCOUNT_BLOCKED",
-              "MAINTENANCE"
+              "MAINTENANCE",
+              "FEATURE_DISABLED"
             ],
             "type": "string"
           },
@@ -7489,6 +7498,104 @@
         ],
         "type": "object",
         "description": "The client error statistics (Xatoliklar, docs/plan/P1-admin-insights.md): the stored reports carry no user and no stack; they are kept 90 days."
+      },
+      "AppFeatures": {
+        "additionalProperties": false,
+        "description": "The sections the owner has switched on (P1.4). An app shows a switched-off section in place with the message “Bu bo‘lim vaqtincha ishlamayapti” and its action disabled.",
+        "properties": {
+          "stylist": {
+            "type": "boolean",
+            "description": "The stylist chat takes new messages."
+          },
+          "colorProfile": {
+            "type": "boolean",
+            "description": "The colour profile takes a new analysis."
+          }
+        },
+        "required": [
+          "stylist",
+          "colorProfile"
+        ],
+        "type": "object"
+      },
+      "AdminFeatureSettings": {
+        "additionalProperties": false,
+        "description": "Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.",
+        "properties": {
+          "stylist": {
+            "type": "boolean",
+            "description": "Stilist suhbati: off refuses new messages (FEATURE_DISABLED)."
+          },
+          "colorProfile": {
+            "type": "boolean",
+            "description": "Rang profili: off refuses a new analysis (FEATURE_DISABLED)."
+          },
+          "visionAi": {
+            "type": "boolean",
+            "description": "Kiyim tahlilida AI: off analyses new clothing without AI."
+          },
+          "outfitAi": {
+            "type": "boolean",
+            "description": "Obraz izohlarida AI: off makes outfits with the engine's own order and explanation."
+          },
+          "serverAi": {
+            "$ref": "#/components/schemas/AdminServerAiSwitches"
+          }
+        },
+        "required": [
+          "stylist",
+          "colorProfile",
+          "visionAi",
+          "outfitAi",
+          "serverAi"
+        ],
+        "type": "object"
+      },
+      "AdminFeatureSettingsRequest": {
+        "additionalProperties": false,
+        "description": "The four switches.",
+        "properties": {
+          "stylist": {
+            "type": "boolean"
+          },
+          "colorProfile": {
+            "type": "boolean"
+          },
+          "visionAi": {
+            "type": "boolean"
+          },
+          "outfitAi": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stylist",
+          "colorProfile",
+          "visionAi",
+          "outfitAi"
+        ],
+        "type": "object"
+      },
+      "AdminServerAiSwitches": {
+        "additionalProperties": false,
+        "description": "The server's own AI switches (AI_STYLIST_ENABLED, AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), read only: the AI is used only when both the server's and the panel's switch are on (and, for the stylist, clothing analysis and outfit explanations, the user is in the server's rollout).",
+        "properties": {
+          "stylist": {
+            "type": "boolean"
+          },
+          "visionAi": {
+            "type": "boolean"
+          },
+          "outfitAi": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "stylist",
+          "visionAi",
+          "outfitAi"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -12426,7 +12533,7 @@
                 }
               }
             },
-            "description": "Error. code: ANALYSIS_UNAVAILABLE | MAINTENANCE",
+            "description": "Error. code: ANALYSIS_UNAVAILABLE | FEATURE_DISABLED | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -12437,6 +12544,7 @@
             },
             "x-error-codes": [
               "ANALYSIS_UNAVAILABLE",
+              "FEATURE_DISABLED",
               "MAINTENANCE"
             ]
           }
@@ -12452,7 +12560,8 @@
         "summary": "Analyse a selfie into a colour profile, replacing the current one. Deterministic and on the server only: the selfie is not stored, logged or sent to any AI provider. Nothing is stored for any error.",
         "tags": [
           "profile"
-        ]
+        ],
+        "description": "While the owner has turned the colour profile off in the admin panel (P1.4), a new analysis is refused with 503 FEATURE_DISABLED; the saved profile stays readable and can be deleted."
       }
     },
     "/api/v1/legal": {
@@ -14288,7 +14397,7 @@
                 }
               }
             },
-            "description": "Error. code: AI_UNAVAILABLE | MAINTENANCE",
+            "description": "Error. code: AI_UNAVAILABLE | FEATURE_DISABLED | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -14299,6 +14408,7 @@
             },
             "x-error-codes": [
               "AI_UNAVAILABLE",
+              "FEATURE_DISABLED",
               "MAINTENANCE"
             ]
           }
@@ -14314,7 +14424,8 @@
         "summary": "Send a message to the AI stylist. The user message and the answer are stored together, only when the turn succeeds: any error (incl. 503 AI_UNAVAILABLE and 429 AI_QUOTA_EXCEEDED) stores nothing. An unknown or foreign conversationId is 404 (never a new conversation).",
         "tags": [
           "stylist"
-        ]
+        ],
+        "description": "While the owner has turned the stylist off in the admin panel (P1.4), every new message is refused with 503 FEATURE_DISABLED before anything is stored; the conversations stay readable."
       }
     },
     "/api/v1/stylist/conversations": {
@@ -16267,6 +16378,131 @@
           "admin"
         ],
         "x-admin-role": "admin"
+      }
+    },
+    "/api/admin/v1/settings/features": {
+      "put": {
+        "description": "Saves the four feature switches (P1.4): the stylist chat, the colour profile, the AI in clothing analysis and the AI in outfit explanations. They take effect within 15 seconds on every server. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none.",
+        "operationId": "putAdminFeatureSettings",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminFeatureSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettings"
+                }
+              }
+            },
+            "description": "Saved: all the settings as now served"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Save the feature switches",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
       }
     }
   },

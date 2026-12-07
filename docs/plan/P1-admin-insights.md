@@ -3,8 +3,9 @@
 Started at `b9bdec9` (2026-12-06). Owner decisions, 2026-12-06: start P1 and finish it in
 one go; client error reports are kept 90 days. Recorded defaults:
 - Activity days stay at 62 days. The privacy policy already promises that.
-- P1.4, the feature flags, waits. It needs the app to read them, and a flag nothing reads
-  would be dead code.
+- P1.4, the feature switches, was first held back (a switch nothing reads would be dead
+  code), then decided by the owner on 2026-12-07 (relayed by the mobile session, which
+  builds the app's part): see "P1.4 Funksiyalar" below. Started at `43465b3`.
 
 ## Goal
 
@@ -88,6 +89,35 @@ Counts and shares only: no user, no text.
     first 200 characters of the message. For each group: its count, fatal count, and the
     time and app version of its last report received.
 
+### P1.4 Funksiyalar (the feature switches; owner decisions of 2026-12-07)
+
+- **The switches.** Four switches in Tizim sozlamalari, the same for Android, iOS and the
+  website. Each is on unless turned off; the stored keys are `features.stylist`,
+  `features.colorProfile`, `features.visionAi` and `features.outfitAi`.
+  - Saved with `PUT /api/admin/v1/settings/features`, by a Super Admin only, and audited
+    like every setting.
+  - Turning one off asks first and says what users lose.
+  - Every server picks up a change within 15 seconds: the policy cache, refreshed at
+    once after a save. A server that has not read the policy since it started counts
+    every switch as on (fail-open); after that, a failed read keeps the last policy
+    read, so a switch that is off stays off.
+- **Stilist suhbati.** When off, `POST /api/v1/stylist/chat` is refused with 503
+  `FEATURE_DISABLED` ("Bu bo‘lim vaqtincha ishlamayapti."), before anything is claimed
+  or stored. Past conversations stay readable.
+- **Rang profili.** When off, `POST /api/v1/color-profile/analyze` is refused the same
+  way. The saved profile stays readable and can still be deleted.
+- **Kiyim tahlilida AI.** When off, clothing is still added and analysed without AI (the
+  mock analysis, as with the server's own `AI_VISION_ENABLED` off). The monitoring
+  records the reason `admin_disabled`.
+- **Obraz izohlarida AI.** When off, outfits keep the engine's order and explanation (as
+  with `AI_OUTFIT_AI_ENABLED` off). The monitoring records the reason `admin_disabled`.
+- **The AI needs both switches.** The AI runs only when the server's own switch and the
+  panel's switch are both on. The panel shows the server's switches, read only.
+- **What the app reads.** `GET /api/v1/app/version` gains `features: {stylist,
+  colorProfile}` (absent from older servers, which means on). The app shows a section
+  that is off in place, with the message above and its action disabled. The app's part
+  is the mobile session's.
+
 ### Menu
 
 Analitika comes right after Boshqaruv paneli; Xatoliklar right after AI markazi. Both are
@@ -98,7 +128,6 @@ shown to both roles.
 - Splitting by Android and iOS. That waits for P0.5, when the app sends its platform.
 - CSV export and per-user drill-down.
 - Alerts.
-- P1.4, the feature flags.
 - Push notifications and support requests (P2).
 
 ## Tests (seams)
@@ -116,6 +145,10 @@ shown to both roles.
   - roles: both roles may read; signed out gets 401;
   - the admin privacy scanner, which covers new admin GETs automatically.
 - **Contract tests**: the new schemas.
+- **P1.4**: Go unit tests for the switches' keys and fail-open (`appsettings`,
+  `apppolicy`), the analyzer's and the ranker's non-AI path, and the version check's
+  `features`; Go integration tests for the save, the audit, the roles, the refusals and
+  the reads that stay allowed; Playwright `admin-features.spec.ts`.
 - **Playwright**: the Analitika and Xatoliklar pages and the AI quality card render the
   answers and pass the contract check, including at phone width.
 - **Web unit**: the error-code label for `unknown`. The pages reuse the existing
@@ -127,4 +160,6 @@ P1.1–P1.3 built and tested (2026-12-06). The generated Dart client was regener
 the mobile session for the new text of `POST /api/v1/client-errors`, and applied with
 the owner's approval. The privacy policy draft names the stored reports (version
 `2026-12-06.1-draft`; `MinConsentVersion` unchanged, so nobody is asked to accept
-again). P1.4 (feature flags) is not started. Production does not exist yet.
+again). P1.4 (feature switches): server, panel and contract built 2026-12-07; the app's
+part is built by the mobile session on the same contract. Production does not exist
+yet.
