@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/profile/profile_data.dart';
+import '../../../core/profile/providers.dart';
 import '../providers.dart';
 
 enum ProfileEditStatus { loading, editing, saving, failed, saved, loadFailed }
@@ -47,7 +48,7 @@ class ProfileEditController extends Notifier<ProfileEditState> {
 
   Future<void> _load() async {
     try {
-      final p = await ref.read(accountProfileRepositoryProvider).get();
+      final p = await ref.read(profileRepositoryProvider).get();
       if (!ref.mounted) return;
       state = ProfileEditState(status: ProfileEditStatus.editing, original: p, draft: p.toDraft());
     } catch (error, stack) {
@@ -82,7 +83,7 @@ class ProfileEditController extends Notifier<ProfileEditState> {
       return;
     }
     state = state.copyWith(status: ProfileEditStatus.saving);
-    final repo = ref.read(accountProfileRepositoryProvider);
+    final repo = ref.read(profileRepositoryProvider);
     try {
       await repo.update(patch);
     } catch (error, stack) {

@@ -1,16 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/legal/providers.dart';
-import '../../core/network/providers.dart';
+import '../../core/profile/providers.dart';
 import '../../core/session/providers.dart';
 import 'data/onboarding_marker_store.dart';
-import 'data/profile_repository.dart';
 import 'onboarding_gate.dart';
 import 'presentation/onboarding_controller.dart';
-
-final profileRepositoryProvider = Provider<ProfileRepository>(
-  (ref) => ProfileRepository(ref.watch(atlasApiClientProvider)),
-);
 
 final onboardingMarkerStoreProvider = Provider<OnboardingMarkerStore>(
   (ref) => OnboardingMarkerStore(ref.watch(secureKeyValueStoreProvider)),

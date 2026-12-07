@@ -4,8 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/profile/profile_data.dart';
+import '../../../core/profile/providers.dart';
 import '../../../core/session/providers.dart';
-import '../providers.dart';
 
 enum ProfileStatus { loading, ready, refreshing, failed }
 
@@ -42,7 +42,7 @@ class ProfileController extends Notifier<ProfileViewState> {
 
   Future<void> _load() async {
     try {
-      final p = await ref.read(accountProfileRepositoryProvider).get();
+      final p = await ref.read(profileRepositoryProvider).get();
       if (!ref.mounted) return;
       state = ProfileViewState(status: ProfileStatus.ready, profile: p);
     } catch (error, stack) {

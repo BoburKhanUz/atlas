@@ -1,15 +1,18 @@
 import 'package:atlas_api/atlas_api.dart' show ProfilePatchRequest, standardSerializers;
 
-import '../../../core/network/api_client.dart';
-import '../../../core/profile/options.dart';
-import '../../../core/profile/profile_data.dart';
+import '../network/api_client.dart';
+import 'options.dart';
+import 'profile_data.dart';
 
-/// GET/PATCH /api/v1/profile for the fields the contract exposes. Throws
-/// `ApiFailure`. PATCH is ONE request, never retried automatically.
-class AccountProfileRepository {
-  AccountProfileRepository(this._client);
+/// GET/PATCH /api/v1/profile, shared by onboarding (the answers) and the
+/// profile (read and edit). Throws `ApiFailure`. PATCH is ONE request, never
+/// retried automatically.
+class ProfileRepository {
+  ProfileRepository(this._client);
   final AtlasApiClient _client;
 
+  /// The profile fields the contract exposes; values outside the app's
+  /// vocabulary are dropped.
   Future<ProfileData> get() async {
     final r = await _client.call((api) => api.getProfileApi().getProfile());
     final p = r.preferences;
@@ -30,8 +33,21 @@ class AccountProfileRepository {
     );
   }
 
-  /// [patch] is contract JSON; it is validated through the generated types
-  /// (an unknown value throws before anything is sent).
+  /// Whether the account already has any style or colour preference, counting
+  /// values the app does not know yet (the onboarding gate's question).
+  Future<bool> hasStylePreferences() async {
+    final response = await _client.call((api) => api.getProfileApi().getProfile());
+    final p = response.preferences;
+    if (p == null) return false;
+    return p.preferredStyles.isNotEmpty ||
+        p.dislikedStyles.isNotEmpty ||
+        p.favoriteColors.isNotEmpty ||
+        p.dislikedColors.isNotEmpty;
+  }
+
+  /// One PATCH with exactly [patch] (contract JSON). It is validated through
+  /// the generated types: a value outside the contract throws an
+  /// `ArgumentError` before anything is sent.
   Future<void> update(Map<String, Object?> patch) async {
     final ProfilePatchRequest request;
     try {

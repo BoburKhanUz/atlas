@@ -13,11 +13,11 @@ import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
 import 'package:atlas_mobile/core/profile/options.dart';
+import 'package:atlas_mobile/core/profile/profile_repository.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/features/profile/data/color_profile_repository.dart';
-import 'package:atlas_mobile/features/profile/data/profile_repository.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_controller.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
 import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';
@@ -89,7 +89,7 @@ void main() {
   group('real backend: profile', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
     test('GET → PATCH name + preferences → GET shows the server truth', () async {
       final d = await registered();
-      final repo = AccountProfileRepository(d.client);
+      final repo = ProfileRepository(d.client);
       final before = await repo.get();
       expect(before.name, 'IT');
       expect(before.favoriteColors, isEmpty);
@@ -137,10 +137,10 @@ void main() {
     test('PATCH across an expired access token: refresh, then re-sent once', () async {
       final d = await registered();
       final e = await expiredAccess(d);
-      await AccountProfileRepository(e.client).update({'name': 'Yangi'});
+      await ProfileRepository(e.client).update({'name': 'Yangi'});
       expect(e.refreshCalls, 1);
       expect(e.apiAdapter.counts['/api/v1/profile'], 2);
-      expect((await AccountProfileRepository(d.client).get()).name, 'Yangi');
+      expect((await ProfileRepository(d.client).get()).name, 'Yangi');
     });
   });
 

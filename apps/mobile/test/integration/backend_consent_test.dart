@@ -9,8 +9,8 @@ import 'package:atlas_mobile/core/legal/legal_repository.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
+import 'package:atlas_mobile/core/profile/profile_repository.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
-import 'package:atlas_mobile/features/onboarding/data/profile_repository.dart';
 import 'package:atlas_mobile/features/onboarding/onboarding_gate.dart';
 import 'package:flutter_test/flutter_test.dart';
 

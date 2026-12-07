@@ -3,16 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/providers.dart';
 import 'data/account_repository.dart';
 import 'data/color_profile_repository.dart';
-import 'data/profile_repository.dart';
 import 'presentation/color_profile_controller.dart';
 import 'presentation/delete_account_controller.dart';
 import 'presentation/profile_controller.dart';
 import 'presentation/profile_edit_controller.dart';
 import 'presentation/selfie_analysis_controller.dart';
 
-final accountProfileRepositoryProvider = Provider<AccountProfileRepository>(
-  (ref) => AccountProfileRepository(ref.watch(atlasApiClientProvider)),
-);
 final colorProfileRepositoryProvider = Provider<ColorProfileRepository>(
   (ref) => ColorProfileRepository(ref.watch(atlasApiClientProvider)),
 );
