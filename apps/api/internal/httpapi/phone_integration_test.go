@@ -187,13 +187,14 @@ func TestPhoneSignInIsOffUntilSwitchedOnAndNeedsAProvider(t *testing.T) {
 		got := a.appAsks("android", "1.2.0", "/api/v1/app/version")
 		return got.body["features"].(map[string]any)["smsSignIn"]
 	}
-	routes := func(what string) {
+	// allRefused: the four phone routes answer FEATURE_DISABLED.
+	allRefused := func(a *api, bearer, what string) {
 		t.Helper()
 		for _, c := range []call{
 			{path: authCodePath, mobile: true, body: map[string]any{"phone": testPhone}},
 			{path: authVerifyPath, mobile: true, body: map[string]any{"phone": testPhone, "code": "123456"}},
-			{path: linkCodePath, mobile: true, bearer: m.accessToken, body: map[string]any{"phone": testPhone}},
-			{path: linkVerifyPath, mobile: true, bearer: m.accessToken, body: map[string]any{"phone": testPhone, "code": "123456"}},
+			{path: linkCodePath, mobile: true, bearer: bearer, body: map[string]any{"phone": testPhone}},
+			{path: linkVerifyPath, mobile: true, bearer: bearer, body: map[string]any{"phone": testPhone, "code": "123456"}},
 		} {
 			got := a.do(c)
 			if got.status != http.StatusServiceUnavailable || got.body["code"] != string(apierr.FeatureDisabled) {
@@ -201,6 +202,7 @@ func TestPhoneSignInIsOffUntilSwitchedOnAndNeedsAProvider(t *testing.T) {
 			}
 		}
 	}
+	routes := func(what string) { t.Helper(); allRefused(a, m.accessToken, what) }
 
 	// Off by default (owner decision): refused, and the app is told.
 	routes("off by default")
@@ -244,9 +246,7 @@ func TestPhoneSignInIsOffUntilSwitchedOnAndNeedsAProvider(t *testing.T) {
 	// A server without a provider: the switch alone opens nothing.
 	bare := newAPI(t, apiOptions{})
 	bare.switchSMS(true)
-	if got := bare.askCode(testPhone); got.status != http.StatusServiceUnavailable || got.body["code"] != string(apierr.FeatureDisabled) {
-		t.Errorf("no provider: %d %s", got.status, got.raw)
-	}
+	allRefused(bare, bare.mobileRegister(nil).accessToken, "no provider")
 	if f := bare.appAsks("android", "1.2.0", "/api/v1/app/version").body["features"].(map[string]any)["smsSignIn"]; f != false {
 		t.Errorf("no provider: the app is offered SMS sign-in: %v", f)
 	}
@@ -725,10 +725,42 @@ func TestAPhoneOnlyAccountIsNeverReachedByEmail(t *testing.T) {
 	t.Parallel()
 	a, box := phoneAPI(t, apiOptions{})
 	id := userOf(a.phoneSignIn(box, testPhone))["id"].(string)
-	// The e-mail sign-in with an empty password never matches an account
-	// without one: the body rule refuses an empty password, and no e-mail
-	// finds the account.
-	a.is(a.do(call{path: "/api/v1/auth/login", body: map[string]any{"email": "nobody@test.local", "password": "x"}}), http.StatusUnauthorized, apierr.Unauthorized)
+	sessions := func() int {
+		return query[int](a, `SELECT count(*)::int FROM "Session" WHERE "userId" = $1`, id)
+	}
+	before := sessions()
+	// An e-mail account beside it, tried the same way: the checks below
+	// see an account an e-mail does reach.
+	control := a.mobileRegister(nil)
+	controlID := a.userID(control.email)
+
+	// Whatever is typed as the e-mail (nothing, the number in its forms,
+	// an address made of it), neither the e-mail sign-in nor the reset
+	// request reaches the account: no session, no reset job with its id.
+	for _, email := range []string{"", testPhone, "998901234567", "998901234567@lookly.uz", control.email} {
+		for _, pw := range []string{"", "x", password} {
+			if got := a.do(call{path: "/api/v1/auth/login", body: map[string]any{"email": email, "password": pw}}); got.status == http.StatusOK && email != control.email {
+				t.Errorf("e-mail %q, password %q: signed in: %s", email, pw, got.raw)
+			}
+		}
+		a.do(forgot(email))
+	}
+	if sessions() != before {
+		t.Error("the e-mail sign-in started a session for the phone-only account")
+	}
+	var toAccount, toControl int
+	for _, job := range a.queued("password_reset_mail") {
+		switch job {
+		case `{"userId": "` + id + `"}`:
+			toAccount++
+		case `{"userId": "` + controlID + `"}`:
+			toControl++
+		}
+	}
+	if toAccount != 0 || toControl != 1 {
+		t.Errorf("reset jobs: %d for the phone-only account, %d for the e-mail account (want 0 and 1)", toAccount, toControl)
+	}
+
 	// The reset job for the account sends nothing.
 	box2 := &outbox{}
 	if err := a.mailer(box2).Send(context.Background(), id, time.Now()); err != nil || len(box2.messages) != 0 {
