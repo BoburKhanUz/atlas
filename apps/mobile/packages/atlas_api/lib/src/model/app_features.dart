@@ -13,6 +13,7 @@ part 'app_features.g.dart';
 /// Properties:
 /// * [stylist] - The stylist chat takes new messages.
 /// * [colorProfile] - The colour profile takes a new analysis.
+/// * [smsSignIn] - Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
 @BuiltValue()
 abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
   /// The stylist chat takes new messages.
@@ -22,6 +23,10 @@ abstract class AppFeatures implements Built<AppFeatures, AppFeaturesBuilder> {
   /// The colour profile takes a new analysis.
   @BuiltValueField(wireName: r'colorProfile')
   bool get colorProfile;
+
+  /// Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
+  @BuiltValueField(wireName: r'smsSignIn')
+  bool? get smsSignIn;
 
   AppFeatures._();
 
@@ -50,6 +55,10 @@ class _$AppFeaturesSerializer implements PrimitiveSerializer<AppFeatures> {
     yield serializers.serialize(object.stylist, specifiedType: const FullType(bool));
     yield r'colorProfile';
     yield serializers.serialize(object.colorProfile, specifiedType: const FullType(bool));
+    if (object.smsSignIn != null) {
+      yield r'smsSignIn';
+      yield serializers.serialize(object.smsSignIn, specifiedType: const FullType(bool));
+    }
   }
 
   @override
@@ -76,6 +85,10 @@ class _$AppFeaturesSerializer implements PrimitiveSerializer<AppFeatures> {
         case r'colorProfile':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
           result.colorProfile = valueDes;
+          break;
+        case r'smsSignIn':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.smsSignIn = valueDes;
           break;
         default:
           unhandled.add(key);

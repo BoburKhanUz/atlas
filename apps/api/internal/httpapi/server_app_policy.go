@@ -51,7 +51,10 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 	// server without the policy answers it alone, docs/plan/P0-app-policy.md).
 	maintenance := appMaintenance(p.Maintenance, s.now())
 	body.Maintenance = &maintenance
-	body.Features = &contract.AppFeatures{Stylist: !p.Features.StylistOff, ColorProfile: !p.Features.ColorProfileOff}
+	// SMS sign-in (B9) is offered only when the switch is on and the
+	// server can send.
+	smsSignIn := p.Features.SMSSignInOn && s.s.Accounts.SMSAvailable()
+	body.Features = &contract.AppFeatures{Stylist: !p.Features.StylistOff, ColorProfile: !p.Features.ColorProfileOff, SmsSignIn: &smsSignIn}
 	if r := requestFrom(ctx); r != nil {
 		if platform, named := RequestPlatform(r); named {
 			body.MinimumVersion = versionText(p.EnforcedMinimum(platform))
@@ -177,6 +180,7 @@ func (s *Server) PutAdminFeatureSettings(ctx context.Context, request contract.P
 		appsettings.KeyFeatureColorProfile: value(b.ColorProfile),
 		appsettings.KeyFeatureVisionAI:     value(b.VisionAi),
 		appsettings.KeyFeatureOutfitAI:     value(b.OutfitAi),
+		appsettings.KeyFeatureSMSSignIn:    value(b.SmsSignIn),
 	})
 	if err != nil {
 		return nil, err

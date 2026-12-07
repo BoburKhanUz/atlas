@@ -11,11 +11,13 @@ class _$AppFeatures extends AppFeatures {
   final bool stylist;
   @override
   final bool colorProfile;
+  @override
+  final bool? smsSignIn;
 
   factory _$AppFeatures([void Function(AppFeaturesBuilder)? updates]) =>
       (AppFeaturesBuilder()..update(updates))._build();
 
-  _$AppFeatures._({required this.stylist, required this.colorProfile}) : super._();
+  _$AppFeatures._({required this.stylist, required this.colorProfile, this.smsSignIn}) : super._();
   @override
   AppFeatures rebuild(void Function(AppFeaturesBuilder) updates) => (toBuilder()..update(updates)).build();
 
@@ -25,7 +27,10 @@ class _$AppFeatures extends AppFeatures {
   @override
   bool operator ==(Object other) {
     if (identical(other, this)) return true;
-    return other is AppFeatures && stylist == other.stylist && colorProfile == other.colorProfile;
+    return other is AppFeatures &&
+        stylist == other.stylist &&
+        colorProfile == other.colorProfile &&
+        smsSignIn == other.smsSignIn;
   }
 
   @override
@@ -33,6 +38,7 @@ class _$AppFeatures extends AppFeatures {
     var _$hash = 0;
     _$hash = $jc(_$hash, stylist.hashCode);
     _$hash = $jc(_$hash, colorProfile.hashCode);
+    _$hash = $jc(_$hash, smsSignIn.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -41,7 +47,8 @@ class _$AppFeatures extends AppFeatures {
   String toString() {
     return (newBuiltValueToStringHelper(r'AppFeatures')
           ..add('stylist', stylist)
-          ..add('colorProfile', colorProfile))
+          ..add('colorProfile', colorProfile)
+          ..add('smsSignIn', smsSignIn))
         .toString();
   }
 }
@@ -57,6 +64,10 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
   bool? get colorProfile => _$this._colorProfile;
   set colorProfile(bool? colorProfile) => _$this._colorProfile = colorProfile;
 
+  bool? _smsSignIn;
+  bool? get smsSignIn => _$this._smsSignIn;
+  set smsSignIn(bool? smsSignIn) => _$this._smsSignIn = smsSignIn;
+
   AppFeaturesBuilder() {
     AppFeatures._defaults(this);
   }
@@ -66,6 +77,7 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
     if ($v != null) {
       _stylist = $v.stylist;
       _colorProfile = $v.colorProfile;
+      _smsSignIn = $v.smsSignIn;
       _$v = null;
     }
     return this;
@@ -90,6 +102,7 @@ class AppFeaturesBuilder implements Builder<AppFeatures, AppFeaturesBuilder> {
         _$AppFeatures._(
           stylist: BuiltValueNullFieldError.checkNotNull(stylist, r'AppFeatures', 'stylist'),
           colorProfile: BuiltValueNullFieldError.checkNotNull(colorProfile, r'AppFeatures', 'colorProfile'),
+          smsSignIn: smsSignIn,
         );
     replace(_$result);
     return _$result;

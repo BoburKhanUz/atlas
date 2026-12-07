@@ -10,16 +10,19 @@ class _$MeResponseUser extends MeResponseUser {
   @override
   final DateTime createdAt;
   @override
-  final String email;
+  final MeResponseUserEmail email;
   @override
   final String id;
   @override
   final ColorAnalysisResponseColorProfileContrastLevel? name;
+  @override
+  final MeResponseUserPhone phone;
 
   factory _$MeResponseUser([void Function(MeResponseUserBuilder)? updates]) =>
       (MeResponseUserBuilder()..update(updates))._build();
 
-  _$MeResponseUser._({required this.createdAt, required this.email, required this.id, this.name}) : super._();
+  _$MeResponseUser._({required this.createdAt, required this.email, required this.id, this.name, required this.phone})
+    : super._();
   @override
   MeResponseUser rebuild(void Function(MeResponseUserBuilder) updates) => (toBuilder()..update(updates)).build();
 
@@ -33,7 +36,8 @@ class _$MeResponseUser extends MeResponseUser {
         createdAt == other.createdAt &&
         email == other.email &&
         id == other.id &&
-        name == other.name;
+        name == other.name &&
+        phone == other.phone;
   }
 
   @override
@@ -43,6 +47,7 @@ class _$MeResponseUser extends MeResponseUser {
     _$hash = $jc(_$hash, email.hashCode);
     _$hash = $jc(_$hash, id.hashCode);
     _$hash = $jc(_$hash, name.hashCode);
+    _$hash = $jc(_$hash, phone.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -53,7 +58,8 @@ class _$MeResponseUser extends MeResponseUser {
           ..add('createdAt', createdAt)
           ..add('email', email)
           ..add('id', id)
-          ..add('name', name))
+          ..add('name', name)
+          ..add('phone', phone))
         .toString();
   }
 }
@@ -65,9 +71,9 @@ class MeResponseUserBuilder implements Builder<MeResponseUser, MeResponseUserBui
   DateTime? get createdAt => _$this._createdAt;
   set createdAt(DateTime? createdAt) => _$this._createdAt = createdAt;
 
-  String? _email;
-  String? get email => _$this._email;
-  set email(String? email) => _$this._email = email;
+  MeResponseUserEmailBuilder? _email;
+  MeResponseUserEmailBuilder get email => _$this._email ??= MeResponseUserEmailBuilder();
+  set email(MeResponseUserEmailBuilder? email) => _$this._email = email;
 
   String? _id;
   String? get id => _$this._id;
@@ -78,6 +84,10 @@ class MeResponseUserBuilder implements Builder<MeResponseUser, MeResponseUserBui
       _$this._name ??= ColorAnalysisResponseColorProfileContrastLevelBuilder();
   set name(ColorAnalysisResponseColorProfileContrastLevelBuilder? name) => _$this._name = name;
 
+  MeResponseUserPhoneBuilder? _phone;
+  MeResponseUserPhoneBuilder get phone => _$this._phone ??= MeResponseUserPhoneBuilder();
+  set phone(MeResponseUserPhoneBuilder? phone) => _$this._phone = phone;
+
   MeResponseUserBuilder() {
     MeResponseUser._defaults(this);
   }
@@ -86,9 +96,10 @@ class MeResponseUserBuilder implements Builder<MeResponseUser, MeResponseUserBui
     final $v = _$v;
     if ($v != null) {
       _createdAt = $v.createdAt;
-      _email = $v.email;
+      _email = $v.email.toBuilder();
       _id = $v.id;
       _name = $v.name?.toBuilder();
+      _phone = $v.phone.toBuilder();
       _$v = null;
     }
     return this;
@@ -114,15 +125,21 @@ class MeResponseUserBuilder implements Builder<MeResponseUser, MeResponseUserBui
           _$v ??
           _$MeResponseUser._(
             createdAt: BuiltValueNullFieldError.checkNotNull(createdAt, r'MeResponseUser', 'createdAt'),
-            email: BuiltValueNullFieldError.checkNotNull(email, r'MeResponseUser', 'email'),
+            email: email.build(),
             id: BuiltValueNullFieldError.checkNotNull(id, r'MeResponseUser', 'id'),
             name: _name?.build(),
+            phone: phone.build(),
           );
     } catch (_) {
       late String _$failedField;
       try {
+        _$failedField = 'email';
+        email.build();
+
         _$failedField = 'name';
         _name?.build();
+        _$failedField = 'phone';
+        phone.build();
       } catch (e) {
         throw BuiltValueNestedFieldError(r'MeResponseUser', _$failedField, e.toString());
       }

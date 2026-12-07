@@ -8,7 +8,7 @@ part of 'profile_patch_response_user.dart';
 
 class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
   @override
-  final String email;
+  final String? email;
   @override
   final String id;
   @override
@@ -19,17 +19,20 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
   final ProfileRow? profile;
   @override
   final Date? birthDate;
+  @override
+  final String? phone;
 
   factory _$ProfilePatchResponseUser([void Function(ProfilePatchResponseUserBuilder)? updates]) =>
       (ProfilePatchResponseUserBuilder()..update(updates))._build();
 
   _$ProfilePatchResponseUser._({
-    required this.email,
+    this.email,
     required this.id,
     this.name,
     this.preferences,
     this.profile,
     this.birthDate,
+    this.phone,
   }) : super._();
   @override
   ProfilePatchResponseUser rebuild(void Function(ProfilePatchResponseUserBuilder) updates) =>
@@ -47,7 +50,8 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
         name == other.name &&
         preferences == other.preferences &&
         profile == other.profile &&
-        birthDate == other.birthDate;
+        birthDate == other.birthDate &&
+        phone == other.phone;
   }
 
   @override
@@ -59,6 +63,7 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
     _$hash = $jc(_$hash, preferences.hashCode);
     _$hash = $jc(_$hash, profile.hashCode);
     _$hash = $jc(_$hash, birthDate.hashCode);
+    _$hash = $jc(_$hash, phone.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -71,7 +76,8 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
           ..add('name', name)
           ..add('preferences', preferences)
           ..add('profile', profile)
-          ..add('birthDate', birthDate))
+          ..add('birthDate', birthDate)
+          ..add('phone', phone))
         .toString();
   }
 }
@@ -103,6 +109,10 @@ class ProfilePatchResponseUserBuilder implements Builder<ProfilePatchResponseUse
   Date? get birthDate => _$this._birthDate;
   set birthDate(Date? birthDate) => _$this._birthDate = birthDate;
 
+  String? _phone;
+  String? get phone => _$this._phone;
+  set phone(String? phone) => _$this._phone = phone;
+
   ProfilePatchResponseUserBuilder() {
     ProfilePatchResponseUser._defaults(this);
   }
@@ -116,6 +126,7 @@ class ProfilePatchResponseUserBuilder implements Builder<ProfilePatchResponseUse
       _preferences = $v.preferences?.toBuilder();
       _profile = $v.profile?.toBuilder();
       _birthDate = $v.birthDate;
+      _phone = $v.phone;
       _$v = null;
     }
     return this;
@@ -140,12 +151,13 @@ class ProfilePatchResponseUserBuilder implements Builder<ProfilePatchResponseUse
       _$result =
           _$v ??
           _$ProfilePatchResponseUser._(
-            email: BuiltValueNullFieldError.checkNotNull(email, r'ProfilePatchResponseUser', 'email'),
+            email: email,
             id: BuiltValueNullFieldError.checkNotNull(id, r'ProfilePatchResponseUser', 'id'),
             name: name,
             preferences: _preferences?.build(),
             profile: _profile?.build(),
             birthDate: birthDate,
+            phone: phone,
           );
     } catch (_) {
       late String _$failedField;

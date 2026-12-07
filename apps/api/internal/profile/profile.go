@@ -21,8 +21,11 @@ var ErrNoUser = errors.New("profile: no such user")
 
 // User is the account a profile belongs to.
 type User struct {
-	ID        string
-	Email     string
+	ID string
+	// Email is nil for an account made by phone sign-in; Phone is nil when
+	// no number is linked (B9).
+	Email     *string
+	Phone     *string
 	Name      *string
 	CreatedAt time.Time
 	// BirthDate is the optional birth date at midnight UTC. Personal data:
@@ -187,7 +190,7 @@ func load(ctx context.Context, q *store.Queries, userID string) (View, error) {
 	} else if err != nil {
 		return View{}, fmt.Errorf("load the user: %w", err)
 	}
-	view := View{User: User{ID: user.ID, Email: user.Email, Name: user.Name, CreatedAt: user.CreatedAt, BirthDate: user.BirthDate}}
+	view := View{User: User{ID: user.ID, Email: user.Email, Phone: user.Phone, Name: user.Name, CreatedAt: user.CreatedAt, BirthDate: user.BirthDate}}
 	switch r, err := q.UserProfileByUser(ctx, userID); {
 	case err == nil:
 		view.Profile = &Profile{

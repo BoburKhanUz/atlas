@@ -49,6 +49,10 @@ const (
 	AccountBlocked           Code = "ACCOUNT_BLOCKED"
 	Maintenance              Code = "MAINTENANCE"
 	FeatureDisabled          Code = "FEATURE_DISABLED"
+	PhoneCodeInvalid         Code = "PHONE_CODE_INVALID"
+	PhoneCodeExpired         Code = "PHONE_CODE_EXPIRED"
+	PhoneInUse               Code = "PHONE_IN_USE"
+	SmsUnavailable           Code = "SMS_UNAVAILABLE"
 )
 
 type entry struct {
@@ -101,11 +105,18 @@ var table = map[Code]entry{
 	// A section the owner turned off in the admin panel (P1.4,
 	// docs/plan/P1-admin-insights.md); the app shows it in place.
 	FeatureDisabled: {http.StatusServiceUnavailable, "Bu bo‘lim vaqtincha ishlamayapti."},
+	// Phone sign-in and the linking of a number (B9, docs/plan/B9.md). A
+	// wrong code says how many tries are left in its own message.
+	PhoneCodeInvalid: {http.StatusBadRequest, "Kod noto‘g‘ri. Qayta urinib ko‘ring."},
+	PhoneCodeExpired: {http.StatusBadRequest, "Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang."},
+	PhoneInUse:       {http.StatusConflict, "Bu telefon raqami boshqa hisobga bog‘langan."},
+	SmsUnavailable:   {http.StatusServiceUnavailable, "SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring."},
 }
 
 // order is the contract's order (for Codes).
 var order = []Code{
 	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired, AccountBlocked, Maintenance, FeatureDisabled,
+	PhoneCodeInvalid, PhoneCodeExpired, PhoneInUse, SmsUnavailable,
 }
 
 // Codes returns every code, in the contract's order.

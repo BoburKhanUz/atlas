@@ -12,12 +12,13 @@ import (
 
 const profileUserByID = `-- name: ProfileUserByID :one
 
-SELECT "id", "email", "name", "createdAt", "birthDate" FROM "User" WHERE "id" = $1
+SELECT "id", "email", "phone", "name", "createdAt", "birthDate" FROM "User" WHERE "id" = $1
 `
 
 type ProfileUserByIDRow struct {
 	ID        string
-	Email     string
+	Email     *string
+	Phone     *string
 	Name      *string
 	CreatedAt time.Time
 	BirthDate *time.Time
@@ -34,6 +35,7 @@ func (q *Queries) ProfileUserByID(ctx context.Context, id string) (ProfileUserBy
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Phone,
 		&i.Name,
 		&i.CreatedAt,
 		&i.BirthDate,

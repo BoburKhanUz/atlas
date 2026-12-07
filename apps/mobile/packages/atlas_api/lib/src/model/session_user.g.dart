@@ -8,16 +8,18 @@ part of 'session_user.dart';
 
 class _$SessionUser extends SessionUser {
   @override
-  final String email;
+  final String? email;
   @override
   final String id;
   @override
   final String? name;
+  @override
+  final String? phone;
 
   factory _$SessionUser([void Function(SessionUserBuilder)? updates]) =>
       (SessionUserBuilder()..update(updates))._build();
 
-  _$SessionUser._({required this.email, required this.id, this.name}) : super._();
+  _$SessionUser._({this.email, required this.id, this.name, this.phone}) : super._();
   @override
   SessionUser rebuild(void Function(SessionUserBuilder) updates) => (toBuilder()..update(updates)).build();
 
@@ -27,7 +29,7 @@ class _$SessionUser extends SessionUser {
   @override
   bool operator ==(Object other) {
     if (identical(other, this)) return true;
-    return other is SessionUser && email == other.email && id == other.id && name == other.name;
+    return other is SessionUser && email == other.email && id == other.id && name == other.name && phone == other.phone;
   }
 
   @override
@@ -36,6 +38,7 @@ class _$SessionUser extends SessionUser {
     _$hash = $jc(_$hash, email.hashCode);
     _$hash = $jc(_$hash, id.hashCode);
     _$hash = $jc(_$hash, name.hashCode);
+    _$hash = $jc(_$hash, phone.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -45,7 +48,8 @@ class _$SessionUser extends SessionUser {
     return (newBuiltValueToStringHelper(r'SessionUser')
           ..add('email', email)
           ..add('id', id)
-          ..add('name', name))
+          ..add('name', name)
+          ..add('phone', phone))
         .toString();
   }
 }
@@ -65,6 +69,10 @@ class SessionUserBuilder implements Builder<SessionUser, SessionUserBuilder> {
   String? get name => _$this._name;
   set name(String? name) => _$this._name = name;
 
+  String? _phone;
+  String? get phone => _$this._phone;
+  set phone(String? phone) => _$this._phone = phone;
+
   SessionUserBuilder() {
     SessionUser._defaults(this);
   }
@@ -75,6 +83,7 @@ class SessionUserBuilder implements Builder<SessionUser, SessionUserBuilder> {
       _email = $v.email;
       _id = $v.id;
       _name = $v.name;
+      _phone = $v.phone;
       _$v = null;
     }
     return this;
@@ -97,9 +106,10 @@ class SessionUserBuilder implements Builder<SessionUser, SessionUserBuilder> {
     final _$result =
         _$v ??
         _$SessionUser._(
-          email: BuiltValueNullFieldError.checkNotNull(email, r'SessionUser', 'email'),
+          email: email,
           id: BuiltValueNullFieldError.checkNotNull(id, r'SessionUser', 'id'),
           name: name,
+          phone: phone,
         );
     replace(_$result);
     return _$result;

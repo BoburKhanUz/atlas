@@ -146,6 +146,8 @@ type apiOptions struct {
 	lockTimeout  time.Duration
 	// mailDisabled: no mail transport is configured.
 	mailDisabled bool
+	// sms is the SMS provider (B9); nil: the server has none.
+	sms accounts.SMSSender
 	// queue replaces the job queue (River on the test's database).
 	queue accounts.Queue
 	// weather replaces the weather provider (the mock).
@@ -247,6 +249,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	users := accounts.New(accounts.Config{
 		Pool: pool, Sessions: a.sessions, Limiter: limiter,
 		Consent: consent, Hasher: hasher, Log: log, Queue: queue, MailEnabled: !o.mailDisabled,
+		SMS: o.sms, CodeSecret: []byte("http-test-secret-http-test-secret-http"),
 	})
 	a.limiter = limiter
 	a.images, a.media, a.processor = o.images, o.media, o.processor
@@ -616,7 +619,7 @@ func TestWebLoginSetsCookiesAndPutsNoTokensInTheBody(t *testing.T) {
 	a := newAPI(t, apiOptions{})
 	s := a.webLogin()
 	user, _ := s.answer.body["user"].(map[string]any)
-	if len(s.answer.body) != 1 || len(user) != 3 || user["email"] != s.email || user["name"] != nil || user["id"] == "" {
+	if len(s.answer.body) != 1 || len(user) != 4 || user["email"] != s.email || user["phone"] != nil || user["name"] != nil || user["id"] == "" {
 		t.Fatalf("body %s", s.answer.raw)
 	}
 	if strings.Contains(string(s.answer.raw), s.at) || strings.Contains(string(s.answer.raw), s.rt) {
@@ -858,7 +861,7 @@ func TestMeWithTheAccessCookie(t *testing.T) {
 	got := a.me(call{cookies: map[string]string{httpapi.AccessCookie: s.at}})
 	a.is(got, http.StatusOK, "")
 	user, _ := got.body["user"].(map[string]any)
-	if user["email"] != s.email || user["name"] != nil || got.body["consentRequired"] != false || len(user) != 4 || len(got.body) != 2 {
+	if user["email"] != s.email || user["phone"] != nil || user["name"] != nil || got.body["consentRequired"] != false || len(user) != 5 || len(got.body) != 2 {
 		t.Fatalf("me: %s", got.raw)
 	}
 	// The creation time, in UTC, as JavaScript writes it (milliseconds, Z).

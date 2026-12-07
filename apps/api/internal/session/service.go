@@ -85,10 +85,13 @@ const (
 	ReasonBlocked = "blocked"
 )
 
-// User is the account a session belongs to.
+// User is the account a session belongs to. An account made by phone
+// sign-in (B9) has no e-mail; one made by e-mail has no phone number until
+// one is linked.
 type User struct {
 	ID    string
-	Email string
+	Email *string
+	Phone *string
 	Name  *string
 }
 
@@ -572,7 +575,7 @@ func loadUser(ctx context.Context, q *store.Queries, userID string) (User, bool,
 	} else if err != nil {
 		return User{}, false, fmt.Errorf("load the session's user: %w", err)
 	}
-	return User{ID: row.ID, Email: row.Email, Name: row.Name}, true, nil
+	return User{ID: row.ID, Email: row.Email, Phone: row.Phone, Name: row.Name}, true, nil
 }
 
 // mintAccess signs an access token for the session, valid for the access
@@ -580,7 +583,11 @@ func loadUser(ctx context.Context, q *store.Queries, userID string) (User, bool,
 // returned expiry is in whole seconds, as the token carries it.
 func (s *Service) mintAccess(user User, sessionID string, t, absoluteExpiresAt time.Time) (string, time.Time) {
 	expiresAt := earlier(t.Add(s.cfg.AccessTTL), absoluteExpiresAt)
-	token := s.cfg.Tokens.Sign(auth.Claims{Sub: user.ID, Email: user.Email, SID: sessionID}, s.now(), expiresAt)
+	email := ""
+	if user.Email != nil {
+		email = *user.Email
+	}
+	token := s.cfg.Tokens.Sign(auth.Claims{Sub: user.ID, Email: email, SID: sessionID}, s.now(), expiresAt)
 	return token, expiresAt.Truncate(time.Second)
 }
 

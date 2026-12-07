@@ -41,7 +41,7 @@ func (s *Server) ListAdminUsers(ctx context.Context, request contract.ListAdminU
 	out := contract.AdminUserList{Users: []contract.AdminUserRow{}, Page: page.Page, PageSize: admin.UsersPageSize, Total: page.Total}
 	for _, u := range page.Users {
 		out.Users = append(out.Users, contract.AdminUserRow{
-			Id: u.ID, Email: u.Email, Name: optionalText(u.Name), CreatedAt: u.CreatedAt.UTC(),
+			Id: u.ID, Email: optionalText(u.Email), Phone: optionalText(u.Phone), Name: optionalText(u.Name), CreatedAt: u.CreatedAt.UTC(),
 			LastActiveAt: optionalTime(u.LastActiveAt), Items: u.Items, SavedOutfits: u.SavedOutfits, Status: userStatus(u.Blocked),
 		})
 	}
@@ -59,7 +59,7 @@ func (s *Server) GetAdminUser(ctx context.Context, request contract.GetAdminUser
 		return nil, err
 	}
 	var out contract.AdminUserCard
-	out.User.Id, out.User.Email, out.User.Name = c.ID, c.Email, optionalText(c.Name)
+	out.User.Id, out.User.Email, out.User.Phone, out.User.Name = c.ID, optionalText(c.Email), optionalText(c.Phone), optionalText(c.Name)
 	out.User.CreatedAt, out.User.LastActiveAt = c.CreatedAt.UTC(), optionalTime(c.LastActiveAt)
 	out.User.Status = userStatus(c.Block != nil)
 	if c.LastClient != "" {

@@ -38,8 +38,11 @@ type UserFilter struct {
 
 // UserRow is one line of the list.
 type UserRow struct {
-	ID           string
-	Email        string
+	ID string
+	// Email is nil for an account made by phone sign-in; Phone is nil when
+	// no number is linked (B9). One of them is always there.
+	Email        *string
+	Phone        *string
 	Name         *string
 	CreatedAt    time.Time
 	LastActiveAt *time.Time
@@ -78,7 +81,8 @@ type Block struct {
 // birth date or session details beyond the kind of client last used.
 type UserCard struct {
 	ID           string
-	Email        string
+	Email        *string
+	Phone        *string
 	Name         *string
 	CreatedAt    time.Time
 	LastActiveAt *time.Time
@@ -98,10 +102,22 @@ type UserCard struct {
 // one snapshot so the total agrees with the page. The sign-up periods are
 // counted on the database clock, which stamped the users' "createdAt".
 func (s *Service) ListUsers(ctx context.Context, f UserFilter) (UserPage, error) {
-	var search *string
+	// The search matches part of the e-mail, in lower case, or of the phone
+	// number as stored ("+998901234567"; the spaces, dashes and parentheses
+	// people type in a number are left out of that comparison).
+	var search, phoneSearch *string
 	if f.Search != "" {
 		lower := strings.ToLower(f.Search)
 		search = &lower
+		digits := strings.Map(func(r rune) rune {
+			if r == ' ' || r == '-' || r == '(' || r == ')' {
+				return -1
+			}
+			return r
+		}, f.Search)
+		if digits != "" {
+			phoneSearch = &digits
+		}
 	}
 	var blocked *bool
 	switch f.Status {
@@ -114,7 +130,7 @@ func (s *Service) ListUsers(ctx context.Context, f UserFilter) (UserPage, error)
 	out := UserPage{Users: []UserRow{}, Page: page}
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		total, err := q.CountAdminUsers(ctx, store.CountAdminUsersParams{Search: search, Blocked: blocked, JoinedDays: days})
+		total, err := q.CountAdminUsers(ctx, store.CountAdminUsersParams{Search: search, PhoneSearch: phoneSearch, Blocked: blocked, JoinedDays: days})
 		if err != nil {
 			return fmt.Errorf("count users: %w", err)
 		}
@@ -123,7 +139,7 @@ func (s *Service) ListUsers(ctx context.Context, f UserFilter) (UserPage, error)
 			return nil
 		}
 		rows, err := q.ListAdminUsers(ctx, store.ListAdminUsersParams{
-			Search: search, Blocked: blocked, JoinedDays: days,
+			Search: search, PhoneSearch: phoneSearch, Blocked: blocked, JoinedDays: days,
 			PageSize: UsersPageSize, PageOffset: int32((page - 1) * UsersPageSize),
 		})
 		if err != nil {
@@ -131,7 +147,7 @@ func (s *Service) ListUsers(ctx context.Context, f UserFilter) (UserPage, error)
 		}
 		for _, r := range rows {
 			out.Users = append(out.Users, UserRow{
-				ID: r.ID, Email: r.Email, Name: r.Name, CreatedAt: r.CreatedAt, LastActiveAt: lastActive(r.LastUsedAt, r.LastSessionAt),
+				ID: r.ID, Email: r.Email, Phone: r.Phone, Name: r.Name, CreatedAt: r.CreatedAt, LastActiveAt: lastActive(r.LastUsedAt, r.LastSessionAt),
 				Items: int(r.Items), SavedOutfits: int(r.SavedOutfits), Blocked: r.Blocked,
 			})
 		}
@@ -161,7 +177,7 @@ func (s *Service) UserCard(ctx context.Context, who Identity, userID string) (Us
 			return fmt.Errorf("read the user's AI use: %w", err)
 		}
 		card = UserCard{
-			ID: row.ID, Email: row.Email, Name: row.Name, CreatedAt: row.CreatedAt, LastActiveAt: lastActive(row.LastUsedAt, row.LastSessionAt),
+			ID: row.ID, Email: row.Email, Phone: row.Phone, Name: row.Name, CreatedAt: row.CreatedAt, LastActiveAt: lastActive(row.LastUsedAt, row.LastSessionAt),
 			Items: int(row.Items), SavedOutfits: int(row.SavedOutfits), CandidatesShown: int(row.CandidatesShown), Conversations: int(row.Conversations),
 			ColorProfile: row.ColorProfile, AIUse: aiUse(use),
 		}
@@ -177,7 +193,7 @@ func (s *Service) UserCard(ctx context.Context, who Identity, userID string) (Us
 		}
 		return audit(ctx, q, s.now(), Entry{
 			AdminID: who.AdminID, AdminEmail: who.Email, Action: ActionUserCardOpened,
-			TargetType: "user", TargetID: row.ID, TargetLabel: row.Email, IP: who.IP,
+			TargetType: "user", TargetID: row.ID, TargetLabel: userLabel(row.Email, row.Phone), IP: who.IP,
 		})
 	})
 	return card, err

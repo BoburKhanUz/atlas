@@ -10,7 +10,7 @@ class _$ProfileUser extends ProfileUser {
   @override
   final DateTime createdAt;
   @override
-  final String email;
+  final String? email;
   @override
   final String id;
   @override
@@ -21,18 +21,21 @@ class _$ProfileUser extends ProfileUser {
   final ProfileRow? profile;
   @override
   final Date? birthDate;
+  @override
+  final String? phone;
 
   factory _$ProfileUser([void Function(ProfileUserBuilder)? updates]) =>
       (ProfileUserBuilder()..update(updates))._build();
 
   _$ProfileUser._({
     required this.createdAt,
-    required this.email,
+    this.email,
     required this.id,
     this.name,
     this.preferences,
     this.profile,
     this.birthDate,
+    this.phone,
   }) : super._();
   @override
   ProfileUser rebuild(void Function(ProfileUserBuilder) updates) => (toBuilder()..update(updates)).build();
@@ -50,7 +53,8 @@ class _$ProfileUser extends ProfileUser {
         name == other.name &&
         preferences == other.preferences &&
         profile == other.profile &&
-        birthDate == other.birthDate;
+        birthDate == other.birthDate &&
+        phone == other.phone;
   }
 
   @override
@@ -63,6 +67,7 @@ class _$ProfileUser extends ProfileUser {
     _$hash = $jc(_$hash, preferences.hashCode);
     _$hash = $jc(_$hash, profile.hashCode);
     _$hash = $jc(_$hash, birthDate.hashCode);
+    _$hash = $jc(_$hash, phone.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -76,7 +81,8 @@ class _$ProfileUser extends ProfileUser {
           ..add('name', name)
           ..add('preferences', preferences)
           ..add('profile', profile)
-          ..add('birthDate', birthDate))
+          ..add('birthDate', birthDate)
+          ..add('phone', phone))
         .toString();
   }
 }
@@ -112,6 +118,10 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
   Date? get birthDate => _$this._birthDate;
   set birthDate(Date? birthDate) => _$this._birthDate = birthDate;
 
+  String? _phone;
+  String? get phone => _$this._phone;
+  set phone(String? phone) => _$this._phone = phone;
+
   ProfileUserBuilder() {
     ProfileUser._defaults(this);
   }
@@ -126,6 +136,7 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
       _preferences = $v.preferences?.toBuilder();
       _profile = $v.profile?.toBuilder();
       _birthDate = $v.birthDate;
+      _phone = $v.phone;
       _$v = null;
     }
     return this;
@@ -151,12 +162,13 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
           _$v ??
           _$ProfileUser._(
             createdAt: BuiltValueNullFieldError.checkNotNull(createdAt, r'ProfileUser', 'createdAt'),
-            email: BuiltValueNullFieldError.checkNotNull(email, r'ProfileUser', 'email'),
+            email: email,
             id: BuiltValueNullFieldError.checkNotNull(id, r'ProfileUser', 'id'),
             name: name,
             preferences: _preferences?.build(),
             profile: _profile?.build(),
             birthDate: birthDate,
+            phone: phone,
           );
     } catch (_) {
       late String _$failedField;

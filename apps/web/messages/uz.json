@@ -200,7 +200,7 @@
         "7d": "7 kun",
         "30d": "30 kun"
       },
-      "search": "Foydalanuvchi qidirish (e-mail)"
+      "search": "Foydalanuvchi qidirish (e-mail yoki telefon)"
     },
     "password": {
       "title": "Parolni o‘zgartirish",
@@ -260,8 +260,8 @@
     },
     "users": {
       "title": "Foydalanuvchilar",
-      "search": "E-mail bo‘yicha qidirish",
-      "searchPlaceholder": "E-mailning bir qismi",
+      "search": "E-mail yoki telefon bo‘yicha qidirish",
+      "searchPlaceholder": "E-mail yoki raqamning bir qismi",
       "searchSubmit": "Qidirish",
       "searchShort": "Qidirish uchun kamida 3 ta belgi kiriting",
       "status": "Holat",
@@ -273,7 +273,7 @@
         "90d": "90 kun"
       },
       "columns": {
-        "email": "E-mail",
+        "email": "E-mail yoki telefon",
         "name": "Ism",
         "joined": "Ro‘yxatdan o‘tgan",
         "lastActive": "Oxirgi faollik",
@@ -293,6 +293,7 @@
       "joined": "Ro‘yxatdan o‘tgan",
       "lastActive": "Oxirgi faollik",
       "lastClient": "Oxirgi kirish usuli",
+      "phone": "Telefon raqami",
       "unknown": "Ma’lumot yo‘q",
       "counts": "Ko‘rsatkichlar",
       "items": "Kiyimlar",
@@ -327,6 +328,8 @@
       "deleteIntro": "Bu amalni ortga qaytarib bo‘lmaydi. Hisob va undagi barcha ma’lumotlar (rasmlar, kiyimlar, obrazlar, suhbatlar) o‘chiriladi.",
       "deleteEmail": "Foydalanuvchining e-maili",
       "deleteEmailHint": "Tasdiqlash uchun {email} ni kiriting.",
+      "deletePhone": "Foydalanuvchining telefon raqami",
+      "deletePhoneHint": "Tasdiqlash uchun {phone} ni kiriting.",
       "deleteCode": "Tasdiqlash kodi",
       "deleteCodeHint": "Autentifikator ilovangizdagi 6 xonali kod.",
       "deleted": "Hisob o‘chirildi",
@@ -594,21 +597,28 @@
         "stylist": "Stilist suhbati",
         "colorProfile": "Rang profili",
         "visionAi": "Kiyim tahlilida AI",
-        "outfitAi": "Obraz izohlarida AI"
+        "outfitAi": "Obraz izohlarida AI",
+        "smsSignIn": "SMS orqali kirish"
       },
       "featureHint": {
         "stylist": "O‘chirilsa, bo‘lim “Bu bo‘lim vaqtincha ishlamayapti” deb ko‘rsatiladi; eski suhbatlar o‘qiladi.",
         "colorProfile": "O‘chirilsa, yangi tahlil qilinmaydi; saqlangan rang profili ko‘rinadi.",
         "visionAi": "O‘chirilsa, kiyim qo‘shish ishlayveradi, faqat AI tahlilisiz.",
-        "outfitAi": "O‘chirilsa, obrazlar tuzilaveradi, faqat AI izohisiz."
+        "outfitAi": "O‘chirilsa, obrazlar tuzilaveradi, faqat AI izohisiz.",
+        "smsSignIn": "Yoqilsa, ilovada telefon raqami va SMS kod bilan kirish va raqamni hisobga bog‘lash mumkin bo‘ladi. Boshida o‘chiq."
       },
       "featureOff": {
         "stylist": "Foydalanuvchilar stilistga yangi xabar yoza olmaydi.",
         "colorProfile": "Foydalanuvchilar yangi rang tahlilini o‘tkaza olmaydi.",
         "visionAi": "Yangi kiyimlar AI’siz tahlil qilinadi.",
-        "outfitAi": "Obrazlar AI izohisiz tuziladi."
+        "outfitAi": "Obrazlar AI izohisiz tuziladi.",
+        "smsSignIn": "Foydalanuvchilar SMS kod bilan kira olmaydi: e-maili yo‘q hisoblar tizimdan chiqqach qayta kira olmaydi."
       },
-      "serverAiOff": "Serverning o‘z AI sozlamasi o‘chiq: AI ikkalasi yoqilganda ishlaydi."
+      "featureOn": {
+        "smsSignIn": "Har bir kod pullik SMS bilan yuboriladi: bir raqamga kuniga 5 tagacha, bir manzildan kuniga 20 tagacha."
+      },
+      "serverAiOff": "Serverning o‘z AI sozlamasi o‘chiq: AI ikkalasi yoqilganda ishlaydi.",
+      "serverSmsOff": "Serverda SMS xizmati sozlanmagan: SMS orqali kirish ikkalasi bo‘lganda ishlaydi."
     },
     "audit": {
       "title": "Audit jurnali",

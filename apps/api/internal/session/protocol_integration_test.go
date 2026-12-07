@@ -136,12 +136,20 @@ func (w *world) newUser() session.User {
 	w.seq++
 	id := fmt.Sprintf("pu_%d", w.seq)
 	w.exec(`INSERT INTO "User" ("id","email","passwordHash","updatedAt") VALUES ($1, $2, 'x', now())`, id, id+"@test.local")
-	return session.User{ID: id, Email: id + "@test.local"}
+	email := id + "@test.local"
+	return session.User{ID: id, Email: &email}
 }
 
 type login struct {
 	session.Issued
 	user session.User
+}
+
+// sameUser compares two users by value (the e-mail, phone and name are
+// pointers since B9).
+func sameUser(a, b session.User) bool {
+	same := func(x, y *string) bool { return (x == nil) == (y == nil) && (x == nil || *x == *y) }
+	return a.ID == b.ID && same(a.Email, b.Email) && same(a.Phone, b.Phone) && same(a.Name, b.Name)
 }
 
 func (w *world) login(client session.ClientType) login {
@@ -383,7 +391,7 @@ func TestROT01_LoginCreatesAFamilyAndRefreshRotatesWithinIt(t *testing.T) {
 	if !s.SessionExpiresAt.Equal(w.at(90*day)) || !s.RefreshTokenExpiresAt.Equal(w.at(30*day)) || !s.AccessTokenExpiresAt.Equal(w.at(15*time.Minute)) || !s.IssuedAt.Equal(w.t0) {
 		t.Fatalf("issued %+v at %s", s.Issued, w.t0)
 	}
-	if got := w.verify(s.AccessToken); got != (auth.Claims{Sub: s.user.ID, Email: s.user.Email, SID: s.SessionID}) {
+	if got := w.verify(s.AccessToken); got != (auth.Claims{Sub: s.user.ID, Email: *s.user.Email, SID: s.SessionID}) {
 		t.Errorf("access token claims %+v", got)
 	}
 	var clientType string
@@ -401,7 +409,7 @@ func TestROT01_LoginCreatesAFamilyAndRefreshRotatesWithinIt(t *testing.T) {
 
 	w.clock(time.Second)
 	r := w.ok(web(w.a, s.RefreshToken))
-	if r.Replay || r.Issued.RefreshToken == s.RefreshToken || r.Issued.FamilyID != s.FamilyID || r.User != s.user {
+	if r.Replay || r.Issued.RefreshToken == s.RefreshToken || r.Issued.FamilyID != s.FamilyID || !sameUser(r.User, s.user) {
 		t.Fatalf("rotation: %+v", r)
 	}
 	if got := w.verify(r.Issued.AccessToken).SID; got != r.Issued.SessionID {

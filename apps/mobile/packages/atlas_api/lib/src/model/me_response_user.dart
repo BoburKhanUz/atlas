@@ -4,6 +4,8 @@
 
 // ignore_for_file: unused_element
 import 'package:atlas_api/src/model/color_analysis_response_color_profile_contrast_level.dart';
+import 'package:atlas_api/src/model/me_response_user_phone.dart';
+import 'package:atlas_api/src/model/me_response_user_email.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
 
@@ -16,6 +18,7 @@ part 'me_response_user.g.dart';
 /// * [email]
 /// * [id]
 /// * [name]
+/// * [phone]
 @BuiltValue()
 abstract class MeResponseUser implements Built<MeResponseUser, MeResponseUserBuilder> {
   /// ISO 8601, UTC
@@ -23,13 +26,16 @@ abstract class MeResponseUser implements Built<MeResponseUser, MeResponseUserBui
   DateTime get createdAt;
 
   @BuiltValueField(wireName: r'email')
-  String get email;
+  MeResponseUserEmail get email;
 
   @BuiltValueField(wireName: r'id')
   String get id;
 
   @BuiltValueField(wireName: r'name')
   ColorAnalysisResponseColorProfileContrastLevel? get name;
+
+  @BuiltValueField(wireName: r'phone')
+  MeResponseUserPhone get phone;
 
   MeResponseUser._();
 
@@ -57,7 +63,7 @@ class _$MeResponseUserSerializer implements PrimitiveSerializer<MeResponseUser> 
     yield r'createdAt';
     yield serializers.serialize(object.createdAt, specifiedType: const FullType(DateTime));
     yield r'email';
-    yield serializers.serialize(object.email, specifiedType: const FullType(String));
+    yield serializers.serialize(object.email, specifiedType: const FullType(MeResponseUserEmail));
     yield r'id';
     yield serializers.serialize(object.id, specifiedType: const FullType(String));
     yield r'name';
@@ -67,6 +73,8 @@ class _$MeResponseUserSerializer implements PrimitiveSerializer<MeResponseUser> 
             object.name,
             specifiedType: const FullType.nullable(ColorAnalysisResponseColorProfileContrastLevel),
           );
+    yield r'phone';
+    yield serializers.serialize(object.phone, specifiedType: const FullType(MeResponseUserPhone));
   }
 
   @override
@@ -91,8 +99,9 @@ class _$MeResponseUserSerializer implements PrimitiveSerializer<MeResponseUser> 
           result.createdAt = valueDes;
           break;
         case r'email':
-          final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
-          result.email = valueDes;
+          final valueDes =
+              serializers.deserialize(value, specifiedType: const FullType(MeResponseUserEmail)) as MeResponseUserEmail;
+          result.email.replace(valueDes);
           break;
         case r'id':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
@@ -105,6 +114,11 @@ class _$MeResponseUserSerializer implements PrimitiveSerializer<MeResponseUser> 
           ) as ColorAnalysisResponseColorProfileContrastLevel?;
           if (valueDes == null) continue;
           result.name.replace(valueDes);
+          break;
+        case r'phone':
+          final valueDes =
+              serializers.deserialize(value, specifiedType: const FullType(MeResponseUserPhone)) as MeResponseUserPhone;
+          result.phone.replace(valueDes);
           break;
         default:
           unhandled.add(key);

@@ -366,18 +366,24 @@ func (q *Queries) SessionNow(ctx context.Context) (time.Time, error) {
 }
 
 const sessionUser = `-- name: SessionUser :one
-SELECT "id", "email", "name" FROM "User" WHERE "id" = $1
+SELECT "id", "email", "phone", "name" FROM "User" WHERE "id" = $1
 `
 
 type SessionUserRow struct {
 	ID    string
-	Email string
+	Email *string
+	Phone *string
 	Name  *string
 }
 
 func (q *Queries) SessionUser(ctx context.Context, id string) (SessionUserRow, error) {
 	row := q.db.QueryRow(ctx, sessionUser, id)
 	var i SessionUserRow
-	err := row.Scan(&i.ID, &i.Email, &i.Name)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Phone,
+		&i.Name,
+	)
 	return i, err
 }

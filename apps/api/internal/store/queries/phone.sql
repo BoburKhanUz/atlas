@@ -1,0 +1,68 @@
+-- Sign-in with a phone number and an SMS code, and linking a number to an
+-- account (B9, docs/plan/B9.md). Only a keyed hash of a code is stored.
+-- Times are on the database clock (atlas_now(), UTC), as the rate limiter's.
+
+-- name: PhoneClock :one
+-- The database clock: the Tashkent day of the SMS limits is taken from it.
+SELECT atlas_now()::timestamp(3) AS now;
+
+-- name: PutSignInCode :one
+-- The number's sign-in code, replacing an earlier one: new hash, no tries
+-- yet, valid ttl_seconds from now.
+INSERT INTO "PhoneCode" AS c ("id", "purpose", "phone", "userId", "codeHash", "attempts", "sentAt", "expiresAt", "ip")
+VALUES (sqlc.arg(id), 'sign_in', sqlc.arg(phone), NULL, sqlc.arg(code_hash), 0, atlas_now(),
+        atlas_now() + make_interval(secs => sqlc.arg(ttl_seconds)::double precision), sqlc.narg(ip))
+ON CONFLICT ("phone") WHERE "purpose" = 'sign_in' DO UPDATE
+   SET "codeHash" = EXCLUDED."codeHash", "attempts" = 0, "sentAt" = EXCLUDED."sentAt",
+       "expiresAt" = EXCLUDED."expiresAt", "ip" = EXCLUDED."ip"
+RETURNING c."id";
+
+-- name: PutLinkCode :one
+-- The account's code for linking a number, replacing an earlier one (for
+-- this or another number).
+INSERT INTO "PhoneCode" AS c ("id", "purpose", "phone", "userId", "codeHash", "attempts", "sentAt", "expiresAt", "ip")
+VALUES (sqlc.arg(id), 'link', sqlc.arg(phone), sqlc.arg(user_id)::text, sqlc.arg(code_hash), 0, atlas_now(),
+        atlas_now() + make_interval(secs => sqlc.arg(ttl_seconds)::double precision), sqlc.narg(ip))
+ON CONFLICT ("userId") WHERE "purpose" = 'link' DO UPDATE
+   SET "phone" = EXCLUDED."phone", "codeHash" = EXCLUDED."codeHash", "attempts" = 0, "sentAt" = EXCLUDED."sentAt",
+       "expiresAt" = EXCLUDED."expiresAt", "ip" = EXCLUDED."ip"
+RETURNING c."id";
+
+-- name: LockSignInCode :one
+-- The number's sign-in code, locked until the transaction ends: tries on
+-- one code go one at a time.
+SELECT "id", "codeHash", "attempts", ("expiresAt" <= atlas_now())::boolean AS expired
+  FROM "PhoneCode" WHERE "purpose" = 'sign_in' AND "phone" = $1 FOR UPDATE;
+
+-- name: LockLinkCode :one
+-- The account's link code, locked as above.
+SELECT "id", "phone", "codeHash", "attempts", ("expiresAt" <= atlas_now())::boolean AS expired
+  FROM "PhoneCode" WHERE "purpose" = 'link' AND "userId" = sqlc.arg(user_id)::text FOR UPDATE;
+
+-- name: CountPhoneCodeTry :one
+-- One more try on the code, counted before the code is compared.
+UPDATE "PhoneCode" SET "attempts" = "attempts" + 1 WHERE "id" = $1 RETURNING "attempts";
+
+-- name: DeletePhoneCode :exec
+DELETE FROM "PhoneCode" WHERE "id" = $1;
+
+-- name: DeleteUnsentPhoneCode :exec
+-- The code of a send that failed, unless a newer code replaced it meanwhile.
+DELETE FROM "PhoneCode" WHERE "id" = sqlc.arg(id) AND "codeHash" = sqlc.arg(code_hash);
+
+-- name: UserByPhone :one
+SELECT "id", "email", "phone", "name", "blockedAt" FROM "User" WHERE "phone" = sqlc.arg(phone)::text;
+
+-- name: UserPhone :one
+SELECT "phone" FROM "User" WHERE "id" = $1;
+
+-- name: PhoneTakenByOther :one
+-- Whether another account has the number.
+SELECT EXISTS (SELECT 1 FROM "User" WHERE "phone" = sqlc.arg(phone)::text AND "id" <> sqlc.arg(user_id)) AS taken;
+
+-- name: CreatePhoneUser :exec
+-- An account made by phone sign-in: no e-mail, no password, no name.
+INSERT INTO "User" ("id", "phone", "createdAt", "updatedAt") VALUES (sqlc.arg(id), sqlc.arg(phone)::text, atlas_now(), atlas_now());
+
+-- name: SetUserPhone :execrows
+UPDATE "User" SET "phone" = sqlc.arg(phone)::text, "updatedAt" = atlas_now() WHERE "id" = sqlc.arg(id);

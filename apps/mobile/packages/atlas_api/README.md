@@ -71,7 +71,9 @@ Class | Method | HTTP request | Description
 [*AuthApi*](doc/AuthApi.md) | [**refreshSession**](doc/AuthApi.md#refreshsession) | **POST** /api/v1/auth/refresh | Rotate the refresh token (web: atlas_rt cookie; mobile: body). A token rotated ≤ 60 s ago returns the same new token.
 [*AuthApi*](doc/AuthApi.md) | [**register**](doc/AuthApi.md#register) | **POST** /api/v1/auth/register | Create an account and sign in (web: cookies; mobile: tokens in the body)
 [*AuthApi*](doc/AuthApi.md) | [**requestPasswordReset**](doc/AuthApi.md#requestpasswordreset) | **POST** /api/v1/auth/password/forgot | E-mail a one-time password reset link. The answer is the same whether or not the account exists.
+[*AuthApi*](doc/AuthApi.md) | [**requestPhoneCode**](doc/AuthApi.md#requestphonecode) | **POST** /api/v1/auth/phone/code | Send a sign-in code by SMS to an Uzbek phone number
 [*AuthApi*](doc/AuthApi.md) | [**resetPassword**](doc/AuthApi.md#resetpassword) | **POST** /api/v1/auth/password/reset | Set a new password with the e-mailed token. Every session of the account is signed out.
+[*AuthApi*](doc/AuthApi.md) | [**verifyPhoneCode**](doc/AuthApi.md#verifyphonecode) | **POST** /api/v1/auth/phone/verify | Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
 [*LegalApi*](doc/LegalApi.md) | [**acceptLegalDocuments**](doc/LegalApi.md#acceptlegaldocuments) | **POST** /api/v1/legal/consent | Accept the current legal texts after they changed (ends CONSENT_REQUIRED)
 [*LegalApi*](doc/LegalApi.md) | [**getLegalDocuments**](doc/LegalApi.md#getlegaldocuments) | **GET** /api/v1/legal | The current privacy policy and terms of use (versioned; registration accepts the version)
 [*MediaApi*](doc/MediaApi.md) | [**getMedia**](doc/MediaApi.md#getmedia) | **GET** /api/v1/media/{key} | A private image through its signed URL (use the URLs from API responses as-is)
@@ -86,7 +88,9 @@ Class | Method | HTTP request | Description
 [*ProfileApi*](doc/ProfileApi.md) | [**deleteColorProfile**](doc/ProfileApi.md#deletecolorprofile) | **DELETE** /api/v1/color-profile | Delete the colour profile and the selfie-derived skin tone, undertone, hair and eye colour (idempotent; selfies are never stored)
 [*ProfileApi*](doc/ProfileApi.md) | [**getColorProfile**](doc/ProfileApi.md#getcolorprofile) | **GET** /api/v1/color-profile | The current colour profile (one per user). undertone: warm, neutral_warm, neutral, neutral_cool, cool or unknown; season null when no season is supported; hair/eye colour null when not measurable; confidences 0–1 (overall ≤ 0.8), null for profiles from before Phase 4.3.
 [*ProfileApi*](doc/ProfileApi.md) | [**getProfile**](doc/ProfileApi.md#getprofile) | **GET** /api/v1/profile | Profile and style preferences
+[*ProfileApi*](doc/ProfileApi.md) | [**requestPhoneLinkCode**](doc/ProfileApi.md#requestphonelinkcode) | **POST** /api/v1/profile/phone/code | Send a code by SMS to a phone number to link it to the signed-in account
 [*ProfileApi*](doc/ProfileApi.md) | [**updateProfile**](doc/ProfileApi.md#updateprofile) | **PATCH** /api/v1/profile | Update name, profile fields or preferences
+[*ProfileApi*](doc/ProfileApi.md) | [**verifyPhoneLink**](doc/ProfileApi.md#verifyphonelink) | **POST** /api/v1/profile/phone/verify | Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 [*ServiceApi*](doc/ServiceApi.md) | [**getAppLanding**](doc/ServiceApi.md#getapplanding) | **GET** /api/v1/app/landing | The store links the landing page shows
 [*ServiceApi*](doc/ServiceApi.md) | [**getAppSupport**](doc/ServiceApi.md#getappsupport) | **GET** /api/v1/app/support | The support contacts the app shows (e-mail, Telegram, FAQ link)
 [*ServiceApi*](doc/ServiceApi.md) | [**getAppVersion**](doc/ServiceApi.md#getappversion) | **GET** /api/v1/app/version | The version policy for the app&#39;s platform and the maintenance mode (the app asks at every start)
@@ -140,6 +144,8 @@ Class | Method | HTTP request | Description
  - [LoginRequest](doc/LoginRequest.md)
  - [MeResponse](doc/MeResponse.md)
  - [MeResponseUser](doc/MeResponseUser.md)
+ - [MeResponseUserEmail](doc/MeResponseUserEmail.md)
+ - [MeResponseUserPhone](doc/MeResponseUserPhone.md)
  - [MediaQuery](doc/MediaQuery.md)
  - [MobileAuthResponse](doc/MobileAuthResponse.md)
  - [MobileLogoutRequest](doc/MobileLogoutRequest.md)
@@ -174,6 +180,11 @@ Class | Method | HTTP request | Description
  - [OutfitSummaryItem](doc/OutfitSummaryItem.md)
  - [PasswordForgotRequest](doc/PasswordForgotRequest.md)
  - [PasswordResetRequest](doc/PasswordResetRequest.md)
+ - [PhoneCodeRequest](doc/PhoneCodeRequest.md)
+ - [PhoneCodeResponse](doc/PhoneCodeResponse.md)
+ - [PhoneLinkResponse](doc/PhoneLinkResponse.md)
+ - [PhoneLinkVerifyRequest](doc/PhoneLinkVerifyRequest.md)
+ - [PhoneVerifyRequest](doc/PhoneVerifyRequest.md)
  - [PreferencesRow](doc/PreferencesRow.md)
  - [ProfilePatchRequest](doc/ProfilePatchRequest.md)
  - [ProfilePatchRequestPreferences](doc/ProfilePatchRequestPreferences.md)

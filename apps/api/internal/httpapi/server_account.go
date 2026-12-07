@@ -70,7 +70,7 @@ func (s *Server) GetProfile(ctx context.Context, _ contract.GetProfileRequestObj
 		return nil, err
 	}
 	body := profileBody{Profile: profileRow(view.Profile), Preferences: preferencesWithLists(view.Preferences)}
-	body.User.ID, body.User.Email, body.User.Name = view.User.ID, view.User.Email, view.User.Name
+	body.User.ID, body.User.Email, body.User.Phone, body.User.Name = view.User.ID, view.User.Email, view.User.Phone, view.User.Name
 	body.User.CreatedAt = isoMillis(view.User.CreatedAt)
 	body.User.BirthDate = dateText(view.User.BirthDate)
 	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
@@ -126,7 +126,7 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 		return nil, err
 	}
 	var body profilePatchBody
-	body.User.ID, body.User.Email, body.User.Name = view.User.ID, view.User.Email, view.User.Name
+	body.User.ID, body.User.Email, body.User.Phone, body.User.Name = view.User.ID, view.User.Email, view.User.Phone, view.User.Name
 	body.User.BirthDate = dateText(view.User.BirthDate)
 	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
 	return profilePatchResponse{body}, nil
@@ -293,7 +293,8 @@ type preferencesBody struct {
 type profileBody struct {
 	User struct {
 		ID          string              `json:"id"`
-		Email       string              `json:"email"`
+		Email       *string             `json:"email"`
+		Phone       *string             `json:"phone"`
 		Name        *string             `json:"name"`
 		CreatedAt   string              `json:"createdAt"`
 		BirthDate   *string             `json:"birthDate"`
@@ -307,7 +308,8 @@ type profileBody struct {
 type profilePatchBody struct {
 	User struct {
 		ID          string              `json:"id"`
-		Email       string              `json:"email"`
+		Email       *string             `json:"email"`
+		Phone       *string             `json:"phone"`
 		Name        *string             `json:"name"`
 		BirthDate   *string             `json:"birthDate"`
 		Profile     *profileRowBody     `json:"profile"`

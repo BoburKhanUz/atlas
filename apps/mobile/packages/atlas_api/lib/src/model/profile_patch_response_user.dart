@@ -20,10 +20,11 @@ part 'profile_patch_response_user.g.dart';
 /// * [preferences]
 /// * [profile]
 /// * [birthDate]
+/// * [phone]
 @BuiltValue()
 abstract class ProfilePatchResponseUser implements Built<ProfilePatchResponseUser, ProfilePatchResponseUserBuilder> {
   @BuiltValueField(wireName: r'email')
-  String get email;
+  String? get email;
 
   @BuiltValueField(wireName: r'id')
   String get id;
@@ -39,6 +40,9 @@ abstract class ProfilePatchResponseUser implements Built<ProfilePatchResponseUse
 
   @BuiltValueField(wireName: r'birthDate')
   Date? get birthDate;
+
+  @BuiltValueField(wireName: r'phone')
+  String? get phone;
 
   ProfilePatchResponseUser._();
 
@@ -64,7 +68,9 @@ class _$ProfilePatchResponseUserSerializer implements PrimitiveSerializer<Profil
     FullType specifiedType = FullType.unspecified,
   }) sync* {
     yield r'email';
-    yield serializers.serialize(object.email, specifiedType: const FullType(String));
+    yield object.email == null
+        ? null
+        : serializers.serialize(object.email, specifiedType: const FullType.nullable(String));
     yield r'id';
     yield serializers.serialize(object.id, specifiedType: const FullType(String));
     yield r'name';
@@ -83,6 +89,10 @@ class _$ProfilePatchResponseUserSerializer implements PrimitiveSerializer<Profil
     yield object.birthDate == null
         ? null
         : serializers.serialize(object.birthDate, specifiedType: const FullType.nullable(Date));
+    yield r'phone';
+    yield object.phone == null
+        ? null
+        : serializers.serialize(object.phone, specifiedType: const FullType.nullable(String));
   }
 
   @override
@@ -107,7 +117,8 @@ class _$ProfilePatchResponseUserSerializer implements PrimitiveSerializer<Profil
       final value = serializedList[i + 1];
       switch (key) {
         case r'email':
-          final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
+          if (valueDes == null) continue;
           result.email = valueDes;
           break;
         case r'id':
@@ -135,6 +146,11 @@ class _$ProfilePatchResponseUserSerializer implements PrimitiveSerializer<Profil
           final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(Date)) as Date?;
           if (valueDes == null) continue;
           result.birthDate = valueDes;
+          break;
+        case r'phone':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
+          if (valueDes == null) continue;
+          result.phone = valueDes;
           break;
         default:
           unhandled.add(key);

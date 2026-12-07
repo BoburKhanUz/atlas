@@ -1179,6 +1179,9 @@ const (
 	NOTFOUND                 ErrorResponseCode = "NOT_FOUND"
 	PASSWORDRESETUNAVAILABLE ErrorResponseCode = "PASSWORD_RESET_UNAVAILABLE"
 	PAYLOADTOOLARGE          ErrorResponseCode = "PAYLOAD_TOO_LARGE"
+	PHONECODEEXPIRED         ErrorResponseCode = "PHONE_CODE_EXPIRED"
+	PHONECODEINVALID         ErrorResponseCode = "PHONE_CODE_INVALID"
+	PHONEINUSE               ErrorResponseCode = "PHONE_IN_USE"
 	PHOTOQUALITYTOOLOW       ErrorResponseCode = "PHOTO_QUALITY_TOO_LOW"
 	RATELIMITED              ErrorResponseCode = "RATE_LIMITED"
 	REFRESHREUSED            ErrorResponseCode = "REFRESH_REUSED"
@@ -1188,6 +1191,7 @@ const (
 	SESSIONRACE              ErrorResponseCode = "SESSION_RACE"
 	SESSIONREVOKED           ErrorResponseCode = "SESSION_REVOKED"
 	SKINNOTVISIBLE           ErrorResponseCode = "SKIN_NOT_VISIBLE"
+	SMSUNAVAILABLE           ErrorResponseCode = "SMS_UNAVAILABLE"
 	UNAUTHORIZED             ErrorResponseCode = "UNAUTHORIZED"
 	UNSUPPORTEDIMAGEFORMAT   ErrorResponseCode = "UNSUPPORTED_IMAGE_FORMAT"
 	UNSUPPORTEDMEDIATYPE     ErrorResponseCode = "UNSUPPORTED_MEDIA_TYPE"
@@ -1241,6 +1245,12 @@ func (e ErrorResponseCode) Valid() bool {
 		return true
 	case PAYLOADTOOLARGE:
 		return true
+	case PHONECODEEXPIRED:
+		return true
+	case PHONECODEINVALID:
+		return true
+	case PHONEINUSE:
+		return true
 	case PHOTOQUALITYTOOLOW:
 		return true
 	case RATELIMITED:
@@ -1258,6 +1268,8 @@ func (e ErrorResponseCode) Valid() bool {
 	case SESSIONREVOKED:
 		return true
 	case SKINNOTVISIBLE:
+		return true
+	case SMSUNAVAILABLE:
 		return true
 	case UNAUTHORIZED:
 		return true
@@ -2478,6 +2490,21 @@ func (e LogoutParamsXAtlasClient) Valid() bool {
 	}
 }
 
+// Defines values for VerifyPhoneCodeParamsXAtlasClient.
+const (
+	VerifyPhoneCodeParamsXAtlasClientMobile VerifyPhoneCodeParamsXAtlasClient = "mobile"
+)
+
+// Valid indicates whether the value is a known member of the VerifyPhoneCodeParamsXAtlasClient enum.
+func (e VerifyPhoneCodeParamsXAtlasClient) Valid() bool {
+	switch e {
+	case VerifyPhoneCodeParamsXAtlasClientMobile:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RefreshSessionParamsXAtlasClient.
 const (
 	RefreshSessionParamsXAtlasClientMobile RefreshSessionParamsXAtlasClient = "mobile"
@@ -3183,7 +3210,7 @@ type AdminDeleteUserRequest struct {
 	// Code The Super Admin's authenticator code: the deletion cannot be undone, so a stolen session alone cannot delete (owner decision, 2026-12-05). A code works once.
 	Code string `json:"code"`
 
-	// Email The user's e-mail, typed by the Super Admin to confirm (any case).
+	// Email The user's e-mail, typed by the Super Admin to confirm (any case); for an account without an e-mail (phone sign-in, B9), its phone number in any usual form (+998 90 123 45 67).
 	Email string `json:"email"`
 }
 
@@ -3196,7 +3223,7 @@ type AdminEnrolment struct {
 	Uri string `json:"uri"`
 }
 
-// AdminFeatureSettings Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+// AdminFeatureSettings Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, which is off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
 type AdminFeatureSettings struct {
 	// ColorProfile Rang profili: off refuses a new analysis (FEATURE_DISABLED).
 	ColorProfile bool `json:"colorProfile"`
@@ -3207,6 +3234,12 @@ type AdminFeatureSettings struct {
 	// ServerAi The server's own AI switches (AI_STYLIST_ENABLED, AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), read only: the AI is used only when both the server's and the panel's switch are on (and, for the stylist, clothing analysis and outfit explanations, the user is in the server's rollout).
 	ServerAi AdminServerAiSwitches `json:"serverAi"`
 
+	// ServerSms The server has an SMS provider configured (LOOKLY_SMS_PROVIDER); without one the phone sign-in stays off whatever the switch says. Read only.
+	ServerSms bool `json:"serverSms"`
+
+	// SmsSignIn SMS orqali kirish: off by default; off refuses the phone sign-in and the linking of a number (FEATURE_DISABLED) and the app hides them.
+	SmsSignIn bool `json:"smsSignIn"`
+
 	// Stylist Stilist suhbati: off refuses new messages (FEATURE_DISABLED).
 	Stylist bool `json:"stylist"`
 
@@ -3214,10 +3247,11 @@ type AdminFeatureSettings struct {
 	VisionAi bool `json:"visionAi"`
 }
 
-// AdminFeatureSettingsRequest The four switches.
+// AdminFeatureSettingsRequest The five switches.
 type AdminFeatureSettingsRequest struct {
 	ColorProfile bool `json:"colorProfile"`
 	OutfitAi     bool `json:"outfitAi"`
+	SmsSignIn    bool `json:"smsSignIn"`
 	Stylist      bool `json:"stylist"`
 	VisionAi     bool `json:"visionAi"`
 }
@@ -3489,7 +3523,7 @@ type AdminSettings struct {
 	// Effective Amalda: what the gate is using now, as opposed to what is saved.
 	Effective AdminAppPolicyEffective `json:"effective"`
 
-	// Features Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+	// Features Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, which is off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
 	Features AdminFeatureSettings `json:"features"`
 
 	// Maintenance Texnik tanaffus as saved.
@@ -3673,8 +3707,10 @@ type AdminUserCard struct {
 	} `json:"counts"`
 	User struct {
 		CreatedAt time.Time `json:"createdAt"`
-		Email     string    `json:"email"`
-		Id        string    `json:"id"`
+
+		// Email null for an account made by phone sign-in (B9), which has no e-mail
+		Email nullable.Nullable[string] `json:"email"`
+		Id    string                    `json:"id"`
 
 		// LastActiveAt The last sign-in or session refresh; null when no session is left.
 		LastActiveAt nullable.Nullable[time.Time] `json:"lastActiveAt"`
@@ -3682,6 +3718,9 @@ type AdminUserCard struct {
 		// LastClient The kind of client of the last used session (ilova / veb); null when no session is left.
 		LastClient nullable.Nullable[AdminUserCardUserLastClient] `json:"lastClient"`
 		Name       nullable.Nullable[string]                      `json:"name"`
+
+		// Phone The phone number, +998 and 9 digits; null when none.
+		Phone nullable.Nullable[string] `json:"phone"`
 
 		// Status Faol (active) or Bloklangan (blocked).
 		Status AdminUserStatus `json:"status"`
@@ -3707,8 +3746,10 @@ type AdminUserListPageSize int
 // AdminUserRow defines model for AdminUserRow.
 type AdminUserRow struct {
 	CreatedAt time.Time `json:"createdAt"`
-	Email     string    `json:"email"`
-	Id        string    `json:"id"`
+
+	// Email null for an account made by phone sign-in (B9), which has no e-mail
+	Email nullable.Nullable[string] `json:"email"`
+	Id    string                    `json:"id"`
 
 	// Items Clothes in the wardrobe.
 	Items int `json:"items"`
@@ -3716,7 +3757,10 @@ type AdminUserRow struct {
 	// LastActiveAt The last sign-in or session refresh of the user; null when no session is left.
 	LastActiveAt nullable.Nullable[time.Time] `json:"lastActiveAt"`
 	Name         nullable.Nullable[string]    `json:"name"`
-	SavedOutfits int                          `json:"savedOutfits"`
+
+	// Phone The phone number, +998 and 9 digits; null when none.
+	Phone        nullable.Nullable[string] `json:"phone"`
+	SavedOutfits int                       `json:"savedOutfits"`
 
 	// Status Faol (active) or Bloklangan (blocked).
 	Status AdminUserStatus `json:"status"`
@@ -3838,6 +3882,9 @@ type AdminWardrobeStatisticsSeriesUnit string
 type AppFeatures struct {
 	// ColorProfile The colour profile takes a new analysis.
 	ColorProfile bool `json:"colorProfile"`
+
+	// SmsSignIn Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
+	SmsSignIn *bool `json:"smsSignIn,omitempty"`
 
 	// Stylist The stylist chat takes new messages.
 	Stylist bool `json:"stylist"`
@@ -4177,10 +4224,15 @@ type MeResponse struct {
 	ConsentRequired bool `json:"consentRequired"`
 	User            struct {
 		// CreatedAt ISO 8601, UTC
-		CreatedAt time.Time                 `json:"createdAt"`
-		Email     string                    `json:"email"`
-		Id        string                    `json:"id"`
-		Name      nullable.Nullable[string] `json:"name"`
+		CreatedAt time.Time `json:"createdAt"`
+
+		// Email null for an account made by phone sign-in (B9), which has no e-mail
+		Email nullable.Nullable[string] `json:"email"`
+		Id    string                    `json:"id"`
+		Name  nullable.Nullable[string] `json:"name"`
+
+		// Phone The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner.
+		Phone nullable.Nullable[string] `json:"phone"`
 	} `json:"user"`
 }
 
@@ -4489,6 +4541,48 @@ type PasswordResetRequest struct {
 	Token string `json:"token"`
 }
 
+// PhoneCodeRequest defines model for PhoneCodeRequest.
+type PhoneCodeRequest struct {
+	// Phone An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: "Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting."
+	Phone string `json:"phone"`
+}
+
+// PhoneCodeResponse A code was sent by SMS. It works once, for expiresInSeconds; a new one can be asked for after resendAfterSeconds.
+type PhoneCodeResponse struct {
+	ExpiresInSeconds int `json:"expiresInSeconds"`
+
+	// Phone The number the code was sent to, as stored.
+	Phone              string `json:"phone"`
+	ResendAfterSeconds int    `json:"resendAfterSeconds"`
+}
+
+// PhoneLinkResponse defines model for PhoneLinkResponse.
+type PhoneLinkResponse struct {
+	// Phone The number now linked to the account.
+	Phone string `json:"phone"`
+}
+
+// PhoneLinkVerifyRequest defines model for PhoneLinkVerifyRequest.
+type PhoneLinkVerifyRequest struct {
+	// Code The six digits from the SMS. Anything else is refused on field `code`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
+	Code string `json:"code"`
+
+	// Phone An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: "Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting."
+	Phone string `json:"phone"`
+}
+
+// PhoneVerifyRequest defines model for PhoneVerifyRequest.
+type PhoneVerifyRequest struct {
+	// Code The six digits from the SMS. Anything else is refused on field `code`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
+	Code string `json:"code"`
+
+	// DeviceName Mobile only: a label for the device in the session list (ignored for web).
+	DeviceName *string `json:"deviceName,omitempty"`
+
+	// Phone An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: "Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting."
+	Phone string `json:"phone"`
+}
+
 // PreferencesRow UserPreferences row (list fields as JSON strings)
 type PreferencesRow struct {
 	Id       string `json:"id"`
@@ -4549,10 +4643,15 @@ type ProfilePatchRequestProfilePreferredFit string
 type ProfilePatchResponse struct {
 	User struct {
 		// BirthDate YYYY-MM-DD; null when the user has not given it
-		BirthDate   nullable.Nullable[string]         `json:"birthDate"`
-		Email       string                            `json:"email"`
-		Id          string                            `json:"id"`
-		Name        nullable.Nullable[string]         `json:"name"`
+		BirthDate nullable.Nullable[string] `json:"birthDate"`
+
+		// Email null for an account made by phone sign-in (B9), which has no e-mail
+		Email nullable.Nullable[string] `json:"email"`
+		Id    string                    `json:"id"`
+		Name  nullable.Nullable[string] `json:"name"`
+
+		// Phone The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner.
+		Phone       nullable.Nullable[string]         `json:"phone"`
 		Preferences nullable.Nullable[PreferencesRow] `json:"preferences"`
 		Profile     nullable.Nullable[ProfileRow]     `json:"profile"`
 	} `json:"user"`
@@ -4586,10 +4685,15 @@ type ProfileUser struct {
 	BirthDate nullable.Nullable[string] `json:"birthDate"`
 
 	// CreatedAt ISO 8601, UTC
-	CreatedAt   time.Time                         `json:"createdAt"`
-	Email       string                            `json:"email"`
-	Id          string                            `json:"id"`
-	Name        nullable.Nullable[string]         `json:"name"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Email null for an account made by phone sign-in (B9), which has no e-mail
+	Email nullable.Nullable[string] `json:"email"`
+	Id    string                    `json:"id"`
+	Name  nullable.Nullable[string] `json:"name"`
+
+	// Phone The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner.
+	Phone       nullable.Nullable[string]         `json:"phone"`
 	Preferences nullable.Nullable[PreferencesRow] `json:"preferences"`
 	Profile     nullable.Nullable[ProfileRow]     `json:"profile"`
 }
@@ -4623,9 +4727,13 @@ type RegisterRequestGuardianConsent bool
 
 // SessionUser defines model for SessionUser.
 type SessionUser struct {
-	Email string                    `json:"email"`
+	// Email null for an account made by phone sign-in (B9), which has no e-mail
+	Email nullable.Nullable[string] `json:"email"`
 	Id    string                    `json:"id"`
 	Name  nullable.Nullable[string] `json:"name"`
+
+	// Phone The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner.
+	Phone nullable.Nullable[string] `json:"phone"`
 }
 
 // StylistChatRequest defines model for StylistChatRequest.
@@ -4882,6 +4990,15 @@ type LogoutParams struct {
 // LogoutParamsXAtlasClient defines parameters for Logout.
 type LogoutParamsXAtlasClient string
 
+// VerifyPhoneCodeParams defines parameters for VerifyPhoneCode.
+type VerifyPhoneCodeParams struct {
+	// XAtlasClient `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
+	XAtlasClient *VerifyPhoneCodeParamsXAtlasClient `json:"X-Atlas-Client,omitempty"`
+}
+
+// VerifyPhoneCodeParamsXAtlasClient defines parameters for VerifyPhoneCode.
+type VerifyPhoneCodeParamsXAtlasClient string
+
 // RefreshSessionParams defines parameters for RefreshSession.
 type RefreshSessionParams struct {
 	// XAtlasClient `mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).
@@ -5011,6 +5128,12 @@ type RequestPasswordResetJSONRequestBody = PasswordForgotRequest
 // ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
 type ResetPasswordJSONRequestBody = PasswordResetRequest
 
+// RequestPhoneCodeJSONRequestBody defines body for RequestPhoneCode for application/json ContentType.
+type RequestPhoneCodeJSONRequestBody = PhoneCodeRequest
+
+// VerifyPhoneCodeJSONRequestBody defines body for VerifyPhoneCode for application/json ContentType.
+type VerifyPhoneCodeJSONRequestBody = PhoneVerifyRequest
+
 // RefreshSessionJSONRequestBody defines body for RefreshSession for application/json ContentType.
 type RefreshSessionJSONRequestBody = MobileRefreshRequest
 
@@ -5040,6 +5163,12 @@ type SendOutfitFeedbackJSONRequestBody = OutfitFeedbackRequest
 
 // UpdateProfileJSONRequestBody defines body for UpdateProfile for application/json ContentType.
 type UpdateProfileJSONRequestBody = ProfilePatchRequest
+
+// RequestPhoneLinkCodeJSONRequestBody defines body for RequestPhoneLinkCode for application/json ContentType.
+type RequestPhoneLinkCodeJSONRequestBody = PhoneCodeRequest
+
+// VerifyPhoneLinkJSONRequestBody defines body for VerifyPhoneLink for application/json ContentType.
+type VerifyPhoneLinkJSONRequestBody = PhoneLinkVerifyRequest
 
 // StylistChatJSONRequestBody defines body for StylistChat for application/json ContentType.
 type StylistChatJSONRequestBody = StylistChatRequest
@@ -5311,6 +5440,12 @@ type ServerInterface interface {
 	// ResetPassword Set a new password with the e-mailed token. Every session of the account is signed out.
 	// (POST /api/v1/auth/password/reset)
 	ResetPassword(w http.ResponseWriter, r *http.Request)
+	// RequestPhoneCode Send a sign-in code by SMS to an Uzbek phone number
+	// (POST /api/v1/auth/phone/code)
+	RequestPhoneCode(w http.ResponseWriter, r *http.Request)
+	// VerifyPhoneCode Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
+	// (POST /api/v1/auth/phone/verify)
+	VerifyPhoneCode(w http.ResponseWriter, r *http.Request, params VerifyPhoneCodeParams)
 	// RefreshSession Rotate the refresh token (web: atlas_rt cookie; mobile: body). A token rotated ≤ 60 s ago returns the same new token.
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(w http.ResponseWriter, r *http.Request, params RefreshSessionParams)
@@ -5365,6 +5500,12 @@ type ServerInterface interface {
 	// UpdateProfile Update name, profile fields or preferences
 	// (PATCH /api/v1/profile)
 	UpdateProfile(w http.ResponseWriter, r *http.Request)
+	// RequestPhoneLinkCode Send a code by SMS to a phone number to link it to the signed-in account
+	// (POST /api/v1/profile/phone/code)
+	RequestPhoneLinkCode(w http.ResponseWriter, r *http.Request)
+	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
+	// (POST /api/v1/profile/phone/verify)
+	VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
 	// StylistChat Send a message to the AI stylist. The user message and the answer are stored together, only when the turn succeeds: any error (incl. 503 AI_UNAVAILABLE and 429 AI_QUOTA_EXCEEDED) stores nothing. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(w http.ResponseWriter, r *http.Request, params StylistChatParams)
@@ -6445,6 +6586,61 @@ func (siw *ServerInterfaceWrapper) ResetPassword(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// RequestPhoneCode operation middleware
+func (siw *ServerInterfaceWrapper) RequestPhoneCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestPhoneCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyPhoneCode operation middleware
+func (siw *ServerInterfaceWrapper) VerifyPhoneCode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params VerifyPhoneCodeParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "X-Atlas-Client" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("X-Atlas-Client")]; found {
+		var XAtlasClient VerifyPhoneCodeParamsXAtlasClient
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "X-Atlas-Client", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "X-Atlas-Client", valueList[0], &XAtlasClient, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "X-Atlas-Client", Err: err})
+			return
+		}
+
+		params.XAtlasClient = &XAtlasClient
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyPhoneCode(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RefreshSession operation middleware
 func (siw *ServerInterfaceWrapper) RefreshSession(w http.ResponseWriter, r *http.Request) {
 
@@ -6809,6 +7005,34 @@ func (siw *ServerInterfaceWrapper) UpdateProfile(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestPhoneLinkCode operation middleware
+func (siw *ServerInterfaceWrapper) RequestPhoneLinkCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestPhoneLinkCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyPhoneLink operation middleware
+func (siw *ServerInterfaceWrapper) VerifyPhoneLink(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyPhoneLink(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7315,6 +7539,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/analytics", wrapper.GetAdminAnalytics)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/client-errors", wrapper.GetAdminClientErrors)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/features", wrapper.PutAdminFeatureSettings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/phone/code", wrapper.RequestPhoneCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/phone/verify", wrapper.VerifyPhoneCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/code", wrapper.RequestPhoneLinkCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/verify", wrapper.VerifyPhoneLink)
 
 	return m
 }
@@ -11752,6 +11980,297 @@ func (response ResetPassword503JSONResponse) VisitResetPasswordResponse(w http.R
 	return err
 }
 
+type RequestPhoneCodeRequestObject struct {
+	Body *RequestPhoneCodeJSONRequestBody
+}
+
+type RequestPhoneCodeResponseObject interface {
+	VisitRequestPhoneCodeResponse(w http.ResponseWriter) error
+}
+
+type RequestPhoneCode200JSONResponse PhoneCodeResponse
+
+func (response RequestPhoneCode200JSONResponse) VisitRequestPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneCode400JSONResponse ErrorResponse
+
+func (response RequestPhoneCode400JSONResponse) VisitRequestPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneCode403JSONResponse ErrorResponse
+
+func (response RequestPhoneCode403JSONResponse) VisitRequestPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneCode413JSONResponse ErrorResponse
+
+func (response RequestPhoneCode413JSONResponse) VisitRequestPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneCode426JSONResponse ErrorResponse
+
+func (response RequestPhoneCode426JSONResponse) VisitRequestPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestPhoneCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestPhoneCode429ResponseHeaders
+}
+
+func (response RequestPhoneCode429JSONResponse) VisitRequestPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneCode500JSONResponse ErrorResponse
+
+func (response RequestPhoneCode500JSONResponse) VisitRequestPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestPhoneCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestPhoneCode503ResponseHeaders
+}
+
+func (response RequestPhoneCode503JSONResponse) VisitRequestPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneCodeRequestObject struct {
+	Params VerifyPhoneCodeParams
+	Body   *VerifyPhoneCodeJSONRequestBody
+}
+
+type VerifyPhoneCodeResponseObject interface {
+	VisitVerifyPhoneCodeResponse(w http.ResponseWriter) error
+}
+
+type VerifyPhoneCode200ResponseHeaders struct {
+	SetCookie *string
+}
+
+type VerifyPhoneCode200JSONResponse struct {
+	Body    AuthResponse
+	Headers VerifyPhoneCode200ResponseHeaders
+}
+
+func (response VerifyPhoneCode200JSONResponse) VisitVerifyPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneCode201ResponseHeaders struct {
+	SetCookie *string
+}
+
+type VerifyPhoneCode201JSONResponse struct {
+	Body    AuthResponse
+	Headers VerifyPhoneCode201ResponseHeaders
+}
+
+func (response VerifyPhoneCode201JSONResponse) VisitVerifyPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.SetCookie != nil {
+		w.Header().Set("Set-Cookie", fmt.Sprint(*response.Headers.SetCookie))
+	}
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneCode400JSONResponse ErrorResponse
+
+func (response VerifyPhoneCode400JSONResponse) VisitVerifyPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneCode403JSONResponse ErrorResponse
+
+func (response VerifyPhoneCode403JSONResponse) VisitVerifyPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneCode413JSONResponse ErrorResponse
+
+func (response VerifyPhoneCode413JSONResponse) VisitVerifyPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneCode426JSONResponse ErrorResponse
+
+func (response VerifyPhoneCode426JSONResponse) VisitVerifyPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneCode500JSONResponse ErrorResponse
+
+func (response VerifyPhoneCode500JSONResponse) VisitVerifyPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyPhoneCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyPhoneCode503ResponseHeaders
+}
+
+func (response VerifyPhoneCode503JSONResponse) VisitVerifyPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RefreshSessionRequestObject struct {
 	Params RefreshSessionParams
 	Body   *RefreshSessionJSONRequestBody
@@ -13943,6 +14462,304 @@ func (response UpdateProfile503JSONResponse) VisitUpdateProfileResponse(w http.R
 	return err
 }
 
+type RequestPhoneLinkCodeRequestObject struct {
+	Body *RequestPhoneLinkCodeJSONRequestBody
+}
+
+type RequestPhoneLinkCodeResponseObject interface {
+	VisitRequestPhoneLinkCodeResponse(w http.ResponseWriter) error
+}
+
+type RequestPhoneLinkCode200JSONResponse PhoneCodeResponse
+
+func (response RequestPhoneLinkCode200JSONResponse) VisitRequestPhoneLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneLinkCode400JSONResponse ErrorResponse
+
+func (response RequestPhoneLinkCode400JSONResponse) VisitRequestPhoneLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneLinkCode401JSONResponse ErrorResponse
+
+func (response RequestPhoneLinkCode401JSONResponse) VisitRequestPhoneLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneLinkCode403JSONResponse ErrorResponse
+
+func (response RequestPhoneLinkCode403JSONResponse) VisitRequestPhoneLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneLinkCode413JSONResponse ErrorResponse
+
+func (response RequestPhoneLinkCode413JSONResponse) VisitRequestPhoneLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneLinkCode426JSONResponse ErrorResponse
+
+func (response RequestPhoneLinkCode426JSONResponse) VisitRequestPhoneLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneLinkCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestPhoneLinkCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestPhoneLinkCode429ResponseHeaders
+}
+
+func (response RequestPhoneLinkCode429JSONResponse) VisitRequestPhoneLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneLinkCode500JSONResponse ErrorResponse
+
+func (response RequestPhoneLinkCode500JSONResponse) VisitRequestPhoneLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPhoneLinkCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestPhoneLinkCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestPhoneLinkCode503ResponseHeaders
+}
+
+func (response RequestPhoneLinkCode503JSONResponse) VisitRequestPhoneLinkCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneLinkRequestObject struct {
+	Body *VerifyPhoneLinkJSONRequestBody
+}
+
+type VerifyPhoneLinkResponseObject interface {
+	VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error
+}
+
+type VerifyPhoneLink200JSONResponse PhoneLinkResponse
+
+func (response VerifyPhoneLink200JSONResponse) VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneLink400JSONResponse ErrorResponse
+
+func (response VerifyPhoneLink400JSONResponse) VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneLink401JSONResponse ErrorResponse
+
+func (response VerifyPhoneLink401JSONResponse) VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneLink403JSONResponse ErrorResponse
+
+func (response VerifyPhoneLink403JSONResponse) VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneLink409JSONResponse ErrorResponse
+
+func (response VerifyPhoneLink409JSONResponse) VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneLink413JSONResponse ErrorResponse
+
+func (response VerifyPhoneLink413JSONResponse) VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneLink426JSONResponse ErrorResponse
+
+func (response VerifyPhoneLink426JSONResponse) VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneLink500JSONResponse ErrorResponse
+
+func (response VerifyPhoneLink500JSONResponse) VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneLink503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyPhoneLink503JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyPhoneLink503ResponseHeaders
+}
+
+func (response VerifyPhoneLink503JSONResponse) VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StylistChatRequestObject struct {
 	Params StylistChatParams
 	Body   *StylistChatJSONRequestBody
@@ -15406,6 +16223,12 @@ type StrictServerInterface interface {
 	// ResetPassword Set a new password with the e-mailed token. Every session of the account is signed out.
 	// (POST /api/v1/auth/password/reset)
 	ResetPassword(ctx context.Context, request ResetPasswordRequestObject) (ResetPasswordResponseObject, error)
+	// RequestPhoneCode Send a sign-in code by SMS to an Uzbek phone number
+	// (POST /api/v1/auth/phone/code)
+	RequestPhoneCode(ctx context.Context, request RequestPhoneCodeRequestObject) (RequestPhoneCodeResponseObject, error)
+	// VerifyPhoneCode Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
+	// (POST /api/v1/auth/phone/verify)
+	VerifyPhoneCode(ctx context.Context, request VerifyPhoneCodeRequestObject) (VerifyPhoneCodeResponseObject, error)
 	// RefreshSession Rotate the refresh token (web: atlas_rt cookie; mobile: body). A token rotated ≤ 60 s ago returns the same new token.
 	// (POST /api/v1/auth/refresh)
 	RefreshSession(ctx context.Context, request RefreshSessionRequestObject) (RefreshSessionResponseObject, error)
@@ -15460,6 +16283,12 @@ type StrictServerInterface interface {
 	// UpdateProfile Update name, profile fields or preferences
 	// (PATCH /api/v1/profile)
 	UpdateProfile(ctx context.Context, request UpdateProfileRequestObject) (UpdateProfileResponseObject, error)
+	// RequestPhoneLinkCode Send a code by SMS to a phone number to link it to the signed-in account
+	// (POST /api/v1/profile/phone/code)
+	RequestPhoneLinkCode(ctx context.Context, request RequestPhoneLinkCodeRequestObject) (RequestPhoneLinkCodeResponseObject, error)
+	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
+	// (POST /api/v1/profile/phone/verify)
+	VerifyPhoneLink(ctx context.Context, request VerifyPhoneLinkRequestObject) (VerifyPhoneLinkResponseObject, error)
 	// StylistChat Send a message to the AI stylist. The user message and the answer are stored together, only when the turn succeeds: any error (incl. 503 AI_UNAVAILABLE and 429 AI_QUOTA_EXCEEDED) stores nothing. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(ctx context.Context, request StylistChatRequestObject) (StylistChatResponseObject, error)
@@ -16787,6 +17616,70 @@ func (sh *strictHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// RequestPhoneCode operation middleware
+func (sh *strictHandler) RequestPhoneCode(w http.ResponseWriter, r *http.Request) {
+	var request RequestPhoneCodeRequestObject
+
+	var body RequestPhoneCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestPhoneCode(ctx, request.(RequestPhoneCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestPhoneCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestPhoneCodeResponseObject); ok {
+		if err := validResponse.VisitRequestPhoneCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyPhoneCode operation middleware
+func (sh *strictHandler) VerifyPhoneCode(w http.ResponseWriter, r *http.Request, params VerifyPhoneCodeParams) {
+	var request VerifyPhoneCodeRequestObject
+
+	request.Params = params
+
+	var body VerifyPhoneCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyPhoneCode(ctx, request.(VerifyPhoneCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyPhoneCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyPhoneCodeResponseObject); ok {
+		if err := validResponse.VisitVerifyPhoneCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RefreshSession operation middleware
 func (sh *strictHandler) RefreshSession(w http.ResponseWriter, r *http.Request, params RefreshSessionParams) {
 	var request RefreshSessionRequestObject
@@ -17299,6 +18192,68 @@ func (sh *strictHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateProfileResponseObject); ok {
 		if err := validResponse.VisitUpdateProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestPhoneLinkCode operation middleware
+func (sh *strictHandler) RequestPhoneLinkCode(w http.ResponseWriter, r *http.Request) {
+	var request RequestPhoneLinkCodeRequestObject
+
+	var body RequestPhoneLinkCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestPhoneLinkCode(ctx, request.(RequestPhoneLinkCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestPhoneLinkCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestPhoneLinkCodeResponseObject); ok {
+		if err := validResponse.VisitRequestPhoneLinkCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// VerifyPhoneLink operation middleware
+func (sh *strictHandler) VerifyPhoneLink(w http.ResponseWriter, r *http.Request) {
+	var request VerifyPhoneLinkRequestObject
+
+	var body VerifyPhoneLinkJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.VerifyPhoneLink(ctx, request.(VerifyPhoneLinkRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "VerifyPhoneLink")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(VerifyPhoneLinkResponseObject); ok {
+		if err := validResponse.VisitVerifyPhoneLinkResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
