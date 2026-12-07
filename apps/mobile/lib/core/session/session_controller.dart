@@ -265,8 +265,8 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   );
 
   Future<void> _signIn(Future<Response<AuthResponse>> Function() call) async {
-    if (_state.hasSession) throw StateError('already signed in');
-    if (_state is Authenticating) throw StateError('sign-in already in progress');
+    if (_state.hasSession) throw const SignInRefused('already signed in');
+    if (_state is Authenticating) throw const SignInRefused('sign-in already in progress');
     final previous = _state;
     _setState(const Authenticating());
     try {
@@ -594,4 +594,15 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
     _requests.cancel('disposed');
     super.dispose();
   }
+}
+
+/// A sign-in or registration was not started because one is running or a
+/// user is already signed in (a second tap). Nothing was sent; the screen
+/// shows the running one.
+final class SignInRefused implements Exception {
+  const SignInRefused(this.reason);
+  final String reason;
+
+  @override
+  String toString() => 'SignInRefused: $reason';
 }

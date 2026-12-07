@@ -9,6 +9,7 @@ import '../../../core/media/photo_picker.dart';
 import '../../../core/media/providers.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/request_outcome.dart';
 import '../data/color_profile_repository.dart';
 import '../providers.dart';
 
@@ -207,10 +208,6 @@ class SelfieAnalysisController extends Notifier<SelfieAnalysisState> {
 
   /// ANALYSIS_UNAVAILABLE (503): the server analysed nothing and stored
   /// nothing — a definite failure that the same photo may retry.
-  static bool _definitelyNotAnalysed(ApiFailure f) => switch (f) {
-    ApiHttpFailure(code: ApiErrorCode.analysisUnavailable) => true,
-    ApiHttpFailure(:final statusCode) => statusCode < 500,
-    SessionEndedFailure() || InsecureConnectionFailure() || SecureStorageFailure() => true,
-    _ => false,
-  };
+  static bool _definitelyNotAnalysed(ApiFailure f) =>
+      definitelyNoEffect(f, alsoDefinite: const {ApiErrorCode.analysisUnavailable});
 }

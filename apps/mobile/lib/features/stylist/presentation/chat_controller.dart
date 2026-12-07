@@ -7,7 +7,8 @@ import '../../../core/app_policy/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
-import '../../wardrobe/data/upload_job.dart' show UploadJob;
+import '../../../core/network/idempotency_key.dart';
+import '../../../core/network/request_outcome.dart';
 import '../../weather/providers.dart';
 import '../data/stylist_repository.dart';
 import '../providers.dart';
@@ -177,7 +178,7 @@ class ChatController extends Notifier<ChatState> {
     final out = previous != null && confirmResend && previous.message == message && previous.event == sendEvent
         ? previous
         : (
-            key: UploadJob.newIdempotencyKey(),
+            key: newIdempotencyKey(),
             message: message,
             conversationId: state.conversationId,
             event: sendEvent,
@@ -291,11 +292,9 @@ class ChatController extends Notifier<ChatState> {
   /// AI_UNAVAILABLE (503) and AI_QUOTA_EXCEEDED (429) are definite: the
   /// server stores a turn only when it succeeds. IDEMPOTENCY_IN_PROGRESS is
   /// not: the first attempt is still running and may still be stored.
-  static bool _definitelyNotStored(ApiFailure f) => switch (f) {
-    ApiHttpFailure(code: ApiErrorCode.idempotencyInProgress) => false,
-    ApiHttpFailure(code: ApiErrorCode.aiUnavailable) => true,
-    ApiHttpFailure(:final statusCode) => statusCode < 500,
-    SessionEndedFailure() || InsecureConnectionFailure() || SecureStorageFailure() => true,
-    _ => false,
-  };
+  static bool _definitelyNotStored(ApiFailure f) => definitelyNoEffect(
+    f,
+    alsoDefinite: const {ApiErrorCode.aiUnavailable},
+    neverDefinite: const {ApiErrorCode.idempotencyInProgress},
+  );
 }

@@ -10,13 +10,13 @@ import 'dart:io';
 
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
+import 'package:atlas_mobile/core/network/idempotency_key.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/features/stylist/data/stylist_repository.dart';
 import 'package:atlas_mobile/features/stylist/presentation/chat_controller.dart';
 import 'package:atlas_mobile/features/stylist/providers.dart';
-import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';
 import 'package:atlas_mobile/features/weather/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -53,7 +53,7 @@ void main() {
     test('new conversation → the (mock) answer is stored as the assistant turn with the message', () async {
       final d = await registered();
       final r = await StylistRepository(d.client)
-          .send(idempotencyKey: UploadJob.newIdempotencyKey(), message: 'Bugun nima kiyay?');
+          .send(idempotencyKey: newIdempotencyKey(), message: 'Bugun nima kiyay?');
       expect(r.conversationId, isNotEmpty);
       expect(r.assistantMessage, startsWith('Demo rejim:'), reason: 'local backend: mock provider');
       expect(r.contextSummary.wardrobeItemCount, 0);
@@ -68,9 +68,9 @@ void main() {
     test('continuing: the same id; transcript roles and order are user, assistant, user, assistant', () async {
       final d = await registered();
       final repo = StylistRepository(d.client);
-      final first = await repo.send(idempotencyKey: UploadJob.newIdempotencyKey(), message: 'Birinchi', event: 'work');
+      final first = await repo.send(idempotencyKey: newIdempotencyKey(), message: 'Birinchi', event: 'work');
       final second = await repo.send(
-        idempotencyKey: UploadJob.newIdempotencyKey(),
+        idempotencyKey: newIdempotencyKey(),
         message: 'Ikkinchi',
         conversationId: first.conversationId,
       );
@@ -86,10 +86,10 @@ void main() {
     test('the list is ordered by last activity (newest first)', () async {
       final d = await registered();
       final repo = StylistRepository(d.client);
-      final a = (await repo.send(idempotencyKey: UploadJob.newIdempotencyKey(), message: 'A suhbat')).conversationId;
-      final b = (await repo.send(idempotencyKey: UploadJob.newIdempotencyKey(), message: 'B suhbat')).conversationId;
+      final a = (await repo.send(idempotencyKey: newIdempotencyKey(), message: 'A suhbat')).conversationId;
+      final b = (await repo.send(idempotencyKey: newIdempotencyKey(), message: 'B suhbat')).conversationId;
       expect((await repo.conversations()).map((c) => c.id), [b, a]);
-      await repo.send(idempotencyKey: UploadJob.newIdempotencyKey(), message: 'A davomi', conversationId: a);
+      await repo.send(idempotencyKey: newIdempotencyKey(), message: 'A davomi', conversationId: a);
       final list = await repo.conversations();
       expect(list.map((c) => c.id), [a, b]);
       expect(list.first.lastMessage, isNotNull);
@@ -98,17 +98,12 @@ void main() {
     test('isolation: another user\'s conversation is 404 and never extended', () async {
       final owner = await registered();
       final ownerRepo = StylistRepository(owner.client);
-      final id = (await ownerRepo.send(
-        idempotencyKey: UploadJob.newIdempotencyKey(),
-        message: 'Maxfiy savol',
-      )).conversationId;
+      final id = (await ownerRepo.send(idempotencyKey: newIdempotencyKey(), message: 'Maxfiy savol')).conversationId;
       final stranger = await registered();
       final repo = StylistRepository(stranger.client);
       expect(await attempt(() => repo.conversation(id)), failureWith(ApiErrorCode.notFound, 404));
       expect(
-        await attempt(
-          () => repo.send(idempotencyKey: UploadJob.newIdempotencyKey(), message: 'Begona', conversationId: id),
-        ),
+        await attempt(() => repo.send(idempotencyKey: newIdempotencyKey(), message: 'Begona', conversationId: id)),
         failureWith(ApiErrorCode.notFound, 404),
       );
       expect((await ownerRepo.conversation(id)).messages, hasLength(2), reason: 'owner untouched');
@@ -120,11 +115,7 @@ void main() {
       final repo = StylistRepository(d.client);
       expect(
         await attempt(
-          () => repo.send(
-            idempotencyKey: UploadJob.newIdempotencyKey(),
-            message: 'Salom',
-            conversationId: 'does-not-exist-123',
-          ),
+          () => repo.send(idempotencyKey: newIdempotencyKey(), message: 'Salom', conversationId: 'does-not-exist-123'),
         ),
         failureWith(ApiErrorCode.notFound, 404),
       );
@@ -155,7 +146,7 @@ void main() {
       expect(await c.read(chatControllerProvider(newChatKey).notifier).send('a' * 2001), SendResult.invalid);
       expect(d.apiAdapter.counts[_chatPath], isNull);
       final raw = await attempt(
-        () => StylistRepository(d.client).send(idempotencyKey: UploadJob.newIdempotencyKey(), message: 'a' * 2001),
+        () => StylistRepository(d.client).send(idempotencyKey: newIdempotencyKey(), message: 'a' * 2001),
       );
       expect(raw, failureWith(ApiErrorCode.validationError, 400));
       expect((await StylistRepository(d.client).conversations()), isEmpty, reason: 'nothing stored');
@@ -201,7 +192,7 @@ void main() {
       );
       await e.session.restore();
       await Future<void>.delayed(const Duration(seconds: 11));
-      final r = await StylistRepository(e.client).send(idempotencyKey: UploadJob.newIdempotencyKey(), message: 'Salom');
+      final r = await StylistRepository(e.client).send(idempotencyKey: newIdempotencyKey(), message: 'Salom');
       expect(e.refreshCalls, 1);
       expect(e.apiAdapter.counts[_chatPath], 2, reason: '401, then the re-sent message');
       expect(

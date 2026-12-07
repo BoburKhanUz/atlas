@@ -5,6 +5,7 @@ import '../../../core/legal/legal_repository.dart' show LegalBundle;
 import '../../../core/legal/providers.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
+import '../../../core/session/session_controller.dart' show SignInRefused;
 import '../domain/birth_date_rules.dart';
 import '../providers.dart';
 import 'auth_messages.dart';
@@ -19,8 +20,8 @@ class RegisterState {
   /// Why the last registration failed; null before one or while one runs.
   final String? error;
 
-  /// Goes up each time the documents changed after the user agreed to them:
-  /// the screen then unticks the consent box, so they are agreed to again.
+  /// Goes up each time the documents changed after the user accepted them:
+  /// the screen then unticks the consent box, so they are accepted again.
   final int consentResets;
 
   RegisterState copyWith({bool? loadingLegal}) =>
@@ -32,13 +33,20 @@ enum RegisterSubmit {
   /// The birth date is of someone under 13: nothing was sent (the field says why).
   tooYoung,
 
-  /// The registration was sent (its failure, if any, is in the state).
+  /// Old enough: the registration went ahead (its failure, if any, is in
+  /// the state; nothing was sent if the screen closed while the documents
+  /// were loading).
   sent,
 }
 
 class RegisterController extends Notifier<RegisterState> {
   @override
   RegisterState build() => const RegisterState();
+
+  /// Whether [birthDate] is of someone under 13 today in Tashkent (the
+  /// server refuses it; nothing is sent).
+  bool tooYoung(DateTime? birthDate) =>
+      birthDate != null && !oldEnough(birthDate, tashkentToday(ref.read(birthDateClockProvider)()));
 
   /// Registers with the version of the documents behind the screen's links.
   /// The router leaves the screen when the session becomes authenticated; a
@@ -49,9 +57,7 @@ class RegisterController extends Notifier<RegisterState> {
     required String password,
     DateTime? birthDate,
   }) async {
-    if (birthDate != null && !oldEnough(birthDate, tashkentToday(ref.read(birthDateClockProvider)()))) {
-      return RegisterSubmit.tooYoung;
-    }
+    if (tooYoung(birthDate)) return RegisterSubmit.tooYoung;
     state = RegisterState(consentResets: state.consentResets);
     final trimmedName = name.trim();
     try {
@@ -73,7 +79,7 @@ class RegisterController extends Notifier<RegisterState> {
             acceptedLegalVersion: legal.version,
             birthDate: birthDate,
           );
-    } on StateError {
+    } on SignInRefused {
       // A sign-in is already running.
     } catch (error, stack) {
       final f = failureOf(error, stack);

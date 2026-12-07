@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/request_outcome.dart';
 import '../../../core/session/providers.dart';
 import '../../weather/providers.dart';
 import '../data/generated_outfits.dart';
@@ -384,9 +385,5 @@ class GenerateController extends Notifier<GenerateState> {
   }
 
   /// The server answered and stored nothing (or the request never left).
-  static bool _definitelyNotStored(ApiFailure f) => switch (f) {
-    ApiHttpFailure(:final statusCode) => statusCode < 500,
-    SessionEndedFailure() || InsecureConnectionFailure() || SecureStorageFailure() => true,
-    _ => false,
-  };
+  static bool _definitelyNotStored(ApiFailure f) => definitelyNoEffect(f);
 }

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
+import '../../../core/session/session_controller.dart' show SignInRefused;
 import 'auth_messages.dart';
 
 /// The sign-in form's outcome. Whether a sign-in is running is the session's
@@ -29,7 +30,7 @@ class LoginController extends Notifier<LoginState> {
     state = const LoginState();
     try {
       await ref.read(sessionControllerProvider).login(email: email.trim(), password: password);
-    } on StateError {
+    } on SignInRefused {
       // A sign-in is already running.
     } catch (error, stack) {
       final f = failureOf(error, stack);

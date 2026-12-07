@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:atlas_mobile/core/legal/providers.dart';
@@ -25,9 +26,24 @@ class _Auth {
     c = ProviderContainer(overrides: [...appOverrides(h), ...extra]);
     addTearDown(c.dispose);
     // The controllers are auto-disposed: keep them alive as a screen would.
-    c.listen(loginControllerProvider, (_, _) {});
-    c.listen(registerControllerProvider, (_, _) {});
-    c.listen(forgotPasswordControllerProvider, (_, _) {});
+    _screens = [
+      c.listen(loginControllerProvider, (_, _) {}),
+      c.listen(registerControllerProvider, (_, _) {}),
+      c.listen(forgotPasswordControllerProvider, (_, _) {}),
+      // The register screen keeps the documents loaded while it is open.
+      c.listen(legalDocumentsProvider, (_, _) {}),
+    ];
+  }
+
+  late final List<ProviderSubscription<Object?>> _screens;
+
+  /// The screens close: the auto-disposed controllers go away (the
+  /// documents stay loaded, so a pending load can still finish).
+  Future<void> leave() async {
+    for (final s in _screens.take(3)) {
+      s.close();
+    }
+    await pumpEventQueue();
   }
 
   final h = SessionHarness();
@@ -80,6 +96,70 @@ void main() {
       await login.submit(email: 'a@test.local', password: 'pw-1');
       expect(a.c.read(loginControllerProvider).error, isNull);
     });
+
+    test('a failure that is not from the server still ends in an error', () async {
+      final a = _Auth();
+      await a.start();
+      a.h.backend.handlers[P.login] = (_) => throw StateError('a bug');
+      await a.c.read(loginControllerProvider.notifier).submit(email: 'a@test.local', password: 'pw-1');
+      expect(a.c.read(loginControllerProvider).error, isNotNull);
+      expect(a.h.session.state, isNot(isA<Authenticated>()));
+    });
+
+    test('a second tap while signing in sends nothing more and shows no error', () async {
+      final a = _Auth();
+      await a.start();
+      a.h.backend.script(P.login, [JsonReply(200, pairJson(1))]);
+      final login = a.c.read(loginControllerProvider.notifier);
+      final first = login.submit(email: 'a@test.local', password: 'pw-1');
+      await login.submit(email: 'a@test.local', password: 'pw-1');
+      await first;
+      expect(a.h.backend.calls(P.login), 1);
+      expect(a.c.read(loginControllerProvider).error, isNull);
+      expect(a.h.session.state, isA<Authenticated>());
+    });
+  });
+
+  group('screen closed while a request runs', () {
+    test('sign-in: the late answer touches no disposed state', () async {
+      final a = _Auth();
+      await a.start();
+      final answer = Completer<FakeReply>();
+      a.h.backend.handlers[P.login] = (_) => answer.future;
+      final running = a.c.read(loginControllerProvider.notifier).submit(email: 'a@test.local', password: 'bad');
+      await pumpEventQueue();
+      await a.leave();
+      answer.complete(JsonReply(401, errorBody('UNAUTHORIZED')));
+      await running; // throws if the disposed notifier's state is set
+    });
+
+    test('registration: closing during the documents load sends nothing', () async {
+      final a = _Auth();
+      await a.start();
+      final documents = Completer<FakeReply>();
+      a.h.backend.handlers[P.legal] = (_) => documents.future;
+      a.c.invalidate(legalDocumentsProvider);
+      final running = a.c
+          .read(registerControllerProvider.notifier)
+          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      await pumpEventQueue();
+      await a.leave();
+      documents.complete(JsonReply(200, legalJson()));
+      await running;
+      expect(a.h.backend.calls(P.register), 0);
+    });
+
+    test('reset request: the late answer touches no disposed state', () async {
+      final a = _Auth();
+      await a.start();
+      final answer = Completer<FakeReply>();
+      a.h.backend.handlers[P.forgotPassword] = (_) => answer.future;
+      final running = a.c.read(forgotPasswordControllerProvider.notifier).submit('ali@test.local');
+      await pumpEventQueue();
+      await a.leave();
+      answer.complete(JsonReply(200, {'ok': true}));
+      await running; // throws if the disposed notifier's state is set
+    });
   });
 
   group('RegisterController', () {
@@ -128,10 +208,10 @@ void main() {
           ),
         ),
       ]);
-      final legalLoads = a.h.backend.calls(P.legal);
       await a.c
           .read(registerControllerProvider.notifier)
           .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      final legalLoads = a.h.backend.calls(P.legal);
       final s = a.c.read(registerControllerProvider);
       expect(s.error, _legalChanged);
       expect(s.consentResets, 1);
@@ -153,6 +233,33 @@ void main() {
     });
   });
 
+  group('RegisterController failures', () {
+    test('a failure that is not from the server still ends in an error, the documents loaded', () async {
+      final a = _Auth();
+      await a.start();
+      a.h.backend.handlers[P.register] = (_) => throw StateError('a bug');
+      await a.c
+          .read(registerControllerProvider.notifier)
+          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      final s = a.c.read(registerControllerProvider);
+      expect(s.error, isNotNull);
+      expect(s.loadingLegal, isFalse);
+    });
+
+    test('documents that cannot be loaded end in an error, nothing registered', () async {
+      final a = _Auth();
+      await a.start();
+      a.h.backend.handlers[P.legal] = (_) => throw StateError('a bug');
+      await a.c
+          .read(registerControllerProvider.notifier)
+          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      final s = a.c.read(registerControllerProvider);
+      expect(s.error, isNotNull);
+      expect(s.loadingLegal, isFalse);
+      expect(a.h.backend.calls(P.register), 0);
+    });
+  });
+
   group('ForgotPasswordController', () {
     test('sends the trimmed e-mail, then says it was sent', () async {
       final a = _Auth();
@@ -166,6 +273,22 @@ void main() {
       expect(s.sent, isTrue);
       expect(s.busy, isFalse);
       expect(s.error, isNull);
+    });
+
+    test('a second tap while sending sends nothing more', () async {
+      final a = _Auth();
+      await a.start();
+      final answer = Completer<FakeReply>();
+      a.h.backend.handlers[P.forgotPassword] = (_) => answer.future;
+      final reset = a.c.read(forgotPasswordControllerProvider.notifier);
+      final first = reset.submit('ali@test.local');
+      await pumpEventQueue();
+      expect(a.c.read(forgotPasswordControllerProvider).busy, isTrue);
+      await reset.submit('ali@test.local');
+      answer.complete(JsonReply(200, {'ok': true}));
+      await first;
+      expect(a.h.backend.calls(P.forgotPassword), 1);
+      expect(a.c.read(forgotPasswordControllerProvider).sent, isTrue);
     });
 
     test('a server refusal: its message, not sent, not busy', () async {

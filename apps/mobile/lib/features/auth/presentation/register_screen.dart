@@ -16,7 +16,6 @@ import '../domain/auth_validators.dart';
 import '../providers.dart';
 import 'birth_date_field.dart';
 import 'password_rules.dart';
-import 'register_controller.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -44,22 +43,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _submit() async {
     if (!(_form.currentState?.validate() ?? false)) return;
+    final controller = ref.read(registerControllerProvider.notifier);
+    // Under 13: the field says so; nothing is sent.
+    if (controller.tooYoung(_birthDate)) {
+      final field = _birthDateKey.currentContext;
+      if (field != null) await Scrollable.ensureVisible(field, duration: AtlasMotion.of(context, AtlasMotion.normal));
+      return;
+    }
     TextInput.finishAutofillContext();
-    final scroll = AtlasMotion.of(context, AtlasMotion.normal);
-    final outcome = await ref
-        .read(registerControllerProvider.notifier)
-        .submit(name: _name.text, email: _email.text, password: _password.text, birthDate: _birthDate);
-    // Under 13: the field says so; nothing was sent.
-    if (outcome != RegisterSubmit.tooYoung || !mounted) return;
-    final field = _birthDateKey.currentContext;
-    if (field != null && field.mounted) await Scrollable.ensureVisible(field, duration: scroll);
+    await controller.submit(name: _name.text, email: _email.text, password: _password.text, birthDate: _birthDate);
   }
 
   @override
   Widget build(BuildContext context) {
     final form = ref.watch(registerControllerProvider);
     final busy = ref.watch(authStateProvider) is Authenticating || form.loadingLegal;
-    // The documents changed after the box was ticked: they are agreed to again.
+    // The documents changed after the box was ticked: they are accepted again.
     ref.listen(
       registerControllerProvider.select((s) => s.consentResets),
       (_, _) => _consent.currentState?.didChange(false),
