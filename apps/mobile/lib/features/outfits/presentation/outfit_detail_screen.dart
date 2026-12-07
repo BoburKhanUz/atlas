@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/catalog/outfit_labels.dart';
+import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/nullable_text.dart';
@@ -19,11 +21,9 @@ import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/stylist_avatar.dart';
-import '../../wardrobe/presentation/wardrobe_labels.dart';
 import '../providers.dart';
 import 'outfit_detail_controller.dart';
 import 'outfit_images.dart';
-import 'outfit_labels.dart';
 
 /// A stored outfit (the owner's mockup `design/m5-outfit-detail.png`): its
 /// name, what it is for, the weather and the match; its items, each opening

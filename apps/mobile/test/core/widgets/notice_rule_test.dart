@@ -44,7 +44,7 @@ void main() {
 
   test('no plain text buttons on Home, Wardrobe and the outfit cards', () {
     const screens = {
-      'lib/features/home/presentation/home_screen.dart',
+      'lib/app/home/presentation/home_screen.dart',
       'lib/features/wardrobe/presentation/wardrobe_screen.dart',
       'lib/features/outfits/presentation/candidate_card.dart',
     };

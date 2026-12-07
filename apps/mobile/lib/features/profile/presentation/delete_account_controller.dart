@@ -2,13 +2,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show PaintingBinding;
 
+import '../../../app/local_user_data.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/account_maybe_deleted.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/text/uzbek_text.dart';
-import '../data/local_user_data.dart';
 import '../providers.dart';
 
 /// What the user must type to confirm.

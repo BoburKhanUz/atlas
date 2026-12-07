@@ -1,6 +1,6 @@
 import 'package:atlas_api/atlas_api.dart' show WeatherResponseWeather;
 
-import '../../../core/network/api_client.dart';
+import '../../network/api_client.dart';
 import 'location.dart';
 
 /// GET /api/v1/weather/current — only ever with a [RoundedLocation].

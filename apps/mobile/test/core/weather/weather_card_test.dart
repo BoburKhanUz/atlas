@@ -2,21 +2,21 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/design/weather_visuals.dart';
+import 'package:atlas_mobile/core/weather/data/device_locator.dart';
+import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/core/widgets/lookly_card.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
-import 'package:atlas_mobile/features/weather/data/device_locator.dart';
-import 'package:atlas_mobile/features/weather/providers.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/home/home_harness.dart';
+import '../../features/outfits/outfit_fixtures.dart';
 import '../../support/app_fonts.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
-import '../home/home_harness.dart';
-import '../outfits/outfit_fixtures.dart';
 
 /// The full weather card (M5.21.1): on Home and Outfits while the weather is
 /// unknown, and in the sheet Home's weather tile and the Outfits strip open;

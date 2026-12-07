@@ -1,4 +1,4 @@
-import 'package:atlas_mobile/features/home/presentation/home_screen.dart';
+import 'package:atlas_mobile/app/home/presentation/home_screen.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, Key, Text;
 import 'package:flutter_test/flutter_test.dart';
 

@@ -1,18 +1,18 @@
 import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
+import 'package:atlas_mobile/app/home/providers.dart';
 import 'package:atlas_mobile/app/router.dart';
-import 'package:atlas_mobile/features/home/providers.dart';
-import 'package:atlas_mobile/features/weather/data/device_locator.dart';
+import 'package:atlas_mobile/core/weather/data/device_locator.dart';
 import 'package:flutter/widgets.dart' show Scrollable;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../core/network/fixtures.dart';
+import '../../features/outfits/outfit_fixtures.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import '../../support/jpeg_fixtures.dart';
-import '../outfits/outfit_fixtures.dart';
 
 const homeGenerate = '/api/v1/outfits/generate';
 const homeWeather = '/api/v1/weather/current';

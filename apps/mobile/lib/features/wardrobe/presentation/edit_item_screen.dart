@@ -5,7 +5,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/analysis/confidence_rules.dart';
+import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/media/item_thumbnail.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_choice_pill.dart';
@@ -21,7 +23,6 @@ import '../data/wardrobe_catalog.dart';
 import '../providers.dart';
 import 'edit_item_controller.dart';
 import 'review_panel.dart';
-import 'wardrobe_labels.dart';
 
 /// Correct the detected attributes (the owner's mockup
 /// `design/m5-edit-item.png`): the item with how many attributes to check,

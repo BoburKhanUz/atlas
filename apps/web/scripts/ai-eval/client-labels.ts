@@ -7,10 +7,10 @@
  *
  * READ-ONLY COPY, verified entry by entry against the Dart sources by
  * tests/unit/ai/uzbek-output-policy.test.ts:
- * - apps/mobile/lib/features/wardrobe/presentation/wardrobe_labels.dart
+ * - apps/mobile/lib/core/catalog/wardrobe_labels.dart
  *   (categories, _subcategories, _patterns, _materials, _sleeves, _fits, _formality)
  * - apps/mobile/lib/core/profile/options.dart (StyleOption, ColorOption, FitOption)
- * - apps/mobile/lib/features/outfits/presentation/outfit_labels.dart (_occasions)
+ * - apps/mobile/lib/core/catalog/outfit_labels.dart (_occasions)
  * Outfit roles, weather conditions, seasons and genders are out of scope.
  */
 export const MOBILE_LABELS: Readonly<Record<string, readonly string[]>> = {

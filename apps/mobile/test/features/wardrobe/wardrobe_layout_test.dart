@@ -7,9 +7,9 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/widgets.dart' show ClipRRect, Key, Offset, RichText, Scrollable, Size;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../app/home/home_harness.dart';
 import '../../support/app_fonts.dart';
 import '../../support/fake_http.dart';
-import '../home/home_harness.dart';
 
 /// The Wardrobe tab's layout, measured with the app's real font.
 void main() {

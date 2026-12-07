@@ -28,9 +28,9 @@ The first two columns of the two outfit rows are the original text (section 6); 
 |---|---|---|
 | Web catalog (source of the API ids) | `apps/web/src/lib/ai/catalog.ts` | every list: id, label, colour hex |
 | Web occasion aliases | `apps/web/src/server/schemas/catalog.ts` (`OCCASION_ALIASES`) | old labels still accepted as a stylist `event` |
-| Flutter wardrobe | `apps/mobile/lib/features/wardrobe/presentation/wardrobe_labels.dart` | categories, subcategories, patterns, materials, sleeves, fits, formality, seasons, genders |
+| Flutter wardrobe | `apps/mobile/lib/core/catalog/wardrobe_labels.dart` | categories, subcategories, patterns, materials, sleeves, fits, formality, seasons, genders |
 | Flutter onboarding and profile | `apps/mobile/lib/core/profile/options.dart` | styles, colours (with swatches), fits |
-| Flutter outfits | `apps/mobile/lib/features/outfits/presentation/outfit_labels.dart` (+ `outfits_repository.dart` id list) | occasions, roles, weather conditions |
+| Flutter outfits | `apps/mobile/lib/core/catalog/outfit_labels.dart` (with the occasion id list) | occasions, roles, weather conditions |
 | AI: outfit | `apps/web/src/lib/ai/outfit-intelligence.ts` (`OCCASION_PHRASE`, `BAND_LABEL`; the model context sends ids only) | deterministic explanations, in their own Uzbek phrases |
 | AI: stylist | `apps/web/src/lib/ai/stylist.ts` (`itemDisplayName`, `APPROVED_COLOR_NAMES`) | item names in answers; four owner-approved colour names |
 | Evaluator | `apps/web/scripts/ai-eval/eval-common.ts` (`CATALOG_TERMS`), `client-labels.ts` | which English words in prose are violations, loanwords or review terms |
@@ -151,7 +151,7 @@ is not known beyond what the rows show. Line 141 refers to a "section 7" of the 
 described in the migration plan, section 3.
 
 ```text
-42:| Flutter outfits | `apps/mobile/lib/features/outfits/presentation/outfit_labels.dart` (+ `outfits_repository.dart` id list) | occasions, roles, weather conditions | labels | occasion `casual` = "Kundalik" |
+42:| Flutter outfits | `apps/mobile/lib/core/catalog/outfit_labels.dart` (with the occasion id list) | occasions, roles, weather conditions | labels | occasion `casual` = "Kundalik" |
 46:| AI: outfit | `apps/web/src/lib/ai/outfit-intelligence.ts` (`OCCASION_PHRASE`, `BAND_LABEL`; the model context sends ids only) | deterministic explanations | own Uzbek phrases ("kundalik kiyinishga") | does not quote the "Casual" label, by design |
 99:| casual (style, formality) | Kasual | Kundalik | O ("kundalik kiyinishga"), E review | language + translation | **Kundalik** (already used by Flutter and by the app's own explanations) | M | **Yes** (spec section 16 uses "Casual" for the occasion) |
 106:`smart_casual` is "Smart-casual" in both clients. It is identical, but still English; whether to keep it is an owner decision (D10).

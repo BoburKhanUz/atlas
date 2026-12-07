@@ -51,10 +51,9 @@ function dartEnum(src: string, name: string): { id: string; label: string; hex?:
   )
 }
 
-const wardrobeLabels = read('features/wardrobe/presentation/wardrobe_labels.dart')
+const wardrobeLabels = read('core/catalog/wardrobe_labels.dart')
 const options = read('core/profile/options.dart')
-const outfitLabels = read('features/outfits/presentation/outfit_labels.dart')
-const outfitsRepository = read('features/outfits/data/outfits_repository.dart')
+const outfitLabels = read('core/catalog/outfit_labels.dart')
 
 const { all: _allTab, ...mobileCategories } = dartMap(wardrobeLabels, 'categories')
 const colorOptions = dartEnum(options, 'ColorOption')
@@ -198,7 +197,9 @@ describe('catalog drift: web catalog vs mobile app', () => {
   })
 
   it('the outfit occasion ids sent by the app are the catalog occasion ids', () => {
-    const list = block(outfitsRepository, 'const outfitOccasions = [')
+    const start = outfitLabels.indexOf('const outfitOccasions = [')
+    expect(start, 'outfitOccasions in outfit_labels.dart').toBeGreaterThanOrEqual(0)
+    const list = outfitLabels.slice(start, outfitLabels.indexOf(']', start))
     const ids = [...list.matchAll(/'(\w+)'/g)].map((m) => m[1])
     expect(ids).toEqual(OCCASIONS.map((o) => o.id))
   })

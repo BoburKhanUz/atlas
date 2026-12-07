@@ -1,15 +1,15 @@
 import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
-import 'package:atlas_mobile/features/weather/data/city_store.dart';
-import 'package:atlas_mobile/features/weather/providers.dart';
+import 'package:atlas_mobile/core/weather/data/city_store.dart';
+import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/outfits/outfit_fixtures.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
-import '../outfits/outfit_fixtures.dart';
 
 /// Home in the real app, with a controllable clock. Weather is fetched at
 /// 10:00 (server fetchedAt) for the user's stored city.

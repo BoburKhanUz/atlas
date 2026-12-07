@@ -2,13 +2,13 @@ import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/analysis/confidence_rules.dart';
+import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../data/analysis_review.dart';
 import '../data/item_edit.dart';
-import 'wardrobe_labels.dart';
 
 /// Uzbek name of an attribute.
 String attributeName(ItemAttribute a) => WardrobeLabels.field(a.field);

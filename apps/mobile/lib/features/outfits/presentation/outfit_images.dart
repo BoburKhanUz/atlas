@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show ImageObject, WardrobeItem;
+import 'package:atlas_api/atlas_api.dart' show ImageObject;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -10,7 +10,7 @@ import '../../../core/network/api_failure.dart';
 import '../../../core/time/refresh_throttle.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/signed_image.dart';
-import '../../wardrobe/providers.dart';
+import '../providers.dart';
 
 /// Thumbnail reference of a stored image (`ImageObject`).
 SignedImageRef thumbRefOf(ImageObject image) => SignedImageRef(
@@ -46,7 +46,9 @@ class GeneratedItemImage extends ConsumerStatefulWidget {
 }
 
 class _GeneratedItemImageState extends ConsumerState<GeneratedItemImage> {
-  WardrobeItem? _fresh;
+  /// The item's image read again after the signed URL expired (null inside:
+  /// the item has no image any more); null until then.
+  ({SignedImageRef? image})? _fresh;
   bool _gone = false;
   RefreshThrottle? _imagesThrottle; // made on first use (reads ref)
 
@@ -71,8 +73,8 @@ class _GeneratedItemImageState extends ConsumerState<GeneratedItemImage> {
 
   Future<void> _load() async {
     try {
-      final item = await ref.read(wardrobeRepositoryProvider).get(widget.itemId);
-      if (mounted) setState(() => _fresh = item);
+      final image = await ref.read(outfitsRepositoryProvider).itemImage(widget.itemId);
+      if (mounted) setState(() => _fresh = (image: image));
     } catch (error, stack) {
       final f = failureOf(error, stack);
       AppLog.info('outfit item image not refreshed: ${f.describe()}');
@@ -86,7 +88,7 @@ class _GeneratedItemImageState extends ConsumerState<GeneratedItemImage> {
     final fresh = _fresh;
     final SignedImageRef? image;
     if (fresh != null) {
-      image = thumbnailOf(fresh);
+      image = fresh.image;
     } else {
       final url = widget.imageUrl;
       image = url == null

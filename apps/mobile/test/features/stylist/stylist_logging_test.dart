@@ -2,9 +2,9 @@
 // conversation ids.
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/logging/app_log.dart';
+import 'package:atlas_mobile/core/weather/data/cities.dart';
+import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/stylist/providers.dart';
-import 'package:atlas_mobile/features/weather/data/cities.dart';
-import 'package:atlas_mobile/features/weather/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

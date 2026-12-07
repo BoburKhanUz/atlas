@@ -1,4 +1,4 @@
-import 'package:atlas_mobile/features/wardrobe/presentation/wardrobe_labels.dart';
+import 'package:atlas_mobile/core/catalog/wardrobe_labels.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

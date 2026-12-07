@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:geolocator/geolocator.dart';
 
-import '../../../core/logging/app_log.dart';
+import '../../logging/app_log.dart';
 import 'location.dart';
 
 /// The location permission as the app distinguishes it.

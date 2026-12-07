@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design/tokens.dart';
-import '../../../core/design/weather_visuals.dart';
-import '../../../core/format/uzbek_date.dart' show clockTime;
-import '../../../core/widgets/lookly_card.dart';
-import '../../../core/widgets/lookly_pill_button.dart';
-import '../../../core/widgets/lucide_icon.dart';
+import '../../design/tokens.dart';
+import '../../design/weather_visuals.dart';
+import '../../format/uzbek_date.dart' show clockTime;
+import '../../widgets/lookly_card.dart';
+import '../../widgets/lookly_pill_button.dart';
+import '../../widgets/lucide_icon.dart';
 import '../data/cities.dart';
 import '../data/device_locator.dart';
 import '../providers.dart';

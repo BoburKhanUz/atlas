@@ -4,7 +4,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/media/item_thumbnail.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -19,7 +21,6 @@ import '../../../core/widgets/state_views.dart';
 import '../data/analysis_review.dart';
 import '../data/wardrobe_repository.dart';
 import '../providers.dart';
-import 'wardrobe_labels.dart';
 import 'wardrobe_list_controller.dart';
 
 /// The wardrobe in the M5 style (Home's approved style): a header card with

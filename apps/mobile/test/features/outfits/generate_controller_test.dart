@@ -1,11 +1,11 @@
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/weather/data/cities.dart';
+import 'package:atlas_mobile/core/weather/data/device_locator.dart';
+import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/outfits/data/outfits_repository.dart';
 import 'package:atlas_mobile/features/outfits/presentation/generate_controller.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
-import 'package:atlas_mobile/features/weather/data/cities.dart';
-import 'package:atlas_mobile/features/weather/data/device_locator.dart';
-import 'package:atlas_mobile/features/weather/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';

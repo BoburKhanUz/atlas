@@ -9,6 +9,8 @@
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/profile/options.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
+import 'package:atlas_mobile/core/weather/data/cities.dart';
+import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
 import 'package:atlas_mobile/features/onboarding/onboarding_gate.dart';
 import 'package:atlas_mobile/features/onboarding/presentation/onboarding_controller.dart' as onboarding;
@@ -27,8 +29,6 @@ import 'package:atlas_mobile/features/stylist/providers.dart';
 import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/edit_item_controller.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
-import 'package:atlas_mobile/features/weather/data/cities.dart';
-import 'package:atlas_mobile/features/weather/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';

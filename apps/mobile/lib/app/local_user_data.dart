@@ -1,8 +1,8 @@
-import '../../../core/logging/app_log.dart';
-import '../../../core/session/token_store.dart';
-import '../../onboarding/data/onboarding_marker_store.dart';
-import '../../wardrobe/data/pending_upload_store.dart';
-import '../../weather/data/city_store.dart';
+import '../core/logging/app_log.dart';
+import '../core/session/token_store.dart';
+import '../core/weather/data/city_store.dart';
+import '../features/onboarding/data/onboarding_marker_store.dart';
+import '../features/wardrobe/data/pending_upload_store.dart';
 
 /// Every per-user key the app keeps in secure storage. Account deletion
 /// removes exactly these for the deleted user — never another user's.

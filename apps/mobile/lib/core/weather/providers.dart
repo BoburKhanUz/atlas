@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/network/providers.dart';
-import '../../core/session/providers.dart';
+import '../network/providers.dart';
+import '../session/providers.dart';
 import 'data/city_store.dart';
 import 'data/device_locator.dart';
 import 'data/weather_repository.dart';

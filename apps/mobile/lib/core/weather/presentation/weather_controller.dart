@@ -4,9 +4,9 @@ import 'package:atlas_api/atlas_api.dart' show WeatherResponseWeather;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/logging/app_log.dart';
-import '../../../core/network/api_failure.dart';
-import '../../../core/session/providers.dart';
+import '../../logging/app_log.dart';
+import '../../network/api_failure.dart';
+import '../../session/providers.dart';
 import '../data/cities.dart';
 import '../data/device_locator.dart';
 import '../data/location.dart';

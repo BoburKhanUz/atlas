@@ -1,6 +1,6 @@
 import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 
-import '../../../core/widgets/signed_image.dart';
+import '../widgets/signed_image.dart';
 
 /// Thumbnail reference of an item (the 400 px rendition when there is one).
 SignedImageRef? thumbnailOf(WardrobeItem item) {

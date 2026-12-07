@@ -9,7 +9,7 @@ import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/idempotency_key.dart';
 import '../../../core/network/request_outcome.dart';
-import '../../weather/providers.dart';
+import '../../../core/weather/providers.dart';
 import '../data/stylist_repository.dart';
 import '../providers.dart';
 

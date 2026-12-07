@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
@@ -20,7 +21,6 @@ import '../../../core/widgets/state_views.dart';
 import '../data/analysis_review.dart';
 import '../providers.dart';
 import 'review_panel.dart';
-import 'wardrobe_labels.dart';
 
 /// One garment (the owner's mockup `design/m5-item-detail.png`): its photo,
 /// name and attribute chips, what the analysis found (with the attributes to check), the

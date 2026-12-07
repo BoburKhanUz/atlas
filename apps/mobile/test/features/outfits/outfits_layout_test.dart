@@ -7,11 +7,11 @@ import 'package:flutter/semantics.dart' show SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/home/home_harness.dart';
 import '../../support/app_fonts.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import '../../support/jpeg_fixtures.dart';
-import '../home/home_harness.dart';
 import 'outfit_fixtures.dart';
 
 /// The Outfits tab (the owner's three mockups), measured with the app's real

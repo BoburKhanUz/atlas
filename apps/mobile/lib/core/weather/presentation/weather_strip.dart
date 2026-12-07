@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design/tokens.dart';
-import '../../../core/design/weather_visuals.dart';
-import '../../../core/widgets/lookly_card.dart';
-import '../../../core/widgets/lucide_icon.dart';
+import '../../design/tokens.dart';
+import '../../design/weather_visuals.dart';
+import '../../widgets/lookly_card.dart';
+import '../../widgets/lucide_icon.dart';
 import '../providers.dart';
 import 'weather_card.dart';
 

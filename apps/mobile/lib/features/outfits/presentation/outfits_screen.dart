@@ -6,9 +6,11 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/uzbek_date.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/weather/presentation/weather_strip.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/illustrated_page.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -18,12 +20,9 @@ import '../../../core/widgets/lookly_pill_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../../weather/presentation/weather_strip.dart';
-import '../data/outfits_repository.dart';
 import '../providers.dart';
 import 'candidate_card.dart';
 import 'outfit_images.dart';
-import 'outfit_labels.dart';
 import 'outfit_list_controller.dart';
 
 /// Obrazlar (the M5 mockups): candidates for today, the saved outfits and

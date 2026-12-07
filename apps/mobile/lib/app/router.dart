@@ -16,7 +16,6 @@ import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
 import '../features/auth/presentation/register_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
-import '../features/home/presentation/home_screen.dart';
 import '../features/intro/intro_gate.dart';
 import '../features/intro/presentation/intro_screen.dart';
 import '../features/intro/providers.dart';
@@ -45,6 +44,7 @@ import '../features/wardrobe/presentation/add_item_screen.dart';
 import '../features/wardrobe/presentation/edit_item_screen.dart';
 import '../features/wardrobe/presentation/item_detail_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_screen.dart';
+import 'home/presentation/home_screen.dart';
 import 'not_found_screen.dart';
 import 'shell.dart';
 

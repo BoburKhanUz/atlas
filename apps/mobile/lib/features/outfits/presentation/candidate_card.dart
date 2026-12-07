@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/catalog/outfit_labels.dart';
+import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/nullable_text.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -13,12 +15,10 @@ import '../../../core/widgets/lookly_confirm_dialog.dart';
 import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
-import '../../wardrobe/presentation/wardrobe_labels.dart';
 import '../data/generated_outfits.dart';
 import '../data/outfits_repository.dart';
 import '../providers.dart';
 import 'generate_controller.dart';
-import 'outfit_labels.dart';
 
 /// One generated candidate (the Outfits mockup): the score, the clothes on
 /// cut-out tiles, the reasons, the explanation with "Nega aynan shu?", then

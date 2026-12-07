@@ -11,10 +11,10 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/widgets.dart' show Key, RichText, Scrollable, Size, Wrap;
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../features/outfits/outfit_fixtures.dart';
+import '../../features/wardrobe/wardrobe_fixtures.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
-import '../outfits/outfit_fixtures.dart';
-import '../wardrobe/wardrobe_fixtures.dart';
 import 'home_harness.dart';
 
 void main() {

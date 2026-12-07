@@ -1,7 +1,10 @@
 import 'package:built_value/json_object.dart';
 
-import '../../../core/design/weather_visuals.dart';
-import '../../../core/widgets/lucide_icon.dart';
+import '../design/weather_visuals.dart';
+import '../widgets/lucide_icon.dart';
+
+/// Occasions of the contract (`OutfitGenerateRequest.occasion`).
+const outfitOccasions = ['work', 'wedding', 'date', 'travel', 'casual', 'other'];
 
 /// Uzbek labels for outfit values of the contract (unknown values are shown
 /// as they are).

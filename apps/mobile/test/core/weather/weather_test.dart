@@ -2,21 +2,21 @@ import 'dart:async';
 
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/logging/app_log.dart';
-import 'package:atlas_mobile/features/weather/data/cities.dart';
-import 'package:atlas_mobile/features/weather/data/city_store.dart';
-import 'package:atlas_mobile/features/weather/data/device_locator.dart';
-import 'package:atlas_mobile/features/weather/data/location.dart';
-import 'package:atlas_mobile/features/weather/presentation/weather_controller.dart';
-import 'package:atlas_mobile/features/weather/providers.dart';
+import 'package:atlas_mobile/core/weather/data/cities.dart';
+import 'package:atlas_mobile/core/weather/data/city_store.dart';
+import 'package:atlas_mobile/core/weather/data/device_locator.dart';
+import 'package:atlas_mobile/core/weather/data/location.dart';
+import 'package:atlas_mobile/core/weather/presentation/weather_controller.dart';
+import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../features/outfits/outfit_fixtures.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_location.dart';
 import '../../support/fake_session.dart';
-import '../outfits/outfit_fixtures.dart';
 
 /// The platform side of geolocator, scripted (raw device coordinates).
 class FakeGeolocatorPlatform extends GeolocatorPlatform {

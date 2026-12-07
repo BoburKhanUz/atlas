@@ -2,13 +2,13 @@ import 'package:atlas_api/atlas_api.dart';
 import 'package:built_collection/built_collection.dart';
 import 'package:dio/dio.dart';
 
+import '../../../core/catalog/outfit_labels.dart' show outfitOccasions;
+import '../../../core/media/item_thumbnail.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/nullable_text.dart';
-import '../../weather/data/location.dart';
+import '../../../core/weather/data/location.dart';
+import '../../../core/widgets/signed_image.dart';
 import 'generated_outfits.dart';
-
-/// Occasions of the contract (`OutfitGenerateRequest.occasion`).
-const outfitOccasions = ['work', 'wedding', 'date', 'travel', 'casual', 'other'];
 
 enum OutfitFeedback { liked, disliked }
 
@@ -66,6 +66,12 @@ class OutfitList {
 class OutfitsRepository {
   OutfitsRepository(this._client);
   final AtlasApiClient _client;
+
+  /// The thumbnail of a wardrobe item an outfit shows, read again from the
+  /// server for a fresh signed URL (GET /api/v1/wardrobe/items/{id}). Null
+  /// when the item has no image. Throws `ApiFailure` (404: the item is gone).
+  Future<SignedImageRef?> itemImage(String itemId) async =>
+      thumbnailOf((await _client.call((api) => api.getWardrobeApi().getWardrobeItem(id: itemId))).item);
 
   /// Candidates from the backend. Weather: [weather] when the app already
   /// has it, else [location] (rounded) for the server to look it up, else

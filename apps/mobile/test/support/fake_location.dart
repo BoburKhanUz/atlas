@@ -1,5 +1,5 @@
-import 'package:atlas_mobile/features/weather/data/device_locator.dart';
-import 'package:atlas_mobile/features/weather/data/location.dart';
+import 'package:atlas_mobile/core/weather/data/device_locator.dart';
+import 'package:atlas_mobile/core/weather/data/location.dart';
 
 /// Device location stand-in: permission, service and one result, scripted;
 /// every call is counted (a prompt is `requests`).

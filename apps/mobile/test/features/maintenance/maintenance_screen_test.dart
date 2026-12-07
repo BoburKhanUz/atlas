@@ -8,9 +8,9 @@ import 'package:flutter/widgets.dart' show Key, Size;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../app/home/home_harness.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
-import '../home/home_harness.dart';
 import '../outfits/outfit_fixtures.dart';
 
 const _version = '/api/v1/app/version';

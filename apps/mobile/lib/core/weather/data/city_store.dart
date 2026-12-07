@@ -1,5 +1,5 @@
-import '../../../core/logging/app_log.dart';
-import '../../../core/session/token_store.dart';
+import '../../logging/app_log.dart';
+import '../../session/token_store.dart';
 import 'cities.dart';
 
 /// The manually chosen city, per user, in secure storage. Only the city id
