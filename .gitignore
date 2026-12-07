@@ -29,6 +29,8 @@ apps/web/public/uploads/
 
 # Server deployment (deploy/): filled-in settings and backups stay on the server
 /deploy/server.env
+# deploy/new-server-env.sh writes it through a temporary file (mktemp ......)
+/deploy/server.env.??????
 /deploy/backups/
 
 # Python bytecode (deploy/check-stack.py, scripts)

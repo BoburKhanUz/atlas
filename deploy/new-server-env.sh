@@ -8,8 +8,10 @@ set -eu
 cd "$(dirname "$0")/.."
 
 domain=${1:-}
+case "$domain" in *"
+"*) domain= ;; esac
 if ! printf '%s\n' "$domain" | grep -Eqx '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}'; then
-  echo "usage: deploy/new-server-env.sh <domain>   (host name only, e.g. test.lookly.uz)" >&2
+  echo "usage: deploy/new-server-env.sh <domain>   (host name only, lower case, e.g. test.lookly.uz)" >&2
   exit 2
 fi
 if [ -e deploy/server.env ]; then
@@ -18,9 +20,9 @@ if [ -e deploy/server.env ]; then
 fi
 
 if [ -t 0 ]; then
-  printf 'OpenAI API key (typing is hidden; paste it and press Enter): ' >&2
-  stty -echo
+  printf 'OpenAI API key (typing is hidden; paste it, or type it, and press Enter): ' >&2
   trap 'stty echo' EXIT INT TERM
+  stty -echo
   IFS= read -r key || key=
   stty echo
   trap - EXIT INT TERM
@@ -28,38 +30,50 @@ if [ -t 0 ]; then
 else
   IFS= read -r key || key=
 fi
-# A key is one word of at least 20 characters starting with "sk-".
-case "$key" in
-  sk-*) ;;
-  *) echo "that does not look like an OpenAI API key (it starts with sk-); nothing was written" >&2; exit 1 ;;
-esac
-if [ "${#key}" -lt 20 ] || printf '%s' "$key" | grep -q '[[:space:]]'; then
-  echo "that does not look like an OpenAI API key (too short or contains spaces); nothing was written" >&2
+# A key is sk- followed by letters, digits, - and _ (nothing that the env file
+# would interpret, such as $, # or spaces).
+if ! printf '%s\n' "$key" | grep -Eqx 'sk-[A-Za-z0-9_-]{20,}'; then
+  echo "that does not look like an OpenAI API key (sk- followed by letters, digits, - and _); nothing was written" >&2
   exit 1
 fi
+if [ -t 0 ]; then
+  echo "Key received: ${#key} characters, ending in ...$(printf '%s' "$key" | tail -c 4). Compare it with the key in your OpenAI account." >&2
+fi
+
+# Each secret on its own line, so a failing openssl stops the script.
+postgres_password=$(openssl rand -hex 24)
+jwt_secret=$(openssl rand -base64 48)
+media_signing_secret=$(openssl rand -base64 48)
+session_enc_key=$(openssl rand -base64 32)
 
 umask 077
-tmp=$(mktemp deploy/server.env.XXXXXX)
+tmp=$(mktemp deploy/server.env.XXXXXX) # git-ignored, like deploy/server.env
 trap 'rm -f "$tmp"' EXIT
+trap 'rm -f "$tmp"; exit 130' INT TERM
 # awk takes every value from the environment, so no character in a secret is
-# interpreted; a line is replaced only when its name is one of these.
+# interpreted; a line is replaced only when its name is one of these, and an
+# empty value or a name missing from the template refuses the whole file.
 LOOKLY_ENV=staging \
 ATLAS_DOMAIN=$domain \
-POSTGRES_PASSWORD=$(openssl rand -hex 24) \
-JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n') \
-MEDIA_SIGNING_SECRET=$(openssl rand -base64 48 | tr -d '\n') \
-SESSION_ENC_KEY=$(openssl rand -base64 32 | tr -d '\n') \
+POSTGRES_PASSWORD=$postgres_password \
+JWT_SECRET=$jwt_secret \
+MEDIA_SIGNING_SECRET=$media_signing_secret \
+SESSION_ENC_KEY=$session_enc_key \
 OPENAI_API_KEY=$key \
 awk '
   BEGIN { split("LOOKLY_ENV ATLAS_DOMAIN POSTGRES_PASSWORD JWT_SECRET MEDIA_SIGNING_SECRET SESSION_ENC_KEY OPENAI_API_KEY", names, " ")
-          for (i in names) set[names[i]] = 1 }
+          for (i in names) {
+            set[names[i]] = 1
+            if (ENVIRON[names[i]] == "") { print "empty " names[i] > "/dev/stderr"; failed = 1; exit 1 }
+          } }
   {
     eq = index($0, "=")
     name = eq > 1 ? substr($0, 1, eq - 1) : ""
     if (name in set) { print name "=" ENVIRON[name]; done[name] = 1 } else print
   }
-  END { for (n in set) if (!(n in done)) { print "missing " n " in the template" > "/dev/stderr"; exit 1 } }
+  END { if (failed) exit 1
+        for (n in set) if (!(n in done)) { print "missing " n " in the template" > "/dev/stderr"; exit 1 } }
 ' deploy/server.env.example > "$tmp"
 mv "$tmp" deploy/server.env
-trap - EXIT
+trap - EXIT INT TERM
 echo "deploy/server.env written for $domain (secrets generated, readable by its owner only)"

@@ -27,15 +27,26 @@ Files:
 
 ## Quick setup: one script
 
-Steps 1 to 3 below, and the first Super Admin, are done by `deploy/setup-server.sh` on a fresh Ubuntu 24.04 server. Log in as the server's sudo user (SSH or the provider's web console), point the domain's DNS **A** record at the server, then:
+Steps 1 to 3 below, and the first Super Admin, are done by `deploy/setup-server.sh` on a fresh Ubuntu 24.04 server. Before it: point the domain's DNS **A** record at the server's public IPv4, allow TCP 22, TCP 80, TCP 443 and UDP 443 in the provider's firewall if the provider has one, and set a monthly spending limit in the OpenAI account (everyone who signs up on the server uses its AI). Log in as the server's sudo user, preferably over SSH, where the OpenAI key can be pasted (many web consoles cannot paste), then:
 
 ```bash
+sudo apt-get install -y git        # only if git is missing
 git clone -b claude/kind-lovelace-jcagr9 https://github.com/BoburKhanUz/atlas.git
 cd atlas
 sudo deploy/setup-server.sh <domain>
 ```
 
-It updates the system, installs Docker, opens only SSH, HTTP and HTTPS in the firewall, writes `deploy/server.env` (`deploy/new-server-env.sh`: `LOOKLY_ENV=staging`, the domain, every secret generated with `openssl` and never shown, and the OpenAI key typed without echo), waits until the domain points to the server, builds and starts the stack, waits for HTTPS, and asks for the first Super Admin (e-mail, name, password typed without echo). Run again, it keeps `deploy/server.env` and skips what is done. Mail stays `disabled` and storage `local`: edit `deploy/server.env` for SMTP or R2 later, then `sudo deploy/compose.sh up -d`. The files under `atlas/` belong to the sudo user and `deploy/server.env` to root, so the later commands in this runbook run with `sudo`. CI's docker job tests `deploy/new-server-env.sh` (`deploy/compose-test.sh`); the script as a whole was not yet run on a real server.
+The clone needs no key while the repository is public; for a private one, use a deploy key or a read-only token as in step 2. The script refuses a domain that is not a lower-case host name and warns when the server has less than about 4 GB of memory or 20 GB of free disk. Then it:
+
+- updates the system (waiting while cloud-init holds the package lock) and installs Docker (refusing the snap package);
+- opens only SSH (port 22 and any other port sshd listens on), HTTP and HTTPS in ufw;
+- writes `deploy/server.env` (`deploy/new-server-env.sh`): `LOOKLY_ENV=staging`, the domain, every secret generated with `openssl` and never shown, and the OpenAI key typed without echo (it shows only the key's length and last four characters);
+- waits up to 15 minutes until the domain points to the server's public IPv4, and warns about an IPv6 (AAAA) record. On a provider that puts the server behind NAT it asks for the public address; it can also be given as `sudo LOOKLY_PUBLIC_IP=<address> deploy/setup-server.sh <domain>`;
+- builds and starts the stack, waits up to 5 minutes for HTTPS, and asks for the first Super Admin (e-mail, name, password typed twice without echo; three tries).
+
+Run again, it keeps `deploy/server.env` and the Docker installation and repeats the other steps, which are safe to repeat; it refuses a `deploy/server.env` that is not `LOOKLY_ENV=staging`. Mail stays `disabled` and storage `local`: edit `deploy/server.env` for SMTP or R2 later, then `sudo deploy/compose.sh up -d`.
+
+After a quick setup the checkout belongs to the sudo user and `deploy/server.env` to root, and the sudo user is not in the docker group. So every `deploy/compose.sh` and `deploy/backup.sh` command below runs with `sudo` (`compose.sh` says so when it cannot read the settings), the backup's cron entry goes in root's crontab (`sudo crontab -e`), the log stream in step 4 runs as `ssh -t <server> 'cd atlas && sudo deploy/compose.sh logs ...'`, and `git pull` runs without `sudo`, so `.git` keeps its owner. CI's docker job tests `deploy/new-server-env.sh` and `deploy/compose.sh` (`deploy/compose-test.sh`); the script as a whole was not yet run on a real server.
 
 ## 1. Prepare the server (once)
 
