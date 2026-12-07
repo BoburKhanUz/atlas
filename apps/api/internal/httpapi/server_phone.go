@@ -97,7 +97,7 @@ func (s *Server) VerifyPhoneLink(ctx context.Context, request contract.VerifyPho
 	if request.Body == nil {
 		return nil, errNoBody
 	}
-	phone, err := s.s.Accounts.VerifyLink(ctx, id.UserID, request.Body.Phone, request.Body.Code)
+	phone, err := s.s.Accounts.VerifyLink(ctx, id.UserID, request.Body.Phone, request.Body.Code, s.client(requestFrom(ctx), nil))
 	if err != nil {
 		return nil, err
 	}

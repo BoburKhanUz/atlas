@@ -12238,6 +12238,30 @@ func (response VerifyPhoneCode426JSONResponse) VisitVerifyPhoneCodeResponse(w ht
 	return err
 }
 
+type VerifyPhoneCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyPhoneCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyPhoneCode429ResponseHeaders
+}
+
+func (response VerifyPhoneCode429JSONResponse) VisitVerifyPhoneCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type VerifyPhoneCode500JSONResponse ErrorResponse
 
 func (response VerifyPhoneCode500JSONResponse) VisitVerifyPhoneCodeResponse(w http.ResponseWriter) error {
@@ -14723,6 +14747,30 @@ func (response VerifyPhoneLink426JSONResponse) VisitVerifyPhoneLinkResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type VerifyPhoneLink429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type VerifyPhoneLink429JSONResponse struct {
+	Body    ErrorResponse
+	Headers VerifyPhoneLink429ResponseHeaders
+}
+
+func (response VerifyPhoneLink429JSONResponse) VisitVerifyPhoneLinkResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
 	_, err := buf.WriteTo(w)
 	return err
 }

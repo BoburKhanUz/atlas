@@ -51,6 +51,15 @@ var (
 	// SMSSharedDay applies when the client's address is not known (no
 	// trusted proxy): one bucket for everybody (B2's rule).
 	SMSSharedDay = ratelimit.Rule{Name: "sms:shared:day", Limit: 200}
+
+	// PhoneVerifyPerAddress bounds wrong codes per client address (an IPv6
+	// address by its /64), sign-in and linking together (B9 review): a try
+	// is counted before the code is compared and given back unless the
+	// code was wrong. PhoneVerifyShared takes its place without a trusted
+	// proxy: one bucket for everybody, ten times the address limit, as
+	// SMSSharedDay is ten times SMSPerAddressDay.
+	PhoneVerifyPerAddress = ratelimit.Rule{Name: "phone-verify:address", Limit: 30, Window: time.Hour}
+	PhoneVerifyShared     = ratelimit.Rule{Name: "phone-verify:shared", Limit: 300, Window: time.Hour}
 )
 
 // Messages of the phone operations.
@@ -306,6 +315,22 @@ func (s *Service) tryCode(ctx context.Context, q *store.Queries, id, storedHash 
 	return codeRight, 0, nil
 }
 
+// wrongTry reports whether a try came to a wrong code (the fifth wrong
+// one included): only those stay counted against the client's limit.
+func (o codeOutcome) wrongTry() bool { return o == codeWrong || o == codeFiveWrong }
+
+// takeVerifyTry counts a try on a code against the client's limit of wrong
+// tries, before the code is looked at: a refused try (RATE_LIMITED) never
+// reaches the code, so it uses none of the code's tries. The caller gives
+// the try back (giveBack) unless the code was wrong.
+func (s *Service) takeVerifyTry(ctx context.Context, c Client) ([]ratelimit.Hit, error) {
+	hits := []ratelimit.Hit{perClient(c, PhoneVerifyPerAddress, PhoneVerifyShared)}
+	if err := s.take(ctx, hits...); err != nil {
+		return nil, err
+	}
+	return hits, nil
+}
+
 // VerifySignIn signs in with a code sent to phone: to the number's account,
 // or to a new account made for it (created true). A new account has no
 // e-mail, no password and no consent yet: the app asks for the consent
@@ -314,6 +339,10 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client
 	if s.sms == nil {
 		return session.User{}, session.Issued{}, false, apierr.New(apierr.FeatureDisabled)
 	}
+	hits, err := s.takeVerifyTry(ctx, c)
+	if err != nil {
+		return session.User{}, session.Issued{}, false, err
+	}
 	var (
 		outcome   codeOutcome
 		triesLeft int
@@ -321,6 +350,11 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client
 		created   bool
 		blocked   bool
 	)
+	defer func() {
+		if !outcome.wrongTry() {
+			s.giveBack(ctx, hits)
+		}
+	}()
 	attempt := func(tx pgx.Tx, _ time.Time) error {
 		q := store.New(tx)
 		created, blocked = false, false
@@ -360,7 +394,7 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client
 	}
 	// A session-protocol transaction, as linking's: bounded lock waits,
 	// and a store too busy is SESSION_BUSY.
-	err := s.sessions.InTransaction(ctx, attempt)
+	err = s.sessions.InTransaction(ctx, attempt)
 	if isUniqueViolation(err, "User_phone_key") {
 		// The number was linked to an account while this one was being
 		// made: the whole try is rolled back and run again, and then finds
@@ -368,6 +402,7 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client
 		err = s.sessions.InTransaction(ctx, attempt)
 	}
 	if err != nil {
+		outcome = codeExpired // rolled back: no wrong try was counted
 		return session.User{}, session.Issued{}, false, err
 	}
 	if outcome != codeRight {
@@ -397,20 +432,29 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client
 // replacing the account's earlier number. A number another account has is
 // refused (PHONE_IN_USE) without saying which account, and only after the
 // right code: asking for a code never tells whether a number is taken.
-func (s *Service) VerifyLink(ctx context.Context, userID, phone, code string) (string, error) {
+func (s *Service) VerifyLink(ctx context.Context, userID, phone, code string, c Client) (string, error) {
 	if s.sms == nil {
 		return "", apierr.New(apierr.FeatureDisabled)
+	}
+	hits, err := s.takeVerifyTry(ctx, c)
+	if err != nil {
+		return "", err
 	}
 	var (
 		outcome   codeOutcome
 		triesLeft int
 		taken     bool
 	)
+	defer func() {
+		if !outcome.wrongTry() {
+			s.giveBack(ctx, hits)
+		}
+	}()
 	// A session-protocol transaction: bounded lock waits, and a store too
 	// busy (a lock timeout, a deadlock) is SESSION_BUSY, not an internal
 	// error. The account's row is locked before its link code, in the
 	// order an account deletion takes them (docs/architecture/sessions.md).
-	err := s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
+	err = s.sessions.InTransaction(ctx, func(tx pgx.Tx, _ time.Time) error {
 		q := store.New(tx)
 		if _, err := q.LockPhoneLinkUser(ctx, userID); errors.Is(err, pgx.ErrNoRows) {
 			return apierr.New(apierr.Unauthorized) // the account was deleted meanwhile
@@ -442,6 +486,9 @@ func (s *Service) VerifyLink(ctx context.Context, userID, phone, code string) (s
 		}
 		return nil
 	})
+	if err != nil {
+		outcome = codeExpired // rolled back: no wrong try was counted
+	}
 	if isUniqueViolation(err, "User_phone_key") {
 		// Another account took the number between the check and the
 		// update (two links at once).
