@@ -1,0 +1,77 @@
+name: Deploy
+
+# Deploys the chosen branch's latest commit to the server, by hand only (each
+# deployment is the owner's decision; on production, CLAUDE.md rule 8). The
+# server was prepared once by deploy/setup-server.sh, which printed the two
+# repository secrets: DEPLOY_SSH_KEY (a key that can only run the server's
+# deploy command, deploy/remote-deploy.sh) and DEPLOY_SERVER
+# ("user@host <host key>", so the server's identity is checked, not trusted).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read # to check that CI passed on the commit
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: deploy to the server
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: CI passed on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&status=success&per_page=1" --jq '.total_count')
+          if [ "$passed" -lt 1 ]; then
+            echo "::error::CI has not passed on $GITHUB_SHA ($GITHUB_REF_NAME); deploy a commit with green CI."
+            exit 1
+          fi
+          echo "CI passed on $GITHUB_SHA"
+
+      - name: Deploy over SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_SERVER: ${{ secrets.DEPLOY_SERVER }}
+        run: |
+          set -eu
+          if [ -z "$DEPLOY_SSH_KEY" ] || [ -z "$DEPLOY_SERVER" ]; then
+            echo "::error::The repository secrets DEPLOY_SSH_KEY and DEPLOY_SERVER are not set (docs/deploy/staging.md, Deploy from GitHub)."
+            exit 1
+          fi
+          target=${DEPLOY_SERVER%% *}
+          host_key=${DEPLOY_SERVER#* }
+          host=${target#*@}
+          umask 077
+          mkdir -p "$RUNNER_TEMP/ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$RUNNER_TEMP/ssh/key"
+          printf '%s %s\n' "$host" "$host_key" > "$RUNNER_TEMP/ssh/known_hosts"
+          echo "host=$host" >> "$GITHUB_ENV"
+          ssh -i "$RUNNER_TEMP/ssh/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
+            -o ServerAliveInterval=30 "$target" "deploy $GITHUB_SHA"
+
+      - name: The server answers with this version
+        run: |
+          short=$(printf '%s' "$GITHUB_SHA" | cut -c1-7)
+          for _ in $(seq 1 18); do
+            if health=$(curl -fsS --max-time 10 "https://$host/api/health"); then
+              version=$(printf '%s' "$health" | jq -r '.version')
+              case "$GITHUB_SHA" in
+                "$version"*) if [ ${#version} -ge 7 ]; then echo "https://$host runs $version"; exit 0; fi ;;
+              esac
+              echo "https://$host still answers version $version, expected $short"
+            fi
+            sleep 10
+          done
+          echo "::error::https://$host/api/health does not show $short after 3 minutes."
+          exit 1
+
+      - name: Remove the key
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/ssh"

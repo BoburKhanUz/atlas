@@ -5,7 +5,9 @@
 # It installs Docker, opens only SSH, HTTP and HTTPS in the firewall, writes
 # deploy/server.env (deploy/new-server-env.sh: generated secrets and the OpenAI key,
 # asked without echo), checks that the domain points here, starts the stack, waits
-# for HTTPS and creates the first Super Admin (password asked without echo).
+# for HTTPS, creates the first Super Admin (password asked without echo) and
+# prepares the Deploy workflow: a key that can only run deploy/remote-deploy.sh,
+# whose two GitHub secrets it prints once.
 # On a NAT network: sudo LOOKLY_PUBLIC_IP=<public IPv4> deploy/setup-server.sh <domain>.
 # Run again, it keeps deploy/server.env and the Docker installation and repeats the
 # other steps, which are safe to repeat. It refuses a server.env that is not staging.
@@ -61,7 +63,7 @@ step "1/6 System updates"
 export DEBIAN_FRONTEND=noninteractive
 apt_get update
 apt_get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold --with-new-pkgs upgrade
-apt_get install ca-certificates curl git openssl ufw
+apt_get install ca-certificates curl git openssh-client openssl ufw
 
 step "2/6 Docker"
 if [ -x /snap/bin/docker ] || snap list docker >/dev/null 2>&1; then
@@ -181,14 +183,75 @@ case "$answer" in
     ;;
 esac
 
+step "GitHub deployment access"
+# The Deploy workflow (.github/workflows/deploy.yml) logs in as the sudo user
+# with its own key, which can only run /usr/local/sbin/lookly-deploy
+# (deploy/remote-deploy.sh): a commit of this checkout's branch, nothing else.
+user=${SUDO_USER:-}
+if [ -z "$user" ] || [ "$user" = root ]; then
+  fail "run it with sudo from the server's own user (not as root), so GitHub's key goes to that user"
+fi
+branch=$(git -c safe.directory="$PWD" rev-parse --abbrev-ref HEAD)
+if [ "$branch" = HEAD ] && [ -f /etc/lookly-deploy.conf ]; then
+  # A deployment checks out a commit, not the branch: keep the branch set before.
+  branch=$(sed -n 's/^BRANCH=//p' /etc/lookly-deploy.conf | tail -n 1)
+fi
+if [ "$branch" = HEAD ] || ! printf '%s\n' "$branch" | grep -Eqx '[A-Za-z0-9._/-]+'; then
+  fail "the checkout is not on a branch ('$branch'); check out the branch to deploy and run again"
+fi
+install -o root -g root -m 755 deploy/remote-deploy.sh /usr/local/sbin/lookly-deploy
+printf 'DIR=%s\nBRANCH=%s\n' "$PWD" "$branch" > /etc/lookly-deploy.conf
+chmod 644 /etc/lookly-deploy.conf
+rule=$(mktemp)
+printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/lookly-deploy\n' "$user" > "$rule"
+visudo -cqf "$rule" || { rm -f "$rule"; fail "could not write the sudo rule for $user"; }
+install -o root -g root -m 440 "$rule" /etc/sudoers.d/lookly-deploy
+rm -f "$rule"
+[ -r /etc/ssh/ssh_host_ed25519_key.pub ] ||
+  fail "this server has no SSH host key (/etc/ssh/ssh_host_ed25519_key.pub); is openssh-server installed?"
+home=$(getent passwd "$user" | cut -d: -f6)
+group=$(id -gn "$user")
+keys=$home/.ssh/authorized_keys
+install -d -o "$user" -g "$group" -m 700 "$home/.ssh"
+[ -e "$keys" ] || install -o "$user" -g "$group" -m 600 /dev/null "$keys"
+make_key=y
+if grep -q ' lookly-github-deploy$' "$keys"; then
+  printf 'GitHub already has a deployment key for this server. Make a new one (the old one stops working)? [y/N] ' >&2
+  IFS= read -r make_key || make_key=n
+fi
+case "$make_key" in
+  [Yy]*)
+    work=$(mktemp -d)
+    ssh-keygen -q -t ed25519 -N '' -C lookly-github-deploy -f "$work/key"
+    { grep -v ' lookly-github-deploy$' "$keys" || true
+      printf 'restrict,command="/usr/local/sbin/lookly-deploy" %s\n' "$(cat "$work/key.pub")"; } > "$work/authorized_keys"
+    install -o "$user" -g "$group" -m 600 "$work/authorized_keys" "$keys"
+    host_key=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)
+    printf '\nAdd two repository secrets in GitHub: Settings > Secrets and variables > Actions >\n'
+    printf 'New repository secret. Copy each value exactly. Do not send them to anyone and\n'
+    printf 'do not paste them into a chat.\n\n'
+    printf '1) Name: DEPLOY_SSH_KEY\n   Value: all the lines between the two dashed lines, BEGIN and END included:\n'
+    printf -- '--------------------------------------------------------------------------\n'
+    cat "$work/key"
+    printf -- '--------------------------------------------------------------------------\n\n'
+    printf '2) Name: DEPLOY_SERVER\n   Value (one line):\n%s@%s %s\n\n' "$user" "$domain" "$host_key"
+    rm -rf "$work"
+    printf 'Press Enter once both secrets are saved in GitHub (the screen is then cleared)... ' >&2
+    IFS= read -r _ || true
+    clear 2>/dev/null || true
+    echo "Deployment key installed; its private half is no longer on this server."
+    ;;
+  *) echo "The existing deployment key is kept." ;;
+esac
+
 cat <<EOF
 
 Done. Lookly runs at:
   Website:      https://$domain
   Admin panel:  https://$domain/admin/login
   Health:       https://$domain/api/health
-Later commands, from this directory: sudo deploy/compose.sh ps | sudo deploy/compose.sh logs -f api
-New version: git pull (without sudo), then sudo deploy/compose.sh up -d --build
+New version: GitHub > Actions > Deploy > Run workflow
+Commands here, from this directory: sudo deploy/compose.sh ps | sudo deploy/compose.sh logs -f api
 EOF
 if [ -e /var/run/reboot-required ]; then
   echo "The system updates need a restart: sudo reboot (Lookly starts again by itself)."

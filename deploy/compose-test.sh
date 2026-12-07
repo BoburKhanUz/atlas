@@ -50,7 +50,7 @@ check "the shell's AI key does not reach the services" test "$(service_values OP
 shim=$(mktemp -d)
 printf '#!/bin/sh\nenv | cut -d= -f1 | sort\n' > "$shim/docker"
 chmod +x "$shim/docker"
-names=$(PATH="$shim:$PATH" SOME_SECRET=x ADMIN_PASSWORD=secret-pass DEMO_EMAIL= deploy/compose.sh config)
+names=$(PATH="$shim:$PATH" SOME_SECRET=x ADMIN_PASSWORD=secret-pass DEMO_EMAIL='' deploy/compose.sh config)
 rm -rf "$shim"
 check "only docker's own variables, the version and the passwords reach docker" sh -c '! printf "%s\n" "$1" | grep -vxE "PATH|HOME|PWD|OLDPWD|SHLVL|_|LOOKLY_VERSION|ADMIN_PASSWORD|DOCKER_[A-Z_]+"' sh "$names"
 check "an empty credential is dropped" sh -c '! printf "%s\n" "$1" | grep -qx DEMO_EMAIL && printf "%s\n" "$1" | grep -qx ADMIN_PASSWORD' sh "$names"

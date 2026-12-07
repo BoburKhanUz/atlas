@@ -42,11 +42,12 @@ The clone needs no key while the repository is public; for a private one, use a 
 - opens only SSH (port 22 and any other port sshd listens on), HTTP and HTTPS in ufw;
 - writes `deploy/server.env` (`deploy/new-server-env.sh`): `LOOKLY_ENV=staging`, the domain, every secret generated with `openssl` and never shown, and the OpenAI key typed without echo (it shows only the key's length and last four characters);
 - waits up to 15 minutes until the domain points to the server's public IPv4, and warns about an IPv6 (AAAA) record. On a provider that puts the server behind NAT it asks for the public address; it can also be given as `sudo LOOKLY_PUBLIC_IP=<address> deploy/setup-server.sh <domain>`;
-- builds and starts the stack, waits up to 5 minutes for HTTPS, and asks for the first Super Admin (e-mail, name, password typed twice without echo; three tries).
+- builds and starts the stack, waits up to 5 minutes for HTTPS, and asks for the first Super Admin (e-mail, name, password typed twice without echo; three tries);
+- prepares the deployment from GitHub (below): it installs `deploy/remote-deploy.sh` as `/usr/local/sbin/lookly-deploy`, records the checkout and its branch in `/etc/lookly-deploy.conf`, lets the sudo user run that one command as root without a password (`/etc/sudoers.d/lookly-deploy`), puts a new key in that user's `authorized_keys` that can run nothing else (`restrict,command="/usr/local/sbin/lookly-deploy"`), and prints the two repository secrets once; the private half of the key is then deleted from the server.
 
 Run again, it keeps `deploy/server.env` and the Docker installation and repeats the other steps, which are safe to repeat; it refuses a `deploy/server.env` that is not `LOOKLY_ENV=staging`. Mail stays `disabled` and storage `local`: edit `deploy/server.env` for SMTP or R2 later, then `sudo deploy/compose.sh up -d`.
 
-After a quick setup the checkout belongs to the sudo user and `deploy/server.env` to root, and the sudo user is not in the docker group. So every `deploy/compose.sh` and `deploy/backup.sh` command below runs with `sudo` (`compose.sh` says so when it cannot read the settings), the backup's cron entry goes in root's crontab (`sudo crontab -e`), the log stream in step 4 runs as `ssh -t <server> 'cd atlas && sudo deploy/compose.sh logs ...'`, and `git pull` runs without `sudo`, so `.git` keeps its owner. CI's docker job tests `deploy/new-server-env.sh` and `deploy/compose.sh` (`deploy/compose-test.sh`); the script as a whole was not yet run on a real server.
+After a quick setup the checkout belongs to the sudo user and `deploy/server.env` to root, and the sudo user is not in the docker group. So every `deploy/compose.sh` and `deploy/backup.sh` command below runs with `sudo` (`compose.sh` says so when it cannot read the settings), the backup's cron entry goes in root's crontab (`sudo crontab -e`), the log stream in step 4 runs as `ssh -t <server> 'cd atlas && sudo deploy/compose.sh logs ...'`, and a manual `git pull` runs without `sudo`, so `.git` keeps its owner (a deployment from GitHub checks out a commit, so check out the branch again before pulling by hand). CI's docker job tests `deploy/new-server-env.sh` and `deploy/compose.sh` (`deploy/compose-test.sh`); the script as a whole was not yet run on a real server.
 
 ## 1. Prepare the server (once)
 
@@ -151,6 +152,17 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk   # or copy the APK
 ```
 
 `config/staging.json` is git-ignored. A debug-signed release build is for the team's own test phones only: never publish or share it outside the team ([`apps/mobile/config/README.md`](../../apps/mobile/config/README.md)).
+
+## Deploy from GitHub
+
+After a quick setup, a new version goes to the server with GitHub > Actions > **Deploy** > Run workflow, on the branch the server was set up with (`.github/workflows/deploy.yml`). Only by hand: each deployment is the owner's decision, and on production one needs the owner's go-ahead (CLAUDE.md rule 8). The workflow:
+
+1. refuses a commit whose CI did not pass;
+2. logs in with `DEPLOY_SSH_KEY`, checking the server's host key from `DEPLOY_SERVER` (`user@host` and the key `deploy/setup-server.sh` printed), and asks `deploy <commit>`;
+3. on the server, `lookly-deploy` accepts only a full commit id of the configured branch, fetches and checks it out as the checkout's owner, runs the two `deploy/compose.sh up` commands of step 6, and removes the unnamed images of earlier versions; one deployment runs at a time;
+4. waits until `https://<host>/api/health` shows the commit's version.
+
+The two secrets are added once under Settings > Secrets and variables > Actions. A new key (the old one stops working): run `sudo deploy/setup-server.sh <domain>` again and answer `y` at the key question, then replace `DEPLOY_SSH_KEY`. Tested here against a local sshd: the key runs nothing but the deploy command, a wrong host key is refused, other requests, other branches' commits and a second deployment at the same time are refused; not yet run against the real server.
 
 ## 6. Deploy a new version
 
