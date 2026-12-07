@@ -44,6 +44,14 @@ x-lookly-env: &lookly-env
   SMTP_SECURE: ${SMTP_SECURE:-}
   SMTP_USER: ${SMTP_USER:-}
   SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+  # SMS sign-in codes (docs/plan/B9.md). Unset: no SMS provider, the sign-in
+  # by phone stays off whatever the admin switch says. fake writes the codes
+  # to files in the container (refused in production); eskiz sends them.
+  LOOKLY_SMS_PROVIDER: ${LOOKLY_SMS_PROVIDER:-}
+  LOOKLY_SMS_OUTBOX_DIR: /data/sms-outbox
+  LOOKLY_SMS_ESKIZ_EMAIL: ${LOOKLY_SMS_ESKIZ_EMAIL:-}
+  LOOKLY_SMS_ESKIZ_PASSWORD: ${LOOKLY_SMS_ESKIZ_PASSWORD:-}
+  LOOKLY_SMS_ESKIZ_FROM: ${LOOKLY_SMS_ESKIZ_FROM:-}
   WEATHER_PROVIDER: ${WEATHER_PROVIDER:-open-meteo}
   # The oldest mobile app version served (x.y.z); unset: every version.
   # An older app is sent to its "update the app" screen (docs/plan/M7.md).
