@@ -19,22 +19,39 @@ if [ -e deploy/server.env ]; then
   exit 1
 fi
 
+# A key is sk- followed by letters, digits, - and _ (nothing that the env file
+# would interpret, such as $, # or spaces). Spaces and line ends that come with
+# a copied key are dropped first.
+clean() { printf '%s' "$1" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//'; }
+valid() { printf '%s\n' "$1" | grep -Eqx 'sk-[A-Za-z0-9_-]{20,}'; }
+refused="that does not look like an OpenAI API key (sk- followed by letters, digits, - and _)"
 if [ -t 0 ]; then
-  printf 'OpenAI API key (typing is hidden; paste it, or type it, and press Enter): ' >&2
   trap 'stty echo' EXIT INT TERM
-  stty -echo
-  IFS= read -r key || key=
-  stty echo
+  tries=0
+  while :; do
+    # Keys pressed while the earlier steps ran (an arrow key, Enter) wait in the
+    # terminal and would land in front of the key: drop them first.
+    python3 -c 'import sys, termios; termios.tcflush(sys.stdin, termios.TCIFLUSH)' 2>/dev/null || true
+    printf 'OpenAI API key (typing is hidden; paste it, or type it, and press Enter): ' >&2
+    stty -echo
+    IFS= read -r key || key=
+    stty echo
+    printf '\n' >&2
+    key=$(clean "$key")
+    valid "$key" && break
+    tries=$((tries + 1))
+    case "$key" in sk-*) start="starts with sk-" ;; *) start="does not start with sk-" ;; esac
+    if [ "$tries" -ge 3 ]; then
+      echo "$refused; nothing was written" >&2
+      exit 1
+    fi
+    echo "$refused: what arrived has ${#key} characters and $start. Copy the key again and paste it (try $((tries + 1)) of 3)." >&2
+  done
   trap - EXIT INT TERM
-  printf '\n' >&2
 else
   IFS= read -r key || key=
-fi
-# A key is sk- followed by letters, digits, - and _ (nothing that the env file
-# would interpret, such as $, # or spaces).
-if ! printf '%s\n' "$key" | grep -Eqx 'sk-[A-Za-z0-9_-]{20,}'; then
-  echo "that does not look like an OpenAI API key (sk- followed by letters, digits, - and _); nothing was written" >&2
-  exit 1
+  key=$(clean "$key")
+  valid "$key" || { echo "$refused; nothing was written" >&2; exit 1; }
 fi
 if [ -t 0 ]; then
   echo "Key received: ${#key} characters, ending in ...$(printf '%s' "$key" | tail -c 4). Compare it with the key in your OpenAI account." >&2
