@@ -195,12 +195,22 @@ jobs:
       # nothing from the calling shell reaches the containers.
       - name: The server script's guards
         run: deploy/compose-test.sh
-      - name: Validate the server overlay (deploy/) and its Caddyfile
+      - name: Validate the server overlay (deploy/), the Caddyfiles and the shared entrance
         run: |
           # Same throwaway values plus a server's settings; nothing is stored.
           { cat "$RUNNER_TEMP/ci.env"; echo "ATLAS_DOMAIN=staging.example.com"; echo "LOOKLY_ENV=staging"; } > "$RUNNER_TEMP/server.env"
           docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/server.env" config --quiet
-          docker run --rm -e SITE_ADDRESS=staging.example.com -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+          # Lookly's Caddy as on a server (behind the entrance, believing its X-Forwarded-For).
+          docker run --rm -e SITE_ADDRESS=:80 -e TRUSTED_PROXIES=private_ranges -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          # The entrance (deploy/edge) with no site yet and with Lookly's site
+          # as deploy/setup-server.sh writes it.
+          docker compose -f deploy/edge/compose.yml config --quiet
+          mkdir -p "$RUNNER_TEMP/sites"
+          docker run --rm -v "$PWD/deploy/edge/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$RUNNER_TEMP/sites:/etc/caddy/sites:ro" \
+            caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          printf 'staging.example.com {\n\treverse_proxy lookly:80\n}\n' > "$RUNNER_TEMP/sites/lookly.caddy"
+          docker run --rm -v "$PWD/deploy/edge/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$RUNNER_TEMP/sites:/etc/caddy/sites:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   secret-scan:

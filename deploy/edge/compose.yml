@@ -1,0 +1,40 @@
+# The server's shared entrance (docs/deploy/server-layout.md): the only
+# container that publishes ports 80 and 443. It holds the HTTPS certificates of
+# every project on this server and sends each domain to its project over the
+# Docker network "edge". A project publishes no port of its own: it joins
+# "edge" with a unique alias and adds one file to /opt/edge/sites/.
+# deploy/setup-server.sh copies this directory to /opt/edge once; it is shared by
+# all projects from then on, so a project's deployment never changes it.
+#   sudo docker compose -f /opt/edge/compose.yml up -d
+#   sudo /opt/edge/reload.sh          (after adding or changing a site file)
+
+name: edge
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro
+      - data:/data
+      - config:/config
+    networks:
+      - edge
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+networks:
+  edge:
+    name: edge
+
+volumes:
+  data:
+  config:

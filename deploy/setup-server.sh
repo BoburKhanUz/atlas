@@ -1,25 +1,37 @@
 #!/bin/sh
-# First-time setup of a Lookly staging server on Ubuntu 24.04, from a checkout of
-# this repository, as root:
+# First-time setup of a Lookly staging server on Ubuntu 24.04, as root, from any
+# checkout of this repository:
 #   sudo deploy/setup-server.sh <domain>
-# It installs Docker, opens only SSH, HTTP and HTTPS in the firewall, writes
-# deploy/server.env (deploy/new-server-env.sh: generated secrets and the OpenAI key,
-# asked without echo), checks that the domain points here, starts the stack, waits
-# for HTTPS, creates the first Super Admin (password asked without echo) and
-# prepares the Deploy workflow: a key that can only run deploy/remote-deploy.sh,
-# whose two GitHub secrets it prints once.
+# Layout (docs/deploy/server-layout.md): /opt/edge is the server's shared entrance
+# (Caddy on ports 80 and 443, HTTPS for every project on the server); /opt/lookly
+# is root's own clone of this repository's branch, which runs Lookly with no port
+# of its own. The script makes that clone first and continues from it, so the
+# checkout it was started from is not needed afterwards.
+# Then it installs Docker, opens only SSH, HTTP and HTTPS in the firewall,
+# starts the entrance, writes deploy/server.env (deploy/new-server-env.sh:
+# generated secrets and the OpenAI key, asked without echo), checks that the
+# domain points here, starts Lookly, adds its site to the entrance, waits for
+# HTTPS, creates the first Super Admin (password asked without echo) and prepares
+# the Deploy workflow: the user lookly-deploy with a key that can only run
+# deploy/remote-deploy.sh, whose two GitHub secrets it shows once.
 # On a NAT network: sudo LOOKLY_PUBLIC_IP=<public IPv4> deploy/setup-server.sh <domain>.
-# Run again, it keeps deploy/server.env and the Docker installation and repeats the
+# SSH reachable from outside on another port than sshd's first: LOOKLY_SSH_PORT=<port>.
+# Run again, it keeps deploy/server.env, Docker and the entrance and repeats the
 # other steps, which are safe to repeat. It refuses a server.env that is not staging.
 # Runbook: docs/deploy/staging.md.
 set -eu
 cd "$(dirname "$0")/.."
 
+target=/opt/lookly
+work=''
 step() { printf '\n==> %s\n' "$*"; }
 fail() { printf '\nERROR: %s\n' "$*" >&2; exit 1; }
-# Typing is hidden only inside ask_secret; Ctrl+C there must not leave it hidden.
-trap 'stty echo 2>/dev/null || true' EXIT
-trap 'stty echo 2>/dev/null || true; exit 130' INT TERM
+cleanup() {
+  stty echo 2>/dev/null || true # typing is hidden only inside ask_secret
+  if [ -n "$work" ]; then rm -rf "$work"; fi # the deployment key's private half
+}
+trap cleanup EXIT
+trap 'cleanup; exit 130' INT TERM
 ask() { # ask <prompt> <variable>: one line from the terminal
   printf '%s' "$1" >&2
   IFS= read -r "$2" || fail "no answer"
@@ -32,18 +44,63 @@ ask_secret() { # ask_secret <prompt> <variable>: one line, not echoed
   printf '\n' >&2
 }
 is_ipv4() { printf '%s\n' "$1" | grep -Eqx '([0-9]{1,3}\.){3}[0-9]{1,3}'; }
+is_branch() { printf '%s\n' "$1" | grep -Eqx '[A-Za-z0-9][A-Za-z0-9._/-]*'; }
+is_github() { printf '%s\n' "$1" | grep -Eqx 'https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.git'; }
 apt_get() { apt-get -y -q -o DPkg::Lock::Timeout=600 "$@"; } # waits for cloud-init's apt
 
 domain=${1:-}
 case "$domain" in *"
 "*) domain= ;; esac
 printf '%s\n' "$domain" | grep -Eqx '([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}' ||
-  fail "usage: sudo deploy/setup-server.sh <domain>   (host name only, lower case, e.g. test.lookly.uz)"
+  fail "usage: sudo deploy/setup-server.sh <domain>   (host name only, lower case, e.g. lookly.uz)"
 [ "$(id -u)" -eq 0 ] || fail "run it with sudo: sudo deploy/setup-server.sh $domain"
-[ -t 0 ] || fail "run it in a terminal: it asks for the OpenAI key and the admin password"
+# Both ends must be the terminal: it asks for secrets, and at the end it shows
+# the deployment key, which must not land in a pipe or a log file.
+[ -t 0 ] && [ -t 1 ] || fail "run it in a terminal, without a pipe or a redirection: it asks for secrets and shows a key once"
 # shellcheck disable=SC1091
 . /etc/os-release
 [ "${ID:-}" = ubuntu ] || fail "this script is for Ubuntu (found ${PRETTY_NAME:-an unknown system})"
+
+# Root's own clone: a deployment builds and runs as root, so only root may
+# change the files it uses (deploy/remote-deploy.sh refuses anything else).
+here=$(pwd -P)
+if [ "$here" != "$target" ]; then
+  command -v git >/dev/null 2>&1 || { apt_get update && apt_get install git; }
+  in_here() { git -c safe.directory="$here" -C "$here" "$@"; }
+  url=$(in_here remote get-url origin) || fail "this checkout has no origin remote"
+  case "$url" in *.git) ;; *) url=$url.git ;; esac
+  is_github "$url" || fail "the origin of this checkout ($url) is not a GitHub https address"
+  branch=$(in_here rev-parse --abbrev-ref HEAD)
+  is_branch "$branch" && [ "$branch" != HEAD ] ||
+    fail "this checkout is not on a branch ('$branch'); check out the branch to deploy and run again"
+  commit=$(in_here rev-parse HEAD)
+  if [ -e "$target" ]; then
+    [ -d "$target/.git" ] || fail "$target exists and is not a clone of this repository; move it away and run again"
+    [ "$(git -C "$target" remote get-url origin)" = "$url" ] ||
+      fail "$target is a clone of $(git -C "$target" remote get-url origin), not of $url"
+    git -C "$target" fetch --quiet origin "+refs/heads/$branch:refs/remotes/origin/$branch"
+  else
+    echo "Cloning $branch of $url into $target"
+    git clone --quiet --branch "$branch" "$url" "$target"
+  fi
+  git -C "$target" cat-file -e "$commit^{commit}" 2>/dev/null ||
+    fail "this checkout's commit $commit is not on GitHub; run git pull here (or push it) and run again"
+  [ -z "$(git -C "$target" status --porcelain)" ] ||
+    fail "$target has local changes (sudo git -C $target status); remove them and run again"
+  git -C "$target" checkout --quiet -B "$branch" "$commit"
+  echo "Continuing from $target (this checkout, $here, is not used any more)."
+  exec "$target/deploy/setup-server.sh" "$domain"
+fi
+branch=$(git rev-parse --abbrev-ref HEAD)
+is_branch "$branch" && [ "$branch" != HEAD ] ||
+  fail "$target is not on a branch ('$branch'): sudo git -C $target checkout <branch>, then run again"
+url=$(git remote get-url origin)
+is_github "$url" || fail "the origin of $target ($url) is not a GitHub https address"
+
+# Not at the same time as a deployment from GitHub (deploy/remote-deploy.sh).
+exec 9>/run/lookly-deploy.lock
+flock -n 9 || fail "a deployment is running; run this again when it has finished"
+
 if [ -e deploy/server.env ]; then
   # A server that already runs is changed only as staging: a production server
   # is deployed with the owner's go-ahead, by hand (CLAUDE.md rule 8).
@@ -53,19 +110,32 @@ if [ -e deploy/server.env ]; then
   [ "$configured" = "$domain" ] ||
     fail "deploy/server.env is for '$configured', not '$domain'; fix ATLAS_DOMAIN there or pass that domain"
 fi
+# GitHub's key logs in as lookly-deploy: refuse now rather than after the build.
+sshd_settings=$(sshd -T 2>/dev/null || true)
+limits=$(printf '%s\n' "$sshd_settings" | awk '$1 == "allowusers" || $1 == "allowgroups" { print }')
+[ -z "$limits" ] ||
+  fail "SSH lets only some users in ($limits); add lookly-deploy to AllowUsers in /etc/ssh/sshd_config, or remove the limit, then run again"
+if printf '%s\n' "$sshd_settings" | grep -qx 'pubkeyauthentication no'; then
+  fail "SSH refuses keys (PubkeyAuthentication no); GitHub deploys with a key"
+fi
+[ -r /etc/ssh/ssh_host_ed25519_key.pub ] ||
+  fail "this server has no SSH host key (/etc/ssh/ssh_host_ed25519_key.pub); is openssh-server installed?"
+ssh_port=${LOOKLY_SSH_PORT:-$(printf '%s\n' "$sshd_settings" | awk '$1 == "port" { print $2; exit }')}
+ssh_port=${ssh_port:-22}
+case "$ssh_port" in '' | *[!0-9]*) fail "LOOKLY_SSH_PORT is not a port number: $ssh_port" ;; esac
 # The images are built here: about 4 GB of memory and 40 GB of disk are needed.
 mem_mb=$(awk '/^MemTotal:/ { print int($2 / 1024) }' /proc/meminfo)
 disk_gb=$(df -Pk . | awk 'NR == 2 { print int($4 / 1048576) }')
 [ "$mem_mb" -ge 3500 ] || echo "WARNING: ${mem_mb} MB of memory; building the images needs about 4 GB" >&2
 [ "$disk_gb" -ge 20 ] || echo "WARNING: ${disk_gb} GB of free disk; the images and photos need 20 GB or more" >&2
 
-step "1/6 System updates"
+step "1/8 System updates"
 export DEBIAN_FRONTEND=noninteractive
 apt_get update
 apt_get -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold --with-new-pkgs upgrade
 apt_get install ca-certificates curl git openssh-client openssl ufw
 
-step "2/6 Docker"
+step "2/8 Docker"
 if [ -x /snap/bin/docker ] || snap list docker >/dev/null 2>&1; then
   fail "Docker is installed as a snap, which cannot run this stack; remove it (sudo snap remove docker) and run this script again"
 fi
@@ -80,11 +150,20 @@ else
   rm -f "$installer"
 fi
 systemctl enable --now docker >/dev/null
+if [ ! -e /etc/docker/daemon.json ]; then
+  # Bounded logs for every container of every project, so logs never fill the disk.
+  printf '{\n  "log-driver": "json-file",\n  "log-opts": { "max-size": "10m", "max-file": "5" }\n}\n' >/etc/docker/daemon.json
+  if [ -z "$(docker ps -q)" ]; then
+    systemctl restart docker
+  else
+    echo "Log limits written to /etc/docker/daemon.json; they apply after the next Docker restart."
+  fi
+fi
 
-step "3/6 Firewall: SSH, HTTP and HTTPS only"
+step "3/8 Firewall: SSH, HTTP and HTTPS only"
 ufw allow OpenSSH >/dev/null
 # SSH on another port than 22 stays reachable too.
-for port in $(sshd -T 2>/dev/null | awk '$1 == "port" { print $2 }'); do
+for port in $(printf '%s\n' "$sshd_settings" | awk '$1 == "port" { print $2 }'); do
   ufw allow "$port/tcp" >/dev/null
 done
 ufw allow 80/tcp >/dev/null
@@ -93,8 +172,22 @@ ufw allow 443/udp >/dev/null
 ufw --force enable >/dev/null
 ufw status | sed -n '1,14p'
 echo "If the provider's panel has its own firewall, it must allow TCP 22, TCP 80, TCP 443 and UDP 443 too."
+echo "Docker publishes ports past this firewall: only the shared entrance publishes any (80 and 443)."
 
-step "4/6 Settings (deploy/server.env)"
+step "4/8 The shared entrance (/opt/edge: ports 80 and 443 for every project)"
+if [ -f /opt/edge/compose.yml ]; then
+  echo "/opt/edge exists; kept (it is shared by the projects on this server)"
+else
+  busy=$(ss -Hltnp '( sport = :80 or sport = :443 )' 2>/dev/null || true)
+  [ -z "$busy" ] || fail "ports 80 or 443 are already in use: $busy
+Stop that program (for example: sudo systemctl disable --now nginx apache2) and run this again"
+  install -d -o root -g root -m 755 /opt/edge /opt/edge/sites
+  install -o root -g root -m 644 deploy/edge/compose.yml deploy/edge/Caddyfile /opt/edge/
+  install -o root -g root -m 755 deploy/edge/reload.sh /opt/edge/reload.sh
+fi
+docker compose -f /opt/edge/compose.yml up -d
+
+step "5/8 Settings (deploy/server.env)"
 if [ -e deploy/server.env ]; then
   echo "deploy/server.env exists for $domain; kept"
 else
@@ -103,39 +196,55 @@ else
 fi
 chmod 600 deploy/server.env
 
-step "5/6 The domain must point to this server"
-here=${LOOKLY_PUBLIC_IP:-}
-if [ -z "$here" ]; then
-  here=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
-  case "$here" in
+step "6/8 The domain must point to this server"
+public_ip=${LOOKLY_PUBLIC_IP:-}
+if [ -z "$public_ip" ]; then
+  public_ip=$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "src") print $(i + 1) }')
+  case "$public_ip" in
     10.* | 192.168.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].* | 100.6[4-9].* | 100.[7-9][0-9].* | 100.1[01][0-9].* | 100.12[0-7].*)
-      echo "This server's own address $here is private (the provider uses NAT)."
-      ask "Type the server's public IPv4 address from the provider's panel: " here
+      echo "This server's own address $public_ip is private (the provider uses NAT)."
+      ask "Type the server's public IPv4 address from the provider's panel: " public_ip
       ;;
   esac
 fi
-is_ipv4 "$here" || fail "could not tell this server's public IPv4 ('$here'); run again as: sudo LOOKLY_PUBLIC_IP=<address> deploy/setup-server.sh $domain"
-echo "This server's public address: $here"
+is_ipv4 "$public_ip" || fail "could not tell this server's public IPv4 ('$public_ip'); run again as: sudo LOOKLY_PUBLIC_IP=<address> deploy/setup-server.sh $domain"
+echo "This server's public address: $public_ip"
 tries=0
 while :; do
   resolvectl flush-caches 2>/dev/null || true
   points=$(getent ahostsv4 "$domain" 2>/dev/null | awk '{ print $1 }' | sort -u | tr '\n' ' ' | sed 's/ $//')
-  case " $points " in *" $here "*) echo "$domain points here"; break ;; esac
+  case " $points " in *" $public_ip "*) echo "$domain points here"; break ;; esac
   tries=$((tries + 1))
   if [ "$tries" -gt 30 ]; then
-    fail "$domain points to '${points:-nothing}', not to $here, after 15 minutes. Add the DNS A record ($domain -> $here) and run this script again"
+    fail "$domain points to '${points:-nothing}', not to $public_ip, after 15 minutes. Add the DNS A record ($domain -> $public_ip) and run this script again"
   fi
-  echo "$domain points to '${points:-nothing}', not yet to $here: waiting for the DNS A record (checked every 30 s, up to 15 minutes; Ctrl+C to stop)"
+  echo "$domain points to '${points:-nothing}', not yet to $public_ip: waiting for the DNS A record (checked every 30 s, up to 15 minutes; Ctrl+C to stop)"
   sleep 30
 done
 v6=$(getent ahostsv6 "$domain" 2>/dev/null | awk '$1 !~ /^::ffff:/ { print $1 }' | sort -u | tr '\n' ' ')
 [ -z "$v6" ] || echo "WARNING: $domain also has an IPv6 (AAAA) record ($v6). Unless it is this server, delete it: the HTTPS certificate is checked over IPv6 too." >&2
 
-step "6/6 Starting Lookly (the first build takes 5 to 15 minutes)"
-LOOKLY_VERSION=$(git -c safe.directory="$PWD" rev-parse --short HEAD)
+step "7/8 Starting Lookly (the first build takes 5 to 15 minutes)"
+LOOKLY_VERSION=$(git rev-parse --short HEAD)
 export LOOKLY_VERSION
 deploy/compose.sh up -d --build
 deploy/compose.sh up -d --wait api web caddy
+# Lookly's site at the entrance: the domain goes to Lookly's Caddy ("lookly"
+# on the network edge). A file that does not validate is taken back.
+site=/opt/edge/sites/lookly.caddy
+wanted=$(printf '# Lookly, written by %s/deploy/setup-server.sh\n%s {\n\treverse_proxy lookly:80\n}' "$target" "$domain")
+if [ -f "$site" ] && [ "$(cat "$site")" = "$wanted" ]; then
+  echo "The entrance already sends $domain to Lookly"
+else
+  previous=''
+  if [ -f "$site" ]; then previous=$(cat "$site"); fi
+  printf '%s\n' "$wanted" >"$site"
+  chmod 644 "$site"
+  if ! /opt/edge/reload.sh; then
+    if [ -n "$previous" ]; then printf '%s\n' "$previous" >"$site"; else rm -f "$site"; fi
+    fail "the entrance refused Lookly's site (above); another site file in /opt/edge/sites may already use $domain"
+  fi
+fi
 health=
 tries=0
 while [ "$tries" -lt 30 ]; do
@@ -145,7 +254,7 @@ while [ "$tries" -lt 30 ]; do
   sleep 10
 done
 if [ -z "$health" ]; then
-  fail "https://$domain/api/health does not answer after 5 minutes. Check that the provider's firewall allows TCP 80, TCP 443 and UDP 443, and see why the certificate failed: sudo deploy/compose.sh logs caddy"
+  fail "https://$domain/api/health does not answer after 5 minutes. Check that the provider's firewall allows TCP 80, TCP 443 and UDP 443, and see why the certificate failed: sudo docker compose -f /opt/edge/compose.yml logs caddy"
 fi
 echo "https://$domain/api/health: $health"
 
@@ -183,39 +292,33 @@ case "$answer" in
     ;;
 esac
 
-step "GitHub deployment access"
-# The Deploy workflow (.github/workflows/deploy.yml) logs in as the sudo user
-# with its own key, which can only run /usr/local/sbin/lookly-deploy
-# (deploy/remote-deploy.sh): a commit of this checkout's branch, nothing else.
-user=${SUDO_USER:-}
-if [ -z "$user" ] || [ "$user" = root ]; then
-  fail "run it with sudo from the server's own user (not as root), so GitHub's key goes to that user"
-fi
-branch=$(git -c safe.directory="$PWD" rev-parse --abbrev-ref HEAD)
-if [ "$branch" = HEAD ] && [ -f /etc/lookly-deploy.conf ]; then
-  # A deployment checks out a commit, not the branch: keep the branch set before.
-  branch=$(sed -n 's/^BRANCH=//p' /etc/lookly-deploy.conf | tail -n 1)
-fi
-if [ "$branch" = HEAD ] || ! printf '%s\n' "$branch" | grep -Eqx '[A-Za-z0-9._/-]+'; then
-  fail "the checkout is not on a branch ('$branch'); check out the branch to deploy and run again"
-fi
+step "8/8 GitHub deployment access"
+# The Deploy workflow (.github/workflows/deploy.yml) logs in as lookly-deploy,
+# a user with no password and no other use, whose one key can only run
+# /usr/local/sbin/lookly-deploy (deploy/remote-deploy.sh): the latest commit of
+# the branch from GitHub, nothing else. Its authorized_keys is root's, so the
+# key cannot be changed from that account.
+deployer=lookly-deploy
+deployer_home=/var/lib/lookly-deploy
 install -o root -g root -m 755 deploy/remote-deploy.sh /usr/local/sbin/lookly-deploy
-printf 'DIR=%s\nBRANCH=%s\n' "$PWD" "$branch" > /etc/lookly-deploy.conf
+printf 'DIR=%s\nBRANCH=%s\nREPO=%s\n' "$target" "$branch" "$url" >/etc/lookly-deploy.conf
 chmod 644 /etc/lookly-deploy.conf
+if ! id -u "$deployer" >/dev/null 2>&1; then
+  useradd --system --user-group --home-dir "$deployer_home" --no-create-home --shell /bin/sh "$deployer"
+fi
+# No password, but not a locked account either (sshd refuses locked accounts
+# when PAM is off).
+usermod -p '*' "$deployer"
+install -d -o root -g root -m 755 "$deployer_home" "$deployer_home/.ssh"
 rule=$(mktemp)
-printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/lookly-deploy\n' "$user" > "$rule"
-visudo -cqf "$rule" || { rm -f "$rule"; fail "could not write the sudo rule for $user"; }
+printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/lookly-deploy\n' "$deployer" >"$rule"
+visudo -cqf "$rule" || { rm -f "$rule"; fail "could not write the sudo rule for $deployer"; }
 install -o root -g root -m 440 "$rule" /etc/sudoers.d/lookly-deploy
 rm -f "$rule"
-[ -r /etc/ssh/ssh_host_ed25519_key.pub ] ||
-  fail "this server has no SSH host key (/etc/ssh/ssh_host_ed25519_key.pub); is openssh-server installed?"
-home=$(getent passwd "$user" | cut -d: -f6)
-group=$(id -gn "$user")
-keys=$home/.ssh/authorized_keys
-install -d -o "$user" -g "$group" -m 700 "$home/.ssh"
-[ -e "$keys" ] || install -o "$user" -g "$group" -m 600 /dev/null "$keys"
+keys=$deployer_home/.ssh/authorized_keys
+host_key=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)
 make_key=y
-if grep -q ' lookly-github-deploy$' "$keys"; then
+if [ -s "$keys" ]; then
   printf 'GitHub already has a deployment key for this server. Make a new one (the old one stops working)? [y/N] ' >&2
   IFS= read -r make_key || make_key=n
 fi
@@ -223,23 +326,47 @@ case "$make_key" in
   [Yy]*)
     work=$(mktemp -d)
     ssh-keygen -q -t ed25519 -N '' -C lookly-github-deploy -f "$work/key"
-    { grep -v ' lookly-github-deploy$' "$keys" || true
-      printf 'restrict,command="/usr/local/sbin/lookly-deploy" %s\n' "$(cat "$work/key.pub")"; } > "$work/authorized_keys"
-    install -o "$user" -g "$group" -m 600 "$work/authorized_keys" "$keys"
-    host_key=$(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)
-    printf '\nAdd two repository secrets in GitHub: Settings > Secrets and variables > Actions >\n'
-    printf 'New repository secret. Copy each value exactly. Do not send them to anyone and\n'
-    printf 'do not paste them into a chat.\n\n'
-    printf '1) Name: DEPLOY_SSH_KEY\n   Value: all the lines between the two dashed lines, BEGIN and END included:\n'
-    printf -- '--------------------------------------------------------------------------\n'
-    cat "$work/key"
-    printf -- '--------------------------------------------------------------------------\n\n'
-    printf '2) Name: DEPLOY_SERVER\n   Value (one line):\n%s@%s %s\n\n' "$user" "$domain" "$host_key"
+    printf 'restrict,command="/usr/local/sbin/lookly-deploy" %s\n' "$(cat "$work/key.pub")" >"$work/authorized_keys"
+    install -o root -g root -m 644 "$work/authorized_keys" "$keys"
+    # Log in with the new key the way GitHub will, before it is shown.
+    printf 'lookly-check %s\n' "$host_key" >"$work/known_hosts"
+    checked=''
+    for address in 127.0.0.1 "$domain"; do
+      if ssh -i "$work/key" -p "$ssh_port" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=10 \
+        -o StrictHostKeyChecking=yes -o HostKeyAlias=lookly-check -o UserKnownHostsFile="$work/known_hosts" \
+        -o GlobalKnownHostsFile=/dev/null -- "$deployer@$address" check; then
+        checked=y
+        break
+      fi
+    done
+    if [ -z "$checked" ]; then
+      rm -f "$keys"
+      fail "SSH refused the new deployment key on port $ssh_port (above). sshd's settings: $(printf '%s\n' "$sshd_settings" | grep -E '^(pubkeyauthentication|authorizedkeysfile|strictmodes|usepam) ' | tr '\n' ' ')"
+    fi
+    owner_repo=${url#https://github.com/}
+    owner_repo=${owner_repo%.git}
+    server=$deployer@$domain
+    [ "$ssh_port" = 22 ] || server=$server:$ssh_port
+    {
+      printf '\nIn GitHub, open https://github.com/%s/settings/environments\n' "$owner_repo"
+      printf '1) New environment, name: server\n'
+      printf '2) Required reviewers: tick it and add yourself (%s): each deployment waits for your approval.\n' "${owner_repo%%/*}"
+      printf '3) Deployment branches and tags: Selected branches and tags > Add rule: %s\n' "$branch"
+      printf '4) Environment secrets > Add environment secret, twice. Copy each value exactly.\n'
+      printf '   Do not send them to anyone and do not paste them into a chat.\n\n'
+      printf '   Name: DEPLOY_SSH_KEY\n   Value: all the lines between the two dashed lines, BEGIN and END included:\n'
+      printf -- '--------------------------------------------------------------------------\n'
+      cat "$work/key"
+      printf -- '--------------------------------------------------------------------------\n\n'
+      printf '   Name: DEPLOY_SERVER\n   Value (one line):\n%s %s\n\n' "$server" "$host_key"
+    } >/dev/tty
     rm -rf "$work"
-    printf 'Press Enter once both secrets are saved in GitHub (the screen is then cleared)... ' >&2
+    work=''
+    printf 'Press Enter once both secrets are saved in GitHub (the screen and its scrollback are then cleared)... ' >/dev/tty
     IFS= read -r _ || true
-    clear 2>/dev/null || true
+    printf '\033[H\033[2J\033[3J' >/dev/tty
     echo "Deployment key installed; its private half is no longer on this server."
+    echo "Close this terminal window when you are done, and clear the clipboard history if you use one."
     ;;
   *) echo "The existing deployment key is kept." ;;
 esac
@@ -250,8 +377,8 @@ Done. Lookly runs at:
   Website:      https://$domain
   Admin panel:  https://$domain/admin/login
   Health:       https://$domain/api/health
-New version: GitHub > Actions > Deploy > Run workflow
-Commands here, from this directory: sudo deploy/compose.sh ps | sudo deploy/compose.sh logs -f api
+New version: GitHub > Actions > Deploy > Run workflow (then approve it)
+Commands here: cd $target, then sudo deploy/compose.sh ps | sudo deploy/compose.sh logs -f api
 EOF
 if [ -e /var/run/reboot-required ]; then
   echo "The system updates need a restart: sudo reboot (Lookly starts again by itself)."

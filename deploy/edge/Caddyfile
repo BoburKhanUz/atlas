@@ -1,0 +1,9 @@
+# The server's shared entrance (docs/deploy/server-layout.md). One file per
+# site in /opt/edge/sites/, for example lookly.caddy:
+#   lookly.uz {
+#   	reverse_proxy lookly:80
+#   }
+# Caddy obtains and renews each domain's certificate, redirects HTTP to HTTPS
+# and sets X-Forwarded-For to the visitor's address (any value the visitor sent
+# is replaced). Apply a change with: sudo /opt/edge/reload.sh
+import /etc/caddy/sites/*.caddy

@@ -79,6 +79,38 @@ chmod +x "$shim/openssl"
 check "new-server-env writes nothing when openssl fails" sh -c '! echo "$1" | PATH="$2:$PATH" deploy/new-server-env.sh staging.example.com 2>/dev/null && [ ! -e deploy/server.env ] && ! ls deploy/server.env.?????? >/dev/null 2>&1' sh "$fake_key" "$shim"
 rm -rf "$shim"
 
+# The server overlay publishes no port at all: the shared entrance (deploy/edge)
+# owns 80 and 443 and reaches Lookly's Caddy on the network edge as "lookly",
+# whose X-Forwarded-For it believes.
+settings staging
+server_config=$(deploy/compose.sh config --format json)
+check "no service publishes a port on a server" sh -c '! printf "%s" "$1" | grep -q "\"published\""' sh "$server_config"
+check "Lookly's Caddy is on the network edge as lookly" sh -c 'printf "%s" "$1" | python3 -I -c "import json,sys; d=json.load(sys.stdin); c=d[\"services\"][\"caddy\"]; assert c[\"networks\"][\"edge\"][\"aliases\"]==[\"lookly\"]; assert d[\"networks\"][\"edge\"][\"external\"] is True; assert c[\"environment\"][\"TRUSTED_PROXIES\"]==\"private_ranges\"; assert c[\"environment\"][\"SITE_ADDRESS\"]==\":80\""' sh "$server_config"
+check "the entrance's compose file is valid" docker compose -f deploy/edge/compose.yml config --quiet
+
+# deploy/remote-deploy.sh as GitHub's key reaches it (not root): only "check"
+# and "deploy <40 hex digits>" go on to sudo, with nothing else attached.
+shim=$(mktemp -d)
+chmod 755 "$shim"
+printf '#!/bin/sh\necho "sudo $*"\n' > "$shim/sudo"
+chmod 755 "$shim/sudo"
+not_root() { # the request path runs only for a user that is not root
+  if [ "$(id -u)" -eq 0 ]; then setpriv --reuid=65534 --regid=65534 --clear-groups -- "$@"; else "$@"; fi
+}
+request() { not_root env PATH="$shim:$PATH" SSH_ORIGINAL_COMMAND="$1" sh deploy/remote-deploy.sh 2>/dev/null; }
+forwards() { [ "$(request "$1")" = "sudo -n /usr/local/sbin/lookly-deploy $2" ]; }
+refuses() { ! out=$(request "$1") && [ -z "$out" ]; }
+sha=0123456789abcdef0123456789abcdef01234567
+check "remote-deploy: deploy <commit> goes to sudo" forwards "deploy $sha" "deploy $sha"
+check "remote-deploy: check goes to sudo" forwards check check
+for bad in "" "deploy" "deploy " "deploy ${sha%?}" "deploy ${sha}0" "deploy $(printf '%s' "$sha" | tr a-f A-F)" \
+  "deploy $sha
+--all" "deploy --all
+$sha" "deploy $sha;id" "deploy  $sha" "check now" "sh" "scp -t /tmp"; do
+  check "remote-deploy refuses: $(printf '%s' "$bad" | tr '\n' '|')" refuses "$bad"
+done
+rm -rf "$shim"
+
 if [ "$failures" -gt 0 ]; then
   echo "compose-test: $failures failed" >&2
   exit 1

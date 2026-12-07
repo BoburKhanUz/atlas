@@ -2,14 +2,17 @@
 
 Status: **not provisioned yet** (owner decision 2026-11-28: the deployment to the VPS is a later stage). The stack below was run locally on 2026-11-28 with the files of this repository: `lookly migrate`, the API, the worker, the website and Caddy, checked through Caddy by `deploy/check-stack.py` (also run by CI on every push), and a backup and restore. HTTPS on a real domain and the phone against it are not checked yet. The staging contract is in [`docs/ai/staging.md`](../ai/staging.md); every variable an operator sets is described in [`deploy/server.env.example`](../../deploy/server.env.example) and [`.env.example`](../../.env.example) (the website's `LOOKLY_API_INTERNAL_URL` is fixed in `docker-compose.yml`).
 
-The stack (`docker-compose.yml`): PostgreSQL 16; `migrate` (the Go image, `lookly migrate`, once per start); `api` (`lookly serve`); `worker` (`lookly worker`: reset mail, the purge of a deleted account's images, the hourly cleanup and storage sweep); `web` (the website: landing page, legal pages, the reset-link page; the landing page reads its store links from `http://api:8080`, so its badges say "Tez kunda" while the API is down); `caddy`, the only published service, which sends `/api/*` to the API and everything else to the website.
+The stack (`docker-compose.yml`): PostgreSQL 16; `migrate` (the Go image, `lookly migrate`, once per start); `api` (`lookly serve`); `worker` (`lookly worker`: reset mail, the purge of a deleted account's images, the hourly cleanup and storage sweep); `web` (the website: landing page, legal pages, the reset-link page; the landing page reads its store links from `http://api:8080`, so its badges say "Tez kunda" while the API is down); `caddy`, Lookly's entry point, which sends `/api/*` to the API and everything else to the website. On a server no service of the stack publishes a port: the server's shared entrance (`/opt/edge`, from `deploy/edge/`) holds ports 80 and 443 and the HTTPS certificates of every project on the server, and passes the domain's requests to Lookly's Caddy over the Docker network `edge`. The layout, and how another project is added to the same server: [`server-layout.md`](server-layout.md).
 
 Files:
 
 | File | Purpose |
 |---|---|
-| `deploy/compose.server.yml` | Overlay on `docker-compose.yml`: Caddy on ports 80/443 for `ATLAS_DOMAIN`, no database port on the host, `LOOKLY_ENV` required, `PUBLIC_BASE_URL` from the domain, restart policies, log rotation (5 × 10 MB per container) |
-| `deploy/Caddyfile` | The routing, and HTTPS for `ATLAS_DOMAIN`: Caddy obtains and renews the certificate and sends HSTS (the apps set their other security headers) |
+| `deploy/compose.server.yml` | Overlay on `docker-compose.yml`: no port on the host at all, Lookly's Caddy on the network `edge` as `lookly`, `LOOKLY_ENV` required, `PUBLIC_BASE_URL` from the domain, restart policies, log rotation (5 × 10 MB per container) |
+| `deploy/Caddyfile` | Lookly's routing on plain http port 80, HSTS (the apps set their other security headers), and the visitor's address as the only `X-Forwarded-For` entry for the API; on a server it believes the entrance's header (`TRUSTED_PROXIES`) |
+| `deploy/edge/` | The server's shared entrance (Caddy on 80/443 for every project; [`server-layout.md`](server-layout.md)), copied to `/opt/edge` once |
+| `deploy/setup-server.sh`, `deploy/new-server-env.sh` | The one-script setup below |
+| `deploy/remote-deploy.sh` | The server's side of the Deploy workflow, installed as `/usr/local/sbin/lookly-deploy` |
 | `deploy/server.env.example` | Settings template with the AI configuration (OpenAI only, owner decision 2026-11-27); copied to `deploy/server.env` (git-ignored) on the server |
 | `deploy/compose.sh` | `docker compose` with the base file, the overlay and `deploy/server.env`; refuses a `LOOKLY_ENV` other than `staging` or `production` and stamps the images with the checked-out commit (shown by `/api/health`) |
 | `deploy/check-stack.py` | Checks a running stack through Caddy: routing, security headers, sign-up, an upload and its signed image, a reset request; it creates and deletes one test account, and refuses an address other than this machine without `--remote` |
@@ -36,18 +39,20 @@ cd atlas
 sudo deploy/setup-server.sh <domain>
 ```
 
-The clone needs no key while the repository is public; for a private one, use a deploy key or a read-only token as in step 2. The script refuses a domain that is not a lower-case host name and warns when the server has less than about 4 GB of memory or 20 GB of free disk. Then it:
+The clone needs no key while the repository is public (a private repository needs a read-only deploy key on the server, which the script does not set up). The script refuses a domain that is not a lower-case host name, output that goes to a pipe or a file (it shows a key once), SSH settings that would refuse GitHub's key (`AllowUsers`, `AllowGroups`, `PubkeyAuthentication no`), and warns when the server has less than about 4 GB of memory or 20 GB of free disk. Then it:
 
-- updates the system (waiting while cloud-init holds the package lock) and installs Docker (refusing the snap package);
+- clones the same branch and commit into `/opt/lookly`, owned by root, and continues from there: a deployment builds and runs as root, so only root may change its files. The clone it was started from is not used again and can be deleted;
+- updates the system (waiting while cloud-init holds the package lock), installs Docker (refusing the snap package) and limits every container's logs (`/etc/docker/daemon.json`, 5 × 10 MB, when the file does not exist yet);
 - opens only SSH (port 22 and any other port sshd listens on), HTTP and HTTPS in ufw;
+- installs and starts the shared entrance in `/opt/edge` if the server has none (it refuses when another program already holds port 80 or 443);
 - writes `deploy/server.env` (`deploy/new-server-env.sh`): `LOOKLY_ENV=staging`, the domain, every secret generated with `openssl` and never shown, and the OpenAI key typed without echo (it shows only the key's length and last four characters);
 - waits up to 15 minutes until the domain points to the server's public IPv4, and warns about an IPv6 (AAAA) record. On a provider that puts the server behind NAT it asks for the public address; it can also be given as `sudo LOOKLY_PUBLIC_IP=<address> deploy/setup-server.sh <domain>`;
-- builds and starts the stack, waits up to 5 minutes for HTTPS, and asks for the first Super Admin (e-mail, name, password typed twice without echo; three tries);
-- prepares the deployment from GitHub (below): it installs `deploy/remote-deploy.sh` as `/usr/local/sbin/lookly-deploy`, records the checkout and its branch in `/etc/lookly-deploy.conf`, lets the sudo user run that one command as root without a password (`/etc/sudoers.d/lookly-deploy`), puts a new key in that user's `authorized_keys` that can run nothing else (`restrict,command="/usr/local/sbin/lookly-deploy"`), and prints the two repository secrets once; the private half of the key is then deleted from the server.
+- builds and starts the stack, writes `/opt/edge/sites/lookly.caddy` (the domain to `lookly:80`) and applies it with `/opt/edge/reload.sh`, which checks the whole configuration first and takes a refused file back; waits up to 5 minutes for HTTPS; asks for the first Super Admin (e-mail, name, password typed twice without echo; three tries);
+- prepares the deployment from GitHub (below) and shows its two secrets once.
 
-Run again, it keeps `deploy/server.env` and the Docker installation and repeats the other steps, which are safe to repeat; it refuses a `deploy/server.env` that is not `LOOKLY_ENV=staging`. Mail stays `disabled` and storage `local`: edit `deploy/server.env` for SMTP or R2 later, then `sudo deploy/compose.sh up -d`.
+Run again from `/opt/lookly` (`cd /opt/lookly && sudo deploy/setup-server.sh <domain>`), it keeps `deploy/server.env`, Docker and the entrance and repeats the other steps, which are safe to repeat; it refuses a `deploy/server.env` that is not `LOOKLY_ENV=staging`, and does not run while a deployment runs. Mail stays `disabled` and storage `local`: edit `deploy/server.env` for SMTP or R2 later, then `sudo deploy/compose.sh up -d`.
 
-After a quick setup the checkout belongs to the sudo user and `deploy/server.env` to root, and the sudo user is not in the docker group. So every `deploy/compose.sh` and `deploy/backup.sh` command below runs with `sudo` (`compose.sh` says so when it cannot read the settings), the backup's cron entry goes in root's crontab (`sudo crontab -e`), the log stream in step 4 runs as `ssh -t <server> 'cd atlas && sudo deploy/compose.sh logs ...'`, and a manual `git pull` runs without `sudo`, so `.git` keeps its owner (a deployment from GitHub checks out a commit, so check out the branch again before pulling by hand). CI's docker job tests `deploy/new-server-env.sh` and `deploy/compose.sh` (`deploy/compose-test.sh`); the script as a whole was not yet run on a real server.
+After a quick setup every command below runs in `/opt/lookly` with `sudo` (`compose.sh` says so when it cannot read the settings): `deploy/compose.sh`, `deploy/backup.sh` (its cron entry goes in root's crontab, `sudo crontab -e`) and `git`. The log stream in step 4 runs as `ssh -t <server> 'cd /opt/lookly && sudo deploy/compose.sh logs ...'`. CI's docker job tests `deploy/new-server-env.sh`, `deploy/compose.sh`, the server overlay, the entrance's files and the deploy command's request check (`deploy/compose-test.sh`); the script as a whole was not yet run on a real server.
 
 ## 1. Prepare the server (once)
 
@@ -65,7 +70,7 @@ sudo ufw allow 443/udp
 sudo ufw enable
 ```
 
-Ports that Docker publishes bypass ufw. The overlay therefore publishes only 80 and 443; PostgreSQL, the API and the website are reachable only inside the Compose network. The overlay uses Compose's `!reset` tag; it was checked with Docker Compose v5.3.1, so use the current Compose plugin that the script installs.
+Ports that Docker publishes bypass ufw. The overlay therefore publishes none: only the shared entrance publishes 80 and 443 ([`server-layout.md`](server-layout.md)), and PostgreSQL, the API and the website are reachable only inside the Compose network. Without the quick setup, install the entrance by hand as `server-layout.md` shows before step 3. The overlay uses Compose's `!reset` tag; it was checked with Docker Compose v5.3.1, so use the current Compose plugin that the script installs.
 
 ## 2. Code and settings
 
@@ -98,7 +103,7 @@ deploy/compose.sh ps
 curl -fsS "https://<ATLAS_DOMAIN>/api/health"
 ```
 
-Order: PostgreSQL starts; `migrate` makes or continues the schema and exits; the API and the worker start (each refuses to start when a secret, the storage, the mail or the AI configuration is invalid, and `deploy/compose.sh logs api` names the variable); the website starts; Caddy starts once the API and the website are healthy and obtains the certificate. The second command waits for the services that have a health check (the worker has none; older Compose versions refuse to wait for it). Certificate problems (DNS not pointing here, port 80 closed) show in `deploy/compose.sh logs caddy`. Caddy's `reverse_proxy` sets no response timeout by default and `deploy/Caddyfile` sets none, which ADR 0011 relies on: the garment analysis, the stylist and the outfit ranking wait for the AI provider inside the request (up to about 60 s), so the proxy's timeouts must stay above 60 s if any are ever added.
+Order: PostgreSQL starts; `migrate` makes or continues the schema and exits; the API and the worker start (each refuses to start when a secret, the storage, the mail or the AI configuration is invalid, and `deploy/compose.sh logs api` names the variable); the website starts; Caddy starts once the API and the website are healthy. The entrance obtains the certificate as soon as `/opt/edge/sites/lookly.caddy` names the domain. The second command waits for the services that have a health check (the worker has none; older Compose versions refuse to wait for it). Certificate problems (DNS not pointing here, port 80 closed) show in `sudo docker compose -f /opt/edge/compose.yml logs caddy`. Caddy's `reverse_proxy` sets no response timeout by default and neither `deploy/Caddyfile` nor the entrance sets one, which ADR 0011 relies on: the garment analysis, the stylist and the outfit ranking wait for the AI provider inside the request (up to about 60 s), so the proxy's timeouts must stay above 60 s if any are ever added.
 
 ### The first Super Admin
 
@@ -131,7 +136,7 @@ It holds no key. With the stack's AI on (the template's staging settings), its o
 
 ```bash
 # The API's log streams into a file on this machine during the run (the log step reads it at the end):
-ssh <server> 'cd atlas && deploy/compose.sh logs -f --no-color --no-log-prefix --since 1m api' > /path/outside/repo/staging.log &
+ssh <server> 'cd /opt/lookly && sudo deploy/compose.sh logs -f --no-color --no-log-prefix --since 1m api' > /path/outside/repo/staging.log &
 cd apps/web
 STAGING_BASE_URL=https://<ATLAS_DOMAIN> STAGING_SMOKE_PROVIDER=real STAGING_SMOKE_REAL_PROVIDER_OPT_IN=1 \
   STAGING_SMOKE_LOG_FILE=/path/outside/repo/staging.log LOOKLY_BINARY=<built lookly> \
@@ -155,21 +160,35 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk   # or copy the APK
 
 ## Deploy from GitHub
 
-After a quick setup, a new version goes to the server with GitHub > Actions > **Deploy** > Run workflow, on the branch the server was set up with (`.github/workflows/deploy.yml`). Only by hand: each deployment is the owner's decision, and on production one needs the owner's go-ahead (CLAUDE.md rule 8). The workflow:
+After a quick setup, a new version goes to the server with GitHub > Actions > **Deploy** > Run workflow on the branch the server was set up with, then the owner's approval of the run (`.github/workflows/deploy.yml`). Only by hand: each deployment is the owner's decision, and on production one needs the owner's go-ahead (CLAUDE.md rule 8), which also covers the database migrations every deployment runs.
 
-1. refuses a commit whose CI did not pass;
-2. logs in with `DEPLOY_SSH_KEY`, checking the server's host key from `DEPLOY_SERVER` (`user@host` and the key `deploy/setup-server.sh` printed), and asks `deploy <commit>`;
-3. on the server, `lookly-deploy` accepts only a full commit id of the configured branch, fetches and checks it out as the checkout's owner, runs the two `deploy/compose.sh up` commands of step 6, and removes the unnamed images of earlier versions; one deployment runs at a time;
+**Once, in GitHub** (the setup script shows these steps with the repository's link): Settings > Environments > New environment `server`; Required reviewers: the owner (each run waits for the owner's approval); Deployment branches and tags: the deployed branch only; then the two environment secrets `DEPLOY_SSH_KEY` and `DEPLOY_SERVER`. Environment secrets are given only to a job that names the environment, from an allowed branch, after the approval, so another workflow or branch cannot read the key, as it could read a repository secret.
+
+The workflow:
+
+1. refuses a commit whose latest CI run for a push to that branch did not pass;
+2. cleans the secrets of what copying from a terminal adds (carriage returns, spaces, a line break), checks the key, and logs in as `lookly-deploy`, checking the server's host key from `DEPLOY_SERVER` (`lookly-deploy@host[:port]` and the key), and asks `deploy <commit>`;
+3. on the server, `lookly-deploy` accepts only `check` and `deploy <40 hex digits>`. It fetches the branch from the GitHub address in `/etc/lookly-deploy.conf` and deploys only the branch's latest commit (an older one would be a downgrade), refuses local changes in `/opt/lookly`, checks the commit out on the branch, runs the two `deploy/compose.sh up` commands of step 6, and removes unnamed images and build cache older than a week. One deployment runs at a time. It runs in its own session with its output in `/var/log/lookly-deploy.log`, so a cancelled run or a dropped connection does not stop it half-way;
 4. waits until `https://<host>/api/health` shows the commit's version.
 
-The two secrets are added once under Settings > Secrets and variables > Actions. A new key (the old one stops working): run `sudo deploy/setup-server.sh <domain>` again and answer `y` at the key question, then replace `DEPLOY_SSH_KEY`. Tested here against a local sshd: the key runs nothing but the deploy command, a wrong host key is refused, other requests, other branches' commits and a second deployment at the same time are refused; not yet run against the real server.
+How the server side is limited: `lookly-deploy` is a system user with no password; its only key, in a root-owned `/var/lib/lookly-deploy/.ssh/authorized_keys`, can run nothing but `/usr/local/sbin/lookly-deploy` (`restrict,command=...`: no shell, no forwarding, no terminal); `/etc/sudoers.d/lookly-deploy` lets it run that one command as root; root's script uses only root's files. Before showing the key, the setup logs in with it once (`check`), so a refused key is found on the server, not in GitHub.
+
+- **A new key** (the old one stops working): `cd /opt/lookly && sudo deploy/setup-server.sh <domain>` again (it updates the system and rebuilds; answer `n` at the admin question), answer `y` at the key question, then replace `DEPLOY_SSH_KEY` in the environment.
+- **A changed `deploy/remote-deploy.sh`** reaches the server only when the setup runs again, which installs it.
+- **A failed or interrupted deployment:** run Deploy again (the log of the last one: `sudo cat /var/log/lookly-deploy.log`).
+- **Going back to an earlier version:** there is no button; revert the change on the branch (a new commit), let CI pass, and deploy that.
+
+The deploy command was tested here on 2026-12-07 against a local sshd, with the user, key and sudo rule as the setup makes them and Docker replaced by a stub: `check` and `deploy` work over SSH; a shell, other requests, an older commit, local changes, a second deployment at the same time and a clone not owned by root are refused; the account cannot change its key or run anything else with sudo; a deployment finishes when the SSH client is killed half-way. Not yet run against the real server.
 
 ## 6. Deploy a new version
 
+With the quick setup: GitHub > Actions > Deploy (above). By hand, on the server:
+
 ```bash
-git pull
-deploy/compose.sh up -d --build
-deploy/compose.sh up -d --wait api web caddy
+cd /opt/lookly
+sudo git pull
+sudo deploy/compose.sh up -d --build
+sudo deploy/compose.sh up -d --wait api web caddy
 ```
 
 `migrate` runs again before the API and the worker restart; each gets 25 s to finish what it is doing, and requests fail for the seconds the API restarts. Rate limits and the job queue are in PostgreSQL, so nothing is lost on a restart. The worker has no health check: Compose restarts it when it exits, and its log shows failing jobs (`deploy/compose.sh logs worker`).
@@ -186,7 +205,7 @@ Since P0 (docs/plan/P0-app-policy.md) a Super Admin sets the minimum per platfor
 deploy/backup.sh    # writes deploy/backups/<UTC time>/atlas.dump and uploads.tgz
 ```
 
-Copy each backup off the server (for example with `scp`). A daily cron entry: `0 3 * * * /path/to/atlas/deploy/backup.sh >> /path/to/backup.log 2>&1`. On production the backups hold personal data and need the same protection as the database. With `STORAGE_DRIVER=r2` the images are in the bucket, not in `uploads.tgz`.
+Copy each backup off the server (for example with `scp`). A daily cron entry (root's crontab after the quick setup): `0 3 * * * /opt/lookly/deploy/backup.sh >> /var/log/lookly-backup.log 2>&1`. On production the backups hold personal data and need the same protection as the database. With `STORAGE_DRIVER=r2` the images are in the bucket, not in `uploads.tgz`.
 
 Restore (replaces the current data):
 

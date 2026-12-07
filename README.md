@@ -37,7 +37,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open http://localhost:3000. Compose starts PostgreSQL 16, runs `lookly migrate` once, then the Go API, its worker, the website and Caddy, which sends `/api/*` to Go and everything else to the website. Images and the reset e-mails live in Docker volumes; Caddy's port and, for local tools, PostgreSQL's are published, on 127.0.0.1 only (a server publishes 80 and 443 alone). `python3 -I -B deploy/check-stack.py` checks a running stack through Caddy (CI runs it on every push). A server adds `deploy/compose.server.yml` for HTTPS: [`docs/deploy/staging.md`](docs/deploy/staging.md).
+Open http://localhost:3000. Compose starts PostgreSQL 16, runs `lookly migrate` once, then the Go API, its worker, the website and Caddy, which sends `/api/*` to Go and everything else to the website. Images and the reset e-mails live in Docker volumes; Caddy's port and, for local tools, PostgreSQL's are published, on 127.0.0.1 only (on a server Lookly publishes nothing: a shared entrance holds 80 and 443 for every project there, [`docs/deploy/server-layout.md`](docs/deploy/server-layout.md)). `python3 -I -B deploy/check-stack.py` checks a running stack through Caddy (CI runs it on every push). A server adds `deploy/compose.server.yml`: [`docs/deploy/staging.md`](docs/deploy/staging.md).
 
 ## Local development (without Docker)
 

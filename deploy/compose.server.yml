@@ -1,6 +1,7 @@
-# Server overlay for docker-compose.yml (staging and production): HTTPS through
-# Caddy on the domain, no database or app port on the host, restart policies,
-# bounded logs. Runbook: docs/deploy/staging.md. Always run it through
+# Server overlay for docker-compose.yml (staging and production): no port on the
+# host at all (the server's shared entrance, deploy/edge, ends HTTPS for the
+# domain and reaches Lookly's Caddy over the Docker network "edge" as "lookly";
+# docs/deploy/server-layout.md), restart policies, bounded logs. Runbook: docs/deploy/staging.md. Always run it through
 # deploy/compose.sh, which adds the base file, this file and deploy/server.env:
 #   deploy/compose.sh up -d --build
 
@@ -51,8 +52,20 @@ services:
     restart: unless-stopped
     logging: *logging
     environment:
-      SITE_ADDRESS: ${ATLAS_DOMAIN:?Set ATLAS_DOMAIN in deploy/server.env}
-    ports: !override
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      # Plain http on port 80 as locally (the base file's SITE_ADDRESS); the
+      # entrance's X-Forwarded-For is believed (deploy/Caddyfile).
+      TRUSTED_PROXIES: private_ranges
+    ports: !reset []
+    networks:
+      default:
+      edge:
+        # The name the entrance's site file uses (/opt/edge/sites/lookly.caddy);
+        # unique among the projects on this server.
+        aliases:
+          - lookly
+
+networks:
+  edge:
+    # Created by the entrance (deploy/edge/compose.yml); deploy/setup-server.sh
+    # starts it before Lookly.
+    external: true
