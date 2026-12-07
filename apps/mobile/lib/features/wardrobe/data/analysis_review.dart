@@ -1,7 +1,5 @@
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
-import 'package:built_collection/built_collection.dart';
-
 import '../../../core/analysis/confidence_rules.dart';
+import '../domain/wardrobe_item.dart';
 
 /// The detected attributes of a wardrobe item: the PATCHable fields of the
 /// contract and the server's confidence key for each (`color` → `colors`).
@@ -35,7 +33,7 @@ enum ItemAttribute {
 }
 
 /// Confidence level per attribute; unknown keys are ignored.
-Map<ItemAttribute, ConfidenceLevel> confidenceLevels(BuiltMap<String, num> confidences) => {
+Map<ItemAttribute, ConfidenceLevel> confidenceLevels(Map<String, num> confidences) => {
   for (final e in confidences.entries) ?ItemAttribute.fromConfidenceKey(e.key): ConfidenceRules.levelOf(e.value),
 };
 

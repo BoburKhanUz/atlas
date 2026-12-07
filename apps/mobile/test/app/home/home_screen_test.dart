@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem, standardSerializers;
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:atlas_mobile/features/stylist/presentation/chat_screen.dart';
@@ -237,9 +236,7 @@ void main() {
       unawaited(c.read(wardrobeListProvider.notifier).refresh());
       await settle(tester);
       expect(h.backend.calls(homeGenerate), 1, reason: 'the same clothes: nothing new to ask');
-      c
-          .read(wardrobeListProvider.notifier)
-          .insert(standardSerializers.deserializeWith(WardrobeItem.serializer, itemJson('new'))!);
+      c.read(wardrobeListProvider.notifier).insert(itemFrom(itemJson('new')));
       await settle(tester);
       expect(h.backend.calls(homeGenerate), 2);
     });

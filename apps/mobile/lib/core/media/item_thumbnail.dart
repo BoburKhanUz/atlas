@@ -6,11 +6,24 @@ import '../widgets/signed_image.dart';
 SignedImageRef? thumbnailOf(WardrobeItem item) {
   final image = item.primaryImage ?? item.images.firstOrNull;
   if (image == null) return null;
-  final thumb = image.thumbnailUrl;
-  return SignedImageRef(
+  return thumbnailRef(
     imageId: image.id,
-    url: thumb ?? image.url,
+    url: image.url,
+    thumbnailUrl: image.thumbnailUrl,
     expiresAt: image.urlExpiresAt,
-    variant: thumb != null ? ImageVariant.thumbnail : ImageVariant.display,
   );
 }
+
+/// Thumbnail reference of one stored image: its 400 px rendition
+/// ([thumbnailUrl]) when there is one, else its display rendition ([url]).
+SignedImageRef thumbnailRef({
+  required String imageId,
+  required String url,
+  required String? thumbnailUrl,
+  required DateTime expiresAt,
+}) => SignedImageRef(
+  imageId: imageId,
+  url: thumbnailUrl ?? url,
+  expiresAt: expiresAt,
+  variant: thumbnailUrl != null ? ImageVariant.thumbnail : ImageVariant.display,
+);

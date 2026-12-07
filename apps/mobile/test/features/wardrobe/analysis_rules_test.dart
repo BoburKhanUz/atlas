@@ -2,19 +2,19 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
-import 'package:atlas_api/atlas_api.dart';
+import 'package:atlas_api/atlas_api.dart' show WardrobeItemPatchRequestFitEnum;
 import 'package:atlas_mobile/core/analysis/confidence_rules.dart';
 import 'package:atlas_mobile/core/media/sha256.dart';
 import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart';
 import 'package:atlas_mobile/features/wardrobe/data/item_edit.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_catalog.dart';
-import 'package:built_collection/built_collection.dart';
+import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_item.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'wardrobe_fixtures.dart';
 
-WardrobeItem item({Map<String, Object?>? confidences, List<Map<String, Object?>>? log}) => standardSerializers
-    .deserializeWith(WardrobeItem.serializer, itemJson('i1', confidences: confidences, correctionLog: log))!;
+WardrobeItem item({Map<String, Object?>? confidences, List<Map<String, Object?>>? log}) =>
+    itemFrom(itemJson('i1', confidences: confidences, correctionLog: log));
 
 Map<String, Object?> _contractEnumsOf(String schema) {
   final doc = jsonDecode(File('../../docs/api/openapi.json').readAsStringSync()) as Map<String, Object?>;
@@ -65,7 +65,7 @@ void main() {
     });
 
     test('unknown keys are ignored', () {
-      final levels = confidenceLevels(BuiltMap<String, num>({'category': 0.1, 'sparkle': 0.01, 'colors': 0.0}));
+      final levels = confidenceLevels({'category': 0.1, 'sparkle': 0.01, 'colors': 0.0});
       expect(levels, {ItemAttribute.category: ConfidenceLevel.low});
     });
 
@@ -95,10 +95,11 @@ void main() {
     });
 
     test('acknowledging never changes the item (server data)', () {
-      final i = item(confidences: lowConfidences);
-      final before = standardSerializers.serializeWith(WardrobeItem.serializer, i);
+      final json = itemJson('i1', confidences: lowConfidences);
+      final i = itemFrom(json);
+      final before = itemFrom(json);
       attributesToReview(i, acknowledged: ItemAttribute.values.toSet());
-      expect(standardSerializers.serializeWith(WardrobeItem.serializer, i), before);
+      expect(i, before);
     });
   });
 

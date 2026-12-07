@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +9,6 @@ import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
 import '../../../core/design/weather_visuals.dart';
 import '../../../core/format/uzbek_date.dart';
-import '../../../core/media/item_thumbnail.dart';
 import '../../../core/network/nullable_text.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/weather/presentation/weather_card.dart';
@@ -24,6 +22,8 @@ import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/sparkle_cluster.dart';
 import '../../../core/widgets/stylist_avatar.dart';
 import '../../../features/outfits/providers.dart';
+import '../../../features/wardrobe/domain/wardrobe_item.dart';
+import '../../../features/wardrobe/presentation/item_images.dart';
 import '../../../features/wardrobe/providers.dart';
 import '../../router.dart';
 import '../domain/weather_tip.dart';
@@ -595,7 +595,7 @@ class _WardrobeTile extends ConsumerWidget {
     // before the whole wardrobe was ever loaded.
     final failed = overview == null && s.failure != null;
     final count = overview?.count;
-    final thumbs = [for (final item in overview?.newest ?? const <WardrobeItem>[]) ?thumbnailOf(item)];
+    final thumbs = [for (final item in overview?.newest ?? const <WardrobeItem>[]) ?itemThumbnail(item)];
     return LooklyCard(
       key: const Key('home.wardrobe'),
       onTap: () => context.go(AtlasRoutes.wardrobe),

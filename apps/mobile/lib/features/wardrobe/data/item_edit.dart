@@ -1,6 +1,7 @@
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem, WardrobeItemPatchRequest, standardSerializers;
+import 'package:atlas_api/atlas_api.dart' show WardrobeItemPatchRequest, standardSerializers;
 import 'package:flutter/foundation.dart';
 
+import '../domain/wardrobe_item.dart';
 import 'analysis_review.dart';
 import 'wardrobe_catalog.dart';
 
@@ -32,11 +33,11 @@ class ItemDraft {
   factory ItemDraft.of(WardrobeItem i) => ItemDraft(
     category: i.category,
     subcategory: i.subcategory,
-    colors: i.colors.toList(),
+    colors: i.colors,
     pattern: i.pattern,
     material: i.material,
     style: i.style,
-    season: i.season.toList(),
+    season: i.season,
     sleeveLength: i.sleeveLength,
     fit: i.fit,
     formality: i.formality,

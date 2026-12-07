@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -16,7 +15,8 @@ import '../../../core/session/providers.dart';
 import '../data/analysis_review.dart';
 import '../data/pending_upload_store.dart';
 import '../data/upload_job.dart';
-import '../data/wardrobe_repository.dart';
+import '../domain/upload_result.dart';
+import '../domain/wardrobe_item.dart';
 import '../providers.dart';
 
 /// The add-item lifecycle. Analysis happens inside the upload request, so
@@ -150,7 +150,7 @@ class AddItemController extends Notifier<AddItemState> {
     ref.listen(wardrobeItemUpdatesProvider, (_, updated) {
       final current = state.item;
       if (updated == null || current == null || updated.id != current.id) return;
-      final result = UploadResult(item: updated, detection: state.result!.detection, replayed: state.result!.replayed);
+      final result = UploadResult(item: updated, analysis: state.result!.analysis, replayed: state.result!.replayed);
       state = _settled(state.copyWith(result: result));
     });
     unawaited(Future.microtask(_recoverLostPhoto));

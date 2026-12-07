@@ -1,4 +1,3 @@
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/providers.dart';
@@ -6,11 +5,12 @@ import '../../core/session/providers.dart';
 import 'data/background_remover.dart';
 import 'data/pending_upload_store.dart';
 import 'data/wardrobe_repository.dart';
+import 'domain/wardrobe_item.dart';
 import 'presentation/add_item_controller.dart';
 import 'presentation/edit_item_controller.dart';
 import 'presentation/wardrobe_list_controller.dart';
 
-export 'presentation/wardrobe_list_controller.dart' show WardrobeOverview;
+export 'domain/wardrobe_list.dart' show WardrobeOverview;
 
 final wardrobeRepositoryProvider = Provider<WardrobeRepository>(
   (ref) => WardrobeRepository(ref.watch(atlasApiClientProvider)),

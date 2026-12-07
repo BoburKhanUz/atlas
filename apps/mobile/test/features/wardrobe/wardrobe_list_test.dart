@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show WardrobeItem, standardSerializers;
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/time/refresh_throttle.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/wardrobe_list_controller.dart';
@@ -277,7 +276,7 @@ void main() {
     final gate = h.backend.gates[P.wardrobe] = Gate();
     final reload = list.refreshUrls();
     await pumpEventQueue();
-    final uploaded = standardSerializers.deserializeWith(WardrobeItem.serializer, itemJson('new-1'))!;
+    final uploaded = itemFrom(itemJson('new-1'));
     list.insert(uploaded);
     list.remove('a');
     gate.open();

@@ -11,7 +11,7 @@ const allowed = 0;
 /// generated API models (lookly-flutter; the domain models come with M2).
 /// Until then the number of presentation files that import `atlas_api` may
 /// only go down. Lower [allowedApiModelFiles] when you remove some.
-const allowedApiModelFiles = 18;
+const allowedApiModelFiles = 10;
 
 /// [relative] (a Dart import) resolved against [fromDir], both under lib/.
 String _resolve(String fromDir, String relative) {
