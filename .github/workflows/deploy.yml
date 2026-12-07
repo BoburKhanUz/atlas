@@ -56,11 +56,23 @@ jobs:
           fi
           umask 077
           mkdir -p "$RUNNER_TEMP/ssh"
-          # Copying from a terminal can add carriage returns, spaces or a line
-          # break; take them out, then check what is left.
-          printf '%s\n' "$DEPLOY_SSH_KEY" | tr -d '\r' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; /^$/d' > "$RUNNER_TEMP/ssh/key"
+          # Copying from a terminal can join the key's lines, or add spaces,
+          # carriage returns or line breaks: keep only what lies between the
+          # BEGIN and END lines, drop every space and line break, and lay the
+          # key out again in lines of 70 characters.
+          begin='-----BEGIN OPENSSH PRIVATE KEY-----'
+          end='-----END OPENSSH PRIVATE KEY-----'
+          flat=$(printf '%s' "$DEPLOY_SSH_KEY" | tr '\r\n\t' '   ')
+          case "$flat" in
+            *"$begin"*"$end"*) ;;
+            *) echo "::error::DEPLOY_SSH_KEY lacks the line $begin or $end; copy the key again from the setup, those two lines included."; exit 1 ;;
+          esac
+          body=${flat#*"$begin"}
+          body=$(printf '%s' "${body%%"$end"*}" | tr -d ' ')
+          case "$body" in '' | *[!A-Za-z0-9+/=]*) echo "::error::DEPLOY_SSH_KEY has characters a key does not have between its BEGIN and END lines (${#body} characters there); copy it again from the setup."; exit 1 ;; esac
+          { echo "$begin"; printf '%s\n' "$body" | fold -w 70; echo "$end"; } > "$RUNNER_TEMP/ssh/key"
           if ! ssh-keygen -y -f "$RUNNER_TEMP/ssh/key" > /dev/null 2>&1; then
-            echo "::error::DEPLOY_SSH_KEY is not a valid private key; copy it again from the setup (BEGIN and END lines included)."
+            echo "::error::DEPLOY_SSH_KEY is not a valid private key (${#body} characters between its BEGIN and END lines; a key from the setup has about 310); a part may be missing: copy it again from the setup."
             exit 1
           fi
           set -f
