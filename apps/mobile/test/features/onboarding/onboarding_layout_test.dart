@@ -1,7 +1,7 @@
 import 'package:atlas_mobile/core/design/tokens.dart';
+import 'package:atlas_mobile/core/profile/options.dart';
 import 'package:atlas_mobile/core/widgets/lookly_choice_pill.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
-import 'package:atlas_mobile/features/onboarding/data/options.dart';
 import 'package:atlas_mobile/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';

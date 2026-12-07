@@ -9,7 +9,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/media/image_preparer.dart' show PreparedImage;
 import '../../../core/network/api_client.dart';
-import '../../outfits/data/generated_outfits.dart' show NullableText;
+import '../../../core/network/nullable_text.dart';
 
 extension on ColorAnalysisResponseColorProfileSecondaryConfidence? {
   num? get number => this?.anyOf.values.values.whereType<num>().firstOrNull;

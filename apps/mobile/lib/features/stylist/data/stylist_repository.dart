@@ -2,7 +2,7 @@ import 'package:atlas_api/atlas_api.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_client.dart';
-import '../../outfits/data/generated_outfits.dart' show NullableText;
+import '../../../core/network/nullable_text.dart';
 
 /// Limits of `StylistChatRequest`.
 abstract final class StylistLimits {

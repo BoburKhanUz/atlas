@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
-import '../data/profile_data.dart';
+import '../../../core/profile/profile_data.dart';
 import '../providers.dart';
 
 enum ProfileEditStatus { loading, editing, saving, failed, saved, loadFailed }

@@ -2,7 +2,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart' show Color;
 
-import '../../onboarding/data/options.dart';
+import '../../../core/profile/options.dart';
 
 /// Uzbek labels for the wardrobe values of the contract. Values the app does
 /// not know yet (a newer backend) are shown as they are.

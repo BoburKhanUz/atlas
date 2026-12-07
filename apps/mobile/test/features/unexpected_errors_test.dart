@@ -7,9 +7,9 @@
 // the error is gone.
 
 import 'package:atlas_mobile/core/network/api_failure.dart';
+import 'package:atlas_mobile/core/profile/options.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
-import 'package:atlas_mobile/features/onboarding/data/options.dart';
 import 'package:atlas_mobile/features/onboarding/onboarding_gate.dart';
 import 'package:atlas_mobile/features/onboarding/presentation/onboarding_controller.dart' as onboarding;
 import 'package:atlas_mobile/features/onboarding/providers.dart';

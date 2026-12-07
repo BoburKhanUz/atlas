@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-import '../../onboarding/data/options.dart';
+import 'options.dart';
 
 /// Limits of `ProfilePatchRequest` (the fields the contract lets the app
 /// read back; gender, fit, height etc. are NOT readable through

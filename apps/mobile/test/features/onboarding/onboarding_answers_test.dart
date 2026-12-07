@@ -2,9 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:atlas_api/atlas_api.dart';
+import 'package:atlas_mobile/core/profile/options.dart';
+import 'package:atlas_mobile/core/profile/profile_data.dart' show ProfileLimits;
 import 'package:atlas_mobile/features/onboarding/data/onboarding_answers.dart';
-import 'package:atlas_mobile/features/onboarding/data/options.dart';
-import 'package:atlas_mobile/features/profile/data/profile_data.dart' show ProfileLimits;
 import 'package:flutter_test/flutter_test.dart';
 
 Map<String, Object?> _patchSchema() {

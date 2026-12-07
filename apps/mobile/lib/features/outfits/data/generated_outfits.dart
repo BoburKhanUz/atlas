@@ -1,6 +1,5 @@
 import 'package:atlas_api/atlas_api.dart'
     show
-        ColorAnalysisResponseColorProfileContrastLevel,
         OutfitGenerateResponse,
         OutfitGenerateResponseOutfitsInner,
         OutfitGenerateResponseWeatherUsedAnyOf,
@@ -10,11 +9,7 @@ import 'package:built_value/serializer.dart' show DeserializationError;
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 
-/// The generated client types several nullable strings (`anyOf: [string,
-/// null]`) as this wrapper; [text] reads the string (or null).
-extension NullableText on ColorAnalysisResponseColorProfileContrastLevel? {
-  String? get text => this?.anyOf.values.values.whereType<String>().firstOrNull;
-}
+import '../../../core/network/nullable_text.dart';
 
 /// The answer of POST /api/v1/outfits/generate. Candidates are NOT stored
 /// on the server (they only have a `tempId`).

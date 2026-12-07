@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/profile/options.dart';
+import '../../../core/profile/profile_data.dart' show ProfileLimits;
 import '../../../core/widgets/atlas_brand.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/fitted_title.dart';
@@ -13,8 +15,6 @@ import '../../../core/widgets/lookly_choice_card.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
-import '../../profile/data/profile_data.dart' show ProfileLimits;
-import '../data/options.dart';
 import '../onboarding_gate.dart';
 import '../providers.dart';
 import 'onboarding_controller.dart';

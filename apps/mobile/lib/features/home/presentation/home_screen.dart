@@ -10,6 +10,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
 import '../../../core/design/weather_visuals.dart';
 import '../../../core/format/uzbek_date.dart';
+import '../../../core/network/nullable_text.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/lookly_card.dart';

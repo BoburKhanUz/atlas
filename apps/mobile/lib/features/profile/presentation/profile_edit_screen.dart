@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/profile/options.dart';
+import '../../../core/profile/profile_data.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_choice_card.dart';
@@ -12,8 +14,6 @@ import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../../onboarding/data/options.dart';
-import '../data/profile_data.dart';
 import '../providers.dart';
 import 'profile_edit_controller.dart';
 

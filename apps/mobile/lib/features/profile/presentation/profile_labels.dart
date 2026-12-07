@@ -1,4 +1,4 @@
-import '../../onboarding/data/options.dart';
+import '../../../core/profile/options.dart';
 
 /// Uzbek labels for colour-analysis values (unknown values shown as is).
 abstract final class ProfileLabels {

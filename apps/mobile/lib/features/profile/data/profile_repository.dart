@@ -1,8 +1,8 @@
 import 'package:atlas_api/atlas_api.dart' show ProfilePatchRequest, standardSerializers;
 
 import '../../../core/network/api_client.dart';
-import '../../onboarding/data/options.dart';
-import 'profile_data.dart';
+import '../../../core/profile/options.dart';
+import '../../../core/profile/profile_data.dart';
 
 /// GET/PATCH /api/v1/profile for the fields the contract exposes. Throws
 /// `ApiFailure`. PATCH is ONE request, never retried automatically.

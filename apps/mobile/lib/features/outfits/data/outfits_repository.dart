@@ -3,6 +3,7 @@ import 'package:built_collection/built_collection.dart';
 import 'package:dio/dio.dart';
 
 import '../../../core/network/api_client.dart';
+import '../../../core/network/nullable_text.dart';
 import '../../weather/data/location.dart';
 import 'generated_outfits.dart';
 

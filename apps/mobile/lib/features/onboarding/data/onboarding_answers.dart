@@ -1,7 +1,7 @@
 import 'package:flutter/foundation.dart';
 
-import '../../profile/data/profile_data.dart' show ProfileLimits;
-import 'options.dart';
+import '../../../core/profile/options.dart';
+import '../../../core/profile/profile_data.dart' show ProfileLimits;
 
 /// What the user chose during onboarding. Lives in memory only (never
 /// stored, never logged) until Finish sends it.

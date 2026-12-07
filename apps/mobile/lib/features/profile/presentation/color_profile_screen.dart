@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
+import '../../../core/analysis/confidence_rules.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
@@ -20,7 +21,6 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../../wardrobe/data/analysis_review.dart' show ConfidenceLevel, ConfidenceRules;
 import '../data/color_profile_repository.dart';
 import '../providers.dart';
 import 'color_profile_controller.dart';

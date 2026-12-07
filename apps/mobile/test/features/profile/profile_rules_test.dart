@@ -1,5 +1,5 @@
-import 'package:atlas_mobile/features/onboarding/data/options.dart';
-import 'package:atlas_mobile/features/profile/data/profile_data.dart';
+import 'package:atlas_mobile/core/profile/options.dart';
+import 'package:atlas_mobile/core/profile/profile_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ProfileData original({String? name = 'Aziza'}) => ProfileData(

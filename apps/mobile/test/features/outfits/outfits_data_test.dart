@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:atlas_api/atlas_api.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
+import 'package:atlas_mobile/core/network/nullable_text.dart';
 import 'package:atlas_mobile/features/outfits/data/generated_outfits.dart';
 import 'package:atlas_mobile/features/outfits/data/outfits_repository.dart';
 import 'package:atlas_mobile/features/outfits/data/save_check.dart';

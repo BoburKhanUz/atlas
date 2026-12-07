@@ -2,7 +2,7 @@
 // every failure path, and in object descriptions.
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/logging/app_log.dart';
-import 'package:atlas_mobile/features/onboarding/data/options.dart';
+import 'package:atlas_mobile/core/profile/options.dart';
 import 'package:atlas_mobile/features/onboarding/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';

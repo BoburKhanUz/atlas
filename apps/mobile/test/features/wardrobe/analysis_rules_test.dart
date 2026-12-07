@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:atlas_api/atlas_api.dart';
+import 'package:atlas_mobile/core/analysis/confidence_rules.dart';
 import 'package:atlas_mobile/core/media/sha256.dart';
 import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart';
 import 'package:atlas_mobile/features/wardrobe/data/item_edit.dart';

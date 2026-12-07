@@ -5,9 +5,9 @@ import 'dart:io';
 
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
+import 'package:atlas_mobile/core/profile/options.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
-import 'package:atlas_mobile/features/onboarding/data/options.dart';
 import 'package:atlas_mobile/features/onboarding/onboarding_gate.dart';
 import 'package:atlas_mobile/features/onboarding/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
