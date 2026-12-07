@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../core/network/providers.dart';
-import '../../core/session/providers.dart';
+import '../network/providers.dart';
+import '../session/providers.dart';
 import 'consent_gate.dart';
-import 'data/legal_repository.dart';
+import 'legal_repository.dart';
 
 final legalRepositoryProvider = Provider<LegalRepository>((ref) => LegalRepository(ref.watch(atlasApiClientProvider)));
 

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// Features should not import each other (lookly-flutter; the full rule and
 /// its CI check come with M2). Until then the count may only go down: a
 /// change that adds one fails here. Lower [allowed] when you remove some.
-const allowed = 43;
+const allowed = 37;
 
 /// Screens and notifiers should see the feature's domain models, not the
 /// generated API models (lookly-flutter; the domain models come with M2).

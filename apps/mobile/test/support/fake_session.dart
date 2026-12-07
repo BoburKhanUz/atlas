@@ -5,6 +5,8 @@ import 'dart:typed_data';
 
 import 'package:atlas_mobile/core/app_policy/app_policy.dart';
 import 'package:atlas_mobile/core/config/environment_config.dart';
+import 'package:atlas_mobile/core/legal/consent_gate.dart';
+import 'package:atlas_mobile/core/legal/providers.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
 import 'package:atlas_mobile/core/network/connectivity.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
@@ -15,8 +17,6 @@ import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/core/session/token_store.dart';
 import 'package:atlas_mobile/features/intro/intro_gate.dart';
 import 'package:atlas_mobile/features/intro/providers.dart';
-import 'package:atlas_mobile/features/legal/consent_gate.dart';
-import 'package:atlas_mobile/features/legal/providers.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
 import 'package:atlas_mobile/features/update/app_update_gate.dart';
 import 'package:atlas_mobile/features/update/providers.dart';

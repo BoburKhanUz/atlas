@@ -4,13 +4,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/legal/consent_checkbox_field.dart';
+import '../../../core/legal/providers.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
-import '../providers.dart';
-import 'consent_checkbox_field.dart';
 
 /// The privacy policy or the terms of use changed since the user accepted
 /// them. Nothing else of the app works until they are accepted again

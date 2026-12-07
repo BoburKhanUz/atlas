@@ -2,12 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../core/legal/consent_gate.dart';
 import '../../core/logging/app_log.dart';
 import '../../core/network/api_error_code.dart';
 import '../../core/network/api_failure.dart';
 import '../../core/session/auth_state.dart';
 import '../../core/session/session_controller.dart';
-import '../legal/consent_gate.dart';
 import 'data/onboarding_marker_store.dart';
 
 /// Whether the signed-in user should see onboarding.

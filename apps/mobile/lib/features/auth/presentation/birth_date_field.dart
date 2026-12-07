@@ -11,9 +11,7 @@ import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../domain/birth_date_rules.dart';
-
-/// The clock for the birth date picker (tests use a fixed one).
-final birthDateClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+import '../providers.dart';
 
 /// Lookly is for people of 13 or older (owner decision, 2026-12-03); the
 /// server refuses a younger birth date with the same words.

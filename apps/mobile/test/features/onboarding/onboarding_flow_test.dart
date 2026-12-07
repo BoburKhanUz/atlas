@@ -1,10 +1,10 @@
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/legal/consent_gate.dart';
+import 'package:atlas_mobile/core/legal/providers.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
-import 'package:atlas_mobile/features/legal/consent_gate.dart';
-import 'package:atlas_mobile/features/legal/providers.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
 import 'package:atlas_mobile/features/onboarding/data/options.dart';
 import 'package:atlas_mobile/features/onboarding/onboarding_gate.dart';

@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/network/api_failure.dart';
 import '../../../core/network/user_messages.dart';
+import '../../../core/session/account_maybe_deleted.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/support/support_contacts.dart';
@@ -14,8 +14,8 @@ import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_mark.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
-import '../../profile/providers.dart' show accountMaybeDeletedProvider;
-import 'auth_messages.dart';
+import '../domain/auth_validators.dart';
+import '../providers.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -28,12 +28,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
-  String? _error;
-
-  /// [_error] is a refusal because the account is blocked: the notice
-  /// shows the support contacts (docs/plan/B8.md, D5). Set with [_error].
-  bool _blocked = false;
-
   @override
   void dispose() {
     _email.dispose();
@@ -43,27 +37,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   Future<void> _submit() async {
     if (!(_form.currentState?.validate() ?? false)) return;
-    setState(() => _error = null);
     TextInput.finishAutofillContext();
-    try {
-      await ref.read(sessionControllerProvider).login(email: _email.text.trim(), password: _password.text);
-      // The router leaves this screen when the state becomes Authenticated.
-    } on StateError {
-      // A sign-in is already running.
-    } catch (error, stack) {
-      final f = failureOf(error, stack);
-      if (mounted) {
-        setState(() {
-          _error = authFailureMessage(f);
-          _blocked = f.isAccountBlocked;
-        });
-      }
-    }
+    await ref.read(loginControllerProvider.notifier).submit(email: _email.text, password: _password.text);
   }
 
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(authStateProvider);
+    final form = ref.watch(loginControllerProvider);
     final busy = state is Authenticating;
     final reason = switch (state) {
       SessionExpired(:final reason) || Unauthenticated(:final reason) => reason,
@@ -84,8 +65,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       leading: LooklyMark(size: AuthFormScaffold.compact(context) ? 56 : 88),
       title: 'Xush kelibsiz',
       subtitle: 'Hisobingizga kiring — garderobingiz va obrazlaringiz sizni kutmoqda.',
-      notice: _error != null
-          ? AuthNotice(message: _error!, footer: _blocked ? contacts : null)
+      notice: form.error != null
+          ? AuthNotice(message: form.error!, footer: form.blocked ? contacts : null)
           : notice != null
           ? AuthNotice(
               message: notice,

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:atlas_mobile/features/legal/consent_gate.dart';
+import 'package:atlas_mobile/core/legal/consent_gate.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_http.dart';

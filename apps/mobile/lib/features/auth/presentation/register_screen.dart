@@ -5,19 +5,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/network/api_failure.dart';
+import '../../../core/legal/consent_checkbox_field.dart';
+import '../../../core/legal/providers.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
-import '../../legal/data/legal_repository.dart' show LegalBundle;
-import '../../legal/presentation/consent_checkbox_field.dart';
-import '../../legal/providers.dart';
-import '../domain/birth_date_rules.dart';
-import 'auth_messages.dart';
+import '../domain/auth_validators.dart';
+import '../providers.dart';
 import 'birth_date_field.dart';
 import 'password_rules.dart';
+import 'register_controller.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -34,8 +33,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _consent = GlobalKey<FormFieldState<bool>>();
   DateTime? _birthDate;
   final _birthDateKey = GlobalKey();
-  bool _loadingLegal = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -47,60 +44,33 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _submit() async {
     if (!(_form.currentState?.validate() ?? false)) return;
-    final birthDate = _birthDate;
-    // Under 13: the field says so; nothing is sent.
-    if (birthDate != null && !oldEnough(birthDate, tashkentToday(ref.read(birthDateClockProvider)()))) {
-      final field = _birthDateKey.currentContext;
-      if (field != null) await Scrollable.ensureVisible(field, duration: AtlasMotion.of(context, AtlasMotion.normal));
-      return;
-    }
-    setState(() => _error = null);
     TextInput.finishAutofillContext();
-    final name = _name.text.trim();
-    try {
-      // The version of the documents behind the links is the one accepted.
-      if (ref.read(legalDocumentsProvider).hasError) ref.invalidate(legalDocumentsProvider);
-      setState(() => _loadingLegal = true);
-      final LegalBundle legal;
-      try {
-        legal = await ref.read(legalDocumentsProvider.future);
-      } finally {
-        if (mounted) setState(() => _loadingLegal = false);
-      }
-      if (!mounted) return;
-      await ref
-          .read(sessionControllerProvider)
-          .register(
-            email: _email.text.trim(),
-            password: _password.text,
-            name: name.isEmpty ? null : name,
-            acceptedLegalVersion: legal.version,
-            birthDate: _birthDate,
-          );
-    } on StateError {
-      // A sign-in is already running.
-    } catch (error, stack) {
-      final f = failureOf(error, stack);
-      if (!mounted) return;
-      if (f is ApiHttpFailure && f.fieldErrors.any((e) => e.path == 'acceptedLegalVersion')) {
-        // The documents changed since they were loaded: load the new ones and ask again.
-        ref.invalidate(legalDocumentsProvider);
-        _consent.currentState?.didChange(false);
-      }
-      setState(() => _error = authFailureMessage(f));
-    }
+    final scroll = AtlasMotion.of(context, AtlasMotion.normal);
+    final outcome = await ref
+        .read(registerControllerProvider.notifier)
+        .submit(name: _name.text, email: _email.text, password: _password.text, birthDate: _birthDate);
+    // Under 13: the field says so; nothing was sent.
+    if (outcome != RegisterSubmit.tooYoung || !mounted) return;
+    final field = _birthDateKey.currentContext;
+    if (field != null && field.mounted) await Scrollable.ensureVisible(field, duration: scroll);
   }
 
   @override
   Widget build(BuildContext context) {
-    final busy = ref.watch(authStateProvider) is Authenticating || _loadingLegal;
+    final form = ref.watch(registerControllerProvider);
+    final busy = ref.watch(authStateProvider) is Authenticating || form.loadingLegal;
+    // The documents changed after the box was ticked: they are agreed to again.
+    ref.listen(
+      registerControllerProvider.select((s) => s.consentResets),
+      (_, _) => _consent.currentState?.didChange(false),
+    );
     // Loaded with the screen, so the links open at once and submit has the version.
     ref.watch(legalDocumentsProvider);
     return AuthFormScaffold(
       onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.login),
       title: 'Hisob yaratish',
       subtitle: 'Bir daqiqada tayyor: kiyimlaringizni qo‘shing va birinchi obrazni oling.',
-      notice: _error == null ? null : AuthNotice(message: _error!),
+      notice: form.error == null ? null : AuthNotice(message: form.error!),
       formKey: _form,
       fields: [
         TextFormField(

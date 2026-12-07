@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/lucide_icon.dart';
-import 'auth_messages.dart';
+import '../domain/auth_validators.dart';
 
 /// The new password's rules under its field, ticked while the user types
 /// ("Kamida 8 ta belgi", "Harf va raqam"; the owner's mockup

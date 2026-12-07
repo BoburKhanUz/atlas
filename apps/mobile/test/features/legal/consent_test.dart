@@ -3,12 +3,12 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/legal/consent_gate.dart';
+import 'package:atlas_mobile/core/legal/providers.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
-import 'package:atlas_mobile/features/legal/consent_gate.dart';
 import 'package:atlas_mobile/features/legal/presentation/consent_screen.dart';
 import 'package:atlas_mobile/features/legal/presentation/legal_document_screen.dart';
-import 'package:atlas_mobile/features/legal/providers.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_screen.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -4,12 +4,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
+import '../domain/auth_validators.dart';
 import '../providers.dart';
-import 'auth_messages.dart';
+import 'forgot_password_controller.dart';
 
 /// Requests a password reset link by e-mail. The answer never says whether
 /// the account exists; the link opens the web page that sets the new password.
@@ -23,9 +23,6 @@ class ForgotPasswordScreen extends ConsumerStatefulWidget {
 class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
-  bool _busy = false;
-  bool _sent = false;
-  String? _error;
 
   @override
   void dispose() {
@@ -33,35 +30,24 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (_busy || !(_form.currentState?.validate() ?? false)) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
-    try {
-      await ref.read(passwordResetRepositoryProvider).requestLink(_email.text.trim());
-      if (mounted) setState(() => _sent = true);
-    } catch (error, stack) {
-      final f = failureOf(error, stack);
-      if (mounted) setState(() => _error = authFailureMessage(f));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
+  void _submit() {
+    if (!(_form.currentState?.validate() ?? false)) return;
+    ref.read(forgotPasswordControllerProvider.notifier).submit(_email.text);
   }
 
   void _back() => context.canPop() ? context.pop() : context.go(AtlasRoutes.login);
 
   @override
   Widget build(BuildContext context) {
+    final ForgotPasswordState(:busy, :sent, :error) = ref.watch(forgotPasswordControllerProvider);
     return AuthFormScaffold(
-      onBack: _busy ? null : _back,
+      onBack: busy ? null : _back,
       leading: const AuthIconTile(LucideGlyph.keyRound),
       title: 'Parolni tiklash',
-      subtitle: _sent
+      subtitle: sent
           ? 'Pochtangizni tekshiring.'
           : 'Email manzilingizni kiriting: unga yangi parol o‘rnatish havolasini yuboramiz.',
-      notice: _sent
+      notice: sent
           ? const AuthNotice(
               key: Key('forgot.sent'),
               tone: AuthNoticeTone.success,
@@ -69,16 +55,16 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
                   'Agar bu email ro‘yxatdan o‘tgan bo‘lsa, unga havola yuborildi. Havolani oching va 60 daqiqa ichida '
                   'yangi parol o‘rnating, so‘ng shu ilovada yangi parol bilan kiring. Xat kelmasa, «Spam» papkasini tekshiring.',
             )
-          : _error == null
+          : error == null
           ? null
-          : AuthNotice(message: _error!),
-      formKey: _sent ? null : _form,
+          : AuthNotice(message: error),
+      formKey: sent ? null : _form,
       fields: [
-        if (!_sent)
+        if (!sent)
           TextFormField(
             key: const Key('forgot.email'),
             controller: _email,
-            enabled: !_busy,
+            enabled: !busy,
             keyboardType: TextInputType.emailAddress,
             autofillHints: const [AutofillHints.email],
             autocorrect: false,
@@ -89,13 +75,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           ),
       ],
       children: [
-        if (!_sent) ...[
+        if (!sent) ...[
           const SizedBox(height: AtlasSpacing.md),
           LooklyPillButton(
             key: const Key('forgot.submit'),
             label: 'Havola yuborish',
             expand: true,
-            loading: _busy,
+            loading: busy,
             onPressed: _submit,
           ),
         ],
@@ -104,7 +90,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           child: AuthTextLink(
             key: const Key('forgot.toLogin'),
             label: 'Kirishga qaytish',
-            onPressed: _busy ? null : _back,
+            onPressed: busy ? null : _back,
           ),
         ),
       ],

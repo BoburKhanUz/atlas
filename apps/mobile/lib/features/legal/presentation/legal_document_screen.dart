@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/router.dart' show AtlasRoutes;
 import '../../../core/design/tokens.dart';
 import '../../../core/legal/legal_document_kind.dart';
+import '../../../core/legal/legal_repository.dart';
+import '../../../core/legal/providers.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -15,8 +17,6 @@ import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../data/legal_repository.dart';
-import '../providers.dart';
 
 /// One legal document (privacy policy or terms of use), readable signed in
 /// or out: the register screen and the profile link here. The owner's mockup

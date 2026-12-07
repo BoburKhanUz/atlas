@@ -1,8 +1,8 @@
 import 'package:atlas_api/atlas_api.dart' show LegalConsentRequest, LegalDocumentIdEnum;
 import 'package:flutter/foundation.dart';
 
-import '../../../core/legal/legal_document_kind.dart';
-import '../../../core/network/api_client.dart';
+import '../network/api_client.dart';
+import 'legal_document_kind.dart';
 
 /// The document a wire id names (an id this app does not know: none).
 LegalDocumentKind? _kindOf(LegalDocumentIdEnum id) => switch (id) {

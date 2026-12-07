@@ -4,11 +4,11 @@
 // the user's consent as older than the backend's minimum in that database.
 import 'dart:io';
 
+import 'package:atlas_mobile/core/legal/consent_gate.dart';
+import 'package:atlas_mobile/core/legal/legal_repository.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
-import 'package:atlas_mobile/features/legal/consent_gate.dart';
-import 'package:atlas_mobile/features/legal/data/legal_repository.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
 import 'package:atlas_mobile/features/onboarding/data/profile_repository.dart';
 import 'package:atlas_mobile/features/onboarding/onboarding_gate.dart';

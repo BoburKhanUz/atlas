@@ -1,8 +1,8 @@
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design/tokens.dart';
-import '../../../core/legal/legal_document_kind.dart';
+import '../design/tokens.dart';
+import 'legal_document_kind.dart';
 
 /// The consent of registration and of the changed texts (owner decision,
 /// 2026-12-03, from `design/m8-register-short.jpg`): the documents, and a

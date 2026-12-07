@@ -2,13 +2,13 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/legal/providers.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/widgets/atlas_page.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/core/widgets/tab_reselect.dart';
 import 'package:atlas_mobile/features/intro/providers.dart';
-import 'package:atlas_mobile/features/legal/providers.dart';
 import 'package:atlas_mobile/features/maintenance/providers.dart';
 import 'package:atlas_mobile/features/onboarding/providers.dart';
 import 'package:atlas_mobile/features/update/providers.dart';

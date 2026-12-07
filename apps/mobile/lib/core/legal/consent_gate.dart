@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
-import '../../core/logging/app_log.dart';
-import '../../core/session/auth_state.dart';
-import '../../core/session/session_controller.dart';
+import '../logging/app_log.dart';
+import '../session/auth_state.dart';
+import '../session/session_controller.dart';
 
 /// Whether the signed-in user must accept changed legal texts first.
 enum ConsentStatus {
