@@ -2,15 +2,16 @@
 
 A server set up with `deploy/setup-server.sh` can run other projects beside Lookly. They do not get in each other's way, because:
 
-- **One entrance for all of them.** Only one container publishes ports: the shared entrance in `/opt/edge`, a Caddy server (files from `deploy/edge/`). It listens on ports 80 and 443, obtains and renews the HTTPS certificate of every domain, redirects HTTP to HTTPS, and sends each domain to its project over the Docker network `edge`. A project never publishes a port of its own, so two projects can never fight over a port.
-- **Each project is its own Compose project.** It has its own name (`name:` in its compose file; Lookly's is `atlas`), so its containers, network and volumes are its own. Its database is on its own network, which other projects cannot reach. Only the container a project chooses as its entry point joins `edge`.
-- **One file per site.** A project's domain is one file in `/opt/edge/sites/`. Adding, changing or removing one goes through `/opt/edge/reload.sh`, which checks the whole configuration before applying it. A mistake, such as a broken file or a domain used twice, is reported and nothing changes. The running sites do not stop during a reload.
+- **One entrance for all of them.** Only one container publishes ports: the shared entrance in `/opt/edge`, a Caddy server (files from `deploy/edge/`). It listens on ports 80 and 443, obtains and renews the HTTPS certificate of every domain, redirects HTTP to HTTPS, and sends each domain to its project. A project never publishes a port of its own, so two projects can never fight over a port.
+- **Each project is its own Compose project.** It has its own name (`name:` in its compose file; Lookly's is `atlas`), so its containers, networks and volumes are its own. Its database is on its own network, which other projects cannot reach.
+- **Each project meets the entrance on a network of its own.** A project's entry container joins one extra network that the project creates and labels `edge.entrance=true` (Lookly's is `edge-lookly`). `/opt/edge/reload.sh` connects the entrance to every network with that label. The entrance can reach every project's entry container; no project can reach another's, because they share no network.
+- **One file per site.** A project's domain is one file in `/opt/edge/sites/`. `reload.sh <file>` checks the whole configuration with the new file before installing it; a mistake, such as a broken file or a domain used twice, is reported and `sites/` stays as it was. The running sites do not stop during a reload.
 - **Bounded logs.** The setup sets Docker's default log limit to 5 × 10 MB per container (`/etc/docker/daemon.json`), so no project's log fills the disk.
 
 ```
 visitor ──HTTPS──> /opt/edge (Caddy, ports 80/443)
-                     ├─ lookly.uz      ──network edge──> lookly:80  (Lookly's Caddy) ─> api, web
-                     └─ other.example  ──network edge──> other-app:3000
+                     ├─ lookly.uz      ──network edge-lookly──> lookly-caddy:80 (Lookly's Caddy) ─> api, web
+                     └─ shop.example   ──network edge-shop────> shop-app:3000
 ```
 
 On the server:
@@ -18,18 +19,24 @@ On the server:
 | Path | What |
 |---|---|
 | `/opt/edge/compose.yml`, `/opt/edge/Caddyfile` | The entrance (copied from `deploy/edge/` by the first setup, then left alone: it belongs to every project) |
-| `/opt/edge/sites/*.caddy` | One file per site; `lookly.caddy` is Lookly's, written by the setup |
-| `/opt/edge/reload.sh` | Checks and applies the entrance's configuration |
+| `/opt/edge/sites/*.caddy` | One file per site; `lookly.caddy` is Lookly's, installed by the setup |
+| `/opt/edge/reload.sh` | Connects the entrance to the projects' networks, checks and applies the configuration (the setup installs the current version each time it runs) |
 | `/opt/lookly` | Root's clone of this repository, with `deploy/server.env` (staging runbook: [`staging.md`](staging.md)) |
+
+Limits of this layout:
+
+- **IPv4 only.** Visitors reach the entrance through Docker's port forwarding; over IPv6 every visitor would arrive with the same address and share one rate limit, so the setup refuses a domain with an AAAA record.
+- **One Lookly per server.** Its container name `lookly-caddy` and network `edge-lookly` are fixed; a second Lookly (such as staging beside production) needs its own server.
+- **Lookly's deployment cleans up for the whole server.** After each deployment it removes unnamed Docker images and build cache older than a week, other projects' included. Images that a container uses, or that have a name, are kept.
 
 ## Adding another project
 
-The project needs a compose file whose entry container listens on plain HTTP inside Docker. Its domain's DNS **A** record must point at the server.
+The project needs a compose file whose entry container listens on plain HTTP inside Docker. Its domain's DNS **A** record must point at the server (and it must have no AAAA record).
 
 1. **Its compose file:**
    - a `name:` of its own;
    - no `ports:` anywhere (a database that must be reached from the server itself may use `127.0.0.1:<port>:<port>`, never a bare port, which Docker would open to the internet past the firewall);
-   - its entry container on the network `edge` with an alias no other project uses:
+   - its entry container with a `container_name` no other container on the server has, on a network of its own named `edge-<project>` with the label `edge.entrance: "true"`:
 
    ```yaml
    name: shop
@@ -38,20 +45,23 @@ The project needs a compose file whose entry container listens on plain HTTP ins
      app:
        image: example/shop:1.0
        restart: unless-stopped
+       container_name: shop-app
        networks:
          default:
-         edge:
-           aliases:
-             - shop-app
+         entrance:
 
    networks:
-     edge:
-       external: true
+     entrance:
+       name: edge-shop
+       labels:
+         edge.entrance: "true"
    ```
+
+   Only the entry container joins `entrance`; the project's database and other services stay on `default`.
 
 2. **Start it:** `sudo docker compose -f /opt/shop/compose.yml up -d`.
 
-3. **Its site file**, `/opt/edge/sites/shop.caddy`:
+3. **Its site file**, written anywhere first, for example `/root/shop.caddy` (the name becomes the file's name in `sites/`: lower-case letters, digits, `.`, `_` and `-`, ending in `.caddy`):
 
    ```
    shop.example.com {
@@ -59,16 +69,32 @@ The project needs a compose file whose entry container listens on plain HTTP ins
    }
    ```
 
-4. **Apply it:** `sudo /opt/edge/reload.sh`. When it prints "configuration applied", the entrance obtains the certificate within a minute.
+4. **Apply it:** `sudo /opt/edge/reload.sh /root/shop.caddy`. It connects the entrance to `edge-shop`, checks the configuration with the new file and installs it as `/opt/edge/sites/shop.caddy`. When it prints "configuration applied", the entrance obtains the certificate within a minute. A refused file is not installed; fix it and run the same command again.
 
-The project sees each request with `X-Forwarded-For` set to the visitor's address (the entrance replaces whatever the visitor sent) and `X-Forwarded-Proto: https`. Lookly's own Caddy believes these headers only from Docker's private addresses (`TRUSTED_PROXIES=private_ranges` in `deploy/compose.server.yml`). A second project that also reads the visitor's address should trust the same range and nothing wider.
+The project sees each request with `X-Forwarded-For` set to the visitor's address (the entrance replaces whatever the visitor sent) and `X-Forwarded-Proto: https`. Lookly's own Caddy believes these headers only from Docker's private addresses (`TRUSTED_PROXIES=private_ranges` in `deploy/compose.server.yml`), and on `edge-lookly` only the entrance can send it any. A second project that also reads the visitor's address should trust the same range and nothing wider.
 
-**Removing a project:** delete its site file, run `sudo /opt/edge/reload.sh`, then `sudo docker compose -f <its compose file> down` (add `-v` only to delete its data).
+**Removing a project:**
+
+1. Delete its site file and apply: `sudo rm /opt/edge/sites/shop.caddy && sudo /opt/edge/reload.sh`.
+2. Disconnect the entrance from its network: `sudo docker network disconnect edge-shop edge-caddy-1` (otherwise `down` cannot delete the network, because the entrance still uses it).
+3. `sudo docker compose -f /opt/shop/compose.yml down` (add `-v` only to delete its data).
 
 ## Looking after it
 
 - **Certificates:** `sudo docker compose -f /opt/edge/compose.yml logs caddy`. When a domain does not point at the server, the entrance cannot get its certificate; the other sites keep working.
 - **Disk and memory:** `df -h /` and `docker stats --no-stream`. Every project shares the server's memory. Lookly builds its images on the server, which needs about 4 GB while it builds.
-- **Changing the entrance itself** (`/opt/edge/Caddyfile` or `compose.yml`): edit the file on the server, then `sudo /opt/edge/reload.sh`. A changed `compose.yml` recreates the entrance container, which stops every site for a few seconds. `deploy/edge/` in this repository is only the starting copy; later changes to it do not reach a server that already has an entrance.
+- **A project's network made anew** (after its `down` and `up`): the entrance loses its connection to it and that site answers 502 until `sudo /opt/edge/reload.sh` connects it again. Lookly's deployment runs `reload.sh` itself.
+- **Changing the entrance itself** (`/opt/edge/Caddyfile` or `compose.yml`): edit the file on the server, then `sudo /opt/edge/reload.sh`. A changed `compose.yml` recreates the entrance container, which stops every site for a few seconds; `reload.sh` then connects it to the projects' networks again. `deploy/edge/` in this repository is only the starting copy; later changes to `compose.yml` or `Caddyfile` there do not reach a server that already has an entrance.
 
-Tested here on 2026-12-07 with the entrance and Lookly's server stack on one Docker host: a domain reached Lookly's API and website through the entrance; Lookly published no port; `reload.sh` applied a valid change and refused a broken file and a domain used twice, while the running site kept answering. Caddy with Lookly's forwarding settings passed on a visitor's address reported by a trusted proxy and replaced one reported by anybody else. HTTPS with a real certificate was not part of that test, because it needs the real server and its domain.
+## Installing the entrance by hand
+
+The setup script does this; on a server without it (as root, with Docker installed and ports 80 and 443 free):
+
+```bash
+install -d -m 755 /opt/edge /opt/edge/sites
+install -m 644 deploy/edge/compose.yml deploy/edge/Caddyfile /opt/edge/
+install -m 755 deploy/edge/reload.sh /opt/edge/
+/opt/edge/reload.sh
+```
+
+Tested here on 2026-12-07 with the entrance, Lookly's server stack and a second project on one Docker host: a domain reached Lookly's API and website through the entrance; no project published a port; the second project could not resolve or reach `lookly-caddy`, and a second container named `lookly-caddy` was refused; `reload.sh` installed a valid file and refused a broken file and a domain used twice, leaving `sites/` unchanged, while the running site kept answering; the sites survived a restart of the entrance, and after the entrance was recreated they answered 502 until `reload.sh` connected it again. Caddy with Lookly's forwarding settings passed on a visitor's address reported by a trusted proxy and replaced one reported by anybody else. HTTPS with a real certificate was not part of that test, because it needs the real server and its domain.

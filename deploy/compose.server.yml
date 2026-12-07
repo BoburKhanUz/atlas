@@ -1,7 +1,7 @@
 # Server overlay for docker-compose.yml (staging and production): no port on the
 # host at all (the server's shared entrance, deploy/edge, ends HTTPS for the
-# domain and reaches Lookly's Caddy over the Docker network "edge" as "lookly";
-# docs/deploy/server-layout.md), restart policies, bounded logs. Runbook: docs/deploy/staging.md. Always run it through
+# domain and reaches Lookly's Caddy, lookly-caddy, over Lookly's own network
+# edge-lookly; docs/deploy/server-layout.md), restart policies, bounded logs. Runbook: docs/deploy/staging.md. Always run it through
 # deploy/compose.sh, which adds the base file, this file and deploy/server.env:
 #   deploy/compose.sh up -d --build
 
@@ -53,19 +53,23 @@ services:
     logging: *logging
     environment:
       # Plain http on port 80 as locally (the base file's SITE_ADDRESS); the
-      # entrance's X-Forwarded-For is believed (deploy/Caddyfile).
+      # entrance's X-Forwarded-For is believed (deploy/caddy/Caddyfile).
       TRUSTED_PROXIES: private_ranges
     ports: !reset []
+    # The name the entrance's site file uses (/opt/edge/sites/lookly.caddy).
+    # Docker keeps container names unique on the host: another project cannot
+    # take it, it gets an error instead.
+    container_name: lookly-caddy
     networks:
       default:
-      edge:
-        # The name the entrance's site file uses (/opt/edge/sites/lookly.caddy);
-        # unique among the projects on this server.
-        aliases:
-          - lookly
+      entrance:
 
 networks:
-  edge:
-    # Created by the entrance (deploy/edge/compose.yml); deploy/setup-server.sh
-    # starts it before Lookly.
-    external: true
+  # Lookly's own network with the shared entrance: only Lookly's Caddy and the
+  # entrance are on it, so no other project can reach Lookly's containers,
+  # pretend to be the entrance or take Lookly's name. /opt/edge/reload.sh
+  # connects the entrance to every network with the label edge.entrance=true.
+  entrance:
+    name: edge-lookly
+    labels:
+      edge.entrance: "true"

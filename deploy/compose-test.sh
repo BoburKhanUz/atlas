@@ -80,12 +80,25 @@ check "new-server-env writes nothing when openssl fails" sh -c '! echo "$1" | PA
 rm -rf "$shim"
 
 # The server overlay publishes no port at all: the shared entrance (deploy/edge)
-# owns 80 and 443 and reaches Lookly's Caddy on the network edge as "lookly",
-# whose X-Forwarded-For it believes.
+# owns 80 and 443 and reaches Lookly's Caddy (lookly-caddy) over Lookly's own
+# network edge-lookly, whose X-Forwarded-For it believes.
 settings staging
 server_config=$(deploy/compose.sh config --format json)
 check "no service publishes a port on a server" sh -c '! printf "%s" "$1" | grep -q "\"published\""' sh "$server_config"
-check "Lookly's Caddy is on the network edge as lookly" sh -c 'printf "%s" "$1" | python3 -I -c "import json,sys; d=json.load(sys.stdin); c=d[\"services\"][\"caddy\"]; assert c[\"networks\"][\"edge\"][\"aliases\"]==[\"lookly\"]; assert d[\"networks\"][\"edge\"][\"external\"] is True; assert c[\"environment\"][\"TRUSTED_PROXIES\"]==\"private_ranges\"; assert c[\"environment\"][\"SITE_ADDRESS\"]==\":80\""' sh "$server_config"
+check "only Lookly's Caddy is on edge-lookly, labelled for the entrance" sh -c 'printf "%s" "$1" | python3 -I -c "
+import json, sys
+d = json.load(sys.stdin)
+c = d[\"services\"][\"caddy\"]
+assert c[\"container_name\"] == \"lookly-caddy\"
+assert set(c[\"networks\"]) == {\"default\", \"entrance\"}
+assert d[\"networks\"][\"entrance\"][\"name\"] == \"edge-lookly\"
+assert d[\"networks\"][\"entrance\"][\"labels\"] == {\"edge.entrance\": \"true\"}
+assert not d[\"networks\"][\"entrance\"].get(\"external\")
+assert [n for n, s in d[\"services\"].items() if \"entrance\" in (s.get(\"networks\") or {})] == [\"caddy\"]
+assert c[\"environment\"][\"TRUSTED_PROXIES\"] == \"private_ranges\"
+assert c[\"environment\"][\"SITE_ADDRESS\"] == \":80\"
+assert any(v[\"target\"] == \"/etc/caddy\" and v[\"type\"] == \"bind\" for v in c[\"volumes\"])
+"' sh "$server_config"
 check "the entrance's compose file is valid" docker compose -f deploy/edge/compose.yml config --quiet
 
 # deploy/remote-deploy.sh as GitHub's key reaches it (not root): only "check"

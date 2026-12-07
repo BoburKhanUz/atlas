@@ -201,16 +201,17 @@ jobs:
           { cat "$RUNNER_TEMP/ci.env"; echo "ATLAS_DOMAIN=staging.example.com"; echo "LOOKLY_ENV=staging"; } > "$RUNNER_TEMP/server.env"
           docker compose -f docker-compose.yml -f deploy/compose.server.yml --env-file "$RUNNER_TEMP/server.env" config --quiet
           # Lookly's Caddy as on a server (behind the entrance, believing its X-Forwarded-For).
-          docker run --rm -e SITE_ADDRESS=:80 -e TRUSTED_PROXIES=private_ranges -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+          docker run --rm -e SITE_ADDRESS=:80 -e TRUSTED_PROXIES=private_ranges -v "$PWD/deploy/caddy:/etc/caddy:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
           # The entrance (deploy/edge) with no site yet and with Lookly's site
           # as deploy/setup-server.sh writes it.
           docker compose -f deploy/edge/compose.yml config --quiet
-          mkdir -p "$RUNNER_TEMP/sites"
-          docker run --rm -v "$PWD/deploy/edge/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$RUNNER_TEMP/sites:/etc/caddy/sites:ro" \
+          mkdir -p "$RUNNER_TEMP/edge/sites"
+          cp deploy/edge/Caddyfile "$RUNNER_TEMP/edge/"
+          docker run --rm -v "$RUNNER_TEMP/edge:/etc/caddy:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-          printf 'staging.example.com {\n\treverse_proxy lookly:80\n}\n' > "$RUNNER_TEMP/sites/lookly.caddy"
-          docker run --rm -v "$PWD/deploy/edge/Caddyfile:/etc/caddy/Caddyfile:ro" -v "$RUNNER_TEMP/sites:/etc/caddy/sites:ro" \
+          printf 'staging.example.com {\n\treverse_proxy lookly-caddy:80\n}\n' > "$RUNNER_TEMP/edge/sites/lookly.caddy"
+          docker run --rm -v "$RUNNER_TEMP/edge:/etc/caddy:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   secret-scan:

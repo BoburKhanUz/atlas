@@ -2,7 +2,7 @@
 
 The Go service replaced the Next.js API with the same contract (`docs/api/openapi.json`)
 on the same PostgreSQL database (ADR 0001, ADR 0002). Since the cutover (B7.6) it is the
-only backend: Caddy sends `/api` and `/api/*` to it (`deploy/Caddyfile`); the Next.js
+only backend: Caddy sends `/api` and `/api/*` to it (`deploy/caddy/Caddyfile`); the Next.js
 API is in git history at e57764f. Comparisons with "the Next.js API" below describe the
 behaviour Go was held to while both existed. Rules for working in it:
 `.claude/skills/lookly-go-backend/SKILL.md`. Stage plan: `docs/plan/README.md`.

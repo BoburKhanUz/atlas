@@ -5,8 +5,10 @@ name: Deploy
 # server was prepared once by deploy/setup-server.sh, which showed the two
 # secrets of the GitHub environment "server": DEPLOY_SSH_KEY (the key of the
 # server's user lookly-deploy, which can only run deploy/remote-deploy.sh) and
-# DEPLOY_SERVER ("lookly-deploy@host[:port] <host key>", so the server's identity
-# is checked, not trusted). The environment admits only the deployed branch and
+# DEPLOY_SERVER ("lookly-deploy@<address>[:port] <domain> <host key>": SSH goes to
+# the address, so Cloudflare's proxy on the domain cannot get in the way, and
+# the server's identity is checked, not trusted; the domain is for the health
+# check). The environment admits only the deployed branch and
 # waits for the owner's approval, so no other workflow or branch can read the
 # key (docs/deploy/staging.md, "Deploy from GitHub").
 on:
@@ -33,11 +35,13 @@ jobs:
           # The latest CI run of a push of this commit to this branch (a pull
           # request's run tests another tree; an earlier success does not count
           # once a re-run failed).
-          conclusion=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=$GITHUB_REF_NAME&per_page=1" --jq '.workflow_runs[0].conclusion // "none"')
-          if [ "$conclusion" != success ]; then
-            echo "::error::CI on $GITHUB_SHA ($GITHUB_REF_NAME) is '$conclusion', not success; deploy a commit with green CI."
-            exit 1
-          fi
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&event=push&branch=$GITHUB_REF_NAME&per_page=1" --jq '.workflow_runs[0] | if . == null then "none" elif .status != "completed" then "running" else .conclusion end')
+          case "$state" in
+            success) ;;
+            running) echo "::error::CI is still running on $GITHUB_SHA; wait until it is green, then run Deploy again."; exit 1 ;;
+            none) echo "::error::CI has not run on $GITHUB_SHA ($GITHUB_REF_NAME)."; exit 1 ;;
+            *) echo "::error::CI on $GITHUB_SHA ($GITHUB_REF_NAME) ended '$state', not success; deploy a commit with green CI."; exit 1 ;;
+          esac
           echo "CI passed on $GITHUB_SHA"
 
       - name: Deploy over SSH
@@ -63,22 +67,27 @@ jobs:
           # shellcheck disable=SC2046 # split on any spaces or line breaks
           set -- $(printf '%s' "$DEPLOY_SERVER" | tr -d '\r')
           set +f
-          if [ "$#" -ne 3 ]; then
-            echo "::error::DEPLOY_SERVER must be one line of three parts: lookly-deploy@host[:port] key-type key."
+          if [ "$#" -lt 4 ]; then
+            echo "::error::DEPLOY_SERVER must be one line: lookly-deploy@address[:port] domain key-type key."
             exit 1
           fi
           target=$1
-          host_key="$2 $3"
+          site=$2
+          key_type=$3
+          shift 3
+          # A key wrapped by the terminal when copied arrives in pieces.
+          key_body=$(printf '%s' "$@")
           user=${target%%@*}
           address=${target#*@}
           host=${address%%:*}
           port=22
           case "$address" in *:*) port=${address#*:} ;; esac
-          case "$user$host$port" in *[!A-Za-z0-9.@:_-]*) echo "::error::DEPLOY_SERVER has an unexpected character."; exit 1 ;; esac
+          case "$user$host$port$site$key_type" in *[!A-Za-z0-9.@:_-]*) echo "::error::DEPLOY_SERVER has an unexpected character."; exit 1 ;; esac
+          case "$key_body" in *[!A-Za-z0-9+/=]*) echo "::error::The host key in DEPLOY_SERVER has an unexpected character."; exit 1 ;; esac
           case "$port" in '' | *[!0-9]*) echo "::error::The port in DEPLOY_SERVER is not a number."; exit 1 ;; esac
           if [ "$port" = 22 ]; then known=$host; else known="[$host]:$port"; fi
-          printf '%s %s\n' "$known" "$host_key" > "$RUNNER_TEMP/ssh/known_hosts"
-          echo "host=$host" >> "$GITHUB_ENV"
+          printf '%s %s %s\n' "$known" "$key_type" "$key_body" > "$RUNNER_TEMP/ssh/known_hosts"
+          echo "site=$site" >> "$GITHUB_ENV"
           ssh -i "$RUNNER_TEMP/ssh/key" -p "$port" -o IdentitiesOnly=yes -o BatchMode=yes -o ConnectTimeout=30 \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$RUNNER_TEMP/ssh/known_hosts" \
             -o GlobalKnownHostsFile=/dev/null -o ServerAliveInterval=30 \
@@ -88,16 +97,16 @@ jobs:
         run: |
           short=$(printf '%s' "$GITHUB_SHA" | cut -c1-7)
           for _ in $(seq 1 18); do
-            if health=$(curl -fsS --max-time 10 "https://$host/api/health"); then
+            if health=$(curl -fsS --max-time 10 "https://$site/api/health"); then
               version=$(printf '%s' "$health" | jq -r '.version')
               case "$GITHUB_SHA" in
-                "$version"*) if [ ${#version} -ge 7 ]; then echo "https://$host runs $version"; exit 0; fi ;;
+                "$version"*) if [ ${#version} -ge 7 ]; then echo "https://$site runs $version"; exit 0; fi ;;
               esac
-              echo "https://$host still answers version $version, expected $short"
+              echo "https://$site still answers version $version, expected $short"
             fi
             sleep 10
           done
-          echo "::error::https://$host/api/health does not show $short after 3 minutes."
+          echo "::error::https://$site/api/health does not show $short after 3 minutes."
           exit 1
 
       - name: Remove the key

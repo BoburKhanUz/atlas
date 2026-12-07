@@ -4,20 +4,24 @@
 # and writes /etc/lookly-deploy.conf: DIR (root's own clone, /opt/lookly), BRANCH
 # and REPO (the GitHub address). It creates the user lookly-deploy, whose only
 # key (in a root-owned authorized_keys) has command="/usr/local/sbin/lookly-deploy",
-# and lets that user run this script as root without a password, nothing else.
+# and lets that user run this script as root without a password, with the
+# arguments "check" or "deploy ..." only.
 # Requests, as the SSH command:
 #   check                 the key and the settings work; nothing changes
 #   deploy <commit id>    deploys that commit if it is still the latest commit
 #                         of BRANCH on GitHub (no older commit: no downgrade)
 # The deployment runs in its own session with its output in
-# /var/log/lookly-deploy.log, so a dropped connection or a cancelled run does not
+# /var/lib/lookly/deploy.log, so a dropped connection or a cancelled run does not
 # stop it half-way; the SSH connection follows that log.
 set -eu
 
 self=/usr/local/sbin/lookly-deploy
 conf=/etc/lookly-deploy.conf
 lock=/run/lookly-deploy.lock
-log=/var/log/lookly-deploy.log
+# In a directory only root can change (not /var/log, where the syslog group may
+# replace entries with links to other files).
+log_dir=/var/lib/lookly
+log=$log_dir/deploy.log
 
 fail() { echo "lookly-deploy: $*" >&2; exit 1; }
 # Exactly 40 lower-case hex digits: no newline, option or anything else.
@@ -50,9 +54,9 @@ printf '%s\n' "$branch" | grep -Eqx '[A-Za-z0-9][A-Za-z0-9._/-]*' || fail "BRANC
 printf '%s\n' "$repo" | grep -Eqx 'https://github\.com/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\.git' ||
   fail "REPO in $conf is not a GitHub https address"
 [ -x "$dir/deploy/compose.sh" ] || fail "$dir is not a Lookly checkout"
-# Root builds and runs what is in DIR, so only root may change it.
-[ "$(stat -c %u "$dir")" -eq 0 ] && [ "$(stat -c %u "$dir/.git")" -eq 0 ] ||
-  fail "$dir is not root's own clone; run deploy/setup-server.sh"
+# Root builds and runs what is in DIR, so only root may change any of it.
+foreign=$(find "$dir" -xdev \( ! -user root -o \( -perm -0002 ! -type l \) \) -print -quit)
+[ -z "$foreign" ] || fail "$foreign is not root's alone; $dir must be root's own clone (deploy/setup-server.sh)"
 
 action=${1:-}
 commit=${2:-}
@@ -69,9 +73,11 @@ if [ "$action" = deploy ]; then
   # One deployment at a time; the background run inherits the lock.
   exec 9>"$lock"
   flock -n 9 || fail "another deployment (or deploy/setup-server.sh) is running"
-  : >"$log"
-  chmod 640 "$log"
-  setsid nohup "$self" run "$commit" >"$log" 2>&1 </dev/null &
+  [ ! -L "$log_dir" ] || fail "$log_dir is a link"
+  install -d -o root -g root -m 750 "$log_dir"
+  rm -f "$log"
+  (umask 077 && : >"$log")
+  setsid -w nohup "$self" run "$commit" >"$log" 2>&1 </dev/null &
   pid=$!
   tail -n +1 -f --pid="$pid" "$log"
   status=0
@@ -86,6 +92,8 @@ if ! flock -n 9 2>/dev/null; then
   flock -n 9 || fail "another deployment (or deploy/setup-server.sh) is running"
 fi
 cd "$dir"
+# git never keeps the lock: no background maintenance, and descriptor 9 closed.
+git() { command git -c maintenance.auto=false -c gc.auto=0 "$@" 9>&-; }
 echo "Fetching $branch from $repo"
 git fetch --quiet "$repo" "+refs/heads/$branch:refs/remotes/origin/$branch"
 latest=$(git rev-parse --verify --quiet "refs/remotes/origin/$branch^{commit}") ||
@@ -101,6 +109,13 @@ export LOOKLY_VERSION
 echo "Building and starting $LOOKLY_VERSION (the database migrations run first)"
 deploy/compose.sh up -d --build
 deploy/compose.sh up -d --wait api web caddy
+# A changed deploy/caddy/Caddyfile does not recreate Lookly's Caddy: load it.
+deploy/compose.sh exec -T caddy caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+# The entrance keeps its connection to edge-lookly; reload.sh restores it if
+# Lookly's network was made anew.
+if [ -x /opt/edge/reload.sh ] && ! /opt/edge/reload.sh; then
+  echo "lookly-deploy: warning: the shared entrance did not reload (above); Lookly itself is updated" >&2
+fi
 # The images of earlier versions are left without a name, and the build cache
 # grows with every build; drop both so the disk does not fill up.
 docker image prune -f >/dev/null ||

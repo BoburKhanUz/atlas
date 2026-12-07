@@ -2,7 +2,8 @@
 # everything else to the website, always on plain http port 80. Locally it is
 # published on 127.0.0.1:3000. On a server it publishes nothing: the server's
 # shared entrance (deploy/edge, docs/deploy/server-layout.md) ends HTTPS for the
-# domain and passes the requests here over the Docker network "edge".
+# domain and passes the requests here over the network edge-lookly, which only
+# this Caddy and the entrance are on.
 # X-Forwarded-For sent on is the visitor's address alone, the one the API reads
 # (TRUST_PROXY, apps/api/internal/httpapi/request.go). HSTS is Lookly's, so it
 # is set here: on a server every request reached the entrance over HTTPS, and
@@ -12,8 +13,9 @@
 	servers {
 		# Whose X-Forwarded-For is believed. Locally nobody's (Caddy is the
 		# entrance). On a server, deploy/compose.server.yml sets private_ranges:
-		# the shared entrance (deploy/edge) reaches this Caddy over Docker's
-		# private network, and it has already replaced whatever the visitor sent.
+		# only the shared entrance (on edge-lookly) and Lookly's own containers
+		# can reach this Caddy, and the entrance has already replaced whatever
+		# the visitor sent.
 		trusted_proxies static {$TRUSTED_PROXIES:127.0.0.1/32}
 		trusted_proxies_strict
 	}

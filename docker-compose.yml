@@ -164,7 +164,9 @@ services:
     ports:
       - "127.0.0.1:3000:80"
     volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # The directory, not the file: an edited or checked-out Caddyfile is a
+      # new file, which a file mount would never show to the running Caddy.
+      - ./deploy/caddy:/etc/caddy:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
