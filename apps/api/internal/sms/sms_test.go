@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -294,6 +295,35 @@ func eskizScripted(t *testing.T, send http.HandlerFunc) *sms.Eskiz {
 	return e
 }
 
+// sendTo is a transport that lets the sign-in through and sends the send
+// request to closed, an address nobody listens on: directly, or (proxy)
+// through a proxy at that address.
+func sendTo(t *testing.T, closed string, proxy bool) http.RoundTripper {
+	t.Helper()
+	target, err := url.Parse(closed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	direct := &http.Transport{Proxy: nil}
+	viaProxy := &http.Transport{Proxy: http.ProxyURL(target)}
+	t.Cleanup(direct.CloseIdleConnections)
+	return roundTripper(func(r *http.Request) (*http.Response, error) {
+		if !strings.HasSuffix(r.URL.Path, "/message/sms/send") {
+			return direct.RoundTrip(r)
+		}
+		if proxy {
+			return viaProxy.RoundTrip(r)
+		}
+		r = r.Clone(r.Context())
+		r.URL.Host = target.Host
+		return direct.RoundTrip(r)
+	})
+}
+
+type roundTripper func(*http.Request) (*http.Response, error)
+
+func (f roundTripper) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
 // hangUp never answers: it reads the request (so that the server notices
 // the client leaving) and waits until the client gives up.
 func hangUp(_ http.ResponseWriter, r *http.Request) {
@@ -349,6 +379,27 @@ func TestTheSendersSayWhatWasDefinitelyNotSent(t *testing.T) {
 			e.BaseURL = closedURL + "/api"
 			return e.Send(ctx, phone, "x")
 		}, true},
+		{"eskiz signs in, but the send cannot connect", func(t *testing.T, ctx context.Context) error {
+			e := eskizScripted(t, func(http.ResponseWriter, *http.Request) { t.Error("the send reached the server") })
+			e.Client = &http.Client{Timeout: 2 * time.Second, Transport: sendTo(t, closedURL, false)}
+			return e.Send(ctx, phone, "x")
+		}, true},
+		{"eskiz signs in, but the send's proxy cannot be reached", func(t *testing.T, ctx context.Context) error {
+			e := eskizScripted(t, func(http.ResponseWriter, *http.Request) { t.Error("the send reached the server") })
+			e.Client = &http.Client{Timeout: 2 * time.Second, Transport: sendTo(t, closedURL, true)}
+			return e.Send(ctx, phone, "x")
+		}, true},
+		{"eskiz redirects the send (307) to a refusal", func(t *testing.T, ctx context.Context) error {
+			e := eskizScripted(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/api/message/sms/refused" {
+					t.Error("the redirect was followed")
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				http.Redirect(w, r, "/api/message/sms/refused", http.StatusTemporaryRedirect)
+			})
+			return e.Send(ctx, phone, "x")
+		}, false},
 		{"eskiz: not a number", func(t *testing.T, ctx context.Context) error {
 			return newEskiz(t, &eskizFake{token: "tok-1"}).Send(ctx, "+79161234567", "x")
 		}, true},

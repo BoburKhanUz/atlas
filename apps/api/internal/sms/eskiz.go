@@ -163,10 +163,14 @@ func (e *Eskiz) post(ctx context.Context, path, token string, fields [][2]string
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	client := e.Client
-	if client == nil {
-		client = &http.Client{Timeout: eskizTimeout}
+	client := http.Client{Timeout: eskizTimeout}
+	if e.Client != nil {
+		client = *e.Client
 	}
+	// A redirect is never followed: the POST may already have been taken,
+	// so a 3xx is an unknown outcome (Send), never the 4xx of whatever it
+	// points to read as "not sent".
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	resp, err := client.Do(req)
 	if err != nil {
 		// The cause is kept to its kind (a connection never made, a
