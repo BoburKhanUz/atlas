@@ -62,9 +62,12 @@ a deadlock there was detected by PostgreSQL and answered `SESSION_BUSY`.
 **A user's own rows come after the user's row.** An account deletion takes the
 families, then the user's row, then (by the cascade) everything that belongs to
 the account, the phone link code among them. Linking a phone number (B9,
-`internal/accounts/phone.go`) therefore locks the user's row
-`FOR NO KEY UPDATE` before the account's link code, never the other way round.
-Linking and phone sign-in run as session-protocol transactions (lock and
+`internal/accounts/phone.go`) therefore locks the user's row before the account's
+link code, never the other way round, and `FOR UPDATE` from the start: it changes
+the number, a unique key, whose update takes `FOR UPDATE` anyway, and a weaker
+lock strengthened at the update could deadlock with a transaction that holds a
+row referring to the user (its foreign key's `FOR KEY SHARE`) and then locks the
+user's row (the deletion's `DELETE` takes the same lock). Linking and phone sign-in run as session-protocol transactions (lock and
 statement timeouts; a lock timeout or a detected deadlock is `SESSION_BUSY`).
 
 | Condition (under the family lock) | Result |

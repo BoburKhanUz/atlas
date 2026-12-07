@@ -38,8 +38,13 @@ SELECT "id", "codeHash", "attempts", ("expiresAt" <= atlas_now())::boolean AS ex
 -- The account's row, locked before its link code: an account deletion
 -- takes the user's row before the codes its cascade removes, so a link
 -- that took the code first could deadlock with it
--- (docs/architecture/sessions.md, lock order).
-SELECT "id" FROM "User" WHERE "id" = $1 FOR NO KEY UPDATE;
+-- (docs/architecture/sessions.md, lock order). FOR UPDATE, not NO KEY:
+-- linking changes the number, a unique key, and that update takes the row
+-- FOR UPDATE; a weaker lock strengthened there could deadlock with a
+-- transaction that holds a row referring to the user (its foreign key's
+-- KEY SHARE) and then locks the user's row. A deletion's DELETE takes the
+-- same lock.
+SELECT "id" FROM "User" WHERE "id" = $1 FOR UPDATE;
 
 -- name: LockLinkCode :one
 -- The account's link code, locked as above (after the account's row).
