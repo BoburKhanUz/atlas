@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show OutfitDetail, OutfitRow;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,6 +8,7 @@ import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/time/refresh_throttle.dart';
 import '../data/outfits_repository.dart';
+import '../domain/outfit.dart';
 import '../providers.dart';
 
 enum OutfitDetailStatus { loading, ready, notFound, loadFailed, deleted }
@@ -179,7 +179,7 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
     }
   }
 
-  Future<void> _run(OutfitAction action, Future<OutfitRow> Function(OutfitsRepository repo) call) async {
+  Future<void> _run(OutfitAction action, Future<OutfitUpdate> Function(OutfitsRepository repo) call) async {
     final outfit = state.outfit;
     if (outfit == null || state.running != null) return;
     state = state.copyWith(running: () => action, failure: () => null);
@@ -193,21 +193,13 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
   Future<void> _action(
     OutfitAction action,
     OutfitDetail outfit,
-    Future<OutfitRow> Function(OutfitsRepository repo) call,
+    Future<OutfitUpdate> Function(OutfitsRepository repo) call,
   ) async {
     try {
       final row = await call(ref.read(outfitsRepositoryProvider));
       if (!ref.mounted) return;
       ref.invalidate(outfitListProvider);
-      state = OutfitDetailState(
-        status: OutfitDetailStatus.ready,
-        outfit: outfit.rebuild(
-          (b) => b
-            ..name = row.name
-            ..isSaved = row.isSaved
-            ..updatedAt = row.updatedAt,
-        ),
-      );
+      state = OutfitDetailState(status: OutfitDetailStatus.ready, outfit: outfit.withUpdate(row));
     } catch (error, stack) {
       final f = failureOf(error, stack);
       if (!ref.mounted) return;

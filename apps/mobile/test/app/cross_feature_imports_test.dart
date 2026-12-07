@@ -7,11 +7,10 @@ import 'package:flutter_test/flutter_test.dart';
 /// change that adds one fails here. Lower [allowed] when you remove some.
 const allowed = 0;
 
-/// Screens and notifiers should see the feature's domain models, not the
-/// generated API models (lookly-flutter; the domain models come with M2).
-/// Until then the number of presentation files that import `atlas_api` may
-/// only go down. Lower [allowedApiModelFiles] when you remove some.
-const allowedApiModelFiles = 10;
+/// Screens and notifiers see the feature's domain models, never the
+/// generated API models (lookly-flutter, M2): no presentation file imports
+/// `atlas_api`; repositories map the API models.
+const allowedApiModelFiles = 0;
 
 /// [relative] (a Dart import) resolved against [fromDir], both under lib/.
 String _resolve(String fromDir, String relative) {

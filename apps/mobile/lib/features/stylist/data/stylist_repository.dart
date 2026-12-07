@@ -1,8 +1,8 @@
 import 'package:atlas_api/atlas_api.dart';
-import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/nullable_text.dart';
+import '../domain/conversation.dart';
 
 /// Limits of `StylistChatRequest`.
 abstract final class StylistLimits {
@@ -17,74 +17,6 @@ abstract final class StylistLimits {
   }
 }
 
-/// The weather fields the stylist accepts (only FRESH weather is ever sent).
-typedef StylistWeather = ({
-  num temperature,
-  num feelsLike,
-  String condition,
-  num precipitationProbability,
-  num humidity,
-  num windSpeed,
-  num uvIndex,
-});
-
-StylistWeather stylistWeatherOf(WeatherResponseWeather w) => (
-  temperature: w.temperature,
-  feelsLike: w.feelsLike,
-  condition: w.condition,
-  precipitationProbability: w.precipitationProbability,
-  humidity: w.humidity,
-  windSpeed: w.windSpeed,
-  uvIndex: w.uvIndex,
-);
-
-/// One message of a conversation.
-@immutable
-class ChatMessage {
-  const ChatMessage({required this.role, required this.content, this.id, this.createdAt});
-
-  factory ChatMessage.of(ConversationResponseConversationMessagesInner m) =>
-      ChatMessage(id: m.id, role: m.role, content: m.content, createdAt: m.createdAt);
-
-  final String? id;
-
-  /// `user` or `assistant`.
-  final String role;
-  final String content;
-  final DateTime? createdAt;
-
-  bool get fromUser => role == 'user';
-
-  /// Never prints the content.
-  @override
-  String toString() => 'ChatMessage($role)';
-}
-
-@immutable
-class ConversationSummary {
-  const ConversationSummary({
-    required this.id,
-    required this.title,
-    required this.lastMessage,
-    required this.updatedAt,
-  });
-  final String id;
-  final String? title;
-  final String? lastMessage;
-  final DateTime updatedAt;
-
-  @override
-  String toString() => 'ConversationSummary';
-}
-
-@immutable
-class Conversation {
-  const Conversation({required this.id, required this.title, required this.messages});
-  final String id;
-  final String? title;
-  final List<ChatMessage> messages;
-}
-
 /// Stylist operations of docs/api/openapi.json. Every method throws
 /// `ApiFailure`. [send] is ONE request and is never retried automatically;
 /// its Idempotency-Key lets an explicit re-send of the same request return
@@ -93,13 +25,13 @@ class StylistRepository {
   StylistRepository(this._client);
   final AtlasApiClient _client;
 
-  Future<StylistChatResponse> send({
+  Future<StylistReply> send({
     required String message,
     required String idempotencyKey,
     String? conversationId,
     String? event,
     StylistWeather? weather,
-  }) {
+  }) async {
     final request = StylistChatRequest(
       (b) => b
         ..message = message
@@ -116,8 +48,18 @@ class StylistRepository {
                 ..windSpeed = weather.windSpeed
                 ..uvIndex = weather.uvIndex),
     );
-    return _client.call(
+    final r = await _client.call(
       (api) => api.getStylistApi().stylistChat(stylistChatRequest: request, idempotencyKey: idempotencyKey),
+    );
+    final summary = r.contextSummary;
+    return StylistReply(
+      conversationId: r.conversationId,
+      assistantMessage: r.assistantMessage,
+      contextSummary: StylistContextSummary(
+        wardrobeItemCount: summary.wardrobeItemCount,
+        weatherProvided: summary.weatherProvided,
+        eventProvided: summary.eventProvided,
+      ),
     );
   }
 
@@ -131,6 +73,12 @@ class StylistRepository {
 
   Future<Conversation> conversation(String id) async {
     final c = (await _client.call((api) => api.getStylistApi().getConversation(id: id))).conversation;
-    return Conversation(id: c.id, title: c.title.text, messages: c.messages.map(ChatMessage.of).toList());
+    return Conversation(
+      id: c.id,
+      title: c.title.text,
+      messages: [
+        for (final m in c.messages) ChatMessage(id: m.id, role: m.role, content: m.content, createdAt: m.createdAt),
+      ],
+    );
   }
 }

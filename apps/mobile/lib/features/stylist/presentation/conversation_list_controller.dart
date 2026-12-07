@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
-import '../data/stylist_repository.dart';
+import '../domain/conversation.dart';
 import '../providers.dart';
 
 enum ConversationListStatus { loading, ready, refreshing, failed }

@@ -1,4 +1,3 @@
-import 'package:atlas_api/atlas_api.dart' show StylistChatResponseContextSummary;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,6 +10,7 @@ import '../../../core/network/idempotency_key.dart';
 import '../../../core/network/request_outcome.dart';
 import '../../../core/weather/providers.dart';
 import '../data/stylist_repository.dart';
+import '../domain/conversation.dart';
 import '../providers.dart';
 
 enum ChatStatus { loading, ready, loadFailed, notFound }
@@ -61,7 +61,7 @@ class ChatState {
   final ApiFailure? failure;
 
   /// What the server used as context for its last answer.
-  final StylistChatResponseContextSummary? summary;
+  final StylistContextSummary? summary;
   final bool refreshing;
 
   /// After an unknown outcome, sending again needs the user's confirmation
@@ -86,7 +86,7 @@ class ChatState {
     SendStatus? send,
     String? Function()? pending,
     ApiFailure? Function()? failure,
-    StylistChatResponseContextSummary? Function()? summary,
+    StylistContextSummary? Function()? summary,
     bool? refreshing,
     bool? resendNeedsConfirmation,
     bool? startedNewConversation,

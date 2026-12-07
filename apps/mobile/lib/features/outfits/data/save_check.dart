@@ -1,5 +1,6 @@
-import 'package:atlas_api/atlas_api.dart' show OutfitSaveRequest, OutfitSummary;
 import 'package:flutter/foundation.dart' show listEquals;
+
+import '../domain/outfit.dart';
 
 /// D4: POST /api/v1/outfits has no Idempotency-Key, so a save whose answer
 /// was lost cannot be made exactly-once. After such an unknown outcome the
@@ -20,7 +21,7 @@ abstract final class SaveCheck {
   static const slack = Duration(seconds: 5);
 
   static String? confirmedId({
-    required OutfitSaveRequest sent,
+    required NewOutfit sent,
     required List<OutfitSummary> outfits,
     required DateTime? serverNow,
     required Duration sinceAttempt,
@@ -39,13 +40,13 @@ abstract final class SaveCheck {
     return matches.length == 1 ? matches.single.id : null;
   }
 
-  static bool _sameContent(OutfitSaveRequest s, OutfitSummary o) {
+  static bool _sameContent(NewOutfit s, OutfitSummary o) {
     final sentItems = s.items.map((i) => '${i.itemId}\u0000${i.role}').toList()..sort();
     final storedItems = o.items.map((i) => '${i.id}\u0000${i.role}').toList()..sort();
     return listEquals(sentItems, storedItems) &&
-        s.occasion?.name == o.occasion &&
+        s.occasion == o.occasion &&
         s.score?.round() == o.score &&
-        listEquals(s.reasons?.toList() ?? const <String>[], o.reasons.toList()) &&
+        listEquals(s.reasons ?? const <String>[], o.reasons) &&
         s.explanation == o.explanation &&
         (s.isSaved ?? false) == o.isSaved;
   }

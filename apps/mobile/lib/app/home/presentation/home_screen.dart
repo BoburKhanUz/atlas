@@ -9,7 +9,6 @@ import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
 import '../../../core/design/weather_visuals.dart';
 import '../../../core/format/uzbek_date.dart';
-import '../../../core/network/nullable_text.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/weather/presentation/weather_card.dart';
 import '../../../core/weather/providers.dart';
@@ -278,7 +277,7 @@ class _TodayCard extends ConsumerWidget {
               for (final item in first.items.take(4))
                 GeneratedItemImage(
                   itemId: item.id,
-                  imageUrl: item.imageUrl.text,
+                  imageUrl: item.imageUrl,
                   fit: BoxFit.contain,
                   alignment: Alignment.bottomCenter,
                 ),

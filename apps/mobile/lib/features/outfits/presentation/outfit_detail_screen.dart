@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show OutfitDetail, OutfitDetailItem;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,7 +9,6 @@ import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/network/nullable_text.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
@@ -21,6 +19,7 @@ import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/stylist_avatar.dart';
+import '../domain/outfit.dart';
 import '../providers.dart';
 import 'outfit_detail_controller.dart';
 import 'outfit_images.dart';
@@ -213,8 +212,9 @@ class _Details extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final weather = OutfitLabels.snapshot(outfit.weatherSnapshot);
-    final reasons = outfit.reasons.toList();
+    final snapshot = outfit.weatherSnapshot;
+    final weather = OutfitLabels.snapshot(temperature: snapshot.temperature, condition: snapshot.condition);
+    final reasons = outfit.reasons;
     final explanation = outfit.explanation;
     return ListView(
       padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, AtlasSpacing.md),
@@ -238,9 +238,10 @@ class _Details extends StatelessWidget {
             if (weather != null)
               _Chip(
                 key: const Key('outfitDetail.chip.weather'),
-                glyph: OutfitLabels.weatherGlyph(OutfitLabels.snapshotCondition(outfit.weatherSnapshot)),
+                glyph: OutfitLabels.weatherGlyph(snapshot.condition),
                 label: weather,
-                semanticLabel: 'Ob-havo: ${OutfitLabels.spokenSnapshot(outfit.weatherSnapshot)}',
+                semanticLabel:
+                    'Ob-havo: ${OutfitLabels.spokenSnapshot(temperature: snapshot.temperature, condition: snapshot.condition)}',
               ),
             if (outfit.score case final score?)
               _Chip(
@@ -377,9 +378,9 @@ class _ItemRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final wardrobeItem = item.item;
-    final name = WardrobeLabels.subcategory(wardrobeItem.subcategory.text ?? wardrobeItem.category);
+    final name = WardrobeLabels.subcategory(wardrobeItem.subcategory ?? wardrobeItem.category);
     final parts = [
-      OutfitLabels.role(item.role.text),
+      OutfitLabels.role(item.role),
       wardrobeItem.colors.map(WardrobeLabels.color).join(', '),
     ].where((x) => x.isNotEmpty);
     final line = parts.join(' · ');

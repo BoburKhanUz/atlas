@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show WeatherResponseWeather;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -10,6 +9,7 @@ import '../../session/providers.dart';
 import '../data/cities.dart';
 import '../data/device_locator.dart';
 import '../data/location.dart';
+import '../domain/weather.dart';
 import '../providers.dart';
 
 /// Where the location comes from.
@@ -46,7 +46,7 @@ class WeatherState {
   final LocationIssue? issue;
 
   /// The last weather shown (kept when a refresh fails).
-  final WeatherResponseWeather? weather;
+  final Weather? weather;
   final ApiFailure? failure;
 
   WeatherState copyWith({
@@ -54,7 +54,7 @@ class WeatherState {
     LocationSource? source,
     City? Function()? city,
     LocationIssue? Function()? issue,
-    WeatherResponseWeather? Function()? weather,
+    Weather? Function()? weather,
     ApiFailure? Function()? failure,
   }) => WeatherState(
     status: status ?? this.status,
@@ -72,8 +72,7 @@ abstract final class WeatherFreshness {
   static const lifetime = Duration(minutes: 30);
   static const locationTimeout = Duration(seconds: 10);
 
-  static bool isFresh(WeatherResponseWeather w, DateTime now) =>
-      now.toUtc().isBefore(w.fetchedAt.toUtc().add(lifetime));
+  static bool isFresh(Weather w, DateTime now) => now.toUtc().isBefore(w.fetchedAt.toUtc().add(lifetime));
 }
 
 /// Location (device or chosen city) → current weather. Device location is
@@ -81,7 +80,7 @@ abstract final class WeatherFreshness {
 /// appears from a user action. Weather is cached in memory per rounded
 /// cell; nothing about location or weather is persisted.
 class WeatherController extends Notifier<WeatherState> {
-  final _cache = <String, WeatherResponseWeather>{};
+  final _cache = <String, Weather>{};
   RoundedLocation? _location;
   Future<void>? _running;
 
@@ -118,7 +117,7 @@ class WeatherController extends Notifier<WeatherState> {
   RoundedLocation? get location => _location;
 
   /// The current weather when it is fresh (for outfit generation).
-  WeatherResponseWeather? get freshWeather {
+  Weather? get freshWeather {
     final w = state.weather;
     return w != null && state.status == WeatherStatus.ready && WeatherFreshness.isFresh(w, _now()) ? w : null;
   }

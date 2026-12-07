@@ -1,12 +1,12 @@
 import 'dart:async';
 
-import 'package:atlas_api/atlas_api.dart' show OutfitSummary;
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/time/refresh_throttle.dart';
+import '../domain/outfit.dart';
 import '../providers.dart';
 
 enum OutfitListStatus { loading, ready, refreshing, failed }

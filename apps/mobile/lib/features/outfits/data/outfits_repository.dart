@@ -1,5 +1,6 @@
-import 'package:atlas_api/atlas_api.dart';
+import 'package:atlas_api/atlas_api.dart' as gen;
 import 'package:built_collection/built_collection.dart';
+import 'package:built_value/json_object.dart';
 import 'package:dio/dio.dart';
 
 import '../../../core/catalog/outfit_labels.dart' show outfitOccasions;
@@ -8,22 +9,11 @@ import '../../../core/network/api_client.dart';
 import '../../../core/network/nullable_text.dart';
 import '../../../core/weather/data/location.dart';
 import '../../../core/widgets/signed_image.dart';
+import '../domain/outfit.dart';
+import '../domain/outfit_candidate.dart';
 import 'generated_outfits.dart';
 
-enum OutfitFeedback { liked, disliked }
-
-/// The weather fields the generate/save requests accept.
-typedef WeatherFields = ({
-  num temperature,
-  num feelsLike,
-  String condition,
-  num precipitationProbability,
-  num humidity,
-  num windSpeed,
-  num uvIndex,
-});
-
-OutfitGenerateRequestWeather weatherRequest(WeatherFields w) => OutfitGenerateRequestWeather(
+gen.OutfitGenerateRequestWeather _weatherRequest(WeatherFields w) => gen.OutfitGenerateRequestWeather(
   (b) => b
     ..temperature = w.temperature
     ..feelsLike = w.feelsLike
@@ -32,26 +22,6 @@ OutfitGenerateRequestWeather weatherRequest(WeatherFields w) => OutfitGenerateRe
     ..humidity = w.humidity
     ..windSpeed = w.windSpeed
     ..uvIndex = w.uvIndex,
-);
-
-WeatherFields fieldsOfCurrent(WeatherResponseWeather w) => (
-  temperature: w.temperature,
-  feelsLike: w.feelsLike,
-  condition: w.condition,
-  precipitationProbability: w.precipitationProbability,
-  humidity: w.humidity,
-  windSpeed: w.windSpeed,
-  uvIndex: w.uvIndex,
-);
-
-WeatherFields fieldsOfUsed(OutfitGenerateResponseWeatherUsedAnyOf w) => (
-  temperature: w.temperature,
-  feelsLike: w.feelsLike,
-  condition: w.condition,
-  precipitationProbability: w.precipitationProbability,
-  humidity: w.humidity,
-  windSpeed: w.windSpeed,
-  uvIndex: w.uvIndex,
 );
 
 /// A page of GET /api/v1/outfits with the server's `Date` (for the D4 check).
@@ -83,10 +53,12 @@ class OutfitsRepository {
     required int seed,
     int topN = 3,
   }) {
-    final request = OutfitGenerateRequest(
+    final request = gen.OutfitGenerateRequest(
       (b) => b
-        ..occasion = outfitOccasions.contains(occasion) ? OutfitGenerateRequestOccasionEnum.valueOf(occasion!) : null
-        ..weather = weather == null ? null : weatherRequest(weather).toBuilder()
+        ..occasion = outfitOccasions.contains(occasion)
+            ? gen.OutfitGenerateRequestOccasionEnum.valueOf(occasion!)
+            : null
+        ..weather = weather == null ? null : _weatherRequest(weather).toBuilder()
         ..lat = weather == null ? location?.lat : null
         ..lon = weather == null ? location?.lon : null
         ..seed = seed
@@ -96,7 +68,7 @@ class OutfitsRepository {
       try {
         final r = await api.getOutfitsApi().generateOutfits(outfitGenerateRequest: request);
         final data = r.data;
-        return _wrap(r, data == null ? null : GeneratedOutfits.from(data, weatherUsedIsNull: false));
+        return _wrap(r, data == null ? null : generatedOutfitsOf(data, weatherUsedIsNull: false));
       } on DioException catch (e) {
         final recovered = recoverNullWeatherUsed(e); // see generated_outfits.dart (D1)
         if (recovered == null) rethrow;
@@ -109,12 +81,14 @@ class OutfitsRepository {
       Response(data: data, requestOptions: r.requestOptions, statusCode: r.statusCode, headers: r.headers);
 
   /// POST /api/v1/outfits — ONE request; returns the new outfit id.
-  Future<String> save(OutfitSaveRequest request) async =>
-      (await _client.call((api) => api.getOutfitsApi().saveOutfit(outfitSaveRequest: request))).outfit.id;
+  Future<String> save(NewOutfit outfit) async {
+    final request = _saveRequestOf(outfit);
+    return (await _client.call((api) => api.getOutfitsApi().saveOutfit(outfitSaveRequest: request))).outfit.id;
+  }
 
   Future<OutfitList> list({required bool savedOnly}) async {
     final r = await _client.callResponse((api) => api.getOutfitsApi().listOutfits(saved: savedOnly ? 'true' : null));
-    return OutfitList(r.data!.outfits.toList(), _serverDate(r.headers));
+    return OutfitList(List.unmodifiable(r.data!.outfits.map(_summaryOf)), _serverDate(r.headers));
   }
 
   static DateTime? _serverDate(Headers headers) {
@@ -128,51 +102,129 @@ class OutfitsRepository {
   }
 
   Future<OutfitDetail> get(String id) async =>
-      (await _client.call((api) => api.getOutfitsApi().getOutfit(id: id))).outfit;
+      _detailOf((await _client.call((api) => api.getOutfitsApi().getOutfit(id: id))).outfit);
 
-  Future<OutfitRow> rename(String id, String name) => _patch(id, OutfitPatchRequest((b) => b..name = name));
+  Future<OutfitUpdate> rename(String id, String name) => _patch(id, gen.OutfitPatchRequest((b) => b..name = name));
 
-  Future<OutfitRow> setSaved(String id, {required bool saved}) =>
-      _patch(id, OutfitPatchRequest((b) => b..isSaved = saved));
+  Future<OutfitUpdate> setSaved(String id, {required bool saved}) =>
+      _patch(id, gen.OutfitPatchRequest((b) => b..isSaved = saved));
 
-  Future<OutfitRow> _patch(String id, OutfitPatchRequest request) async =>
-      (await _client.call((api) => api.getOutfitsApi().updateOutfit(id: id, outfitPatchRequest: request))).outfit;
+  Future<OutfitUpdate> _patch(String id, gen.OutfitPatchRequest request) async {
+    final row = (await _client.call((api) => api.getOutfitsApi().updateOutfit(id: id, outfitPatchRequest: request)))
+        .outfit;
+    return OutfitUpdate(id: row.id, name: row.name, isSaved: row.isSaved, updatedAt: row.updatedAt);
+  }
 
   Future<void> delete(String id) => _client.callVoid((api) => api.getOutfitsApi().deleteOutfit(id: id));
 
   Future<void> feedback(String id, OutfitFeedback kind) => _client.callVoid(
     (api) => api.getOutfitsApi().sendOutfitFeedback(
       id: id,
-      outfitFeedbackRequest: OutfitFeedbackRequest(
-        (b) => b..feedback = OutfitFeedbackRequestFeedbackEnum.valueOf(kind.name),
+      outfitFeedbackRequest: gen.OutfitFeedbackRequest(
+        (b) => b..feedback = gen.OutfitFeedbackRequestFeedbackEnum.valueOf(kind.name),
       ),
     ),
   );
 }
 
-/// The save request for a generated candidate.
-OutfitSaveRequest saveRequestFor(
-  OutfitGenerateResponseOutfitsInner candidate, {
+/// What saving a generated candidate stores.
+NewOutfit newOutfitOf(
+  OutfitCandidate candidate, {
   required String? occasion,
-  required OutfitGenerateResponseWeatherUsedAnyOf? weatherUsed,
+  required WeatherFields? weatherUsed,
   required bool isSaved,
-}) => OutfitSaveRequest(
+}) => NewOutfit(
+  items: List.unmodifiable([for (final i in candidate.items) (itemId: i.id, role: i.role)]),
+  occasion: outfitOccasions.contains(occasion) ? occasion : null,
+  weather: weatherUsed,
+  score: candidate.score,
+  // The readable labels (the internal codes are not meant for people).
+  reasons: readableReasons(candidate),
+  explanation: candidate.explanation,
+  isSaved: isSaved,
+);
+
+gen.OutfitSaveRequest _saveRequestOf(NewOutfit o) => gen.OutfitSaveRequest(
   (b) => b
     ..items = ListBuilder([
-      for (final i in candidate.items)
-        OutfitSaveRequestItemsInner(
+      for (final i in o.items)
+        gen.OutfitSaveRequestItemsInner(
           (x) => x
-            ..itemId = i.id
+            ..itemId = i.itemId
             ..role = i.role,
         ),
     ])
-    ..occasion = outfitOccasions.contains(occasion) ? OutfitSaveRequestOccasionEnum.valueOf(occasion!) : null
-    ..weather = weatherUsed == null ? null : weatherRequest(fieldsOfUsed(weatherUsed)).toBuilder()
-    ..score = candidate.score
-    // The readable labels (the internal codes are not meant for people).
-    ..reasons = ListBuilder(readableReasons(candidate))
-    ..explanation = candidate.explanation.text
-    ..isSaved = isSaved,
+    ..occasion = outfitOccasions.contains(o.occasion) ? gen.OutfitSaveRequestOccasionEnum.valueOf(o.occasion!) : null
+    ..weather = o.weather == null ? null : _weatherRequest(o.weather!).toBuilder()
+    ..score = o.score
+    ..reasons = o.reasons == null ? null : ListBuilder(o.reasons!)
+    ..explanation = o.explanation
+    ..isSaved = o.isSaved,
+);
+
+/// The two fields of a stored `weatherSnapshot` the app reads (`{}` when the
+/// outfit was made without weather; a value of another type is ignored).
+WeatherSnapshot _snapshotOf(JsonObject snapshot) {
+  final map = snapshot.isMap ? snapshot.asMap : const <Object?, Object?>{};
+  final t = map['temperature'];
+  final c = map['condition'];
+  return WeatherSnapshot(temperature: t is num ? t : null, condition: c is String ? c : null);
+}
+
+ItemImage _imageOf(gen.ImageObject i) =>
+    ItemImage(id: i.id, url: i.url, thumbnailUrl: i.thumbnailUrl, urlExpiresAt: i.urlExpiresAt, isPrimary: i.isPrimary);
+
+OutfitSummary _summaryOf(gen.OutfitSummary o) => OutfitSummary(
+  id: o.id,
+  name: o.name,
+  occasion: o.occasion,
+  score: o.score,
+  reasons: List.unmodifiable(o.reasons),
+  explanation: o.explanation,
+  isSaved: o.isSaved,
+  weatherSnapshot: _snapshotOf(o.weatherSnapshot),
+  createdAt: o.createdAt,
+  items: List.unmodifiable(
+    o.items.map(
+      (i) => OutfitSummaryItem(
+        id: i.id,
+        role: i.role,
+        image: switch (i.image) {
+          final image? => _imageOf(image),
+          null => null,
+        },
+      ),
+    ),
+  ),
+);
+
+OutfitDetail _detailOf(gen.OutfitDetail o) => OutfitDetail(
+  id: o.id,
+  name: o.name,
+  occasion: o.occasion,
+  score: o.score,
+  explanation: o.explanation,
+  isSaved: o.isSaved,
+  createdAt: o.createdAt,
+  updatedAt: o.updatedAt,
+  reasons: List.unmodifiable(o.reasons),
+  weatherSnapshot: _snapshotOf(o.weatherSnapshot),
+  items: List.unmodifiable(
+    o.items.map(
+      (i) => OutfitDetailItem(
+        id: i.id,
+        role: i.role.text,
+        wardrobeItemId: i.wardrobeItemId,
+        item: OutfitWardrobeItem(
+          id: i.item.id,
+          category: i.item.category,
+          subcategory: i.item.subcategory.text,
+          colors: List.unmodifiable(i.item.colors),
+          images: List.unmodifiable(i.item.images.map(_imageOf)),
+        ),
+      ),
+    ),
+  ),
 );
 
 /// Simple HTTP-date (RFC 7231 IMF-fixdate) parser for the `Date` header.
