@@ -45,6 +45,21 @@ check "the shell's COOKIE_SECURE does not reach the services" test "$(service_va
 check "the mock AI stays off whatever the shell says" test "$(service_values AI_ALLOW_MOCK_IN_PRODUCTION)" = '      AI_ALLOW_MOCK_IN_PRODUCTION: ""'
 check "the shell's AI key does not reach the services" test "$(service_values OPENAI_API_KEY)" = '      OPENAI_API_KEY: ""'
 
+
+# deploy/new-server-env.sh (called by deploy/setup-server.sh) writes a settings
+# file the stack accepts, readable by its owner only, and never overwrites one.
+rm -f deploy/server.env
+fake_key=sk-test-$(openssl rand -hex 16)
+check "new-server-env refuses a value that is not an OpenAI key" sh -c '! echo not-a-key | deploy/new-server-env.sh staging.example.com 2>/dev/null && [ ! -e deploy/server.env ]'
+check "new-server-env refuses a domain with a scheme" sh -c '! echo "$1" | deploy/new-server-env.sh https://staging.example.com 2>/dev/null' sh "$fake_key"
+check "new-server-env writes the settings" sh -c 'echo "$1" | deploy/new-server-env.sh staging.example.com >/dev/null' sh "$fake_key"
+check "the written settings are accepted" deploy/compose.sh config --quiet
+check "the written settings are readable by their owner only" test "$(stat -c %a deploy/server.env)" = 600
+check "the written settings carry the domain, staging and the key" sh -c 'grep -qx "ATLAS_DOMAIN=staging.example.com" deploy/server.env && grep -qx "LOOKLY_ENV=staging" deploy/server.env && grep -qx "OPENAI_API_KEY=$1" deploy/server.env' sh "$fake_key"
+check "each generated secret is set and different" sh -c 'n=$(grep -E "^(POSTGRES_PASSWORD|JWT_SECRET|MEDIA_SIGNING_SECRET|SESSION_ENC_KEY)=.+" deploy/server.env | cut -d= -f2- | sort -u | wc -l); [ "$n" -eq 4 ]'
+check "the session key is exactly 32 bytes" test "$(sed -n 's/^SESSION_ENC_KEY=//p' deploy/server.env | base64 -d | wc -c)" -eq 32
+check "new-server-env never overwrites the settings" sh -c 'before=$(cat deploy/server.env); ! echo "$1" | deploy/new-server-env.sh other.example.com 2>/dev/null && [ "$(cat deploy/server.env)" = "$before" ]' sh "$fake_key"
+
 if [ "$failures" -gt 0 ]; then
   echo "compose-test: $failures failed" >&2
   exit 1

@@ -25,6 +25,18 @@ Files:
 | AI key | `OPENAI_API_KEY` (text and clothing photos) from a billing-enabled account with a spending limit or budget alert set at the provider. Production and staging refuse Gemini at start (owner decision 2026-11-27: its terms forbid apps likely to be used by people under 18) |
 | Data | Staging holds test accounts and test images only ([`docs/ai/staging.md`](../ai/staging.md)) |
 
+## Quick setup: one script
+
+Steps 1 to 3 below, and the first Super Admin, are done by `deploy/setup-server.sh` on a fresh Ubuntu 24.04 server. Log in as the server's sudo user (SSH or the provider's web console), point the domain's DNS **A** record at the server, then:
+
+```bash
+git clone -b claude/kind-lovelace-jcagr9 https://github.com/BoburKhanUz/atlas.git
+cd atlas
+sudo deploy/setup-server.sh <domain>
+```
+
+It updates the system, installs Docker, opens only SSH, HTTP and HTTPS in the firewall, writes `deploy/server.env` (`deploy/new-server-env.sh`: `LOOKLY_ENV=staging`, the domain, every secret generated with `openssl` and never shown, and the OpenAI key typed without echo), waits until the domain points to the server, builds and starts the stack, waits for HTTPS, and asks for the first Super Admin (e-mail, name, password typed without echo). Run again, it keeps `deploy/server.env` and skips what is done. Mail stays `disabled` and storage `local`: edit `deploy/server.env` for SMTP or R2 later, then `sudo deploy/compose.sh up -d`. The files under `atlas/` belong to the sudo user and `deploy/server.env` to root, so the later commands in this runbook run with `sudo`. CI's docker job tests `deploy/new-server-env.sh` (`deploy/compose-test.sh`); the script as a whole was not yet run on a real server.
+
 ## 1. Prepare the server (once)
 
 ```bash
