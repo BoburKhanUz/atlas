@@ -51,6 +51,8 @@ changes below affect no released app.
    the existing keys.
 3. **Store links stay in the existing "Landing sahifa" card (the store links)**, which is edited there
    only. The new "Mobil ilova" card shows them read-only with a link to that card.
+   *Since W3 (`W3.md`):* each store link is edited in its platform's card on the "Mobil
+   ilova" tab; the keys, rules and the PUT (`/settings/stores`) are unchanged.
 4. **Optional update:** after "Keyinroq", the hint for that version is not shown again
    for 3 days.
 5. **Maintenance mode affects only `X-Atlas-Client: mobile` requests.** The website and
@@ -331,6 +333,12 @@ it); `GET /api/health` reports that (`apps/api/internal/health/health.go`). Exte
 alerting (SMS, e-mail) does not exist and is not part of P0.
 
 ## Admin panel UI
+
+*Since W3 (`W3.md`) the page has four tabs and one save bar: the "Umumiy versiya" part is
+the "Yangi versiya" card (no app name; the build number under "Qo‘shimcha"), each
+platform's card holds its store link, the minimum version is shown while force update is
+on, the confirmations of one save are shown together, and the maintenance times are typed
+as kk.oo.yyyy ss:dd. What follows is the layout as P0 built it.*
 
 The existing Tizim sozlamalari layout and card style (`apps/web/src/components/admin/settings-page.tsx`)
 are kept; no menu item is added; the "Landing sahifa" card (the store links) is unchanged.

@@ -6766,7 +6766,7 @@
                 "type": "null"
               }
             ],
-            "description": "The platform's store link, read-only here (edited in the “Landing sahifa” card); null when not set."
+            "description": "The platform's store link, read-only here (it is saved with PUT /api/admin/v1/settings/stores); null when not set."
           },
           "storeUrlMatchesApp": {
             "type": "boolean",
@@ -7021,7 +7021,7 @@
       },
       "AdminPlatformPolicyRequest": {
         "additionalProperties": false,
-        "description": "One platform's policy; the store link is not part of it (edited in the “Landing sahifa” card).",
+        "description": "One platform's policy; the store link is not part of it (it is saved with PUT /api/admin/v1/settings/stores).",
         "properties": {
           "minimumVersion": {
             "anyOf": [

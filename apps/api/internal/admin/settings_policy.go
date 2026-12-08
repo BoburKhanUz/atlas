@@ -101,7 +101,7 @@ func violationDetail(v appsettings.Violation, values map[string]*string, merged 
 		if savingStores {
 			return apierr.Detail{Path: storeMember(v.Platform), Message: fmt.Sprintf("%s’da majburiy yangilash yoqilgan: avval uni o‘chiring, keyin havolani o‘zgartiring", name)}
 		}
-		return apierr.Detail{Path: "forceUpdate", Message: "Majburiy yangilash uchun avval “Landing sahifa” kartasida Lookly sahifasining havolasini saqlang"}
+		return apierr.Detail{Path: "forceUpdate", Message: "Majburiy yangilash uchun avval shu platformaning do‘kon havolasini kiriting"}
 	case appsettings.RuleForceNeedsMinimum:
 		return apierr.Detail{Path: "minimumVersion", Message: "Majburiy yangilash uchun minimal versiyani kiriting"}
 	case appsettings.RuleForceNeedsReleased:

@@ -68,9 +68,10 @@ test.describe('admin system status', () => {
     const s = await openStatus(page)
     const menu = page.getByRole('navigation', { name: 'Asosiy menyu' })
     await expect(menu.getByRole('link', { name: 'Tizim holati' })).toHaveAttribute('aria-current', 'page')
-    // in the menu after Obuna va to‘lovlar (docs/plan/B8.md: Menu and top bar)
+    // in the menu right after Tizim sozlamalari (docs/plan/B8.md: Menu and top bar; W3.md)
     const items = await menu.getByRole('listitem').allTextContents()
-    expect(items.findIndex((i) => i.startsWith('Tizim holati'))).toBeGreaterThan(items.findIndex((i) => i.startsWith('Obuna va to‘lovlar')))
+    expect(items.indexOf('Tizim holati')).toBe(items.indexOf('Tizim sozlamalari') + 1)
+    expect(items.indexOf('Tizim sozlamalari')).toBeGreaterThan(0)
     for (const [name, key] of [
       ['API', 'api'],
       ['Ma’lumotlar bazasi', 'database'],

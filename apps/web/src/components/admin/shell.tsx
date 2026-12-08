@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Activity, ArrowLeft, Bot, Bug, ChartLine, UserCog, FileText, CreditCard, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeft, Bot, Bug, ChartLine, UserCog, FileText, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded, errorText } from '@/lib/admin/api'
 import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
@@ -31,7 +31,7 @@ const NAV: NavItem[] = [
   { href: '/admin/ai', key: 'ai', icon: Bot },
   { href: '/admin/errors', key: 'clientErrors', icon: Bug },
 ]
-// After Obuna va to‘lovlar.
+// Obuna va to‘lovlar comes here with B11; until then it is not shown (docs/plan/W3.md).
 const NAV_AFTER: NavItem[] = [
   { href: '/admin/settings', key: 'settings', icon: Settings },
   { href: '/admin/status', key: 'status', icon: Activity },
@@ -69,7 +69,7 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
     }
   }
 
-  const itemClass = 'flex min-h-12 items-center gap-3 rounded-2xl px-3 text-base font-medium transition-colors'
+  const itemClass = 'flex min-h-11 items-center gap-3 rounded-2xl px-3 text-base font-medium transition-colors'
   const navLink = ({ href, key, icon: Icon }: NavItem) => (
     <li key={href}>
       <Link
@@ -84,47 +84,42 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
     </li>
   )
   return (
-    <div className="flex h-full flex-col gap-6">
+    // On a short screen only the menu's list scrolls: the account and "Chiqish" stay in view.
+    <div className="flex h-full min-h-0 flex-col gap-5">
       <Brand />
-      <nav aria-label={t('menu')} className="flex-1">
+      <nav aria-label={t('menu')} className="-m-1 min-h-0 flex-1 overflow-y-auto p-1">
         <ul className="flex flex-col gap-1">
           {NAV.map(navLink)}
-          <li>
-            {/* Payments come with B11: shown, not usable. */}
-            <span role="link" aria-disabled="true" className={cn(itemClass, 'cursor-not-allowed text-muted-foreground')}>
-              <CreditCard aria-hidden className="size-[22px] shrink-0" strokeWidth={1.75} />
-              <span className="whitespace-nowrap">{t('nav.payments')}</span>
-              <span className="ml-auto whitespace-nowrap rounded-md bg-skeleton px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">{t('soon')}</span>
-            </span>
-          </li>
           {NAV_AFTER.map(navLink)}
           {admin.role === 'super_admin' && navLink(NAV_SUPER_ADMIN)}
         </ul>
       </nav>
-      <div data-testid="admin-me" className="flex flex-col gap-2 border-t border-border/70 pt-4">
+      <div data-testid="admin-me" className="flex shrink-0 flex-col gap-1 border-t border-border/70 pt-3">
         <div className="flex min-w-0 items-center gap-3">
           <span
             aria-hidden
-            className="inline-flex size-12 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-bright),var(--primary))] text-lg font-bold text-primary-foreground"
+            className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-[linear-gradient(135deg,var(--accent-bright),var(--primary))] text-lg font-bold text-primary-foreground"
           >
             {initial(admin.name)}
           </span>
           <div className="min-w-0">
             <p className="truncate font-bold">{admin.name}</p>
-            <p className="truncate text-sm text-muted-foreground">{ROLE_LABELS[admin.role]}</p>
+            <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+              <span className="truncate">{ROLE_LABELS[admin.role]}</span>
+              {admin.twoFactor && (
+                <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-success">
+                  <ShieldCheck aria-hidden className="size-3.5" />
+                  {t('twoFactor')}
+                </span>
+              )}
+            </p>
           </div>
         </div>
-        {admin.twoFactor && (
-          <p className="ml-[3.75rem] inline-flex w-fit items-center gap-1.5 rounded-full bg-success-soft px-2.5 py-1 text-[13px] font-semibold text-success">
-            <ShieldCheck aria-hidden className="size-4" />
-            {t('twoFactor')}
-          </p>
-        )}
         <Link href="/admin/password" onClick={onNavigate} className="inline-flex min-h-11 items-center gap-3 px-1 text-[15px] font-medium text-primary hover:underline">
           <KeyRound aria-hidden className="size-5" strokeWidth={1.75} />
           {t('changePassword')}
         </Link>
-        <button type="button" onClick={signOut} className="-mt-1 inline-flex min-h-11 items-center gap-3 px-1 text-left text-[15px] font-medium text-foreground hover:underline">
+        <button type="button" onClick={signOut} className="inline-flex min-h-11 items-center gap-3 px-1 text-left text-[15px] font-medium text-foreground hover:underline">
           <LogOut aria-hidden className="size-5" strokeWidth={1.75} />
           {t('signOut')}
         </button>
@@ -276,7 +271,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           aria-label={open ? t('menu') : undefined}
           className={cn(
             'z-40 w-72 shrink-0 border-r border-border bg-card p-5',
-            'lg:sticky lg:top-4 lg:block lg:h-[calc(100vh-2rem)] lg:overflow-y-auto lg:rounded-[24px] lg:border lg:border-border/70 lg:shadow-card',
+            'lg:sticky lg:top-4 lg:flex lg:h-[calc(100vh-2rem)] lg:flex-col lg:rounded-[24px] lg:border lg:border-border/70 lg:shadow-card',
             open ? 'fixed inset-y-0 left-0 block overflow-y-auto' : 'hidden',
           )}
         >
@@ -323,7 +318,7 @@ function TopSearch() {
         onChange={(e) => setText(e.target.value)}
         maxLength={254}
         aria-label={t('search')}
-        placeholder={t('search')}
+        placeholder={t('searchPlaceholder')}
         className="h-12 w-full rounded-full border border-border/70 bg-card pl-12 pr-4 text-[15px] shadow-pop outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
       />
     </form>

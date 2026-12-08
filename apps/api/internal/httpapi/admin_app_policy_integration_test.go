@@ -147,7 +147,7 @@ func TestThePolicySavesRefuseWhatWouldBreakARule(t *testing.T) {
 	a.refused(a.putSettings(token, "mobile-app/android", platformPolicy("1.2.1", false, "released")), "minimumVersion", "Minimal versiya joriy versiyadan (1.2.0) yuqori bo‘lmasin")
 	// V5: force without a minimum, while not released, without a link.
 	a.refused(a.putSettings(token, "mobile-app/android", platformPolicy(nil, true, "released")), "minimumVersion", "Majburiy yangilash uchun minimal versiyani kiriting")
-	a.refused(a.putSettings(token, "mobile-app/android", platformPolicy("1.1.0", true, "rolling_out")), "forceUpdate", "Majburiy yangilash uchun avval “Landing sahifa” kartasida Lookly sahifasining havolasini saqlang")
+	a.refused(a.putSettings(token, "mobile-app/android", platformPolicy("1.1.0", true, "rolling_out")), "forceUpdate", "Majburiy yangilash uchun avval shu platformaning do‘kon havolasini kiriting")
 	a.is(a.putSettings(token, "stores", map[string]any{"googlePlay": looklyPlay, "appStore": nil}), http.StatusOK, "")
 	a.refused(a.putSettings(token, "mobile-app/android", platformPolicy("1.1.0", true, "rolling_out")), "status", "Majburiy yangilash faqat holat “Chiqarilgan” bo‘lganda yoqiladi")
 	a.is(a.putSettings(token, "mobile-app/android", platformPolicy("1.1.0", true, "released")), http.StatusOK, "")

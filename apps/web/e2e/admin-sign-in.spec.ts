@@ -51,10 +51,10 @@ test.describe('admin sign-in', () => {
     await expect(me).toContainText('Super Admin')
     await expect(me).toContainText('2FA yoqilgan')
     await expect(me.getByRole('link', { name: 'Parolni o‘zgartirish' })).toHaveAttribute('href', '/admin/password')
-    const soon = menu.locator('[aria-disabled="true"]') // payments come with B11
-    await expect(soon).toHaveCount(1)
-    await expect(soon).toContainText('Obuna va to‘lovlar')
-    await expect(soon).toContainText('Tez kunda')
+    // payments come with B11: until then the menu has no item for them (docs/plan/W3.md)
+    await expect(menu.locator('[aria-disabled="true"]')).toHaveCount(0)
+    await expect(menu).not.toContainText('Obuna va to‘lovlar')
+    await expect(menu).not.toContainText('Tez kunda')
 
     await me.getByRole('button', { name: 'Chiqish' }).click()
     await expect(page.getByRole('heading', { name: 'Admin panelga kirish' })).toBeVisible()

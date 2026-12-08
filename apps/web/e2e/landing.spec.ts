@@ -181,14 +181,17 @@ test.describe('store badges', () => {
     const googlePlay = 'https://play.google.com/store/apps/details?id=uz.lookly.app'
     const appStore = 'https://apps.apple.com/uz/app/lookly/id6740000000'
     await signedInOnPanel(page, 'landing-panel')
-    const stores = page.getByRole('main').getByRole('region', { name: 'Landing sahifa', exact: true })
+    // the store links are edited in each platform's card on the "Mobil ilova" tab and saved from the save bar (W3.md)
     const saveStores = async (play: string, apple: string) => {
-      await page.goto('/admin/settings')
-      await stores.getByLabel('Google Play havolasi', { exact: true }).fill(play)
-      await stores.getByLabel('App Store havolasi', { exact: true }).fill(apple)
-      await stores.getByRole('button', { name: 'Saqlash' }).click()
-      await expect(stores.getByRole('status')).toHaveText('Saqlandi')
+      await page.goto('/admin/settings#mobile-app')
+      const link = (platform: string) => page.getByRole('main').getByRole('region', { name: platform, exact: true }).getByLabel('Do‘kon havolasi', { exact: true })
+      await link('Android').fill(play)
+      await link('iOS').fill(apple)
+      await page.getByTestId('save-bar').getByRole('button', { name: 'Saqlash' }).click()
+      await expect(page.getByTestId('save-bar').getByRole('status')).toHaveText('Saqlandi')
     }
+    // from nothing set, so the first save always changes both links
+    await putStores(page.request, { googlePlay: null, appStore: null })
 
     await saveStores(googlePlay, appStore)
     await page.goto(LANDING)

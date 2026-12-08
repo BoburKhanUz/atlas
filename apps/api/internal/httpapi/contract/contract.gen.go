@@ -3449,14 +3449,14 @@ type AdminPlatformPolicy struct {
 	// Status A platform's release state of latestVersion: not_released (Chiqarilmagan), in_review (Ko‘rib chiqilmoqda), rolling_out (Bosqichma-bosqich chiqarilmoqda), released (Chiqarilgan).
 	Status AdminAppReleaseStatus `json:"status"`
 
-	// StoreUrl The platform's store link, read-only here (edited in the “Landing sahifa” card); null when not set.
+	// StoreUrl The platform's store link, read-only here (it is saved with PUT /api/admin/v1/settings/stores); null when not set.
 	StoreUrl nullable.Nullable[string] `json:"storeUrl"`
 
 	// StoreUrlMatchesApp The store link is Lookly's own page (Google Play: id=uz.lookly.app; App Store: /id<digits>); false when not set or not ("tekshiring").
 	StoreUrlMatchesApp bool `json:"storeUrlMatchesApp"`
 }
 
-// AdminPlatformPolicyRequest One platform's policy; the store link is not part of it (edited in the “Landing sahifa” card).
+// AdminPlatformPolicyRequest One platform's policy; the store link is not part of it (it is saved with PUT /api/admin/v1/settings/stores).
 type AdminPlatformPolicyRequest struct {
 	ForceUpdate    bool                      `json:"forceUpdate"`
 	MinimumVersion nullable.Nullable[string] `json:"minimumVersion"`
