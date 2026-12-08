@@ -236,6 +236,36 @@ void main() {
       expect(find.text('Kodni qayta yuborish (1:00)'), findsOneWidget);
     });
 
+    testWidgets('after a wrong code, "Kodni qayta yuborish": the boxes empty and back to their normal colour', (
+      tester,
+    ) async {
+      _ScriptedFlow.check = (_, _) async => throw _http(
+        ApiErrorCode.phoneCodeInvalid,
+        message: 'Kod noto‘g‘ri. Yana 4 marta urinib ko‘rishingiz mumkin.',
+      );
+      await pump(tester, codeView());
+      await codeSent(tester);
+      await tester.enterText(find.byKey(const Key('code.field')), '000000');
+      await tester.tap(find.byKey(const Key('code.submit')));
+      await tester.pump();
+      final redBoxes = find.descendant(
+        of: find.byType(CodeBoxes),
+        matching: find.byWidgetPredicate(
+          (w) => w is AnimatedContainer && (w.decoration as BoxDecoration?)?.color == AtlasColors.errorSoft,
+        ),
+      );
+      expect(redBoxes, findsNWidgets(6));
+      now = now.add(const Duration(seconds: 60));
+      await tester.pump(const Duration(seconds: 1));
+      expect(redBoxes, findsNWidgets(6), reason: 'still the wrong code until a new one is asked for');
+      await tester.tap(find.byKey(const Key('code.resend')));
+      await tester.pump();
+      expect(_ScriptedFlow.sent, hasLength(2));
+      expect(redBoxes, findsNothing);
+      expect(find.byKey(const Key('code.rejected')), findsNothing);
+      expect(tester.widget<TextField>(find.byKey(const Key('code.field'))).controller!.text, isEmpty);
+    });
+
     testWidgets('"Raqamni o‘zgartirish" and the back button go back to the number', (tester) async {
       await pump(tester, codeView());
       await codeSent(tester);
