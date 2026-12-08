@@ -92,10 +92,16 @@ class _PhoneEntryViewState extends ConsumerState<PhoneEntryView> {
           textInputAction: TextInputAction.done,
           onFieldSubmitted: (_) => _submit(),
           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-          decoration: authFieldDecoration(
-            label: 'Telefon raqami',
-            glyph: LucideGlyph.smartphone,
-          ).copyWith(prefixText: '+998 ', hintText: '90 123 45 67'),
+          // No icon in the field (the mockup has none; the tile above shows
+          // the phone) and a narrower inner margin: `+998 90 123 45 67` then
+          // fits whole on a 320 pt phone at the 1.6 text cap.
+          decoration: const InputDecoration(
+            labelText: 'Telefon raqami',
+            fillColor: AtlasColors.background,
+            contentPadding: EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.md),
+            prefixText: '+998 ',
+            hintText: '90 123 45 67',
+          ),
           validator: _validate,
         ),
       ],

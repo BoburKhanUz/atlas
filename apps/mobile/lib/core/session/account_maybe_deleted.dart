@@ -11,9 +11,17 @@ final accountMaybeDeletedProvider = NotifierProvider<AccountMaybeDeleted, bool>(
 class AccountMaybeDeleted extends Notifier<bool> {
   @override
   bool build() {
-    ref.listen(authStateProvider, (_, next) {
-      if (next is Authenticated) state = false;
-    });
+    // The session itself, not `authStateProvider`: that one is rebuilt
+    // lazily, so while the sign-in screen is covered (the phone sign-in
+    // above it) it would first be read by the screen the sign-in leads to,
+    // and clearing this then would change a provider during that build.
+    final session = ref.watch(sessionControllerProvider);
+    void changed() {
+      if (session.state is Authenticated) state = false;
+    }
+
+    session.addListener(changed);
+    ref.onDispose(() => session.removeListener(changed));
     return false;
   }
 

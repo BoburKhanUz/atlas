@@ -8,6 +8,7 @@ import 'package:atlas_mobile/core/phone/code_boxes.dart';
 import 'package:atlas_mobile/core/phone/code_entry_view.dart';
 import 'package:atlas_mobile/core/phone/phone_code_flow.dart';
 import 'package:atlas_mobile/core/phone/phone_entry_view.dart';
+import 'package:flutter/rendering.dart' show RenderEditable, RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -252,4 +253,18 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('on a 320×568 phone at the 1.6 text cap the whole number shows in the field, and the hint', (
+    tester,
+  ) async {
+    await pump(tester, phoneView(), size: const Size(320, 568), text: 1.6);
+    // The hint (one line, cut with an ellipsis when it does not fit).
+    final hint = tester.renderObject<RenderParagraph>(find.text('90 123 45 67'));
+    expect(hint.size.width, greaterThanOrEqualTo(hint.getMaxIntrinsicWidth(double.infinity) - 0.5));
+    await tester.enterText(find.byKey(const Key('phone.number')), '901234567');
+    await tester.pump();
+    // The typed number: a single-line field scrolls what does not fit.
+    final typed = tester.allRenderObjects.whereType<RenderEditable>().single;
+    expect(typed.size.width, greaterThanOrEqualTo(typed.getMaxIntrinsicWidth(double.infinity) - 0.5));
+  });
 }
