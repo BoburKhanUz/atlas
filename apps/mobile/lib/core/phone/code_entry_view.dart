@@ -58,6 +58,11 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
 
   Future<void> _submit() => ref.read(widget.flow.notifier).verify(_code.text);
 
+  void _changeNumber() {
+    ref.read(widget.flow.notifier).changeNumber();
+    widget.onChangeNumber();
+  }
+
   Future<void> _resend() async {
     await ref.read(widget.flow.notifier).resend();
     if (mounted) _startTicking();
@@ -84,8 +89,13 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
     // No leaving while a request runs: its answer belongs to this screen.
     return PopScope(
       canPop: !busy,
+      // A system back leaves the code step too: what was said about the code
+      // does not follow the user to the phone step.
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) flow.changeNumber();
+      },
       child: AuthFormScaffold(
-        onBack: busy ? null : widget.onChangeNumber,
+        onBack: busy ? null : _changeNumber,
         leading: const AuthIconTile(LucideGlyph.messageCircle),
         title: 'SMS kodni kiriting',
         subtitle: sendUncertain ? '$shown raqamiga kod so‘raldi.' : '$shown raqamiga 6 xonali kod yubordik.',
@@ -144,7 +154,7 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
             child: AuthTextLink(
               key: const Key('code.changeNumber'),
               label: 'Raqamni o‘zgartirish',
-              onPressed: busy ? null : widget.onChangeNumber,
+              onPressed: busy ? null : _changeNumber,
             ),
           ),
         ],

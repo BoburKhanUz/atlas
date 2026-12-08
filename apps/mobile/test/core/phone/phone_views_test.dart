@@ -240,6 +240,8 @@ void main() {
       await pump(tester, codeView());
       await codeSent(tester);
       expect(find.text(PhoneCodeFlow.smsMayArrive), findsOneWidget);
+      expect(find.text('+998 90 123 45 67 raqamiga kod so‘raldi.'), findsOneWidget);
+      expect(find.textContaining('kod yubordik'), findsNothing);
       expect(tester.widget<TextField>(find.byKey(const Key('code.field'))).enabled, isTrue);
       expect(find.text('Kodni qayta yuborish (1:00)'), findsOneWidget);
     });

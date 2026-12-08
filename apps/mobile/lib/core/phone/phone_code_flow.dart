@@ -189,7 +189,7 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
     // "Raqamni o‘zgartirish" without changing it): that code is valid and a
     // new ask would only be refused, so the code step opens again.
     if (phone == state.phone && state.step == PhoneCodeStep.enterCode && resendWait() > Duration.zero) {
-      state = state._with();
+      state = state._with(note: state.note);
       return CodeRequestOutcome.sent;
     }
     // Another number than the one a code was sent to: its countdown does
@@ -265,9 +265,18 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
         case ApiErrorCode.phoneCodeExpired:
           state = state._with(codeResets: state.codeResets + 1, error: f.userMessage);
         default:
-          _fail(f);
+          _fail(f, checking: true);
       }
     }
+  }
+
+  /// "Raqamni o‘zgartirish": back to the phone step. What was said about the
+  /// code (a wrong code, its tries left) does not belong there; a blocked
+  /// account's notice and a switched-off feature stay, and so does the
+  /// late-SMS note for the same number.
+  void changeNumber() {
+    if (!ref.mounted || state.blocked || state.switchedOff) return;
+    if (state.codeRejected || state.error != null) state = state._with(note: state.note);
   }
 
   /// The user typed in the boxes: a "wrong code" mark no longer applies. A
@@ -278,7 +287,9 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
     if (state.codeRejected || state.error != null || state.note != null) state = state._with();
   }
 
-  void _fail(ApiFailure f) {
+  /// [checking]: the failure answered a code check, not a request for a
+  /// code.
+  void _fail(ApiFailure f, {bool checking = false}) {
     switch (_codeOf(f)) {
       case ApiErrorCode.featureDisabled:
         ref.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.smsSignIn);
@@ -286,9 +297,12 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
       case ApiErrorCode.accountBlocked:
         state = state._with(blocked: true, error: f.userMessage);
       case ApiErrorCode.rateLimited:
+        // A limit on sending codes sets the resend countdown; the limit on
+        // wrong codes from this address does not: a new code could not be
+        // checked during it either, and the send wait is the server's own.
         final wait = f.retryAfter;
         state = state._with(
-          resendAt: wait == null ? null : _now().add(wait),
+          resendAt: wait == null || checking ? null : _now().add(wait),
           error: wait == null ? f.userMessage : 'Juda ko‘p urinish. ${waitText(wait)}dan so‘ng qayta urinib ko‘ring.',
         );
       default:

@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_screen.dart';
+import 'package:atlas_mobile/features/profile/providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -270,6 +272,33 @@ void main() {
     expect(t.app.h.backend.calls(P.profile), reads + 2, reason: 'the failed read, then the reload');
     await t.reveal('profile.linkedPhone');
     expect(find.descendant(of: _key('profile.linkedPhone'), matching: find.text('+998 90 123 45 67')), findsOneWidget);
+  });
+
+  test('the screens close while the code is checked (the session moved the user away): the profile still learns of the link', () async {
+    final h = SessionHarness(stored: livePair(1));
+    String? phone;
+    h.backend.handlers[P.profile] = (_) => JsonReply(200, profileJson(email: 'a@test.local', phone: phone));
+    h.backend.handlers[P.phoneLinkCode] = (_) => JsonReply(200, _codeSent());
+    h.backend.handlers[P.phoneLinkVerify] = (_) {
+      phone = _number;
+      return JsonReply(200, {'phone': _number});
+    };
+    final c = ProviderContainer(overrides: appOverrides(h));
+    addTearDown(c.dispose);
+    await h.session.restore();
+    c.listen(profileProvider, (_, _) {});
+    final screens = c.listen(phoneLinkFlowProvider, (_, _) {});
+    await c.read(phoneLinkFlowProvider.notifier).request('901234567');
+    final gate = h.backend.gates[P.phoneLinkVerify] = Gate();
+    final verify = c.read(phoneLinkFlowProvider.notifier).verify('275093');
+    screens.close();
+    await Future<void>.delayed(Duration.zero);
+    gate.open();
+    await verify;
+    for (var i = 0; i < 20 && c.read(profileProvider).profile?.phone != _number; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    expect(c.read(profileProvider).profile?.phone, _number);
   });
 
   testWidgets('back does nothing while the code is checked; then linked', (tester) async {

@@ -120,6 +120,16 @@ void main() {
       expect(flow().resendWait(), const Duration(seconds: 40));
     });
 
+    test('the same number again after SMS_UNAVAILABLE keeps the late-SMS note', () async {
+      _ScriptedFlow.send = (_) async => throw _http(ApiErrorCode.smsUnavailable, status: 503);
+      await flow().request('901234567');
+      flow().changeNumber();
+      expect(await flow().request('901234567'), CodeRequestOutcome.sent);
+      expect(_ScriptedFlow.sent, hasLength(1));
+      expect(state().note, PhoneCodeFlow.smsMayArrive);
+      expect(state().sendUncertain, isTrue);
+    });
+
     test('the same number after the countdown asks for a new SMS', () async {
       await flow().request('901234567');
       now = now.add(const Duration(seconds: 60));
@@ -256,11 +266,33 @@ void main() {
       expect(state().busy, isFalse);
     });
 
-    test('too many wrong codes from this address: told how long to wait', () async {
+    test('too many wrong codes from this address: told how long to wait; the resend countdown is its own', () async {
       _ScriptedFlow.check = (_, _) async =>
           throw _http(ApiErrorCode.rateLimited, status: 429, retryAfter: const Duration(minutes: 20));
+      now = now.add(const Duration(seconds: 15));
       await flow().verify('123456');
       expect(state().error, 'Juda ko‘p urinish. 20 daqiqadan so‘ng qayta urinib ko‘ring.');
+      expect(flow().resendWait(), const Duration(seconds: 45));
+    });
+
+    test('"Raqamni o‘zgartirish" after a wrong code: the code\'s message stays behind', () async {
+      _ScriptedFlow.check = (_, _) async => throw _http(
+        ApiErrorCode.phoneCodeInvalid,
+        message: 'Kod noto‘g‘ri. Yana 3 marta urinib ko‘rishingiz mumkin.',
+      );
+      await flow().verify('000000');
+      flow().changeNumber();
+      expect(state().error, isNull);
+      expect(state().codeRejected, isFalse);
+      expect(state().phone, '+998901234567');
+    });
+
+    test('"Raqamni o‘zgartirish" keeps a blocked account\'s notice', () async {
+      _ScriptedFlow.check = (_, _) async => throw _http(ApiErrorCode.accountBlocked, status: 403);
+      await flow().verify('123456');
+      flow().changeNumber();
+      expect(state().blocked, isTrue);
+      expect(state().error, contains('bloklangan'));
     });
   });
 

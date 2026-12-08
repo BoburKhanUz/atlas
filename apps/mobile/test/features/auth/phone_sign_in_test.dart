@@ -307,6 +307,19 @@ void main() {
       expect(app.h.session.state.hasSession, isFalse);
     });
 
+    testWidgets('after a wrong code, back to the phone screen: the code\'s message does not follow', (tester) async {
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      await app.openCode();
+      const message = 'Kod noto‘g‘ri. Yana 4 marta urinib ko‘rishingiz mumkin.';
+      await app.submitCode('000000', JsonReply(400, errorBody('PHONE_CODE_INVALID', error: message)));
+      await tester.binding.handlePopRoute();
+      await app.transition();
+      expect(app.path, AtlasRoutes.phoneSignIn);
+      expect(find.text(message), findsNothing);
+      expect(_key('phone.error'), findsNothing);
+    });
+
     testWidgets('"Raqamni o‘zgartirish": back on the phone screen with the number still typed', (tester) async {
       final app = PhoneSignInApp(tester);
       await app.start();

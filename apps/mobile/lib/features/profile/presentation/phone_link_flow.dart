@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/phone/phone_code_flow.dart';
@@ -17,23 +15,28 @@ class PhoneLinkFlow extends PhoneCodeFlow {
 
   @override
   Future<bool> checkCode(String phone, String code) async {
-    // Read before the first wait: the profile must learn of the link even
-    // if this flow ends meanwhile (the app's session machinery can move the
-    // user away while the request runs).
-    final repository = ref.read(phoneLinkRepositoryProvider);
-    final profiles = ref.read(profileRepositoryProvider);
-    final profile = ref.read(profileProvider.notifier);
-    await repository.verify(phone, code);
-    // The profile as the server now has it, so the profile shows the
-    // number. A failed read does not undo the link: the profile loads again.
+    // The flow stays alive until the profile has learned of the link, even
+    // if its screens close meanwhile (the app's session machinery can move
+    // the user away while the request runs).
+    final alive = ref.keepAlive();
     try {
-      profile.replace(await profiles.get());
-    } catch (error, stack) {
-      final f = failureOf(error, stack);
-      AppLog.info('profile not re-read after linking a phone: ${f.describe()}');
-      unawaited(profile.refresh());
+      await ref.read(phoneLinkRepositoryProvider).verify(phone, code);
+      // The profile as the server now has it, so the profile shows the
+      // number. A failed read does not undo the link: the profile loads
+      // again. The profile is read afresh after each wait, as it is rebuilt
+      // when the user or the session changes.
+      try {
+        final profile = await ref.read(profileRepositoryProvider).get();
+        if (ref.mounted) ref.read(profileProvider.notifier).replace(profile);
+      } catch (error, stack) {
+        final f = failureOf(error, stack);
+        AppLog.info('profile not re-read after linking a phone: ${f.describe()}');
+        if (ref.mounted) ref.invalidate(profileProvider);
+      }
+      return true;
+    } finally {
+      alive.close();
     }
-    return true;
   }
 
   @override
