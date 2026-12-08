@@ -20,6 +20,7 @@ import '../../../core/widgets/state_views.dart';
 import '../data/analysis_review.dart';
 import '../domain/wardrobe_item.dart';
 import '../providers.dart';
+import 'item_delete_controller.dart';
 import 'item_images.dart';
 import 'review_panel.dart';
 
@@ -35,7 +36,6 @@ class ItemDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
-  bool _deleting = false;
   RefreshThrottle? _imagesThrottle; // made on first use (reads ref)
 
   RefreshThrottle get _images => _imagesThrottle ??= RefreshThrottle(
@@ -73,31 +73,25 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    setState(() => _deleting = true);
+    // The messenger outlives this screen: the user may leave while the
+    // delete runs, and still hears how it ended.
     final messenger = ScaffoldMessenger.of(context);
-    // The container outlives this screen: the user may leave while the
-    // delete runs, and the list must still drop the item when it succeeds.
-    final container = ProviderScope.containerOf(context, listen: false);
-    try {
-      await ref.read(wardrobeRepositoryProvider).delete(widget.id);
-    } catch (error, stack) {
-      final f = failureOf(error, stack);
-      // Already gone on the server: the outcome the user wanted.
-      final gone = f is ApiHttpFailure && f.code == ApiErrorCode.notFound;
-      if (!gone) {
-        if (mounted) setState(() => _deleting = false);
-        messenger.showSnackBar(SnackBar(content: Text(f.userMessage)));
-        return;
-      }
+    final outcome = await ref.read(itemDeleteControllerProvider(widget.id).notifier).delete();
+    switch (outcome) {
+      case ItemDeleteState(status: ItemDeleteStatus.deleted):
+        if (mounted) context.pop();
+        messenger.showSnackBar(const SnackBar(content: Text('Kiyim o‘chirildi')));
+      case ItemDeleteState(status: ItemDeleteStatus.failed, :final failure?):
+        messenger.showSnackBar(SnackBar(content: Text(failure.userMessage)));
+      case _:
     }
-    container.read(wardrobeListProvider.notifier).remove(widget.id);
-    if (mounted) context.pop();
-    messenger.showSnackBar(const SnackBar(content: Text('Kiyim o‘chirildi')));
   }
 
   @override
   Widget build(BuildContext context) {
     final item = ref.watch(wardrobeItemProvider(widget.id));
+    // While the item is being deleted (or is gone), it is no longer edited.
+    final deleting = ref.watch(itemDeleteControllerProvider(widget.id).select((s) => s.busy));
     final body = switch (item) {
       // Shown once loaded, also while a reload runs and after one fails (an
       // expired photo reloads the item in the background; the photo asks
@@ -106,8 +100,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         item: value,
         acknowledged: _acknowledged,
         onAcknowledge: (a) => setState(() => _acknowledged.add(a)),
-        // While the item is being deleted, it is no longer edited.
-        onEdit: _deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
+        onEdit: deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
         onExpired: _refreshImage,
       ),
       AsyncError(error: NoNetworkFailure()) => OfflineStateView(
@@ -158,7 +151,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                         key: const Key('item.edit'),
                         glyph: LucideGlyph.pencil,
                         label: 'Tuzatish',
-                        onPressed: _deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
+                        onPressed: deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
                       ),
                       const SizedBox(width: AtlasSpacing.xs),
                       RoundIconButton(
@@ -166,8 +159,8 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                         glyph: LucideGlyph.trash,
                         label: 'O‘chirish',
                         color: AtlasColors.error,
-                        loading: _deleting,
-                        onPressed: _deleting ? null : _delete,
+                        loading: deleting,
+                        onPressed: deleting ? null : _delete,
                       ),
                     ],
                   ],

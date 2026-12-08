@@ -8,6 +8,7 @@ import 'data/wardrobe_repository.dart';
 import 'domain/wardrobe_item.dart';
 import 'presentation/add_item_controller.dart';
 import 'presentation/edit_item_controller.dart';
+import 'presentation/item_delete_controller.dart';
 import 'presentation/wardrobe_list_controller.dart';
 
 export 'domain/wardrobe_list.dart' show WardrobeOverview;
@@ -81,4 +82,10 @@ class InterruptedNoticeDismissed extends Notifier<bool> {
 /// never outlive it).
 final editItemControllerProvider = NotifierProvider.autoDispose.family<EditItemController, EditState, String>(
   EditItemController.new,
+);
+
+/// The delete of one item from its page; disposed with the page, but kept
+/// while a delete runs (the list must still drop the item).
+final itemDeleteControllerProvider = NotifierProvider.autoDispose.family<ItemDeleteController, ItemDeleteState, String>(
+  ItemDeleteController.new,
 );
