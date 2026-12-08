@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,7 +7,6 @@ import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/time/refresh_throttle.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
 import '../../../core/widgets/lucide_icon.dart';
@@ -36,27 +33,6 @@ class ItemDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
-  RefreshThrottle? _imagesThrottle; // made on first use (reads ref)
-
-  RefreshThrottle get _images => _imagesThrottle ??= RefreshThrottle(
-    interval: signedUrlRefreshInterval,
-    now: ref.read(monotonicClockProvider),
-    delay: ref.read(delayProvider),
-  );
-
-  @override
-  void dispose() {
-    _imagesThrottle?.dispose();
-    super.dispose();
-  }
-
-  /// The photo's signed URL expired: reload the item, at most once per
-  /// [signedUrlRefreshInterval] (a report inside it is done when it is over).
-  void _refreshImage() {
-    if (!mounted) return;
-    unawaited(_images.run(() async => ref.invalidate(wardrobeItemProvider(widget.id)), later: _refreshImage));
-  }
-
   /// "This is correct" for this screen visit only (never sent).
   final _acknowledged = <ItemAttribute>{};
 
@@ -77,9 +53,9 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     // delete runs, and still hears how it ended.
     final messenger = ScaffoldMessenger.of(context);
     final outcome = await ref.read(itemDeleteControllerProvider(widget.id).notifier).delete();
+    // The page itself closes when the delete ends ([build]).
     switch (outcome) {
       case ItemDeleteState(status: ItemDeleteStatus.deleted):
-        if (mounted) context.pop();
         messenger.showSnackBar(const SnackBar(content: Text('Kiyim o‘chirildi')));
       case ItemDeleteState(status: ItemDeleteStatus.failed, :final failure?):
         messenger.showSnackBar(SnackBar(content: Text(failure.userMessage)));
@@ -90,6 +66,13 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final item = ref.watch(wardrobeItemProvider(widget.id));
+    // Kept while the page is open (it remembers when the photo was last reloaded).
+    ref.watch(itemImageRefreshProvider(widget.id));
+    // Every open page of the item closes once it is deleted, also one opened
+    // again while the delete ran (the page that asked shows the snackbar).
+    ref.listen(itemDeleteControllerProvider(widget.id).select((s) => s.status), (previous, status) {
+      if (status == ItemDeleteStatus.deleted && previous != ItemDeleteStatus.deleted && mounted) context.pop();
+    });
     // While the item is being deleted (or is gone), it is no longer edited.
     final deleting = ref.watch(itemDeleteControllerProvider(widget.id).select((s) => s.busy));
     final body = switch (item) {
@@ -101,7 +84,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
         acknowledged: _acknowledged,
         onAcknowledge: (a) => setState(() => _acknowledged.add(a)),
         onEdit: deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
-        onExpired: _refreshImage,
+        onExpired: () => ref.read(itemImageRefreshProvider(widget.id).notifier).expired(),
       ),
       AsyncError(error: NoNetworkFailure()) => OfflineStateView(
         onRetry: () => ref.invalidate(wardrobeItemProvider(widget.id)),

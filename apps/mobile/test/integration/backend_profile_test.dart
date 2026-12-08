@@ -18,6 +18,7 @@ import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/features/profile/data/color_profile_repository.dart';
+import 'package:atlas_mobile/features/profile/domain/color_profile.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_controller.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
 import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';

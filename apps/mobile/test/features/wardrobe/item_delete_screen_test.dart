@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/item_detail_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,5 +60,33 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.byType(ItemDetailScreen), findsNothing);
     expect(find.text('Kiyim o‘chirildi'), findsOneWidget);
+  });
+
+  testWidgets('opened again while the delete runs: it shows the delete, and closes when it succeeds', (tester) async {
+    final app = App(tester);
+    await app.start();
+    await app.tap(find.byKey(const Key('wardrobe.item.a')));
+    await tester.pump(const Duration(seconds: 1));
+    final gate = app.h.backend.gates['${P.wardrobe}/a'] = Gate();
+    await app.tap(find.byKey(const Key('item.delete')));
+    await app.tap(find.byKey(const Key('item.confirmDelete')));
+    app.h.backend.gates.remove('${P.wardrobe}/a'); // holds the DELETE only, not the next read
+    app.router.pop(); // back while the DELETE runs
+    await app.settle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ItemDetailScreen), findsNothing);
+    unawaited(app.router.push(AtlasRoutes.wardrobeItem('a'))); // the same item again
+    await app.settle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ItemDetailScreen), findsOneWidget);
+    expect(button(tester, 'item.delete').loading, isTrue);
+    expect(button(tester, 'item.edit').onPressed, isNull);
+    gate.open();
+    await app.settle();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(ItemDetailScreen), findsNothing, reason: 'the reopened page closes too');
+    expect(find.text('Kiyim o‘chirildi'), findsOneWidget);
+    expect(find.byKey(const Key('wardrobe.item.a')), findsNothing);
+    expect(app.h.backend.to('${P.wardrobe}/a').where((r) => r.method == 'DELETE'), hasLength(1));
   });
 }

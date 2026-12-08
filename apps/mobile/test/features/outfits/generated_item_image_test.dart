@@ -13,6 +13,7 @@ import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
@@ -133,6 +134,19 @@ void main() {
     expect(c.read(provider), isA<ItemGone>());
     expect(lines.where((l) => l.contains('outfit item image not refreshed')), hasLength(1));
     expect(lines.join('\n'), isNot(contains('sig=')));
+  });
+
+  test('a 404 with another code (not NOT_FOUND): the item is not taken as gone', () async {
+    final h = SessionHarness(stored: pair(1));
+    h.backend.script(_top1, [JsonReply(404, errorBody('INTERNAL'))]);
+    final (:c, waits: _, advance: _) = start(h);
+    await h.session.restore();
+    final provider = generatedItemImageProvider('top1');
+    c.listen(provider, (_, _) {});
+    c.read(provider.notifier).reload();
+    await pumpEventQueue();
+    expect(c.read(provider), isA<AsGenerated>());
+    expect(lines.where((l) => l.contains('outfit item image not refreshed')), hasLength(1));
   });
 
   test('another server error: the generated URL stays (not "gone"), and it is logged', () async {
@@ -260,5 +274,39 @@ void main() {
     waits.single.$2.complete();
     await pumpEventQueue();
     expect(h.backend.calls(_top1), 1);
+  });
+
+  testWidgets('a widget reused for another item shows that item\'s generated image, not the first one\'s reload', (
+    tester,
+  ) async {
+    final h = SessionHarness(stored: pair(1));
+    h.backend.script(_top1, [
+      JsonReply(200, {'item': itemJson('top1')}),
+    ]);
+    final (:c, waits: _, advance: _) = start(h);
+    await tester.runAsync(h.session.restore);
+    Widget image(String itemId, String url) => UncontrolledProviderScope(
+      container: c,
+      child: Directionality(
+        textDirection: TextDirection.ltr,
+        child: GeneratedItemImage(key: const Key('slot'), itemId: itemId, imageUrl: url),
+      ),
+    );
+    SignedImageRef shown() => tester.widget<SignedImage>(find.byType(SignedImage)).image;
+
+    await tester.pumpWidget(image('top1', _generatedUrl));
+    await tester.runAsync(() async {
+      c.read(generatedItemImageProvider('top1').notifier).reload();
+      await pumpEventQueue();
+    });
+    await tester.pump();
+    expect(shown().imageId, 'img-top1', reason: 'top1 read again');
+
+    const bottomUrl = '/api/v1/media/users/u1/bottom1_thumb.webp?exp=4102444800&sig=generated-b';
+    await tester.pumpWidget(image('bottom1', bottomUrl)); // the same widget, another item
+    expect(shown().imageId, 'item:bottom1');
+    expect(shown().url, bottomUrl);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1)); // the image loads' own timeouts end
   });
 }

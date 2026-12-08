@@ -16,7 +16,7 @@ import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
-import '../data/color_profile_repository.dart';
+import '../domain/color_profile.dart';
 import '../domain/photo_rejection.dart';
 import '../providers.dart';
 import 'color_profile_screen.dart' show ColorProfileView;

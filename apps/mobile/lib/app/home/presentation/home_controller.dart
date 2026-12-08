@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/weather/providers.dart';
@@ -17,7 +19,7 @@ class HomeController extends Notifier<void> {
   void build() {
     ref.listen(wardrobeListProvider.select((s) => s.overview?.count), (_, count) {
       if (count != null && count > 0) {
-        ref.read(generateControllerProvider.notifier).requestTodaysOutfit(wardrobeCount: count);
+        unawaited(ref.read(generateControllerProvider.notifier).requestTodaysOutfit(wardrobeCount: count));
       }
     }, fireImmediately: true);
   }
@@ -29,6 +31,6 @@ class HomeController extends Notifier<void> {
   void resumed() => _refreshWeatherIfStale();
 
   void _refreshWeatherIfStale() {
-    if (ref.mounted) ref.read(weatherControllerProvider.notifier).refreshIfStale();
+    if (ref.mounted) unawaited(ref.read(weatherControllerProvider.notifier).refreshIfStale());
   }
 }

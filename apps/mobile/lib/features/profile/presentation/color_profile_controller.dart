@@ -7,7 +7,7 @@ import '../../../core/app_policy/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
-import '../data/color_profile_repository.dart';
+import '../domain/color_profile.dart';
 import '../providers.dart';
 
 enum ColorProfileStatus { loading, ready, refreshing, failed }

@@ -45,8 +45,8 @@ class ConsentController extends Notifier<ConsentState> {
       if (ref.mounted) state = ConsentState(consentResets: state.consentResets);
     } catch (error, stack) {
       final f = failureOf(error, stack);
-      if (!ref.mounted) return;
       AppLog.info('consent not accepted: ${f.describe()}');
+      if (!ref.mounted) return;
       var resets = state.consentResets;
       if (f is ApiHttpFailure && f.fieldErrors.any((e) => e.path == 'acceptedLegalVersion')) {
         // Changed again since they were loaded: load the new texts and ask again.

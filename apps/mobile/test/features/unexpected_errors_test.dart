@@ -18,7 +18,7 @@ import 'package:atlas_mobile/features/onboarding/providers.dart';
 import 'package:atlas_mobile/features/outfits/presentation/outfit_detail_controller.dart';
 import 'package:atlas_mobile/features/outfits/presentation/outfit_list_controller.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
-import 'package:atlas_mobile/features/profile/data/color_profile_repository.dart';
+import 'package:atlas_mobile/features/profile/domain/color_profile.dart';
 import 'package:atlas_mobile/features/profile/presentation/color_profile_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_controller.dart';

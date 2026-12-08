@@ -17,7 +17,8 @@ enum PhotoRejection {
   /// not be told apart).
   background,
 
-  /// PHOTO_QUALITY_TOO_LOW with no reason, or one the app does not know.
+  /// PHOTO_QUALITY_TOO_LOW with no other advice: no reason, `low_detail`,
+  /// or a reason the app does not know.
   lowQuality,
 
   /// SKIN_NOT_VISIBLE.

@@ -21,7 +21,7 @@ import '../../../core/widgets/lookly_settings_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../data/color_profile_repository.dart';
+import '../domain/color_profile.dart';
 import '../providers.dart';
 import 'color_profile_controller.dart';
 import 'profile_controller.dart';

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
+import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/time/refresh_throttle.dart';
 import '../../../core/widgets/signed_image.dart';
@@ -42,7 +43,7 @@ final class Reloaded extends GeneratedItemImageState {
   SignedImageRef? shown({required String itemId, required String? generatedUrl}) => image;
 }
 
-/// The item no longer exists (404 when it was read again).
+/// The item no longer exists (404 NOT_FOUND when it was read again).
 final class ItemGone extends GeneratedItemImageState {
   const ItemGone();
 
@@ -79,7 +80,7 @@ class GeneratedItemImageController extends Notifier<GeneratedItemImageState> {
     } catch (error, stack) {
       final f = failureOf(error, stack);
       AppLog.info('outfit item image not refreshed: ${f.describe()}');
-      if (ref.mounted && f is ApiHttpFailure && f.statusCode == 404) state = const ItemGone();
+      if (ref.mounted && f is ApiHttpFailure && f.code == ApiErrorCode.notFound) state = const ItemGone();
     }
   }
 }

@@ -9,6 +9,7 @@ import 'domain/wardrobe_item.dart';
 import 'presentation/add_item_controller.dart';
 import 'presentation/edit_item_controller.dart';
 import 'presentation/item_delete_controller.dart';
+import 'presentation/item_image_refresh_controller.dart';
 import 'presentation/wardrobe_list_controller.dart';
 
 export 'domain/wardrobe_list.dart' show WardrobeOverview;
@@ -88,4 +89,9 @@ final editItemControllerProvider = NotifierProvider.autoDispose.family<EditItemC
 /// while a delete runs (the list must still drop the item).
 final itemDeleteControllerProvider = NotifierProvider.autoDispose.family<ItemDeleteController, ItemDeleteState, String>(
   ItemDeleteController.new,
+);
+
+/// The expired-photo reload of one item's page; disposed with the page.
+final itemImageRefreshProvider = NotifierProvider.autoDispose.family<ItemImageRefreshController, void, String>(
+  ItemImageRefreshController.new,
 );

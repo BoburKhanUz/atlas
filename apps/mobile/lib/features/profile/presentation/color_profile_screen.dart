@@ -21,7 +21,7 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../data/color_profile_repository.dart';
+import '../domain/color_profile.dart';
 import '../providers.dart';
 import 'color_profile_controller.dart';
 import 'profile_labels.dart';

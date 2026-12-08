@@ -10,7 +10,7 @@ import 'package:atlas_mobile/core/session/account_maybe_deleted.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/weather/data/city_store.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
-import 'package:atlas_mobile/features/profile/data/color_profile_repository.dart';
+import 'package:atlas_mobile/features/profile/domain/color_profile.dart';
 import 'package:atlas_mobile/features/profile/presentation/delete_account_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_edit_controller.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_controller.dart';

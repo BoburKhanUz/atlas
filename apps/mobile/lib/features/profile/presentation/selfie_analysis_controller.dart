@@ -10,7 +10,7 @@ import '../../../core/media/providers.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/request_outcome.dart';
-import '../data/color_profile_repository.dart';
+import '../domain/color_profile.dart';
 import '../providers.dart';
 
 /// The selfie's longest side: the server analyses at 128×128, so 1024 px
