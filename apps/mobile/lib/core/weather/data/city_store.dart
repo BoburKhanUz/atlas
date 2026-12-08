@@ -1,4 +1,5 @@
 import '../../logging/app_log.dart';
+import '../../session/local_user_data.dart';
 import '../../session/token_store.dart';
 import 'cities.dart';
 
@@ -8,7 +9,7 @@ class CityStore {
   CityStore(this._kv);
   final SecureKeyValueStore _kv;
 
-  static String keyFor(String userId) => 'atlas.weather.city.${userId.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_')}';
+  static String keyFor(String userId) => LocalUserData.weatherCityKey(userId);
 
   /// The stored city, or null (none, unknown id, unreadable storage).
   Future<City?> read(String userId) async {

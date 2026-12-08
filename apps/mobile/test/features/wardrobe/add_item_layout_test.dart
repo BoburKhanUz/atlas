@@ -1,4 +1,4 @@
-import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:atlas_mobile/core/widgets/state_views.dart';

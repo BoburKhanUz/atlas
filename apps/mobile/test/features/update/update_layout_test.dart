@@ -1,5 +1,5 @@
-import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/widgets/faded_edges.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';

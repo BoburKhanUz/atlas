@@ -55,15 +55,22 @@ ATLAS_IT_BASE_URL=http://127.0.0.1:3100 flutter test test/integration/
 
 | Path | Contents |
 |---|---|
-| `lib/app/` | App root, router (`go_router`), tab shell |
+| `lib/app/` | App root, router (`go_router`), tab shell, Home; the only place features meet (Profile's numbers, `profile_stats.dart`) |
 | `lib/core/design/` | Design tokens, typography, theme |
 | `lib/core/widgets/` | Shared UI: buttons, cards, skeletons, empty, error and offline states |
 | `lib/core/config/` | `AtlasEnvironmentConfig` (environment, URL, logging, timeouts, retry) |
 | `lib/core/network/` | HTTP layer around the generated client: headers, Bearer, retry, errors, connectivity |
-| `lib/core/session/` | Secure token storage, auth state, login/register/logout, refresh and recovery (client-recovery-vectors.json) |
+| `lib/core/session/` | Secure token storage, auth state, login/register/logout, refresh and recovery (client-recovery-vectors.json), the per-user local keys removed on account deletion |
+| `lib/core/navigation/` | Route paths (`AtlasRoutes`); the router itself is in `lib/app/` |
+| `lib/core/media/` | Image pipeline: preparation (JPEG, EXIF/GPS removal), probe, hashing, photo picking, thumbnails |
+| `lib/core/profile/` | Profile data and choices, the one profile repository |
+| `lib/core/catalog/` | Wardrobe and outfit labels, the occasion list |
+| `lib/core/legal/` | Legal texts, the consent gate and checkbox |
+| `lib/core/app_policy/`, `lib/core/support/` | Feature switches, maintenance and version policy; support contacts |
+| `lib/core/analysis/`, `format/`, `text/`, `time/`, `links/`, `domain/` | Confidence bands, date and phone formats, Uzbek text normalisation, refresh throttle, link launching, list equality |
 | `lib/features/auth/` | Splash, sign-in and registration screens |
 | `lib/features/onboarding/` | Onboarding gate, steps and the single profile save |
-| `lib/features/wardrobe/` | Wardrobe list, item detail, add flow, image preparation (JPEG, EXIF/GPS removal), idempotent upload, analysis review (confidence levels), attribute editor (PATCH), interrupted-upload recovery |
+| `lib/features/wardrobe/` | Wardrobe list, item detail, add flow, idempotent upload, analysis review (confidence levels), attribute editor (PATCH), interrupted-upload recovery |
 | `lib/core/weather/` | Location (one coarse read, rounded to ~1 km), manual city, current weather with an in-memory 30-minute cache |
 | `lib/features/outfits/` | Outfit suggestions (backend-made), save/feedback, saved and recent lists, detail (rename, unsave, delete) |
 | `lib/features/stylist/` | AI stylist: conversation list and chat (one POST per send, draft kept until confirmed, unknown-outcome handling) |
@@ -72,7 +79,7 @@ ATLAS_IT_BASE_URL=http://127.0.0.1:3100 flutter test test/integration/
 | `test/fixtures/images/` | Image fixtures for the preparation tests (see its README) |
 | `packages/atlas_api/` | Generated API client. **Never edit**; regenerate with `tool/openapi/generate_api.sh` |
 | `lib/core/logging/` | Redacting logger, silent in release builds |
-| `lib/features/<feature>/` | One folder per product area |
+| `lib/features/<feature>/` | One folder per product area (`data/`, `domain/`, `presentation/`); a feature never imports another feature or `lib/app/`, checked by `test/app/cross_feature_imports_test.dart` |
 | `test/` | Unit and widget tests, mirroring `lib/` |
 
 Material comes from the `material_ui` package. Import `package:material_ui/material_ui.dart`, never `package:flutter/material.dart`.

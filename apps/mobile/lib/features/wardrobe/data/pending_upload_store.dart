@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/logging/app_log.dart';
+import '../../../core/session/local_user_data.dart';
 import '../../../core/session/token_store.dart';
 
 /// A record of an upload that was started but not finished — for
@@ -75,7 +76,7 @@ class PendingUploadStore {
   final SecureKeyValueStore _kv;
   final DateTime Function() _clock;
 
-  static String keyFor(String userId) => 'atlas.upload.pending.v1.${userId.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_')}';
+  static String keyFor(String userId) => LocalUserData.pendingUploadKey(userId);
 
   /// The user's unexpired record; an expired or unreadable one is deleted.
   Future<PendingUpload?> read(String userId) async {

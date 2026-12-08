@@ -8,6 +8,7 @@ import '../../../core/session/providers.dart';
 import '../../../core/time/refresh_throttle.dart';
 import '../data/wardrobe_repository.dart';
 import '../domain/wardrobe_item.dart';
+import '../domain/wardrobe_list.dart';
 import '../providers.dart';
 
 enum ListStatus { loading, ready, refreshing, loadingMore }

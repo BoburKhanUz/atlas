@@ -1,5 +1,6 @@
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/legal/consent_gate.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/features/intro/intro_gate.dart';

@@ -39,19 +39,24 @@ text).
 
 ```
 lib/
-  app/                  app widget, router, top-level providers
+  app/                  app widget, router, Home; the only place features meet
+                        (features never import app)
   core/                 shared by every feature: config, design tokens and theme,
-                        network, session, logging, widgets, l10n, utilities
+                        network, session, logging, widgets, route paths, media,
+                        profile, legal, catalog, weather, small utilities
   features/<feature>/
     data/               repositories: call the API, map API models to domain models
     domain/             plain Dart models and pure rules of the feature
     presentation/       screens, widgets, notifiers (Riverpod)
 ```
 
-- **Features do not import each other.** Anything two features need moves to `core/`
-  (image pipeline, list paging, "unknown outcome" classification, photo picking).
+- **Features do not import each other or `app/`.** Anything two features need moves to
+  `core/` (image pipeline, "unknown outcome" classification, photo picking, route
+  paths); what one feature shows from another is read in `app/` and passed in
+  (Profile's numbers). `test/app/cross_feature_imports_test.dart` enforces it.
 - **Screens never see generated API models** (`atlas_api`). Repositories map them to the
-  feature's domain models.
+  feature's domain models; only `data/`, repositories, `core/network` and a few named
+  plumbing files import `atlas_api` (the same test).
 - **Widgets do not call repositories or compute rules.** A screen reads a notifier's state
   and calls its methods. Formatting helpers live in `domain/` or `core/`.
 

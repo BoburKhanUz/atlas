@@ -14,7 +14,7 @@ Toolchain: Flutter 3.47 (stable), Dart 3.13. Material comes from the standalone 
 
 ## Folder structure
 
-Code is organised by feature, with a thin shared core. There are no use-case classes, repository interfaces that have only one implementation, or dependency-injection containers. Riverpod providers do the wiring.
+Code is organised by feature. What two features need lives in `core`; features meet only in `app`. There are no use-case classes, repository interfaces that have only one implementation, or dependency-injection containers. Riverpod providers do the wiring.
 
 ```
 apps/mobile/
@@ -32,8 +32,14 @@ apps/mobile/
       profile/                 profile data, onboarding choices, the one profile repository
       catalog/                 outfit and wardrobe labels, the occasion list
       media/                   image pipeline, photo picking, item thumbnails
-      legal/                   legal texts, consent gate
-      session/       (3.3)     token store (secure storage), refresh coordinator (recovery vectors)
+      legal/                   legal texts, consent gate and checkbox
+      navigation/              route paths (AtlasRoutes); the router is in app
+      app_policy/              feature switches, maintenance, minimum version
+      support/                 support contacts and links
+      analysis/ format/ text/  confidence bands; date and phone formats; Uzbek text normalisation
+      time/ links/ domain/     refresh throttle; link launching; list equality
+      session/       (3.3)     token store (secure storage), refresh coordinator (recovery vectors),
+                               the per-user local keys removed on account deletion
     features/
       auth/          (3.3)     login, register, logout
       onboarding/    (3.4)     gate (who sees it), steps, one PATCH /profile on Finish
@@ -41,11 +47,14 @@ apps/mobile/
       outfits/       (3.7)     generate, list, detail, save, feedback (implemented)
       stylist/       (3.8)     conversations and chat (implemented)
       profile/       (3.9)     profile, preferences, colour profile, account deletion (implemented)
+      legal/                   consent and legal document screens
+      intro/ update/           first-launch slides; the update screen and prompt
+      maintenance/ about/      the maintenance screen; the about page
       <feature>/data           API calls; maps the generated models to the feature's domain models
       <feature>/domain         plain Dart models and pure rules of the feature
       <feature>/presentation   screens, widgets, controllers (Riverpod Notifiers); never atlas_api
-                               (a feature never imports another feature: shared code is in core,
-                               composition in app, M2)
+                               (a feature never imports another feature or app: shared code is
+                               in core, composition in app; test/app/cross_feature_imports_test.dart)
   packages/atlas_api/          client generated from docs/api/openapi.json (never edited by hand)
   tool/openapi/                generation pipeline (prepare spec → openapi-generator → build_runner)
   config/                      --dart-define files per environment (no secrets)
@@ -64,7 +73,7 @@ The folders marked with a phase are created in that phase, not as empty placehol
   - It is widely used and maintained.
 - **Rules:**
   - Plain providers and `Notifier`/`AsyncNotifier` classes; no code generation.
-  - Screen state lives in the feature. Global state is limited to config, session and connectivity.
+  - Screen state lives in the feature. App-wide state (config, session, connectivity, weather, the consent gate, the profile) lives in `core`.
 
 ## Routing: `go_router` 18
 
@@ -428,7 +437,7 @@ Three distinct situations:
   - Home has a "Stilistdan so‘rang" card. A new chat offers four starter questions; a tap only fills the composer, nothing is sent until Send. The character counter appears only near the 2000 limit.
 - **Context:** weather is attached only when the 3.7 weather is **fresh**; stale weather is never sent. Wardrobe and profile context are added by the server.
 - **Sending (`ChatController`):**
-  - One `POST /stylist/chat` per explicit send, never retried automatically (the endpoint has no Idempotency-Key). A double tap sends one request.
+  - One `POST /stylist/chat` per explicit send, never retried automatically. Each send carries an Idempotency-Key; a confirmed re-send of a message whose outcome was unknown repeats it with the same key. A double tap sends one request.
   - The draft stays in the composer until the server confirms. 401 uses the session layer.
   - A 4xx means nothing was stored: the draft stays and sending again is safe.
   - **Lost answer** (timeout, connection, 5xx): the outcome is *unknown*.
@@ -442,7 +451,6 @@ Three distinct situations:
   - Conversation ids are redacted in logged paths (`/stylist/conversations/[id]`).
   - Messages live in memory only, per screen, never on the device. There is no analytics.
 - **Contract follow-ups (backend, not done here):**
-  - An Idempotency-Key on `POST /stylist/chat`.
   - A flag on the stored AI fallback answer.
   - A 404 for an unknown or foreign `conversationId` instead of silently starting a new conversation.
   - Delete/rename and pagination for conversations.

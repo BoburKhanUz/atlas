@@ -8,6 +8,7 @@ import '../core/legal/consent_gate.dart';
 import '../core/legal/legal_document_kind.dart';
 import '../core/legal/providers.dart';
 import '../core/logging/crash_reporter.dart';
+import '../core/navigation/routes.dart';
 import '../core/session/auth_state.dart';
 import '../core/session/providers.dart';
 import '../core/session/session_controller.dart';
@@ -46,59 +47,8 @@ import '../features/wardrobe/presentation/item_detail_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_screen.dart';
 import 'home/presentation/home_screen.dart';
 import 'not_found_screen.dart';
+import 'profile_stats.dart';
 import 'shell.dart';
-
-/// Route paths: one per tab, the signed-out screens and onboarding.
-/// Full-screen flows of later phases use [atlasFullScreenRoute]
-/// (docs/architecture/mobile-app.md).
-abstract final class AtlasRoutes {
-  static const splash = '/splash';
-  static const onboarding = '/onboarding';
-  static const login = '/login';
-  static const register = '/register';
-
-  /// Requests the e-mailed reset link (the link opens the web page that sets
-  /// the new password; the app then signs in with it).
-  static const forgotPassword = '/forgot-password';
-  static const home = '/home';
-  static const wardrobe = '/wardrobe';
-  static const outfits = '/outfits';
-  static const stylist = '/stylist';
-  static const profile = '/profile';
-
-  /// Full-screen flows (above the tab shell).
-  static const wardrobeAdd = '/wardrobe/add';
-  static String wardrobeItem(String id) => '/wardrobe/item/$id';
-  static String wardrobeItemEdit(String id) => '/wardrobe/item/$id/edit';
-  static String outfitDetail(String id) => '/outfits/item/$id';
-  static const stylistNew = '/stylist/new';
-  static const profileEdit = '/profile/edit';
-  static const profileColor = '/profile/color';
-  static const profileColorAnalyze = '/profile/color/analyze';
-  static const profileDelete = '/profile/delete';
-  static const profileAbout = '/profile/about';
-  static String stylistChat(String id) => '/stylist/chat/$id';
-
-  /// The changed legal texts to accept before anything else (ConsentGate).
-  static const consent = '/consent';
-
-  /// This app is older than the server serves: update it (AppUpdateGate).
-  static const update = '/update';
-
-  /// The owner's maintenance mode is on: wait (MaintenanceGate).
-  static const maintenance = '/maintenance';
-
-  /// The intro slides on an install's first launch (IntroGate).
-  static const intro = '/intro';
-
-  /// The legal documents: readable signed out too (the register screen links them).
-  static const privacy = '/legal/privacy';
-  static const terms = '/legal/terms';
-  static String legal(LegalDocumentKind kind) => switch (kind) {
-    LegalDocumentKind.privacy => privacy,
-    LegalDocumentKind.terms => terms,
-  };
-}
 
 /// The only place that decides where the user may be, from the auth state,
 /// the consent decision and the onboarding decision. Pure, so it is tested for every
@@ -281,7 +231,18 @@ GoRouter buildRouter({
           ],
         ),
         StatefulShellBranch(
-          routes: [GoRoute(path: AtlasRoutes.profile, builder: (_, _) => const ProfileScreen())],
+          routes: [
+            GoRoute(
+              path: AtlasRoutes.profile,
+              // Profile shows numbers from three other features; the app reads them.
+              builder: (_, _) => Consumer(
+                builder: (_, ref, _) => ProfileScreen(
+                  counts: ref.watch(profileCountsProvider),
+                  refreshCounts: ref.read(refreshProfileCountsProvider),
+                ),
+              ),
+            ),
+          ],
         ),
       ],
     ),

@@ -7,9 +7,6 @@ import 'presentation/generated_item_image_controller.dart';
 import 'presentation/outfit_detail_controller.dart';
 import 'presentation/outfit_list_controller.dart';
 
-export 'presentation/generate_controller.dart' show GeneratePhase, GenerateState;
-export 'presentation/outfit_images.dart' show GeneratedItemImage;
-
 final outfitsRepositoryProvider = Provider<OutfitsRepository>(
   (ref) => OutfitsRepository(ref.watch(atlasApiClientProvider)),
 );

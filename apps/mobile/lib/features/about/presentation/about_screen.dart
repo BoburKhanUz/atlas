@@ -2,11 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/router.dart';
 import '../../../core/config/app_version.dart';
 import '../../../core/config/build_info.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/legal/legal_document_kind.dart';
+import '../../../core/navigation/routes.dart';
 import '../../../core/support/app_support.dart';
 import '../../../core/support/providers.dart';
 import '../../../core/support/support_links.dart';

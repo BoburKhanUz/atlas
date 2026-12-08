@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/widgets/lookly_card.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';

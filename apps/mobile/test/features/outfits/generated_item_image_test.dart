@@ -9,6 +9,7 @@ import 'package:atlas_mobile/core/time/refresh_throttle.dart';
 import 'package:atlas_mobile/core/widgets/signed_image.dart';
 import 'package:atlas_mobile/features/outfits/data/outfits_repository.dart';
 import 'package:atlas_mobile/features/outfits/presentation/generated_item_image_controller.dart';
+import 'package:atlas_mobile/features/outfits/presentation/outfit_images.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;

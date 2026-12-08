@@ -1,4 +1,5 @@
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:dio/dio.dart' show DioExceptionType;

@@ -12,8 +12,6 @@ import 'presentation/item_delete_controller.dart';
 import 'presentation/item_image_refresh_controller.dart';
 import 'presentation/wardrobe_list_controller.dart';
 
-export 'domain/wardrobe_list.dart' show WardrobeOverview;
-
 final wardrobeRepositoryProvider = Provider<WardrobeRepository>(
   (ref) => WardrobeRepository(ref.watch(atlasApiClientProvider)),
 );

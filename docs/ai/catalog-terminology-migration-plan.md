@@ -69,7 +69,7 @@ approved bake-off.
    - Add an explicit alias table per occasion id, for example `casual: ['Casual', 'Kasual', 'Kundalik']` and `wedding: ['To‘y', "To'y"]`.
    - `occasionFromEvent` accepts the id, the current label and every alias. Apostrophe variants are normalised (‘ ’ ʻ ' are treated the same).
    - No behaviour change for current inputs.
-2. **Send ids from the web.** `stylist-screen.tsx` sends the occasion **id** as `event`, as Flutter already does: it sends `OutfitLabels` ids, and `outfits_repository.dart` uses the id list. Labels then stay presentation-only.
+2. **Send ids from the web.** `stylist-screen.tsx` sends the occasion **id** as `event`, as Flutter already does: it sends the occasion ids of `outfitOccasions` (`apps/mobile/lib/core/catalog/outfit_labels.dart`). Labels then stay presentation-only.
 3. **Switch the canonical label** (after D3), for example `casual` → "Kundalik" everywhere: the catalog, the home chips and Flutter. The old labels stay as aliases.
 4. **Keep the aliases for at least one full web and app release cycle.** Remove an alias only with a separate decision, and only after telemetry shows it is unused. Event text is never logged with personal data.
 

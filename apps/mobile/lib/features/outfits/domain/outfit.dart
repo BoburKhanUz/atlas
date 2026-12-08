@@ -275,6 +275,10 @@ class OutfitWardrobeItem {
   final List<String> colors;
   final List<OutfitImage> images;
 
+  /// The photo shown for the item: the primary one, else the first; null
+  /// when it has none.
+  OutfitImage? get coverImage => images.where((i) => i.isPrimary).firstOrNull ?? images.firstOrNull;
+
   @override
   bool operator ==(Object other) =>
       other is OutfitWardrobeItem &&

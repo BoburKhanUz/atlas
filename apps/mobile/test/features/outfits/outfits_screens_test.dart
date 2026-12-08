@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:atlas_mobile/app/app.dart';
-import 'package:atlas_mobile/app/home/presentation/home_screen.dart' show greetingFor, uzbekDate;
+import 'package:atlas_mobile/app/home/presentation/home_screen.dart' show greetingFor;
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/format/uzbek_date.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/time/refresh_throttle.dart';
 import 'package:atlas_mobile/core/weather/data/device_locator.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';

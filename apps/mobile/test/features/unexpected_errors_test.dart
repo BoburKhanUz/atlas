@@ -15,6 +15,7 @@ import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.da
 import 'package:atlas_mobile/features/onboarding/onboarding_gate.dart';
 import 'package:atlas_mobile/features/onboarding/presentation/onboarding_controller.dart' as onboarding;
 import 'package:atlas_mobile/features/onboarding/providers.dart';
+import 'package:atlas_mobile/features/outfits/presentation/generate_controller.dart';
 import 'package:atlas_mobile/features/outfits/presentation/outfit_detail_controller.dart';
 import 'package:atlas_mobile/features/outfits/presentation/outfit_list_controller.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';

@@ -1,4 +1,5 @@
 import '../../../core/logging/app_log.dart';
+import '../../../core/session/local_user_data.dart';
 import '../../../core/session/token_store.dart';
 
 /// How onboarding ended for a user on this device.
@@ -12,7 +13,7 @@ class OnboardingMarkerStore {
   OnboardingMarkerStore(this._kv);
   final SecureKeyValueStore _kv;
 
-  static String keyFor(String userId) => 'atlas.onboarding.v1.${userId.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_')}';
+  static String keyFor(String userId) => LocalUserData.onboardingMarkerKey(userId);
 
   Future<OnboardingMarker?> read(String userId) async {
     try {

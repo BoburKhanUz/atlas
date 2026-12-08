@@ -32,6 +32,18 @@ class OutfitList {
   final DateTime? serverDate;
 }
 
+/// Thumbnail reference of an item (the 400 px rendition when there is one).
+SignedImageRef? _thumbnailOf(gen.WardrobeItem item) {
+  final image = item.primaryImage ?? item.images.firstOrNull;
+  if (image == null) return null;
+  return thumbnailRef(
+    imageId: image.id,
+    url: image.url,
+    thumbnailUrl: image.thumbnailUrl,
+    expiresAt: image.urlExpiresAt,
+  );
+}
+
 /// Outfit operations of docs/api/openapi.json. Every method throws
 /// `ApiFailure`; none of the writes is ever retried automatically.
 class OutfitsRepository {
@@ -42,7 +54,7 @@ class OutfitsRepository {
   /// server for a fresh signed URL (GET /api/v1/wardrobe/items/{id}). Null
   /// when the item has no image. Throws `ApiFailure` (404: the item is gone).
   Future<SignedImageRef?> itemImage(String itemId) async =>
-      thumbnailOf((await _client.call((api) => api.getWardrobeApi().getWardrobeItem(id: itemId))).item);
+      _thumbnailOf((await _client.call((api) => api.getWardrobeApi().getWardrobeItem(id: itemId))).item);
 
   /// Candidates from the backend. Weather: [weather] when the app already
   /// has it, else [location] (rounded) for the server to look it up, else

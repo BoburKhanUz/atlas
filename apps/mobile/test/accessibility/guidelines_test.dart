@@ -3,6 +3,7 @@ import 'dart:ui' show SemanticsFlag;
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/weather/data/city_store.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/core/widgets/signed_image.dart';

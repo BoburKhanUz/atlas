@@ -5,6 +5,7 @@ import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/app_policy/app_policy.dart';
 import 'package:atlas_mobile/core/app_policy/providers.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/features/stylist/presentation/chat_screen.dart';
 import 'package:atlas_mobile/features/stylist/presentation/stylist_screen.dart';
 import 'package:atlas_mobile/features/stylist/providers.dart';

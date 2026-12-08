@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/router.dart';
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
 import '../../../core/widgets/lookly_notice.dart';
@@ -17,6 +17,7 @@ import '../domain/outfit.dart';
 import '../domain/outfit_candidate.dart';
 import '../providers.dart';
 import 'generate_controller.dart';
+import 'outfit_images.dart';
 
 /// One generated candidate (the Outfits mockup): the score, the clothes on
 /// cut-out tiles, the reasons, the explanation with "Nega aynan shu?", then

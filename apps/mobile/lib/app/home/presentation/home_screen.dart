@@ -9,6 +9,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
 import '../../../core/design/weather_visuals.dart';
 import '../../../core/format/uzbek_date.dart';
+import '../../../core/navigation/routes.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/weather/presentation/weather_card.dart';
 import '../../../core/weather/providers.dart';
@@ -20,15 +21,15 @@ import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/sparkle_cluster.dart';
 import '../../../core/widgets/stylist_avatar.dart';
+import '../../../features/outfits/presentation/generate_controller.dart';
+import '../../../features/outfits/presentation/outfit_images.dart';
 import '../../../features/outfits/providers.dart';
 import '../../../features/wardrobe/domain/wardrobe_item.dart';
+import '../../../features/wardrobe/domain/wardrobe_list.dart';
 import '../../../features/wardrobe/presentation/item_images.dart';
 import '../../../features/wardrobe/providers.dart';
-import '../../router.dart';
 import '../domain/weather_tip.dart';
 import '../providers.dart';
-
-export '../../../core/format/uzbek_date.dart' show uzbekDate;
 
 /// Today, built to the owner's mockup (apps/mobile/design/m5-home.png): a
 /// greeting, today's outfit, the weather and the wardrobe side by side,

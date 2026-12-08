@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/links/link_launcher.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/features/update/data/update_later_store.dart';
 import 'package:atlas_mobile/features/update/providers.dart';
 import 'package:flutter/foundation.dart';

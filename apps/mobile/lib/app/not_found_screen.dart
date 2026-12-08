@@ -2,9 +2,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design/tokens.dart';
+import '../core/navigation/routes.dart';
 import '../core/widgets/lucide_icon.dart';
 import '../core/widgets/state_views.dart';
-import 'router.dart' show AtlasRoutes;
 
 /// An address the app does not know (an old or mistyped link): said in
 /// Uzbek, with the way home. Home sends a signed-out user on to sign-in.

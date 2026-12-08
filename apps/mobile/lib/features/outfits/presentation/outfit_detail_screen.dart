@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/router.dart';
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -409,9 +409,7 @@ class _ItemRow extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.all(AtlasSpacing.xxs),
                         child: StoredItemImage(
-                          image:
-                              wardrobeItem.images.where((im) => im.isPrimary).firstOrNull ??
-                              wardrobeItem.images.firstOrNull,
+                          image: wardrobeItem.coverImage,
                           onExpired: onExpired,
                           fit: BoxFit.contain,
                         ),

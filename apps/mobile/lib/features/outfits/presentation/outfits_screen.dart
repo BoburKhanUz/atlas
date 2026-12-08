@@ -4,10 +4,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/router.dart';
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/uzbek_date.dart';
+import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/weather/presentation/weather_strip.dart';
 import '../../../core/widgets/atlas_page.dart';
@@ -22,6 +22,7 @@ import '../../../core/widgets/state_views.dart';
 import '../domain/outfit.dart';
 import '../providers.dart';
 import 'candidate_card.dart';
+import 'generate_controller.dart';
 import 'outfit_images.dart';
 import 'outfit_list_controller.dart';
 

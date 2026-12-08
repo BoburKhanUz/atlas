@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/navigation/routes.dart';
 import '../../../core/profile/options.dart';
 import '../../../core/profile/profile_data.dart' show ProfileLimits;
 import '../../../core/widgets/atlas_brand.dart';
@@ -470,7 +471,8 @@ class _Actions extends ConsumerWidget {
       ],
     );
     if (step == OnboardingStep.finish) {
-      final router = ref.read(routerProvider);
+      // Taken now: the screen is gone once onboarding ends.
+      final router = GoRouter.of(context);
       return column(
         LooklyPillButton(
           key: const Key('onboarding.finish'),

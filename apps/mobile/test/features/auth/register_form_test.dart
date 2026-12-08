@@ -1,5 +1,5 @@
-import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/features/auth/domain/auth_validators.dart';
 import 'package:atlas_mobile/features/auth/domain/birth_date_rules.dart';
 import 'package:atlas_mobile/features/auth/providers.dart';

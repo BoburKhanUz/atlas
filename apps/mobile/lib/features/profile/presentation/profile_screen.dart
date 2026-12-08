@@ -2,12 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/profile_counts.dart';
-import '../../../app/router.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/uz_phone.dart';
 import '../../../core/format/uzbek_date.dart';
 import '../../../core/legal/legal_document_kind.dart';
+import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/profile/options.dart';
 import '../../../core/session/auth_state.dart';
@@ -22,6 +21,7 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../domain/color_profile.dart';
+import '../domain/profile_counts.dart';
 import '../providers.dart';
 import 'color_profile_controller.dart';
 import 'profile_controller.dart';
@@ -31,7 +31,14 @@ import 'profile_labels.dart';
 /// what you have in Lookly, how complete the profile is, your colour profile
 /// and preferences, the documents and the account.
 class ProfileScreen extends ConsumerWidget {
-  const ProfileScreen({super.key});
+  const ProfileScreen({super.key, required this.counts, required this.refreshCounts});
+
+  /// What the user has in the other tabs (the app reads their lists: Profile
+  /// imports no other feature).
+  final ProfileCounts counts;
+
+  /// Loads those lists again (pull to refresh).
+  final Future<void> Function() refreshCounts;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -54,7 +61,7 @@ class ProfileScreen extends ConsumerWidget {
         await Future.wait([
           ref.read(profileProvider.notifier).refresh(),
           ref.read(colorProfileProvider.notifier).refresh(),
-          ref.read(refreshProfileCountsProvider)(),
+          refreshCounts(),
         ]);
       },
       slivers: [
@@ -91,7 +98,7 @@ class ProfileScreen extends ConsumerWidget {
                   onTap: auth is LoggingOut ? null : edit,
                 ),
                 const SizedBox(height: AtlasCards.gap),
-                const _Stats(),
+                _Stats(counts),
                 const SizedBox(height: AtlasCards.gap),
                 // Shown once the colour profile is known, so a complete profile never
                 // flashes "3 / 4" while it loads.
@@ -296,12 +303,12 @@ class _ProfileHeader extends StatelessWidget {
 
 /// What the user has in Lookly: clothes, saved outfits, conversations
 /// ([ProfileCount]: "50+" for a full server list, a dash while unknown).
-class _Stats extends ConsumerWidget {
-  const _Stats();
+class _Stats extends StatelessWidget {
+  const _Stats(this.counts);
+  final ProfileCounts counts;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final counts = ref.watch(profileCountsProvider);
+  Widget build(BuildContext context) {
     final cells = [
       (LucideGlyph.shirt, counts.clothes.text, 'kiyim', 'stats.wardrobe'),
       (LucideGlyph.bookmark, counts.savedOutfits.text, 'saqlangan obraz', 'stats.saved'),

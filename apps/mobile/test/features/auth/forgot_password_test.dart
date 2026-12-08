@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/features/auth/presentation/forgot_password_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

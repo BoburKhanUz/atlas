@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
-import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
 import 'package:flutter/widgets.dart' show Key, Size;

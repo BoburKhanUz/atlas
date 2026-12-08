@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:atlas_mobile/app/home/presentation/home_screen.dart';
 import 'package:atlas_mobile/app/home/providers.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/weather/data/city_store.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';

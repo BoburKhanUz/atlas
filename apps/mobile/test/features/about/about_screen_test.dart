@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/links/link_launcher.dart';
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/widgets/faded_edges.dart';
 import 'package:atlas_mobile/core/widgets/lookly_card.dart';
 import 'package:atlas_mobile/core/widgets/lookly_settings_row.dart';
