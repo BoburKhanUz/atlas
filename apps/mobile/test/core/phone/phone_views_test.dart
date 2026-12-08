@@ -186,6 +186,15 @@ void main() {
         ),
       );
       expect(redBoxes, findsNWidgets(6));
+      // Only the boxes are red: the invisible field over them draws no
+      // error outline of its own (the theme's would frame all six).
+      final hidden = tester.widget<InputDecorator>(
+        find.descendant(of: find.byType(CodeBoxes), matching: find.byType(InputDecorator)),
+      );
+      expect(hidden.decoration.errorText, isNotNull, reason: 'the field is in its error state');
+      for (final border in [hidden.decoration.errorBorder, hidden.decoration.focusedErrorBorder]) {
+        expect(border, InputBorder.none);
+      }
       await tester.enterText(find.byKey(const Key('code.field')), '00000');
       await tester.pump();
       expect(find.byKey(const Key('code.rejected')), findsNothing);

@@ -73,6 +73,10 @@ class CodeBoxes extends StatelessWidget {
               enabledBorder: InputBorder.none,
               focusedBorder: InputBorder.none,
               disabledBorder: InputBorder.none,
+              // The boxes turn red themselves; the theme's red outline
+              // would otherwise frame all six.
+              errorBorder: InputBorder.none,
+              focusedErrorBorder: InputBorder.none,
               filled: false,
               counterText: '',
               contentPadding: EdgeInsets.zero,
