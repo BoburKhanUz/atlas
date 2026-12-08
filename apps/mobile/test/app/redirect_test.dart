@@ -21,12 +21,20 @@ const _allStates = <AuthState>[AuthRestoring(), ..._signedOut, ..._signedIn];
 const _tabs = [AtlasRoutes.home, AtlasRoutes.wardrobe, AtlasRoutes.outfits, AtlasRoutes.stylist, AtlasRoutes.profile];
 const _legal = [AtlasRoutes.privacy, AtlasRoutes.terms];
 
-/// Every route, plus a full-screen route of a later phase.
-const _allLocations = [
-  AtlasRoutes.splash,
+/// The signed-out screens: e-mail sign-in, registration, the reset link, and
+/// the phone sign-in's two steps (M8).
+const _authPages = [
   AtlasRoutes.login,
   AtlasRoutes.register,
   AtlasRoutes.forgotPassword,
+  AtlasRoutes.phoneSignIn,
+  AtlasRoutes.phoneSignInCode,
+];
+
+/// Every route, plus a full-screen route of a later phase.
+const _allLocations = [
+  AtlasRoutes.splash,
+  ..._authPages,
   AtlasRoutes.onboarding,
   AtlasRoutes.consent,
   ..._tabs,
@@ -65,26 +73,18 @@ void main() {
     }
   });
 
-  test(
-    'signed out → login/register or a legal document; everything else (consent, onboarding, full-screen) → login',
-    () {
-      for (final s in _signedOut) {
-        for (final c in ConsentStatus.values) {
-          for (final o in OnboardingStatus.values) {
-            for (final loc in _allLocations) {
-              final stays = [
-                AtlasRoutes.login,
-                AtlasRoutes.register,
-                AtlasRoutes.forgotPassword,
-                ..._legal,
-              ].contains(loc);
-              expect(_target(s, c, o, loc), stays ? loc : AtlasRoutes.login, reason: '$s/$c/$o @ $loc');
-            }
+  test('signed out → an auth page (phone sign-in included) or a legal document; everything else (consent, onboarding, full-screen) → login', () {
+    for (final s in _signedOut) {
+      for (final c in ConsentStatus.values) {
+        for (final o in OnboardingStatus.values) {
+          for (final loc in _allLocations) {
+            final stays = [..._authPages, ..._legal].contains(loc);
+            expect(_target(s, c, o, loc), stays ? loc : AtlasRoutes.login, reason: '$s/$c/$o @ $loc');
           }
         }
       }
-    },
-  );
+    }
+  });
 
   test('signed in, either decision pending → splash', () {
     for (final s in _signedIn) {
@@ -131,14 +131,7 @@ void main() {
     'signed in, onboarding done → never splash, auth pages, onboarding or consent; tabs and full-screen routes stay',
     () {
       for (final s in _signedIn) {
-        for (final loc in [
-          AtlasRoutes.splash,
-          AtlasRoutes.login,
-          AtlasRoutes.register,
-          AtlasRoutes.forgotPassword,
-          AtlasRoutes.onboarding,
-          AtlasRoutes.consent,
-        ]) {
+        for (final loc in [AtlasRoutes.splash, ..._authPages, AtlasRoutes.onboarding, AtlasRoutes.consent]) {
           expect(_target(s, _ok, OnboardingStatus.notRequired, loc), AtlasRoutes.home);
         }
         for (final loc in [..._tabs, ..._legal, AtlasRoutes.profileDelete, '/wardrobe-item/abc']) {

@@ -15,6 +15,8 @@ import '../core/session/session_controller.dart';
 import '../features/about/presentation/about_screen.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
+import '../features/auth/presentation/phone_code_screen.dart';
+import '../features/auth/presentation/phone_sign_in_screen.dart';
 import '../features/auth/presentation/register_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
 import '../features/intro/intro_gate.dart';
@@ -57,8 +59,13 @@ import 'shell.dart';
 /// Login → refresh → Login loops: refreshing keeps the user where they are,
 /// only a session that ended leads to sign-in).
 String? authRedirect(AuthState state, ConsentStatus consent, OnboardingStatus onboarding, String location) {
-  final onAuthPage =
-      location == AtlasRoutes.login || location == AtlasRoutes.register || location == AtlasRoutes.forgotPassword;
+  final onAuthPage = const {
+    AtlasRoutes.login,
+    AtlasRoutes.register,
+    AtlasRoutes.forgotPassword,
+    AtlasRoutes.phoneSignIn,
+    AtlasRoutes.phoneSignInCode,
+  }.contains(location);
   final onLegalPage = location == AtlasRoutes.privacy || location == AtlasRoutes.terms;
   String? stay(String target) => location == target ? null : target;
   return switch (state) {
@@ -159,7 +166,19 @@ GoRouter buildRouter({
   ),
   routes: [
     GoRoute(path: AtlasRoutes.splash, builder: (_, _) => const SplashScreen()),
-    GoRoute(path: AtlasRoutes.login, builder: (_, _) => const LoginScreen()),
+    GoRoute(
+      path: AtlasRoutes.login,
+      builder: (_, _) => const LoginScreen(),
+      routes: [
+        // Nested: the phone screen above the sign-in, the code screen above
+        // it, so back (and "Raqamni o‘zgartirish") pops to the one below.
+        GoRoute(
+          path: 'phone',
+          builder: (_, _) => const PhoneSignInScreen(),
+          routes: [GoRoute(path: 'code', builder: (_, _) => const PhoneCodeScreen())],
+        ),
+      ],
+    ),
     GoRoute(path: AtlasRoutes.register, builder: (_, _) => const RegisterScreen()),
     GoRoute(path: AtlasRoutes.forgotPassword, builder: (_, _) => const ForgotPasswordScreen()),
     GoRoute(path: AtlasRoutes.onboarding, builder: (_, _) => const OnboardingScreen()),

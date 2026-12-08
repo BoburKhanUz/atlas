@@ -12,6 +12,11 @@ abstract final class AtlasRoutes {
   /// Requests the e-mailed reset link (the link opens the web page that sets
   /// the new password; the app then signs in with it).
   static const forgotPassword = '/forgot-password';
+
+  /// Sign-in with a phone number and an SMS code (M8): the number, then the
+  /// code. Under [login], so back from either leads there.
+  static const phoneSignIn = '/login/phone';
+  static const phoneSignInCode = '/login/phone/code';
   static const home = '/home';
   static const wardrobe = '/wardrobe';
   static const outfits = '/outfits';
