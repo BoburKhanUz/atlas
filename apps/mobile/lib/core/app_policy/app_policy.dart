@@ -14,7 +14,7 @@ class AppPolicy {
     this.releaseNotes,
     this.storeUrl,
     this.maintenance = AppMaintenanceState.off,
-    this.features = AppFeatures.allOn,
+    this.features = AppFeatures.defaults,
   });
 
   /// The oldest version served to this app (x.y.z), or null: none refused.
@@ -61,36 +61,49 @@ enum AppFeature {
 
   /// A new colour analysis (the selfie).
   colorProfile,
+
+  /// Sign-in with a phone number and an SMS code, and linking a number in
+  /// the profile (M8). Unlike the others it is off until the server says it
+  /// is on: hidden, not shown with a notice.
+  smsSignIn,
 }
 
 /// Which [AppFeature]s are on.
 @immutable
 class AppFeatures {
-  const AppFeatures({this.stylist = true, this.colorProfile = true});
+  const AppFeatures({this.stylist = true, this.colorProfile = true, this.smsSignIn = false});
 
-  static const allOn = AppFeatures();
+  /// What the app assumes until the server answers, and what an answer
+  /// without `features` means: the sections on, SMS sign-in off.
+  static const defaults = AppFeatures();
 
   final bool stylist;
   final bool colorProfile;
+  final bool smsSignIn;
 
   bool isOn(AppFeature feature) => switch (feature) {
     AppFeature.stylist => stylist,
     AppFeature.colorProfile => colorProfile,
+    AppFeature.smsSignIn => smsSignIn,
   };
 
   /// The same with [feature] off.
   AppFeatures without(AppFeature feature) => AppFeatures(
     stylist: stylist && feature != AppFeature.stylist,
     colorProfile: colorProfile && feature != AppFeature.colorProfile,
+    smsSignIn: smsSignIn && feature != AppFeature.smsSignIn,
   );
 
   @override
   bool operator ==(Object other) =>
-      other is AppFeatures && other.stylist == stylist && other.colorProfile == colorProfile;
+      other is AppFeatures &&
+      other.stylist == stylist &&
+      other.colorProfile == colorProfile &&
+      other.smsSignIn == smsSignIn;
 
   @override
-  int get hashCode => Object.hash(stylist, colorProfile);
+  int get hashCode => Object.hash(stylist, colorProfile, smsSignIn);
 
   @override
-  String toString() => 'AppFeatures(stylist: $stylist, colorProfile: $colorProfile)';
+  String toString() => 'AppFeatures(stylist: $stylist, colorProfile: $colorProfile, smsSignIn: $smsSignIn)';
 }

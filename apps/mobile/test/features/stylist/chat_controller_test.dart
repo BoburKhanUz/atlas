@@ -391,7 +391,7 @@ void main() {
 
       // Back on: an answer at least 30 s after the refusal.
       ch.clock = ch.clock.add(const Duration(seconds: 30));
-      ch.c.read(featureSwitchesProvider.notifier).apply(AppFeatures.allOn);
+      ch.c.read(featureSwitchesProvider.notifier).apply(AppFeatures.defaults);
       expect(await ch.ctl.send('Salom'), SendResult.needsConfirmation);
       expect(await ch.ctl.send('Salom', confirmResend: true), SendResult.sent);
       final keys = [for (final r in ch.h.backend.to(P.chat)) r.header('Idempotency-Key')];

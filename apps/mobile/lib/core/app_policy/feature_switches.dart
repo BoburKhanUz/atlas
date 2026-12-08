@@ -5,7 +5,8 @@ import 'app_policy.dart';
 import 'providers.dart';
 
 /// The sections the owner switched off in the admin panel (P1.4), as the
-/// app last learned it. All on until the server says otherwise.
+/// app last learned it: [AppFeatures.defaults] until the server says
+/// otherwise (the sections on, SMS sign-in off).
 ///
 /// - Every answer of `GET /api/v1/app/version` updates it (the start check,
 ///   the maintenance checks): no request of its own.
@@ -15,6 +16,8 @@ import 'providers.dart';
 ///   [recheckEvery], so it comes back once the owner switches it on. While
 ///   all are on nothing is asked: the server's refusal is what tells the
 ///   app.
+/// - SMS sign-in is never rechecked: it is hidden while off, so no screen
+///   waits for it; the next answer of the version check brings it back.
 class FeatureSwitches extends Notifier<AppFeatures> {
   static const recheckEvery = Duration(seconds: 30);
 
@@ -29,7 +32,7 @@ class FeatureSwitches extends Notifier<AppFeatures> {
   DateTime _now() => ref.read(featureSwitchesClockProvider)();
 
   @override
-  AppFeatures build() => AppFeatures.allOn;
+  AppFeatures build() => AppFeatures.defaults;
 
   bool isOn(AppFeature feature) => state.isOn(feature);
 
@@ -68,7 +71,7 @@ class FeatureSwitches extends Notifier<AppFeatures> {
   /// Asks the server again while a section is off (throttled). A failed
   /// check keeps what the app knows.
   Future<void> recheck() async {
-    if (state == AppFeatures.allOn || _askedAt != null) return;
+    if ((state.stylist && state.colorProfile) || _askedAt != null) return;
     final now = _now();
     final last = _learnedAt;
     if (last != null && _within(now, last)) return;

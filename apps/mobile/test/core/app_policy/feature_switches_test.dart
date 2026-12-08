@@ -30,7 +30,7 @@ void main() {
   test('all on until the server says otherwise; nothing is asked while all are on', () async {
     final h = Harness([JsonReply(200, _version(stylist: true, colorProfile: true))]);
     final c = containerFor(h);
-    expect(c.read(featureSwitchesProvider), AppFeatures.allOn);
+    expect(c.read(featureSwitchesProvider), AppFeatures.defaults);
     await c.read(featureSwitchesProvider.notifier).recheck();
     expect(h.sent, isEmpty);
   });
@@ -65,7 +65,7 @@ void main() {
     now = now.add(const Duration(seconds: 1));
     await switches.recheck();
     expect(h.sent.single.uri.path, '/api/v1/app/version');
-    expect(c.read(featureSwitchesProvider), AppFeatures.allOn);
+    expect(c.read(featureSwitchesProvider), AppFeatures.defaults);
   });
 
   test('an "on" answer within 30 s of a refusal is older than it: that section stays off', () {
@@ -73,13 +73,13 @@ void main() {
     final switches = c.read(featureSwitchesProvider.notifier);
     switches.switchedOff(AppFeature.stylist);
     now = now.add(const Duration(seconds: 29));
-    switches.apply(AppFeatures.allOn);
+    switches.apply(AppFeatures.defaults);
     expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false));
     switches.apply(const AppFeatures(colorProfile: false));
     expect(c.read(featureSwitchesProvider), const AppFeatures(stylist: false, colorProfile: false));
     now = now.add(const Duration(seconds: 1));
-    switches.apply(AppFeatures.allOn);
-    expect(c.read(featureSwitchesProvider), AppFeatures.allOn);
+    switches.apply(AppFeatures.defaults);
+    expect(c.read(featureSwitchesProvider), AppFeatures.defaults);
   });
 
   test('two rechecks at once ask once', () async {
@@ -109,7 +109,7 @@ void main() {
     now = now.add(const Duration(seconds: 30));
     await switches.recheck();
     expect(h.sent, hasLength(2));
-    expect(c.read(featureSwitchesProvider), AppFeatures.allOn);
+    expect(c.read(featureSwitchesProvider), AppFeatures.defaults);
   });
 
   test('the next recheck is due 30 s after the last one asked, however long its answer took', () async {
@@ -144,8 +144,28 @@ void main() {
     expect(h.sent, hasLength(1), reason: 'not waiting an hour for the clock to catch up');
     expect(
       c.read(featureSwitchesProvider),
-      AppFeatures.allOn,
+      AppFeatures.defaults,
       reason: 'the "on" is not taken as older than the refusal',
     );
+  });
+
+  test('SMS sign-in: off until the server says on; a refusal turns it off and an answer within 30 s does not '
+      'bring it back; nothing is asked for it (M8)', () async {
+    final h = Harness([]);
+    final c = containerFor(h);
+    final switches = c.read(featureSwitchesProvider.notifier);
+    expect(switches.isOn(AppFeature.smsSignIn), isFalse);
+    switches.apply(const AppFeatures(smsSignIn: true));
+    expect(switches.isOn(AppFeature.smsSignIn), isTrue);
+    switches.switchedOff(AppFeature.smsSignIn);
+    expect(c.read(featureSwitchesProvider), AppFeatures.defaults);
+    now = now.add(const Duration(seconds: 10));
+    switches.apply(const AppFeatures(smsSignIn: true));
+    expect(switches.isOn(AppFeature.smsSignIn), isFalse);
+    await switches.recheck();
+    expect(h.sent, isEmpty);
+    now = now.add(const Duration(seconds: 30));
+    switches.apply(const AppFeatures(smsSignIn: true));
+    expect(switches.isOn(AppFeature.smsSignIn), isTrue);
   });
 }

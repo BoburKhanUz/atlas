@@ -1,0 +1,145 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../design/tokens.dart';
+import '../format/uz_phone.dart';
+import '../support/support_contacts.dart';
+import '../widgets/form_scaffold.dart';
+import '../widgets/lookly_pill_button.dart';
+import '../widgets/lucide_icon.dart';
+import 'code_boxes.dart';
+import 'phone_code_flow.dart';
+
+/// The code step (the owner's mockup `design/m8-sms-code-error.jpg`): the
+/// number the code went to, six boxes, "Kodni qayta yuborish" with its
+/// countdown, [submitLabel], and "Raqamni o‘zgartirish" ([onChangeNumber]).
+/// What happens once the code is accepted is the feature's: it listens to
+/// the flow's [PhoneCodeStep.done].
+class CodeEntryView extends ConsumerStatefulWidget {
+  const CodeEntryView({super.key, required this.flow, required this.submitLabel, required this.onChangeNumber});
+
+  final NotifierProvider<PhoneCodeFlow, PhoneCodeState> flow;
+  final String submitLabel;
+  final VoidCallback onChangeNumber;
+
+  @override
+  ConsumerState<CodeEntryView> createState() => _CodeEntryViewState();
+}
+
+class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
+  final _code = TextEditingController();
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _startTicking();
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    _code.dispose();
+    super.dispose();
+  }
+
+  /// Redraws every second while the resend countdown runs.
+  void _startTicking() {
+    _tick?.cancel();
+    if (ref.read(widget.flow.notifier).resendWait() == Duration.zero) return;
+    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() {});
+      if (ref.read(widget.flow.notifier).resendWait() == Duration.zero) t.cancel();
+    });
+  }
+
+  Future<void> _submit() => ref.read(widget.flow.notifier).verify(_code.text);
+
+  Future<void> _resend() async {
+    await ref.read(widget.flow.notifier).resend();
+    if (mounted) _startTicking();
+  }
+
+  static String _clock(Duration d) {
+    final s = d.inSeconds + (d.inMilliseconds % 1000 == 0 ? 0 : 1);
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final flow = ref.read(widget.flow.notifier);
+    ref.listen(widget.flow.select((s) => s.codeResets), (_, _) => _code.clear());
+    ref.listen(widget.flow.select((s) => s.resendAt), (_, _) => _startTicking());
+    final PhoneCodeState(:phone, :busy, :error, :codeRejected, :blocked, :switchedOff) = ref.watch(widget.flow);
+    final wait = flow.resendWait();
+    final info = error == PhoneCodeFlow.smsMayArrive || switchedOff;
+    return AuthFormScaffold(
+      onBack: busy ? null : widget.onChangeNumber,
+      leading: const AuthIconTile(LucideGlyph.messageCircle),
+      title: 'SMS kodni kiriting',
+      subtitle: '${phone == null ? '' : formatUzPhone(phone)} raqamiga 6 xonali kod yubordik.',
+      notice: error == null || codeRejected
+          ? null
+          : AuthNotice(
+              key: const Key('code.error'),
+              message: error,
+              tone: info ? AuthNoticeTone.info : AuthNoticeTone.error,
+              footer: blocked
+                  ? const Padding(
+                      padding: EdgeInsets.only(top: AtlasSpacing.xxs),
+                      child: SupportContactLinks(keyPrefix: 'code.support'),
+                    )
+                  : null,
+            ),
+      children: [
+        CodeBoxes(
+          fieldKey: const Key('code.field'),
+          controller: _code,
+          rejected: codeRejected,
+          enabled: !busy && !switchedOff,
+          onChanged: (_) => flow.codeEdited(),
+          onSubmitted: (_) => _submit(),
+        ),
+        if (codeRejected && error != null) ...[
+          const SizedBox(height: AtlasSpacing.sm),
+          Semantics(
+            liveRegion: true,
+            child: Text(
+              error,
+              key: const Key('code.rejected'),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.error),
+            ),
+          ),
+        ],
+        const SizedBox(height: AtlasSpacing.sm),
+        Center(
+          child: AuthTextLink(
+            key: const Key('code.resend'),
+            label: wait > Duration.zero ? 'Kodni qayta yuborish (${_clock(wait)})' : 'Kodni qayta yuborish',
+            onPressed: busy || switchedOff || wait > Duration.zero ? null : _resend,
+          ),
+        ),
+        const SizedBox(height: AtlasSpacing.lg),
+        LooklyPillButton(
+          key: const Key('code.submit'),
+          label: widget.submitLabel,
+          expand: true,
+          loading: busy,
+          onPressed: switchedOff ? null : _submit,
+        ),
+        const SizedBox(height: AtlasSpacing.xs),
+        Center(
+          child: AuthTextLink(
+            key: const Key('code.changeNumber'),
+            label: 'Raqamni o‘zgartirish',
+            onPressed: busy ? null : widget.onChangeNumber,
+          ),
+        ),
+      ],
+    );
+  }
+}

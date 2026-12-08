@@ -18,7 +18,7 @@ void main() {
     expect(p.storeUrl, isNull);
     expect(p.maintenance.active, isFalse);
     expect(p.maintenance.endsAt, isNull);
-    expect(p.features, AppFeatures.allOn);
+    expect(p.features, AppFeatures.defaults);
   });
 
   test('the full answer: released version, notes, store link and maintenance (times in UTC)', () async {
@@ -58,6 +58,23 @@ void main() {
     expect(p.features, const AppFeatures(stylist: false));
     expect(p.features.isOn(AppFeature.stylist), isFalse);
     expect(p.features.isOn(AppFeature.colorProfile), isTrue);
+  });
+
+  test('SMS sign-in is on only when the server says so: absent (an older server) is off (M8)', () async {
+    final h = Harness([
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': true, 'smsSignIn': true},
+      }),
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': true},
+      }),
+    ]);
+    final repo = AppPolicyRepository(h.client);
+    expect((await repo.get()).features, const AppFeatures(smsSignIn: true));
+    expect((await repo.get()).features.isOn(AppFeature.smsSignIn), isFalse);
+    expect(AppFeatures.defaults.smsSignIn, isFalse);
   });
 
   test('every answer is told to onAnswer; a failed read tells nothing', () async {

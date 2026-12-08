@@ -241,6 +241,10 @@ abstract final class P {
   static const legal = '/api/v1/legal';
   static const legalConsent = '/api/v1/legal/consent';
   static const forgotPassword = '/api/v1/auth/password/forgot';
+  static const phoneCode = '/api/v1/auth/phone/code';
+  static const phoneVerify = '/api/v1/auth/phone/verify';
+  static const phoneLinkCode = '/api/v1/profile/phone/code';
+  static const phoneLinkVerify = '/api/v1/profile/phone/verify';
 }
 
 /// GET /api/v1/legal: both documents, one section each (a paragraph and a

@@ -11,6 +11,7 @@ import 'package:atlas_api/atlas_api.dart'
         LoginRequest,
         MobileLogoutRequest,
         MobileRefreshRequest,
+        PhoneVerifyRequest,
         RegisterRequest;
 import 'package:built_value/serializer.dart' show DeserializationError;
 import 'package:dio/dio.dart';
@@ -260,6 +261,22 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
           ..acceptedLegalVersion = acceptedLegalVersion
           ..guardianConsent = true
           ..birthDate = birthDate == null ? null : Date(birthDate.year, birthDate.month, birthDate.day),
+      ),
+    ),
+  );
+
+  /// POST /api/v1/auth/phone/verify (mobile mode, M8): the SMS [code] sent
+  /// to [phone] (`+998` and nine digits). 200 signs in the number's account,
+  /// 201 a new account made for it (which then has to accept the legal texts,
+  /// like any account without consent); both are handled like login.
+  Future<void> signInWithPhone({required String phone, required String code}) => _signIn(
+    () => _auth.verifyPhoneCode(
+      xAtlasClient: 'mobile',
+      phoneVerifyRequest: PhoneVerifyRequest(
+        (b) => b
+          ..phone = phone
+          ..code = code
+          ..deviceName = deviceName,
       ),
     ),
   );

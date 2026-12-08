@@ -187,6 +187,36 @@ void main() {
     });
   });
 
+  group('sign-in by phone (M8)', () {
+    test('200 (an existing account) and 201 (a new one) both store the pair and authenticate', () async {
+      for (final status in [200, 201]) {
+        final h = SessionHarness();
+        await h.session.restore();
+        h.backend.script(P.phoneVerify, [JsonReply(status, pairJson(1))]);
+        final states = recordStates(h);
+        await h.session.signInWithPhone(phone: '+998901234567', code: '123456');
+        final r = h.backend.to(P.phoneVerify).single;
+        expect(r.header('X-Atlas-Client'), 'mobile');
+        expect(r.header('Authorization'), isNull);
+        expect(bodyOf(r), {'phone': '+998901234567', 'code': '123456', 'deviceName': 'Test device'});
+        expect(states, [const Authenticating(), isA<Authenticated>()], reason: '$status');
+        expect(h.kv.stored?.refreshToken, refresh(1));
+      }
+    });
+
+    test('a wrong code: the failure is thrown and the state goes back to signed out', () async {
+      final h = SessionHarness();
+      await h.session.restore();
+      h.backend.script(P.phoneVerify, [JsonReply(400, errorBody('PHONE_CODE_INVALID'))]);
+      await expectLater(
+        h.session.signInWithPhone(phone: '+998901234567', code: '000000'),
+        throwsA(isA<ApiHttpFailure>().having((f) => f.code, 'code', ApiErrorCode.phoneCodeInvalid)),
+      );
+      expect(h.session.state, const Unauthenticated());
+      expect(h.kv.values, isEmpty);
+    });
+  });
+
   group('refresh', () {
     test('expired access token: refreshed BEFORE the request, new pair stored, then the request', () async {
       final h = SessionHarness(stored: pair(1));
