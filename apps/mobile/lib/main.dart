@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
+import 'app/portrait_lock.dart';
 import 'core/config/build_info.dart';
 import 'core/config/environment_config.dart';
 import 'core/logging/android_crashes.dart';
@@ -16,8 +17,9 @@ import 'core/logging/crash_reporter.dart';
 import 'core/network/api_failure.dart';
 import 'core/network/providers.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await lockPortrait();
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks(const ['Manrope'], await rootBundle.loadString('assets/fonts/Manrope-OFL.txt'));
     yield LicenseEntryWithLineBreaks(const ['Lucide'], await rootBundle.loadString('assets/licenses/lucide.txt'));

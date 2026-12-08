@@ -10,7 +10,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 
 | Level | Status |
 |---|---|
-| Code | **Ready for a first Android build.** Every automated check passes locally and in CI (Flutter 837 tests, the Go server with its database tests, the website and the browser suites). The app shows "update the app" when the server stops serving its version (M7). |
+| Code | **Ready for a first Android build.** Every automated check passes locally and in CI (Flutter 1826 tests, the Go server with its database tests, the website and the browser suites). The app shows "update the app" when the server stops serving its version (M7). |
 | Server | **Waiting for D1.** The deployment files are tested locally (`deploy/compose-test.sh`, `deploy/check-stack.py`); no server exists yet. |
 | Devices | **Not tested.** No app build has run on a real phone yet (M6, `mobile-device-test-plan.md`). |
 | Store | **Not ready.** Needs the owner's Google Play account, the upload key, the listing and the data safety form. |
