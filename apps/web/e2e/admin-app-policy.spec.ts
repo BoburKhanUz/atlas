@@ -63,8 +63,8 @@ test.describe('admin settings: the mobile app', () => {
 
       // iOS in review, force update off: nothing is refused, so it adds nothing to the confirmation.
       const ios = region(page, 'iOS')
-      await ios.getByLabel('Do‘kondagi holati', { exact: true }).selectOption('in_review')
-      await expect(ios.getByLabel('Shu versiyadan eskilari ishlamaydi', { exact: true })).toHaveCount(0) // shown only with force update on
+      await ios.getByLabel('Holat', { exact: true }).selectOption('in_review')
+      await expect(ios.getByLabel('Minimal versiya', { exact: true })).toHaveCount(0) // shown only with force update on
 
       // A maintenance far ahead, on the other tab; the times are typed as kk.oo.yyyy ss:dd, Tashkent time.
       await show(page, 'Tezkor boshqaruv')
@@ -99,7 +99,7 @@ test.describe('admin settings: the mobile app', () => {
       await expect(region(page, 'Yangi versiya').getByLabel('Joriy versiya', { exact: true })).toHaveValue('3.4.5')
       await more(page)
       await expect(region(page, 'Yangi versiya').getByLabel('Build raqami', { exact: true })).toHaveValue('1234')
-      await expect(region(page, 'iOS').getByLabel('Do‘kondagi holati', { exact: true })).toHaveValue('in_review')
+      await expect(region(page, 'iOS').getByLabel('Holat', { exact: true })).toHaveValue('in_review')
       await show(page, 'Tezkor boshqaruv')
       await expect(region(page, 'Texnik tanaffus').getByLabel('Boshlanish (Toshkent vaqti)', { exact: true })).toHaveValue('02.01.2099 03:00')
 
@@ -139,7 +139,7 @@ test.describe('admin settings: the mobile app', () => {
     await expect(android.getByTestId('android-summary')).toHaveText('Foydalanuvchilarga 1.2.0 taklif qilinadi. Majburiy yangilash o‘chiq.')
     await android.getByRole('switch', { name: 'Majburiy yangilash' }).check()
     await expect(android).toContainText('Majburiy yangilash uchun: minimal versiyani kiriting.')
-    await android.getByLabel('Shu versiyadan eskilari ishlamaydi', { exact: true }).fill('1.1.0')
+    await android.getByLabel('Minimal versiya', { exact: true }).fill('1.1.0')
     await expect(android).not.toContainText('Majburiy yangilash uchun:')
     await saveAll(page).click()
     const dialog = confirmDialog(page)
@@ -175,6 +175,11 @@ test.describe('admin settings: the mobile app', () => {
       shown = { ...shown, stores: body, mobileApp: { ...shown.mobileApp, android: { ...shown.mobileApp.android, storeUrl: body.googlePlay } } }
       await route.fulfill({ json: shown, headers })
     })
+    await page.route('**/api/admin/v1/settings/maintenance', async (route) => {
+      order.push('maintenance')
+      shown = { ...shown, maintenance: { ...shown.maintenance, ...(route.request().postDataJSON() as object), state: 'active' } }
+      await route.fulfill({ json: shown, headers })
+    })
     await page.route('**/api/admin/v1/settings/mobile-app/android', async (route) => {
       const body = route.request().postDataJSON() as { minimumVersion: string | null; forceUpdate: boolean; status: 'released' }
       if (body.forceUpdate && shown.stores.googlePlay === null) {
@@ -192,17 +197,28 @@ test.describe('admin settings: the mobile app', () => {
     await expect(android).toContainText('Majburiy yangilash uchun: holat “Chiqarilgan” bo‘lsin; do‘kon havolasini kiriting; “Yangi versiya”da joriy versiyani kiriting; minimal versiyani kiriting.')
 
     // on together: the link is saved first, so force update is taken in the same save
-    await android.getByLabel('Do‘kondagi holati', { exact: true }).selectOption('released')
+    await android.getByLabel('Holat', { exact: true }).selectOption('released')
     await android.getByLabel('Do‘kon havolasi', { exact: true }).fill(GOOGLE_PLAY)
-    await android.getByLabel('Shu versiyadan eskilari ishlamaydi', { exact: true }).fill('1.0.0')
+    await android.getByLabel('Minimal versiya', { exact: true }).fill('1.0.0')
+    // maintenance turned on in the same save: both confirmations are asked together, in one dialog
+    await show(page, 'Tezkor boshqaruv')
+    const maintenance = region(page, 'Texnik tanaffus')
+    await maintenance.getByRole('switch', { name: 'Texnik tanaffusni yoqish' }).check()
+    await maintenance.getByLabel('Foydalanuvchiga ko‘rsatiladigan xabar', { exact: true }).fill('Texnik ishlar.')
     await saveAll(page).click()
+    await expect(confirmDialog(page).getByRole('listitem')).toHaveCount(2)
+    await expect(confirmDialog(page).getByRole('listitem').nth(0)).toContainText('Android')
+    await expect(confirmDialog(page).getByRole('listitem').nth(1)).toContainText('texnik tanaffus')
     await confirmDialog(page).getByRole('button', { name: 'Ha, saqlash' }).click()
     await expect(bar(page).getByRole('status')).toHaveText('Saqlandi')
-    expect(order).toEqual(['stores', 'android'])
+    expect(order).toEqual(['stores', 'android', 'maintenance'])
+    await show(page, 'Mobil ilova')
 
     // off together: the link is refused while force update is on, and taken in the second round once it is off
     order.length = 0
     await android.getByRole('switch', { name: 'Majburiy yangilash' }).uncheck()
+    await expect(android.getByLabel('Minimal versiya', { exact: true })).toHaveCount(0)
+    await expect(android).toContainText('Minimal versiya 1.0.0 saqlab qo‘yilgan: majburiy yangilash yoqilganda ishlaydi.')
     await android.getByLabel('Do‘kon havolasi', { exact: true }).fill('')
     await saveAll(page).click()
     await expect(bar(page).getByRole('status')).toHaveText('Saqlandi')
@@ -221,7 +237,7 @@ test.describe('admin settings: the mobile app', () => {
     await show(page, 'Mobil ilova')
     const android = region(page, 'Android')
     await android.getByRole('switch', { name: 'Majburiy yangilash' }).check()
-    await android.getByLabel('Shu versiyadan eskilari ishlamaydi', { exact: true }).fill('')
+    await android.getByLabel('Minimal versiya', { exact: true }).fill('')
     const release = region(page, 'Yangi versiya')
     await more(page)
     await release.getByLabel('Build raqami', { exact: true }).fill('12a')
@@ -229,13 +245,18 @@ test.describe('admin settings: the mobile app', () => {
     await expect(release.getByRole('alert')).toHaveText('Build raqami 1 dan 999 999 999 gacha butun son bo‘lsin')
     await expect(android.getByRole('alert')).toHaveCount(0)
     expect(sent).toEqual([])
+    // "Qo‘shimcha" closed again is opened by the next refusal, so the box it is about is seen
+    await release.getByText('Qo‘shimcha', { exact: true }).click()
+    await expect(release.getByLabel('Build raqami', { exact: true })).toBeHidden()
+    await saveAll(page).click()
+    await expect(release.getByLabel('Build raqami', { exact: true })).toBeVisible()
 
     await release.getByLabel('Build raqami', { exact: true }).fill(before.mobileApp.latestBuild === null ? '' : String(before.mobileApp.latestBuild))
     await expect(release.getByRole('alert')).toHaveCount(0)
     await saveAll(page).click()
     await expect(android.getByRole('alert')).toHaveText('Majburiy yangilash uchun minimal versiyani kiriting')
     await expect(confirmDialog(page)).toHaveCount(0)
-    await expect(bar(page).getByRole('alert')).toHaveText('Ba’zi o‘zgarishlar saqlanmadi: sababi o‘z joyida yozilgan')
+    await expect(bar(page).getByRole('status')).toHaveText('O‘zgarishlar saqlanmadi: sababi o‘z joyida yozilgan')
     await bar(page).getByRole('button', { name: 'Bekor qilish' }).click()
 
     await show(page, 'Tezkor boshqaruv')
@@ -251,6 +272,31 @@ test.describe('admin settings: the mobile app', () => {
     await expect(maintenance.getByRole('alert')).toHaveText('Tanaffus yoqilganda foydalanuvchiga ko‘rsatiladigan xabarni yozing')
     const after = await readSettings(page)
     expect([after.mobileApp.android.forceUpdate, after.maintenance.enabled]).toEqual([before.mobileApp.android.forceUpdate, before.maintenance.enabled])
+  })
+
+  test('the server’s own view of the maintenance is said only when it is not what the saved values say', async ({ page }) => {
+    await openSettings(page, 'policy-differs')
+    const real = await readSettings(page)
+    let view: { state: 'scheduled' | 'active'; active: boolean } = { state: 'scheduled', active: true }
+    await page.route('**/api/admin/v1/settings', (route) =>
+      route.fulfill({
+        json: { ...real, maintenance: { enabled: true, message: 'Texnik ishlar.', startsAt: '2099-01-01T21:00:00Z', endsAt: null, state: view.state }, effective: { ...real.effective, maintenanceActive: view.active } },
+        headers,
+      }),
+    )
+    const maintenance = region(page, 'Texnik tanaffus')
+    for (const [next, said] of [
+      [{ state: 'scheduled', active: true }, 'Server tanaffusni hozir faol deb hisoblayapti.'],
+      [{ state: 'active', active: false }, 'Server tanaffusni hozir faol emas deb hisoblayapti.'],
+    ] as const) {
+      view = next
+      await page.reload()
+      await expect(maintenance).toContainText(said)
+    }
+    view = { state: 'active', active: true }
+    await page.reload()
+    await expect(maintenance.getByTestId('maintenance-state')).toContainText('Faol')
+    await expect(maintenance).not.toContainText('Server tanaffusni')
   })
 
   test('an Admin sees the policy and the maintenance mode, and no "Saqlash"; a policy the server could not read is said', async ({ page }) => {

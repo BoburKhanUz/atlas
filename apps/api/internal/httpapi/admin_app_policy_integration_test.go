@@ -140,8 +140,11 @@ func TestThePolicySavesRefuseWhatWouldBreakARule(t *testing.T) {
 	a := newAPI(t, apiOptions{})
 	token := a.signedInAdmin()
 
+	// V5: force before the released version is saved, its link and minimum given.
+	a.is(a.putSettings(token, "stores", map[string]any{"googlePlay": nil, "appStore": looklyStore}), http.StatusOK, "")
+	a.refused(a.putSettings(token, "mobile-app/ios", platformPolicy("1.0.0", true, "released")), "forceUpdate", "Majburiy yangilash uchun avval “Yangi versiya”da joriy versiyani saqlang")
 	// V6: no minimum before the released version.
-	a.refused(a.putSettings(token, "mobile-app/android", platformPolicy("1.0.0", false, "not_released")), "minimumVersion", "Minimal versiyadan oldin umumiy joriy versiyani saqlang")
+	a.refused(a.putSettings(token, "mobile-app/android", platformPolicy("1.0.0", false, "not_released")), "minimumVersion", "Minimal versiyadan oldin “Yangi versiya”da joriy versiyani saqlang")
 	a.is(a.putSettings(token, "mobile-app", released("1.2.0")), http.StatusOK, "")
 	// V6: the minimum above the released version.
 	a.refused(a.putSettings(token, "mobile-app/android", platformPolicy("1.2.1", false, "released")), "minimumVersion", "Minimal versiya joriy versiyadan (1.2.0) yuqori bo‘lmasin")

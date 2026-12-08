@@ -440,6 +440,8 @@ source (panel or server setting); the new "Ilova siyosati" card.
 - Super Admin saves: confirmation dialog, then the audit entry.
 - Admin sees the cards read-only.
 - The store link on the new card leads to the "Landing sahifa" card (the store links).
+  *Since W3 (`W3.md`): each platform's card holds its store link; `admin-app-policy.spec.ts`
+  and `admin-settings.spec.ts` test the tabs and the save bar.*
 - The "Amalda" line and the maintenance state badge.
 - Tizim holati shows the new card and the per-platform minimums.
 

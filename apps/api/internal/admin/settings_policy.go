@@ -110,7 +110,7 @@ func violationDetail(v appsettings.Violation, values map[string]*string, merged 
 		if savingCommon {
 			return apierr.Detail{Path: "latestVersion", Message: fmt.Sprintf("Joriy versiyani o‘chirib bo‘lmaydi: %s’da majburiy yangilash yoqilgan", name)}
 		}
-		return apierr.Detail{Path: "forceUpdate", Message: "Majburiy yangilash uchun avval umumiy joriy versiyani saqlang"}
+		return apierr.Detail{Path: "forceUpdate", Message: "Majburiy yangilash uchun avval “Yangi versiya”da joriy versiyani saqlang"}
 	case appsettings.RuleMinimumAboveLatest:
 		switch {
 		case savingCommon && merged.LatestVersion == nil:
@@ -118,7 +118,7 @@ func violationDetail(v appsettings.Violation, values map[string]*string, merged 
 		case savingCommon:
 			return apierr.Detail{Path: "latestVersion", Message: fmt.Sprintf("Joriy versiya %s minimal versiyasidan (%s) past bo‘lmasin", name, minimum)}
 		case merged.LatestVersion == nil:
-			return apierr.Detail{Path: "minimumVersion", Message: "Minimal versiyadan oldin umumiy joriy versiyani saqlang"}
+			return apierr.Detail{Path: "minimumVersion", Message: "Minimal versiyadan oldin “Yangi versiya”da joriy versiyani saqlang"}
 		}
 		return apierr.Detail{Path: "minimumVersion", Message: fmt.Sprintf("Minimal versiya joriy versiyadan (%s) yuqori bo‘lmasin", latest)}
 	case appsettings.RuleMaintenanceMessage:

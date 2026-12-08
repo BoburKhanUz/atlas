@@ -61,7 +61,7 @@ test.describe('admin settings', () => {
     const menu = page.getByRole('navigation', { name: 'Asosiy menyu' })
     await expect(menu.getByRole('link', { name: 'Tizim sozlamalari' })).toHaveAttribute('aria-current', 'page')
     await expect(menu.getByRole('listitem')).toHaveText(['Boshqaruv paneli', 'Analitika', 'Foydalanuvchilar', 'Garderob statistikasi', 'Obrazlar statistikasi', 'AI markazi', 'Xatoliklar', 'Tizim sozlamalari', 'Tizim holati', 'Audit jurnali', 'Adminlar'])
-    await expect(page.getByText('Tez kunda')).toHaveCount(0)
+    await expect(menu.getByText('Tez kunda')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Chiqish' })).toBeInViewport()
 
     // The first tab is shown; the others' cards are not drawn until chosen.
@@ -161,8 +161,11 @@ test.describe('admin settings', () => {
 
     // the store link is tried first (PART_ORDER), so its tab is the one shown
     await expect(tab(page, 'Mobil ilova')).toHaveAttribute('aria-selected', 'true')
-    await expect(panel(page).getByRole('alert')).toHaveText('Faqat Google Play havolasi qabul qilinadi (https://play.google.com/...)')
-    await expect(bar(page).getByRole('alert')).toHaveText('Ba’zi o‘zgarishlar saqlanmadi: sababi o‘z joyida yozilgan')
+    // the store links are one save; its reason is in the card of the link the server names
+    await expect(region(page, 'Android').getByRole('alert')).toHaveText('Faqat Google Play havolasi qabul qilinadi (https://play.google.com/...)')
+    await expect(panel(page).getByRole('alert')).toHaveCount(1)
+    // nothing was taken, so the bar does not say "some"
+    await expect(bar(page).getByRole('status')).toHaveText('O‘zgarishlar saqlanmadi: sababi o‘z joyida yozilgan')
     await expect(box(page, 'Android', 'Do‘kon havolasi')).toHaveValue('https://example.com/lookly')
     await show(page, 'Qo‘llab-quvvatlash')
     await expect(panel(page).getByRole('alert')).toHaveText('Telegram nomi 5–32 ta lotin harfi, raqam yoki _ dan iborat bo‘lsin')
@@ -216,6 +219,24 @@ test.describe('admin settings', () => {
     expect(puts.at(-1)!.postDataJSON()).toEqual({ googlePlay: GOOGLE_PLAY, appStore: null })
     await expect(box(page, 'iOS', 'Do‘kon havolasi')).toHaveValue('')
 
+    // While a save is on its way the boxes are locked: nothing typed then could be lost when the answer comes.
+    let answer!: () => void
+    const answered = new Promise<void>((resolve) => (answer = resolve))
+    await page.route('**/api/admin/v1/settings/stores', async (route) => {
+      await answered
+      await route.fallback()
+    })
+    await box(page, 'iOS', 'Do‘kon havolasi').fill(APP_STORE)
+    await saveAll(page).click()
+    await expect(bar(page).getByRole('button', { name: 'Saqlanmoqda…' })).toBeDisabled()
+    await expect(box(page, 'iOS', 'Do‘kon havolasi')).toBeDisabled()
+    await expect(box(page, 'Android', 'Do‘kon havolasi')).toBeDisabled()
+    answer()
+    await expect(bar(page).getByRole('status')).toHaveText('Saqlandi')
+    await expect(box(page, 'iOS', 'Do‘kon havolasi')).toBeEnabled()
+    await expect(box(page, 'iOS', 'Do‘kon havolasi')).toHaveValue(APP_STORE)
+    await page.unroute('**/api/admin/v1/settings/stores')
+
     // a budget the page cannot read holds every part of the save, the support contact edited beside it too
     puts.length = 0
     await show(page, 'Qo‘llab-quvvatlash')
@@ -233,6 +254,22 @@ test.describe('admin settings', () => {
     }
     expect(puts).toEqual([])
     await bar(page).getByRole('button', { name: 'Bekor qilish' }).click()
+
+    // one part taken and one refused: the bar says "some"
+    await page.route('**/api/admin/v1/settings/ai-budget', (route) =>
+      route.fulfill({ status: 400, json: { error: BUDGET_INVALID, code: 'VALIDATION_ERROR', requestId: 'req-e2e' }, headers }),
+    )
+    await show(page, 'Qo‘llab-quvvatlash')
+    await box(page, 'Qo‘llab-quvvatlash', 'E-mail').fill('mixed@example.test')
+    await show(page, 'AI byudjeti')
+    await budget.fill('5')
+    await saveAll(page).click()
+    await expect(bar(page).getByRole('status')).toHaveText('Ba’zi o‘zgarishlar saqlanmadi: sababi o‘z joyida yozilgan')
+    await expect(panel(page).getByRole('alert')).toHaveText(BUDGET_INVALID)
+    expect(puts.map((r) => new URL(r.url()).pathname)).toEqual(['/api/admin/v1/settings/support'])
+    await page.unroute('**/api/admin/v1/settings/ai-budget')
+    await bar(page).getByRole('button', { name: 'Bekor qilish' }).click()
+    puts.length = 0
 
     await budget.fill('1 500')
     await saveAll(page).click()
@@ -258,6 +295,23 @@ test.describe('admin settings', () => {
     await expect.poll(() => asked).toEqual(['Saqlanmagan o‘zgarishlar bor. Sahifadan chiqsangiz, ular yo‘qoladi. Chiqasizmi?'])
     await expect(page).toHaveURL(/\/admin\/settings#support$/)
     await expect(box(page, 'Qo‘llab-quvvatlash', 'E-mail')).toHaveValue('leave@example.test')
+
+    // the top bar's search and "Chiqish" ask too; "no" keeps the page, signed in
+    for (const leave of [
+      () => page.getByRole('search').getByRole('searchbox').fill('someone@example.test').then(() => page.getByRole('search').getByRole('searchbox').press('Enter')),
+      () => page.getByRole('button', { name: 'Chiqish' }).click(),
+    ]) {
+      asked.length = 0
+      page.once('dialog', (d) => {
+        asked.push(d.message())
+        void d.dismiss()
+      })
+      await leave()
+      await expect.poll(() => asked).toEqual(['Saqlanmagan o‘zgarishlar bor. Sahifadan chiqsangiz, ular yo‘qoladi. Chiqasizmi?'])
+      await expect(page).toHaveURL(/\/admin\/settings#support$/)
+      await expect(box(page, 'Qo‘llab-quvvatlash', 'E-mail')).toHaveValue('leave@example.test')
+    }
+    expect((await page.request.get('/api/admin/v1/me')).status()).toBe(200)
 
     // moving between the tabs never asks
     await show(page, 'AI byudjeti')
@@ -297,8 +351,8 @@ test.describe('admin settings', () => {
     await show(page, 'AI byudjeti')
     await expect(region(page, 'AI byudjeti').getByRole('definition')).toHaveText(['$1 500,00'])
     await show(page, 'Mobil ilova')
-    await expect(region(page, 'Android').getByRole('definition')).toHaveText(['Chiqarilmagan', LONG_LINK, 'O‘chirilgan'])
-    await expect(region(page, 'iOS').getByRole('definition')).toHaveText(['Chiqarilmagan', 'Belgilanmagan', 'O‘chirilgan'])
+    await expect(region(page, 'Android').getByRole('definition')).toHaveText(['Chiqarilmagan', LONG_LINK, 'O‘chirilgan', 'Belgilanmagan'])
+    await expect(region(page, 'iOS').getByRole('definition')).toHaveText(['Chiqarilmagan', 'Belgilanmagan', 'O‘chirilgan', 'Belgilanmagan'])
     await expect(bar(page)).toHaveCount(0)
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 })
@@ -320,7 +374,7 @@ test.describe('admin settings', () => {
     await expect(tab(page, 'AI byudjeti')).toHaveAttribute('aria-selected', 'true')
     await expect(region(page, 'AI byudjeti')).toBeInViewport()
 
-    for (const [hash, name] of [['stores', 'Mobil ilova'], ['features', 'Tezkor boshqaruv'], ['support', 'Qo‘llab-quvvatlash']] as const) {
+    for (const [hash, name] of [['stores', 'Mobil ilova'], ['features', 'Tezkor boshqaruv'], ['maintenance', 'Tezkor boshqaruv'], ['support', 'Qo‘llab-quvvatlash']] as const) {
       await page.goto(`/admin/settings#${hash}`)
       await expect(tab(page, name), hash).toHaveAttribute('aria-selected', 'true')
     }

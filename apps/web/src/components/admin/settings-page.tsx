@@ -4,18 +4,25 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, 
 import { useTranslations } from 'next-intl'
 import { Headset, Smartphone, ToggleRight, TriangleAlert, Wallet, Wrench, type LucideIcon } from 'lucide-react'
 import { adminSend, errorText } from '@/lib/admin/api'
-import {
-  isoFromTashkentText,
-  maintenanceConfirmation,
-  offeredVersion,
-  PLATFORM_NAMES,
-  platformConfirmation,
-  tashkentTextValue,
-} from '@/lib/admin/app-policy'
+import { maintenanceConfirmation, offeredVersion, PLATFORM_NAMES, platformConfirmation } from '@/lib/admin/app-policy'
 import { settingLabel } from '@/lib/admin/audit'
 import { formatUsd, tashkentDateTime } from '@/lib/admin/format'
 import { MAINTENANCE_STATE_LABELS, POLICY_STATE_LABELS, RELEASE_STATUS_LABELS, type MaintenanceState, type ReleaseStatus } from '@/lib/admin/labels'
+import { setLeaveGuard } from '@/lib/admin/leave-guard'
 import { saveInRounds } from '@/lib/admin/save-rounds'
+import {
+  forceUpdateNeeds,
+  PART_FIELDS,
+  PART_ORDER,
+  partOfField,
+  partRequest,
+  savedValues,
+  storeRefusalPlatform,
+  type Edits,
+  type Group,
+  type PartKey,
+  type Values,
+} from '@/lib/admin/settings-form'
 import type { AdminSettings, Platform } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
 import { Dialog } from './dialog'
@@ -41,67 +48,8 @@ const TAB_OF_HASH: Record<string, Tab> = { quick: 'quick', maintenance: 'quick',
 const STATUS_TONE: Record<ReleaseStatus, PillTone> = { not_released: 'muted', in_review: 'warning', rolling_out: 'primary', released: 'success' }
 const MAINTENANCE_TONE: Record<MaintenanceState, PillTone> = { off: 'muted', scheduled: 'warning', active: 'danger', ended: 'muted' }
 
-/** The editable values, as the boxes hold them. */
-type Values = {
-  support: { email: string; telegram: string; faqUrl: string }
-  budget: { budget: string }
-  maintenance: { enabled: boolean; message: string; startsAt: string; endsAt: string }
-  release: { latestVersion: string; latestBuild: string; releaseNotes: string }
-  android: { status: ReleaseStatus; minimumVersion: string; forceUpdate: boolean; storeUrl: string }
-  ios: { status: ReleaseStatus; minimumVersion: string; forceUpdate: boolean; storeUrl: string }
-}
-type Group = keyof Values
-type Edits = { [G in Group]?: Partial<Values[G]> }
-
-function savedValues(s: AdminSettings): Values {
-  const platform = (p: Platform) => ({
-    status: s.mobileApp[p].status,
-    minimumVersion: s.mobileApp[p].minimumVersion ?? '',
-    forceUpdate: s.mobileApp[p].forceUpdate,
-    storeUrl: (p === 'android' ? s.stores.googlePlay : s.stores.appStore) ?? '',
-  })
-  return {
-    support: { email: s.support.email ?? '', telegram: s.support.telegram ?? '', faqUrl: s.support.faqUrl ?? '' },
-    budget: { budget: s.aiBudget.monthlyBudgetUsd === null ? '' : String(s.aiBudget.monthlyBudgetUsd) },
-    maintenance: { enabled: s.maintenance.enabled, message: s.maintenance.message ?? '', startsAt: tashkentTextValue(s.maintenance.startsAt), endsAt: tashkentTextValue(s.maintenance.endsAt) },
-    release: { latestVersion: s.mobileApp.latestVersion ?? '', latestBuild: s.mobileApp.latestBuild === null ? '' : String(s.mobileApp.latestBuild), releaseNotes: s.mobileApp.releaseNotes ?? '' },
-    android: platform('android'),
-    ios: platform('ios'),
-  }
-}
-
-/** A text box's value as the API takes it: trimmed, and empty clears it. */
-const orNull = (text: string) => (text.trim() === '' ? null : text.trim())
-
-/** A whole number typed with spaces between thousands allowed ("1 500"), or null for an empty box; throws `message` for anything else. */
-function wholeNumber(text: string, message: string): number | null {
-  const digits = text.replace(/\s/g, '')
-  if (digits === '') return null
-  if (!/^\d+$/.test(digits)) throw new Error(message)
-  return Number(digits)
-}
-
-/**
- * The PUTs, each with the fields it saves. A part is sent when one of its fields changed; the answer holds every
- * setting, and only the parts of it this PUT changes are taken (another save's answer may come in between).
- */
-type PartKey = 'stores' | 'release' | 'android' | 'ios' | 'maintenance' | 'support' | 'budget'
-const PART_FIELDS: Record<PartKey, [Group, string[]][]> = {
-  stores: [
-    ['android', ['storeUrl']],
-    ['ios', ['storeUrl']],
-  ],
-  release: [['release', ['latestVersion', 'latestBuild', 'releaseNotes']]],
-  android: [['android', ['status', 'minimumVersion', 'forceUpdate']]],
-  ios: [['ios', ['status', 'minimumVersion', 'forceUpdate']]],
-  maintenance: [['maintenance', ['enabled', 'message', 'startsAt', 'endsAt']]],
-  support: [['support', ['email', 'telegram', 'faqUrl']]],
-  budget: [['budget', ['budget']]],
-}
-/** The order a save tries the parts in: a store link before the force update it allows, the version before a minimum. */
-const PART_ORDER: PartKey[] = ['stores', 'release', 'android', 'ios', 'maintenance', 'support', 'budget']
 const PART_TAB: Record<PartKey, Tab> = { stores: 'mobile-app', release: 'mobile-app', android: 'mobile-app', ios: 'mobile-app', maintenance: 'quick', support: 'support', budget: 'ai-budget' }
-type Taken = (keyof AdminSettings)[]
+type Notice = 'saved' | 'partly' | 'refused'
 
 export function SettingsPage() {
   const t = useTranslations('admin')
@@ -133,7 +81,9 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
   const [edits, setEdits] = useState<Edits>({})
   const [errors, setErrors] = useState<Partial<Record<PartKey, string>>>({})
   const [busy, setBusy] = useState(false)
-  const [notice, setNotice] = useState<'saved' | 'partly' | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  // A refused store-link save is shown in the card of the platform the server names (both links are one PUT).
+  const [storesAt, setStoresAt] = useState<Platform | null>(null)
   const [confirming, setConfirming] = useState<string[] | null>(null)
 
   const saved = useMemo(() => savedValues(settings), [settings])
@@ -160,7 +110,7 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
     // A refusal is about what was sent: editing a box of that group again hides it.
     setErrors((e) => {
       const out = { ...e }
-      for (const p of PART_ORDER) if (PART_FIELDS[p].some(([pg, fields]) => pg === g && fields.includes(key as string))) delete out[p]
+      delete out[partOfField(g, key as string)]
       return out
     })
     setEdits((e) => {
@@ -182,6 +132,7 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
   const discard = () => {
     setEdits({})
     setErrors({})
+    setStoresAt(null)
     setNotice(null)
   }
 
@@ -200,12 +151,16 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
     window.history.replaceState(null, '', `#${next}`)
   }
 
-  // Unsaved edits: leaving the page asks first (a link of the panel, a reload, closing the tab).
+  // Unsaved edits: leaving the page asks first (a link of the panel, a reload, closing the tab; the search and
+  // "Chiqish" ask through the leave guard). The browser's own back button is not asked: the panel's router has no way to hold it.
   const dirty = dirtyParts.length > 0
   const leaveText = t('leaveConfirm')
   useEffect(() => {
     if (!dirty) return
-    const unload = (e: BeforeUnloadEvent) => e.preventDefault()
+    const unload = (e: BeforeUnloadEvent) => {
+      e.preventDefault()
+      e.returnValue = '' // what older browsers read to ask
+    }
     const click = (e: MouseEvent) => {
       const link = (e.target as Element | null)?.closest?.('a[href]')
       if (!(link instanceof HTMLAnchorElement) || link.target === '_blank') return
@@ -218,57 +173,33 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
     }
     window.addEventListener('beforeunload', unload)
     document.addEventListener('click', click, true)
+    setLeaveGuard(() => window.confirm(leaveText))
     return () => {
+      setLeaveGuard(null)
       window.removeEventListener('beforeunload', unload)
       document.removeEventListener('click', click, true)
     }
   }, [dirty, leaveText])
 
   /** Each changed part's request, checked here first where the contract takes only a number or a time. */
-  const prepared = useRef<{ key: PartKey; body: unknown; path: string; taken: Taken }[]>([])
+  const prepared = useRef<({ key: PartKey } & ReturnType<typeof partRequest>)[]>([])
   const prepare = (): boolean => {
     const out: typeof prepared.current = []
     const refused: Partial<Record<PartKey, string>> = {}
     for (const p of dirtyParts) {
       try {
-        out.push({ key: p, ...request(p) })
+        out.push({ key: p, ...partRequest(p, values, { buildInvalid: t('buildInvalid'), budgetInvalid: t('budgetInvalid') }) })
       } catch (err) {
         refused[p] = errorText(err)
       }
     }
     prepared.current = out
     setErrors(refused)
+    setStoresAt(null)
     const first = PART_ORDER.find((p) => refused[p])
     if (first) choose(PART_TAB[first])
     return first === undefined
   }
-  const request = (p: PartKey): { body: unknown; path: string; taken: Taken } => {
-    const v = values
-    switch (p) {
-      case 'stores':
-        return { path: 'stores', body: { googlePlay: orNull(v.android.storeUrl), appStore: orNull(v.ios.storeUrl) }, taken: ['stores', 'mobileApp', 'effective'] }
-      case 'release':
-        return {
-          path: 'mobile-app',
-          body: { latestVersion: orNull(v.release.latestVersion), latestBuild: wholeNumber(v.release.latestBuild, t('buildInvalid')), releaseNotes: orNull(v.release.releaseNotes) },
-          taken: ['mobileApp', 'effective'],
-        }
-      case 'android':
-      case 'ios':
-        return { path: `mobile-app/${p}`, body: { minimumVersion: orNull(v[p].minimumVersion), forceUpdate: v[p].forceUpdate, status: v[p].status }, taken: ['mobileApp', 'effective'] }
-      case 'maintenance':
-        return {
-          path: 'maintenance',
-          body: { enabled: v.maintenance.enabled, message: orNull(v.maintenance.message), startsAt: isoFromTashkentText(v.maintenance.startsAt), endsAt: isoFromTashkentText(v.maintenance.endsAt) },
-          taken: ['maintenance', 'effective'],
-        }
-      case 'support':
-        return { path: 'support', body: { email: orNull(v.support.email), telegram: orNull(v.support.telegram), faqUrl: orNull(v.support.faqUrl) }, taken: ['support'] }
-      case 'budget':
-        return { path: 'ai-budget', body: { monthlyBudgetUsd: wholeNumber(v.budget.budget, t('budgetInvalid')) }, taken: ['aiBudget'] }
-    }
-  }
-
   const save = () => {
     if (!prepare()) return
     // What these saves would stop for users is said once, together, before anything is sent.
@@ -302,23 +233,31 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
     const out: Partial<Record<PartKey, string>> = {}
     refused.forEach((err, key) => (out[key] = errorText(err)))
     setErrors(out)
+    setStoresAt(storeRefusalPlatform(refused.get('stores')))
     setBusy(false)
     setConfirming(null)
     const first = PART_ORDER.find((p) => out[p])
     if (first) choose(PART_TAB[first])
-    setNotice(first ? 'partly' : 'saved')
+    setNotice(first === undefined ? 'saved' : refused.size === prepared.current.length ? 'refused' : 'partly')
   }
 
-  const ctx: Ctx = { settings, values, saved, editable, edit, errors, changed }
+  const ctx: Ctx = { settings, values, saved, editable, edit, errors, storesAt, changed }
   return (
     <div className="flex flex-col gap-5">
       <Tabs tab={tab} choose={choose} dirtyTabs={dirtyTabs} />
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="flex flex-col gap-4">
-        {tab === 'quick' && <QuickTab ctx={ctx} onSaved={onSaved} />}
-        {tab === 'mobile-app' && <MobileAppTab ctx={ctx} />}
-        {tab === 'support' && <SupportTab ctx={ctx} />}
-        {tab === 'ai-budget' && <BudgetTab ctx={ctx} />}
-      </div>
+      {/* Every tab's panel stays drawn, the others hidden: what a tab holds (a switch's answer, "Qo‘shimcha" opened)
+          is still there when the admin comes back. Locked while a save is on its way: an edit typed then would be
+          dropped with its part when the answer comes. */}
+      {TABS.map((id) => (
+        <div key={id} role="tabpanel" id={`panel-${id}`} aria-labelledby={`tab-${id}`} hidden={id !== tab}>
+          <fieldset disabled={busy} className="flex min-w-0 flex-col gap-4">
+            {id === 'quick' && <QuickTab ctx={ctx} onSaved={onSaved} />}
+            {id === 'mobile-app' && <MobileAppTab ctx={ctx} />}
+            {id === 'support' && <SupportTab ctx={ctx} />}
+            {id === 'ai-budget' && <BudgetTab ctx={ctx} />}
+          </fieldset>
+        </div>
+      ))}
       {editable && (
         <SaveBar count={changeCount} dirty={dirty} busy={busy} notice={notice} onSave={save} onDiscard={discard} />
       )}
@@ -348,6 +287,7 @@ type Ctx = {
   editable: boolean
   edit: <G extends Group, K extends keyof Values[G]>(g: G, key: K, value: Values[G][K]) => void
   errors: Partial<Record<PartKey, string>>
+  storesAt: Platform | null
   changed: (g: Group, field: string) => boolean
 }
 
@@ -402,18 +342,20 @@ function Tabs({ tab, choose, dirtyTabs }: { tab: Tab; choose: (t: Tab) => void; 
   )
 }
 
-function SaveBar({ count, dirty, busy, notice, onSave, onDiscard }: { count: number; dirty: boolean; busy: boolean; notice: 'saved' | 'partly' | null; onSave: () => void; onDiscard: () => void }) {
+function SaveBar({ count, dirty, busy, notice, onSave, onDiscard }: { count: number; dirty: boolean; busy: boolean; notice: Notice | null; onSave: () => void; onDiscard: () => void }) {
   const t = useTranslations('admin.settings')
+  const failed = notice === 'partly' || notice === 'refused'
   return (
     <div
       data-testid="save-bar"
       className={cn(
         'sticky bottom-4 z-20 flex flex-wrap items-center gap-3 rounded-2xl border p-3 pl-4 shadow-card',
-        notice === 'partly' ? 'border-destructive/40 bg-destructive-soft' : notice === 'saved' && !dirty ? 'border-success/30 bg-success-soft' : 'border-border/70 bg-card',
+        failed ? 'border-destructive/40 bg-destructive-soft' : notice === 'saved' && !dirty ? 'border-success/30 bg-success-soft' : 'border-border/70 bg-card',
       )}
     >
-      <p role={notice === 'partly' ? 'alert' : 'status'} className={cn('min-w-0 flex-1 text-[15px] font-semibold', notice === 'partly' ? 'text-destructive' : dirty ? '' : notice === 'saved' ? 'text-success' : 'font-medium text-muted-foreground')}>
-        {notice === 'partly' ? t('partlySaved') : dirty ? t('unsaved', { count }) : notice === 'saved' ? t('saved') : t('noChanges')}
+      {/* One live region for every state: its words change, its role does not (each refusal is an alert in its own card). */}
+      <p role="status" className={cn('min-w-0 flex-1 text-[15px] font-semibold', failed ? 'text-destructive' : dirty ? '' : notice === 'saved' ? 'text-success' : 'font-medium text-muted-foreground')}>
+        {notice === 'partly' ? t('partlySaved') : notice === 'refused' ? t('notSaved') : dirty ? t('unsaved', { count }) : notice === 'saved' ? t('saved') : t('noChanges')}
       </p>
       <div className="flex flex-wrap gap-2">
         {dirty && (
@@ -467,7 +409,7 @@ function QuickTab({ ctx, onSaved }: { ctx: Ctx; onSaved: (parts: Partial<AdminSe
             <Switch label={t('maintenanceEnabled')} checked={values.maintenance.enabled} onChange={(v) => edit('maintenance', 'enabled', v)} />
             {values.maintenance.enabled && (
               <>
-                <TextArea label={t('maintenanceMessage')} hint={t('maintenanceMessageHint')} value={values.maintenance.message} maxLength={300} onChange={(e) => edit('maintenance', 'message', e.target.value)} />
+                <TextArea label={t('maintenanceMessage')} value={values.maintenance.message} maxLength={300} onChange={(e) => edit('maintenance', 'message', e.target.value)} />
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <Field label={t('startsAt')} hint={t('startsAtHint')} placeholder={t('timePlaceholder')} inputMode="numeric" autoComplete="off" value={values.maintenance.startsAt} onChange={(e) => edit('maintenance', 'startsAt', e.target.value)} />
                   <Field label={t('endsAt')} hint={t('endsAtHint')} placeholder={t('timePlaceholder')} inputMode="numeric" autoComplete="off" value={values.maintenance.endsAt} onChange={(e) => edit('maintenance', 'endsAt', e.target.value)} />
@@ -500,6 +442,11 @@ function MobileAppTab({ ctx }: { ctx: Ctx }) {
   const { settings, values, editable, edit, errors } = ctx
   const app = settings.mobileApp
   const { effective } = settings
+  // "Qo‘shimcha" holds the build box: a refusal of the release part opens it, so the box it may be about is seen.
+  const more = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    if (errors.release && more.current) more.current.open = true
+  }, [errors])
   return (
     <div className="flex flex-col gap-4">
       {(effective.policy !== 'ok' || effective.invalidKeys.length > 0) && (
@@ -514,9 +461,9 @@ function MobileAppTab({ ctx }: { ctx: Ctx }) {
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,14rem)_minmax(0,1fr)]">
               <Field label={t('latestVersion')} hint={t('latestVersionHint')} value={values.release.latestVersion} maxLength={14} inputMode="decimal" autoComplete="off" spellCheck={false} onChange={(e) => edit('release', 'latestVersion', e.target.value)} />
-              <TextArea label={t('releaseNotes')} hint={t('releaseNotesHint')} value={values.release.releaseNotes} maxLength={500} rows={2} onChange={(e) => edit('release', 'releaseNotes', e.target.value)} />
+              <TextArea label={t('releaseNotes')} value={values.release.releaseNotes} maxLength={500} rows={2} onChange={(e) => edit('release', 'releaseNotes', e.target.value)} />
             </div>
-            <details className="group">
+            <details ref={more} className="group">
               <summary className="min-h-11 w-fit cursor-pointer content-center rounded-lg text-sm font-semibold text-primary outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40">{t('more')}</summary>
               <div className="max-w-xs pt-2">
                 <Field label={t('latestBuild')} hint={t('latestBuildHint')} value={values.release.latestBuild} maxLength={11} inputMode="numeric" autoComplete="off" onChange={(e) => edit('release', 'latestBuild', e.target.value)} />
@@ -532,7 +479,7 @@ function MobileAppTab({ ctx }: { ctx: Ctx }) {
           </dl>
         )}
       </Section>
-      <FormError message={errors.stores ?? null} />
+      {ctx.storesAt === null && <FormError message={errors.stores ?? null} />}
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
         <PlatformCard platform="android" ctx={ctx} />
         <PlatformCard platform="ios" ctx={ctx} />
@@ -548,15 +495,7 @@ function PlatformCard({ platform, ctx }: { platform: Platform; ctx: Ctx }) {
   const policy = settings.mobileApp[platform]
   const v = values[platform]
   const offered = offeredVersion(settings.mobileApp, platform)
-  // What is still missing for force update to work, from the boxes as they are now.
-  const missing = v.forceUpdate
-    ? [
-        v.status !== 'released' && t('needs.released'),
-        v.storeUrl.trim() === '' && t('needs.store'),
-        values.release.latestVersion.trim() === '' && t('needs.latest'),
-        v.minimumVersion.trim() === '' && t('needs.minimum'),
-      ].filter((x): x is string => typeof x === 'string')
-    : []
+  const missing = forceUpdateNeeds(v, values.release.latestVersion).map((need) => t(`needs.${need}`))
   const storeKey = platform === 'android' ? 'googlePlay' : 'appStore'
   return (
     <Section title={PLATFORM_NAMES[platform]} icon={Smartphone} pill={<Pill tone={STATUS_TONE[policy.status]}>{RELEASE_STATUS_LABELS[policy.status]}</Pill>}>
@@ -569,9 +508,11 @@ function PlatformCard({ platform, ctx }: { platform: Platform; ctx: Ctx }) {
           <div className="flex flex-col gap-1.5">
             <Field label={t('storeLink')} hint={t(`${storeKey}Hint`)} type="url" inputMode="url" maxLength={2048} autoComplete="off" spellCheck={false} value={v.storeUrl} onChange={(e) => edit(platform, 'storeUrl', e.target.value)} />
             {v.storeUrl !== '' && v.storeUrl === ctx.saved[platform].storeUrl && !policy.storeUrlMatchesApp && <StoreLinkCheck />}
+            {ctx.storesAt === platform && <FormError message={errors.stores ?? null} />}
           </div>
           <div className="flex flex-col gap-3 rounded-xl bg-secondary/40 p-3">
             <Switch label={t('forceUpdate')} hint={t('forceUpdateHint')} checked={v.forceUpdate} onChange={(on) => edit(platform, 'forceUpdate', on)} />
+            {!v.forceUpdate && v.minimumVersion.trim() !== '' && <p className="text-sm text-muted-foreground">{t('minimumKept', { version: v.minimumVersion.trim() })}</p>}
             {v.forceUpdate && (
               <Field label={t('minimumVersion')} hint={t('minimumVersionHint')} value={v.minimumVersion} maxLength={14} inputMode="decimal" autoComplete="off" spellCheck={false} onChange={(e) => edit(platform, 'minimumVersion', e.target.value)} />
             )}
@@ -589,7 +530,7 @@ function PlatformCard({ platform, ctx }: { platform: Platform; ctx: Ctx }) {
             <Row label={t('status')}>{RELEASE_STATUS_LABELS[policy.status]}</Row>
             <Row label={t('storeLink')}>{ctx.saved[platform].storeUrl || <NotSet />}</Row>
             <Row label={t('forceUpdate')}>{policy.forceUpdate ? t('on') : t('off')}</Row>
-            {policy.forceUpdate && <Row label={t('minimumVersion')}>{policy.minimumVersion ?? <NotSet />}</Row>}
+            <Row label={t('minimumVersion')}>{policy.minimumVersion ?? <NotSet />}</Row>
           </dl>
           {ctx.saved[platform].storeUrl !== '' && !policy.storeUrlMatchesApp && <StoreLinkCheck />}
         </>

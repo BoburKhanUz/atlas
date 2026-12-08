@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { Activity, ArrowLeft, Bot, Bug, ChartLine, UserCog, FileText, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded, errorText } from '@/lib/admin/api'
+import { mayLeave } from '@/lib/admin/leave-guard'
 import { ROLE_LABELS } from '@/lib/admin/labels'
 import { signInPath } from '@/lib/admin/return-path'
 import type { AdminProfile, Period } from '@/lib/admin/types'
@@ -60,6 +61,7 @@ function Nav({ admin, onNavigate }: { admin: AdminProfile; onNavigate: () => voi
   const isCurrent = (href: string) => (href === '/admin' ? pathname === '/admin' : pathname === href || pathname.startsWith(`${href}/`))
 
   async function signOut() {
+    if (!mayLeave()) return
     setError(null)
     try {
       await adminSend('POST', '/auth/logout')
@@ -306,6 +308,7 @@ function TopSearch() {
   const [text, setText] = useState('')
   const submit = (e: FormEvent) => {
     e.preventDefault()
+    if (!mayLeave()) return
     const query = text.trim()
     router.push(query ? `/admin/users?${new URLSearchParams({ search: query }).toString()}` : '/admin/users')
   }

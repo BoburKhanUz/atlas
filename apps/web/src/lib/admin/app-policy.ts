@@ -58,7 +58,7 @@ export function maintenanceConfirmation(saved: AdminMaintenanceSettings, next: {
 const TASHKENT_OFFSET_MS = 5 * 60 * 60 * 1000
 const two = (n: number) => String(n).padStart(2, '0')
 
-/** A stored time as a datetime-local box shows it, in Tashkent time ("2026-12-11T02:00"); '' for none. */
+/** A stored time in Tashkent time in the ISO form ("2026-12-11T02:00"), the step tashkentTextValue writes from; '' for none. */
 export function tashkentInputValue(iso: string | null): string {
   if (iso === null) return ''
   const d = new Date(Date.parse(iso) + TASHKENT_OFFSET_MS)
@@ -67,7 +67,7 @@ export function tashkentInputValue(iso: string | null): string {
 
 const INPUT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/
 
-/** A datetime-local box's Tashkent time as the API takes it (UTC); null for an empty box. Throws for anything else. */
+/** A Tashkent time in the ISO form as the API takes it (UTC), the step isoFromTashkentText reads through; null for ''. Throws for anything else. */
 export function isoFromTashkentInput(value: string): string | null {
   if (value === '') return null
   const m = INPUT.exec(value)

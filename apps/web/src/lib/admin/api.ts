@@ -19,14 +19,19 @@ const tAdmin = createTranslator({ locale: 'uz', messages: uzMessages, namespace:
 
 const BASE = '/api/admin/v1'
 
+/** A refusal's detail: the request member it is about ("appStore") and its Uzbek words. */
+export type AdminErrorDetail = { path: string; message: string }
+
 export class AdminApiError extends Error {
   readonly code: string
   readonly status: number
-  constructor(message: string, code: string, status: number) {
+  readonly details: AdminErrorDetail[]
+  constructor(message: string, code: string, status: number, details: AdminErrorDetail[] = []) {
     super(message)
     this.name = 'AdminApiError'
     this.code = code
     this.status = status
+    this.details = details
   }
 }
 
@@ -55,7 +60,10 @@ function refusal(res: Response, body: unknown): AdminApiError {
     const seconds = Number(res.headers.get('retry-after'))
     if (Number.isFinite(seconds) && seconds > 0) message = tAdmin('tooManyAttempts', { minutes: Math.ceil(seconds / 60) })
   }
-  return new AdminApiError(message, code, res.status)
+  const details = Array.isArray(envelope?.details)
+    ? envelope.details.filter((d): d is AdminErrorDetail => typeof d?.path === 'string' && typeof d?.message === 'string')
+    : []
+  return new AdminApiError(message, code, res.status, details)
 }
 
 async function call<T>(method: string, path: string, body?: unknown, reportEnded = true): Promise<T> {
