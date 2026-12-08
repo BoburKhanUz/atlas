@@ -150,6 +150,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                         keyPrefix: 'profileEdit',
                         titled: true,
                         value: draft.birthDate,
+                        accepted: s.original?.birthDate,
                         enabled: !saving,
                         errorText: s.birthDateError,
                         onChanged: (v) => c.edit((d) => d.withBirthDate(v)),
@@ -260,7 +261,9 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                         child: Semantics(
                           liveRegion: true,
                           child: Text(
-                            '${s.failure?.userMessage ?? 'Saqlab bo‘lmadi.'} O‘zgarishlaringiz saqlanib qoldi.',
+                            // The date's refusal is said under its field, not twice.
+                            '${s.birthDateError != null ? 'Saqlab bo‘lmadi.' : s.failure?.userMessage ?? 'Saqlab bo‘lmadi.'} '
+                            'O‘zgarishlaringiz saqlanib qoldi.',
                             key: const Key('profileEdit.failure'),
                             textAlign: TextAlign.center,
                             style: text.bodyMedium?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),

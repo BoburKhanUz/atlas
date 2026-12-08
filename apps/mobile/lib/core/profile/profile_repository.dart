@@ -1,6 +1,7 @@
 import 'package:atlas_api/atlas_api.dart' show ProfilePatchRequest, ProfilePatchResponse, standardSerializers;
 import 'package:dio/dio.dart' show Headers, Options;
 
+import '../logging/app_log.dart';
 import '../network/api_client.dart';
 import '../network/api_failure.dart';
 import '../network/interceptors.dart' show AtlasRequestExtra;
@@ -87,6 +88,7 @@ class ProfileRepository {
     try {
       standardSerializers.deserializeWith(ProfilePatchResponse.serializer, response.data);
     } on Object {
+      AppLog.warn('API response does not match the contract ($_path)');
       throw UnexpectedResponseFailure(statusCode: response.statusCode, reason: 'body is not a ProfilePatchResponse');
     }
   }

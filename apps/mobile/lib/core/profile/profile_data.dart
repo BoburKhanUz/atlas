@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'birth_date_rules.dart';
 import 'options.dart';
 
 /// Limits of `ProfilePatchRequest` (the fields the contract lets the app
@@ -145,7 +146,7 @@ class ProfileDraft {
         'dislikedColors': wires(dislikedColors, ColorOption.values, (o) => o.wire),
     };
     final birth = birthDate;
-    final birthChanged = !_sameDay(birth, original.birthDate);
+    final birthChanged = birthDateChangedFrom(original);
     if (!nameChanged && preferences.isEmpty && !birthChanged) return null;
     return {
       if (nameChanged) 'name': n,
@@ -170,8 +171,9 @@ class ProfileDraft {
     birthDate: birthDate,
   );
 
-  static bool _sameDay(DateTime? a, DateTime? b) =>
-      a == null || b == null ? a == b : a.year == b.year && a.month == b.month && a.day == b.day;
+  /// The birth date is another calendar day than [original]'s (or one of
+  /// them is unset); the time of day never counts.
+  bool birthDateChangedFrom(ProfileData original) => !sameCalendarDay(birthDate, original.birthDate);
 
   /// `YYYY-MM-DD`, as the contract's date.
   static String _wireDate(DateTime d) =>

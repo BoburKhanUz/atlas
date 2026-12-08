@@ -205,6 +205,19 @@ void main() {
     }
   });
 
+  test('tooYoungToSend: a changed date is judged; the date the server holds is not', () {
+    final today = DateTime(2026, 6, 1); // a phone clock set behind
+    final held = DateTime(2013, 12, 8); // accepted on 8 December 2026
+    expect(tooYoungToSend(null, today), isFalse);
+    expect(tooYoungToSend(held, today), isTrue, reason: 'registration: nothing is held');
+    expect(tooYoungToSend(held, today, accepted: held), isFalse);
+    expect(tooYoungToSend(DateTime(2013, 12, 8, 23, 59), today, accepted: held), isFalse, reason: 'same day');
+    expect(tooYoungToSend(DateTime(2013, 12, 9), today, accepted: held), isTrue);
+    expect(tooYoungToSend(DateTime(2000, 1, 1), today, accepted: held), isFalse);
+    expect(sameCalendarDay(null, null), isTrue);
+    expect(sameCalendarDay(held, null), isFalse);
+  });
+
   testWidgets('a date of someone under 13: said under the field, and no account is asked for', (tester) async {
     final app = await open(tester); // 3 December 2026 in Tashkent
     await app.fillRegister();

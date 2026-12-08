@@ -802,10 +802,13 @@ func TestUploadThatCannotBeProcessedInTimeLeavesNothing(t *testing.T) {
 	w := newUploadWorld(t, apiOptions{processor: processor})
 	release := processor.Hold()
 	defer release()
+	// The time runs out while the upload waits for the slot: the 300 ms start
+	// there, not before the database steps ahead of it (a busy CI machine
+	// can spend that long on them, and the error is then theirs).
 	uploads := wardrobe.NewUploads(wardrobe.UploadsConfig{
-		Pool: w.pool, Images: w.images, Processor: processor, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Log: slog.New(slog.DiscardHandler),
+		Pool: w.pool, Images: w.images, Processor: slotDeadline{processor, 300 * time.Millisecond}, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Log: slog.New(slog.DiscardHandler),
 	})
-	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	_, err := uploads.Create(ctx, wardrobe.Upload{UserID: w.user, File: picture(t, whiteShirt), FileName: "shirt.png", HintName: "shirt.png", Fields: map[string]string{}, IdempotencyKey: "upload-key-0001"})
 	if !errors.Is(err, imaging.ErrBusy) || !errors.Is(err, context.DeadlineExceeded) {
@@ -849,6 +852,19 @@ func TestOnlyTheUploadsAndTheChatHaveALargerBudget(t *testing.T) {
 			t.Errorf("%s: %d bytes in %s", pattern, body, timeout)
 		}
 	}
+}
+
+// slotDeadline gives the picture's processing [d] from the moment it is
+// asked for, whatever time the request had left.
+type slotDeadline struct {
+	wardrobe.Processor
+	d time.Duration
+}
+
+func (s slotDeadline) Process(ctx context.Context, data []byte) (imaging.Variants, error) {
+	ctx, cancel := context.WithTimeout(ctx, s.d)
+	defer cancel()
+	return s.Processor.Process(ctx, data)
 }
 
 // deadlineStore records how long the request that stores has left.

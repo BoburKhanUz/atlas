@@ -21,8 +21,8 @@ const tooYoungMessage = 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
 /// picker with day, month and year wheels in Uzbek; a cross clears it. The
 /// value is a calendar date (local midnight); null when not given; the form
 /// holds it ([value], [onChanged]). A date of someone under 13 is said
-/// under the field ([tooYoungMessage]); the form checks it with [oldEnough]
-/// before sending. Its keys start with [keyPrefix] (`<prefix>.birthDate`,
+/// under the field ([tooYoungMessage]) unless it is the one already
+/// [accepted]; the form checks it with [tooYoungToSend] before sending. Its keys start with [keyPrefix] (`<prefix>.birthDate`,
 /// `<prefix>.birthDate.clear`). With [titled] (the profile editor's cards)
 /// the name stands above a lilac field, as "Ism" does there, so it wraps
 /// instead of being cut in a narrow card at a large text size.
@@ -35,10 +35,15 @@ class BirthDateField extends ConsumerWidget {
     this.enabled = true,
     this.errorText,
     this.titled = false,
+    this.accepted,
   });
 
   final String keyPrefix;
   final bool titled;
+
+  /// The date the server already holds (the profile editor): not judged
+  /// again, so the under-13 message never shows for it.
+  final DateTime? accepted;
   final DateTime? value;
   final ValueChanged<DateTime?> onChanged;
   final bool enabled;
@@ -59,7 +64,7 @@ class BirthDateField extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final value = this.value;
     final text = Theme.of(context).textTheme;
-    final tooYoung = value != null && !oldEnough(value, tashkentToday(ref.watch(birthDateClockProvider)()));
+    final tooYoung = tooYoungToSend(value, tashkentToday(ref.watch(birthDateClockProvider)()), accepted: accepted);
     return Semantics(
       button: true,
       label: _label,
@@ -97,7 +102,7 @@ class BirthDateField extends ConsumerWidget {
     // "(ixtiyoriy)" in the line under it: the label is one line and the whole
     // phrase does not fit a narrow field at a large text size.
     final decoration = titled
-        ? _titledDecoration(clear)
+        ? _titledDecoration(clear, empty: value == null)
         : authFieldDecoration(
             label: 'Tug‘ilgan sana',
             glyph: LucideGlyph.calendar,
@@ -128,8 +133,10 @@ class BirthDateField extends ConsumerWidget {
   static const _helper = 'Ixtiyoriy. Boshqalarga ko‘rinmaydi.';
 
   /// The profile editor's field: lilac, no border, as its name field.
-  static InputDecoration _titledDecoration(Widget? clear) => InputDecoration(
-    hintText: 'Tanlanmagan',
+  /// The hint only while empty: hidden behind a date it would still be laid
+  /// out (and split) beside the clear button at a large text size.
+  static InputDecoration _titledDecoration(Widget? clear, {required bool empty}) => InputDecoration(
+    hintText: empty ? 'Tanlanmagan' : null,
     helperText: _helper,
     helperMaxLines: 3,
     filled: true,

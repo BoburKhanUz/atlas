@@ -80,12 +80,15 @@ class ProfileEditController extends Notifier<ProfileEditState> {
     state = state.copyWith(status: ProfileEditStatus.editing, draft: change(draft));
   }
 
-  /// The draft's birth date is of someone under 13 today in Tashkent: the
-  /// field says so and nothing is sent (the server would refuse it).
-  bool tooYoung(ProfileDraft draft) {
-    final birth = draft.birthDate;
-    return birth != null && !oldEnough(birth, tashkentToday(ref.read(birthDateClockProvider)()));
-  }
+  /// The draft's birth date was changed to someone under 13 today in
+  /// Tashkent: the field says so and nothing is sent (the server would refuse
+  /// it). A stored date the server accepted is never re-judged by the phone's
+  /// clock, so a clock set behind cannot block other changes.
+  bool tooYoung(ProfileDraft draft) => tooYoungToSend(
+    draft.birthDate,
+    tashkentToday(ref.read(birthDateClockProvider)()),
+    accepted: state.original?.birthDate,
+  );
 
   /// Save (also the explicit Retry). Ignored while saving (double tap).
   Future<void> save() async {

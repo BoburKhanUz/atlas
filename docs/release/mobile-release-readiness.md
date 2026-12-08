@@ -48,6 +48,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | Store listing in Uzbek: text, screenshots, content rating | Owner, with Claude's draft | The rating questionnaire must agree with the age rule: 13 and older, 13 to 17 with a parent's or guardian's consent |
 | AI-generated content labelled in the app | Decide in M6 | The stylist and the outfit explanations come from AI; check what Google Play asks for at submission |
 | Legal texts final | Owner: company name and a lawyer | The privacy policy and terms carry draft placeholders; changing them bumps the legal version |
+| Privacy policy matches M8 | Owner approves the wording; one new legal version | Before the app is released or SMS is switched on, whichever comes first. Three lines in `apps/web/src/lib/legal/documents.ts` describe the app before M8.4: the birth date is stored only "ro‘yxatdan o‘tishda" (it is also set in the profile now), it is used only to refuse registration under 13 (the profile editor refuses it too), and viewing, changing or removing it is "hozircha ilovada yo‘q" (the profile editor does all three). The same version names the phone number and the SMS provider (`docs/plan/M8.md`, "M8.4 Birth date in the profile") |
 | support@lookly.uz exists | Owner | Named on the deletion page and in the store listing |
 | Personal data hosting in Uzbekistan | Owner, legal review | `docs/deploy/staging.md`, "Before production" |
 | Security release gate | Claude, at release | `lookly-security`: insecure defaults, dependency audit, static analysis |

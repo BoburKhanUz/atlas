@@ -4,6 +4,7 @@ import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/jpeg_sanitizer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
+import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/profile/options.dart';
 import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/core/session/account_maybe_deleted.dart';
@@ -215,6 +216,7 @@ void main() {
       e.edit((d) => d.withName('Dilnoza'));
       await e.save();
       expect(p.edit.status, ProfileEditStatus.failed);
+      expect(p.edit.failure, isA<UnexpectedResponseFailure>());
       expect(p.edit.draft!.name, 'Dilnoza');
     });
 
@@ -271,6 +273,22 @@ void main() {
         expect(e.tooYoung(p.edit.draft!), isFalse);
         await e.save();
         expect(jsonDecode(p.patchRequests.single.bodyText), {'birthDate': '2013-12-08'});
+      });
+
+      test('a stored date that reads under 13 (device clock behind) does not block other changes', () async {
+        // The server accepted 2013-12-08 (13 on 8 December 2026); the phone's
+        // clock says 1 June 2026, so the stored date looks under 13 here.
+        final behind = birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 6, 1, 7));
+        final p = Profile(extra: [behind])..profileReply = JsonReply(200, profileJson(birthDate: '2013-12-08'));
+        await p.start();
+        final e = await p.editor();
+        expect(e.tooYoung(p.edit.draft!), isFalse, reason: 'unchanged: the server already accepted it');
+        e.edit((d) => d.withName('Dilnoza'));
+        await e.save();
+        expect(jsonDecode(p.patchRequests.single.bodyText), {'name': 'Dilnoza'});
+
+        e.edit((d) => d.withBirthDate(DateTime(2013, 12, 9)));
+        expect(e.tooYoung(p.edit.draft!), isTrue, reason: 'a changed date is checked');
       });
 
       test("the server's refusal on birthDate is the field's message; other refusals are not", () async {

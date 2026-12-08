@@ -19,3 +19,14 @@ bool oldEnough(DateTime birth, DateTime today) {
   if (birth.month != latest.$2) return birth.month < latest.$2;
   return birth.day <= latest.$3;
 }
+
+/// Whether [a] and [b] are the same calendar day (both unset counts as the
+/// same); the time of day never counts.
+bool sameCalendarDay(DateTime? a, DateTime? b) =>
+    a == null || b == null ? a == b : a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// Whether [birth] must be refused as someone under 13 on [today]. A date
+/// the server already [accepted] is not judged again by the phone's clock
+/// (a clock set behind would make it look younger).
+bool tooYoungToSend(DateTime? birth, DateTime today, {DateTime? accepted}) =>
+    birth != null && !sameCalendarDay(birth, accepted) && !oldEnough(birth, today);

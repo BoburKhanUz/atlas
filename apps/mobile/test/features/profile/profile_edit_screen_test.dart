@@ -66,6 +66,17 @@ Future<void> _show(WidgetTester tester, String k) async {
   await tester.pump();
 }
 
+/// Picks 9 December 2013 on the wheels (from the picker's 1 January 2006):
+/// 13 tomorrow by [_clock].
+Future<void> _pickUnder13(ProfileApp app, WidgetTester tester) async {
+  await _show(tester, 'profileEdit.birthDate');
+  await app.tap(_key('profileEdit.birthDate'));
+  await turn(tester, 'year', 7); // 2013
+  await turn(tester, 'month', 11); // dekabr
+  await turn(tester, 'day', 8); // 9
+  await app.tap(_key('birthDate.done'));
+}
+
 void main() {
   setUpAll(loadAppFonts);
 
@@ -321,7 +332,9 @@ void main() {
   });
 
   testWidgets('a date of someone under 13: said under the field, "Saqlash" waits, nothing sent', (tester) async {
-    final app = await _open(tester, profile: _profile(birthDate: '2013-12-09')); // 13 tomorrow
+    final app = await _open(tester);
+    await _pickUnder13(app, tester);
+    expect(find.text('2013-yil 9-dekabr'), findsOneWidget); // 13 tomorrow
     expect(find.text(tooYoungMessage), findsOneWidget);
     expect(tester.widget<LooklyPillButton>(_key('profileEdit.save')).onPressed, isNull);
 
@@ -335,6 +348,21 @@ void main() {
     ]);
   });
 
+  testWidgets('the date the server holds is not judged by the phone: no under-13 message, other changes save', (
+    tester,
+  ) async {
+    // 2013-12-09 was accepted on the server's day; this phone's clock reads
+    // 8 December 2026, so the date would look under 13 if judged again.
+    final app = await _open(tester, profile: _profile(birthDate: '2013-12-09'));
+    expect(find.text('2013-yil 9-dekabr'), findsOneWidget);
+    expect(find.text(tooYoungMessage), findsNothing);
+    await tester.enterText(_key('profileEdit.name'), 'Dilnoza K');
+    await app.tap(_key('profileEdit.save'));
+    expect(patches(app), [
+      {'name': 'Dilnoza K'},
+    ]);
+  });
+
   testWidgets("the server's refusal of the date is shown under the field and the edit is kept", (tester) async {
     final app = await _open(tester);
     app.h.backend.handlers[P.profile] = (r) => r.method == 'PATCH'
@@ -342,7 +370,8 @@ void main() {
             400,
             errorBody(
               'VALIDATION_ERROR',
-              error: 'So‘rov noto‘g‘ri',
+              // The server's `error` is the first detail's message.
+              error: 'Tug‘ilgan sana noto‘g‘ri.',
               details: [
                 {'path': 'birthDate', 'message': 'Tug‘ilgan sana noto‘g‘ri.'},
               ],
@@ -356,6 +385,8 @@ void main() {
       find.descendant(of: _key('profileEdit.birthDateCard'), matching: find.text('Tug‘ilgan sana noto‘g‘ri.')),
       findsOneWidget,
     );
+    expect(find.text('Tug‘ilgan sana noto‘g‘ri.'), findsOneWidget, reason: 'said once, under the field');
+    expect(tester.widget<Text>(_key('profileEdit.failure')).data, 'Saqlab bo‘lmadi. O‘zgarishlaringiz saqlanib qoldi.');
     expect(find.text('2006-yil 1-yanvar'), findsOneWidget);
   });
 
@@ -408,69 +439,91 @@ void main() {
     }
   }
 
-  for (final (w, h, top, bottom, scale) in [
-    (390.0, 844.0, 47.0, 34.0, 1.0),
-    (390.0, 844.0, 47.0, 34.0, 1.6),
-    (320.0, 568.0, 20.0, 0.0, 1.0),
-    (320.0, 568.0, 20.0, 0.0, 1.6),
+  for (final (w, h, top, bottom, scale, dated) in [
+    (390.0, 844.0, 47.0, 34.0, 1.0, false),
+    (390.0, 844.0, 47.0, 34.0, 1.6, false),
+    (320.0, 568.0, 20.0, 0.0, 1.0, false),
+    (320.0, 568.0, 20.0, 0.0, 1.6, false),
+    // A long date, the clear button and the under-13 message together.
+    (320.0, 568.0, 20.0, 0.0, 1.0, true),
+    (320.0, 568.0, 20.0, 0.0, 1.6, true),
   ]) {
-    testWidgets('$w×$h at text $scale: nothing cut, the pills inside their cards, "Saqlash" pinned', (tester) async {
-      tester.view.physicalSize = Size(w * 3, h * 3);
-      tester.view.devicePixelRatio = 3;
-      tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
-      tester.view.viewPadding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
-      tester.platformDispatcher.textScaleFactorTestValue = scale;
-      addTearDown(tester.view.reset);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      await _open(tester);
-      expect(tester.takeException(), isNull);
-
-      final back = tester.getRect(_key('profileEdit.back'));
-      expect(back.height, greaterThanOrEqualTo(48 - 0.01));
-      expect(back.top, greaterThanOrEqualTo(top));
-      expect(tester.getRect(find.text('Profilni tahrirlash')).center.dx, moreOrLessEquals(w / 2, epsilon: 1));
-
-      final save = tester.getRect(_key('profileEdit.save'));
-      expect(save.height, greaterThanOrEqualTo(48 - 0.01));
-      expect(save.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5));
-      expect(save.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5));
-      expect(save.bottom, lessThanOrEqualTo(h - bottom + 0.5), reason: 'above the home indicator');
-
-      // Scrolled through: every word whole, every card inside the margins.
-      expectWhole(tester, 'top');
-      for (var i = 0; i < 60; i++) {
-        final position = tester.state<ScrollableState>(_list()).position;
-        for (final card in [
-          'profileEdit.nameCard',
-          'profileEdit.birthDateCard',
-          'profileEdit.likedStyles',
-          'profileEdit.dislikedStyles',
-          'profileEdit.likedColors',
-          'profileEdit.dislikedColors',
-        ]) {
-          if (_key(card).evaluate().isEmpty) continue;
-          final box = tester.getRect(_key(card));
-          expect(box.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5), reason: card);
-          expect(box.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5), reason: card);
-          for (final p in find.descendant(of: _key(card), matching: find.byType(LooklyChoicePill)).evaluate()) {
-            final r = tester.getRect(find.byWidget(p.widget));
-            expect(r.left, greaterThanOrEqualTo(box.left), reason: '${(p.widget as LooklyChoicePill).label} in $card');
-            expect(r.right, lessThanOrEqualTo(box.right), reason: '${(p.widget as LooklyChoicePill).label} in $card');
-            expect(r.height, greaterThanOrEqualTo(48 - 0.01), reason: (p.widget as LooklyChoicePill).label);
+    testWidgets(
+      '$w×$h at text $scale${dated ? ', an under-13 date picked' : ''}: nothing cut, the pills inside their cards, "Saqlash" pinned',
+      (tester) async {
+        tester.view.physicalSize = Size(w * 3, h * 3);
+        tester.view.devicePixelRatio = 3;
+        tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+        tester.view.viewPadding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final app = await _open(tester);
+        expect(tester.takeException(), isNull);
+        if (dated) {
+          await _pickUnder13(app, tester);
+          await tester.scrollUntilVisible(find.text(tooYoungMessage), 100, scrollable: _list());
+          final card = tester.getRect(_key('profileEdit.birthDateCard'));
+          for (final inside in [find.text(tooYoungMessage), _key('profileEdit.birthDate.clear')]) {
+            final r = tester.getRect(inside);
+            expect(r.left >= card.left && r.right <= card.right && r.bottom <= card.bottom, isTrue, reason: '$inside');
           }
+          expect(tester.getRect(_key('profileEdit.birthDate.clear')).height, greaterThanOrEqualTo(48 - 0.01));
+          tester.state<ScrollableState>(_list()).position.jumpTo(0);
+          await tester.pump();
         }
-        if (position.pixels >= position.maxScrollExtent) break;
-        await tester.drag(_list(), const Offset(0, -250));
-        await tester.pump();
-        expectWhole(tester, 'step $i');
-      }
-      final note = tester.getRect(_key('profileEdit.bodyNote'));
-      expect(
-        note.bottom,
-        lessThanOrEqualTo(tester.getRect(_key('profileEdit.save')).top),
-        reason: 'the note scrolls clear of the pill',
-      );
-      expect(tester.takeException(), isNull);
-    });
+
+        final back = tester.getRect(_key('profileEdit.back'));
+        expect(back.height, greaterThanOrEqualTo(48 - 0.01));
+        expect(back.top, greaterThanOrEqualTo(top));
+        expect(tester.getRect(find.text('Profilni tahrirlash')).center.dx, moreOrLessEquals(w / 2, epsilon: 1));
+
+        final save = tester.getRect(_key('profileEdit.save'));
+        expect(save.height, greaterThanOrEqualTo(48 - 0.01));
+        expect(save.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5));
+        expect(save.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5));
+        expect(save.bottom, lessThanOrEqualTo(h - bottom + 0.5), reason: 'above the home indicator');
+
+        // Scrolled through: every word whole, every card inside the margins.
+        expectWhole(tester, 'top');
+        for (var i = 0; i < 60; i++) {
+          final position = tester.state<ScrollableState>(_list()).position;
+          for (final card in [
+            'profileEdit.nameCard',
+            'profileEdit.birthDateCard',
+            'profileEdit.likedStyles',
+            'profileEdit.dislikedStyles',
+            'profileEdit.likedColors',
+            'profileEdit.dislikedColors',
+          ]) {
+            if (_key(card).evaluate().isEmpty) continue;
+            final box = tester.getRect(_key(card));
+            expect(box.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5), reason: card);
+            expect(box.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5), reason: card);
+            for (final p in find.descendant(of: _key(card), matching: find.byType(LooklyChoicePill)).evaluate()) {
+              final r = tester.getRect(find.byWidget(p.widget));
+              expect(
+                r.left,
+                greaterThanOrEqualTo(box.left),
+                reason: '${(p.widget as LooklyChoicePill).label} in $card',
+              );
+              expect(r.right, lessThanOrEqualTo(box.right), reason: '${(p.widget as LooklyChoicePill).label} in $card');
+              expect(r.height, greaterThanOrEqualTo(48 - 0.01), reason: (p.widget as LooklyChoicePill).label);
+            }
+          }
+          if (position.pixels >= position.maxScrollExtent) break;
+          await tester.drag(_list(), const Offset(0, -250));
+          await tester.pump();
+          expectWhole(tester, 'step $i');
+        }
+        final note = tester.getRect(_key('profileEdit.bodyNote'));
+        expect(
+          note.bottom,
+          lessThanOrEqualTo(tester.getRect(_key('profileEdit.save')).top),
+          reason: 'the note scrolls clear of the pill',
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
 }
