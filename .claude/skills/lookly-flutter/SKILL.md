@@ -28,7 +28,7 @@ missing piece inside an unrelated change; apply the rule from that stage on.
 | Golden tests | None | M4 |
 | Strings in ARB (`gen_l10n`) | Literal Uzbek strings in code | M3 |
 | No cross-feature imports, no API models in screens | Holds: `test/app/cross_feature_imports_test.dart` refuses any (also `core` importing a feature) | M2 (done) |
-| iPhone only, privacy manifest | iPad enabled, no manifest (portrait lock done: `app/portrait_lock.dart`, manifest, plist) | M7 |
+| Portrait only, iPhone only, privacy manifest | Done (`app/portrait_lock.dart`, the Android manifest, `Info.plist`, `PrivacyInfo.xcprivacy`); Xcode's privacy report not yet run on a Mac | M7 |
 | `integration_test/`, iOS CI job | None | M6 |
 
 Until then, a change must not make any of these worse (no new literal strings in a file

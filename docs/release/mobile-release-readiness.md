@@ -10,7 +10,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 
 | Level | Status |
 |---|---|
-| Code | **Ready for a first Android build.** Every automated check passes locally and in CI (Flutter 1826 tests, the Go server with its database tests, the website and the browser suites). The app shows "update the app" when the server stops serving its version (M7). |
+| Code | **Ready for a first Android build.** Every automated check passes locally and in CI (Flutter 1830 tests, the Go server with its database tests, the website and the browser suites). The app shows "update the app" when the server stops serving its version (M7). |
 | Server | **Waiting for D1.** The deployment files are tested locally (`deploy/compose-test.sh`, `deploy/check-stack.py`); no server exists yet. |
 | Devices | **Not tested.** No app build has run on a real phone yet (M6, `mobile-device-test-plan.md`). |
 | Store | **Not ready.** Needs the owner's Google Play account, the upload key, the listing and the data safety form. |
@@ -56,10 +56,11 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 ## Later (iOS, after the Android release)
 
 - Build and sign on macOS CI; TestFlight on the owner's iPhone.
-- `PrivacyInfo.xcprivacy`; `ITSAppUsesNonExemptEncryption`; remove `NSAllowsLocalNetworking` from the release `Info.plist`.
+- Done 2026-12-08: iPhone only (`TARGETED_DEVICE_FAMILY = 1`, no iPad orientations) and the app's privacy manifest `ios/Runner/PrivacyInfo.xcprivacy` (no tracking; the data types listed there; no required-reason API in the app's own code), both checked by `test/app/ios_project_test.dart`. Xcode's privacy report on a Mac is still to run (device test I12).
+- `ITSAppUsesNonExemptEncryption`; remove `NSAllowsLocalNetworking` from the release `Info.plist`.
 - `NSCameraUsageDescription` names only the wardrobe; the camera is also used for the colour-analysis selfie.
 - The App Store link on the update screen (`lib/features/update/store_link.dart`) once the App Store record exists.
-- App Privacy answers (the same data as Google Play's form).
+- App Privacy answers (the same data as Google Play's form, and the same types as `PrivacyInfo.xcprivacy`: name, e-mail, phone number, account id, photos, stylist messages and other profile data linked to the user; approximate location and crash data not linked; nothing for tracking).
 
 ## Known limitations of the first release
 

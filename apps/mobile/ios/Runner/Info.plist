@@ -62,13 +62,6 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
-	<key>UISupportedInterfaceOrientations~ipad</key>
-	<array>
-		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationPortraitUpsideDown</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
-	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>Lookly kiyimingizni garderobga qo‘shish uchun kamerani faqat siz suratga olishni tanlaganingizda ishlatadi.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
