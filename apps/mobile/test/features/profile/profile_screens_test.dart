@@ -34,7 +34,13 @@ class ProfileApp {
   late final ProviderContainer container;
   GoRouter get router => container.read(routerProvider);
 
-  Future<void> start({String at = AtlasRoutes.profile, List<Override> overrides = const []}) async {
+  /// With [realUpdateCheck], the start check asks the backend
+  /// (GET /api/v1/app/version), whose answer sets the feature switches.
+  Future<void> start({
+    String at = AtlasRoutes.profile,
+    List<Override> overrides = const [],
+    bool realUpdateCheck = false,
+  }) async {
     h.backend.handlers.putIfAbsent(
       P.profile,
       () =>
@@ -53,7 +59,7 @@ class ProfileApp {
     }
     container = ProviderContainer(
       overrides: [
-        ...appOverrides(h),
+        ...appOverrides(h, realUpdateCheck: realUpdateCheck),
         photoPickerProvider.overrideWithValue(picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor())),
         ...overrides,

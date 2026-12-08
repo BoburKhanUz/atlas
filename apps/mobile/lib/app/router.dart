@@ -32,6 +32,7 @@ import '../features/outfits/presentation/outfit_detail_screen.dart';
 import '../features/outfits/presentation/outfits_screen.dart';
 import '../features/profile/presentation/color_profile_screen.dart';
 import '../features/profile/presentation/delete_account_screen.dart';
+import '../features/profile/presentation/phone_link_screens.dart';
 import '../features/profile/presentation/profile_edit_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/selfie_analysis_screen.dart';
@@ -178,6 +179,8 @@ GoRouter buildRouter({
     ),
     atlasFullScreenRoute(path: AtlasRoutes.profileDelete, builder: (_, _) => const DeleteAccountScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileAbout, builder: (_, _) => const AboutScreen()),
+    atlasFullScreenRoute(path: AtlasRoutes.profilePhone, builder: (_, _) => const PhoneLinkScreen()),
+    atlasFullScreenRoute(path: AtlasRoutes.profilePhoneCode, builder: (_, _) => const PhoneLinkCodeScreen()),
     for (final kind in LegalDocumentKind.values)
       atlasFullScreenRoute(
         path: AtlasRoutes.legal(kind),

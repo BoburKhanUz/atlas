@@ -1,10 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/providers.dart';
+import '../../core/phone/phone_code_flow.dart';
 import 'data/account_repository.dart';
 import 'data/color_profile_repository.dart';
+import 'data/phone_link_repository.dart';
 import 'presentation/color_profile_controller.dart';
 import 'presentation/delete_account_controller.dart';
+import 'presentation/phone_link_flow.dart';
 import 'presentation/profile_controller.dart';
 import 'presentation/profile_edit_controller.dart';
 import 'presentation/selfie_analysis_controller.dart';
@@ -37,3 +40,11 @@ final selfieAnalysisControllerProvider = NotifierProvider.autoDispose<SelfieAnal
 final deleteAccountControllerProvider = NotifierProvider.autoDispose<DeleteAccountController, DeleteAccountState>(
   DeleteAccountController.new,
 );
+
+final phoneLinkRepositoryProvider = Provider<PhoneLinkRepository>(
+  (ref) => PhoneLinkRepository(ref.watch(atlasApiClientProvider)),
+);
+
+/// Linking a phone number: lives while its two screens do, so each visit
+/// starts afresh.
+final phoneLinkFlowProvider = NotifierProvider.autoDispose<PhoneLinkFlow, PhoneCodeState>(PhoneLinkFlow.new);

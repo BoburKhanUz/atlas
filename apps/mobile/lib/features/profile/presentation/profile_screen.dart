@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/uz_phone.dart';
 import '../../../core/format/uzbek_date.dart';
@@ -45,6 +46,7 @@ class ProfileScreen extends ConsumerWidget {
     final s = ref.watch(profileProvider);
     final auth = ref.watch(authStateProvider);
     final p = s.profile;
+    final smsOn = ref.watch(featureSwitchesProvider.select((f) => f.smsSignIn));
     void edit() => context.push(AtlasRoutes.profileEdit);
     Widget boxed(Widget child) => SliverPadding(
       padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
@@ -148,6 +150,24 @@ class ProfileScreen extends ConsumerWidget {
                   onPressed: edit,
                 ),
                 const SizedBox(height: AtlasSpacing.md),
+                // The number of an e-mail account (a phone-only account has
+                // it on the card above); without one, linking it while the
+                // owner's SMS switch is on.
+                if (p.phone case final phone? when p.email != null) ...[
+                  _LinkedPhoneCard(phone),
+                  const SizedBox(height: AtlasCards.gap),
+                ] else if (p.phone == null && smsOn) ...[
+                  LooklyCard(
+                    padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
+                    child: LooklySettingsRow(
+                      key: const Key('profile.linkPhone'),
+                      glyph: LucideGlyph.smartphone,
+                      label: 'Telefon raqamni bog‘lash',
+                      onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profilePhone),
+                    ),
+                  ),
+                  const SizedBox(height: AtlasCards.gap),
+                ],
                 LooklyCard(
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
                   child: Column(
@@ -295,6 +315,45 @@ class _ProfileHeader extends StatelessWidget {
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The phone number linked to an e-mail account, grouped
+/// (`+998 90 123 45 67`).
+class _LinkedPhoneCard extends StatelessWidget {
+  const _LinkedPhoneCard(this.phone);
+  final String phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final number = formatUzPhone(phone);
+    return LooklyCard(
+      key: const Key('profile.linkedPhone'),
+      child: Semantics(
+        container: true,
+        label: 'Telefon raqami: $number',
+        excludeSemantics: true,
+        child: Row(
+          children: [
+            const LucideIcon(LucideGlyph.smartphone, color: AtlasColors.accent),
+            const SizedBox(width: AtlasSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Telefon raqami', style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                  Text(
+                    number,
+                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

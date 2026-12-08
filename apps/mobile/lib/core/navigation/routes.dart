@@ -29,6 +29,10 @@ abstract final class AtlasRoutes {
   static const profileColorAnalyze = '/profile/color/analyze';
   static const profileDelete = '/profile/delete';
   static const profileAbout = '/profile/about';
+
+  /// Linking a phone number to the account (M8): the number, then the code.
+  static const profilePhone = '/profile/phone';
+  static const profilePhoneCode = '/profile/phone/code';
   static String stylistChat(String id) => '/stylist/chat/$id';
 
   /// The changed legal texts to accept before anything else (ConsentGate).
