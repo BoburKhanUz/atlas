@@ -183,6 +183,8 @@ flutter build apk --release -PallowDebugSigning=true --dart-define-from-file=con
 adb install -r build/app/outputs/flutter-apk/app-release.apk   # or copy the APK to the phone
 ```
 
+Without a local Android toolchain, GitHub builds the same APK: Actions > **Staging APK** > Run workflow (the branch, and the server's domain, `lookly.uz` by default). In about 15 minutes the run's page holds `lookly-staging-apk`, a zip with `lookly-staging-<commit>.apk`, kept 14 days (`.github/workflows/staging-apk.yml`; no secrets, the debug key).
+
 `config/staging.json` is git-ignored. A debug-signed release build is for the team's own test phones only: never publish or share it outside the team ([`apps/mobile/config/README.md`](../../apps/mobile/config/README.md)).
 
 ## Deploy from GitHub
