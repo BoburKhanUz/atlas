@@ -39,8 +39,9 @@ const PRIVACY: LegalDocument = {
     {
       heading: 'Qanday ma’lumotlarni yig‘amiz',
       paragraphs: [
-        '• Hisob: email manzilingiz, ixtiyoriy ismingiz va parolingiz. Parol faqat qaytarib bo‘lmaydigan xesh ko‘rinishida saqlanadi.',
-        '• Tug‘ilgan sana: ro‘yxatdan o‘tishda kiritsangiz saqlanadi; kiritish majburiy emas. U boshqa foydalanuvchilarga ko‘rsatilmaydi, AI xizmatlariga yuborilmaydi va xizmat jurnallariga yozilmaydi.',
+        '• Hisob: email manzilingiz yoki telefon raqamingiz (ikkalasi ham bo‘lishi mumkin), ixtiyoriy ismingiz va parolingiz. Parol faqat qaytarib bo‘lmaydigan xesh ko‘rinishida saqlanadi. Faqat telefon raqami bilan ochilgan hisobda parol bo‘lmaydi.',
+        '• SMS kodlar: telefon raqami bilan kirishda yoki raqamni profilga bog‘lashda 6 xonali kod yuboriladi. Kodning o‘zi saqlanmaydi, faqat uni tekshirish uchun shifrlangan izi saqlanadi. Kod 5 daqiqa amal qiladi va muddati tugagach bir kundan keyin o‘chiriladi. Xizmat jurnallariga kod ham, to‘liq raqam ham yozilmaydi.',
+        '• Tug‘ilgan sana: ro‘yxatdan o‘tishda yoki profilda kiritsangiz saqlanadi; kiritish majburiy emas. U boshqa foydalanuvchilarga ko‘rsatilmaydi, AI xizmatlariga yuborilmaydi va xizmat jurnallariga yozilmaydi.',
         '• Profil va uslub: siz kiritgan uslub va rang afzalliklari, jins va bichim kabi ixtiyoriy profil ma’lumotlari.',
         '• Garderob: siz yuklagan kiyim rasmlari (asl nusxa va kichiklashtirilgan nusxalari), AI aniqlagan va siz tuzatgan belgilar: toifa, rang, mavsum va boshqalar.',
         '• Obrazlar: saqlagan obrazlaringiz, ularning nomlari va siz bergan baholar.',
@@ -57,8 +58,8 @@ const PRIVACY: LegalDocument = {
       heading: 'Ma’lumotlardan nima uchun foydalanamiz',
       paragraphs: [
         '• Xizmatni ko‘rsatish: kiyimlaringizni tahlil qilish, obraz tavsiya qilish, stilist javoblari va ob-havoga moslash.',
-        '• Yoshingiz: kiritilgan tug‘ilgan sana bo‘yicha 13 yoshga to‘lmaganlarni ro‘yxatdan o‘tkazmaymiz. Sanani kelgusida yoshingizga mos tavsiyalar berish uchun ham saqlaymiz. Undan boshqa hech narsa uchun foydalanilmaydi; yoshga mos tavsiyalar ishga tushirilsa, bu haqda shu siyosatda yozamiz.',
-        '• Hisobingiz xavfsizligi: kirishni tekshirish, sessiyalarni boshqarish, parolni tiklash va suiiste’molni cheklash.',
+        '• Yoshingiz: kiritilgan tug‘ilgan sana bo‘yicha 13 yoshga to‘lmaganlarni ro‘yxatdan o‘tkazmaymiz va bunday sanani profilda ham qabul qilmaymiz. Sanani kelgusida yoshingizga mos tavsiyalar berish uchun ham saqlaymiz. Undan boshqa hech narsa uchun foydalanilmaydi; yoshga mos tavsiyalar ishga tushirilsa, bu haqda shu siyosatda yozamiz.',
+        '• Hisobingiz xavfsizligi: kirishni tekshirish, telefon raqamini SMS kod bilan tasdiqlash, sessiyalarni boshqarish, parolni tiklash va suiiste’molni cheklash.',
         '• Xizmat sifati: xatolar haqidagi hisobotlar va AI so‘rovlarining texnik ko‘rsatkichlari (tezlik, xato turi, sarf). Bu ko‘rsatkichlarda shaxsiy kontent bo‘lmaydi.',
         'Ma’lumotlaringizni sotmaymiz va reklama uchun ishlatmaymiz.',
       ],
@@ -70,9 +71,10 @@ const PRIVACY: LegalDocument = {
         '• OpenAI — kiyim rasmlarini tahlil qilish. Rasm yuborishdan oldin qayta kodlanadi, undan EXIF va GPS kabi metama’lumotlar olib tashlanadi; fayl nomi yuborilmaydi.',
         '• OpenAI — stilist javoblari va obraz izohlari. Unga xabaringiz, kiyimlaringizning katalog belgilari (masalan, “qora, jinsi shim, kuz”), uslub va rang afzalliklaringiz, rang profilingiz xulosasi, ob-havo va tadbir yuboriladi.',
         '• Open-Meteo — ob-havo. Unga faqat yaxlitlangan koordinatalar yuboriladi.',
-        'Bu xizmatlarga ismingiz, email manzilingiz, tug‘ilgan sanangiz va ichki identifikatorlar yuborilmaydi. Stilistga yozgan matningiz esa o‘zgarishsiz yuboriladi: unga boshqa odamlarning shaxsiy ma’lumotlarini yozmang.',
+        'Bu xizmatlarga ismingiz, email manzilingiz, telefon raqamingiz, tug‘ilgan sanangiz va ichki identifikatorlar yuborilmaydi. Stilistga yozgan matningiz esa o‘zgarishsiz yuboriladi: unga boshqa odamlarning shaxsiy ma’lumotlarini yozmang.',
         'Pullik API shartlariga ko‘ra OpenAI bu ma’lumotlarni o‘z modellarini o‘qitish uchun ishlatmaydi. U suiiste’molni aniqlash uchun ma’lumotlarni 30 kungacha saqlaydi.',
         'Parolni tiklash xatlari pochta xizmati orqali yuboriladi: [pochta xizmati nomi va joylashuvi]. Unga faqat email manzilingiz va bir martalik havola beriladi.',
+        'Kirish kodlari sms.onlinegroup.uz SMS shlyuzi orqali mobil aloqa tarmog‘ida yuboriladi. Unga faqat telefon raqamingiz va kod matni beriladi.',
       ],
     },
     {
@@ -80,7 +82,7 @@ const PRIVACY: LegalDocument = {
       paragraphs: [
         'Ma’lumotlaringiz hisobingiz mavjud bo‘lguncha saqlanadi. Kiyim, obraz va rang profilini istalgan vaqtda alohida o‘chirishingiz mumkin. Stilist suhbatlarini hozircha alohida o‘chirib bo‘lmaydi: ular hisob bilan birga o‘chiriladi.',
         'Hisobni o‘chirsangiz, barcha ma’lumotlaringiz va rasmlaringiz darhol o‘chiriladi. Zaxira nusxalardan ular [zaxira nusxalar saqlanish muddati] ichida o‘chib ketadi.',
-        'Bitta istisno: administratorlar hisobingiz bilan qilgan amallar (hisob kartasini ochish, hisobni cheklash, cheklovni olish yoki o‘chirish) xavfsizlik uchun administratorlar amallari jurnaliga email manzilingiz bilan yoziladi. Bu yozuvlar hisob o‘chirilgandan keyin ham 2 yil saqlanadi, so‘ng o‘chiriladi.',
+        'Bitta istisno: administratorlar hisobingiz bilan qilgan amallar (hisob kartasini ochish, hisobni cheklash, cheklovni olish yoki o‘chirish) xavfsizlik uchun administratorlar amallari jurnaliga email manzilingiz yoki telefon raqamingiz bilan yoziladi. Bu yozuvlar hisob o‘chirilgandan keyin ham 2 yil saqlanadi, so‘ng o‘chiriladi.',
         'Parolni tiklash havolasi 60 daqiqa amal qiladi va ishlatilgach o‘chiriladi. Xizmat jurnallari, jumladan xatolar haqidagi hisobotlar, [jurnallar saqlanish muddati] saqlanadi; xatolar haqidagi hisobotlarning statistika uchun saqlangan nusxasi 90 kundan keyin o‘chiriladi.',
       ],
     },
@@ -89,7 +91,8 @@ const PRIVACY: LegalDocument = {
       paragraphs: [
         'Profil, garderob va obrazlaringizni ilovaning o‘zida ko‘rishingiz va tahrirlashingiz mumkin.',
         'Hisobingizni ilovada o‘chirishingiz mumkin: Profil → Hisobni o‘chirish.',
-        'Tug‘ilgan sanani ko‘rish, o‘zgartirish yoki o‘chirish hozircha ilovada yo‘q: buning uchun [aloqa email manzili] ga yozing.',
+        'Tug‘ilgan sanani ilovada ko‘rishingiz, o‘zgartirishingiz yoki o‘chirishingiz mumkin: Profil → Profilni tahrirlash.',
+        'Telefon raqamini profilga bog‘lashingiz yoki boshqasiga almashtirishingiz mumkin. Raqamni butunlay olib tashlash uchun [aloqa email manzili] ga yozing.',
         'Boshqa so‘rovlar, masalan ma’lumotlaringiz nusxasi uchun [aloqa email manzili] ga yozing.',
       ],
     },
@@ -139,7 +142,7 @@ const TERMS: LegalDocument = {
         'Lookly’dan 13 yoshga to‘lgan shaxslar foydalanishi mumkin; 13 yoshga to‘lmaganlar undan foydalana olmaydi. 13 yoshdan 18 yoshgacha bo‘lgan shaxs Lookly’dan faqat ota-onasi yoki vasiysi (qonuniy vakili) roziligi bilan foydalanishi mumkin.',
         'Ro‘yxatdan o‘tishda rozilik belgisini qo‘yib, siz ushbu shartlar va Maxfiylik siyosatiga rozi ekaningizni, 18 yoshga to‘lmagan bo‘lsangiz esa ota-onangiz yoki vasiyingiz ham rozi ekanini tasdiqlaysiz.',
         'Ota-ona yoki vasiy farzandining hisobini o‘chirishni istalgan vaqtda so‘rashi mumkin (Maxfiylik siyosatiga qarang).',
-        'Ro‘yxatdan o‘tishda to‘g‘ri email kiriting, tug‘ilgan sanani kiritsangiz, to‘g‘risini kiriting va parolingizni hech kimga bermang. Hisobingizdagi harakatlar uchun o‘zingiz javobgarsiz.',
+        'Ro‘yxatdan o‘tishda to‘g‘ri email yoki o‘zingizga tegishli telefon raqamini kiriting, tug‘ilgan sanani kiritsangiz, to‘g‘risini kiriting va parolingizni hech kimga bermang. Hisobingizdagi harakatlar uchun o‘zingiz javobgarsiz.',
       ],
     },
     {
