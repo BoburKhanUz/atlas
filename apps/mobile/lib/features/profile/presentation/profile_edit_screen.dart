@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/navigation/routes.dart';
+import '../../../core/profile/birth_date_field.dart';
 import '../../../core/profile/options.dart';
 import '../../../core/profile/profile_data.dart';
 import '../../../core/widgets/faded_edges.dart';
@@ -137,6 +138,24 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                       ),
                     ),
                     const SizedBox(height: AtlasSpacing.sm),
+                    LooklyCard(
+                      key: const Key('profileEdit.birthDateCard'),
+                      padding: const EdgeInsets.fromLTRB(
+                        AtlasCards.padding,
+                        AtlasSpacing.sm,
+                        AtlasCards.padding,
+                        AtlasSpacing.sm,
+                      ),
+                      child: BirthDateField(
+                        keyPrefix: 'profileEdit',
+                        titled: true,
+                        value: draft.birthDate,
+                        enabled: !saving,
+                        errorText: s.birthDateError,
+                        onChanged: (v) => c.edit((d) => d.withBirthDate(v)),
+                      ),
+                    ),
+                    const SizedBox(height: AtlasSpacing.sm),
                     ChoiceCard(
                       key: const Key('profileEdit.likedStyles'),
                       glyph: LucideGlyph.thumbsUp,
@@ -255,7 +274,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                     glyph: s.status == ProfileEditStatus.failed ? LucideGlyph.refresh : LucideGlyph.check,
                     expand: true,
                     loading: saving,
-                    onPressed: problem == null ? c.save : null,
+                    onPressed: problem == null && !c.tooYoung(draft) ? c.save : null,
                   ),
                 ],
               ),

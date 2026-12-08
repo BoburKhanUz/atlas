@@ -93,9 +93,11 @@ class ProfileApp {
     await settle();
   }
 
-  /// Scrolls the screen's first list until [f] is built, then taps it.
+  /// Scrolls the screen's innermost vertical list (not a text field's own
+  /// horizontal one) until [f] is built, then taps it.
   Future<void> reveal(Finder f) async {
-    await tester.scrollUntilVisible(f, 200, scrollable: find.byType(Scrollable).last);
+    final list = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last;
+    await tester.scrollUntilVisible(f, 200, scrollable: list);
     await tap(f);
   }
 }

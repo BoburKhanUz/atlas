@@ -103,11 +103,12 @@ class ProfileScreen extends ConsumerWidget {
                 _Stats(counts),
                 const SizedBox(height: AtlasCards.gap),
                 // Shown once the colour profile is known, so a complete profile never
-                // flashes "3 / 4" while it loads.
+                // flashes "4 / 5" while it loads.
                 if (ref.watch(colorProfileProvider.select((c) => c.current)) case final colour?)
                   _Completion(
                     steps: [
                       p.name != null && p.name!.trim().isNotEmpty,
+                      p.birthDate != null,
                       p.preferredStyles.isNotEmpty,
                       p.favoriteColors.isNotEmpty,
                       colour is Analysed,
@@ -491,7 +492,7 @@ class _Completion extends StatelessWidget {
             ),
             const SizedBox(height: AtlasSpacing.xs),
             Text(
-              'Ism, uslub, ranglar va rang profilini to‘ldiring — tavsiyalar aniqroq bo‘ladi.',
+              'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.',
               style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
             ),
           ],

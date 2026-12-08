@@ -5,91 +5,149 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design/tokens.dart';
-import '../../../core/format/uzbek_date.dart';
-import '../../../core/widgets/form_scaffold.dart';
-import '../../../core/widgets/lookly_pill_button.dart';
-import '../../../core/widgets/lucide_icon.dart';
-import '../domain/birth_date_rules.dart';
-import '../providers.dart';
+import '../design/tokens.dart';
+import '../format/uzbek_date.dart';
+import '../widgets/form_scaffold.dart';
+import '../widgets/lookly_pill_button.dart';
+import '../widgets/lucide_icon.dart';
+import 'birth_date_rules.dart';
+import 'providers.dart';
 
 /// Lookly is for people of 13 or older (owner decision, 2026-12-03); the
 /// server refuses a younger birth date with the same words.
 const tooYoungMessage = 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
 
-/// An optional birth date (registration): a field that opens a picker with
-/// day, month and year wheels in Uzbek; a cross clears it. The value is a
-/// calendar date (local midnight); null when not given. A date of someone
-/// under 13 is said under the field ([tooYoungMessage]); the form checks it
-/// with [oldEnough] before sending.
-class BirthDateField extends ConsumerStatefulWidget {
-  const BirthDateField({super.key, required this.onChanged, this.enabled = true});
+/// An optional birth date (registration, the profile): a field that opens a
+/// picker with day, month and year wheels in Uzbek; a cross clears it. The
+/// value is a calendar date (local midnight); null when not given; the form
+/// holds it ([value], [onChanged]). A date of someone under 13 is said
+/// under the field ([tooYoungMessage]); the form checks it with [oldEnough]
+/// before sending. Its keys start with [keyPrefix] (`<prefix>.birthDate`,
+/// `<prefix>.birthDate.clear`). With [titled] (the profile editor's cards)
+/// the name stands above a lilac field, as "Ism" does there, so it wraps
+/// instead of being cut in a narrow card at a large text size.
+class BirthDateField extends ConsumerWidget {
+  const BirthDateField({
+    super.key,
+    required this.keyPrefix,
+    required this.value,
+    required this.onChanged,
+    this.enabled = true,
+    this.errorText,
+    this.titled = false,
+  });
 
+  final String keyPrefix;
+  final bool titled;
+  final DateTime? value;
   final ValueChanged<DateTime?> onChanged;
   final bool enabled;
 
-  @override
-  ConsumerState<BirthDateField> createState() => _BirthDateFieldState();
-}
+  /// The server's refusal of the date, when it has one (shown when the
+  /// date itself is old enough).
+  final String? errorText;
 
-class _BirthDateFieldState extends ConsumerState<BirthDateField> {
   static const _label = 'Tug‘ilgan sana (ixtiyoriy)';
-  DateTime? _value;
 
-  void _set(DateTime? v) {
-    setState(() => _value = v);
-    widget.onChanged(v);
-  }
-
-  Future<void> _pick() async {
+  Future<void> _pick(BuildContext context, WidgetRef ref) async {
     final today = tashkentToday(ref.read(birthDateClockProvider)());
-    final picked = await showBirthDatePicker(context, initial: _value, today: today);
-    if (picked != null && mounted) _set(picked);
+    final picked = await showBirthDatePicker(context, initial: value, today: today);
+    if (picked != null && context.mounted) onChanged(picked);
   }
 
   @override
-  Widget build(BuildContext context) {
-    final value = _value;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final value = this.value;
     final text = Theme.of(context).textTheme;
     final tooYoung = value != null && !oldEnough(value, tashkentToday(ref.watch(birthDateClockProvider)()));
     return Semantics(
       button: true,
       label: _label,
       value: value == null ? 'tanlanmagan' : uzbekFullDate(value),
-      hint: tooYoung ? tooYoungMessage : 'Boshqalarga ko‘rinmaydi.',
-      enabled: widget.enabled,
+      hint: tooYoung ? tooYoungMessage : errorText ?? 'Boshqalarga ko‘rinmaydi.',
+      enabled: enabled,
       excludeSemantics: true,
-      onTap: widget.enabled ? _pick : null,
+      onTap: enabled ? () => _pick(context, ref) : null,
       // The cross is inside the excluded part: its action is offered here.
-      customSemanticsActions: value == null || !widget.enabled
+      customSemanticsActions: value == null || !enabled
           ? null
-          : {const CustomSemanticsAction(label: 'Sanani olib tashlash'): () => _set(null)},
-      child: InkWell(
-        key: const Key('register.birthDate'),
-        onTap: widget.enabled ? _pick : null,
-        borderRadius: BorderRadius.circular(AtlasRadii.md),
-        child: InputDecorator(
-          isEmpty: value == null,
-          // "(ixtiyoriy)" in the line under it: the label is one line and
-          // the whole phrase does not fit a narrow field at a large text size.
-          decoration: authFieldDecoration(
+          : {const CustomSemanticsAction(label: 'Sanani olib tashlash'): () => onChanged(null)},
+      child: titled
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text('Tug‘ilgan sana', style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
+                const SizedBox(height: AtlasSpacing.xs),
+                _field(context, ref, value, tooYoung, text),
+              ],
+            )
+          : _field(context, ref, value, tooYoung, text),
+    );
+  }
+
+  Widget _field(BuildContext context, WidgetRef ref, DateTime? value, bool tooYoung, TextTheme text) {
+    final clear = value == null || !enabled
+        ? null
+        : IconButton(
+            key: Key('$keyPrefix.birthDate.clear'),
+            tooltip: 'Sanani olib tashlash',
+            icon: const LucideIcon(LucideGlyph.x, size: 22, color: AtlasColors.textSecondary),
+            onPressed: () => onChanged(null),
+          );
+    // "(ixtiyoriy)" in the line under it: the label is one line and the whole
+    // phrase does not fit a narrow field at a large text size.
+    final decoration = titled
+        ? _titledDecoration(clear)
+        : authFieldDecoration(
             label: 'Tug‘ilgan sana',
             glyph: LucideGlyph.calendar,
-            helperText: 'Ixtiyoriy. Boshqalarga ko‘rinmaydi.',
-            suffixIcon: value == null || !widget.enabled
-                ? null
-                : IconButton(
-                    key: const Key('register.birthDate.clear'),
-                    tooltip: 'Sanani olib tashlash',
-                    icon: const LucideIcon(LucideGlyph.x, size: 22, color: AtlasColors.textSecondary),
-                    onPressed: () => _set(null),
-                  ),
-          ).copyWith(enabled: widget.enabled, errorText: tooYoung ? tooYoungMessage : null, errorMaxLines: 3),
-          child: Text(value == null ? '' : uzbekFullDate(value), style: text.bodyLarge),
+            helperText: _helper,
+            suffixIcon: clear,
+          );
+    return InkWell(
+      key: Key('$keyPrefix.birthDate'),
+      onTap: enabled ? () => _pick(context, ref) : null,
+      borderRadius: BorderRadius.circular(AtlasRadii.md),
+      child: InputDecorator(
+        isEmpty: value == null,
+        decoration: decoration.copyWith(
+          enabled: enabled,
+          errorText: tooYoung ? tooYoungMessage : errorText,
+          errorMaxLines: 3,
+        ),
+        child: Text(
+          value == null ? '' : uzbekFullDate(value),
+          style: titled
+              ? text.bodyLarge?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w600)
+              : text.bodyLarge,
         ),
       ),
     );
   }
+
+  static const _helper = 'Ixtiyoriy. Boshqalarga ko‘rinmaydi.';
+
+  /// The profile editor's field: lilac, no border, as its name field.
+  static InputDecoration _titledDecoration(Widget? clear) => InputDecoration(
+    hintText: 'Tanlanmagan',
+    helperText: _helper,
+    helperMaxLines: 3,
+    filled: true,
+    fillColor: AtlasColors.lilac,
+    border: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
+    enabledBorder: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
+    disabledBorder: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
+    prefixIcon: const Align(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
+        child: LucideIcon(LucideGlyph.calendar, size: 22, color: AtlasColors.textSecondary),
+      ),
+    ),
+    prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+    suffixIcon: clear,
+  );
 }
 
 /// The picker sheet: the date it shows on top, day / month / year wheels,

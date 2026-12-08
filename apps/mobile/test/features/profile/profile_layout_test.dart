@@ -147,6 +147,40 @@ void main() {
     semantics.dispose();
   });
 
+  testWidgets('the completion card counts the birth date (M8.4): 4 / 5 without it, gone with it', (tester) async {
+    await open(tester); // name, a style, colours and an analysed colour profile; no birth date
+    final card = find.byKey(const Key('profile.completion'));
+    expect(card, findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('Profil 80% to‘ldirilgan')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('4 / 5')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: card,
+        matching: find.text(
+          'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. '
+          'Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.',
+        ),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('every step filled, the birth date too: no completion card', (tester) async {
+    await open(tester, profile: profileJson(birthDate: '1998-03-15'));
+    expect(find.byKey(const Key('profile.completion')), findsNothing);
+  });
+
+  testWidgets('only the birth date filled: 1 / 5, 20%', (tester) async {
+    await open(
+      tester,
+      analysed: false,
+      profile: profileJson(name: null, preferredStyles: const [], favoriteColors: const [], birthDate: '1998-03-15'),
+    );
+    final card = find.byKey(const Key('profile.completion'));
+    expect(find.descendant(of: card, matching: find.text('1 / 5')), findsOneWidget);
+    expect(find.descendant(of: card, matching: find.text('Profil 20% to‘ldirilgan')), findsOneWidget);
+  });
+
   testWidgets('not analysed yet: no colour dots, "Hali aniqlanmagan"', (tester) async {
     await open(tester, analysed: false);
     await tester.scrollUntilVisible(find.byKey(const Key('profile.color')), 150, scrollable: page());

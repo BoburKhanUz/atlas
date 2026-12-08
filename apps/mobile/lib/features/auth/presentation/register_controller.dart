@@ -3,10 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/legal/legal_version.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/profile/birth_date_rules.dart';
+import '../../../core/profile/providers.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/session/session_controller.dart' show SignInRefused;
-import '../domain/birth_date_rules.dart';
-import '../providers.dart';
 import 'auth_messages.dart';
 
 @immutable

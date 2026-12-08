@@ -7,6 +7,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/legal/consent_checkbox_field.dart';
 import '../../../core/legal/providers.dart';
 import '../../../core/navigation/routes.dart';
+import '../../../core/profile/birth_date_field.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/widgets/form_scaffold.dart';
@@ -14,7 +15,6 @@ import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../domain/auth_validators.dart';
 import '../providers.dart';
-import 'birth_date_field.dart';
 import 'password_rules.dart';
 import 'register_controller.dart';
 
@@ -114,7 +114,13 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             PasswordRules(controller: _password),
           ],
         ),
-        BirthDateField(key: _birthDateKey, enabled: !busy, onChanged: (v) => _birthDate = v),
+        BirthDateField(
+          key: _birthDateKey,
+          keyPrefix: 'register',
+          value: _birthDate,
+          enabled: !busy,
+          onChanged: (v) => setState(() => _birthDate = v),
+        ),
       ],
       children: [
         const SizedBox(height: AtlasSpacing.sm),

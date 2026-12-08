@@ -3,7 +3,9 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/profile/birth_date_field.dart' show tooYoungMessage;
 import 'package:atlas_mobile/core/profile/options.dart';
+import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/core/widgets/lookly_choice_card.dart';
 import 'package:atlas_mobile/core/widgets/lookly_choice_pill.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
@@ -16,6 +18,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/birth_date_wheels.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import 'profile_fixtures.dart';
@@ -29,24 +32,29 @@ Finder _key(String k) => find.byKey(Key(k));
 /// The editor's list (the profile tab's list is under it, a text field has its own).
 Finder _list() => find.descendant(of: find.byType(ProfileEditScreen), matching: find.byType(Scrollable)).first;
 
+/// 8 December 2026, 10:00 in Tashkent.
+final _clock = birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 8, 5));
+
 Future<ProfileApp> _open(WidgetTester tester, {Map<String, Object?>? profile}) async {
   final app = ProfileApp(tester);
   app.h.backend.handlers[P.profile] = (r) =>
       r.method == 'PATCH' ? JsonReply(200, patchResponseJson()) : JsonReply(200, profile ?? _profile());
-  await app.start();
+  await app.start(overrides: [_clock]);
   unawaited(app.router.push(AtlasRoutes.profileEdit));
   await tester.pump(const Duration(seconds: 1));
   await app.settle();
   return app;
 }
 
-Map<String, Object?> _profile({List<String>? favoriteColors, List<String>? dislikedColors}) => profileJson(
-  name: 'Dilnoza',
-  preferredStyles: const ['casual', 'minimal', 'classic'],
-  dislikedStyles: const ['sporty'],
-  favoriteColors: favoriteColors ?? const ['beige', 'olive', 'cream'],
-  dislikedColors: dislikedColors ?? const ['orange'],
-);
+Map<String, Object?> _profile({List<String>? favoriteColors, List<String>? dislikedColors, String? birthDate}) =>
+    profileJson(
+      name: 'Dilnoza',
+      birthDate: birthDate,
+      preferredStyles: const ['casual', 'minimal', 'classic'],
+      dislikedStyles: const ['sporty'],
+      favoriteColors: favoriteColors ?? const ['beige', 'olive', 'cream'],
+      dislikedColors: dislikedColors ?? const ['orange'],
+    );
 
 LooklyChoicePill _pill(WidgetTester tester, String k) => tester.widget<LooklyChoicePill>(_key(k));
 
@@ -268,6 +276,89 @@ void main() {
     expect(tester.widget<LooklyPillButton>(_key('profileEdit.save')).onPressed, isNull);
   });
 
+  List<Map<String, Object?>> patches(ProfileApp app) => [
+    for (final r in app.h.backend.to(P.profile).where((r) => r.method == 'PATCH'))
+      jsonDecode(r.bodyText) as Map<String, Object?>,
+  ];
+
+  testWidgets('the birth date (M8.4): under the name, picked on the wheels, saved as a calendar date', (tester) async {
+    final app = await _open(tester);
+    final name = tester.getRect(_key('profileEdit.nameCard'));
+    final card = tester.getRect(_key('profileEdit.birthDateCard'));
+    expect(card.top, greaterThan(name.bottom), reason: 'right under the name card');
+    expect(
+      find.descendant(of: _key('profileEdit.birthDateCard'), matching: find.text('Tug‘ilgan sana')),
+      findsOneWidget,
+    );
+    expect(_key('profileEdit.birthDate.clear'), findsNothing, reason: 'nothing to clear yet');
+
+    await app.tap(_key('profileEdit.birthDate'));
+    expect(find.text('2006-yil 1-yanvar'), findsOneWidget, reason: 'nothing chosen: twenty years back');
+    await turn(tester, 'year', -8); // 1998
+    await turn(tester, 'month', 2); // mart
+    await turn(tester, 'day', 14); // 15
+    await app.tap(_key('birthDate.done'));
+    expect(
+      find.descendant(of: _key('profileEdit.birthDateCard'), matching: find.text('1998-yil 15-mart')),
+      findsOneWidget,
+    );
+
+    await app.tap(_key('profileEdit.save'));
+    expect(patches(app), [
+      {'birthDate': '1998-03-15'},
+    ]);
+  });
+
+  testWidgets('a saved birth date is shown and can be cleared: then null is sent', (tester) async {
+    final app = await _open(tester, profile: _profile(birthDate: '1995-07-04'));
+    expect(find.text('1995-yil 4-iyul'), findsOneWidget);
+    await app.tap(_key('profileEdit.birthDate.clear'));
+    expect(find.text('1995-yil 4-iyul'), findsNothing);
+    await app.tap(_key('profileEdit.save'));
+    expect(patches(app), [
+      {'birthDate': null},
+    ]);
+  });
+
+  testWidgets('a date of someone under 13: said under the field, "Saqlash" waits, nothing sent', (tester) async {
+    final app = await _open(tester, profile: _profile(birthDate: '2013-12-09')); // 13 tomorrow
+    expect(find.text(tooYoungMessage), findsOneWidget);
+    expect(tester.widget<LooklyPillButton>(_key('profileEdit.save')).onPressed, isNull);
+
+    await app.tap(_key('profileEdit.birthDate'));
+    await turn(tester, 'day', -1); // 8 December 2013: 13 today
+    await app.tap(_key('birthDate.done'));
+    expect(find.text(tooYoungMessage), findsNothing);
+    await app.tap(_key('profileEdit.save'));
+    expect(patches(app), [
+      {'birthDate': '2013-12-08'},
+    ]);
+  });
+
+  testWidgets("the server's refusal of the date is shown under the field and the edit is kept", (tester) async {
+    final app = await _open(tester);
+    app.h.backend.handlers[P.profile] = (r) => r.method == 'PATCH'
+        ? JsonReply(
+            400,
+            errorBody(
+              'VALIDATION_ERROR',
+              error: 'So‘rov noto‘g‘ri',
+              details: [
+                {'path': 'birthDate', 'message': 'Tug‘ilgan sana noto‘g‘ri.'},
+              ],
+            ),
+          )
+        : JsonReply(200, _profile());
+    await app.tap(_key('profileEdit.birthDate'));
+    await app.tap(_key('birthDate.done'));
+    await app.tap(_key('profileEdit.save'));
+    expect(
+      find.descendant(of: _key('profileEdit.birthDateCard'), matching: find.text('Tug‘ilgan sana noto‘g‘ri.')),
+      findsOneWidget,
+    );
+    expect(find.text('2006-yil 1-yanvar'), findsOneWidget);
+  });
+
   testWidgets('screen readers: each pill is one button that says whether it is chosen', (tester) async {
     final semantics = tester.ensureSemantics();
     await _open(tester);
@@ -351,6 +442,7 @@ void main() {
         final position = tester.state<ScrollableState>(_list()).position;
         for (final card in [
           'profileEdit.nameCard',
+          'profileEdit.birthDateCard',
           'profileEdit.likedStyles',
           'profileEdit.dislikedStyles',
           'profileEdit.likedColors',

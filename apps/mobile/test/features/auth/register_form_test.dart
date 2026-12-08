@@ -1,39 +1,18 @@
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/profile/birth_date_rules.dart';
+import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/features/auth/domain/auth_validators.dart';
-import 'package:atlas_mobile/features/auth/domain/birth_date_rules.dart';
 import 'package:atlas_mobile/features/auth/presentation/register_controller.dart';
 import 'package:atlas_mobile/features/auth/providers.dart';
-import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction, SemanticsAction;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/birth_date_wheels.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import '../legal/legal_test.dart' show LegalApp;
-
-/// Turns a wheel by [rows] (up: later values) and lets go without a fling,
-/// as a finger that stops before lifting.
-Future<void> turn(WidgetTester tester, String wheel, int rows) async {
-  final f = find.byKey(Key('birthDate.$wheel'));
-  final extent = tester.widget<ListWheelScrollView>(f).itemExtent;
-  final g = await tester.startGesture(tester.getCenter(f));
-  // The first kTouchSlop of a drag only decides that it is a drag.
-  final dir = rows.sign.toDouble();
-  await g.moveBy(Offset(0, -dir * (kTouchSlop + 1)));
-  await tester.pump(const Duration(milliseconds: 16));
-  const steps = 20;
-  for (var i = 0; i < steps; i++) {
-    await g.moveBy(Offset(0, -extent * rows / steps));
-    await tester.pump(const Duration(milliseconds: 16));
-  }
-  await tester.pump(const Duration(milliseconds: 300));
-  await g.up();
-  for (var i = 0; i < 40; i++) {
-    await tester.pump(const Duration(milliseconds: 30));
-  }
-}
 
 /// A registration notifier that answers every submit with "under 13", as
 /// the real one does for such a date: the screen acts on that answer.

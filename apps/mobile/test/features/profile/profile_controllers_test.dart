@@ -5,6 +5,7 @@ import 'package:atlas_mobile/core/media/jpeg_sanitizer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/profile/options.dart';
+import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/core/session/account_maybe_deleted.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/local_user_data.dart';
@@ -19,6 +20,7 @@ import 'package:atlas_mobile/features/wardrobe/data/pending_upload_store.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_http.dart';
@@ -50,13 +52,14 @@ class ScalingCompressor implements ImageCompressor {
 }
 
 class Profile {
-  Profile({ImageCompressor? compressor, FakePicker? picker})
+  Profile({ImageCompressor? compressor, FakePicker? picker, List<Override> extra = const []})
     : picker = picker ?? FakePicker(result: photo('selfie.jpg')) {
     c = ProviderContainer(
       overrides: [
         ...appOverrides(h),
         photoPickerProvider.overrideWithValue(this.picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(compressor ?? StubCompressor())),
+        ...extra,
       ],
     );
     addTearDown(c.dispose);
@@ -200,6 +203,110 @@ void main() {
       await e.save();
       final body = jsonDecode(p.patchRequests.single.bodyText) as Map;
       expect(body.containsKey('profile'), isFalse);
+    });
+
+    test('a 200 whose body is not the contract\'s answer is a failure, not "saved"', () async {
+      final p = Profile()
+        ..patchReplies = [
+          JsonReply(200, {'ok': true}),
+        ];
+      await p.start();
+      final e = await p.editor();
+      e.edit((d) => d.withName('Dilnoza'));
+      await e.save();
+      expect(p.edit.status, ProfileEditStatus.failed);
+      expect(p.edit.draft!.name, 'Dilnoza');
+    });
+
+    group('birth date (M8.4)', () {
+      // 8 December 2026, 22:00 in Tashkent (17:00 UTC).
+      final clock = birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 8, 17));
+
+      test('read as a calendar date; set, changed and cleared each send only "birthDate"', () async {
+        final p = Profile(extra: [clock])..profileReply = JsonReply(200, profileJson(birthDate: '1998-03-15'));
+        await p.start();
+        final e = await p.editor();
+        expect(p.edit.original!.birthDate, DateTime(1998, 3, 15));
+        expect(p.edit.draft!.birthDate, DateTime(1998, 3, 15));
+
+        e.edit((d) => d.withBirthDate(DateTime(2000, 1, 2)));
+        await e.save();
+        e.edit((d) => d.withBirthDate(null));
+        await e.save();
+        expect(p.patchRequests.map((r) => jsonDecode(r.bodyText)), [
+          {'birthDate': '2000-01-02'},
+          {'birthDate': null},
+        ]);
+      });
+
+      test('none before → one picked is sent; the same day again (any time of day) sends nothing', () async {
+        final p = Profile(extra: [clock]);
+        await p.start();
+        final e = await p.editor();
+        expect(p.edit.original!.birthDate, isNull);
+        e.edit((d) => d.withBirthDate(DateTime(1990, 12, 31)));
+        expect(e.state.draft!.patchFrom(p.edit.original!), {'birthDate': '1990-12-31'});
+
+        final q = Profile(extra: [clock])..profileReply = JsonReply(200, profileJson(birthDate: '1990-12-31'));
+        await q.start();
+        final f = await q.editor();
+        f.edit((d) => d.withBirthDate(DateTime(1990, 12, 31, 23, 59)));
+        await f.save();
+        expect(q.patchRequests, isEmpty);
+        expect(q.edit.status, ProfileEditStatus.saved);
+      });
+
+      test('under 13 today in Tashkent → nothing sent; 13 today → sent', () async {
+        final p = Profile(extra: [clock]);
+        await p.start();
+        final e = await p.editor();
+        // 13 tomorrow (9 December): refused here, as the server would.
+        e.edit((d) => d.withBirthDate(DateTime(2013, 12, 9)));
+        expect(e.tooYoung(p.edit.draft!), isTrue);
+        await e.save();
+        expect(p.patchRequests, isEmpty);
+        expect(p.edit.status, ProfileEditStatus.editing);
+
+        e.edit((d) => d.withBirthDate(DateTime(2013, 12, 8)));
+        expect(e.tooYoung(p.edit.draft!), isFalse);
+        await e.save();
+        expect(jsonDecode(p.patchRequests.single.bodyText), {'birthDate': '2013-12-08'});
+      });
+
+      test("the server's refusal on birthDate is the field's message; other refusals are not", () async {
+        const message = 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
+        final p = Profile(extra: [clock])
+          ..patchReplies = [
+            JsonReply(
+              400,
+              errorBody(
+                'VALIDATION_ERROR',
+                details: [
+                  {'path': 'birthDate', 'message': message},
+                ],
+              ),
+            ),
+            JsonReply(
+              400,
+              errorBody(
+                'VALIDATION_ERROR',
+                details: [
+                  {'path': 'name', 'message': 'Ism juda uzun.'},
+                ],
+              ),
+            ),
+          ];
+        await p.start();
+        final e = await p.editor();
+        e.edit((d) => d.withBirthDate(DateTime(2000, 1, 1)));
+        await e.save();
+        expect(p.edit.status, ProfileEditStatus.failed);
+        expect(p.edit.birthDateError, message);
+        expect(p.edit.draft!.birthDate, DateTime(2000, 1, 1), reason: 'the edit is kept');
+
+        await e.save();
+        expect(p.edit.birthDateError, isNull);
+      });
     });
   });
 

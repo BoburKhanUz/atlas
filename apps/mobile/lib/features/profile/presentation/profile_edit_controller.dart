@@ -2,7 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
+import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/profile/birth_date_rules.dart';
 import '../../../core/profile/profile_data.dart';
 import '../../../core/profile/providers.dart';
 import '../providers.dart';
@@ -23,6 +25,14 @@ class ProfileEditState {
 
   bool get dirty => original != null && draft != null && draft!.patchFrom(original!) != null;
 
+  /// The server's refusal of the birth date (`VALIDATION_ERROR` on
+  /// `birthDate`), shown under the field after a failed save.
+  String? get birthDateError => switch (failure) {
+    ApiHttpFailure(code: ApiErrorCode.validationError || ApiErrorCode.badRequest, :final fieldErrors) =>
+      fieldErrors.where((e) => e.path == 'birthDate').firstOrNull?.message,
+    _ => null,
+  };
+
   ProfileEditState copyWith({
     ProfileEditStatus? status,
     ProfileData? original,
@@ -36,7 +46,7 @@ class ProfileEditState {
   );
 }
 
-/// Name and style/colour preferences. Save = ONE PATCH with only the
+/// Name, birth date and style/colour preferences. Save = ONE PATCH with only the
 /// changed fields (none → no request), then GET again so the screen shows
 /// the server's truth. Never retried automatically.
 class ProfileEditController extends Notifier<ProfileEditState> {
@@ -70,13 +80,20 @@ class ProfileEditController extends Notifier<ProfileEditState> {
     state = state.copyWith(status: ProfileEditStatus.editing, draft: change(draft));
   }
 
+  /// The draft's birth date is of someone under 13 today in Tashkent: the
+  /// field says so and nothing is sent (the server would refuse it).
+  bool tooYoung(ProfileDraft draft) {
+    final birth = draft.birthDate;
+    return birth != null && !oldEnough(birth, tashkentToday(ref.read(birthDateClockProvider)()));
+  }
+
   /// Save (also the explicit Retry). Ignored while saving (double tap).
   Future<void> save() async {
     final original = state.original;
     final draft = state.draft;
     if (original == null || draft == null) return;
     if (state.status != ProfileEditStatus.editing && state.status != ProfileEditStatus.failed) return;
-    if (draft.problem != null) return;
+    if (draft.problem != null || tooYoung(draft)) return;
     final patch = draft.patchFrom(original);
     if (patch == null) {
       state = state.copyWith(status: ProfileEditStatus.saved); // nothing changed: no request

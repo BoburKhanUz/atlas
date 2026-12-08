@@ -22,6 +22,7 @@ class ProfileData {
     this.favoriteColors = const {},
     this.dislikedColors = const {},
     this.createdAt,
+    this.birthDate,
   });
 
   /// Null for an account made by phone sign-in (B9).
@@ -38,6 +39,10 @@ class ProfileData {
   /// When the account was made ("Lookly bilan 2026-yil noyabridan beri").
   final DateTime? createdAt;
 
+  /// The optional birth date, a calendar date (local midnight); null when
+  /// not given. Shown only to its owner, never logged or sent to an AI.
+  final DateTime? birthDate;
+
   ProfileDraft toDraft() => ProfileDraft(
     name: name ?? '',
     nameRequired: name != null,
@@ -45,6 +50,7 @@ class ProfileData {
     dislikedStyles: dislikedStyles,
     favoriteColors: favoriteColors,
     dislikedColors: dislikedColors,
+    birthDate: birthDate,
   );
 
   /// Never prints profile values.
@@ -64,6 +70,7 @@ class ProfileDraft {
     this.dislikedStyles = const {},
     this.favoriteColors = const {},
     this.dislikedColors = const {},
+    this.birthDate,
   });
 
   final String name;
@@ -76,7 +83,20 @@ class ProfileDraft {
   final Set<ColorOption> favoriteColors;
   final Set<ColorOption> dislikedColors;
 
+  /// Null: none (a date the server holds is then cleared on save).
+  final DateTime? birthDate;
+
   ProfileDraft withName(String value) => _copy(name: value);
+
+  ProfileDraft withBirthDate(DateTime? value) => ProfileDraft(
+    name: name,
+    nameRequired: nameRequired,
+    preferredStyles: preferredStyles,
+    dislikedStyles: dislikedStyles,
+    favoriteColors: favoriteColors,
+    dislikedColors: dislikedColors,
+    birthDate: value == null ? null : DateTime(value.year, value.month, value.day),
+  );
 
   /// A value is either liked or disliked, never both (same rule as
   /// onboarding). Adding beyond [ProfileLimits.listMax] is ignored.
@@ -124,8 +144,14 @@ class ProfileDraft {
       if (!setEquals(dislikedColors, original.dislikedColors))
         'dislikedColors': wires(dislikedColors, ColorOption.values, (o) => o.wire),
     };
-    if (!nameChanged && preferences.isEmpty) return null;
-    return {if (nameChanged) 'name': n, if (preferences.isNotEmpty) 'preferences': preferences};
+    final birth = birthDate;
+    final birthChanged = !_sameDay(birth, original.birthDate);
+    if (!nameChanged && preferences.isEmpty && !birthChanged) return null;
+    return {
+      if (nameChanged) 'name': n,
+      if (birthChanged) 'birthDate': birth == null ? null : _wireDate(birth),
+      if (preferences.isNotEmpty) 'preferences': preferences,
+    };
   }
 
   ProfileDraft _copy({
@@ -141,7 +167,15 @@ class ProfileDraft {
     dislikedStyles: dislikedStyles ?? this.dislikedStyles,
     favoriteColors: favoriteColors ?? this.favoriteColors,
     dislikedColors: dislikedColors ?? this.dislikedColors,
+    birthDate: birthDate,
   );
+
+  static bool _sameDay(DateTime? a, DateTime? b) =>
+      a == null || b == null ? a == b : a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// `YYYY-MM-DD`, as the contract's date.
+  static String _wireDate(DateTime d) =>
+      '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   static Set<T> _toggle<T>(Set<T> set, T value) {
     if (set.contains(value)) return {...set}..remove(value);

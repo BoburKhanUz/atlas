@@ -20,9 +20,6 @@ final phoneSignInRepositoryProvider = Provider<PhoneSignInRepository>(
 /// The phone sign-in's two screens share it; it ends when both are left.
 final phoneSignInFlowProvider = NotifierProvider.autoDispose<PhoneSignInFlow, PhoneCodeState>(PhoneSignInFlow.new);
 
-/// The clock for the birth date rules (tests use a fixed one).
-final birthDateClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
-
 final loginControllerProvider = NotifierProvider.autoDispose<LoginController, LoginState>(LoginController.new);
 
 final registerControllerProvider = NotifierProvider.autoDispose<RegisterController, RegisterState>(

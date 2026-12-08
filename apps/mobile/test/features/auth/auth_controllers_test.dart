@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:atlas_mobile/core/legal/providers.dart';
+import 'package:atlas_mobile/core/profile/providers.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/features/auth/data/password_reset_repository.dart';
 import 'package:atlas_mobile/features/auth/presentation/register_controller.dart';
