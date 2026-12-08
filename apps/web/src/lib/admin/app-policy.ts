@@ -78,3 +78,26 @@ export function isoFromTashkentInput(value: string): string | null {
   if (tashkentInputValue(iso) !== value) throw new Error('Vaqt to‘liq sana va vaqt bo‘lsin')
   return iso
 }
+
+const TEXT_FORM = 'Vaqtni kk.oo.yyyy ss:dd ko‘rinishida yozing, masalan 25.12.2026 02:00'
+const TEXT = /^(\d{1,2})\.(\d{1,2})\.(\d{4}) +(\d{1,2}):(\d{2})$/
+
+/** A stored time as the panel writes it, in Tashkent time ("11.12.2026 02:00"); '' for none. */
+export function tashkentTextValue(iso: string | null): string {
+  const input = INPUT.exec(tashkentInputValue(iso))
+  return input === null ? '' : `${input[3]}.${input[2]}.${input[1]} ${input[4]}:${input[5]}`
+}
+
+/** A Tashkent time as typed (kk.oo.yyyy ss:dd) as the API takes it (UTC); null for an empty box. Throws for anything else. */
+export function isoFromTashkentText(text: string): string | null {
+  const t = text.trim()
+  if (t === '') return null
+  const m = TEXT.exec(t)
+  if (!m) throw new Error(TEXT_FORM)
+  const [day, month, year, hour] = [m[1], m[2], m[3], m[4]].map(Number)
+  try {
+    return isoFromTashkentInput(`${year}-${two(month)}-${two(day)}T${two(hour)}:${m[5]}`)
+  } catch {
+    throw new Error(TEXT_FORM)
+  }
+}
