@@ -337,7 +337,7 @@ alerting (SMS, e-mail) does not exist and is not part of P0.
 *Since W3 (`W3.md`) the page has four tabs and one save bar: the "Umumiy versiya" part is
 the "Yangi versiya" card (no app name; the build number under "Qo‘shimcha"), each
 platform's card holds its store link, the minimum version is shown while force update is
-on, the confirmations of one save are shown together, and the maintenance times are typed
+on (while it is off, a minimum still saved is said in one line), the confirmations of one save are shown together, and the maintenance times are typed
 as kk.oo.yyyy ss:dd. What follows is the layout as P0 built it.*
 
 The existing Tizim sozlamalari layout and card style (`apps/web/src/components/admin/settings-page.tsx`)

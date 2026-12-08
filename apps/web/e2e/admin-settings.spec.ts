@@ -64,7 +64,7 @@ test.describe('admin settings', () => {
     await expect(menu.getByText('Tez kunda')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Chiqish' })).toBeInViewport()
 
-    // The first tab is shown; the others' cards are not drawn until chosen.
+    // The first tab is shown; the others' panels are hidden until chosen.
     const tabs = page.getByRole('tablist', { name: 'Sozlamalar bo‘limlari' }).getByRole('tab')
     await expect(tabs).toHaveText(TABS)
     await expect(tab(page, 'Tezkor boshqaruv')).toHaveAttribute('aria-selected', 'true')
@@ -319,6 +319,36 @@ test.describe('admin settings', () => {
     page.once('dialog', (d) => void d.accept())
     await page.getByRole('navigation', { name: 'Asosiy menyu' }).getByRole('link', { name: 'Tizim holati' }).click()
     await expect(page).toHaveURL(/\/admin\/status$/)
+
+    // once off the page, nothing is held: the search goes without asking
+    page.on('dialog', (d) => {
+      asked.push(`unexpected: ${d.message()}`)
+      void d.dismiss()
+    })
+    asked.length = 0
+    await page.getByRole('search').getByRole('searchbox').fill('someone@example.test')
+    await page.getByRole('search').getByRole('searchbox').press('Enter')
+    await expect(page).toHaveURL(/\/admin\/users\?search=/)
+    expect(asked).toEqual([])
+  })
+
+  test('a reload with unsaved edits asks first ("no" keeps the page); saved, it does not', async ({ page }) => {
+    await openSettings(page, 'settings-reload')
+    await show(page, 'Qo‘llab-quvvatlash')
+    await box(page, 'Qo‘llab-quvvatlash', 'E-mail').fill('reload@example.test')
+    const asked: string[] = []
+    page.once('dialog', (d) => {
+      asked.push(d.type())
+      void d.dismiss()
+    })
+    await page.evaluate(() => window.location.reload())
+    await expect.poll(() => asked).toEqual(['beforeunload'])
+    await expect(box(page, 'Qo‘llab-quvvatlash', 'E-mail')).toHaveValue('reload@example.test')
+    await bar(page).getByRole('button', { name: 'Bekor qilish' }).click()
+    await page.reload()
+    await expect(tab(page, 'Qo‘llab-quvvatlash')).toHaveAttribute('aria-selected', 'true')
+    await expect(box(page, 'Qo‘llab-quvvatlash', 'E-mail')).not.toHaveValue('reload@example.test')
+    expect(asked).toEqual(['beforeunload'])
   })
 
   test('an Admin sees the values, "Belgilanmagan" for one not set, and no box, switch or "Saqlash"; a long link stays inside the page', async ({ page }) => {
@@ -351,8 +381,8 @@ test.describe('admin settings', () => {
     await show(page, 'AI byudjeti')
     await expect(region(page, 'AI byudjeti').getByRole('definition')).toHaveText(['$1 500,00'])
     await show(page, 'Mobil ilova')
-    await expect(region(page, 'Android').getByRole('definition')).toHaveText(['Chiqarilmagan', LONG_LINK, 'O‘chirilgan', 'Belgilanmagan'])
-    await expect(region(page, 'iOS').getByRole('definition')).toHaveText(['Chiqarilmagan', 'Belgilanmagan', 'O‘chirilgan', 'Belgilanmagan'])
+    await expect(region(page, 'Android').getByRole('definition')).toHaveText(['Chiqarilmagan', LONG_LINK, 'O‘chirilgan'])
+    await expect(region(page, 'iOS').getByRole('definition')).toHaveText(['Chiqarilmagan', 'Belgilanmagan', 'O‘chirilgan'])
     await expect(bar(page)).toHaveCount(0)
     for (const width of [1280, 390]) {
       await page.setViewportSize({ width, height: 900 })

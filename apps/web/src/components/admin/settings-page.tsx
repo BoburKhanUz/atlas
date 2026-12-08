@@ -84,6 +84,8 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
   const [notice, setNotice] = useState<Notice | null>(null)
   // A refused store-link save is shown in the card of the platform the server names (both links are one PUT).
   const [storesAt, setStoresAt] = useState<Platform | null>(null)
+  // Counts the saves tried (refused on the page or by the server): a release refusal opens "Qo‘shimcha" once per try.
+  const [tries, setTries] = useState(0)
   const [confirming, setConfirming] = useState<string[] | null>(null)
 
   const saved = useMemo(() => savedValues(settings), [settings])
@@ -196,6 +198,7 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
     prepared.current = out
     setErrors(refused)
     setStoresAt(null)
+    setTries((n) => n + 1)
     const first = PART_ORDER.find((p) => refused[p])
     if (first) choose(PART_TAB[first])
     return first === undefined
@@ -234,6 +237,7 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
     refused.forEach((err, key) => (out[key] = errorText(err)))
     setErrors(out)
     setStoresAt(storeRefusalPlatform(refused.get('stores')))
+    setTries((n) => n + 1)
     setBusy(false)
     setConfirming(null)
     const first = PART_ORDER.find((p) => out[p])
@@ -241,7 +245,7 @@ function Settings({ settings, onSaved }: { settings: AdminSettings; onSaved: (pa
     setNotice(first === undefined ? 'saved' : refused.size === prepared.current.length ? 'refused' : 'partly')
   }
 
-  const ctx: Ctx = { settings, values, saved, editable, edit, errors, storesAt, changed }
+  const ctx: Ctx = { settings, values, saved, editable, edit, errors, storesAt, tries, changed }
   return (
     <div className="flex flex-col gap-5">
       <Tabs tab={tab} choose={choose} dirtyTabs={dirtyTabs} />
@@ -288,6 +292,7 @@ type Ctx = {
   edit: <G extends Group, K extends keyof Values[G]>(g: G, key: K, value: Values[G][K]) => void
   errors: Partial<Record<PartKey, string>>
   storesAt: Platform | null
+  tries: number
   changed: (g: Group, field: string) => boolean
 }
 
@@ -444,9 +449,11 @@ function MobileAppTab({ ctx }: { ctx: Ctx }) {
   const { effective } = settings
   // "Qo‘shimcha" holds the build box: a refusal of the release part opens it, so the box it may be about is seen.
   const more = useRef<HTMLDetailsElement>(null)
+  const refusedRelease = errors.release !== undefined
   useEffect(() => {
-    if (errors.release && more.current) more.current.open = true
-  }, [errors])
+    if (refusedRelease && more.current) more.current.open = true
+    // only a new try opens it: typing in a box after the admin closed it does not
+  }, [ctx.tries])
   return (
     <div className="flex flex-col gap-4">
       {(effective.policy !== 'ok' || effective.invalidKeys.length > 0) && (
@@ -512,7 +519,7 @@ function PlatformCard({ platform, ctx }: { platform: Platform; ctx: Ctx }) {
           </div>
           <div className="flex flex-col gap-3 rounded-xl bg-secondary/40 p-3">
             <Switch label={t('forceUpdate')} hint={t('forceUpdateHint')} checked={v.forceUpdate} onChange={(on) => edit(platform, 'forceUpdate', on)} />
-            {!v.forceUpdate && v.minimumVersion.trim() !== '' && <p className="text-sm text-muted-foreground">{t('minimumKept', { version: v.minimumVersion.trim() })}</p>}
+            {!v.forceUpdate && policy.minimumVersion !== null && v.minimumVersion === ctx.saved[platform].minimumVersion && <MinimumKept version={policy.minimumVersion} />}
             {v.forceUpdate && (
               <Field label={t('minimumVersion')} hint={t('minimumVersionHint')} value={v.minimumVersion} maxLength={14} inputMode="decimal" autoComplete="off" spellCheck={false} onChange={(e) => edit(platform, 'minimumVersion', e.target.value)} />
             )}
@@ -530,8 +537,9 @@ function PlatformCard({ platform, ctx }: { platform: Platform; ctx: Ctx }) {
             <Row label={t('status')}>{RELEASE_STATUS_LABELS[policy.status]}</Row>
             <Row label={t('storeLink')}>{ctx.saved[platform].storeUrl || <NotSet />}</Row>
             <Row label={t('forceUpdate')}>{policy.forceUpdate ? t('on') : t('off')}</Row>
-            <Row label={t('minimumVersion')}>{policy.minimumVersion ?? <NotSet />}</Row>
+            {policy.forceUpdate && <Row label={t('minimumVersion')}>{policy.minimumVersion ?? <NotSet />}</Row>}
           </dl>
+          {!policy.forceUpdate && policy.minimumVersion !== null && <MinimumKept version={policy.minimumVersion} />}
           {ctx.saved[platform].storeUrl !== '' && !policy.storeUrlMatchesApp && <StoreLinkCheck />}
         </>
       )}
@@ -585,6 +593,12 @@ function BudgetTab({ ctx }: { ctx: Ctx }) {
       )}
     </Section>
   )
+}
+
+/** A minimum still saved while force update is off: it does nothing until force update is on again. */
+function MinimumKept({ version }: { version: string }) {
+  const t = useTranslations('admin.settings')
+  return <p className="text-sm text-muted-foreground">{t('minimumKept', { version })}</p>
 }
 
 /** A saved store link that is not Lookly's own page (the server's check: P0-app-policy.md, V12). */

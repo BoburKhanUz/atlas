@@ -20,7 +20,7 @@ const tAdmin = createTranslator({ locale: 'uz', messages: uzMessages, namespace:
 const BASE = '/api/admin/v1'
 
 /** A refusal's detail: the request member it is about ("appStore") and its Uzbek words. */
-export type AdminErrorDetail = { path: string; message: string }
+type AdminErrorDetail = { path: string; message: string }
 
 export class AdminApiError extends Error {
   readonly code: string

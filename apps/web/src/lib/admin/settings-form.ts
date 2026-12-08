@@ -105,7 +105,7 @@ export function partRequest(p: PartKey, v: Values, messages: { buildInvalid: str
   }
 }
 
-export type ForceUpdateNeed = 'released' | 'store' | 'latest' | 'minimum'
+type ForceUpdateNeed = 'released' | 'store' | 'latest' | 'minimum'
 
 /** What a platform's force update still lacks, read from the boxes as they are now (the server checks the same: P0-app-policy.md); none while it is off. */
 export function forceUpdateNeeds(v: PlatformValues, latestVersion: string): ForceUpdateNeed[] {
