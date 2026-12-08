@@ -52,6 +52,8 @@
   /* The admin panel's shadows: a soft violet from the brand colours. */
   --shadow-card: 0 8px 24px color-mix(in srgb, var(--primary) 7%, transparent), 0 1px 3px color-mix(in srgb, var(--foreground) 4%, transparent);
   --shadow-pop: 0 4px 14px color-mix(in srgb, var(--primary) 6%, transparent);
+  /* The reset-link and not-found cards: a hairline lift from the text colour. */
+  --shadow-surface: 0 1px 2px color-mix(in srgb, var(--foreground) 4%, transparent), 0 0 0 0.5px color-mix(in srgb, var(--foreground) 2%, transparent);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -128,11 +130,6 @@
     letter-spacing: -0.011em;
   }
 
-  /* App shell: mobile = centered column + bottom nav; ≥md = sidebar layout */
-  .app-shell {
-    background: var(--background);
-  }
-
   /* Visible keyboard focus for every interactive element (a11y). Components
      that draw their own focus-visible ring override this via utilities. */
   :where(a, button, [role="button"], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])):focus-visible {
@@ -140,13 +137,12 @@
     outline-offset: 2px;
   }
 
-  /* Premium typography helpers */
-  .display-xl {
-    font-size: clamp(2rem, 6vw, 3rem);
-    line-height: 1.05;
-    letter-spacing: -0.035em;
-    font-weight: 600;
+  ::selection {
+    background: var(--secondary);
+    color: var(--foreground);
   }
+
+  /* Premium typography helpers */
   .display-lg {
     font-size: clamp(1.5rem, 4.5vw, 2rem);
     line-height: 1.1;
@@ -165,30 +161,6 @@
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius-lg);
-    box-shadow: 0 1px 2px rgba(17, 17, 17, 0.04), 0 0 0 0.5px rgba(17, 17, 17, 0.02);
-  }
-
-  /* Bottom navigation: floating, no harsh border, subtle blur */
-  .nav-bar {
-    background: rgba(255, 255, 255, 0.92);
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    border: 1px solid var(--border);
-    box-shadow: 0 4px 24px rgba(17, 17, 17, 0.06);
-  }
-
-  /* Hide scrollbar but keep scroll functionality (for horizontal category tabs) */
-  .no-scrollbar::-webkit-scrollbar { display: none; }
-  .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-
-  /* Skeleton shimmer used during AI analysis — subtle, premium */
-  .skeleton-shimmer {
-    background: linear-gradient(90deg, #F4F4F2 25%, #FFFFFF 37%, #F4F4F2 63%);
-    background-size: 400% 100%;
-    animation: shimmer 1.4s ease infinite;
-  }
-  @keyframes shimmer {
-    0% { background-position: 100% 50%; }
-    100% { background-position: 0 50%; }
+    box-shadow: var(--shadow-surface);
   }
 }

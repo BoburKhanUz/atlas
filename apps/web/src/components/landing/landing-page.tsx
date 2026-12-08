@@ -49,16 +49,16 @@ export async function LandingPage() {
           <ul className="flex items-center gap-10 text-sm font-semibold">
             {navLinks.map((l) => (
               <li key={l.href}>
-                <a href={l.href} className="hover:text-primary">{l.label}</a>
+                <a href={l.href} className="hover:text-primary active:opacity-70">{l.label}</a>
               </li>
             ))}
           </ul>
         </nav>
-        <a href={`#${SECTIONS.download}`} className="hidden rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-md hover:bg-[var(--landing-accent-strong)] md:inline-block" style={{ ['--landing-accent-strong' as string]: BRAND.accentStrong }}>
+        <a href={`#${SECTIONS.download}`} className="hidden rounded-full bg-primary px-5 py-2.5 text-sm font-bold text-white shadow-md hover:bg-[var(--landing-accent-strong)] active:bg-[var(--landing-accent-strong)] active:opacity-90 md:inline-block" style={{ ['--landing-accent-strong' as string]: BRAND.accentStrong }}>
           {t('nav.download')}
         </a>
         <details className="group relative md:hidden">
-          <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full [&::-webkit-details-marker]:hidden">
+          <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full active:bg-secondary [&::-webkit-details-marker]:hidden">
             <Menu aria-hidden className="size-6" />
             <span className="sr-only">{t('nav.menu')}</span>
           </summary>
@@ -66,7 +66,7 @@ export async function LandingPage() {
             <ul className="flex flex-col text-base font-semibold">
               {[...navLinks, { href: `#${SECTIONS.download}`, label: t('nav.download') }].map((l) => (
                 <li key={l.href}>
-                  <a href={l.href} className="block rounded-xl px-4 py-3 hover:bg-secondary">{l.label}</a>
+                  <a href={l.href} className="block rounded-xl px-4 py-3 hover:bg-secondary active:bg-secondary">{l.label}</a>
                 </li>
               ))}
             </ul>
@@ -78,7 +78,7 @@ export async function LandingPage() {
         {/* Hero */}
         <section className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-16 pt-6 sm:px-6 md:grid-cols-2 md:pt-12">
           <div>
-            <h1 className="text-[2.6rem] font-extrabold leading-[1.05] tracking-tight sm:text-6xl">{t('hero.title')}</h1>
+            <h1 className="text-balance text-[2.6rem] font-extrabold leading-[1.05] tracking-tight sm:text-6xl">{t('hero.title')}</h1>
             <p className="mt-3 text-2xl font-bold leading-tight sm:text-3xl" style={{ color: BRAND.accentBright }}>{t('hero.subtitle')}</p>
             <p className="mt-4 max-w-md text-base leading-relaxed text-muted-foreground sm:text-lg">{t('hero.text')}</p>
             <div className="mt-7">
@@ -97,10 +97,10 @@ export async function LandingPage() {
 
         {/* Features */}
         <section id={SECTIONS.features} aria-labelledby="features-title" className="mx-auto max-w-6xl scroll-mt-4 px-4 pb-16 sm:px-6">
-          <h2 id="features-title" className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t('features.title')}</h2>
+          <h2 id="features-title" className="text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">{t('features.title')}</h2>
           <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {features.map((f) => (
-              <li key={f.title} className="flex gap-4 rounded-3xl border border-border bg-card p-5 shadow-[0_8px_24px_rgba(31,17,71,0.06)] lg:flex-col">
+              <li key={f.title} className="flex gap-4 rounded-3xl border border-border bg-card p-5 shadow-card lg:flex-col">
                 <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-secondary text-primary">
                   <f.icon aria-hidden className="size-7" />
                 </span>
@@ -115,7 +115,7 @@ export async function LandingPage() {
 
         {/* How it works */}
         <section id={SECTIONS.how} aria-labelledby="how-title" className="mx-auto max-w-6xl scroll-mt-4 px-4 pb-16 sm:px-6">
-          <h2 id="how-title" className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t('how.title')}</h2>
+          <h2 id="how-title" className="text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">{t('how.title')}</h2>
           <ol className="mt-8 grid gap-6 md:grid-cols-3 md:gap-10">
             {steps.map((s, i) => (
               <li key={s.text} className="relative flex items-center gap-4 md:flex-col md:text-center">
@@ -139,7 +139,7 @@ export async function LandingPage() {
           <div className="flex flex-col items-start gap-6 rounded-3xl p-6 sm:flex-row sm:items-center sm:p-8" style={{ background: BRAND.accentSoft }}>
             <Image src="/landing/shield.webp" alt="" width={296} height={348} className="h-auto w-20 shrink-0 sm:w-28" />
             <div>
-              <h2 id="privacy-title" className="text-2xl font-extrabold tracking-tight sm:text-3xl">{t('privacy.title')}</h2>
+              <h2 id="privacy-title" className="text-balance text-2xl font-extrabold tracking-tight sm:text-3xl">{t('privacy.title')}</h2>
               <ul className="mt-4 grid gap-3 text-base md:grid-cols-3 md:gap-6">
                 {[t('privacy.selfie'), t('privacy.photos'), t('privacy.delete')].map((line) => (
                   <li key={line} className="flex items-start gap-2">
@@ -156,7 +156,7 @@ export async function LandingPage() {
         <section id={SECTIONS.download} aria-labelledby="download-title" className="mx-auto max-w-6xl scroll-mt-4 px-4 pb-16 sm:px-6">
           <div className="relative grid items-center gap-8 overflow-hidden rounded-3xl px-6 py-10 text-white sm:px-10 md:grid-cols-[1fr_auto]" style={{ background: `linear-gradient(120deg, ${BRAND.ink}, ${BRAND.accentStrong})` }}>
             <div>
-              <h2 id="download-title" className="max-w-md text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{t('banner.title')}</h2>
+              <h2 id="download-title" className="text-balance max-w-md text-3xl font-extrabold leading-tight tracking-tight sm:text-4xl">{t('banner.title')}</h2>
               <div className="mt-6">
                 <StoreBadges links={storeLinks} labels={badgeLabels} size="lg" tone="dark" />
               </div>
@@ -167,13 +167,13 @@ export async function LandingPage() {
 
         {/* Questions and answers */}
         <section id={SECTIONS.faq} aria-labelledby="faq-title" className="mx-auto max-w-6xl scroll-mt-4 px-4 pb-16 sm:px-6">
-          <h2 id="faq-title" className="text-3xl font-extrabold tracking-tight sm:text-4xl">{t('faq.title')}</h2>
+          <h2 id="faq-title" className="text-balance text-3xl font-extrabold tracking-tight sm:text-4xl">{t('faq.title')}</h2>
           <div className="mt-6 flex flex-col gap-3">
             {faq.map((item) => (
               <details key={item.q} className="group rounded-2xl border border-border bg-card">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 text-base font-bold [&::-webkit-details-marker]:hidden">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-2xl px-5 py-4 text-base font-bold active:bg-secondary [&::-webkit-details-marker]:hidden">
                   {item.q}
-                  <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180" />
+                  <ChevronDown aria-hidden className="size-5 shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" />
                 </summary>
                 <p className="px-5 pb-5 leading-relaxed text-muted-foreground">{item.a}</p>
               </details>
@@ -189,9 +189,9 @@ export async function LandingPage() {
             <span className="text-sm text-muted-foreground">{t('footer.tagline')}</span>
           </div>
           <ul className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-            <li><Link href="/privacy" className="hover:text-primary">{t('footer.privacy')}</Link></li>
-            <li><Link href="/terms" className="hover:text-primary">{t('footer.terms')}</Link></li>
-            <li><Link href="/delete-account" className="hover:text-primary">{t('footer.deleteAccount')}</Link></li>
+            <li><Link href="/privacy" className="hover:text-primary active:opacity-70">{t('footer.privacy')}</Link></li>
+            <li><Link href="/terms" className="hover:text-primary active:opacity-70">{t('footer.terms')}</Link></li>
+            <li><Link href="/delete-account" className="hover:text-primary active:opacity-70">{t('footer.deleteAccount')}</Link></li>
           </ul>
           <p className="text-sm text-muted-foreground">{t('footer.copyright', { year: new Date().getFullYear() })}</p>
         </div>
