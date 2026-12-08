@@ -55,7 +55,7 @@ class EditState {
   );
 }
 
-/// Edits the detected attributes of one item: one PATCH per Save with only
+/// Corrects the analysed attributes of one item: one PATCH per Save with only
 /// the changed fields (nothing when nothing changed); never retried
 /// automatically; 401 goes through the session layer.
 class EditItemController extends Notifier<EditState> {

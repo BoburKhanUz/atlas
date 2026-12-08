@@ -16,6 +16,7 @@ import '../domain/auth_validators.dart';
 import '../providers.dart';
 import 'birth_date_field.dart';
 import 'password_rules.dart';
+import 'register_controller.dart';
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
@@ -43,15 +44,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   Future<void> _submit() async {
     if (!(_form.currentState?.validate() ?? false)) return;
-    final controller = ref.read(registerControllerProvider.notifier);
-    // Under 13: the field says so; nothing is sent.
-    if (controller.tooYoung(_birthDate)) {
-      final field = _birthDateKey.currentContext;
-      if (field != null) await Scrollable.ensureVisible(field, duration: AtlasMotion.of(context, AtlasMotion.normal));
-      return;
-    }
-    TextInput.finishAutofillContext();
-    await controller.submit(name: _name.text, email: _email.text, password: _password.text, birthDate: _birthDate);
+    final outcome = await ref
+        .read(registerControllerProvider.notifier)
+        .submit(
+          name: _name.text,
+          email: _email.text,
+          password: _password.text,
+          birthDate: _birthDate,
+          onGoingAhead: TextInput.finishAutofillContext,
+        );
+    // Sent or not, there is nothing more to do here: the router leaves on
+    // success, and a failure is in the notifier's state.
+    if (!mounted || outcome != RegisterSubmit.tooYoung) return;
+    // Under 13: the field says why; the page goes to it.
+    final field = _birthDateKey.currentContext;
+    if (field == null || !field.mounted) return;
+    await Scrollable.ensureVisible(field, duration: AtlasMotion.of(context, AtlasMotion.normal));
   }
 
   @override

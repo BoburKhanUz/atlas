@@ -8,7 +8,7 @@ import '../domain/conversation.dart';
 /// Limits of `StylistChatRequest`.
 abstract final class StylistLimits {
   static const maxMessage = 2000;
-  static const maxEvent = 60;
+  static const maxOccasion = 60;
 
   /// The text to send (trimmed), or null when it is empty or too long. The
   /// length is counted like the server (UTF-16 code units).
@@ -30,14 +30,15 @@ class StylistRepository {
     required String message,
     required String idempotencyKey,
     String? conversationId,
-    String? event,
+    String? occasion,
     WeatherFields? weather,
   }) async {
     final request = StylistChatRequest(
       (b) => b
         ..message = message
         ..conversationId = conversationId
-        ..event = event
+        // The contract names the occasion `event`.
+        ..event = occasion
         ..weather = weather == null
             ? null
             : (StylistChatRequestWeatherBuilder()

@@ -24,7 +24,7 @@ import 'edit_item_controller.dart';
 import 'item_images.dart';
 import 'review_panel.dart';
 
-/// Correct the detected attributes (the owner's mockup
+/// Correct the analysed attributes (the owner's mockup
 /// `design/m5-edit-item.png`): the item with how many attributes to check,
 /// then one card per attribute with its choices. Only valid contract values
 /// can be chosen (no "clear"); "Saqlash" sends one PATCH with just the

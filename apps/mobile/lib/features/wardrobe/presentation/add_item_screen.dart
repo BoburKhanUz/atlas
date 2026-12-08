@@ -17,7 +17,7 @@ import 'wardrobe_messages.dart';
 
 /// Add a garment (the owner's mockup `design/m5-add-item.png`): camera or
 /// gallery → prepared on the device → preview → upload (progress) →
-/// analysing → the detected item, or a clear failure with Retry (same
+/// analysing → the analysed item, or a clear failure with Retry (same
 /// upload) or "choose another photo".
 class AddItemScreen extends ConsumerWidget {
   const AddItemScreen({super.key});
