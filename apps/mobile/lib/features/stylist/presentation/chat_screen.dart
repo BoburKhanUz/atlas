@@ -40,7 +40,7 @@ class ChatScreen extends ConsumerStatefulWidget {
 class _ChatScreenState extends ConsumerState<ChatScreen> {
   final _draft = TextEditingController();
   final _focus = FocusNode();
-  String? _event;
+  String? _occasion;
 
   @override
   void dispose() {
@@ -51,7 +51,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _send() async {
     final c = ref.read(chatControllerProvider(widget.chatKey).notifier);
-    var result = await c.send(_draft.text, event: _event);
+    var result = await c.send(_draft.text, occasion: _occasion);
     if (result == SendResult.needsConfirmation && mounted) {
       final ok = await showDialog<bool>(
         context: context,
@@ -65,7 +65,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           confirmKey: Key('chat.confirmResend'),
         ),
       );
-      if (ok == true) result = await c.send(_draft.text, event: _event, confirmResend: true);
+      if (ok == true) result = await c.send(_draft.text, occasion: _occasion, confirmResend: true);
     }
   }
 
@@ -218,8 +218,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           focus: _focus,
                           state: s,
                           enabled: on,
-                          event: _event,
-                          onEvent: (e) => setState(() => _event = e),
+                          occasion: _occasion,
+                          onOccasion: (o) => setState(() => _occasion = o),
                           onSend: _send,
                         ),
                       ],
@@ -586,8 +586,8 @@ class _Composer extends ConsumerWidget {
     required this.focus,
     required this.state,
     required this.enabled,
-    required this.event,
-    required this.onEvent,
+    required this.occasion,
+    required this.onOccasion,
     required this.onSend,
   });
   final TextEditingController draft;
@@ -599,8 +599,8 @@ class _Composer extends ConsumerWidget {
 
   /// False while the stylist is switched off: nothing can be written.
   final bool enabled;
-  final String? event;
-  final void Function(String?) onEvent;
+  final String? occasion;
+  final void Function(String?) onOccasion;
   final VoidCallback onSend;
 
   @override
@@ -610,7 +610,7 @@ class _Composer extends ConsumerWidget {
     final writable = enabled && !sending;
     final weather = ref.watch(weatherControllerProvider.notifier).freshWeather;
     ref.watch(weatherControllerProvider);
-    const events = [null, ...outfitOccasions];
+    const choices = [null, ...outfitOccasions];
     // With large text the composer would take about 40% of a small screen:
     // there the pencil makes room for the placeholder and the note folds to
     // one line.
@@ -623,14 +623,14 @@ class _Composer extends ConsumerWidget {
         children: [
           LooklyPillRow(
             pills: [
-              for (final o in events)
+              for (final o in choices)
                 LooklyPill(
-                  key: Key('chat.event.${o ?? 'none'}'),
+                  key: Key('chat.occasion.${o ?? 'none'}'),
                   label: o == null ? 'Tadbirsiz' : OutfitLabels.occasion(o),
-                  selected: event == o,
+                  selected: occasion == o,
                 ),
             ],
-            onSelected: writable ? (i) => onEvent(events[i]) : null,
+            onSelected: writable ? (i) => onOccasion(choices[i]) : null,
           ),
           const SizedBox(height: AtlasSpacing.xs),
           Padding(

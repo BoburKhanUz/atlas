@@ -149,6 +149,22 @@ void main() {
       expect(a.h.backend.calls(P.register), 0);
     });
 
+    test('registration: closing during the documents load says nothing was sent', () async {
+      final a = _Auth();
+      await a.start();
+      final documents = Completer<FakeReply>();
+      a.h.backend.handlers[P.legal] = (_) => documents.future;
+      a.c.invalidate(legalDocumentsProvider);
+      final running = a.c
+          .read(registerControllerProvider.notifier)
+          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      await pumpEventQueue();
+      await a.leave();
+      documents.complete(JsonReply(200, legalJson()));
+      expect(await running, RegisterSubmit.notSent);
+      expect(a.h.backend.calls(P.register), 0);
+    });
+
     test('reset request: the late answer touches no disposed state', () async {
       final a = _Auth();
       await a.start();
@@ -256,6 +272,45 @@ void main() {
       final s = a.c.read(registerControllerProvider);
       expect(s.error, isNotNull);
       expect(s.loadingLegal, isFalse);
+      expect(a.h.backend.calls(P.register), 0);
+    });
+  });
+
+  group('RegisterController outcome', () {
+    test('sent and refused: sent, the refusal in the state', () async {
+      final a = _Auth();
+      await a.start();
+      a.h.backend.script(P.register, [JsonReply(409, errorBody('CONFLICT'))]);
+      final outcome = await a.c
+          .read(registerControllerProvider.notifier)
+          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      expect(outcome, RegisterSubmit.sent);
+      expect(a.h.backend.calls(P.register), 1);
+    });
+
+    test('a second tap while registering: nothing more was sent', () async {
+      final a = _Auth();
+      await a.start();
+      final gate = a.h.backend.gates[P.register] = Gate();
+      a.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
+      final ctl = a.c.read(registerControllerProvider.notifier);
+      final first = ctl.submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      await pumpEventQueue();
+      expect(await ctl.submit(name: '', email: 'n@test.local', password: 'long-enough-pw1'), RegisterSubmit.notSent);
+      gate.open();
+      expect(await first, RegisterSubmit.sent);
+      expect(a.h.backend.calls(P.register), 1);
+    });
+
+    test('documents that cannot be loaded: nothing was sent, the state says why', () async {
+      final a = _Auth();
+      await a.start();
+      a.h.backend.handlers[P.legal] = (_) => throw StateError('a bug');
+      final outcome = await a.c
+          .read(registerControllerProvider.notifier)
+          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      expect(outcome, RegisterSubmit.notSent);
+      expect(a.c.read(registerControllerProvider).error, isNotNull);
       expect(a.h.backend.calls(P.register), 0);
     });
   });

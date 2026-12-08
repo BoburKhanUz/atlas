@@ -126,7 +126,7 @@ void main() {
       final ch = Chat();
       await ch.start();
       await ch.c.read(weatherControllerProvider.notifier).chooseCity(Cities.all.first);
-      await ch.ctl.send('Nima kiyay?', event: 'wedding');
+      await ch.ctl.send('Nima kiyay?', occasion: 'wedding');
       expect(ch.bodies.last, {'message': 'Nima kiyay?', 'event': 'wedding', 'weather': weatherUsedJson()});
       ch.clock = DateTime.utc(2026, 10, 5, 10, 30); // fetchedAt 10:00 + 30 min → stale
       await ch.ctl.send('Yana?');
@@ -255,7 +255,7 @@ void main() {
       ch.h.backend.script(P.chat, [TransportFailure(DioExceptionType.receiveTimeout), JsonReply(200, chatJson('c1'))]);
       await ch.start();
       await ch.c.read(weatherControllerProvider.notifier).chooseCity(Cities.all.first);
-      expect(await ch.ctl.send('Salom', event: 'work'), SendResult.unknown);
+      expect(await ch.ctl.send('Salom', occasion: 'work'), SendResult.unknown);
       ch.clock = DateTime.utc(
         2026,
         10,
@@ -263,7 +263,7 @@ void main() {
         10,
         40,
       ); // weather is stale by now: the repeat still carries the original snapshot
-      expect(await ch.ctl.send('Salom', event: 'work', confirmResend: true), SendResult.sent);
+      expect(await ch.ctl.send('Salom', occasion: 'work', confirmResend: true), SendResult.sent);
       expect(keyOf(ch, 1), keyOf(ch, 0));
       expect(ch.bodies[1], ch.bodies[0]);
       expect(ch.state.messages.where((m) => m.fromUser), hasLength(1));

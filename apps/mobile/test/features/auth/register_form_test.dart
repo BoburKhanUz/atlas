@@ -2,6 +2,7 @@ import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/features/auth/domain/auth_validators.dart';
 import 'package:atlas_mobile/features/auth/domain/birth_date_rules.dart';
+import 'package:atlas_mobile/features/auth/presentation/register_controller.dart';
 import 'package:atlas_mobile/features/auth/providers.dart';
 import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/semantics.dart' show CustomSemanticsAction, SemanticsAction;
@@ -31,6 +32,24 @@ Future<void> turn(WidgetTester tester, String wheel, int rows) async {
   await g.up();
   for (var i = 0; i < 40; i++) {
     await tester.pump(const Duration(milliseconds: 30));
+  }
+}
+
+/// A registration notifier that answers every submit with "under 13", as
+/// the real one does for such a date: the screen acts on that answer.
+class _UnderThirteen extends RegisterController {
+  int submits = 0;
+
+  @override
+  Future<RegisterSubmit> submit({
+    required String name,
+    required String email,
+    required String password,
+    DateTime? birthDate,
+    VoidCallback? onGoingAhead,
+  }) async {
+    submits++;
+    return RegisterSubmit.tooYoung;
   }
 }
 
@@ -353,6 +372,28 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(tester.getRect(field).top, greaterThanOrEqualTo(0));
+      expect(app.h.backend.calls(P.register), 0);
+    });
+
+    testWidgets('the notifier says under 13: the screen asked it, and brings the date field into view', (tester) async {
+      tester.view.physicalSize = const Size(320 * 3, 480 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final register = _UnderThirteen();
+      final app = LegalApp(tester, overrides: [registerControllerProvider.overrideWith(() => register)]);
+      await app.start(AtlasRoutes.register);
+      await app.fillRegister();
+      await app.tickConsent();
+      await tester.ensureVisible(find.byKey(const Key('register.submit')));
+      await app.settle();
+      final field = find.byKey(const Key('register.birthDate'));
+      expect(tester.getRect(field).top, lessThan(0), reason: 'the field is above the screen before the tap');
+      await tester.tap(find.byKey(const Key('register.submit')));
+      await tester.pump();
+      await tester.pump();
+      expect(register.submits, 1, reason: 'the notifier decides, not the screen');
+      expect(tester.getRect(field).top, greaterThanOrEqualTo(0));
+      expect(find.text(_tooYoung), findsNothing, reason: 'the field says it only for a date it holds');
       expect(app.h.backend.calls(P.register), 0);
     });
   });

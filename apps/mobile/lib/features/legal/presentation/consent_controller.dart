@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/legal/legal_version.dart';
 import '../../../core/legal/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
@@ -36,10 +37,7 @@ class ConsentController extends Notifier<ConsentState> {
     // was, even if the screen closed meanwhile.
     final legalRepository = ref.read(legalRepositoryProvider);
     try {
-      // The version of the texts behind the links is the one accepted.
-      if (ref.read(legalDocumentsProvider).hasError) ref.invalidate(legalDocumentsProvider);
-      final legal = await ref.read(legalDocumentsProvider.future);
-      await legalRepository.accept(version: legal.version);
+      await legalRepository.accept(version: await currentLegalVersion(ref));
       if (!ref.mounted) return;
       ref.read(consentGateProvider).markAccepted();
       if (ref.mounted) state = ConsentState(consentResets: state.consentResets);
@@ -47,15 +45,9 @@ class ConsentController extends Notifier<ConsentState> {
       final f = failureOf(error, stack);
       AppLog.info('consent not accepted: ${f.describe()}');
       if (!ref.mounted) return;
-      var resets = state.consentResets;
-      if (f is ApiHttpFailure && f.fieldErrors.any((e) => e.path == 'acceptedLegalVersion')) {
-        // Changed again since they were loaded: load the new texts and ask again.
-        ref.invalidate(legalDocumentsProvider);
-        resets++;
-      }
       state = ConsentState(
         error: f is ApiHttpFailure && f.fieldErrors.isNotEmpty ? f.fieldErrors.first.message : f.userMessage,
-        consentResets: resets,
+        consentResets: consentResetsAfter(ref, f, state.consentResets),
       );
     }
   }

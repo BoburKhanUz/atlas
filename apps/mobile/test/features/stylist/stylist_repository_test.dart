@@ -32,7 +32,7 @@ void main() {
         message: 'Nima kiyay?',
         idempotencyKey: 'key-1',
         conversationId: 'c7',
-        event: 'work',
+        occasion: 'work',
         weather: (
           temperature: 9,
           feelsLike: 6.5,

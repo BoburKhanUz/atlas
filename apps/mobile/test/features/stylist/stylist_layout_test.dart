@@ -69,7 +69,7 @@ void main() {
       expectWhole(tester, suggestion, 'a suggestion');
       expect(tester.getSize(find.byKey(const Key('chat.send'))), const Size(52, 52));
       expect(tester.getSize(find.byKey(const Key('chat.back'))), const Size(48, 48));
-      expect(tester.getSize(find.byKey(const Key('chat.event.work'))).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(find.byKey(const Key('chat.occasion.work'))).height, greaterThanOrEqualTo(48));
       if (scale <= 1.3) {
         expectWhole(tester, find.byKey(const Key('chat.disclosure')), 'the disclosure');
       } else {
@@ -146,7 +146,7 @@ void main() {
       // The composer (the occasions, the input, the note with its 48 pt
       // toggle) within a third of the screen (it took about 40% before):
       // the conversation keeps the rest.
-      final composerTop = tester.getRect(find.byKey(const Key('chat.event.none'))).top;
+      final composerTop = tester.getRect(find.byKey(const Key('chat.occasion.none'))).top;
       final composerBottom = tester.getRect(find.byKey(const Key('chat.disclosure.toggle'))).bottom;
       expect(composerBottom - composerTop, lessThanOrEqualTo(h / 3));
 

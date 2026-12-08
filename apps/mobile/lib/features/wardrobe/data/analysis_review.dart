@@ -1,7 +1,7 @@
 import '../../../core/analysis/confidence_rules.dart';
 import '../domain/wardrobe_item.dart';
 
-/// The detected attributes of a wardrobe item: the PATCHable fields of the
+/// The analysed attributes of a wardrobe item: the PATCHable fields of the
 /// contract and the server's confidence key for each (`color` → `colors`).
 enum ItemAttribute {
   category('category', 'category'),

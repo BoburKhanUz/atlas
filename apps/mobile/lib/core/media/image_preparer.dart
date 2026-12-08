@@ -173,7 +173,7 @@ class ImagePreparer {
   }
 
   /// The multipart file name: the picked name without its extension (a
-  /// detection hint for the backend), letters/digits/_-/. only, ".jpg".
+  /// hint for the server's analysis), letters/digits/_-/. only, ".jpg".
   static String uploadFileName(String? original) {
     var base = (original ?? '').split(RegExp(r'[/\\]')).last;
     final dot = base.lastIndexOf('.');

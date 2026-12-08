@@ -154,7 +154,7 @@ void main() {
     expect(find.textContaining('eslab qolishi mumkin'), findsOneWidget);
     app.h.backend.gates[P.chat] = Gate();
     await app.type('Bugun nima kiyay?');
-    await app.tap(find.byKey(const Key('chat.event.work')));
+    await app.tap(find.byKey(const Key('chat.occasion.work')));
     await app.tap(find.byKey(const Key('chat.send')));
     expect(find.byKey(const Key('chat.typing')), findsOneWidget);
     expect(find.byKey(const Key('chat.pending')), findsOneWidget);

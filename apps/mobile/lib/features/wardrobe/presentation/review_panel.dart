@@ -78,7 +78,7 @@ class ReviewBanner extends StatelessWidget {
   }
 }
 
-/// The detected attributes in one card (the item mockup): the name on the
+/// The analysed attributes in one card (the item mockup): the name on the
 /// left, the value in bold on the right half. An attribute the AI was unsure
 /// of and the user has not settled has an amber dot (read as its confidence)
 /// and "To‘g‘ri" / "Tuzatish" under its name; a corrected one says "Siz

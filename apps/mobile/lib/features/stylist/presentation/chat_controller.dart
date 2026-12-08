@@ -113,7 +113,7 @@ enum SendResult { sent, invalid, blocked, needsConfirmation, failed, unknown }
 
 /// One send exactly as it went out, kept after an unknown outcome so that a
 /// confirmed re-send repeats it with the same Idempotency-Key.
-typedef _Outgoing = ({String key, String message, String? conversationId, String? event, WeatherFields? weather});
+typedef _Outgoing = ({String key, String message, String? conversationId, String? occasion, WeatherFields? weather});
 
 /// One conversation. Sending is ONE POST per explicit action, never retried
 /// automatically; the draft stays in the composer until the server
@@ -162,7 +162,7 @@ class ChatController extends Notifier<ChatState> {
   /// and the weather when it is fresh. After an unknown outcome the user
   /// must confirm ([confirmResend]) that sending again may duplicate.
   /// Nothing is sent while the owner has the stylist switched off.
-  Future<SendResult> send(String draft, {String? event, bool confirmResend = false}) async {
+  Future<SendResult> send(String draft, {String? occasion, bool confirmResend = false}) async {
     final message = StylistLimits.validMessage(draft);
     if (message == null) return SendResult.invalid;
     if (state.busy || state.status != ChatStatus.ready) return SendResult.blocked;
@@ -171,18 +171,18 @@ class ChatController extends Notifier<ChatState> {
     final switches = ref.read(featureSwitchesProvider.notifier);
     if (!switches.isOn(AppFeature.stylist)) return SendResult.blocked;
     if (state.resendNeedsConfirmation && !confirmResend) return SendResult.needsConfirmation;
-    final sendEvent = event != null && event.length <= StylistLimits.maxEvent ? event : null;
+    final sendOccasion = occasion != null && occasion.length <= StylistLimits.maxOccasion ? occasion : null;
     final previous = _unknown;
     // A confirmed re-send of the same text repeats the lost request exactly
     // (same key, conversation, occasion and weather): the server then returns
     // the stored answer if the first attempt had succeeded.
-    final out = previous != null && confirmResend && previous.message == message && previous.event == sendEvent
+    final out = previous != null && confirmResend && previous.message == message && previous.occasion == sendOccasion
         ? previous
         : (
             key: newIdempotencyKey(),
             message: message,
             conversationId: state.conversationId,
-            event: sendEvent,
+            occasion: sendOccasion,
             weather: switch (ref.read(weatherControllerProvider.notifier).freshWeather) {
               final w? => weatherFieldsOf(w),
               null => null,
@@ -195,7 +195,7 @@ class ChatController extends Notifier<ChatState> {
         message: out.message,
         idempotencyKey: out.key,
         conversationId: out.conversationId,
-        event: out.event,
+        occasion: out.occasion,
         weather: out.weather,
       );
       _unknown = null;
