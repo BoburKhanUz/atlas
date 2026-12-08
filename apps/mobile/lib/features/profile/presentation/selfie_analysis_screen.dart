@@ -7,7 +7,6 @@ import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/media/image_preparer.dart' show PreparationError;
 import '../../../core/media/photo_picker.dart';
-import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/user_messages.dart';
 import '../../../core/widgets/faded_edges.dart';
@@ -18,6 +17,7 @@ import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../data/color_profile_repository.dart';
+import '../domain/photo_rejection.dart';
 import '../providers.dart';
 import 'color_profile_screen.dart' show ColorProfileView;
 import 'selfie_analysis_controller.dart';
@@ -345,20 +345,16 @@ class _Plain extends StatelessWidget {
   );
 }
 
-/// The server's reason for refusing the photo, as advice for the next one.
+/// The server's reason for refusing the photo, as advice for the next one
+/// (which reason it is: [photoRejectionOf]).
 @visibleForTesting
-String serverRejection(ApiFailure? f) {
-  if (f is! ApiHttpFailure) return 'Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang.';
-  return switch (f.code) {
-    ApiErrorCode.photoQualityTooLow => switch (f.fieldErrors.where((e) => e.path == 'reason').firstOrNull?.message) {
-      'too_dark' => 'Rasm juda qorong‘i. Yorug‘roq joyda, yuzingizga yorug‘lik tushadigan selfi oling.',
-      'overexposed' => 'Rasm juda yorug‘. To‘g‘ridan-to‘g‘ri quyosh yoki chiroqqa qaramasdan qayta oling.',
-      'blurry' => 'Rasm xira chiqdi. Telefonni qimirlatmasdan, aniq selfi oling.',
-      'background' => 'Yuz va fonni ajratib bo‘lmadi. Oddiy, teriga o‘xshamagan fon oldida suratga oling.',
-      _ => 'Rasm sifati tahlil uchun yetarli emas. Kunduzgi yorug‘likda, aniq selfi oling.',
-    },
-    ApiErrorCode.skinNotVisible => 'Rasmda yuz terisi yetarlicha ko‘rinmadi. Yuzingiz to‘liq ko‘rinadigan selfi oling.',
-    ApiErrorCode.imageDimensions => 'Rasm juda kichik. Kattaroq rasm tanlang.',
-    _ => 'Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang.',
-  };
-}
+String serverRejection(ApiFailure? f) => switch (photoRejectionOf(f)) {
+  PhotoRejection.tooDark => 'Rasm juda qorong‘i. Yorug‘roq joyda, yuzingizga yorug‘lik tushadigan selfi oling.',
+  PhotoRejection.overexposed => 'Rasm juda yorug‘. To‘g‘ridan-to‘g‘ri quyosh yoki chiroqqa qaramasdan qayta oling.',
+  PhotoRejection.blurry => 'Rasm xira chiqdi. Telefonni qimirlatmasdan, aniq selfi oling.',
+  PhotoRejection.background => 'Yuz va fonni ajratib bo‘lmadi. Oddiy, teriga o‘xshamagan fon oldida suratga oling.',
+  PhotoRejection.lowQuality => 'Rasm sifati tahlil uchun yetarli emas. Kunduzgi yorug‘likda, aniq selfi oling.',
+  PhotoRejection.skinNotVisible => 'Rasmda yuz terisi yetarlicha ko‘rinmadi. Yuzingiz to‘liq ko‘rinadigan selfi oling.',
+  PhotoRejection.tooSmall => 'Rasm juda kichik. Kattaroq rasm tanlang.',
+  PhotoRejection.other => 'Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang.',
+};

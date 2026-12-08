@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/network/providers.dart';
 import 'data/outfits_repository.dart';
 import 'presentation/generate_controller.dart';
+import 'presentation/generated_item_image_controller.dart';
 import 'presentation/outfit_detail_controller.dart';
 import 'presentation/outfit_list_controller.dart';
 
@@ -27,6 +28,11 @@ final generateControllerProvider = NotifierProvider<GenerateController, Generate
 final outfitListProvider = NotifierProvider.autoDispose.family<OutfitListController, OutfitListState, bool>(
   OutfitListController.new,
 );
+
+/// The image of a generated outfit item, per wardrobe item id (read again
+/// when its bare signed URL is rejected).
+final generatedItemImageProvider = NotifierProvider.autoDispose
+    .family<GeneratedItemImageController, GeneratedItemImageState, String>(GeneratedItemImageController.new);
 
 final outfitDetailControllerProvider = NotifierProvider.autoDispose
     .family<OutfitDetailController, OutfitDetailState, String>(OutfitDetailController.new);

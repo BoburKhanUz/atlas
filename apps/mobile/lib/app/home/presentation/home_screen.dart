@@ -35,10 +35,11 @@ export '../../../core/format/uzbek_date.dart' show uzbekDate;
 /// quick occasions and the stylist.
 ///
 /// Today's outfit is asked for once per run of the app, when there are
-/// clothes, without a location prompt ([GenerateController.requestTodaysOutfit]).
-/// Weather is refreshed when Home opens or the app resumes and it is older
-/// than 30 minutes, also without a prompt (a stored city, or a permission
-/// already granted).
+/// clothes, without a location prompt; weather is refreshed when Home opens
+/// or the app resumes and it is older than 30 minutes, also without a prompt
+/// (a stored city, or a permission already granted). [HomeController]
+/// decides both; this screen tells it when Home is shown and when the app
+/// resumes.
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
@@ -63,21 +64,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     _lifecycle = AppLifecycleListener(
       onResume: () {
         _updateTime();
-        _refreshIfStale();
+        if (mounted) ref.read(homeControllerProvider.notifier).resumed();
       },
     );
-    WidgetsBinding.instance.addPostFrameCallback((_) => _refreshIfStale());
-    // Today's outfit, once the wardrobe is known to have clothes (the
-    // controller decides whether to ask).
-    ref.listenManual(wardrobeListProvider.select((s) => s.overview?.count), (_, count) {
-      if (count != null && count > 0) {
-        ref.read(generateControllerProvider.notifier).requestTodaysOutfit(wardrobeCount: count);
-      }
-    }, fireImmediately: true);
-  }
-
-  void _refreshIfStale() {
-    if (mounted) ref.read(weatherControllerProvider.notifier).refreshIfStale();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(homeControllerProvider.notifier).opened();
+    });
   }
 
   void _updateTime() {
@@ -109,6 +101,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(homeControllerProvider); // its decisions run while Home is open
     final weatherKnown = ref.watch(weatherControllerProvider.select((s) => s.weather != null));
     return AtlasPage(
       title: 'Bugun',
