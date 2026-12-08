@@ -1,5 +1,4 @@
-import '../../../core/network/api_error_code.dart';
-import '../../../core/network/api_failure.dart';
+import '../../../core/logging/app_log.dart';
 import '../../../core/phone/phone_code_flow.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/session/session_controller.dart' show SignInRefused;
@@ -15,23 +14,17 @@ class PhoneSignInFlow extends PhoneCodeFlow {
   Future<PhoneCodeSent> sendCode(String phone) => ref.read(phoneSignInRepositoryProvider).requestCode(phone);
 
   @override
-  Future<void> checkCode(String phone, String code) async {
+  Future<bool> checkCode(String phone, String code) async {
     try {
       await ref.read(sessionControllerProvider).signInWithPhone(phone: phone, code: code);
-    } on SignInRefused {
+      return true;
+    } on SignInRefused catch (e) {
       // Nothing was sent: a session already exists, or another sign-in on
       // this device is running. Either way that session decides where the
       // router takes the user (as a second tap on the e-mail sign-in), so
       // this is no failure to show, and the code stays unused.
+      AppLog.info('phone code not sent: ${e.reason}');
+      return false;
     }
   }
-
-  /// A number the server refuses names the field's problem.
-  @override
-  String messageFor(ApiFailure failure) => switch (failure) {
-    ApiHttpFailure(code: ApiErrorCode.validationError || ApiErrorCode.badRequest, :final fieldErrors)
-        when fieldErrors.isNotEmpty =>
-      fieldErrors.first.message,
-    _ => failure.userMessage,
-  };
 }

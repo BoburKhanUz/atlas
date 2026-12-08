@@ -12,7 +12,6 @@ class CodeBoxes extends StatelessWidget {
   const CodeBoxes({
     super.key,
     required this.controller,
-    this.focusNode,
     this.rejected = false,
     this.enabled = true,
     this.onChanged,
@@ -23,7 +22,6 @@ class CodeBoxes extends StatelessWidget {
   static const length = 6;
 
   final TextEditingController controller;
-  final FocusNode? focusNode;
   final bool rejected;
   final bool enabled;
   final ValueChanged<String>? onChanged;
@@ -59,7 +57,6 @@ class CodeBoxes extends StatelessWidget {
           child: TextField(
             key: fieldKey,
             controller: controller,
-            focusNode: focusNode,
             enabled: enabled,
             autofocus: true,
             keyboardType: TextInputType.number,

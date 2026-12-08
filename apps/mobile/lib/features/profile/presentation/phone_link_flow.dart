@@ -1,5 +1,6 @@
+import 'dart:async';
+
 import '../../../core/logging/app_log.dart';
-import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/phone/phone_code_flow.dart';
 import '../../../core/profile/providers.dart';
@@ -15,33 +16,29 @@ class PhoneLinkFlow extends PhoneCodeFlow {
   Future<PhoneCodeSent> sendCode(String phone) => ref.read(phoneLinkRepositoryProvider).requestCode(phone);
 
   @override
-  Future<void> checkCode(String phone, String code) async {
-    await ref.read(phoneLinkRepositoryProvider).verify(phone, code);
-    await _reloadProfile();
-  }
-
-  /// The profile as the server now has it, so the profile shows the number.
-  /// A failed read does not undo the link: the profile loads again on its
-  /// own.
-  Future<void> _reloadProfile() async {
+  Future<bool> checkCode(String phone, String code) async {
+    // Read before the first wait: the profile must learn of the link even
+    // if this flow ends meanwhile (the app's session machinery can move the
+    // user away while the request runs).
+    final repository = ref.read(phoneLinkRepositoryProvider);
+    final profiles = ref.read(profileRepositoryProvider);
+    final profile = ref.read(profileProvider.notifier);
+    await repository.verify(phone, code);
+    // The profile as the server now has it, so the profile shows the
+    // number. A failed read does not undo the link: the profile loads again.
     try {
-      final fresh = await ref.read(profileRepositoryProvider).get();
-      if (!ref.mounted) return;
-      ref.read(profileProvider.notifier).replace(fresh);
+      profile.replace(await profiles.get());
     } catch (error, stack) {
       final f = failureOf(error, stack);
       AppLog.info('profile not re-read after linking a phone: ${f.describe()}');
-      if (ref.mounted) ref.invalidate(profileProvider);
+      unawaited(profile.refresh());
     }
+    return true;
   }
 
-  /// The account's own number is refused with the server's message on the
-  /// `phone` field; `PHONE_IN_USE` and the rest have their usual texts.
   @override
-  String messageFor(ApiFailure failure) => switch (failure) {
-    ApiHttpFailure(code: ApiErrorCode.validationError, :final fieldErrors)
-        when fieldErrors.any((e) => e.path == 'phone') =>
-      fieldErrors.firstWhere((e) => e.path == 'phone').message,
-    _ => super.messageFor(failure),
-  };
+  String get switchedOffText => phoneLinkOffMessage;
 }
+
+/// Told when the owner switched SMS off during the linking.
+const phoneLinkOffMessage = 'Telefon raqamni bog‘lash hozir ishlamayapti.';

@@ -21,10 +21,10 @@ is the word users see in the app; code and API use the English term.
 | **Colour profile** | Rang profili | Undertone and season derived from a selfie by a deterministic analyser; the selfie is never stored. | skin analysis |
 | **Consent** | Rozilik | The user's acceptance of the current legal version and age confirmation; required for every authenticated feature. | agreement, terms acceptance |
 | **Quota** | Kvota; in the admin panel "Kunlik limit" (owner decision, 2026-12-06) | Per-user daily limit of AI calls per feature (Tashkent day). | rate limit (that is a different mechanism) |
-| **Phone sign-in** | Telefon raqami bilan kirish | Signing in with an Uzbek mobile number (+998) and an SMS code (B9); a new number makes a phone-only account. Works only while the admin switch "SMS orqali kirish" is on and the server has an SMS provider. | OTP login, passwordless |
+| **Phone sign-in** | Telefon raqam bilan kirish | Signing in with an Uzbek mobile number (+998) and an SMS code (B9); a new number makes a phone-only account. Works only while the admin switch "SMS orqali kirish" is on and the server has an SMS provider. | OTP login, passwordless |
 | **SMS code** | SMS kod | The six-digit code sent by SMS for phone sign-in or for linking a number: valid 5 minutes, 5 tries, one at a time per number (or per account when linking); only its keyed hash is stored. | OTP, PIN, password |
 | **Phone-only account** | — | An account made by phone sign-in: a number, no e-mail and no password. The admin panel names it by its number. | guest, anonymous account |
-| **Linked number** | Bog‘langan raqam | The phone number on an account, verified by an SMS code from the profile or set by phone sign-in; one account per number. | secondary login, alias |
+| **Linked number** | Bog‘langan raqam (in the profile: "Telefon raqami") | The phone number on an account, verified by an SMS code from the profile or set by phone sign-in; one account per number. | secondary login, alias |
 | **Session family** | — | All refresh tokens descended from one login; reuse of an old token revokes the whole family. | token chain |
 | **Contract** | — | `docs/api/openapi.json`: the API every client and server must match exactly. | spec, schema (ambiguous) |
 

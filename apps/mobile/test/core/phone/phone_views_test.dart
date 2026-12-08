@@ -18,7 +18,7 @@ import '../../support/app_fonts.dart';
 /// A flow whose server calls are scripted by the test.
 class _ScriptedFlow extends PhoneCodeFlow {
   static Future<PhoneCodeSent> Function(String phone) send = _sent;
-  static Future<void> Function(String phone, String code) check = (_, _) async {};
+  static Future<bool> Function(String phone, String code) check = (_, _) async => true;
   static final sent = <String>[];
   static final checked = <String>[];
 
@@ -32,7 +32,7 @@ class _ScriptedFlow extends PhoneCodeFlow {
   }
 
   @override
-  Future<void> checkCode(String phone, String code) {
+  Future<bool> checkCode(String phone, String code) {
     checked.add(code);
     return check(phone, code);
   }
@@ -55,7 +55,7 @@ void main() {
     codeSteps = 0;
     numberChanges = 0;
     _ScriptedFlow.send = _ScriptedFlow._sent;
-    _ScriptedFlow.check = (_, _) async {};
+    _ScriptedFlow.check = (_, _) async => true;
     _ScriptedFlow.sent.clear();
     _ScriptedFlow.checked.clear();
   });

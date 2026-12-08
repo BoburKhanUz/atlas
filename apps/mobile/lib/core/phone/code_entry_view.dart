@@ -73,73 +73,82 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
     final flow = ref.read(widget.flow.notifier);
     ref.listen(widget.flow.select((s) => s.codeResets), (_, _) => _code.clear());
     ref.listen(widget.flow.select((s) => s.resendAt), (_, _) => _startTicking());
-    final PhoneCodeState(:phone, :busy, :error, :codeRejected, :blocked, :switchedOff) = ref.watch(widget.flow);
+    final PhoneCodeState(:phone, :busy, :error, :note, :sendUncertain, :codeRejected, :blocked, :switchedOff) = ref
+        .watch(widget.flow);
     final wait = flow.resendWait();
-    final info = error == PhoneCodeFlow.smsMayArrive || switchedOff;
-    return AuthFormScaffold(
-      onBack: busy ? null : widget.onChangeNumber,
-      leading: const AuthIconTile(LucideGlyph.messageCircle),
-      title: 'SMS kodni kiriting',
-      subtitle: '${phone == null ? '' : formatUzPhone(phone)} raqamiga 6 xonali kod yubordik.',
-      notice: error == null || codeRejected
-          ? null
-          : AuthNotice(
-              key: const Key('code.error'),
-              message: error,
-              tone: info ? AuthNoticeTone.info : AuthNoticeTone.error,
-              footer: blocked
-                  ? const Padding(
-                      padding: EdgeInsets.only(top: AtlasSpacing.xxs),
-                      child: SupportContactLinks(keyPrefix: 'code.support'),
-                    )
-                  : null,
+    final shown = phone == null ? '' : formatUzPhone(phone);
+    // A wrong code is told under the boxes; any other failure, or a note,
+    // above them.
+    final message = codeRejected ? null : error ?? note;
+    final info = error == null || switchedOff;
+    // No leaving while a request runs: its answer belongs to this screen.
+    return PopScope(
+      canPop: !busy,
+      child: AuthFormScaffold(
+        onBack: busy ? null : widget.onChangeNumber,
+        leading: const AuthIconTile(LucideGlyph.messageCircle),
+        title: 'SMS kodni kiriting',
+        subtitle: sendUncertain ? '$shown raqamiga kod so‘raldi.' : '$shown raqamiga 6 xonali kod yubordik.',
+        notice: message == null
+            ? null
+            : AuthNotice(
+                key: const Key('code.error'),
+                message: message,
+                tone: info ? AuthNoticeTone.info : AuthNoticeTone.error,
+                footer: blocked
+                    ? const Padding(
+                        padding: EdgeInsets.only(top: AtlasSpacing.xxs),
+                        child: SupportContactLinks(keyPrefix: 'code.support'),
+                      )
+                    : null,
+              ),
+        children: [
+          CodeBoxes(
+            fieldKey: const Key('code.field'),
+            controller: _code,
+            rejected: codeRejected,
+            enabled: !busy && !switchedOff,
+            onChanged: (_) => flow.codeEdited(),
+            onSubmitted: (_) => _submit(),
+          ),
+          if (codeRejected && error != null) ...[
+            const SizedBox(height: AtlasSpacing.sm),
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                error,
+                key: const Key('code.rejected'),
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.error),
+              ),
             ),
-      children: [
-        CodeBoxes(
-          fieldKey: const Key('code.field'),
-          controller: _code,
-          rejected: codeRejected,
-          enabled: !busy && !switchedOff,
-          onChanged: (_) => flow.codeEdited(),
-          onSubmitted: (_) => _submit(),
-        ),
-        if (codeRejected && error != null) ...[
+          ],
           const SizedBox(height: AtlasSpacing.sm),
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              error,
-              key: const Key('code.rejected'),
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.error),
+          Center(
+            child: AuthTextLink(
+              key: const Key('code.resend'),
+              label: wait > Duration.zero ? 'Kodni qayta yuborish (${_clock(wait)})' : 'Kodni qayta yuborish',
+              onPressed: busy || switchedOff || wait > Duration.zero ? null : _resend,
+            ),
+          ),
+          const SizedBox(height: AtlasSpacing.lg),
+          LooklyPillButton(
+            key: const Key('code.submit'),
+            label: widget.submitLabel,
+            expand: true,
+            loading: busy,
+            onPressed: switchedOff ? null : _submit,
+          ),
+          const SizedBox(height: AtlasSpacing.xs),
+          Center(
+            child: AuthTextLink(
+              key: const Key('code.changeNumber'),
+              label: 'Raqamni o‘zgartirish',
+              onPressed: busy ? null : widget.onChangeNumber,
             ),
           ),
         ],
-        const SizedBox(height: AtlasSpacing.sm),
-        Center(
-          child: AuthTextLink(
-            key: const Key('code.resend'),
-            label: wait > Duration.zero ? 'Kodni qayta yuborish (${_clock(wait)})' : 'Kodni qayta yuborish',
-            onPressed: busy || switchedOff || wait > Duration.zero ? null : _resend,
-          ),
-        ),
-        const SizedBox(height: AtlasSpacing.lg),
-        LooklyPillButton(
-          key: const Key('code.submit'),
-          label: widget.submitLabel,
-          expand: true,
-          loading: busy,
-          onPressed: switchedOff ? null : _submit,
-        ),
-        const SizedBox(height: AtlasSpacing.xs),
-        Center(
-          child: AuthTextLink(
-            key: const Key('code.changeNumber'),
-            label: 'Raqamni o‘zgartirish',
-            onPressed: busy ? null : widget.onChangeNumber,
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

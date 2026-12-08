@@ -25,11 +25,23 @@ void main() {
         ('998901234567', '901234567'),
         ('+998901234567', '901234567'),
         ('90123', '90123'),
-        ('9012345678', '901234567'), // a tenth digit is dropped
         ('', ''),
         ('abc', ''),
       ]) {
         expect(uzPhoneLocalDigits(typed), digits, reason: typed);
+      }
+    });
+
+    test('more digits than an Uzbek number has are not one: never cut down to a different number', () {
+      for (final typed in [
+        '9012345678', // a tenth digit
+        '8 90 123 45 67', // a trunk prefix
+        '+7 900 123 45 67', // another country
+        '+998 90 123 45 678', // +998 and ten digits
+        '+44 20 7946 0958',
+      ]) {
+        expect(uzPhoneLocalDigits(typed), isNull, reason: typed);
+        expect(uzPhoneE164(typed), isNull, reason: typed);
       }
     });
 
@@ -71,6 +83,21 @@ void main() {
         const TextEditingValue(text: '90 123 ', selection: TextSelection.collapsed(offset: 7)),
       );
       expect(deleted.text, '90 123');
+    });
+
+    test('the input formatter refuses a tenth digit and a pasted foreign number: the field keeps what it had', () {
+      const formatter = UzPhoneInputFormatter();
+      const before = TextEditingValue(text: '90 123 45 67', selection: TextSelection.collapsed(offset: 12));
+      for (final pasted in ['90 123 45 678', '+7 900 123 45 67', '8 90 123 45 67']) {
+        final v = formatter.formatEditUpdate(
+          before,
+          TextEditingValue(
+            text: pasted,
+            selection: TextSelection.collapsed(offset: pasted.length),
+          ),
+        );
+        expect(v, before, reason: pasted);
+      }
     });
   });
 }

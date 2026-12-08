@@ -15,7 +15,7 @@ ApiHttpFailure _http(ApiErrorCode code, {int status = 400, String? message, Dura
 class _ScriptedFlow extends PhoneCodeFlow {
   static Future<PhoneCodeSent> Function(String phone) send = (p) async =>
       PhoneCodeSent(phone: p, resendAfter: const Duration(seconds: 60));
-  static Future<void> Function(String phone, String code) check = (_, _) async {};
+  static Future<bool> Function(String phone, String code) check = (_, _) async => true;
   static final sent = <String>[];
   static final checked = <String>[];
 
@@ -26,7 +26,7 @@ class _ScriptedFlow extends PhoneCodeFlow {
   }
 
   @override
-  Future<void> checkCode(String phone, String code) {
+  Future<bool> checkCode(String phone, String code) {
     checked.add('$phone:$code');
     return check(phone, code);
   }
@@ -43,7 +43,7 @@ void main() {
   setUp(() {
     now = DateTime.utc(2026, 12, 8, 10);
     _ScriptedFlow.send = (p) async => PhoneCodeSent(phone: p, resendAfter: const Duration(seconds: 60));
-    _ScriptedFlow.check = (_, _) async {};
+    _ScriptedFlow.check = (_, _) async => true;
     _ScriptedFlow.sent.clear();
     _ScriptedFlow.checked.clear();
     c = ProviderContainer(
@@ -94,8 +94,37 @@ void main() {
       expect(await flow().request('901234567'), CodeRequestOutcome.mayArrive);
       expect(state().step, PhoneCodeStep.enterCode);
       expect(state().phone, '+998901234567');
-      expect(state().error, PhoneCodeFlow.smsMayArrive);
+      expect(state().note, PhoneCodeFlow.smsMayArrive);
+      expect(state().error, isNull);
+      expect(state().sendUncertain, isTrue);
       expect(flow().resendWait(), const Duration(seconds: 60));
+    });
+
+    test('after SMS_UNAVAILABLE a code sent on resend clears the note and the uncertainty', () async {
+      _ScriptedFlow.send = (_) async => throw _http(ApiErrorCode.smsUnavailable, status: 503);
+      await flow().request('901234567');
+      now = now.add(const Duration(seconds: 60));
+      _ScriptedFlow.send = (p) async => PhoneCodeSent(phone: p, resendAfter: const Duration(seconds: 60));
+      await flow().resend();
+      expect(state().sendUncertain, isFalse);
+      expect(state().note, isNull);
+      expect(state().error, isNull);
+    });
+
+    test('the same number again within the countdown reopens the code step without a new SMS', () async {
+      await flow().request('901234567');
+      now = now.add(const Duration(seconds: 20));
+      expect(await flow().request('90 123 45 67'), CodeRequestOutcome.sent);
+      expect(_ScriptedFlow.sent, ['+998901234567']);
+      expect(state().step, PhoneCodeStep.enterCode);
+      expect(flow().resendWait(), const Duration(seconds: 40));
+    });
+
+    test('the same number after the countdown asks for a new SMS', () async {
+      await flow().request('901234567');
+      now = now.add(const Duration(seconds: 60));
+      expect(await flow().request('901234567'), CodeRequestOutcome.sent);
+      expect(_ScriptedFlow.sent, ['+998901234567', '+998901234567']);
     });
 
     test('RATE_LIMITED with Retry-After: told how long to wait, and the countdown runs that long', () async {
@@ -109,7 +138,7 @@ void main() {
 
     test('FEATURE_DISABLED: SMS sign-in is switched off at once', () async {
       c.read(featureSwitchesProvider.notifier).apply(const AppFeatures(smsSignIn: true));
-      _ScriptedFlow.send = (_) async => throw _http(ApiErrorCode.featureDisabled, status: 403);
+      _ScriptedFlow.send = (_) async => throw _http(ApiErrorCode.featureDisabled, status: 503);
       expect(await flow().request('901234567'), CodeRequestOutcome.refused);
       expect(state().switchedOff, isTrue);
       expect(state().error, PhoneCodeFlow.switchedOffMessage);
@@ -206,6 +235,25 @@ void main() {
       await flow().verify('123456');
       expect(state().blocked, isTrue);
       expect(state().error, contains('bloklangan'));
+      flow().codeEdited();
+      expect(state().blocked, isTrue, reason: 'typing does not hide the support contacts');
+      expect(state().error, contains('bloklangan'));
+    });
+
+    test('switched off while checking: typing keeps the message', () async {
+      _ScriptedFlow.check = (_, _) async => throw _http(ApiErrorCode.featureDisabled, status: 503);
+      await flow().verify('123456');
+      expect(state().switchedOff, isTrue);
+      flow().codeEdited();
+      expect(state().switchedOff, isTrue);
+      expect(state().error, PhoneCodeFlow.switchedOffMessage);
+    });
+
+    test('a check that returns not accepted stays on the code step', () async {
+      _ScriptedFlow.check = (_, _) async => false;
+      await flow().verify('123456');
+      expect(state().step, PhoneCodeStep.enterCode);
+      expect(state().busy, isFalse);
     });
 
     test('too many wrong codes from this address: told how long to wait', () async {

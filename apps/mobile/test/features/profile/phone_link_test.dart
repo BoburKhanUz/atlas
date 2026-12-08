@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -246,6 +248,72 @@ void main() {
     expect(t.path, AtlasRoutes.profilePhone);
     expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, '90 123 45 67');
   });
+
+  testWidgets('linked, but the profile is not read again at once: still told so, and it loads again', (tester) async {
+    final t = _App(tester);
+    await t.start();
+    var failNext = false;
+    t.app.h.backend.handlers[P.profile] = (_) {
+      if (failNext) {
+        failNext = false;
+        return JsonReply(500, errorBody('INTERNAL_ERROR'));
+      }
+      return JsonReply(200, profileJson(email: 'a@test.local', phone: t.phone));
+    };
+    await t.openPhoneStep();
+    await t.askCode();
+    final reads = t.app.h.backend.calls(P.profile);
+    failNext = true;
+    await t.sendCode('275093');
+    expect(t.path, AtlasRoutes.profile);
+    expect(find.text(_linked), findsOneWidget);
+    expect(t.app.h.backend.calls(P.profile), reads + 2, reason: 'the failed read, then the reload');
+    await t.reveal('profile.linkedPhone');
+    expect(find.descendant(of: _key('profile.linkedPhone'), matching: find.text('+998 90 123 45 67')), findsOneWidget);
+  });
+
+  testWidgets('back does nothing while the code is checked; then linked', (tester) async {
+    final t = _App(tester);
+    await t.start();
+    await t.openPhoneStep();
+    await t.askCode();
+    final gate = t.app.h.backend.gates[P.phoneLinkVerify] = Gate();
+    await tester.enterText(_key('code.field'), '275093');
+    await tester.tap(_key('code.submit'));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(t.path, AtlasRoutes.profilePhoneCode);
+    gate.open();
+    await t.app.settle();
+    await tester.pump(const Duration(seconds: 1));
+    await t.app.settle();
+    expect(t.path, AtlasRoutes.profile);
+    expect(find.text(_linked), findsOneWidget);
+  });
+
+  for (final step in ['phone', 'code']) {
+    testWidgets('switched off and the version check told the app, on the $step step: back on the profile, told so', (
+      tester,
+    ) async {
+      final t = _App(tester);
+      await t.start();
+      await t.openPhoneStep();
+      if (step == 'code') await t.askCode();
+      t.app.h.backend.handlers[_version] = (_) => JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': true, 'smsSignIn': false},
+      });
+      unawaited(t.app.container.read(appPolicyRepositoryProvider).get());
+      await t.app.settle();
+      await tester.pump(const Duration(seconds: 1));
+      await t.app.settle();
+      expect(t.path, AtlasRoutes.profile);
+      expect(find.text(_switchedOff), findsOneWidget);
+      await t.reveal('profile.logout');
+      expect(_key('profile.linkPhone'), findsNothing);
+    });
+  }
 
   for (final step in ['phone', 'code']) {
     testWidgets('the $step step fits a 320×568 phone at the 1.6 text cap without overflow', (tester) async {

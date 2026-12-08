@@ -66,6 +66,7 @@ ATLAS_IT_BASE_URL=http://127.0.0.1:3100 flutter test test/integration/
 | `lib/core/profile/` | Profile data and choices, the one profile repository |
 | `lib/core/catalog/` | Wardrobe and outfit labels, the occasion list |
 | `lib/core/legal/` | Legal texts, the consent gate and checkbox |
+| `lib/core/phone/` | Phone number and SMS code steps shared by sign-in and linking: the code flow, its two views, the code boxes, leaving when SMS is switched off |
 | `lib/core/app_policy/`, `lib/core/support/` | Feature switches, maintenance and version policy; support contacts |
 | `lib/core/analysis/`, `format/`, `text/`, `time/`, `links/`, `domain/` | Confidence bands, date and phone formats, Uzbek text normalisation, refresh throttle, link launching, list equality |
 | `lib/features/auth/` | Splash, sign-in and registration screens |
@@ -74,7 +75,7 @@ ATLAS_IT_BASE_URL=http://127.0.0.1:3100 flutter test test/integration/
 | `lib/core/weather/` | Location (one coarse read, rounded to ~1 km), manual city, current weather with an in-memory 30-minute cache |
 | `lib/features/outfits/` | Outfit suggestions (backend-made), save/feedback, saved and recent lists, detail (rename, unsave, delete) |
 | `lib/features/stylist/` | AI stylist: conversation list and chat (one POST per send, draft kept until confirmed, unknown-outcome handling) |
-| `lib/features/profile/` | Profile (name, style/colour preferences), colour profile + consented selfie analysis (EXIF-free JPEG ≤ 1024 px, memory only), account deletion with local clean-up |
+| `lib/features/profile/` | Profile (name, style/colour preferences), linking a phone number by SMS code, colour profile + consented selfie analysis (EXIF-free JPEG ≤ 1024 px, memory only), account deletion with local clean-up |
 | `lib/app/home/` | Today: the weather card and the entry to outfit suggestions |
 | `test/fixtures/images/` | Image fixtures for the preparation tests (see its README) |
 | `packages/atlas_api/` | Generated API client. **Never edit**; regenerate with `tool/openapi/generate_api.sh` |

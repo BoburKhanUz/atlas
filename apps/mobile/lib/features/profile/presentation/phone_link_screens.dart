@@ -5,29 +5,33 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/navigation/routes.dart';
 import '../../../core/phone/code_entry_view.dart';
+import '../../../core/phone/leave_when_switched_off.dart';
 import '../../../core/phone/phone_code_flow.dart';
 import '../../../core/phone/phone_entry_view.dart';
 import '../providers.dart';
+import 'phone_link_flow.dart' show phoneLinkOffMessage;
 
 /// Told on the profile once the number is linked.
 const phoneLinkedMessage = 'Telefon raqami bog‘landi.';
 
-/// Told on the profile when the owner switched SMS off during the linking.
-const phoneLinkOffMessage = 'Telefon raqamni bog‘lash hozir ishlamayapti.';
-
-/// Back on the profile, told why, once the linking ended: the number was
-/// linked, or the owner switched SMS off meanwhile. Both screens listen;
-/// only the one on top acts (the phone step stays under the code step).
-void _returnWhenEnded(BuildContext context, WidgetRef ref) {
-  ref.listen(phoneLinkFlowProvider, (previous, next) {
-    final linked = next.step == PhoneCodeStep.done && previous?.step != PhoneCodeStep.done;
-    final off = next.switchedOff && previous?.switchedOff != true;
-    if (!(linked || off) || !(ModalRoute.isCurrentOf(context) ?? true)) return;
-    if (linked) HapticFeedback.lightImpact();
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(linked ? phoneLinkedMessage : phoneLinkOffMessage)));
+/// Back on the profile, told so, once the number is linked. Both screens
+/// listen; only the one on top acts (the phone step stays under the code
+/// step).
+void _returnWhenLinked(BuildContext context, WidgetRef ref) {
+  ref.listen(phoneLinkFlowProvider.select((s) => s.step), (previous, step) {
+    if (step != PhoneCodeStep.done || previous == PhoneCodeStep.done) return;
+    if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
+    HapticFeedback.lightImpact();
+    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(phoneLinkedMessage)));
     context.go(AtlasRoutes.profile);
   });
+}
+
+/// Both link screens: back on the profile once linked, or once the owner
+/// switched SMS off meanwhile.
+void _leaveWhenEnded(BuildContext context, WidgetRef ref) {
+  _returnWhenLinked(context, ref);
+  leaveWhenSmsSwitchedOff(context, ref, message: phoneLinkOffMessage, to: AtlasRoutes.profile);
 }
 
 /// Linking a number, step one (the layout of `design/m8-phone-sign-in.jpg`
@@ -37,7 +41,7 @@ class PhoneLinkScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    _returnWhenEnded(context, ref);
+    _leaveWhenEnded(context, ref);
     return PhoneEntryView(
       flow: phoneLinkFlowProvider,
       title: 'Telefon raqamni bog‘lash',
@@ -55,7 +59,7 @@ class PhoneLinkCodeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    _returnWhenEnded(context, ref);
+    _leaveWhenEnded(context, ref);
     return CodeEntryView(
       flow: phoneLinkFlowProvider,
       submitLabel: 'Tasdiqlash',

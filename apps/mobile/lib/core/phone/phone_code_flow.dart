@@ -49,6 +49,8 @@ class PhoneCodeState {
     this.resendAt,
     this.busy = false,
     this.error,
+    this.note,
+    this.sendUncertain = false,
     this.codeRejected = false,
     this.codeResets = 0,
     this.blocked = false,
@@ -68,6 +70,14 @@ class PhoneCodeState {
 
   /// Why the last action failed, in Uzbek; null when it did not.
   final String? error;
+
+  /// Information for the user that is no failure (the SMS may arrive late).
+  final String? note;
+
+  /// The last ask for a code ended without knowing whether the SMS left
+  /// (`SMS_UNAVAILABLE`); false again once a code was sent. The code step
+  /// then says a code was asked for, not that one was sent.
+  final bool sendUncertain;
 
   /// The server said the code is wrong: the boxes are marked until the user
   /// types again.
@@ -89,6 +99,8 @@ class PhoneCodeState {
     DateTime? resendAt,
     bool busy = false,
     String? error,
+    String? note,
+    bool? sendUncertain,
     bool codeRejected = false,
     int? codeResets,
     bool blocked = false,
@@ -99,6 +111,8 @@ class PhoneCodeState {
     resendAt: resendAt ?? this.resendAt,
     busy: busy,
     error: error,
+    note: note,
+    sendUncertain: sendUncertain ?? this.sendUncertain,
     codeRejected: codeRejected,
     codeResets: codeResets ?? this.codeResets,
     blocked: blocked,
@@ -111,8 +125,8 @@ class PhoneCodeState {
 /// server calls ([sendCode], [checkCode]); the steps, the countdown and the
 /// failures are handled here the same way for both.
 abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
-  /// After `SMS_UNAVAILABLE` the server counted the attempt (the SMS may
-  /// still arrive), so a new code is offered after the usual wait.
+  /// After `SMS_UNAVAILABLE` a new code is offered after the usual wait: the
+  /// SMS may still arrive, and a new code would replace the one it carries.
   static const waitAfterUnsentSms = Duration(seconds: 60);
 
   static const incompletePhone = 'Telefon raqamini to‘liq kiriting: 9 ta raqam.';
@@ -130,14 +144,28 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
   @protected
   Future<PhoneCodeSent> sendCode(String phone);
 
-  /// Has the server check [code] for [phone]; returns when it was accepted.
-  /// Throws on failure.
+  /// Has the server check [code] for [phone]: true when it was accepted,
+  /// false when nothing was sent and nothing changed (the flow then stays
+  /// where it is). Throws on failure.
   @protected
-  Future<void> checkCode(String phone, String code);
+  Future<bool> checkCode(String phone, String code);
 
-  /// The text for a failure the flow does not handle itself.
+  /// What the user is told when the owner switched the feature off while
+  /// they were here.
   @protected
-  String messageFor(ApiFailure failure) => failure.userMessage;
+  String get switchedOffText => switchedOffMessage;
+
+  /// The text for a failure the flow does not handle itself: a number the
+  /// server refuses names the `phone` field's problem (the account's own
+  /// number, a malformed one); anything else has its usual text.
+  @protected
+  String messageFor(ApiFailure failure) {
+    if (failure case ApiHttpFailure(code: ApiErrorCode.validationError || ApiErrorCode.badRequest, :final fieldErrors)
+        when fieldErrors.isNotEmpty) {
+      return fieldErrors.firstWhere((e) => e.path == 'phone', orElse: () => fieldErrors.first).message;
+    }
+    return failure.userMessage;
+  }
 
   DateTime _now() => ref.read(phoneCodeClockProvider)();
 
@@ -156,6 +184,13 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
     if (phone == null) {
       state = state._with(error: incompletePhone);
       return CodeRequestOutcome.refused;
+    }
+    // The same number while its code still counts down (back through
+    // "Raqamni o‘zgartirish" without changing it): that code is valid and a
+    // new ask would only be refused, so the code step opens again.
+    if (phone == state.phone && state.step == PhoneCodeStep.enterCode && resendWait() > Duration.zero) {
+      state = state._with();
+      return CodeRequestOutcome.sent;
     }
     // Another number than the one a code was sent to: its countdown does
     // not apply.
@@ -185,6 +220,7 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
         phone: sent.phone,
         resendAt: _now().add(sent.resendAfter),
         codeResets: state.codeResets + 1,
+        sendUncertain: false,
       );
       return CodeRequestOutcome.sent;
     } catch (error, stack) {
@@ -195,7 +231,8 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
         state = state._with(
           step: PhoneCodeStep.enterCode,
           resendAt: _now().add(waitAfterUnsentSms),
-          error: smsMayArrive,
+          note: smsMayArrive,
+          sendUncertain: true,
         );
         return CodeRequestOutcome.mayArrive;
       }
@@ -214,9 +251,9 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
     }
     state = state._with(busy: true);
     try {
-      await checkCode(phone, code);
+      final accepted = await checkCode(phone, code);
       if (!ref.mounted) return;
-      state = state._with(step: PhoneCodeStep.done);
+      state = state._with(step: accepted ? PhoneCodeStep.done : null);
     } catch (error, stack) {
       final f = failureOf(error, stack);
       AppLog.info('phone code not accepted: ${f.runtimeType}${f is ApiHttpFailure ? ' ${f.code.wire}' : ''}');
@@ -233,16 +270,19 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
     }
   }
 
-  /// The user typed in the boxes: a "wrong code" mark no longer applies.
+  /// The user typed in the boxes: a "wrong code" mark no longer applies. A
+  /// blocked account's notice (with the support contacts) and a switched-off
+  /// feature stay as they are.
   void codeEdited() {
-    if (state.codeRejected || state.error != null) state = state._with();
+    if (state.blocked || state.switchedOff) return;
+    if (state.codeRejected || state.error != null || state.note != null) state = state._with();
   }
 
   void _fail(ApiFailure f) {
     switch (_codeOf(f)) {
       case ApiErrorCode.featureDisabled:
         ref.read(featureSwitchesProvider.notifier).switchedOff(AppFeature.smsSignIn);
-        state = state._with(switchedOff: true, error: switchedOffMessage);
+        state = state._with(switchedOff: true, error: switchedOffText);
       case ApiErrorCode.accountBlocked:
         state = state._with(blocked: true, error: f.userMessage);
       case ApiErrorCode.rateLimited:

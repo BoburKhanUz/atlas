@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/navigation/routes.dart';
+import '../../../core/phone/leave_when_switched_off.dart';
 import '../../../core/phone/phone_code_flow.dart';
 import '../../../core/phone/phone_entry_view.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
@@ -20,7 +20,7 @@ class PhoneSignInScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    leaveWhenSmsSignInSwitchedOff(context, ref);
+    leaveWhenSmsSwitchedOff(context, ref, message: PhoneCodeFlow.switchedOffMessage, to: AtlasRoutes.login);
     final busy = ref.watch(phoneSignInFlowProvider.select((s) => s.busy));
     void toEmail() => context.go(AtlasRoutes.login);
     return PhoneEntryView(
@@ -44,17 +44,4 @@ class PhoneSignInScreen extends ConsumerWidget {
       ],
     );
   }
-}
-
-/// The owner switched SMS sign-in off while the user is on one of its
-/// screens (a FEATURE_DISABLED answer, or the version check): back to the
-/// e-mail sign-in, told why (docs/plan/M8.md, story 14). Only the screen on
-/// top acts, as the phone screen stays under the code screen.
-void leaveWhenSmsSignInSwitchedOff(BuildContext context, WidgetRef ref) {
-  ref.listen(featureSwitchesProvider.select((f) => f.smsSignIn), (wasOn, on) {
-    if (on || wasOn != true || !context.mounted) return;
-    if (!(ModalRoute.of(context)?.isCurrent ?? true)) return;
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(PhoneCodeFlow.switchedOffMessage)));
-    context.go(AtlasRoutes.login);
-  });
 }

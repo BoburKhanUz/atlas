@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/navigation/routes.dart';
 import '../../../core/phone/code_entry_view.dart';
+import '../../../core/phone/leave_when_switched_off.dart';
+import '../../../core/phone/phone_code_flow.dart';
 import '../providers.dart';
-import 'phone_sign_in_screen.dart';
 
 /// The phone sign-in's code step (the owner's mockup
 /// `design/m8-sms-code-error.jpg`). The right code needs no navigation here:
@@ -16,7 +17,7 @@ class PhoneCodeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    leaveWhenSmsSignInSwitchedOff(context, ref);
+    leaveWhenSmsSwitchedOff(context, ref, message: PhoneCodeFlow.switchedOffMessage, to: AtlasRoutes.login);
     return CodeEntryView(
       flow: phoneSignInFlowProvider,
       submitLabel: 'Kirish',

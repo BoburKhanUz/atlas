@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/legal/legal_document_kind.dart';
 import 'package:atlas_mobile/core/links/link_launcher.dart';
@@ -369,6 +370,89 @@ void main() {
       expect(find.text(PhoneCodeFlow.switchedOffMessage), findsOneWidget);
       expect(_key('login.phone'), findsNothing);
       expect(app.h.session.state.hasSession, isFalse);
+    });
+  });
+
+  group('the phone screen while a code is asked for', () {
+    testWidgets('back does nothing until the answer comes; then the code screen', (tester) async {
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      await app.openPhone();
+      final gate = app.h.backend.gates[P.phoneCode] = Gate();
+      app.h.backend.script(P.phoneCode, [JsonReply(200, _codeSent())]);
+      await tester.enterText(_key('phone.number'), '90 123 45 67');
+      await tester.tap(_key('phone.submit'));
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.byType(PhoneSignInScreen), findsOneWidget);
+      expect(app.path, AtlasRoutes.phoneSignIn);
+      gate.open();
+      await app.transition();
+      expect(find.byType(PhoneCodeScreen), findsOneWidget);
+    });
+  });
+
+  testWidgets('MAINTENANCE when asking for a code: the maintenance screen, not a message on the phone screen', (
+    tester,
+  ) async {
+    final app = PhoneSignInApp(tester);
+    await app.start();
+    app.h.backend.script(_version, [
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': true, 'smsSignIn': true},
+        'maintenance': {'active': true, 'message': null, 'startsAt': null, 'endsAt': null},
+      }),
+    ]);
+    app.h.backend.script(_support, [
+      JsonReply(200, {'email': null, 'telegram': null, 'faqUrl': null}),
+    ]);
+    await app.openCode(
+      reply: JsonReply(
+        503,
+        errorBody('MAINTENANCE', error: 'Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring.'),
+        headers: {'retry-after': '300'},
+      ),
+    );
+    expect(app.path, AtlasRoutes.maintenance);
+    expect(find.text('Texnik tanaffus'), findsOneWidget);
+    expect(app.h.session.state.hasSession, isFalse);
+  });
+
+  group('the owner switched SMS sign-in off and the version check told the app', () {
+    Future<void> switchOff(PhoneSignInApp app) async {
+      app.h.backend.script(_version, [
+        JsonReply(200, {
+          'minimumVersion': null,
+          'features': {'stylist': true, 'colorProfile': true, 'smsSignIn': false},
+        }),
+      ]);
+      unawaited(app.container.read(appPolicyRepositoryProvider).get());
+      await app.transition();
+    }
+
+    testWidgets('on the phone screen: back on the e-mail sign-in, told so', (tester) async {
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      await app.openPhone();
+      await switchOff(app);
+      expect(app.path, AtlasRoutes.login);
+      expect(find.byType(PhoneSignInScreen), findsNothing);
+      expect(find.text(PhoneCodeFlow.switchedOffMessage), findsOneWidget);
+      expect(_key('login.phone'), findsNothing);
+    });
+
+    testWidgets('on the code screen: back on the e-mail sign-in, told once', (tester) async {
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      await app.openCode();
+      expect(find.byType(PhoneCodeScreen), findsOneWidget);
+      await switchOff(app);
+      expect(app.path, AtlasRoutes.login);
+      expect(find.byType(PhoneCodeScreen), findsNothing);
+      expect(find.byType(PhoneSignInScreen), findsNothing);
+      expect(find.text(PhoneCodeFlow.switchedOffMessage), findsOneWidget);
     });
   });
 }
