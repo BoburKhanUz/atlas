@@ -142,13 +142,22 @@ func loadStorage(env Env, value, getenv func(string) (string, bool), fail func(s
 // http is for a test server on this machine, never where the server is
 // deployed.
 func parseR2Endpoint(value string, env Env) (string, error) {
-	const originOnly = "must be an origin only (no path, query, fragment or credentials), such as https://<account id>.r2.cloudflarestorage.com"
+	return parseServiceOrigin(value, env, "https://<account id>.r2.cloudflarestorage.com")
+}
+
+// parseServiceOrigin reads the origin of an outside service the server
+// calls with a secret (R2, an SMS gateway): https, an origin only, the host
+// in lower case. Plain http is accepted only for a test server on this
+// machine (localhost, 127.0.0.1, ::1) and never in production or staging.
+// example is shown in the error; the value never is.
+func parseServiceOrigin(value string, env Env, example string) (string, error) {
+	originOnly := "must be an origin only (no path, query, fragment or credentials), such as " + example
 	if strings.ContainsFunc(value, func(r rune) bool { return r > unicode.MaxASCII || unicode.IsSpace(r) || unicode.IsControl(r) }) {
 		return "", errors.New(originOnly)
 	}
 	u, err := url.Parse(value)
 	if err != nil || u.Host == "" || u.Hostname() == "" {
-		return "", errors.New("must be an absolute URL such as https://<account id>.r2.cloudflarestorage.com")
+		return "", errors.New("must be an absolute URL such as " + example)
 	}
 	scheme := strings.ToLower(u.Scheme)
 	if scheme != "https" && scheme != "http" {

@@ -1,6 +1,6 @@
 // Package sms sends the sign-in codes of B9 (docs/plan/B9.md): through
-// Eskiz, or (development and tests) into an outbox directory, one file per
-// message. The provider is chosen by LOOKLY_SMS_PROVIDER (internal/config).
+// Eskiz or the onlinegroup gateway, or (development and tests) into an
+// outbox directory, one file per message. The provider is chosen by LOOKLY_SMS_PROVIDER (internal/config).
 // A message carries a code that signs its reader in: numbers and texts are
 // never logged and never put in an error.
 package sms
@@ -9,6 +9,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/http"
+	"time"
 
 	"lookly/internal/config"
 	"lookly/internal/platform"
@@ -46,6 +49,8 @@ func New(c config.SMS) Sender {
 		return &Outbox{Dir: c.OutboxDir}
 	case config.SMSEskiz:
 		return NewEskiz(c.EskizEmail, c.EskizPassword, c.EskizFrom)
+	case config.SMSOnlineGroup:
+		return NewOnlineGroup(c.OnlineGroupBaseURL, c.OnlineGroupAPIKey)
 	default:
 		return nil
 	}
@@ -68,4 +73,38 @@ func checkNumber(phone string) error {
 		return errNotANumber
 	}
 	return nil
+}
+
+// noRedirects returns a copy of c (or a client with timeout when c is nil)
+// that never follows a redirect: the POST may already have been taken, so
+// a 3xx is an unknown outcome, never the 4xx of whatever it points to read
+// as "not sent".
+func noRedirects(c *http.Client, timeout time.Duration) http.Client {
+	client := http.Client{Timeout: timeout}
+	if c != nil {
+		client = *c
+	}
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return client
+}
+
+// exchangeFailed reduces the error of a request to a provider that got no
+// answer to its kind (a connection never made, a cancellation, a timeout or
+// a failed exchange): nothing of the request goes into the error. Only a
+// connection that was never made says that nothing reached the provider
+// (ErrNotSent). step names the provider and the call ("eskiz /auth/login").
+func exchangeFailed(step string, err error) error {
+	var (
+		opErr  *net.OpError
+		netErr net.Error
+	)
+	switch {
+	case errors.As(err, &opErr) && (opErr.Op == "dial" || opErr.Op == "proxyconnect"):
+		return fmt.Errorf("%w: %s: the service could not be reached", ErrNotSent, step)
+	case errors.Is(err, context.Canceled):
+		return fmt.Errorf("sms: %s: cancelled", step)
+	case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()):
+		return fmt.Errorf("sms: %s: timed out", step)
+	}
+	return fmt.Errorf("sms: %s: the exchange failed", step)
 }

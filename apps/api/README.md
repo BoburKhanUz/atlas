@@ -43,7 +43,7 @@ SMS sign-in (B9, `docs/plan/B9.md`) needs an SMS provider and the admin panel's
 "SMS orqali kirish" switch, which is off until turned on. For development, set
 `LOOKLY_SMS_PROVIDER=fake`: each code is written as a JSON file to
 `LOOKLY_SMS_OUTBOX_DIR` (default `./storage/sms-outbox`) and nothing is sent.
-`eskiz` sends real, paid SMS; never use it in tests.
+`eskiz` and `onlinegroup` send real SMS; never use them in tests.
 
 Configuration variables and their rules: `docs/architecture/backend.md#configuration`.
 Database, migrations, queries and jobs: `docs/architecture/backend.md#database`.

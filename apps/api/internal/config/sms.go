@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"regexp"
+	"strings"
 )
 
 // SMSProvider is who sends the sign-in codes of B9 (LOOKLY_SMS_PROVIDER).
@@ -19,10 +20,8 @@ const (
 	SMSFake SMSProvider = "fake"
 	// SMSEskiz sends through Eskiz (notify.eskiz.uz).
 	SMSEskiz SMSProvider = "eskiz"
-	// smsOnlineGroup is the second provider the owner named. Its API
-	// description has not been received, so it is refused rather than
-	// guessed at (docs/plan/B9.md).
-	smsOnlineGroup = "onlinegroup"
+	// SMSOnlineGroup sends through the owner's gateway (sms.onlinegroup.uz).
+	SMSOnlineGroup SMSProvider = "onlinegroup"
 )
 
 // SMS is the SMS configuration (B9, docs/plan/B9.md).
@@ -35,15 +34,21 @@ type SMS struct {
 	EskizEmail    string
 	EskizPassword string // secret
 	EskizFrom     string
+	// onlinegroup: the API key of the app made in the gateway's cabinet
+	// (never printed) and the gateway's origin.
+	OnlineGroupAPIKey  string // secret
+	OnlineGroupBaseURL string
 }
 
 // Enabled reports whether codes can be sent at all.
-func (s SMS) Enabled() bool { return s.Provider == SMSFake || s.Provider == SMSEskiz }
+func (s SMS) Enabled() bool {
+	return s.Provider == SMSFake || s.Provider == SMSEskiz || s.Provider == SMSOnlineGroup
+}
 
 // String keeps the credentials out of fmt output.
 func (s SMS) String() string {
-	return fmt.Sprintf("SMS{Provider:%s OutboxDir:%s EskizCredentials:%s EskizFrom:%s}",
-		s.provider(), s.OutboxDir, setOrNot(s.EskizPassword), s.EskizFrom)
+	return fmt.Sprintf("SMS{Provider:%s OutboxDir:%s EskizCredentials:%s EskizFrom:%s OnlineGroupKey:%s OnlineGroupBaseURL:%s}",
+		s.provider(), s.OutboxDir, setOrNot(s.EskizPassword), s.EskizFrom, setOrNot(s.OnlineGroupAPIKey), s.OnlineGroupBaseURL)
 }
 
 // GoString keeps the credentials out of %#v.
@@ -54,6 +59,7 @@ func (s SMS) LogValue() slog.Value {
 	return slog.GroupValue(
 		slog.String("provider", s.provider()), slog.String("outboxDir", s.OutboxDir),
 		slog.String("eskizCredentials", setOrNot(s.EskizPassword)), slog.String("eskizFrom", s.EskizFrom),
+		slog.String("onlinegroupKey", setOrNot(s.OnlineGroupAPIKey)), slog.String("onlinegroupBaseURL", s.OnlineGroupBaseURL),
 	)
 }
 
@@ -69,6 +75,15 @@ const defaultSMSOutboxDir = "./storage/sms-outbox"
 // smsSender is a sender name as SMS carries one: up to 11 letters, digits
 // and the usual separators (an alphanumeric name), or a short number.
 var smsSender = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9 ._-]{0,10}$`)
+
+// defaultOnlineGroupBaseURL is the gateway the owner's API description
+// names.
+const defaultOnlineGroupBaseURL = "https://sms.onlinegroup.uz"
+
+// headerToken is a secret sent as an HTTP header value: visible ASCII
+// characters only, so that it can neither break the header nor be changed
+// by trimming.
+var headerToken = regexp.MustCompile(`^[\x21-\x7e]+$`)
 
 // loadSMS reads the SMS settings. value returns a trimmed variable and
 // whether it is set and not empty; raw returns it untouched.
@@ -111,11 +126,28 @@ func loadSMS(env Env, value func(string) (string, bool), raw func(string) (strin
 			s.EskizFrom = v
 		}
 		return s
-	case smsOnlineGroup:
-		fail("LOOKLY_SMS_PROVIDER", "onlinegroup is not supported yet: its API description is awaited (docs/plan/B9.md)")
-		return SMS{}
+	case string(SMSOnlineGroup):
+		s := SMS{Provider: SMSOnlineGroup, OnlineGroupBaseURL: defaultOnlineGroupBaseURL}
+		switch v, ok := raw("LOOKLY_SMS_ONLINEGROUP_API_KEY"); {
+		case !ok || strings.TrimSpace(v) == "":
+			fail("LOOKLY_SMS_ONLINEGROUP_API_KEY", "is not set: the API key of the app made in the onlinegroup cabinet (sk_...)")
+		case !headerToken.MatchString(v):
+			// It is sent as a header: white space, a line break or a
+			// letter outside ASCII would make every request fail.
+			fail("LOOKLY_SMS_ONLINEGROUP_API_KEY", "must be the API key exactly as the onlinegroup cabinet showed it (sk_...): no white space, only ASCII characters")
+		default:
+			s.OnlineGroupAPIKey = v
+		}
+		if v, ok := value("LOOKLY_SMS_ONLINEGROUP_BASE_URL"); ok {
+			if origin, err := parseServiceOrigin(v, env, defaultOnlineGroupBaseURL); err != nil {
+				fail("LOOKLY_SMS_ONLINEGROUP_BASE_URL", "%v", err)
+			} else {
+				s.OnlineGroupBaseURL = origin
+			}
+		}
+		return s
 	default:
-		fail("LOOKLY_SMS_PROVIDER", "must be fake or eskiz, or unset for none")
+		fail("LOOKLY_SMS_PROVIDER", "must be fake, eskiz or onlinegroup, or unset for none")
 		return SMS{}
 	}
 }

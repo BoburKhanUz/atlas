@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"io"
 	"mime/multipart"
-	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -163,33 +162,10 @@ func (e *Eskiz) post(ctx context.Context, path, token string, fields [][2]string
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
-	client := http.Client{Timeout: eskizTimeout}
-	if e.Client != nil {
-		client = *e.Client
-	}
-	// A redirect is never followed: the POST may already have been taken,
-	// so a 3xx is an unknown outcome (Send), never the 4xx of whatever it
-	// points to read as "not sent".
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	client := noRedirects(e.Client, eskizTimeout)
 	resp, err := client.Do(req)
 	if err != nil {
-		// The cause is kept to its kind (a connection never made, a
-		// timeout, a cancellation or a failed exchange): nothing of the
-		// request goes into the error. Only a connection that was never
-		// made says that nothing reached Eskiz.
-		var (
-			opErr  *net.OpError
-			netErr net.Error
-		)
-		switch {
-		case errors.As(err, &opErr) && (opErr.Op == "dial" || opErr.Op == "proxyconnect"):
-			return 0, nil, fmt.Errorf("%w: eskiz %s: the service could not be reached", ErrNotSent, path)
-		case errors.Is(err, context.Canceled):
-			return 0, nil, fmt.Errorf("sms: eskiz %s: cancelled", path)
-		case errors.Is(err, context.DeadlineExceeded) || (errors.As(err, &netErr) && netErr.Timeout()):
-			return 0, nil, fmt.Errorf("sms: eskiz %s: timed out", path)
-		}
-		return 0, nil, fmt.Errorf("sms: eskiz %s: the exchange failed", path)
+		return 0, nil, exchangeFailed("eskiz "+path, err)
 	}
 	defer resp.Body.Close()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, eskizMaxAnswer))

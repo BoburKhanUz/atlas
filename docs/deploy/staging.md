@@ -108,7 +108,15 @@ Real SMS go through Eskiz (`LOOKLY_SMS_PROVIDER=eskiz`) with `LOOKLY_SMS_ESKIZ_E
 `LOOKLY_SMS_ESKIZ_PASSWORD` (a secret: only in `deploy/server.env`) and
 `LOOKLY_SMS_ESKIZ_FROM`; every SMS is paid, the text must first be registered as a
 template in the Eskiz cabinet, and a live send needs the owner's approval with a cost
-cap.
+cap. Or they go through the owner's gateway (`LOOKLY_SMS_PROVIDER=onlinegroup`) with
+`LOOKLY_SMS_ONLINEGROUP_API_KEY` (a secret: the `sk_...` key shown once when the app is
+made in the gateway's cabinet, with the `sms:send` scope; only in `deploy/server.env`)
+and, only for another gateway than `https://sms.onlinegroup.uz`,
+`LOOKLY_SMS_ONLINEGROUP_BASE_URL` (https only). The gateway queues each message and
+sends it later from its phones' SIM cards; a queued code that is not sent within its
+5 minutes is dropped. A staging gateway may queue but never send to numbers outside
+its allowed list (`BLOCKED_NOT_ALLOWED` in its dashboard). A live send needs the
+owner's approval too.
 
 ## 3. Start
 
