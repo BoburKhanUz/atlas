@@ -32,6 +32,10 @@ import '../domain/conversation.dart';
 import '../providers.dart';
 import 'chat_controller.dart';
 
+/// The stylist's picture beside its answers; an answer's clothes line up
+/// with the bubble past it.
+const _avatar = 36.0;
+
 /// One conversation with the AI stylist.
 class ChatScreen extends ConsumerStatefulWidget {
   const ChatScreen({super.key, required this.chatKey});
@@ -103,7 +107,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ChatStatus.ready => _Messages(
         state: s,
         onSave: (id) => unawaited(c.saveOutfit(id)),
-        onOpenOutfit: (id) => context.push(AtlasRoutes.outfitDetail(id)),
+        onOpenOutfit: (id) async {
+          await context.push(AtlasRoutes.outfitDetail(id));
+          // It may have been taken out of the saved ones or deleted there.
+          if (mounted) unawaited(c.refresh());
+        },
         onImageExpired: s.conversationId == null ? null : () => unawaited(c.refresh()),
         onSuggest: on
             ? (q) => _draft.value = TextEditingValue(
@@ -292,11 +300,12 @@ class _Messages extends StatelessWidget {
     final items = <Widget>[
       for (final m in s.messages) ...[
         _Bubble(message: m),
-        if (m.role == 'assistant' && m.items.isNotEmpty && m.id != null)
+        if (m.showsClothes)
           _AnswerClothes(
             message: m,
             save: s.answerSave?.messageId == m.id ? s.answerSave : null,
-            onSave: () => onSave(m.id!),
+            // One save at a time: the other answers' buttons wait.
+            onSave: (s.answerSave?.running ?? false) && s.answerSave?.messageId != m.id ? null : () => onSave(m.id!),
             onOpen: onOpenOutfit,
             onImageExpired: onImageExpired,
           ),
@@ -487,7 +496,7 @@ class _Bubble extends StatelessWidget {
         mainAxisAlignment: mine ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!mine) ...[const StylistAvatar(size: 36), const SizedBox(width: AtlasSpacing.xs)],
+          if (!mine) ...[const StylistAvatar(size: _avatar), const SizedBox(width: AtlasSpacing.xs)],
           Flexible(child: bubble),
         ],
       ),
@@ -508,7 +517,7 @@ class _Typing extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const StylistAvatar(size: 36),
+          const StylistAvatar(size: _avatar),
           const SizedBox(width: AtlasSpacing.xs),
           Semantics(
             liveRegion: true,
@@ -921,7 +930,9 @@ class _AnswerClothes extends StatelessWidget {
 
   /// This answer's save, when one runs or failed.
   final AnswerSave? save;
-  final VoidCallback onSave;
+
+  /// Null while another answer is being saved.
+  final VoidCallback? onSave;
   final ValueChanged<String> onOpen;
   final VoidCallback? onImageExpired;
 
@@ -932,7 +943,7 @@ class _AnswerClothes extends StatelessWidget {
     final failure = save?.failure;
     return Padding(
       // Lined up with the bubble, past the sparkle.
-      padding: const EdgeInsetsDirectional.only(start: 36 + AtlasSpacing.xs, bottom: AtlasSpacing.sm),
+      padding: const EdgeInsetsDirectional.only(start: _avatar + AtlasSpacing.xs, bottom: AtlasSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -968,10 +979,14 @@ class _AnswerClothes extends StatelessWidget {
           if (failure != null)
             Padding(
               padding: const EdgeInsets.only(top: AtlasSpacing.xxs),
-              child: Text(
-                '${failure.userMessage} ${outfit.canSave ? 'Qayta urinib ko‘ring.' : ''}'.trim(),
-                key: Key('chat.saveFailed.${message.id}'),
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AtlasColors.error),
+              // Announced: the spinner stops and the reason is read out.
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  failure.userMessage,
+                  key: Key('chat.saveFailed.${message.id}'),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AtlasColors.error),
+                ),
               ),
             ),
         ],
@@ -1053,15 +1068,7 @@ class _QuickReplies extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final last = state.messages.lastOrNull;
-    final shown =
-        draftEmpty &&
-        !state.busy &&
-        state.pending == null &&
-        state.send != SendStatus.unknown &&
-        last != null &&
-        last.role == 'assistant' &&
-        last.items.isNotEmpty;
+    final shown = draftEmpty && state.quickRepliesOffered;
     if (!shown) return const SizedBox.shrink();
     return Padding(
       key: const Key('chat.quickReplies'),

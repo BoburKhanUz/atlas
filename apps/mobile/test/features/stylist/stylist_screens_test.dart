@@ -6,6 +6,7 @@ import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/app_policy/app_policy.dart';
 import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/features/stylist/presentation/chat_screen.dart';
 import 'package:atlas_mobile/features/stylist/presentation/stylist_screen.dart';
 import 'package:atlas_mobile/features/stylist/providers.dart';
@@ -574,8 +575,19 @@ void main() {
         JsonReply(200, savedOutfitJson('o-1')),
       ]);
       await app.tap(find.byKey(const Key('chat.save.m1')));
-      expect(find.byKey(const Key('chat.saveFailed.m1')), findsOneWidget);
-      expect(find.textContaining('Qayta urinib ko‘ring'), findsOneWidget);
+      final failed = find.byKey(const Key('chat.saveFailed.m1'));
+      // The reason once, as the app words it for an unreachable server.
+      expect(
+        tester.widget<Text>(failed).data,
+        'Lookly serveriga ulanib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.',
+      );
+      // Announced: the spinner stops and the reason is read out.
+      expect(
+        tester
+            .widgetList<Semantics>(find.ancestor(of: failed, matching: find.byType(Semantics)))
+            .any((w) => w.properties.liveRegion ?? false),
+        isTrue,
+      );
       await app.tap(find.byKey(const Key('chat.save.m1')));
       expect(find.byKey(const Key('chat.saveFailed.m1')), findsNothing);
       expect(find.text('Saqlandi'), findsOneWidget);
@@ -621,6 +633,49 @@ void main() {
       await app.settle();
       expect(find.byKey(const Key('chat.quickReplies')), findsNothing);
       expect(find.byKey(const Key('chat.save.m1')), findsOneWidget);
+    });
+
+    testWidgets('back from the outfit, the chat shows what changed there (here: it was deleted)', (tester) async {
+      final app = await openOutfit(tester);
+      app.h.backend.script(P.answerOutfit('m1'), [JsonReply(201, savedOutfitJson('o-1'))]);
+      await app.tap(find.byKey(const Key('chat.save.m1')));
+      app.h.backend.handlers['${P.outfits}/o-1'] = (_) => JsonReply(404, errorBody('NOT_FOUND'));
+      app.h.backend.handlers['${P.conversations}/c1'] = (_) => JsonReply(
+        200,
+        conversationJson(
+          'c1',
+          const [('user', 'Nima kiyay?'), ('assistant', 'Shu obraz.')],
+          shown: {1: (outfitItemsJson(), answerOutfitJson(canSave: true))},
+        ),
+      );
+      await app.tap(find.byKey(const Key('chat.saved.m1')));
+      await tester.pump(const Duration(seconds: 1));
+      await app.settle();
+      expect(find.byType(ChatScreen), findsOneWidget);
+      expect(find.byKey(const Key('chat.save.m1')), findsOneWidget);
+      expect(find.text('Saqlandi'), findsNothing);
+    });
+
+    testWidgets('while one answer is saved, the other answers\' buttons wait', (tester) async {
+      final app = await openWith(
+        tester,
+        const [('user', 'Nima kiyay?'), ('assistant', 'Shu obraz.'), ('user', 'Yana?'), ('assistant', 'Bu ham.')],
+        {
+          1: (outfitItemsJson(), answerOutfitJson(canSave: true)),
+          3: (outfitItemsJson(), answerOutfitJson(canSave: true)),
+        },
+      );
+      final gate = app.h.backend.gates[P.answerOutfit('m3')] = Gate();
+      app.h.backend.script(P.answerOutfit('m3'), [JsonReply(201, savedOutfitJson('o-3'))]);
+      await app.tap(find.byKey(const Key('chat.save.m3')));
+      final other = tester.widget<LooklyPillButton>(find.byKey(const Key('chat.save.m1'), skipOffstage: false));
+      expect(other.onPressed, isNull);
+      gate.open();
+      await app.settle();
+      expect(
+        tester.widget<LooklyPillButton>(find.byKey(const Key('chat.save.m1'), skipOffstage: false)).onPressed,
+        isNotNull,
+      );
     });
   });
 }

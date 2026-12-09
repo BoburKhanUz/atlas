@@ -503,5 +503,47 @@ void main() {
         expect(ch.state.answerSave?.failure, isNotNull);
       });
     }
+
+    test('a failed save\'s reason goes once the conversation is reloaded', () async {
+      final ch = await withSavable();
+      ch.h.backend.script(P.answerOutfit('m1'), [TransportFailure(DioExceptionType.connectionError)]);
+      await ch.ctl.saveOutfit('m1');
+      expect(ch.state.answerSave?.failure, isNotNull);
+      await ch.ctl.refresh();
+      expect(ch.state.answerSave, isNull);
+    });
+
+    test('a failed save\'s reason goes once a message is sent', () async {
+      final ch = await withSavable();
+      ch.h.backend.script(P.answerOutfit('m1'), [TransportFailure(DioExceptionType.connectionError)]);
+      ch.h.backend.script(P.chat, [JsonReply(200, chatJson('c1'))]);
+      await ch.ctl.saveOutfit('m1');
+      expect(await ch.ctl.send('Rahmat'), SendResult.sent);
+      expect(ch.state.answerSave, isNull);
+    });
+
+    test('a running save is kept by a reload and finishes on the reloaded answer', () async {
+      final ch = await withSavable();
+      final done = Completer<FakeReply>();
+      ch.h.backend.handlers[P.answerOutfit('m1')] = (_) => done.future;
+      final saving = ch.ctl.saveOutfit('m1');
+      await pumpEventQueue();
+      await ch.ctl.refresh();
+      expect(ch.state.answerSave?.running, isTrue);
+      done.complete(JsonReply(201, savedOutfitJson('o-1')));
+      expect(await saving, 'o-1');
+      expect(ch.state.messages[1].outfit.savedOutfitId, 'o-1');
+    });
+
+    test('which answers show their clothes, and when the quick replies are offered', () async {
+      final ch = await withSavable();
+      expect(ch.state.messages.map((m) => m.showsClothes), [false, true]);
+      expect(ch.state.quickRepliesOffered, isTrue);
+      ch.h.backend.script(P.chat, [JsonReply(200, chatJson('c1'))]);
+      await ch.ctl.send('Rahmat');
+      // The newest answer names no clothes.
+      expect(ch.state.messages.last.showsClothes, isFalse);
+      expect(ch.state.quickRepliesOffered, isFalse);
+    });
   });
 }

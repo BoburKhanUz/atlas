@@ -92,6 +92,20 @@ class ChatState {
 
   bool get busy => send == SendStatus.sending || refreshing;
 
+  /// The quick replies are offered under the newest answer when it shows
+  /// clothes, while nothing is being sent or reloaded (the screen also
+  /// waits for an empty message box).
+  bool get quickRepliesOffered =>
+      status == ChatStatus.ready &&
+      !busy &&
+      pending == null &&
+      send != SendStatus.unknown &&
+      (messages.lastOrNull?.showsClothes ?? false);
+
+  /// A finished save's outcome is dropped once the conversation moved on;
+  /// a running one is kept.
+  AnswerSave? Function()? get _settledSave => (answerSave?.running ?? false) ? null : () => null;
+
   ChatState copyWith({
     ChatStatus? status,
     String? conversationId,
@@ -238,6 +252,7 @@ class ChatController extends Notifier<ChatState> {
         resendNeedsConfirmation: false,
         startedNewConversation: switched || state.startedNewConversation,
         sent: state.sent + 1,
+        answerSave: state._settledSave,
       );
       ref.invalidate(conversationListProvider);
       return SendResult.sent;
@@ -301,6 +316,7 @@ class ChatController extends Notifier<ChatState> {
         send: state.send == SendStatus.unknown ? SendStatus.idle : state.send,
         pending: () => null,
         failure: () => null,
+        answerSave: state._settledSave,
       );
     } catch (error, stack) {
       final f = failureOf(error, stack);

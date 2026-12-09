@@ -28,6 +28,9 @@ class ChatMessage {
   bool get fromUser => role == 'user';
 
   /// This message with [outfit] in place of its own.
+  /// An answer that names the user's own items: they are shown under it.
+  bool get showsClothes => role == 'assistant' && id != null && items.isNotEmpty;
+
   ChatMessage withOutfit(AnswerOutfit outfit) =>
       ChatMessage(role: role, content: content, id: id, createdAt: createdAt, items: items, outfit: outfit);
 
