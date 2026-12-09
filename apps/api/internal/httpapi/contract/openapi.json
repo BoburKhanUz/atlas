@@ -6466,7 +6466,7 @@
         "additionalProperties": false,
         "properties": {
           "code": {
-            "description": "add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds",
+            "description": "add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds",
             "enum": [
               "add_kind",
               "season_gap",

@@ -26,6 +26,11 @@ is the word users see in the app; code and API use the English term.
 | **Phone-only account** | — | An account made by phone sign-in: a number, no e-mail and no password. The admin panel names it by its number. | guest, anonymous account |
 | **Linked number** | Telefon raqami ("Telefon raqami bog‘landi.") | The phone number on an account, verified by an SMS code from the profile or set by phone sign-in; one account per number. | secondary login, alias |
 | **Session family** | — | All refresh tokens descended from one login; reuse of an old token revokes the whole family. | token chain |
+| **Wardrobe statistics** | Garderob statistikasi | The profile's page of counts of one wardrobe (G1): items by kind and main colour, the current season's readiness and the wardrobe balance. | analytics, report |
+| **Wardrobe balance** | Garderob balansi | A 0–100 score of how well a wardrobe makes outfits (G1): key kinds, seasons, base colours, tops to bottoms; only from 5 items. | wardrobe score, health |
+| **Key kinds** | Asosiy turlar | The four kinds the balance checks: a top (shirt or dress), a bottom (pants or dress), shoes, outerwear. | essentials |
+| **Base colour** | Bazaviy rang | An item main colour from G1's fixed list (white, black, gray, beige, navy, cream, ivory, tan, khaki, brown) that goes with most others; not the outfit engine's narrower "neutral". | basic colour |
+| **Season readiness** | The "Hozir: …" card ("Hozir: Qish") | Whether the items that fit the current Tashkent season include a top, a bottom and shoes (in autumn and winter also outerwear), and which of these are missing. | season coverage |
 | **Contract** | — | `docs/api/openapi.json`: the API every client and server must match exactly. | spec, schema (ambiguous) |
 
 ## Admin panel (B8, W2)

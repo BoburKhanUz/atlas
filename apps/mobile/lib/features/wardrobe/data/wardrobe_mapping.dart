@@ -60,36 +60,53 @@ ItemAnalysis itemAnalysisOf(api.Detection d) => ItemAnalysis(
   mock: d.mock,
 );
 
-/// The statistics for a generated answer. A kind, tip or level a newer
-/// server sends that this app does not know is left out rather than shown
-/// as a raw id; a tip naming an unknown kind keeps its known kinds.
-WardrobeStatistics wardrobeStatisticsOf(api.WardrobeStats s) => WardrobeStatistics(
-  itemCount: s.itemCount,
-  savedOutfitCount: s.savedOutfitCount,
-  balanceMinItems: s.balanceMinItems,
-  categories: [
-    for (final c in s.categories)
-      if (c.category != api.WardrobeStatsCategoryCategoryEnum.unknownDefaultOpenApi)
-        CategoryCount(c.category.name, c.items),
-  ],
-  colors: [for (final c in s.colors) ColorCount(c.color, c.items)],
-  season: SeasonReadiness(s.season.current.name, s.season.fittingItems, _kindsOf(s.season.missing)),
-  balance: switch (s.balance) {
-    final b? when _levelOf(b.level) != null => WardrobeBalance(
-      score: b.score,
-      level: _levelOf(b.level)!,
-      keyKinds: b.parts.keyKinds,
-      seasons: b.parts.seasons,
-      baseColors: b.parts.baseColors,
-      topsAndBottoms: b.parts.topsAndBottoms,
-      tips: [
-        for (final t in b.tips)
-          if (_tipCodeOf(t.code) case final code?) StatsTip(code, _kindsOf(t.kinds)),
-      ],
-    ),
-    _ => null,
-  },
-);
+/// The statistics for a generated answer. A kind, tip, level or season a
+/// newer server sends that this app does not know is left out rather than
+/// shown as a raw id: a tip naming an unknown kind keeps its known kinds and
+/// is left out without one; an unknown level keeps the score without its
+/// word; an unknown season leaves out the season and its tip.
+WardrobeStatistics wardrobeStatisticsOf(api.WardrobeStats s) {
+  final season = _seasonOf(s.season.current);
+  return WardrobeStatistics(
+    itemCount: s.itemCount,
+    savedOutfitCount: s.savedOutfitCount,
+    balanceMinItems: s.balanceMinItems,
+    categories: [
+      for (final c in s.categories)
+        if (c.category != api.WardrobeStatsCategoryCategoryEnum.unknownDefaultOpenApi)
+          CategoryCount(c.category.name, c.items),
+    ],
+    colors: [for (final c in s.colors) ColorCount(c.color, c.items)],
+    season: season == null ? null : SeasonReadiness(season, s.season.fittingItems, _kindsOf(s.season.missing)),
+    balance: switch (s.balance) {
+      final b? => WardrobeBalance(
+        score: b.score,
+        level: _levelOf(b.level),
+        keyKinds: b.parts.keyKinds,
+        seasons: b.parts.seasons,
+        baseColors: b.parts.baseColors,
+        topsAndBottoms: b.parts.topsAndBottoms,
+        tips: [for (final t in b.tips) ?_tipOf(t, seasonKnown: season != null)],
+      ),
+      null => null,
+    },
+  );
+}
+
+String? _seasonOf(api.WardrobeStatsSeasonCurrentEnum s) =>
+    s == api.WardrobeStatsSeasonCurrentEnum.unknownDefaultOpenApi ? null : s.name;
+
+/// A tip as this app shows it; null when it cannot be shown whole.
+StatsTip? _tipOf(api.WardrobeStatsTip t, {required bool seasonKnown}) {
+  final code = _tipCodeOf(t.code);
+  final kinds = _kindsOf(t.kinds);
+  return switch (code) {
+    null => null,
+    StatsTipCode.addKind when kinds.isEmpty => null,
+    StatsTipCode.seasonGap when kinds.isEmpty || !seasonKnown => null,
+    _ => StatsTip(code, kinds),
+  };
+}
 
 List<StatsKind> _kindsOf(Iterable<api.WardrobeStatsKind> kinds) => [for (final k in kinds) ?_kindOf(k)];
 

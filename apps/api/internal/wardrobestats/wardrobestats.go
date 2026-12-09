@@ -178,12 +178,16 @@ func balance(items []Item, base int, season SeasonStats) *Balance {
 			b.Parts.Seasons += 5
 		}
 	}
-	// The current season's gap, unless every kind it lacks has its own tip.
+	// The current season's gap: the kinds it lacks that have no tip of
+	// their own (none left, no gap tip; the season card names them all).
+	var gap []string
 	for _, kind := range season.Missing {
 		if !slices.Contains(lacking, kind) {
-			b.Tips = append(b.Tips, Tip{Code: TipSeasonGap, Kinds: season.Missing})
-			break
+			gap = append(gap, kind)
 		}
+	}
+	if len(gap) > 0 {
+		b.Tips = append(b.Tips, Tip{Code: TipSeasonGap, Kinds: gap})
 	}
 
 	// The share of base colours, in whole percent bands: 40–80 → 20,

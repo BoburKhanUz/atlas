@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../core/network/api_failure.dart';
 import '../../core/network/providers.dart';
 import '../../core/session/providers.dart';
 import 'data/background_remover.dart';
@@ -55,11 +56,16 @@ final wardrobeItemProvider = FutureProvider.autoDispose.family<WardrobeItem, Str
 
 /// The wardrobe statistics, read afresh each time their page opens (they
 /// change with every added or deleted item). No automatic retry: the page
-/// shows a failure at once with its own "Qayta urinish".
-final wardrobeStatsProvider = FutureProvider.autoDispose<WardrobeStatistics>(
-  (ref) => ref.watch(wardrobeRepositoryProvider).stats(),
-  retry: (_, _) => null,
-);
+/// shows a failure at once with its own "Qayta urinish". A failure that is
+/// not an [ApiFailure] is logged and reported (failureOf).
+final wardrobeStatsProvider = FutureProvider.autoDispose<WardrobeStatistics>((ref) async {
+  final repository = ref.watch(wardrobeRepositoryProvider);
+  try {
+    return await repository.stats();
+  } catch (error, stack) {
+    throw failureOf(error, stack);
+  }
+}, retry: (_, _) => null);
 
 /// An upload left unfinished by an EARLIER run of the app (the bytes are
 /// gone; only the duplicate-safe record remains). Null when there is none.

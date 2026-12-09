@@ -61,7 +61,9 @@ final class WardrobeBalance {
   });
 
   final int score;
-  final BalanceLevel level;
+
+  /// Null for a level a newer server sends that this app does not know.
+  final BalanceLevel? level;
   final int keyKinds;
   final int seasons;
   final int baseColors;
@@ -90,9 +92,12 @@ final class WardrobeStatistics {
   /// Every category in catalogue order, empty ones included.
   final List<CategoryCount> categories;
 
-  /// Most worn colours first.
+  /// The most frequent main colours first.
   final List<ColorCount> colors;
-  final SeasonReadiness season;
+
+  /// Null for a season a newer server sends that this app does not know
+  /// (then no tip names a season either).
+  final SeasonReadiness? season;
   final WardrobeBalance? balance;
 
   /// [items] as a whole percent of every item (0 for an empty wardrobe).

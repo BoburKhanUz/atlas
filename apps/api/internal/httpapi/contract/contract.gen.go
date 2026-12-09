@@ -5081,12 +5081,12 @@ type WardrobeStatsSeasonCurrent string
 
 // WardrobeStatsTip defines model for WardrobeStatsTip.
 type WardrobeStatsTip struct {
-	// Code add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+	// Code add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
 	Code  WardrobeStatsTipCode `json:"code"`
 	Kinds []WardrobeStatsKind  `json:"kinds"`
 }
 
-// WardrobeStatsTipCode add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+// WardrobeStatsTipCode add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
 type WardrobeStatsTipCode string
 
 // WardrobeUploadResponse defines model for WardrobeUploadResponse.

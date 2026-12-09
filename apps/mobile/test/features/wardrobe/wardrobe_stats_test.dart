@@ -75,9 +75,9 @@ void main() {
         ('navy', 1),
         ('red', 1),
       ]);
-      expect(stats.season.current, 'winter');
-      expect(stats.season.fittingItems, 5);
-      expect(stats.season.missing, [StatsKind.shoes]);
+      expect(stats.season!.current, 'winter');
+      expect(stats.season!.fittingItems, 5);
+      expect(stats.season!.missing, [StatsKind.shoes]);
       final b = stats.balance!;
       expect(b.score, 85);
       expect(b.level, BalanceLevel.excellent);
@@ -112,10 +112,55 @@ void main() {
       ];
       h.backend.script(P.wardrobeStats, [JsonReply(200, body)]);
       final stats = await WardrobeRepository(h.client).stats();
-      expect(stats.season.missing, [StatsKind.shoes]);
+      expect(stats.season!.missing, [StatsKind.shoes]);
       expect(stats.balance!.tips, [
         const StatsTip(StatsTipCode.addKind, [StatsKind.outerwear]),
       ]);
+    });
+
+    test('a tip left with no kind this app knows is left out, not shown without its kind', () async {
+      final h = SessionHarness(stored: pair(1));
+      await h.session.restore();
+      final body = statsJson();
+      (((body['stats']! as Map)['balance']! as Map))['tips'] = [
+        {
+          'code': 'add_kind',
+          'kinds': ['gloves'],
+        },
+        {
+          'code': 'season_gap',
+          'kinds': ['gloves'],
+        },
+        {'code': 'few_base_colors', 'kinds': <String>[]},
+      ];
+      h.backend.script(P.wardrobeStats, [JsonReply(200, body)]);
+      final stats = await WardrobeRepository(h.client).stats();
+      expect(stats.balance!.tips, [const StatsTip(StatsTipCode.fewBaseColors, [])]);
+    });
+
+    test('a level this app does not know keeps the score, without a level', () async {
+      final h = SessionHarness(stored: pair(1));
+      await h.session.restore();
+      final body = statsJson();
+      (((body['stats']! as Map)['balance']! as Map))['level'] = 'legendary';
+      h.backend.script(P.wardrobeStats, [JsonReply(200, body)]);
+      final stats = await WardrobeRepository(h.client).stats();
+      expect(stats.balance!.score, 85);
+      expect(stats.balance!.level, isNull);
+      expect(stats.balance!.tips, [
+        const StatsTip(StatsTipCode.seasonGap, [StatsKind.shoes]),
+      ]);
+    });
+
+    test('a season this app does not know: no season and no season tip', () async {
+      final h = SessionHarness(stored: pair(1));
+      await h.session.restore();
+      final body = statsJson();
+      ((body['stats']! as Map)['season']! as Map)['current'] = 'monsoon';
+      h.backend.script(P.wardrobeStats, [JsonReply(200, body)]);
+      final stats = await WardrobeRepository(h.client).stats();
+      expect(stats.season, isNull);
+      expect(stats.balance!.tips, isEmpty);
     });
   });
 

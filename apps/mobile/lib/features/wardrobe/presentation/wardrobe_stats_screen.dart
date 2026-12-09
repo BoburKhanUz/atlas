@@ -26,7 +26,23 @@ class WardrobeStatsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final stats = ref.watch(wardrobeStatsProvider);
     void retry() => ref.invalidate(wardrobeStatsProvider);
-    void add() => context.push(AtlasRoutes.wardrobeAdd);
+    // Back from adding, the numbers are read again (they changed).
+    Future<void> add() async {
+      await context.push(AtlasRoutes.wardrobeAdd);
+      if (context.mounted) ref.invalidate(wardrobeStatsProvider);
+    }
+
+    // A failed reload is the provider's error state, shown by its view; the
+    // indicator only waits for the reload to end.
+    Future<void> refresh() async {
+      ref.invalidate(wardrobeStatsProvider);
+      try {
+        await ref.read(wardrobeStatsProvider.future);
+      } on Object {
+        return;
+      }
+    }
+
     return Scaffold(
       backgroundColor: AtlasColors.background,
       body: DecoratedBox(
@@ -53,7 +69,7 @@ class WardrobeStatsScreen extends ConsumerWidget {
                   ),
                   AsyncValue(:final value?, hasError: false) => RefreshIndicator(
                     color: AtlasColors.accent,
-                    onRefresh: () => ref.refresh(wardrobeStatsProvider.future),
+                    onRefresh: refresh,
                     child: _Body(stats: value, onAdd: add),
                   ),
                   AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
@@ -108,10 +124,10 @@ class _Body extends StatelessWidget {
           ] else ...[
             _Parts(balance),
             gap,
-            if (balance.tips.isNotEmpty) ...[_Tips(tips: balance.tips, season: stats.season.current), gap],
+            // A season tip comes only with a known season (wardrobe_mapping).
+            if (balance.tips.isNotEmpty) ...[_Tips(tips: balance.tips, season: stats.season?.current ?? ''), gap],
           ],
-          _Season(stats.season),
-          gap,
+          if (stats.season case final season?) ...[_Season(season), gap],
           _Categories(stats),
           if (stats.colors.isNotEmpty) ...[gap, _Colors(stats.colors)],
         ],
@@ -155,7 +171,7 @@ class _BalanceCard extends StatelessWidget {
                   style: text.titleMedium?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700),
                 ),
               ),
-              if (balance != null)
+              if (balance?.level case final level?)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
                   decoration: BoxDecoration(
@@ -163,7 +179,7 @@ class _BalanceCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(AtlasRadii.pill),
                   ),
                   child: Text(
-                    StatsText.level(balance.level),
+                    StatsText.level(level),
                     style: text.labelLarge?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w800),
                   ),
                 ),

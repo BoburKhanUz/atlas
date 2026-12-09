@@ -44,10 +44,13 @@ func TestSeasonOfUsesTheTashkentDate(t *testing.T) {
 		{time.Date(2027, 1, 1, 0, 0, 0, 0, time.UTC), "winter"},
 		{time.Date(2027, 2, 28, 18, 59, 59, 0, time.UTC), "winter"}, // 23:59:59 in Tashkent
 		{time.Date(2027, 2, 28, 19, 0, 0, 0, time.UTC), "spring"},   // 1 March, 00:00 in Tashkent
-		{time.Date(2027, 5, 31, 12, 0, 0, 0, time.UTC), "spring"},
-		{time.Date(2027, 6, 1, 0, 0, 0, 0, time.UTC), "summer"},
+		{time.Date(2027, 4, 15, 12, 0, 0, 0, time.UTC), "spring"},
+		{time.Date(2027, 5, 31, 18, 59, 59, 0, time.UTC), "spring"}, // 23:59:59 in Tashkent
+		{time.Date(2027, 5, 31, 19, 0, 0, 0, time.UTC), "summer"},   // 1 June, 00:00 in Tashkent
+		{time.Date(2027, 7, 15, 12, 0, 0, 0, time.UTC), "summer"},
 		{time.Date(2027, 8, 31, 18, 59, 0, 0, time.UTC), "summer"},
 		{time.Date(2027, 8, 31, 19, 0, 0, 0, time.UTC), "autumn"},
+		{time.Date(2027, 10, 15, 12, 0, 0, 0, time.UTC), "autumn"},
 		{time.Date(2027, 11, 30, 12, 0, 0, 0, time.UTC), "autumn"},
 		{time.Date(2027, 11, 30, 19, 0, 0, 0, time.UTC), "winter"},
 		{time.Date(2027, 12, 31, 12, 0, 0, 0, time.UTC), "winter"},
@@ -207,6 +210,21 @@ func TestSeasons(t *testing.T) {
 		if tip.Code == "season_gap" {
 			t.Errorf("a season gap repeats the missing kind: %+v", got.Balance.Tips)
 		}
+	}
+}
+
+func TestTheSeasonGapLeavesOutKindsWithTheirOwnTip(t *testing.T) {
+	t.Parallel()
+	// Winter, no shoes, the coat summer only, all red: the shoes have their
+	// own tip, so the winter gap names only the outerwear.
+	items := []Item{it("shirt", red), it("shirt", red), it("pants", red), it("outerwear", red, "summer"), it("bag", red)}
+	got := Compute(items, 0, january)
+	if want := []string{"shoes", "outerwear"}; !reflect.DeepEqual(got.Season.Missing, want) {
+		t.Errorf("season missing = %v, want %v (the season card names every kind)", got.Season.Missing, want)
+	}
+	want := []Tip{{Code: "add_kind", Kinds: []string{"shoes"}}, {Code: "season_gap", Kinds: []string{"outerwear"}}, {Code: "few_base_colors", Kinds: []string{}}}
+	if !reflect.DeepEqual(got.Balance.Tips, want) {
+		t.Errorf("tips = %+v, want %+v", got.Balance.Tips, want)
 	}
 }
 

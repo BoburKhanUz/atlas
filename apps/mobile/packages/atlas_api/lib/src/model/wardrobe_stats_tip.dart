@@ -13,11 +13,11 @@ part 'wardrobe_stats_tip.g.dart';
 /// WardrobeStatsTip
 ///
 /// Properties:
-/// * [code] - add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+/// * [code] - add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
 /// * [kinds]
 @BuiltValue()
 abstract class WardrobeStatsTip implements Built<WardrobeStatsTip, WardrobeStatsTipBuilder> {
-  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
   @BuiltValueField(wireName: r'code')
   WardrobeStatsTipCodeEnum get code;
   // enum codeEnum {  add_kind,  season_gap,  few_base_colors,  many_base_colors,  many_tops,  many_bottoms,  };
@@ -115,31 +115,31 @@ class _$WardrobeStatsTipSerializer implements PrimitiveSerializer<WardrobeStatsT
 }
 
 class WardrobeStatsTipCodeEnum extends EnumClass {
-  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
   @BuiltValueEnumConst(wireName: r'add_kind')
   static const WardrobeStatsTipCodeEnum addKind = _$wardrobeStatsTipCodeEnum_addKind;
 
-  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
   @BuiltValueEnumConst(wireName: r'season_gap')
   static const WardrobeStatsTipCodeEnum seasonGap = _$wardrobeStatsTipCodeEnum_seasonGap;
 
-  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
   @BuiltValueEnumConst(wireName: r'few_base_colors')
   static const WardrobeStatsTipCodeEnum fewBaseColors = _$wardrobeStatsTipCodeEnum_fewBaseColors;
 
-  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
   @BuiltValueEnumConst(wireName: r'many_base_colors')
   static const WardrobeStatsTipCodeEnum manyBaseColors = _$wardrobeStatsTipCodeEnum_manyBaseColors;
 
-  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
   @BuiltValueEnumConst(wireName: r'many_tops')
   static const WardrobeStatsTipCodeEnum manyTops = _$wardrobeStatsTipCodeEnum_manyTops;
 
-  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
   @BuiltValueEnumConst(wireName: r'many_bottoms')
   static const WardrobeStatsTipCodeEnum manyBottoms = _$wardrobeStatsTipCodeEnum_manyBottoms;
 
-  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+  /// add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
   @BuiltValueEnumConst(wireName: r'unknown_default_open_api', fallback: true)
   static const WardrobeStatsTipCodeEnum unknownDefaultOpenApi = _$wardrobeStatsTipCodeEnum_unknownDefaultOpenApi;
 
