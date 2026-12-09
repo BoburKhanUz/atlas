@@ -104,7 +104,7 @@ void main() {
       'Garderob': (AtlasRoutes.wardrobe, 'Garderob bo‘sh'),
       'Obrazlar': (AtlasRoutes.outfits, 'Saqlangan'),
       'Stilist': (AtlasRoutes.stylist, 'Stilistingiz bilan gaplashing'),
-      'Profil': (AtlasRoutes.profile, 'Uslub'),
+      'Profil': (AtlasRoutes.profile, 'Garderob statistikasi'),
       'Bosh sahifa': (AtlasRoutes.home, 'Bugun nima kiyamiz?'),
     };
     for (final MapEntry(key: tab, value: (route, text)) in expected.entries) {
