@@ -367,6 +367,12 @@ void main() {
         for (final name in ['Oq futbolka', 'To‘q ko‘k jinsi', 'Oq krossovka']) {
           expect(find.descendant(of: clothes, matching: find.text(name)), findsOneWidget);
         }
+        // Each name whole: no word split, nothing cut off.
+        expectWhole(tester, clothes, 'the clothes');
+        for (final e in find.descendant(of: clothes, matching: find.byType(RichText)).evaluate()) {
+          final p = e.renderObject! as RenderParagraph;
+          expect(p.didExceedMaxLines, isFalse, reason: '"${p.text.toPlainText()}" is cut off');
+        }
         final save = find.byKey(const Key('chat.save.m1'));
         await tester.scrollUntilVisible(save, 100, scrollable: find.byType(Scrollable).first);
         expect(tester.getSize(save).height, greaterThanOrEqualTo(48));

@@ -88,7 +88,7 @@ boshla", 2026-12-09). Subscriptions come in a later version.
 | Stage | Goal | Exit criteria |
 |---|---|---|
 | G1 | Wardrobe statistics in the profile: counts by kind and colour, the current season, a balance score 0–100 with its parts and up to three tips (spec `G1.md`; started at `1f67bef`; **done** 2026-12-09: the owner approved the screen, "Ha zo‘r, keyingisiga o‘t", and both review axes' findings are fixed) | Go unit and integration tests, contract tests, the app's widget and layout tests green; owner approves the screen |
-| G2 | The stylist's answer shows the wardrobe items it names as pictures, "Obraz sifatida saqlash", and quick replies ("Boshqa variant", "Rasmiyroq", "Aksessuar qo‘sh"). A prompt change needs the owner's approval of the text and a version bump; a paid evaluation needs a count and a cost cap first | Tests green; prompt approved; owner approves the screens |
+| G2 | The stylist's answer shows the wardrobe items it names as pictures, "Obraz sifatida saqlash", and quick replies ("Boshqa variant", "Rasmiyroq", "Aksessuar qo‘sh") (spec `G2.md`; started at `3b38c88`; **built** 2026-12-09, no prompt change; both review axes' findings are fixed; waiting for the owner to approve the screens) | Tests green; prompt approved; owner approves the screens |
 | G3 | A morning reminder on the phone (08:00 Tashkent by default, changeable or off) and a calendar: plan a saved outfit for a day and mark it "Kiydim"; worn counts later feed the statistics | Tests green; checked on an Android device; owner approves the screens |
 | G4 | Background removal on iOS (Apple Vision, iOS 17+) and a studio backdrop with a soft shadow for cut-out items in the wardrobe grid | Tests green; iOS checked through TestFlight; owner approves |
 

@@ -959,6 +959,7 @@ class _AnswerClothes extends StatelessWidget {
             LooklyPillButton(
               key: Key('chat.saved.${message.id}'),
               label: 'Saqlandi',
+              expand: true,
               glyph: LucideGlyph.bookmarkFilled,
               filled: false,
               selected: true,
@@ -970,6 +971,7 @@ class _AnswerClothes extends StatelessWidget {
             LooklyPillButton(
               key: Key('chat.save.${message.id}'),
               label: 'Obraz sifatida saqlash',
+              expand: true,
               glyph: LucideGlyph.bookmarkPlus,
               filled: false,
               loading: saving,
@@ -1001,11 +1003,16 @@ class _ClothTile extends StatelessWidget {
   final StylistItem item;
   final VoidCallback? onImageExpired;
 
-  static const width = 84.0;
+  /// The tile's width at the normal text size; it grows with larger text
+  /// (up to [widest], so two still fit side by side on a 320 pt phone) to
+  /// keep the item's name whole.
+  static const base = 84.0;
+  static const widest = 116.0;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final width = MediaQuery.textScalerOf(context).scale(base).clamp(base, widest);
     final name = WardrobeLabels.itemName(category: item.category, subcategory: item.subcategory, colors: item.colors);
     final image = item.image;
     return Semantics(
