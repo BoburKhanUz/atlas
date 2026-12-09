@@ -4,6 +4,7 @@ import '../../../core/network/api_client.dart';
 import '../domain/upload_result.dart';
 import '../domain/wardrobe_item.dart';
 import '../domain/wardrobe_list.dart';
+import '../domain/wardrobe_stats.dart';
 import 'item_edit.dart';
 import 'upload_job.dart';
 import 'wardrobe_mapping.dart';
@@ -47,6 +48,11 @@ class WardrobeRepository {
     );
     return wardrobeItemOf(r.item);
   }
+
+  /// GET /api/v1/wardrobe/stats: counts and the balance score of the
+  /// caller's whole wardrobe.
+  Future<WardrobeStatistics> stats() async =>
+      wardrobeStatisticsOf((await _client.call((api) => api.getWardrobeApi().getWardrobeStats())).stats);
 
   Future<void> delete(String id) => _client.call((api) => api.getWardrobeApi().deleteWardrobeItem(id: id));
 

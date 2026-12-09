@@ -6238,6 +6238,258 @@
         ],
         "type": "object"
       },
+      "WardrobeStats": {
+        "additionalProperties": false,
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WardrobeStatsBalance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null below balanceMinItems items"
+          },
+          "balanceMinItems": {
+            "description": "The fewest items that get a balance score",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "categories": {
+            "description": "Every catalogue category, in catalogue order",
+            "items": {
+              "$ref": "#/components/schemas/WardrobeStatsCategory"
+            },
+            "type": "array"
+          },
+          "colors": {
+            "description": "The main colours present (each item's first colour), the most frequent first; an item without a catalogue colour is in none",
+            "items": {
+              "$ref": "#/components/schemas/WardrobeStatsColor"
+            },
+            "type": "array"
+          },
+          "itemCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "savedOutfitCount": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "season": {
+            "$ref": "#/components/schemas/WardrobeStatsSeason"
+          }
+        },
+        "required": [
+          "itemCount",
+          "savedOutfitCount",
+          "categories",
+          "colors",
+          "season",
+          "balanceMinItems",
+          "balance"
+        ],
+        "type": "object"
+      },
+      "WardrobeStatsBalance": {
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "description": "excellent 80+, good 60+, fair 40+, low below",
+            "enum": [
+              "excellent",
+              "good",
+              "fair",
+              "low"
+            ],
+            "type": "string"
+          },
+          "parts": {
+            "$ref": "#/components/schemas/WardrobeStatsBalanceParts"
+          },
+          "score": {
+            "maximum": 100,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tips": {
+            "description": "At most three, the most important first",
+            "items": {
+              "$ref": "#/components/schemas/WardrobeStatsTip"
+            },
+            "maxItems": 3,
+            "type": "array"
+          }
+        },
+        "required": [
+          "score",
+          "level",
+          "parts",
+          "tips"
+        ],
+        "type": "object"
+      },
+      "WardrobeStatsBalanceParts": {
+        "additionalProperties": false,
+        "properties": {
+          "baseColors": {
+            "maximum": 20,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "keyKinds": {
+            "maximum": 40,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seasons": {
+            "maximum": 20,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "topsAndBottoms": {
+            "maximum": 20,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "keyKinds",
+          "seasons",
+          "baseColors",
+          "topsAndBottoms"
+        ],
+        "type": "object"
+      },
+      "WardrobeStatsCategory": {
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "enum": [
+              "outerwear",
+              "shirt",
+              "pants",
+              "dress",
+              "shoes",
+              "bag",
+              "accessory"
+            ],
+            "type": "string"
+          },
+          "items": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "category",
+          "items"
+        ],
+        "type": "object"
+      },
+      "WardrobeStatsColor": {
+        "additionalProperties": false,
+        "properties": {
+          "color": {
+            "description": "A catalogue colour id",
+            "type": "string"
+          },
+          "items": {
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "color",
+          "items"
+        ],
+        "type": "object"
+      },
+      "WardrobeStatsKind": {
+        "description": "top: a shirt or a dress; bottom: trousers or a dress",
+        "enum": [
+          "top",
+          "bottom",
+          "shoes",
+          "outerwear"
+        ],
+        "type": "string"
+      },
+      "WardrobeStatsResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "stats": {
+            "$ref": "#/components/schemas/WardrobeStats"
+          }
+        },
+        "required": [
+          "stats"
+        ],
+        "type": "object"
+      },
+      "WardrobeStatsSeason": {
+        "additionalProperties": false,
+        "properties": {
+          "current": {
+            "description": "The season of today's Tashkent date",
+            "enum": [
+              "spring",
+              "summer",
+              "autumn",
+              "winter"
+            ],
+            "type": "string"
+          },
+          "fittingItems": {
+            "minimum": 0,
+            "type": "integer"
+          },
+          "missing": {
+            "description": "The key kinds the items fitting the current season lack",
+            "items": {
+              "$ref": "#/components/schemas/WardrobeStatsKind"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "current",
+          "fittingItems",
+          "missing"
+        ],
+        "type": "object"
+      },
+      "WardrobeStatsTip": {
+        "additionalProperties": false,
+        "properties": {
+          "code": {
+            "description": "add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds",
+            "enum": [
+              "add_kind",
+              "season_gap",
+              "few_base_colors",
+              "many_base_colors",
+              "many_tops",
+              "many_bottoms"
+            ],
+            "type": "string"
+          },
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/WardrobeStatsKind"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "code",
+          "kinds"
+        ],
+        "type": "object"
+      },
       "WardrobeUploadResponse": {
         "additionalProperties": false,
         "properties": {
@@ -15776,6 +16028,109 @@
           }
         ],
         "summary": "Correct detected attributes (recorded in correctionLog)",
+        "tags": [
+          "wardrobe"
+        ]
+      }
+    },
+    "/api/v1/wardrobe/stats": {
+      "get": {
+        "operationId": "getWardrobeStats",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardrobeStatsResponse"
+                }
+              }
+            },
+            "description": "The caller's wardrobe statistics"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "The caller's wardrobe statistics: counts per category and main colour, the current season, the balance score (docs/plan/G1.md)",
         "tags": [
           "wardrobe"
         ]

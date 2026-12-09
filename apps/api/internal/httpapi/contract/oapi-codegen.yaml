@@ -42,6 +42,7 @@ output-options:
     - resetPassword
     - deleteAccount
     - listWardrobeItems
+    - getWardrobeStats
     - getWardrobeItem
     - updateWardrobeItem
     - deleteWardrobeItem

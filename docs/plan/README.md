@@ -80,6 +80,18 @@ an AI server of our own, so the AI cost no longer grows with OpenAI's and Gemini
 | P0 | The mobile app's version policy per platform and the maintenance mode, set in the admin panel (spec `P0-app-policy.md`; owner request and decisions 2026-12-06; started at `dfdb6a3`). Server and panel built (P0.1–P0.4); the app's part (P0.5) built 2026-12-06 (device checks A48–A50 pending); production only with the owner's go-ahead | Gate, settings and contract tests green; admin Playwright specs green; P0.5: the app's tests green |
 | P1 | Admin insights: Analitika (active users, retention, web/mobile, first steps), the AI centre's speed and error types, and Xatoliklar (client error reports stored 90 days) (spec `P1-admin-insights.md`; owner request 2026-12-06; started at `b9bdec9`; **built** 2026-12-06, owner approval of the whole stage). P1.4, the feature switches (owner decisions 2026-12-07; started at `43465b3`): server, panel and contract built; the app's part by the mobile session | Integration, contract and migration tests green; admin Playwright specs green |
 
+## Growth (from the owner's review of competing apps, 2026-12-09)
+
+The owner approved the four features and their order C → B → D → A ("Ha, shu tartibda
+boshla", 2026-12-09). Subscriptions come in a later version.
+
+| Stage | Goal | Exit criteria |
+|---|---|---|
+| G1 | Wardrobe statistics in the profile: counts by kind and colour, the current season, a balance score 0–100 with its parts and up to three tips (spec `G1.md`; started at `1f67bef`) | Go unit and integration tests, contract tests, the app's widget and layout tests green; owner approves the screen |
+| G2 | The stylist's answer shows the wardrobe items it names as pictures, "Obraz sifatida saqlash", and quick replies ("Boshqa variant", "Rasmiyroq", "Aksessuar qo‘sh"). A prompt change needs the owner's approval of the text and a version bump; a paid evaluation needs a count and a cost cap first | Tests green; prompt approved; owner approves the screens |
+| G3 | A morning reminder on the phone (08:00 Tashkent by default, changeable or off) and a calendar: plan a saved outfit for a day and mark it "Kiydim"; worn counts later feed the statistics | Tests green; checked on an Android device; owner approves the screens |
+| G4 | Background removal on iOS (Apple Vision, iOS 17+) and a studio backdrop with a soft shadow for cut-out items in the wardrobe grid | Tests green; iOS checked through TestFlight; owner approves |
+
 ## Final
 
 | Stage | Goal | Exit criteria |

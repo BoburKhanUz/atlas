@@ -136,6 +136,19 @@ Serializers _$serializers =
           ..add(WardrobeListQueryCategoryEnum.serializer)
           ..add(WardrobeListResponse.serializer)
           ..add(WardrobePatchResponse.serializer)
+          ..add(WardrobeStats.serializer)
+          ..add(WardrobeStatsBalance.serializer)
+          ..add(WardrobeStatsBalanceLevelEnum.serializer)
+          ..add(WardrobeStatsBalanceParts.serializer)
+          ..add(WardrobeStatsCategory.serializer)
+          ..add(WardrobeStatsCategoryCategoryEnum.serializer)
+          ..add(WardrobeStatsColor.serializer)
+          ..add(WardrobeStatsKind.serializer)
+          ..add(WardrobeStatsResponse.serializer)
+          ..add(WardrobeStatsSeason.serializer)
+          ..add(WardrobeStatsSeasonCurrentEnum.serializer)
+          ..add(WardrobeStatsTip.serializer)
+          ..add(WardrobeStatsTipCodeEnum.serializer)
           ..add(WardrobeUploadResponse.serializer)
           ..add(WeatherQuery.serializer)
           ..add(WeatherResponse.serializer)
@@ -270,6 +283,26 @@ Serializers _$serializers =
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(WardrobeItemPatchRequestSeasonEnum)]),
             () => ListBuilder<WardrobeItemPatchRequestSeasonEnum>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(WardrobeStatsCategory)]),
+            () => ListBuilder<WardrobeStatsCategory>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(WardrobeStatsColor)]),
+            () => ListBuilder<WardrobeStatsColor>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(WardrobeStatsKind)]),
+            () => ListBuilder<WardrobeStatsKind>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(WardrobeStatsKind)]),
+            () => ListBuilder<WardrobeStatsKind>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(WardrobeStatsTip)]),
+            () => ListBuilder<WardrobeStatsTip>(),
           ))
         .build();
 

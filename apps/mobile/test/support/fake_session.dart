@@ -229,6 +229,7 @@ abstract final class P {
   static const logout = '/api/v1/auth/logout';
   static const me = '/api/v1/auth/me';
   static const wardrobe = '/api/v1/wardrobe/items';
+  static const wardrobeStats = '/api/v1/wardrobe/stats';
   static const weather = '/api/v1/weather/current';
   static const outfits = '/api/v1/outfits';
   static const generate = '/api/v1/outfits/generate';

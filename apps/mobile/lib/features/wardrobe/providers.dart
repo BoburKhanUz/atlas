@@ -6,6 +6,7 @@ import 'data/background_remover.dart';
 import 'data/pending_upload_store.dart';
 import 'data/wardrobe_repository.dart';
 import 'domain/wardrobe_item.dart';
+import 'domain/wardrobe_stats.dart';
 import 'presentation/add_item_controller.dart';
 import 'presentation/edit_item_controller.dart';
 import 'presentation/item_delete_controller.dart';
@@ -49,6 +50,14 @@ class WardrobeItemUpdates extends Notifier<WardrobeItem?> {
 /// background attempts would keep the page loading for half a minute).
 final wardrobeItemProvider = FutureProvider.autoDispose.family<WardrobeItem, String>(
   (ref, id) => ref.watch(wardrobeRepositoryProvider).get(id),
+  retry: (_, _) => null,
+);
+
+/// The wardrobe statistics, read afresh each time their page opens (they
+/// change with every added or deleted item). No automatic retry: the page
+/// shows a failure at once with its own "Qayta urinish".
+final wardrobeStatsProvider = FutureProvider.autoDispose<WardrobeStatistics>(
+  (ref) => ref.watch(wardrobeRepositoryProvider).stats(),
   retry: (_, _) => null,
 );
 

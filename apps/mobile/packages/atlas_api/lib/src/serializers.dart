@@ -109,6 +109,15 @@ import 'package:atlas_api/src/model/wardrobe_item_response.dart';
 import 'package:atlas_api/src/model/wardrobe_list_query.dart';
 import 'package:atlas_api/src/model/wardrobe_list_response.dart';
 import 'package:atlas_api/src/model/wardrobe_patch_response.dart';
+import 'package:atlas_api/src/model/wardrobe_stats.dart';
+import 'package:atlas_api/src/model/wardrobe_stats_balance.dart';
+import 'package:atlas_api/src/model/wardrobe_stats_balance_parts.dart';
+import 'package:atlas_api/src/model/wardrobe_stats_category.dart';
+import 'package:atlas_api/src/model/wardrobe_stats_color.dart';
+import 'package:atlas_api/src/model/wardrobe_stats_kind.dart';
+import 'package:atlas_api/src/model/wardrobe_stats_response.dart';
+import 'package:atlas_api/src/model/wardrobe_stats_season.dart';
+import 'package:atlas_api/src/model/wardrobe_stats_tip.dart';
 import 'package:atlas_api/src/model/wardrobe_upload_response.dart';
 import 'package:atlas_api/src/model/weather_query.dart';
 import 'package:atlas_api/src/model/weather_response.dart';
@@ -213,6 +222,15 @@ part 'serializers.g.dart';
   WardrobeListQuery,
   WardrobeListResponse,
   WardrobePatchResponse,
+  WardrobeStats,
+  WardrobeStatsBalance,
+  WardrobeStatsBalanceParts,
+  WardrobeStatsCategory,
+  WardrobeStatsColor,
+  WardrobeStatsKind,
+  WardrobeStatsResponse,
+  WardrobeStatsSeason,
+  WardrobeStatsTip,
   WardrobeUploadResponse,
   WeatherQuery,
   WeatherResponse,

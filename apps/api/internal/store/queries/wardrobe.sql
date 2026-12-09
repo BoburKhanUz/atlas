@@ -102,3 +102,9 @@ SELECT img."storageKey", img."displayKey", img."thumbnailKey"
 -- name: AnyWardrobeImage :one
 -- Whether the database holds any image row at all.
 SELECT EXISTS (SELECT 1 FROM "WardrobeImage");
+
+-- name: WardrobeForStats :many
+-- What the user's wardrobe statistics read of each item (G1). The limit is
+-- above what a wardrobe may hold (wardrobe.MaxItems).
+SELECT "id", "category", "colors", "season"
+  FROM "WardrobeItem" WHERE "userId" = sqlc.arg(user_id) ORDER BY "id" LIMIT sqlc.arg(row_limit);

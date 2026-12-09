@@ -1,0 +1,521 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/design/tokens.dart';
+import '../../../core/navigation/routes.dart';
+import '../../../core/network/api_failure.dart';
+import '../../../core/widgets/faded_edges.dart';
+import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
+import '../../../core/widgets/lookly_top_bar.dart';
+import '../../../core/widgets/lucide_icon.dart';
+import '../../../core/widgets/skeleton.dart' show LoadingView;
+import '../../../core/widgets/state_views.dart';
+import '../domain/wardrobe_stats.dart';
+import '../providers.dart';
+
+/// "Garderob statistikasi" (docs/plan/G1.md), opened from the profile: the
+/// balance score with its parts and tips, the current season, the kinds of
+/// clothes and the colours. Read afresh on every opening; pull to refresh.
+class WardrobeStatsScreen extends ConsumerWidget {
+  const WardrobeStatsScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final stats = ref.watch(wardrobeStatsProvider);
+    void retry() => ref.invalidate(wardrobeStatsProvider);
+    void add() => context.push(AtlasRoutes.wardrobeAdd);
+    return Scaffold(
+      backgroundColor: AtlasColors.background,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+        child: SafeArea(
+          bottom: false,
+          child: Column(
+            children: [
+              LooklyTopBar(
+                title: 'Garderob statistikasi',
+                backKey: const Key('stats.back'),
+                onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
+              ),
+              Expanded(
+                child: switch (stats) {
+                  // A pull to refresh keeps the numbers on screen while it loads.
+                  AsyncValue(:final value?, hasError: false) when value.itemCount == 0 => EmptyStateView(
+                    glyph: LucideGlyph.shirt,
+                    title: 'Garderob hali bo‘sh',
+                    message: 'Kiyim qo‘shing: statistika va balans bahosi shu yerda chiqadi.',
+                    actionLabel: 'Kiyim qo‘shish',
+                    actionGlyph: LucideGlyph.plus,
+                    onAction: add,
+                  ),
+                  AsyncValue(:final value?, hasError: false) => RefreshIndicator(
+                    color: AtlasColors.accent,
+                    onRefresh: () => ref.refresh(wardrobeStatsProvider.future),
+                    child: _Body(stats: value, onAdd: add),
+                  ),
+                  AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
+                  AsyncError(:final error) => ErrorStateView(
+                    message: error is ApiFailure
+                        ? error.userMessage
+                        : 'Statistikani yuklab bo‘lmadi. Qayta urinib ko‘ring.',
+                    onRetry: retry,
+                  ),
+                  _ => const LoadingView(),
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Body extends StatelessWidget {
+  const _Body({required this.stats, required this.onAdd});
+  final WardrobeStatistics stats;
+  final VoidCallback onAdd;
+
+  @override
+  Widget build(BuildContext context) {
+    final bottom = MediaQuery.paddingOf(context).bottom;
+    final balance = stats.balance;
+    const gap = SizedBox(height: AtlasCards.gap);
+    return FadedEdges(
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
+          AtlasSpacing.screen,
+          AtlasSpacing.lg,
+          AtlasSpacing.screen,
+          AtlasSpacing.xl + bottom,
+        ),
+        children: [
+          _BalanceCard(stats: stats),
+          gap,
+          if (balance == null) ...[
+            LooklyPillButton(
+              tapKey: const Key('stats.add'),
+              label: 'Kiyim qo‘shish',
+              glyph: LucideGlyph.plus,
+              expand: true,
+              onPressed: onAdd,
+            ),
+            gap,
+          ] else ...[
+            _Parts(balance),
+            gap,
+            if (balance.tips.isNotEmpty) ...[_Tips(tips: balance.tips, season: stats.season.current), gap],
+          ],
+          _Season(stats.season),
+          gap,
+          _Categories(stats),
+          if (stats.colors.isNotEmpty) ...[gap, _Colors(stats.colors)],
+        ],
+      ),
+    );
+  }
+}
+
+/// The score on the violet card (the screen's one big number), or how many
+/// more clothes the score needs.
+class _BalanceCard extends StatelessWidget {
+  const _BalanceCard({required this.stats});
+  final WardrobeStatistics stats;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final balance = stats.balance;
+    final muted = text.bodyMedium?.copyWith(color: AtlasColors.onInkMuted);
+    return Container(
+      key: const Key('stats.balance'),
+      padding: const EdgeInsets.all(AtlasSpacing.md),
+      decoration: const BoxDecoration(
+        gradient: AtlasColors.violetCard,
+        borderRadius: AtlasCards.shape,
+        boxShadow: AtlasShadows.glow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AtlasSpacing.xs,
+            runSpacing: AtlasSpacing.xs,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  'Garderob balansi',
+                  style: text.titleMedium?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700),
+                ),
+              ),
+              if (balance != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
+                  decoration: BoxDecoration(
+                    color: AtlasColors.surface,
+                    borderRadius: BorderRadius.circular(AtlasRadii.pill),
+                  ),
+                  child: Text(
+                    StatsText.level(balance.level),
+                    style: text.labelLarge?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w800),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: AtlasSpacing.xs),
+          if (balance != null)
+            Semantics(
+              label: 'Balans bahosi ${balance.score} / 100',
+              excludeSemantics: true,
+              child: Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: '${balance.score}',
+                      style: text.displayMedium?.copyWith(
+                        color: AtlasColors.onAccent,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 56,
+                        height: 1.05,
+                      ),
+                    ),
+                    TextSpan(
+                      text: ' /100',
+                      style: text.titleMedium?.copyWith(color: AtlasColors.onInkMuted, fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else ...[
+            Text(
+              'Baho uchun kamida ${stats.balanceMinItems} ta kiyim qo‘shing',
+              style: text.titleMedium?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: AtlasSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: _Bar(
+                    fraction: stats.itemCount / stats.balanceMinItems,
+                    track: AtlasColors.sheen,
+                    fill: AtlasColors.onAccent,
+                  ),
+                ),
+                const SizedBox(width: AtlasSpacing.sm),
+                Text(
+                  '${stats.itemCount} / ${stats.balanceMinItems}',
+                  style: text.titleSmall?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: AtlasSpacing.xs),
+          Text('${stats.itemCount} ta kiyim · ${stats.savedOutfitCount} ta saqlangan obraz', style: muted),
+        ],
+      ),
+    );
+  }
+}
+
+/// The four parts of the score, each against its most.
+class _Parts extends StatelessWidget {
+  const _Parts(this.balance);
+  final WardrobeBalance balance;
+
+  @override
+  Widget build(BuildContext context) {
+    final parts = [
+      ('keyKinds', 'Asosiy turlar', balance.keyKinds, 40),
+      ('seasons', 'Mavsumlar', balance.seasons, 20),
+      ('baseColors', 'Bazaviy ranglar', balance.baseColors, 20),
+      ('topsAndBottoms', 'Ko‘ylak va shim nisbati', balance.topsAndBottoms, 20),
+    ];
+    return _Card(
+      title: 'Baho tarkibi',
+      children: [
+        for (final (name, label, value, most) in parts)
+          _MeterRow(
+            key: Key('stats.part.$name'),
+            label: label,
+            value: '$value/$most',
+            spoken: '$label: $most dan $value',
+            fraction: value / most,
+          ),
+      ],
+    );
+  }
+}
+
+class _Tips extends StatelessWidget {
+  const _Tips({required this.tips, required this.season});
+  final List<StatsTip> tips;
+  final String season;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return _Card(
+      key: const Key('stats.tips'),
+      title: 'Maslahatlar',
+      children: [
+        for (final tip in tips)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: const BoxDecoration(color: AtlasColors.accentSoft, borderRadius: AtlasRadii.control),
+                  alignment: Alignment.center,
+                  child: const LucideIcon(LucideGlyph.lightbulb, size: 20, color: AtlasColors.accent),
+                ),
+                const SizedBox(width: AtlasSpacing.sm),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      StatsText.tip(tip, season),
+                      style: text.bodyLarge?.copyWith(color: AtlasColors.textPrimary),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _Season extends StatelessWidget {
+  const _Season(this.season);
+  final SeasonReadiness season;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final ready = season.missing.isEmpty;
+    return _Card(
+      key: const Key('stats.season'),
+      title: 'Hozir: ${WardrobeLabels.season(season.current)}',
+      children: [
+        Text(StatsText.fitting(season), style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
+        const SizedBox(height: AtlasSpacing.sm),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            LucideIcon(
+              ready ? LucideGlyph.circleCheck : LucideGlyph.circleAlert,
+              size: 22,
+              color: ready ? AtlasColors.success : AtlasColors.warning,
+            ),
+            const SizedBox(width: AtlasSpacing.xs),
+            Expanded(
+              child: Text(
+                StatsText.seasonLine(season),
+                style: text.bodyLarge?.copyWith(color: AtlasColors.textPrimary, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AtlasSpacing.xs),
+      ],
+    );
+  }
+}
+
+/// Every category, with its count and share of the wardrobe.
+class _Categories extends StatelessWidget {
+  const _Categories(this.stats);
+  final WardrobeStatistics stats;
+
+  @override
+  Widget build(BuildContext context) => _Card(
+    title: 'Kiyim turlari',
+    children: [
+      for (final c in stats.categories)
+        _MeterRow(
+          key: Key('stats.category.${c.category}'),
+          label: WardrobeLabels.category(c.category),
+          value: c.items == 0 ? '0' : '${c.items} · ${stats.shareOf(c.items)}%',
+          spoken: '${WardrobeLabels.category(c.category)}: ${c.items} ta, ${stats.shareOf(c.items)} foiz',
+          fraction: stats.shareOf(c.items) / 100,
+        ),
+    ],
+  );
+}
+
+class _Colors extends StatelessWidget {
+  const _Colors(this.colors);
+  final List<ColorCount> colors;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return _Card(
+      title: 'Ranglar',
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: AtlasSpacing.xxs, bottom: AtlasSpacing.sm),
+          child: Wrap(
+            spacing: AtlasSpacing.xs,
+            runSpacing: AtlasSpacing.xs,
+            children: [
+              for (final c in colors)
+                Semantics(
+                  key: Key('stats.color.${c.color}'),
+                  container: true,
+                  label: '${WardrobeLabels.color(c.color)}: ${c.items} ta',
+                  excludeSemantics: true,
+                  child: Container(
+                    padding: const EdgeInsets.fromLTRB(
+                      AtlasSpacing.xs,
+                      AtlasSpacing.xs,
+                      AtlasSpacing.sm,
+                      AtlasSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AtlasColors.lilac,
+                      borderRadius: BorderRadius.circular(AtlasRadii.pill),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 18,
+                          height: 18,
+                          decoration: BoxDecoration(
+                            color: WardrobeLabels.swatch(c.color) ?? AtlasColors.textDisabled,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: AtlasColors.hairline),
+                          ),
+                        ),
+                        const SizedBox(width: AtlasSpacing.xs),
+                        Text(
+                          WardrobeLabels.color(c.color),
+                          style: text.bodyMedium?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(width: AtlasSpacing.xs),
+                        Text(
+                          '${c.items}',
+                          style: text.bodyMedium?.copyWith(
+                            color: AtlasColors.textSecondary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// A label and its value on one line, a bar below; read out as one.
+class _MeterRow extends StatelessWidget {
+  const _MeterRow({super.key, required this.label, required this.value, required this.spoken, required this.fraction});
+  final String label;
+  final String value;
+  final String spoken;
+  final double fraction;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Semantics(
+      container: true,
+      label: spoken,
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(label, style: text.bodyLarge?.copyWith(color: AtlasColors.textPrimary)),
+                ),
+                const SizedBox(width: AtlasSpacing.sm),
+                Text(
+                  value,
+                  style: text.bodyLarge?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+            const SizedBox(height: AtlasSpacing.xs),
+            _Bar(fraction: fraction, track: AtlasColors.accentSoft),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A rounded bar filled to [fraction] (0–1): violet on a lavender track by
+/// default.
+class _Bar extends StatelessWidget {
+  const _Bar({required this.fraction, required this.track, this.fill});
+  final double fraction;
+  final Color track;
+  final Color? fill;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) => Container(
+      height: 8,
+      decoration: BoxDecoration(color: track, borderRadius: BorderRadius.circular(AtlasRadii.pill)),
+      alignment: Alignment.centerLeft,
+      child: Container(
+        width: box.maxWidth * fraction.clamp(0.0, 1.0),
+        decoration: BoxDecoration(
+          color: fill,
+          gradient: fill == null ? AtlasColors.violetCard : null,
+          borderRadius: BorderRadius.circular(AtlasRadii.pill),
+        ),
+      ),
+    ),
+  );
+}
+
+/// A white card with a heading.
+class _Card extends StatelessWidget {
+  const _Card({super.key, required this.title, required this.children});
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => LooklyCard(
+    padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.md, AtlasSpacing.md, AtlasSpacing.xs),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleLarge
+                ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+          ),
+        ),
+        const SizedBox(height: AtlasSpacing.xs),
+        ...children,
+      ],
+    ),
+  );
+}

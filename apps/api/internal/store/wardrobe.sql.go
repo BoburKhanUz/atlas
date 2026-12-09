@@ -437,6 +437,50 @@ func (q *Queries) UpdateWardrobeItem(ctx context.Context, arg UpdateWardrobeItem
 	return i, err
 }
 
+const wardrobeForStats = `-- name: WardrobeForStats :many
+SELECT "id", "category", "colors", "season"
+  FROM "WardrobeItem" WHERE "userId" = $1 ORDER BY "id" LIMIT $2
+`
+
+type WardrobeForStatsParams struct {
+	UserID   string
+	RowLimit int32
+}
+
+type WardrobeForStatsRow struct {
+	ID       string
+	Category string
+	Colors   string
+	Season   string
+}
+
+// What the user's wardrobe statistics read of each item (G1). The limit is
+// above what a wardrobe may hold (wardrobe.MaxItems).
+func (q *Queries) WardrobeForStats(ctx context.Context, arg WardrobeForStatsParams) ([]WardrobeForStatsRow, error) {
+	rows, err := q.db.Query(ctx, wardrobeForStats, arg.UserID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WardrobeForStatsRow
+	for rows.Next() {
+		var i WardrobeForStatsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Category,
+			&i.Colors,
+			&i.Season,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const wardrobeImagesOfItems = `-- name: WardrobeImagesOfItems :many
 SELECT id, "wardrobeItemId", "storageKey", "thumbnailKey", "isPrimary", width, height, "createdAt", bytes, "displayKey", "mimeType", sha256 FROM "WardrobeImage" WHERE "wardrobeItemId" = ANY($1::text[])
  ORDER BY "createdAt", "id"

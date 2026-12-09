@@ -103,6 +103,7 @@ Class | Method | HTTP request | Description
 [*WardrobeApi*](doc/WardrobeApi.md) | [**createWardrobeItem**](doc/WardrobeApi.md#createwardrobeitem) | **POST** /api/v1/wardrobe/items | Upload a garment photo; returns the item with detected attributes
 [*WardrobeApi*](doc/WardrobeApi.md) | [**deleteWardrobeItem**](doc/WardrobeApi.md#deletewardrobeitem) | **DELETE** /api/v1/wardrobe/items/{id} | Delete an item and its images
 [*WardrobeApi*](doc/WardrobeApi.md) | [**getWardrobeItem**](doc/WardrobeApi.md#getwardrobeitem) | **GET** /api/v1/wardrobe/items/{id} | One wardrobe item
+[*WardrobeApi*](doc/WardrobeApi.md) | [**getWardrobeStats**](doc/WardrobeApi.md#getwardrobestats) | **GET** /api/v1/wardrobe/stats | The caller&#39;s wardrobe statistics: counts per category and main colour, the current season, the balance score (docs/plan/G1.md)
 [*WardrobeApi*](doc/WardrobeApi.md) | [**listWardrobeItems**](doc/WardrobeApi.md#listwardrobeitems) | **GET** /api/v1/wardrobe/items | Wardrobe items, newest first (cursor pagination)
 [*WardrobeApi*](doc/WardrobeApi.md) | [**updateWardrobeItem**](doc/WardrobeApi.md#updatewardrobeitem) | **PATCH** /api/v1/wardrobe/items/{id} | Correct detected attributes (recorded in correctionLog)
 [*WeatherApi*](doc/WeatherApi.md) | [**getCurrentWeather**](doc/WeatherApi.md#getcurrentweather) | **GET** /api/v1/weather/current | Current weather (cached 30 min per ~1 km cell)
@@ -205,6 +206,15 @@ Class | Method | HTTP request | Description
  - [WardrobeListQuery](doc/WardrobeListQuery.md)
  - [WardrobeListResponse](doc/WardrobeListResponse.md)
  - [WardrobePatchResponse](doc/WardrobePatchResponse.md)
+ - [WardrobeStats](doc/WardrobeStats.md)
+ - [WardrobeStatsBalance](doc/WardrobeStatsBalance.md)
+ - [WardrobeStatsBalanceParts](doc/WardrobeStatsBalanceParts.md)
+ - [WardrobeStatsCategory](doc/WardrobeStatsCategory.md)
+ - [WardrobeStatsColor](doc/WardrobeStatsColor.md)
+ - [WardrobeStatsKind](doc/WardrobeStatsKind.md)
+ - [WardrobeStatsResponse](doc/WardrobeStatsResponse.md)
+ - [WardrobeStatsSeason](doc/WardrobeStatsSeason.md)
+ - [WardrobeStatsTip](doc/WardrobeStatsTip.md)
  - [WardrobeUploadResponse](doc/WardrobeUploadResponse.md)
  - [WeatherQuery](doc/WeatherQuery.md)
  - [WeatherResponse](doc/WeatherResponse.md)

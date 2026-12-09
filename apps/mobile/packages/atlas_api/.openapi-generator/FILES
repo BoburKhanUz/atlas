@@ -116,6 +116,15 @@ lib/src/model/wardrobe_item_response.dart
 lib/src/model/wardrobe_list_query.dart
 lib/src/model/wardrobe_list_response.dart
 lib/src/model/wardrobe_patch_response.dart
+lib/src/model/wardrobe_stats.dart
+lib/src/model/wardrobe_stats_balance.dart
+lib/src/model/wardrobe_stats_balance_parts.dart
+lib/src/model/wardrobe_stats_category.dart
+lib/src/model/wardrobe_stats_color.dart
+lib/src/model/wardrobe_stats_kind.dart
+lib/src/model/wardrobe_stats_response.dart
+lib/src/model/wardrobe_stats_season.dart
+lib/src/model/wardrobe_stats_tip.dart
 lib/src/model/wardrobe_upload_response.dart
 lib/src/model/weather_query.dart
 lib/src/model/weather_response.dart

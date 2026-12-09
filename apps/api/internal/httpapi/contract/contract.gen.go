@@ -1424,19 +1424,19 @@ func (e OutfitGenerateRequestOccasion) Valid() bool {
 
 // Defines values for OutfitGenerateResponseOutfitsContrastLevel.
 const (
-	High   OutfitGenerateResponseOutfitsContrastLevel = "high"
-	Low    OutfitGenerateResponseOutfitsContrastLevel = "low"
-	Medium OutfitGenerateResponseOutfitsContrastLevel = "medium"
+	OutfitGenerateResponseOutfitsContrastLevelHigh   OutfitGenerateResponseOutfitsContrastLevel = "high"
+	OutfitGenerateResponseOutfitsContrastLevelLow    OutfitGenerateResponseOutfitsContrastLevel = "low"
+	OutfitGenerateResponseOutfitsContrastLevelMedium OutfitGenerateResponseOutfitsContrastLevel = "medium"
 )
 
 // Valid indicates whether the value is a known member of the OutfitGenerateResponseOutfitsContrastLevel enum.
 func (e OutfitGenerateResponseOutfitsContrastLevel) Valid() bool {
 	switch e {
-	case High:
+	case OutfitGenerateResponseOutfitsContrastLevelHigh:
 		return true
-	case Low:
+	case OutfitGenerateResponseOutfitsContrastLevelLow:
 		return true
-	case Medium:
+	case OutfitGenerateResponseOutfitsContrastLevelMedium:
 		return true
 	default:
 		return false
@@ -2096,22 +2096,22 @@ func (e WardrobeItemPatchRequestPattern) Valid() bool {
 
 // Defines values for WardrobeItemPatchRequestSeason.
 const (
-	Autumn WardrobeItemPatchRequestSeason = "autumn"
-	Spring WardrobeItemPatchRequestSeason = "spring"
-	Summer WardrobeItemPatchRequestSeason = "summer"
-	Winter WardrobeItemPatchRequestSeason = "winter"
+	WardrobeItemPatchRequestSeasonAutumn WardrobeItemPatchRequestSeason = "autumn"
+	WardrobeItemPatchRequestSeasonSpring WardrobeItemPatchRequestSeason = "spring"
+	WardrobeItemPatchRequestSeasonSummer WardrobeItemPatchRequestSeason = "summer"
+	WardrobeItemPatchRequestSeasonWinter WardrobeItemPatchRequestSeason = "winter"
 )
 
 // Valid indicates whether the value is a known member of the WardrobeItemPatchRequestSeason enum.
 func (e WardrobeItemPatchRequestSeason) Valid() bool {
 	switch e {
-	case Autumn:
+	case WardrobeItemPatchRequestSeasonAutumn:
 		return true
-	case Spring:
+	case WardrobeItemPatchRequestSeasonSpring:
 		return true
-	case Summer:
+	case WardrobeItemPatchRequestSeasonSummer:
 		return true
-	case Winter:
+	case WardrobeItemPatchRequestSeasonWinter:
 		return true
 	default:
 		return false
@@ -2277,6 +2277,141 @@ func (e WardrobeItemPatchRequestSubcategory) Valid() bool {
 	case WardrobeItemPatchRequestSubcategoryWatch:
 		return true
 	case WardrobeItemPatchRequestSubcategoryWindbreaker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WardrobeStatsBalanceLevel.
+const (
+	WardrobeStatsBalanceLevelExcellent WardrobeStatsBalanceLevel = "excellent"
+	WardrobeStatsBalanceLevelFair      WardrobeStatsBalanceLevel = "fair"
+	WardrobeStatsBalanceLevelGood      WardrobeStatsBalanceLevel = "good"
+	WardrobeStatsBalanceLevelLow       WardrobeStatsBalanceLevel = "low"
+)
+
+// Valid indicates whether the value is a known member of the WardrobeStatsBalanceLevel enum.
+func (e WardrobeStatsBalanceLevel) Valid() bool {
+	switch e {
+	case WardrobeStatsBalanceLevelExcellent:
+		return true
+	case WardrobeStatsBalanceLevelFair:
+		return true
+	case WardrobeStatsBalanceLevelGood:
+		return true
+	case WardrobeStatsBalanceLevelLow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WardrobeStatsCategoryCategory.
+const (
+	WardrobeStatsCategoryCategoryAccessory WardrobeStatsCategoryCategory = "accessory"
+	WardrobeStatsCategoryCategoryBag       WardrobeStatsCategoryCategory = "bag"
+	WardrobeStatsCategoryCategoryDress     WardrobeStatsCategoryCategory = "dress"
+	WardrobeStatsCategoryCategoryOuterwear WardrobeStatsCategoryCategory = "outerwear"
+	WardrobeStatsCategoryCategoryPants     WardrobeStatsCategoryCategory = "pants"
+	WardrobeStatsCategoryCategoryShirt     WardrobeStatsCategoryCategory = "shirt"
+	WardrobeStatsCategoryCategoryShoes     WardrobeStatsCategoryCategory = "shoes"
+)
+
+// Valid indicates whether the value is a known member of the WardrobeStatsCategoryCategory enum.
+func (e WardrobeStatsCategoryCategory) Valid() bool {
+	switch e {
+	case WardrobeStatsCategoryCategoryAccessory:
+		return true
+	case WardrobeStatsCategoryCategoryBag:
+		return true
+	case WardrobeStatsCategoryCategoryDress:
+		return true
+	case WardrobeStatsCategoryCategoryOuterwear:
+		return true
+	case WardrobeStatsCategoryCategoryPants:
+		return true
+	case WardrobeStatsCategoryCategoryShirt:
+		return true
+	case WardrobeStatsCategoryCategoryShoes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WardrobeStatsKind.
+const (
+	WardrobeStatsKindBottom    WardrobeStatsKind = "bottom"
+	WardrobeStatsKindOuterwear WardrobeStatsKind = "outerwear"
+	WardrobeStatsKindShoes     WardrobeStatsKind = "shoes"
+	WardrobeStatsKindTop       WardrobeStatsKind = "top"
+)
+
+// Valid indicates whether the value is a known member of the WardrobeStatsKind enum.
+func (e WardrobeStatsKind) Valid() bool {
+	switch e {
+	case WardrobeStatsKindBottom:
+		return true
+	case WardrobeStatsKindOuterwear:
+		return true
+	case WardrobeStatsKindShoes:
+		return true
+	case WardrobeStatsKindTop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WardrobeStatsSeasonCurrent.
+const (
+	WardrobeStatsSeasonCurrentAutumn WardrobeStatsSeasonCurrent = "autumn"
+	WardrobeStatsSeasonCurrentSpring WardrobeStatsSeasonCurrent = "spring"
+	WardrobeStatsSeasonCurrentSummer WardrobeStatsSeasonCurrent = "summer"
+	WardrobeStatsSeasonCurrentWinter WardrobeStatsSeasonCurrent = "winter"
+)
+
+// Valid indicates whether the value is a known member of the WardrobeStatsSeasonCurrent enum.
+func (e WardrobeStatsSeasonCurrent) Valid() bool {
+	switch e {
+	case WardrobeStatsSeasonCurrentAutumn:
+		return true
+	case WardrobeStatsSeasonCurrentSpring:
+		return true
+	case WardrobeStatsSeasonCurrentSummer:
+		return true
+	case WardrobeStatsSeasonCurrentWinter:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WardrobeStatsTipCode.
+const (
+	AddKind        WardrobeStatsTipCode = "add_kind"
+	FewBaseColors  WardrobeStatsTipCode = "few_base_colors"
+	ManyBaseColors WardrobeStatsTipCode = "many_base_colors"
+	ManyBottoms    WardrobeStatsTipCode = "many_bottoms"
+	ManyTops       WardrobeStatsTipCode = "many_tops"
+	SeasonGap      WardrobeStatsTipCode = "season_gap"
+)
+
+// Valid indicates whether the value is a known member of the WardrobeStatsTipCode enum.
+func (e WardrobeStatsTipCode) Valid() bool {
+	switch e {
+	case AddKind:
+		return true
+	case FewBaseColors:
+		return true
+	case ManyBaseColors:
+		return true
+	case ManyBottoms:
+		return true
+	case ManyTops:
+		return true
+	case SeasonGap:
 		return true
 	default:
 		return false
@@ -4867,6 +5002,93 @@ type WardrobePatchResponse struct {
 	Item        WardrobeItem         `json:"item"`
 }
 
+// WardrobeStats defines model for WardrobeStats.
+type WardrobeStats struct {
+	// Balance null below balanceMinItems items
+	Balance nullable.Nullable[WardrobeStatsBalance] `json:"balance"`
+
+	// BalanceMinItems The fewest items that get a balance score
+	BalanceMinItems int `json:"balanceMinItems"`
+
+	// Categories Every catalogue category, in catalogue order
+	Categories []WardrobeStatsCategory `json:"categories"`
+
+	// Colors The main colours present (each item's first colour), the most frequent first; an item without a catalogue colour is in none
+	Colors           []WardrobeStatsColor `json:"colors"`
+	ItemCount        int                  `json:"itemCount"`
+	SavedOutfitCount int                  `json:"savedOutfitCount"`
+	Season           WardrobeStatsSeason  `json:"season"`
+}
+
+// WardrobeStatsBalance defines model for WardrobeStatsBalance.
+type WardrobeStatsBalance struct {
+	// Level excellent 80+, good 60+, fair 40+, low below
+	Level WardrobeStatsBalanceLevel `json:"level"`
+	Parts WardrobeStatsBalanceParts `json:"parts"`
+	Score int                       `json:"score"`
+
+	// Tips At most three, the most important first
+	Tips []WardrobeStatsTip `json:"tips"`
+}
+
+// WardrobeStatsBalanceLevel excellent 80+, good 60+, fair 40+, low below
+type WardrobeStatsBalanceLevel string
+
+// WardrobeStatsBalanceParts defines model for WardrobeStatsBalanceParts.
+type WardrobeStatsBalanceParts struct {
+	BaseColors     int `json:"baseColors"`
+	KeyKinds       int `json:"keyKinds"`
+	Seasons        int `json:"seasons"`
+	TopsAndBottoms int `json:"topsAndBottoms"`
+}
+
+// WardrobeStatsCategory defines model for WardrobeStatsCategory.
+type WardrobeStatsCategory struct {
+	Category WardrobeStatsCategoryCategory `json:"category"`
+	Items    int                           `json:"items"`
+}
+
+// WardrobeStatsCategoryCategory defines model for WardrobeStatsCategory.Category.
+type WardrobeStatsCategoryCategory string
+
+// WardrobeStatsColor defines model for WardrobeStatsColor.
+type WardrobeStatsColor struct {
+	// Color A catalogue colour id
+	Color string `json:"color"`
+	Items int    `json:"items"`
+}
+
+// WardrobeStatsKind top: a shirt or a dress; bottom: trousers or a dress
+type WardrobeStatsKind string
+
+// WardrobeStatsResponse defines model for WardrobeStatsResponse.
+type WardrobeStatsResponse struct {
+	Stats WardrobeStats `json:"stats"`
+}
+
+// WardrobeStatsSeason defines model for WardrobeStatsSeason.
+type WardrobeStatsSeason struct {
+	// Current The season of today's Tashkent date
+	Current      WardrobeStatsSeasonCurrent `json:"current"`
+	FittingItems int                        `json:"fittingItems"`
+
+	// Missing The key kinds the items fitting the current season lack
+	Missing []WardrobeStatsKind `json:"missing"`
+}
+
+// WardrobeStatsSeasonCurrent The season of today's Tashkent date
+type WardrobeStatsSeasonCurrent string
+
+// WardrobeStatsTip defines model for WardrobeStatsTip.
+type WardrobeStatsTip struct {
+	// Code add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+	Code  WardrobeStatsTipCode `json:"code"`
+	Kinds []WardrobeStatsKind  `json:"kinds"`
+}
+
+// WardrobeStatsTipCode add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks; the others have no kinds
+type WardrobeStatsTipCode string
+
 // WardrobeUploadResponse defines model for WardrobeUploadResponse.
 type WardrobeUploadResponse struct {
 	// Detection Attributes detected from the photo
@@ -5535,6 +5757,9 @@ type ServerInterface interface {
 	// UpdateWardrobeItem Correct detected attributes (recorded in correctionLog)
 	// (PATCH /api/v1/wardrobe/items/{id})
 	UpdateWardrobeItem(w http.ResponseWriter, r *http.Request, id string)
+	// GetWardrobeStats The caller's wardrobe statistics: counts per category and main colour, the current season, the balance score (docs/plan/G1.md)
+	// (GET /api/v1/wardrobe/stats)
+	GetWardrobeStats(w http.ResponseWriter, r *http.Request)
 	// GetCurrentWeather Current weather (cached 30 min per ~1 km cell)
 	// (GET /api/v1/weather/current)
 	GetCurrentWeather(w http.ResponseWriter, r *http.Request, params GetCurrentWeatherParams)
@@ -7306,6 +7531,20 @@ func (siw *ServerInterfaceWrapper) UpdateWardrobeItem(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// GetWardrobeStats operation middleware
+func (siw *ServerInterfaceWrapper) GetWardrobeStats(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWardrobeStats(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCurrentWeather operation middleware
 func (siw *ServerInterfaceWrapper) GetCurrentWeather(w http.ResponseWriter, r *http.Request) {
 
@@ -7535,6 +7774,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/wardrobe/items/{id}", wrapper.DeleteWardrobeItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/wardrobe/items/{id}", wrapper.GetWardrobeItem)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/wardrobe/items/{id}", wrapper.UpdateWardrobeItem)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/wardrobe/stats", wrapper.GetWardrobeStats)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/weather/current", wrapper.GetCurrentWeather)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/status", wrapper.GetAdminStatus)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/mobile-app", wrapper.PutAdminMobileAppSettings)
@@ -15999,6 +16239,107 @@ func (response UpdateWardrobeItem503JSONResponse) VisitUpdateWardrobeItemRespons
 	return err
 }
 
+type GetWardrobeStatsRequestObject struct {
+}
+
+type GetWardrobeStatsResponseObject interface {
+	VisitGetWardrobeStatsResponse(w http.ResponseWriter) error
+}
+
+type GetWardrobeStats200JSONResponse WardrobeStatsResponse
+
+func (response GetWardrobeStats200JSONResponse) VisitGetWardrobeStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWardrobeStats401JSONResponse ErrorResponse
+
+func (response GetWardrobeStats401JSONResponse) VisitGetWardrobeStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWardrobeStats403JSONResponse ErrorResponse
+
+func (response GetWardrobeStats403JSONResponse) VisitGetWardrobeStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWardrobeStats426JSONResponse ErrorResponse
+
+func (response GetWardrobeStats426JSONResponse) VisitGetWardrobeStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWardrobeStats500JSONResponse ErrorResponse
+
+func (response GetWardrobeStats500JSONResponse) VisitGetWardrobeStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWardrobeStats503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetWardrobeStats503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetWardrobeStats503ResponseHeaders
+}
+
+func (response GetWardrobeStats503JSONResponse) VisitGetWardrobeStatsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCurrentWeatherRequestObject struct {
 	Params GetCurrentWeatherParams
 }
@@ -16366,6 +16707,9 @@ type StrictServerInterface interface {
 	// UpdateWardrobeItem Correct detected attributes (recorded in correctionLog)
 	// (PATCH /api/v1/wardrobe/items/{id})
 	UpdateWardrobeItem(ctx context.Context, request UpdateWardrobeItemRequestObject) (UpdateWardrobeItemResponseObject, error)
+	// GetWardrobeStats The caller's wardrobe statistics: counts per category and main colour, the current season, the balance score (docs/plan/G1.md)
+	// (GET /api/v1/wardrobe/stats)
+	GetWardrobeStats(ctx context.Context, request GetWardrobeStatsRequestObject) (GetWardrobeStatsResponseObject, error)
 	// GetCurrentWeather Current weather (cached 30 min per ~1 km cell)
 	// (GET /api/v1/weather/current)
 	GetCurrentWeather(ctx context.Context, request GetCurrentWeatherRequestObject) (GetCurrentWeatherResponseObject, error)
@@ -18534,6 +18878,30 @@ func (sh *strictHandler) UpdateWardrobeItem(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateWardrobeItemResponseObject); ok {
 		if err := validResponse.VisitUpdateWardrobeItemResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWardrobeStats operation middleware
+func (sh *strictHandler) GetWardrobeStats(w http.ResponseWriter, r *http.Request) {
+	var request GetWardrobeStatsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetWardrobeStats(ctx, request.(GetWardrobeStatsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWardrobeStats")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWardrobeStatsResponseObject); ok {
+		if err := validResponse.VisitGetWardrobeStatsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

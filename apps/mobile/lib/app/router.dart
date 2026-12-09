@@ -48,6 +48,7 @@ import '../features/wardrobe/presentation/add_item_screen.dart';
 import '../features/wardrobe/presentation/edit_item_screen.dart';
 import '../features/wardrobe/presentation/item_detail_screen.dart';
 import '../features/wardrobe/presentation/wardrobe_screen.dart';
+import '../features/wardrobe/presentation/wardrobe_stats_screen.dart';
 import 'home/presentation/home_screen.dart';
 import 'not_found_screen.dart';
 import 'profile_stats.dart';
@@ -198,6 +199,7 @@ GoRouter buildRouter({
     ),
     atlasFullScreenRoute(path: AtlasRoutes.profileDelete, builder: (_, _) => const DeleteAccountScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileAbout, builder: (_, _) => const AboutScreen()),
+    atlasFullScreenRoute(path: AtlasRoutes.profileStats, builder: (_, _) => const WardrobeStatsScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profilePhone, builder: (_, _) => const PhoneLinkScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profilePhoneCode, builder: (_, _) => const PhoneLinkCodeScreen()),
     for (final kind in LegalDocumentKind.values)

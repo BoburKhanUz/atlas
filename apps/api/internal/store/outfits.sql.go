@@ -39,6 +39,18 @@ func (q *Queries) ColorProfileOfUser(ctx context.Context, userid string) (ColorP
 	return i, err
 }
 
+const countSavedOutfitsOfUser = `-- name: CountSavedOutfitsOfUser :one
+SELECT count(*)::int FROM "Outfit" WHERE "userId" = $1 AND "isSaved"
+`
+
+// How many outfits the user has saved (the wardrobe statistics, G1).
+func (q *Queries) CountSavedOutfitsOfUser(ctx context.Context, userid string) (int32, error) {
+	row := q.db.QueryRow(ctx, countSavedOutfitsOfUser, userid)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const deleteOutfit = `-- name: DeleteOutfit :execrows
 DELETE FROM "Outfit" WHERE "id" = $1 AND "userId" = $2
 `

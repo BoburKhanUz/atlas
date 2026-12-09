@@ -102,6 +102,16 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: AtlasCards.gap),
                 _Stats(counts),
                 const SizedBox(height: AtlasCards.gap),
+                LooklyCard(
+                  padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
+                  child: LooklySettingsRow(
+                    key: const Key('profile.wardrobeStats'),
+                    glyph: LucideGlyph.chartColumn,
+                    label: 'Garderob statistikasi',
+                    onTap: () => context.push(AtlasRoutes.profileStats),
+                  ),
+                ),
+                const SizedBox(height: AtlasCards.gap),
                 // Shown once the colour profile is known, so a complete profile never
                 // flashes "4 / 5" while it loads.
                 if (ref.watch(colorProfileProvider.select((c) => c.current)) case final colour?)

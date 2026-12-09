@@ -1,0 +1,215 @@
+import 'dart:async';
+
+import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/widgets/state_views.dart';
+import 'package:atlas_mobile/features/profile/presentation/profile_screen.dart';
+import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
+import 'package:atlas_mobile/features/wardrobe/presentation/wardrobe_stats_screen.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/app_fonts.dart';
+import '../../support/fake_http.dart';
+import '../../support/fake_session.dart';
+import '../profile/profile_screens_test.dart' show ProfileApp;
+import 'wardrobe_stats_test.dart' show statsJson;
+
+/// "Garderob statistikasi" (docs/plan/G1.md), opened from the profile.
+void main() {
+  setUpAll(loadAppFonts);
+
+  Finder key(String k) => find.byKey(Key(k));
+
+  /// Text inside [k] (the same words appear in several cards).
+  Finder textIn(String k, String text) => find.descendant(of: key(k), matching: find.text(text));
+
+  Future<ProfileApp> openStats(WidgetTester tester, List<FakeReply> replies, {bool online = true}) async {
+    final app = ProfileApp(tester);
+    app.h.network.online = online;
+    app.h.backend.script(P.wardrobeStats, replies);
+    await app.start(at: AtlasRoutes.profileStats);
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    return app;
+  }
+
+  Future<void> scrollTo(WidgetTester tester, Finder f) => tester.scrollUntilVisible(
+    f,
+    200,
+    scrollable: find.descendant(of: find.byType(WardrobeStatsScreen), matching: find.byType(Scrollable)).first,
+  );
+
+  testWidgets('Profile → Garderob statistikasi opens the page; back returns to the profile', (tester) async {
+    final app = ProfileApp(tester);
+    app.h.backend.script(P.wardrobeStats, [JsonReply(200, statsJson())]);
+    await app.start();
+    expect(app.h.backend.calls(P.wardrobeStats), 0, reason: 'nothing is read before the page opens');
+    await app.reveal(key('profile.wardrobeStats'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(WardrobeStatsScreen), findsOneWidget);
+    expect(find.text('Garderob statistikasi'), findsOneWidget);
+    expect(app.h.backend.calls(P.wardrobeStats), 1);
+    await app.tap(key('stats.back'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(WardrobeStatsScreen), findsNothing);
+    expect(find.byType(ProfileScreen), findsOneWidget);
+  });
+
+  testWidgets('the score, its level and parts, the tip, the season, the kinds and the colours', (tester) async {
+    await openStats(tester, [JsonReply(200, statsJson())]);
+    expect(
+      find.descendant(of: key('stats.balance'), matching: find.text('85 /100', findRichText: true)),
+      findsOneWidget,
+    );
+    expect(textIn('stats.balance', 'A’lo'), findsOneWidget);
+    expect(textIn('stats.balance', '6 ta kiyim · 2 ta saqlangan obraz'), findsOneWidget);
+    for (final (part, label, value) in [
+      ('keyKinds', 'Asosiy turlar', '40/40'),
+      ('seasons', 'Mavsumlar', '5/20'),
+      ('baseColors', 'Bazaviy ranglar', '20/20'),
+      ('topsAndBottoms', 'Ko‘ylak va shim nisbati', '20/20'),
+    ]) {
+      expect(textIn('stats.part.$part', label), findsOneWidget);
+      expect(textIn('stats.part.$part', value), findsOneWidget);
+    }
+
+    await scrollTo(tester, key('stats.tips'));
+    expect(textIn('stats.tips', 'Qish uchun yetishmayapti: poyabzal'), findsOneWidget);
+
+    await scrollTo(tester, key('stats.season'));
+    expect(textIn('stats.season', 'Hozir: Qish'), findsOneWidget);
+    expect(textIn('stats.season', '5 ta kiyim qishga mos'), findsOneWidget);
+    expect(textIn('stats.season', 'Yetishmayapti: poyabzal'), findsOneWidget);
+
+    await scrollTo(tester, key('stats.category.accessory'));
+    expect(textIn('stats.category.shirt', 'Ko‘ylaklar'), findsOneWidget);
+    expect(textIn('stats.category.shirt', '1 · 17%'), findsOneWidget);
+    expect(textIn('stats.category.accessory', '0'), findsOneWidget);
+
+    await scrollTo(tester, key('stats.color.red'));
+    expect(textIn('stats.color.white', 'Oq'), findsOneWidget);
+    expect(textIn('stats.color.red', 'Qizil'), findsOneWidget);
+    expect(textIn('stats.color.red', '1'), findsOneWidget);
+  });
+
+  testWidgets('no tips: no tips card', (tester) async {
+    final body = statsJson();
+    (((body['stats']! as Map)['balance']! as Map))['tips'] = <Object>[];
+    await openStats(tester, [JsonReply(200, body)]);
+    await scrollTo(tester, key('stats.season'));
+    expect(key('stats.tips'), findsNothing);
+  });
+
+  testWidgets('below five items: no score, how many more are needed, and the add button', (tester) async {
+    await openStats(tester, [JsonReply(200, statsJson(withBalance: false, itemCount: 3))]);
+    expect(find.descendant(of: key('stats.balance'), matching: find.text('85 /100', findRichText: true)), findsNothing);
+    expect(textIn('stats.balance', 'Baho uchun kamida 5 ta kiyim qo‘shing'), findsOneWidget);
+    expect(textIn('stats.balance', '3 / 5'), findsOneWidget);
+    await scrollTo(tester, key('stats.season'));
+    expect(textIn('stats.season', 'Hozir: Qish'), findsOneWidget);
+  });
+
+  testWidgets('an empty wardrobe says so and offers to add the first item', (tester) async {
+    final body = statsJson(withBalance: false, itemCount: 0);
+    final s = body['stats']! as Map<String, Object?>;
+    s['savedOutfitCount'] = 0;
+    s['colors'] = <Object>[];
+    s['categories'] = [
+      for (final c in s['categories']! as List) {...(c as Map), 'items': 0},
+    ];
+    s['season'] = {
+      'current': 'winter',
+      'fittingItems': 0,
+      'missing': ['top', 'bottom', 'shoes', 'outerwear'],
+    };
+    final app = await openStats(tester, [JsonReply(200, body)]);
+    expect(find.byType(EmptyStateView), findsOneWidget);
+    expect(find.text('Garderob hali bo‘sh'), findsOneWidget);
+    await app.tap(find.text('Kiyim qo‘shish'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(AddItemScreen), findsOneWidget);
+  });
+
+  testWidgets('a failed load offers a retry that loads the page', (tester) async {
+    final app = await openStats(tester, [
+      JsonReply(500, errorBody('INTERNAL', error: 'Server xatosi')),
+      JsonReply(200, statsJson()),
+    ]);
+    expect(find.byType(ErrorStateView), findsOneWidget);
+    expect(find.text('Garderob statistikasi'), findsOneWidget, reason: 'the title and the way back stay');
+    await app.tap(find.text('Qayta urinish'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(
+      find.descendant(of: key('stats.balance'), matching: find.text('85 /100', findRichText: true)),
+      findsOneWidget,
+    );
+    expect(app.h.backend.calls(P.wardrobeStats), 2);
+  });
+
+  testWidgets('offline says so', (tester) async {
+    await openStats(tester, [TransportFailure(DioExceptionType.connectionError)], online: false);
+    expect(find.byType(OfflineStateView), findsOneWidget);
+    expect(key('stats.back'), findsOneWidget);
+  });
+
+  testWidgets('each opening reads fresh numbers', (tester) async {
+    final app = await openStats(tester, [JsonReply(200, statsJson())]);
+    app.router.go(AtlasRoutes.profile);
+    await app.settle();
+    unawaited(app.router.push(AtlasRoutes.profileStats));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(app.h.backend.calls(P.wardrobeStats), 2);
+  });
+
+  group('layout', () {
+    void expectWhole(WidgetTester tester, String where) {
+      final within = find.byType(WardrobeStatsScreen);
+      for (final e in find.descendant(of: within, matching: find.byType(RichText)).evaluate()) {
+        final p = e.renderObject! as RenderParagraph;
+        expect(
+          p.size.width,
+          greaterThanOrEqualTo(p.getMinIntrinsicWidth(double.infinity) - 0.5),
+          reason: '"${p.text.toPlainText()}" split a word ($where)',
+        );
+      }
+    }
+
+    for (final (w, h, top, bottom, scale) in [
+      (390.0, 844.0, 47.0, 34.0, 1.0),
+      (390.0, 844.0, 47.0, 34.0, 1.6),
+      (320.0, 568.0, 20.0, 0.0, 1.0),
+      (320.0, 568.0, 20.0, 0.0, 1.6),
+    ]) {
+      for (final full in [true, false]) {
+        testWidgets('$w×$h at text $scale, ${full ? 'scored' : 'below five'}: nothing overflows, words stay whole, '
+            'the last card scrolls into view', (tester) async {
+          tester.view.physicalSize = Size(w * 3, h * 3);
+          tester.view.devicePixelRatio = 3;
+          tester.view.padding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+          tester.view.viewPadding = FakeViewPadding(top: top * 3, bottom: bottom * 3);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.view.reset);
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+          await openStats(tester, [JsonReply(200, full ? statsJson() : statsJson(withBalance: false, itemCount: 3))]);
+          expect(tester.takeException(), isNull);
+          expect(tester.getRect(find.text('Garderob statistikasi')).top, greaterThanOrEqualTo(top));
+          expectWhole(tester, 'first screen');
+          await scrollTo(tester, key('stats.color.red'));
+          await tester.pump();
+          expect(tester.takeException(), isNull);
+          expectWhole(tester, 'scrolled to the colours');
+          final last = tester.getRect(key('stats.color.red'));
+          expect(last.bottom, lessThanOrEqualTo(h - bottom), reason: 'the last chip clears the home indicator');
+        });
+      }
+    }
+  });
+}

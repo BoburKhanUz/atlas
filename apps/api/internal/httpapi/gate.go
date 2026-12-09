@@ -204,6 +204,7 @@ var routes = map[string]routeRule{
 	"GET /api/v1/wardrobe/items":             {query: WardrobeListQuery},
 	"POST /api/v1/wardrobe/items":            {request: UploadHeaders, bodyLimit: UploadBodyLimit, timeout: UploadTimeout},
 	"GET /api/v1/wardrobe/items/{id}":        {itemID: true},
+	"GET /api/v1/wardrobe/stats":             {},
 	"PATCH /api/v1/wardrobe/items/{id}":      {itemID: true, body: WardrobePatchBody},
 	"DELETE /api/v1/wardrobe/items/{id}":     {itemID: true},
 	"GET /api/v1/weather/current":            {query: WeatherQuery},

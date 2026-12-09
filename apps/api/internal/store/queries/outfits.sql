@@ -119,3 +119,7 @@ UPDATE "Outfit" SET "isSaved" = sqlc.arg(is_saved),
 -- UTC wall clock; "at" is timestamptz, so it is read as UTC.
 INSERT INTO "OutfitGeneration" ("at", "userId", "occasion", "outfits")
 VALUES (atlas_now() AT TIME ZONE 'UTC', sqlc.arg(user_id), sqlc.narg(occasion), sqlc.arg(outfits));
+
+-- name: CountSavedOutfitsOfUser :one
+-- How many outfits the user has saved (the wardrobe statistics, G1).
+SELECT count(*)::int FROM "Outfit" WHERE "userId" = $1 AND "isSaved";

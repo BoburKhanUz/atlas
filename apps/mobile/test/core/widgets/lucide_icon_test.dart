@@ -295,6 +295,26 @@ void main() {
     }
   });
 
+  group('the wardrobe statistics icons', () {
+    // Worked out by hand from the Lucide data.
+    final expected = {
+      // The axis from (3, 3) down and along to (21, 21).
+      LucideGlyph.chartColumn: const Rect.fromLTRB(3, 3, 21, 21),
+      // The bulb, a circle of radius 6 about (12, 8), from x = 6 to 18 and
+      // y = 2; the base line at y = 22.
+      LucideGlyph.lightbulb: const Rect.fromLTRB(6, 2, 18, 22),
+    };
+    for (final MapEntry(key: glyph, value: rect) in expected.entries) {
+      test('${glyph.name} sits where the SVG puts it', () {
+        final bounds = tight(glyph.outline);
+        expect(bounds.left, moreOrLessEquals(rect.left, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.top, moreOrLessEquals(rect.top, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.right, moreOrLessEquals(rect.right, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
+      });
+    }
+  });
+
   group('the onboarding icons', () {
     // Worked out by hand from the Lucide data: thumbs-up's palm box runs from
     // x = 2 to the rounded corner at x ≈ 21.85 (the curve from (19.83, 10) to
