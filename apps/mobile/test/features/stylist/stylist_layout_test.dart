@@ -337,4 +337,48 @@ void main() {
     await tester.pump();
     expect(input.focusNode!.hasFocus, isTrue);
   });
+
+  for (final (w, h, top, bottom, scale) in [
+    (390.0, 844.0, 47.0, 34.0, 1.0),
+    (390.0, 844.0, 47.0, 34.0, 1.6),
+    (320.0, 568.0, 20.0, 0.0, 1.0),
+    (320.0, 568.0, 20.0, 0.0, 1.6),
+  ]) {
+    testWidgets(
+      '$w×$h at text $scale: an answer\'s clothes, the save button and the quick replies whole; taps ≥ 48 pt',
+      (tester) async {
+        final app = await start(tester, w, h, top, bottom, scale);
+        app.h.backend.handlers['${P.conversations}/c1'] = (_) => JsonReply(
+          200,
+          conversationJson(
+            'c1',
+            const [('user', 'Nima kiyay?'), ('assistant', 'Shu obraz.')],
+            shown: {1: (outfitItemsJson(), answerOutfitJson(canSave: true))},
+          ),
+        );
+        await openThread(tester, app);
+        expect(tester.takeException(), isNull);
+        final clothes = find.byKey(const Key('chat.clothes.m1'));
+        await tester.scrollUntilVisible(clothes, 100, scrollable: find.byType(Scrollable).first);
+        // Each tile inside the screen's gutters.
+        final row = tester.getRect(clothes);
+        expect(row.left, greaterThanOrEqualTo(16));
+        expect(row.right, lessThanOrEqualTo(w - 16));
+        for (final name in ['Oq futbolka', 'To‘q ko‘k jinsi', 'Oq krossovka']) {
+          expect(find.descendant(of: clothes, matching: find.text(name)), findsOneWidget);
+        }
+        final save = find.byKey(const Key('chat.save.m1'));
+        await tester.scrollUntilVisible(save, 100, scrollable: find.byType(Scrollable).first);
+        expect(tester.getSize(save).height, greaterThanOrEqualTo(48));
+        expect(tester.getRect(save).right, lessThanOrEqualTo(w - 16));
+        expectWhole(tester, save, 'the save button');
+        final replies = find.byKey(const Key('chat.quickReplies'));
+        expect(replies, findsOneWidget);
+        expect(tester.getSize(find.byKey(const Key('chat.quickReply.0'))).height, greaterThanOrEqualTo(48));
+        expectWhole(tester, find.byKey(const Key('chat.quickReply.0')), 'a quick reply');
+        // The composer stays above the bottom edge.
+        expect(tester.getRect(find.byKey(const Key('chat.input'))).bottom, lessThanOrEqualTo(h - bottom));
+      },
+    );
+  }
 }

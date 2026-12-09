@@ -3,6 +3,9 @@
 //
 
 // ignore_for_file: unused_element
+import 'package:built_collection/built_collection.dart';
+import 'package:atlas_api/src/model/stylist_outfit.dart';
+import 'package:atlas_api/src/model/stylist_item.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
 
@@ -14,6 +17,8 @@ part 'conversation_response_conversation_messages_inner.g.dart';
 /// * [content]
 /// * [createdAt] - ISO 8601, UTC
 /// * [id]
+/// * [items] - The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)
+/// * [outfit]
 /// * [role]
 @BuiltValue()
 abstract class ConversationResponseConversationMessagesInner
@@ -28,6 +33,13 @@ abstract class ConversationResponseConversationMessagesInner
 
   @BuiltValueField(wireName: r'id')
   String get id;
+
+  /// The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)
+  @BuiltValueField(wireName: r'items')
+  BuiltList<StylistItem> get items;
+
+  @BuiltValueField(wireName: r'outfit')
+  StylistOutfit get outfit;
 
   @BuiltValueField(wireName: r'role')
   String get role;
@@ -68,6 +80,10 @@ class _$ConversationResponseConversationMessagesInnerSerializer
     yield serializers.serialize(object.createdAt, specifiedType: const FullType(DateTime));
     yield r'id';
     yield serializers.serialize(object.id, specifiedType: const FullType(String));
+    yield r'items';
+    yield serializers.serialize(object.items, specifiedType: const FullType(BuiltList, [FullType(StylistItem)]));
+    yield r'outfit';
+    yield serializers.serialize(object.outfit, specifiedType: const FullType(StylistOutfit));
     yield r'role';
     yield serializers.serialize(object.role, specifiedType: const FullType(String));
   }
@@ -104,6 +120,18 @@ class _$ConversationResponseConversationMessagesInnerSerializer
         case r'id':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
           result.id = valueDes;
+          break;
+        case r'items':
+          final valueDes = serializers.deserialize(
+            value,
+            specifiedType: const FullType(BuiltList, [FullType(StylistItem)]),
+          ) as BuiltList<StylistItem>;
+          result.items.replace(valueDes);
+          break;
+        case r'outfit':
+          final valueDes =
+              serializers.deserialize(value, specifiedType: const FullType(StylistOutfit)) as StylistOutfit;
+          result.outfit.replace(valueDes);
           break;
         case r'role':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;

@@ -1,4 +1,5 @@
-import 'package:atlas_api/atlas_api.dart';
+import 'package:atlas_api/atlas_api.dart' hide StylistItem;
+import 'package:atlas_api/atlas_api.dart' as gen show StylistItem, StylistOutfit;
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/nullable_text.dart';
@@ -56,7 +57,10 @@ class StylistRepository {
     final summary = r.contextSummary;
     return StylistReply(
       conversationId: r.conversationId,
+      messageId: r.messageId,
       assistantMessage: r.assistantMessage,
+      items: _itemsOf(r.items),
+      outfit: _outfitOf(r.outfit),
       contextSummary: StylistContextSummary(
         wardrobeItemCount: summary.wardrobeItemCount,
         weatherProvided: summary.weatherProvided,
@@ -79,8 +83,44 @@ class StylistRepository {
       id: c.id,
       title: c.title.text,
       messages: [
-        for (final m in c.messages) ChatMessage(id: m.id, role: m.role, content: m.content, createdAt: m.createdAt),
+        for (final m in c.messages)
+          ChatMessage(
+            id: m.id,
+            role: m.role,
+            content: m.content,
+            createdAt: m.createdAt,
+            items: _itemsOf(m.items),
+            outfit: _outfitOf(m.outfit),
+          ),
       ],
     );
   }
+
+  /// Saves the clothes of the answer [messageId] as an outfit; the outfit's
+  /// id (the one saved before, when there is one: the server never copies).
+  Future<String> saveOutfit(String messageId) async {
+    final r = await _client.call((api) => api.getStylistApi().saveStylistOutfit(id: messageId));
+    return r.outfit.id;
+  }
 }
+
+List<StylistItem> _itemsOf(Iterable<gen.StylistItem> items) => [
+  for (final i in items)
+    StylistItem(
+      id: i.id,
+      category: i.category,
+      subcategory: i.subcategory,
+      colors: i.colors.toList(),
+      image: switch (i.image) {
+        final img? => StylistItemImage(
+          id: img.id,
+          url: img.url,
+          thumbnailUrl: img.thumbnailUrl,
+          urlExpiresAt: img.urlExpiresAt,
+        ),
+        null => null,
+      },
+    ),
+];
+
+AnswerOutfit _outfitOf(gen.StylistOutfit o) => AnswerOutfit(canSave: o.canSave, savedOutfitId: o.savedOutfitId);

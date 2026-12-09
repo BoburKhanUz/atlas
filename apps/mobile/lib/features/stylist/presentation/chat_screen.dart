@@ -1,11 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_policy/providers.dart';
 import '../../../core/catalog/outfit_labels.dart';
+import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/uzbek_date.dart' show clockTime;
+import '../../../core/media/item_thumbnail.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/user_messages.dart';
@@ -15,9 +19,11 @@ import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
 import '../../../core/widgets/lookly_notice.dart';
+import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_pill_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
+import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/stylist_avatar.dart';
@@ -96,6 +102,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.retryLoad),
       ChatStatus.ready => _Messages(
         state: s,
+        onSave: (id) => unawaited(c.saveOutfit(id)),
+        onOpenOutfit: (id) => context.push(AtlasRoutes.outfitDetail(id)),
+        onImageExpired: s.conversationId == null ? null : () => unawaited(c.refresh()),
         onSuggest: on
             ? (q) => _draft.value = TextEditingValue(
                 text: q,
@@ -213,6 +222,18 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               style: text.labelSmall,
                             ),
                           ),
+                        if (on && s.status == ChatStatus.ready)
+                          ValueListenableBuilder(
+                            valueListenable: _draft,
+                            builder: (context, draft, _) => _QuickReplies(
+                              state: s,
+                              draftEmpty: draft.text.trim().isEmpty,
+                              onReply: (words) {
+                                _draft.text = words;
+                                unawaited(_send());
+                              },
+                            ),
+                          ),
                         _Composer(
                           draft: _draft,
                           focus: _focus,
@@ -235,8 +256,24 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 }
 
 class _Messages extends StatelessWidget {
-  const _Messages({required this.state, required this.onSuggest});
+  const _Messages({
+    required this.state,
+    required this.onSave,
+    required this.onOpenOutfit,
+    required this.onImageExpired,
+    required this.onSuggest,
+  });
   final ChatState state;
+
+  /// Saves the clothes an answer names as one outfit (by the answer's id).
+  final ValueChanged<String> onSave;
+
+  /// Opens a saved outfit (by its id).
+  final ValueChanged<String> onOpenOutfit;
+
+  /// A picture's address expired: reload the conversation. Null in a new
+  /// chat, whose answers have fresh addresses.
+  final VoidCallback? onImageExpired;
 
   /// Puts a suggested question into the composer (sent only by the user).
   /// Null: disabled (the stylist is switched off).
@@ -253,7 +290,17 @@ class _Messages extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = state;
     final items = <Widget>[
-      for (final m in s.messages) _Bubble(message: m),
+      for (final m in s.messages) ...[
+        _Bubble(message: m),
+        if (m.role == 'assistant' && m.items.isNotEmpty && m.id != null)
+          _AnswerClothes(
+            message: m,
+            save: s.answerSave?.messageId == m.id ? s.answerSave : null,
+            onSave: () => onSave(m.id!),
+            onOpen: onOpenOutfit,
+            onImageExpired: onImageExpired,
+          ),
+      ],
       if (s.pending != null)
         _Bubble(
           message: ChatMessage(role: 'user', content: s.pending!),
@@ -853,6 +900,178 @@ class _SendButton extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Under a stylist answer: the pictures of the clothes it names and, when
+/// they are one outfit, "Obraz sifatida saqlash" (then "Saqlandi", which
+/// opens the outfit).
+class _AnswerClothes extends StatelessWidget {
+  const _AnswerClothes({
+    required this.message,
+    required this.save,
+    required this.onSave,
+    required this.onOpen,
+    required this.onImageExpired,
+  });
+
+  final ChatMessage message;
+
+  /// This answer's save, when one runs or failed.
+  final AnswerSave? save;
+  final VoidCallback onSave;
+  final ValueChanged<String> onOpen;
+  final VoidCallback? onImageExpired;
+
+  @override
+  Widget build(BuildContext context) {
+    final outfit = message.outfit;
+    final saving = save?.running ?? false;
+    final failure = save?.failure;
+    return Padding(
+      // Lined up with the bubble, past the sparkle.
+      padding: const EdgeInsetsDirectional.only(start: 36 + AtlasSpacing.xs, bottom: AtlasSpacing.sm),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Wrap(
+            key: Key('chat.clothes.${message.id}'),
+            spacing: AtlasSpacing.xs,
+            runSpacing: AtlasSpacing.xs,
+            children: [for (final item in message.items) _ClothTile(item: item, onImageExpired: onImageExpired)],
+          ),
+          if (outfit.savedOutfitId case final id?) ...[
+            const SizedBox(height: AtlasSpacing.xs),
+            LooklyPillButton(
+              key: Key('chat.saved.${message.id}'),
+              label: 'Saqlandi',
+              glyph: LucideGlyph.bookmarkFilled,
+              filled: false,
+              selected: true,
+              semanticLabel: 'Saqlandi. Obrazni ochish',
+              onPressed: () => onOpen(id),
+            ),
+          ] else if (outfit.canSave) ...[
+            const SizedBox(height: AtlasSpacing.xs),
+            LooklyPillButton(
+              key: Key('chat.save.${message.id}'),
+              label: 'Obraz sifatida saqlash',
+              glyph: LucideGlyph.bookmarkPlus,
+              filled: false,
+              loading: saving,
+              onPressed: saving ? null : onSave,
+            ),
+          ],
+          if (failure != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AtlasSpacing.xxs),
+              child: Text(
+                '${failure.userMessage} ${outfit.canSave ? 'Qayta urinib ko‘ring.' : ''}'.trim(),
+                key: Key('chat.saveFailed.${message.id}'),
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AtlasColors.error),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One named item: its picture (or the shirt glyph) and its name ("Oq futbolka").
+class _ClothTile extends StatelessWidget {
+  const _ClothTile({required this.item, required this.onImageExpired});
+  final StylistItem item;
+  final VoidCallback? onImageExpired;
+
+  static const width = 84.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final name = WardrobeLabels.itemName(category: item.category, subcategory: item.subcategory, colors: item.colors);
+    final image = item.image;
+    return Semantics(
+      label: name,
+      excludeSemantics: true,
+      child: SizedBox(
+        width: width,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: width,
+              height: width * 5 / 4,
+              decoration: const BoxDecoration(
+                color: AtlasColors.surface,
+                borderRadius: AtlasRadii.control,
+                boxShadow: AtlasShadows.thumbnail,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: image == null
+                  ? const Center(child: LucideIcon(LucideGlyph.shirt, size: 28, color: AtlasColors.textSecondary))
+                  : SignedImage(
+                      image: thumbnailRef(
+                        imageId: image.id,
+                        url: image.url,
+                        thumbnailUrl: image.thumbnailUrl,
+                        expiresAt: image.urlExpiresAt,
+                      ),
+                      onExpired: onImageExpired,
+                    ),
+            ),
+            const SizedBox(height: AtlasSpacing.xxs),
+            Text(
+              name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelMedium?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Follow-up questions under the newest answer that shows clothes, while the
+/// message box is empty. A tap sends its words as the user's message.
+class _QuickReplies extends StatelessWidget {
+  const _QuickReplies({required this.state, required this.draftEmpty, required this.onReply});
+  final ChatState state;
+  final bool draftEmpty;
+  final ValueChanged<String> onReply;
+
+  static const replies = [
+    ('Boshqa variant', 'Boshqa variant taklif qiling'),
+    ('Rasmiyroq', 'Shuni rasmiyroq qilib bering'),
+    ('Aksessuar qo‘sh', 'Shu obrazga aksessuar qo‘shing'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final last = state.messages.lastOrNull;
+    final shown =
+        draftEmpty &&
+        !state.busy &&
+        state.pending == null &&
+        state.send != SendStatus.unknown &&
+        last != null &&
+        last.role == 'assistant' &&
+        last.items.isNotEmpty;
+    if (!shown) return const SizedBox.shrink();
+    return Padding(
+      key: const Key('chat.quickReplies'),
+      padding: const EdgeInsets.only(bottom: AtlasSpacing.xxs),
+      child: LooklyPillRow(
+        pills: [
+          for (final (i, (label, _)) in replies.indexed)
+            LooklyPill(key: Key('chat.quickReply.$i'), label: label, selected: false),
+        ],
+        onSelected: (i) => onReply(replies[i].$2),
       ),
     );
   }

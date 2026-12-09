@@ -512,4 +512,115 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  group('G2: the clothes an answer names', () {
+    Future<StylistApp> openWith(
+      WidgetTester tester,
+      List<(String, String)> messages,
+      Map<int, (List<Map<String, Object?>>, Map<String, Object?>)> shown,
+    ) async {
+      final app = StylistApp(tester);
+      await app.start();
+      app.h.backend.handlers['${P.conversations}/c1'] = (_) =>
+          JsonReply(200, conversationJson('c1', messages, shown: shown));
+      app.router.go(AtlasRoutes.stylistChat('c1'));
+      await app.settle();
+      return app;
+    }
+
+    Future<StylistApp> openOutfit(WidgetTester tester, {bool canSave = true, String? saved}) => openWith(
+      tester,
+      const [('user', 'Nima kiyay?'), ('assistant', 'Shu obraz.')],
+      {1: (outfitItemsJson(), answerOutfitJson(canSave: canSave, saved: saved))},
+    );
+
+    testWidgets('an answer shows its clothes in order, by name; a save button and the quick replies', (tester) async {
+      await openOutfit(tester);
+      final names = [
+        for (final t in tester.widgetList<Text>(
+          find.descendant(of: find.byKey(const Key('chat.clothes.m1')), matching: find.byType(Text)),
+        ))
+          t.data,
+      ];
+      expect(names, ['Oq futbolka', 'To‘q ko‘k jinsi', 'Oq krossovka']);
+      expect(find.byKey(const Key('chat.save.m1')), findsOneWidget);
+      expect(find.text('Obraz sifatida saqlash'), findsOneWidget);
+      for (final label in ['Boshqa variant', 'Rasmiyroq', 'Aksessuar qo‘sh']) {
+        expect(find.text(label), findsOneWidget);
+      }
+    });
+
+    testWidgets('saving shows "Saqlandi", which opens the outfit', (tester) async {
+      final app = await openOutfit(tester);
+      app.h.backend.script(P.answerOutfit('m1'), [JsonReply(201, savedOutfitJson('o-1'))]);
+      await app.tap(find.byKey(const Key('chat.save.m1')));
+      expect(app.h.backend.calls(P.answerOutfit('m1')), 1);
+      expect(find.byKey(const Key('chat.save.m1')), findsNothing);
+      expect(find.text('Saqlandi'), findsOneWidget);
+      await app.tap(find.byKey(const Key('chat.saved.m1')));
+      expect(app.router.state.uri.path, AtlasRoutes.outfitDetail('o-1'));
+    });
+
+    testWidgets('a saved answer says "Saqlandi" when the conversation is opened again', (tester) async {
+      await openOutfit(tester, canSave: false, saved: 'o-9');
+      expect(find.text('Saqlandi'), findsOneWidget);
+      expect(find.byKey(const Key('chat.save.m1')), findsNothing);
+    });
+
+    testWidgets('offline: the reason, and the button saves on a retry', (tester) async {
+      final app = await openOutfit(tester);
+      app.h.backend.script(P.answerOutfit('m1'), [
+        TransportFailure(DioExceptionType.connectionError),
+        JsonReply(200, savedOutfitJson('o-1')),
+      ]);
+      await app.tap(find.byKey(const Key('chat.save.m1')));
+      expect(find.byKey(const Key('chat.saveFailed.m1')), findsOneWidget);
+      expect(find.textContaining('Qayta urinib ko‘ring'), findsOneWidget);
+      await app.tap(find.byKey(const Key('chat.save.m1')));
+      expect(find.byKey(const Key('chat.saveFailed.m1')), findsNothing);
+      expect(find.text('Saqlandi'), findsOneWidget);
+    });
+
+    testWidgets('clothes that are no outfit: the pictures, no save button', (tester) async {
+      await openOutfit(tester, canSave: false);
+      expect(find.byKey(const Key('chat.clothes.m1')), findsOneWidget);
+      expect(find.byKey(const Key('chat.save.m1')), findsNothing);
+      expect(find.text('Saqlandi'), findsNothing);
+    });
+
+    testWidgets('an answer without clothes shows no pictures, no button and no quick replies', (tester) async {
+      await openWith(tester, const [('user', 'Salom'), ('assistant', 'Assalomu alaykum!')], const {});
+      expect(find.byKey(const Key('chat.clothes.m1')), findsNothing);
+      expect(find.byKey(const Key('chat.quickReplies')), findsNothing);
+    });
+
+    testWidgets('quick replies: only under the newest answer, and only when it shows clothes', (tester) async {
+      await openWith(
+        tester,
+        const [('user', 'Nima kiyay?'), ('assistant', 'Shu obraz.'), ('user', 'Rahmat'), ('assistant', 'Arzimaydi!')],
+        {1: (outfitItemsJson(), answerOutfitJson(canSave: true))},
+      );
+      expect(find.byKey(const Key('chat.clothes.m1')), findsOneWidget);
+      expect(find.byKey(const Key('chat.quickReplies')), findsNothing);
+    });
+
+    testWidgets('a quick reply sends its words as a message; hidden while the user types', (tester) async {
+      final app = await openOutfit(tester);
+      await app.type('O‘zim yozaman');
+      expect(find.byKey(const Key('chat.quickReplies')), findsNothing);
+      await app.type('');
+      expect(find.byKey(const Key('chat.quickReplies')), findsOneWidget);
+      await app.tap(find.text('Rasmiyroq'));
+      expect((jsonDecode(app.h.backend.to(P.chat).single.bodyText) as Map)['message'], 'Shuni rasmiyroq qilib bering');
+      expect(app.draft(), isEmpty);
+    });
+
+    testWidgets('quick replies are hidden while the stylist is switched off; saving still works', (tester) async {
+      final app = await openOutfit(tester);
+      app.switchOff();
+      await app.settle();
+      expect(find.byKey(const Key('chat.quickReplies')), findsNothing);
+      expect(find.byKey(const Key('chat.save.m1')), findsOneWidget);
+    });
+  });
 }

@@ -118,6 +118,8 @@ Serializers _$serializers =
           ..add(StylistChatRequestWeather.serializer)
           ..add(StylistChatResponse.serializer)
           ..add(StylistChatResponseContextSummary.serializer)
+          ..add(StylistItem.serializer)
+          ..add(StylistOutfit.serializer)
           ..add(WardrobeItem.serializer)
           ..add(WardrobeItemPatchRequest.serializer)
           ..add(WardrobeItemPatchRequestCategoryEnum.serializer)
@@ -233,6 +235,7 @@ Serializers _$serializers =
           )
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
+          ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(ImageObject)]),
             () => ListBuilder<ImageObject>(),
@@ -272,6 +275,14 @@ Serializers _$serializers =
             () => MapBuilder<String, num>(),
           )
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(StylistItem)]),
+            () => ListBuilder<StylistItem>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(StylistItem)]),
+            () => ListBuilder<StylistItem>(),
+          )
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(WardrobeItem)]),
             () => ListBuilder<WardrobeItem>(),

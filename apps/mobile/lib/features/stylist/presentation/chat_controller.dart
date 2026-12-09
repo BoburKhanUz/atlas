@@ -32,6 +32,15 @@ enum SendStatus {
   unknown,
 }
 
+/// Saving one answer as an outfit: running, or refused with [failure].
+@immutable
+class AnswerSave {
+  const AnswerSave({required this.messageId, this.failure});
+  final String messageId;
+  final ApiFailure? failure;
+  bool get running => failure == null;
+}
+
 @immutable
 class ChatState {
   const ChatState({
@@ -47,6 +56,7 @@ class ChatState {
     this.resendNeedsConfirmation = false,
     this.startedNewConversation = false,
     this.sent = 0,
+    this.answerSave,
   });
 
   final ChatStatus status;
@@ -77,6 +87,9 @@ class ChatState {
   /// Confirmed sends (the composer clears its draft when this grows).
   final int sent;
 
+  /// Saving an answer's clothes as an outfit: running, or its refusal.
+  final AnswerSave? answerSave;
+
   bool get busy => send == SendStatus.sending || refreshing;
 
   ChatState copyWith({
@@ -92,6 +105,7 @@ class ChatState {
     bool? resendNeedsConfirmation,
     bool? startedNewConversation,
     int? sent,
+    AnswerSave? Function()? answerSave,
   }) => ChatState(
     status: status ?? this.status,
     conversationId: conversationId ?? this.conversationId,
@@ -105,6 +119,7 @@ class ChatState {
     resendNeedsConfirmation: resendNeedsConfirmation ?? this.resendNeedsConfirmation,
     startedNewConversation: startedNewConversation ?? this.startedNewConversation,
     sent: sent ?? this.sent,
+    answerSave: answerSave == null ? this.answerSave : answerSave(),
   );
 }
 
@@ -208,7 +223,13 @@ class ChatController extends Notifier<ChatState> {
         messages: [
           if (!switched) ...state.messages,
           ChatMessage(role: 'user', content: message),
-          ChatMessage(role: 'assistant', content: r.assistantMessage),
+          ChatMessage(
+            id: r.messageId,
+            role: 'assistant',
+            content: r.assistantMessage,
+            items: r.items,
+            outfit: r.outfit,
+          ),
         ],
         title: switched || sentId == null ? () => null : null,
         send: SendStatus.idle,
@@ -288,6 +309,42 @@ class ChatController extends Notifier<ChatState> {
       state = state.copyWith(refreshing: false, failure: () => f);
     }
   }
+
+  /// Saves the clothes of the answer [messageId] as an outfit, one save at
+  /// a time; the outfit's id, or null when it was not saved (the reason is
+  /// [ChatState.answerSave]'s failure). Saving again is safe: the server
+  /// gives the outfit saved before instead of a copy.
+  Future<String?> saveOutfit(String messageId) async {
+    if (state.answerSave?.running ?? false) return null;
+    if (!state.messages.any((m) => m.id == messageId && m.outfit.canSave)) return null;
+    state = state.copyWith(answerSave: () => AnswerSave(messageId: messageId));
+    try {
+      final outfitId = await _repo.saveOutfit(messageId);
+      if (!ref.mounted) return outfitId;
+      state = state.copyWith(
+        messages: _withOutfit(messageId, AnswerOutfit(canSave: false, savedOutfitId: outfitId)),
+        answerSave: () => null,
+      );
+      return outfitId;
+    } catch (error, stack) {
+      final f = failureOf(error, stack);
+      AppLog.info('stylist outfit not saved: ${f.describe()}');
+      if (!ref.mounted) return null;
+      // The server says these clothes are no outfit (any more) or the answer
+      // is gone: the button goes away, the reason stays.
+      final refused =
+          f is ApiHttpFailure && (f.code == ApiErrorCode.validationError || f.code == ApiErrorCode.notFound);
+      state = state.copyWith(
+        messages: refused ? _withOutfit(messageId, AnswerOutfit.none) : null,
+        answerSave: () => AnswerSave(messageId: messageId, failure: f),
+      );
+      return null;
+    }
+  }
+
+  List<ChatMessage> _withOutfit(String messageId, AnswerOutfit outfit) => [
+    for (final m in state.messages) m.id == messageId ? m.withOutfit(outfit) : m,
+  ];
 
   /// The server answered and stored nothing (or the request never left).
   /// AI_UNAVAILABLE (503) and AI_QUOTA_EXCEEDED (429) are definite: the

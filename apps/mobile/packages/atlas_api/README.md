@@ -99,6 +99,7 @@ Class | Method | HTTP request | Description
 [*ServiceApi*](doc/ServiceApi.md) | [**reportClientErrors**](doc/ServiceApi.md#reportclienterrors) | **POST** /api/v1/client-errors | Error reports from the apps (crash monitoring): scrubbed, written to the server log and stored without the stack for 90 days
 [*StylistApi*](doc/StylistApi.md) | [**getConversation**](doc/StylistApi.md#getconversation) | **GET** /api/v1/stylist/conversations/{id} | A conversation with its messages
 [*StylistApi*](doc/StylistApi.md) | [**listConversations**](doc/StylistApi.md#listconversations) | **GET** /api/v1/stylist/conversations | Recent stylist conversations (50)
+[*StylistApi*](doc/StylistApi.md) | [**saveStylistOutfit**](doc/StylistApi.md#savestylistoutfit) | **POST** /api/v1/stylist/messages/{id}/outfit | Save the items of one of the caller&#39;s stylist answers as an outfit
 [*StylistApi*](doc/StylistApi.md) | [**stylistChat**](doc/StylistApi.md#stylistchat) | **POST** /api/v1/stylist/chat | Send a message to the AI stylist. The user message and the answer are stored together, only when the turn succeeds: any error (incl. 503 AI_UNAVAILABLE and 429 AI_QUOTA_EXCEEDED) stores nothing. An unknown or foreign conversationId is 404 (never a new conversation).
 [*WardrobeApi*](doc/WardrobeApi.md) | [**createWardrobeItem**](doc/WardrobeApi.md#createwardrobeitem) | **POST** /api/v1/wardrobe/items | Upload a garment photo; returns the item with detected attributes
 [*WardrobeApi*](doc/WardrobeApi.md) | [**deleteWardrobeItem**](doc/WardrobeApi.md#deletewardrobeitem) | **DELETE** /api/v1/wardrobe/items/{id} | Delete an item and its images
@@ -200,6 +201,8 @@ Class | Method | HTTP request | Description
  - [StylistChatRequestWeather](doc/StylistChatRequestWeather.md)
  - [StylistChatResponse](doc/StylistChatResponse.md)
  - [StylistChatResponseContextSummary](doc/StylistChatResponseContextSummary.md)
+ - [StylistItem](doc/StylistItem.md)
+ - [StylistOutfit](doc/StylistOutfit.md)
  - [WardrobeItem](doc/WardrobeItem.md)
  - [WardrobeItemPatchRequest](doc/WardrobeItemPatchRequest.md)
  - [WardrobeItemResponse](doc/WardrobeItemResponse.md)

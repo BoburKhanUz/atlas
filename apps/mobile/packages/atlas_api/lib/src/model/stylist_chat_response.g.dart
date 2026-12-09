@@ -13,12 +13,24 @@ class _$StylistChatResponse extends StylistChatResponse {
   final StylistChatResponseContextSummary contextSummary;
   @override
   final String conversationId;
+  @override
+  final BuiltList<StylistItem> items;
+  @override
+  final String messageId;
+  @override
+  final StylistOutfit outfit;
 
   factory _$StylistChatResponse([void Function(StylistChatResponseBuilder)? updates]) =>
       (StylistChatResponseBuilder()..update(updates))._build();
 
-  _$StylistChatResponse._({required this.assistantMessage, required this.contextSummary, required this.conversationId})
-    : super._();
+  _$StylistChatResponse._({
+    required this.assistantMessage,
+    required this.contextSummary,
+    required this.conversationId,
+    required this.items,
+    required this.messageId,
+    required this.outfit,
+  }) : super._();
   @override
   StylistChatResponse rebuild(void Function(StylistChatResponseBuilder) updates) =>
       (toBuilder()..update(updates)).build();
@@ -32,7 +44,10 @@ class _$StylistChatResponse extends StylistChatResponse {
     return other is StylistChatResponse &&
         assistantMessage == other.assistantMessage &&
         contextSummary == other.contextSummary &&
-        conversationId == other.conversationId;
+        conversationId == other.conversationId &&
+        items == other.items &&
+        messageId == other.messageId &&
+        outfit == other.outfit;
   }
 
   @override
@@ -41,6 +56,9 @@ class _$StylistChatResponse extends StylistChatResponse {
     _$hash = $jc(_$hash, assistantMessage.hashCode);
     _$hash = $jc(_$hash, contextSummary.hashCode);
     _$hash = $jc(_$hash, conversationId.hashCode);
+    _$hash = $jc(_$hash, items.hashCode);
+    _$hash = $jc(_$hash, messageId.hashCode);
+    _$hash = $jc(_$hash, outfit.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -50,7 +68,10 @@ class _$StylistChatResponse extends StylistChatResponse {
     return (newBuiltValueToStringHelper(r'StylistChatResponse')
           ..add('assistantMessage', assistantMessage)
           ..add('contextSummary', contextSummary)
-          ..add('conversationId', conversationId))
+          ..add('conversationId', conversationId)
+          ..add('items', items)
+          ..add('messageId', messageId)
+          ..add('outfit', outfit))
         .toString();
   }
 }
@@ -72,6 +93,18 @@ class StylistChatResponseBuilder implements Builder<StylistChatResponse, Stylist
   String? get conversationId => _$this._conversationId;
   set conversationId(String? conversationId) => _$this._conversationId = conversationId;
 
+  ListBuilder<StylistItem>? _items;
+  ListBuilder<StylistItem> get items => _$this._items ??= ListBuilder<StylistItem>();
+  set items(ListBuilder<StylistItem>? items) => _$this._items = items;
+
+  String? _messageId;
+  String? get messageId => _$this._messageId;
+  set messageId(String? messageId) => _$this._messageId = messageId;
+
+  StylistOutfitBuilder? _outfit;
+  StylistOutfitBuilder get outfit => _$this._outfit ??= StylistOutfitBuilder();
+  set outfit(StylistOutfitBuilder? outfit) => _$this._outfit = outfit;
+
   StylistChatResponseBuilder() {
     StylistChatResponse._defaults(this);
   }
@@ -82,6 +115,9 @@ class StylistChatResponseBuilder implements Builder<StylistChatResponse, Stylist
       _assistantMessage = $v.assistantMessage;
       _contextSummary = $v.contextSummary.toBuilder();
       _conversationId = $v.conversationId;
+      _items = $v.items.toBuilder();
+      _messageId = $v.messageId;
+      _outfit = $v.outfit.toBuilder();
       _$v = null;
     }
     return this;
@@ -117,12 +153,21 @@ class StylistChatResponseBuilder implements Builder<StylistChatResponse, Stylist
               r'StylistChatResponse',
               'conversationId',
             ),
+            items: items.build(),
+            messageId: BuiltValueNullFieldError.checkNotNull(messageId, r'StylistChatResponse', 'messageId'),
+            outfit: outfit.build(),
           );
     } catch (_) {
       late String _$failedField;
       try {
         _$failedField = 'contextSummary';
         contextSummary.build();
+
+        _$failedField = 'items';
+        items.build();
+
+        _$failedField = 'outfit';
+        outfit.build();
       } catch (e) {
         throw BuiltValueNestedFieldError(r'StylistChatResponse', _$failedField, e.toString());
       }

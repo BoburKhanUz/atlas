@@ -103,6 +103,8 @@ import 'package:atlas_api/src/model/stylist_chat_request.dart';
 import 'package:atlas_api/src/model/stylist_chat_request_weather.dart';
 import 'package:atlas_api/src/model/stylist_chat_response.dart';
 import 'package:atlas_api/src/model/stylist_chat_response_context_summary.dart';
+import 'package:atlas_api/src/model/stylist_item.dart';
+import 'package:atlas_api/src/model/stylist_outfit.dart';
 import 'package:atlas_api/src/model/wardrobe_item.dart';
 import 'package:atlas_api/src/model/wardrobe_item_patch_request.dart';
 import 'package:atlas_api/src/model/wardrobe_item_response.dart';
@@ -216,6 +218,8 @@ part 'serializers.g.dart';
   StylistChatRequestWeather,
   StylistChatResponse,
   StylistChatResponseContextSummary,
+  StylistItem,
+  StylistOutfit,
   WardrobeItem,
   WardrobeItemPatchRequest,
   WardrobeItemResponse,

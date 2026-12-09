@@ -14,6 +14,10 @@ class _$ConversationResponseConversationMessagesInner extends ConversationRespon
   @override
   final String id;
   @override
+  final BuiltList<StylistItem> items;
+  @override
+  final StylistOutfit outfit;
+  @override
   final String role;
 
   factory _$ConversationResponseConversationMessagesInner([
@@ -24,6 +28,8 @@ class _$ConversationResponseConversationMessagesInner extends ConversationRespon
     required this.content,
     required this.createdAt,
     required this.id,
+    required this.items,
+    required this.outfit,
     required this.role,
   }) : super._();
   @override
@@ -42,6 +48,8 @@ class _$ConversationResponseConversationMessagesInner extends ConversationRespon
         content == other.content &&
         createdAt == other.createdAt &&
         id == other.id &&
+        items == other.items &&
+        outfit == other.outfit &&
         role == other.role;
   }
 
@@ -51,6 +59,8 @@ class _$ConversationResponseConversationMessagesInner extends ConversationRespon
     _$hash = $jc(_$hash, content.hashCode);
     _$hash = $jc(_$hash, createdAt.hashCode);
     _$hash = $jc(_$hash, id.hashCode);
+    _$hash = $jc(_$hash, items.hashCode);
+    _$hash = $jc(_$hash, outfit.hashCode);
     _$hash = $jc(_$hash, role.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
@@ -62,6 +72,8 @@ class _$ConversationResponseConversationMessagesInner extends ConversationRespon
           ..add('content', content)
           ..add('createdAt', createdAt)
           ..add('id', id)
+          ..add('items', items)
+          ..add('outfit', outfit)
           ..add('role', role))
         .toString();
   }
@@ -84,6 +96,14 @@ class ConversationResponseConversationMessagesInnerBuilder
   String? get id => _$this._id;
   set id(String? id) => _$this._id = id;
 
+  ListBuilder<StylistItem>? _items;
+  ListBuilder<StylistItem> get items => _$this._items ??= ListBuilder<StylistItem>();
+  set items(ListBuilder<StylistItem>? items) => _$this._items = items;
+
+  StylistOutfitBuilder? _outfit;
+  StylistOutfitBuilder get outfit => _$this._outfit ??= StylistOutfitBuilder();
+  set outfit(StylistOutfitBuilder? outfit) => _$this._outfit = outfit;
+
   String? _role;
   String? get role => _$this._role;
   set role(String? role) => _$this._role = role;
@@ -98,6 +118,8 @@ class ConversationResponseConversationMessagesInnerBuilder
       _content = $v.content;
       _createdAt = $v.createdAt;
       _id = $v.id;
+      _items = $v.items.toBuilder();
+      _outfit = $v.outfit.toBuilder();
       _role = $v.role;
       _$v = null;
     }
@@ -118,22 +140,38 @@ class ConversationResponseConversationMessagesInnerBuilder
   ConversationResponseConversationMessagesInner build() => _build();
 
   _$ConversationResponseConversationMessagesInner _build() {
-    final _$result =
-        _$v ??
-        _$ConversationResponseConversationMessagesInner._(
-          content: BuiltValueNullFieldError.checkNotNull(
-            content,
-            r'ConversationResponseConversationMessagesInner',
-            'content',
-          ),
-          createdAt: BuiltValueNullFieldError.checkNotNull(
-            createdAt,
-            r'ConversationResponseConversationMessagesInner',
-            'createdAt',
-          ),
-          id: BuiltValueNullFieldError.checkNotNull(id, r'ConversationResponseConversationMessagesInner', 'id'),
-          role: BuiltValueNullFieldError.checkNotNull(role, r'ConversationResponseConversationMessagesInner', 'role'),
-        );
+    _$ConversationResponseConversationMessagesInner _$result;
+    try {
+      _$result =
+          _$v ??
+          _$ConversationResponseConversationMessagesInner._(
+            content: BuiltValueNullFieldError.checkNotNull(
+              content,
+              r'ConversationResponseConversationMessagesInner',
+              'content',
+            ),
+            createdAt: BuiltValueNullFieldError.checkNotNull(
+              createdAt,
+              r'ConversationResponseConversationMessagesInner',
+              'createdAt',
+            ),
+            id: BuiltValueNullFieldError.checkNotNull(id, r'ConversationResponseConversationMessagesInner', 'id'),
+            items: items.build(),
+            outfit: outfit.build(),
+            role: BuiltValueNullFieldError.checkNotNull(role, r'ConversationResponseConversationMessagesInner', 'role'),
+          );
+    } catch (_) {
+      late String _$failedField;
+      try {
+        _$failedField = 'items';
+        items.build();
+        _$failedField = 'outfit';
+        outfit.build();
+      } catch (e) {
+        throw BuiltValueNestedFieldError(r'ConversationResponseConversationMessagesInner', _$failedField, e.toString());
+      }
+      rethrow;
+    }
     replace(_$result);
     return _$result;
   }

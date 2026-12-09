@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:atlas_mobile/core/app_policy/app_policy.dart';
@@ -5,6 +6,7 @@ import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/weather/data/cities.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/stylist/data/stylist_repository.dart';
+import 'package:atlas_mobile/features/stylist/domain/conversation.dart';
 import 'package:atlas_mobile/features/stylist/presentation/chat_controller.dart';
 import 'package:atlas_mobile/features/stylist/providers.dart';
 import 'package:dio/dio.dart';
@@ -417,5 +419,89 @@ void main() {
       await ch.ctl.retryLoad();
       expect(ch.state.status, ChatStatus.ready);
     });
+  });
+
+  group('G2: the clothes of an answer', () {
+    test('a sent answer keeps its id, its clothes and whether it can be saved', () async {
+      final ch = Chat();
+      ch.h.backend.script(P.chat, [
+        JsonReply(
+          200,
+          chatJson('c1', messageId: 'a1', shown: outfitItemsJson(), outfit: answerOutfitJson(canSave: true)),
+        ),
+      ]);
+      await ch.start();
+      await ch.ctl.send('Nima kiyay?');
+      final answer = ch.state.messages.last;
+      expect(answer.id, 'a1');
+      expect(answer.items.map((i) => i.id), ['w-tee', 'w-jeans', 'w-shoes']);
+      expect(answer.outfit, const AnswerOutfit(canSave: true));
+      expect(ch.state.messages.first.items, isEmpty);
+    });
+
+    Future<Chat> withSavable() async {
+      final ch = Chat(key: 'c1')
+        ..convReply = JsonReply(
+          200,
+          conversationJson(
+            'c1',
+            const [('user', 'Nima kiyay?'), ('assistant', 'Shu obraz.')],
+            shown: {1: (outfitItemsJson(), answerOutfitJson(canSave: true))},
+          ),
+        );
+      await ch.start();
+      return ch;
+    }
+
+    test('saving: one POST, then the answer names its outfit', () async {
+      final ch = await withSavable();
+      final done = Completer<FakeReply>();
+      ch.h.backend.handlers[P.answerOutfit('m1')] = (_) => done.future;
+      final saving = ch.ctl.saveOutfit('m1');
+      await pumpEventQueue();
+      expect(ch.state.answerSave?.messageId, 'm1');
+      expect(ch.state.answerSave?.running, isTrue);
+      // A second tap while it runs sends nothing.
+      expect(await ch.ctl.saveOutfit('m1'), isNull);
+      done.complete(JsonReply(201, savedOutfitJson('o-1')));
+      expect(await saving, 'o-1');
+      expect(ch.h.backend.calls(P.answerOutfit('m1')), 1);
+      expect(ch.state.answerSave, isNull);
+      expect(ch.state.messages[1].outfit, const AnswerOutfit(canSave: false, savedOutfitId: 'o-1'));
+      expect(ch.state.messages[1].items, hasLength(3), reason: 'the clothes stay');
+    });
+
+    test('an answer that cannot be saved, or no such answer: nothing is sent', () async {
+      final ch = Chat(key: 'c1');
+      await ch.start();
+      expect(await ch.ctl.saveOutfit('m1'), isNull);
+      expect(await ch.ctl.saveOutfit('nope'), isNull);
+      expect(ch.h.backend.calls(P.answerOutfit('m1')), 0);
+    });
+
+    test('offline: the reason is kept and the button stays; a retry saves', () async {
+      final ch = await withSavable();
+      ch.h.backend.script(P.answerOutfit('m1'), [
+        TransportFailure(DioExceptionType.connectionError),
+        JsonReply(200, savedOutfitJson('o-1')),
+      ]);
+      expect(await ch.ctl.saveOutfit('m1'), isNull);
+      expect(ch.state.answerSave?.failure, isNotNull);
+      expect(ch.state.answerSave?.running, isFalse);
+      expect(ch.state.messages[1].outfit.canSave, isTrue);
+      expect(await ch.ctl.saveOutfit('m1'), 'o-1');
+      expect(ch.state.answerSave, isNull);
+      expect(ch.state.messages[1].outfit.savedOutfitId, 'o-1');
+    });
+
+    for (final code in ['VALIDATION_ERROR', 'NOT_FOUND']) {
+      test('$code: the clothes are no outfit any more — the button goes, the reason stays', () async {
+        final ch = await withSavable();
+        ch.h.backend.script(P.answerOutfit('m1'), [JsonReply(code == 'NOT_FOUND' ? 404 : 400, errorBody(code))]);
+        expect(await ch.ctl.saveOutfit('m1'), isNull);
+        expect(ch.state.messages[1].outfit, AnswerOutfit.none);
+        expect(ch.state.answerSave?.failure, isNotNull);
+      });
+    }
   });
 }

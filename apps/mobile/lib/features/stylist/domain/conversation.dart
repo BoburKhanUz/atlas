@@ -2,7 +2,14 @@ import '../../../core/domain/same_list.dart';
 
 /// One message of a conversation.
 class ChatMessage {
-  const ChatMessage({required this.role, required this.content, this.id, this.createdAt});
+  const ChatMessage({
+    required this.role,
+    required this.content,
+    this.id,
+    this.createdAt,
+    this.items = const [],
+    this.outfit = AnswerOutfit.none,
+  });
 
   final String? id;
 
@@ -12,7 +19,17 @@ class ChatMessage {
   final String content;
   final DateTime? createdAt;
 
+  /// The wardrobe items an answer names (none for the user's messages).
+  final List<StylistItem> items;
+
+  /// Whether an answer's [items] can be saved as an outfit.
+  final AnswerOutfit outfit;
+
   bool get fromUser => role == 'user';
+
+  /// This message with [outfit] in place of its own.
+  ChatMessage withOutfit(AnswerOutfit outfit) =>
+      ChatMessage(role: role, content: content, id: id, createdAt: createdAt, items: items, outfit: outfit);
 
   @override
   bool operator ==(Object other) =>
@@ -20,10 +37,12 @@ class ChatMessage {
       other.id == id &&
       other.role == role &&
       other.content == content &&
-      other.createdAt == createdAt;
+      other.createdAt == createdAt &&
+      sameList(other.items, items) &&
+      other.outfit == outfit;
 
   @override
-  int get hashCode => Object.hash(id, role, content, createdAt);
+  int get hashCode => Object.hash(id, role, content, createdAt, Object.hashAll(items), outfit);
 
   /// Never prints the content.
   @override
@@ -78,22 +97,40 @@ class Conversation {
 
 /// The stylist's answer to one message.
 class StylistReply {
-  const StylistReply({required this.conversationId, required this.assistantMessage, required this.contextSummary});
+  const StylistReply({
+    required this.conversationId,
+    required this.messageId,
+    required this.assistantMessage,
+    required this.contextSummary,
+    this.items = const [],
+    this.outfit = AnswerOutfit.none,
+  });
 
   /// The conversation the message and the answer were stored in.
   final String conversationId;
+
+  /// The stored answer's id.
+  final String messageId;
   final String assistantMessage;
   final StylistContextSummary contextSummary;
+
+  /// The wardrobe items the answer names.
+  final List<StylistItem> items;
+  final AnswerOutfit outfit;
 
   @override
   bool operator ==(Object other) =>
       other is StylistReply &&
       other.conversationId == conversationId &&
+      other.messageId == messageId &&
       other.assistantMessage == assistantMessage &&
-      other.contextSummary == contextSummary;
+      other.contextSummary == contextSummary &&
+      sameList(other.items, items) &&
+      other.outfit == outfit;
 
   @override
-  int get hashCode => Object.hash(conversationId, assistantMessage, contextSummary);
+  int get hashCode =>
+      Object.hash(conversationId, messageId, assistantMessage, contextSummary, Object.hashAll(items), outfit);
 
   /// Never prints the answer.
   @override
@@ -125,4 +162,95 @@ class StylistContextSummary {
 
   @override
   String toString() => 'StylistContextSummary($wardrobeItemCount, $weatherProvided, $occasionProvided)';
+}
+
+/// A stored image of a wardrobe item an answer names, with signed URLs that
+/// stop working at [urlExpiresAt].
+class StylistItemImage {
+  const StylistItemImage({required this.id, required this.url, required this.thumbnailUrl, required this.urlExpiresAt});
+
+  final String id;
+
+  /// The display rendition.
+  final String url;
+
+  /// The 400 px rendition, when there is one.
+  final String? thumbnailUrl;
+  final DateTime urlExpiresAt;
+
+  @override
+  bool operator ==(Object other) =>
+      other is StylistItemImage &&
+      other.id == id &&
+      other.url == url &&
+      other.thumbnailUrl == thumbnailUrl &&
+      other.urlExpiresAt == urlExpiresAt;
+
+  @override
+  int get hashCode => Object.hash(id, url, thumbnailUrl, urlExpiresAt);
+
+  /// Never prints the signed URLs.
+  @override
+  String toString() => 'StylistItemImage($id)';
+}
+
+/// A wardrobe item a stylist answer names, in the order the answer first
+/// used it.
+class StylistItem {
+  const StylistItem({
+    required this.id,
+    required this.category,
+    required this.subcategory,
+    required this.colors,
+    required this.image,
+  });
+
+  final String id;
+  final String category;
+  final String? subcategory;
+  final List<String> colors;
+
+  /// The item's primary image; null when it has none.
+  final StylistItemImage? image;
+
+  @override
+  bool operator ==(Object other) =>
+      other is StylistItem &&
+      other.id == id &&
+      other.category == category &&
+      other.subcategory == subcategory &&
+      sameList(other.colors, colors) &&
+      other.image == image;
+
+  @override
+  int get hashCode => Object.hash(id, category, subcategory, Object.hashAll(colors), image);
+
+  @override
+  String toString() => 'StylistItem($id)';
+}
+
+/// Whether an answer's items can be saved as an outfit.
+class AnswerOutfit {
+  const AnswerOutfit({required this.canSave, this.savedOutfitId});
+
+  /// Nothing to save (a message of the user's, an answer without clothes).
+  static const none = AnswerOutfit(canSave: false);
+
+  /// The items make one outfit and it is not saved.
+  final bool canSave;
+
+  /// The outfit saved from this answer while it exists and is saved.
+  final String? savedOutfitId;
+
+  bool get saved => savedOutfitId != null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AnswerOutfit && other.canSave == canSave && other.savedOutfitId == savedOutfitId;
+
+  @override
+  int get hashCode => Object.hash(canSave, savedOutfitId);
+
+  @override
+  String toString() => 'AnswerOutfit($canSave, ${savedOutfitId != null})';
 }
