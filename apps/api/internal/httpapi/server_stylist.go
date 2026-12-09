@@ -75,7 +75,7 @@ func (s *Server) StylistChat(ctx context.Context, request contract.StylistChatRe
 			WardrobeItemCount: reply.Summary.WardrobeItemCount, WeatherProvided: reply.Summary.WeatherProvided, EventProvided: reply.Summary.EventProvided,
 		},
 	}
-	body.Items, body.Outfit = s.shown(reply.Suggestion, s.now())
+	body.Items, body.Outfit = s.shown(reply.Shown, s.now())
 	return chatResponse{body: body, replayed: reply.Replayed}, nil
 }
 
@@ -110,18 +110,18 @@ type stylistOutfitBody struct {
 	SavedOutfitID *string `json:"savedOutfitId"`
 }
 
-// shown is the items and outfit members of an answer's suggestion, each
+// shown is the items and outfit members of what an answer shows, each
 // item with its primary image signed now.
-func (s *Server) shown(suggestion stylist.Suggestion, now time.Time) ([]stylistItemBody, stylistOutfitBody) {
-	items := make([]stylistItemBody, len(suggestion.Items))
-	for i, item := range suggestion.Items {
+func (s *Server) shown(answer stylist.Shown, now time.Time) ([]stylistItemBody, stylistOutfitBody) {
+	items := make([]stylistItemBody, len(answer.Items))
+	for i, item := range answer.Items {
 		items[i] = stylistItemBody{ID: item.ID, Category: item.Category, Subcategory: item.Subcategory, Colors: item.Colors}
 		if p := wardrobe.Primary(item.Images); p >= 0 {
 			image := s.imageBody(item.Images[p], now)
 			items[i].Image = &image
 		}
 	}
-	return items, stylistOutfitBody{CanSave: suggestion.CanSave, SavedOutfitID: suggestion.SavedOutfitID}
+	return items, stylistOutfitBody{CanSave: answer.CanSave, SavedOutfitID: answer.SavedOutfitID}
 }
 
 type chatResponse struct {
@@ -228,7 +228,7 @@ func (s *Server) GetConversation(ctx context.Context, request contract.GetConver
 	now := s.now()
 	for i, m := range c.Messages {
 		body.Messages[i] = messageBody{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: isoMillis(m.CreatedAt)}
-		body.Messages[i].Items, body.Messages[i].Outfit = s.shown(m.Suggestion, now)
+		body.Messages[i].Items, body.Messages[i].Outfit = s.shown(m.Shown, now)
 	}
 	return conversationResponse{conversationEnvelope{body}}, nil
 }

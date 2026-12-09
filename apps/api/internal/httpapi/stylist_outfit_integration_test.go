@@ -223,6 +223,7 @@ func TestOnlyAnOutfitOfTheUsersOwnAnswerIsSaved(t *testing.T) {
 		[]string{"c-jeans", "c-chinos", "c-sneakers", "c-tee"}, // two trousers
 		[]string{}, // no items
 		[]string{"c-tee", "c-jeans", "c-sneakers"}, // an outfit until the shoes go
+		[]string{"c-tee", "c-chinos", "c-boots"}, // an outfit until the boots' kind is unknown
 	)
 	for _, id := range answers[:2] {
 		got := a.do(answerOutfitCall(m, id))
@@ -233,6 +234,9 @@ func TestOnlyAnOutfitOfTheUsersOwnAnswerIsSaved(t *testing.T) {
 	}
 	a.is(a.do(call{method: http.MethodDelete, path: "/api/v1/wardrobe/items/c-sneakers", contract: "/api/v1/wardrobe/items/{id}", mobile: true, bearer: m.accessToken}), http.StatusOK, "")
 	a.is(a.do(answerOutfitCall(m, answers[2])), http.StatusBadRequest, "VALIDATION_ERROR")
+	// A kind the app no longer knows (older data): no outfit, not a failure.
+	a.exec(`UPDATE "WardrobeItem" SET "category" = 'no-such-kind' WHERE "id" = 'c-boots'`)
+	a.is(a.do(answerOutfitCall(m, answers[3])), http.StatusBadRequest, "VALIDATION_ERROR")
 	if n := query[int](a, `SELECT count(*)::int FROM "Outfit" WHERE "userId" = $1`, user); n != 0 {
 		t.Errorf("%d outfits stored", n)
 	}
@@ -243,6 +247,29 @@ func TestOnlyAnOutfitOfTheUsersOwnAnswerIsSaved(t *testing.T) {
 	question := query[string](a, `SELECT "id" FROM "AiMessage" WHERE "role" = 'user' AND "conversationId" = (SELECT "conversationId" FROM "AiMessage" WHERE "id" = $1) LIMIT 1`, answers[0])
 	for _, id := range []string{foreign[0], question, "no-such-message"} {
 		a.is(a.do(answerOutfitCall(m, id)), http.StatusNotFound, "NOT_FOUND")
+	}
+}
+
+func TestAnOutfitNoLongerSavedIsSavedAgainOnlyWhileItIsOneOutfit(t *testing.T) {
+	t.Parallel()
+	a, m, user := wearer(t, apiOptions{})
+	_, answers := a.talk(user, []string{"c-tee", "c-jeans", "c-sneakers"})
+	first := a.do(answerOutfitCall(m, answers[0]))
+	a.is(first, http.StatusCreated, "")
+	id := first.text("outfit", "id")
+	a.is(a.do(outfitCall(m, http.MethodPatch, id, map[string]any{"isSaved": false})), http.StatusOK, "")
+	// Its shoes deleted: what is left is no outfit, so it is not saved again.
+	a.is(a.do(call{method: http.MethodDelete, path: "/api/v1/wardrobe/items/c-sneakers", contract: "/api/v1/wardrobe/items/{id}", mobile: true, bearer: m.accessToken}), http.StatusOK, "")
+	refused := a.do(answerOutfitCall(m, answers[0]))
+	a.is(refused, http.StatusBadRequest, "VALIDATION_ERROR")
+	if refused.text("error") == "" {
+		t.Errorf("no reason: %s", refused.raw)
+	}
+	if saved := query[bool](a, `SELECT "isSaved" FROM "Outfit" WHERE "id" = $1`, id); saved {
+		t.Error("the outfit without shoes was saved again")
+	}
+	if n := query[int](a, `SELECT count(*)::int FROM "Outfit" WHERE "userId" = $1`, user); n != 1 {
+		t.Errorf("%d outfits, want the one", n)
 	}
 }
 

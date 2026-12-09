@@ -42,9 +42,9 @@ type ShownItem struct {
 	Images []wardrobe.Image
 }
 
-// Suggestion is what an answer shows of the wardrobe: its items and whether
+// Shown is what an answer shows of the wardrobe: its items and whether
 // they can be saved as an outfit. The zero value shows nothing.
-type Suggestion struct {
+type Shown struct {
 	Items []ShownItem
 	// CanSave: the items make one outfit and no saved outfit was made of
 	// this answer.
@@ -82,10 +82,10 @@ func refsOf(raw string) answerRefs {
 	return refs
 }
 
-// suggestions are the answers' items still in the user's wardrobe, in each
+// shownFor is the answers' items still in the user's wardrobe, in each
 // answer's order, with their images, and whether each answer can be saved.
-func (s *Service) suggestions(ctx context.Context, q *store.Queries, userID string, answers []answerRefs) ([]Suggestion, error) {
-	out := make([]Suggestion, len(answers))
+func (s *Service) shownFor(ctx context.Context, q *store.Queries, userID string, answers []answerRefs) ([]Shown, error) {
+	out := make([]Shown, len(answers))
 	var ids, saved []string
 	for _, a := range answers {
 		for _, id := range a.items {
@@ -181,8 +181,8 @@ func cut(text string, max int) string {
 // SaveOutfit saves the items of one of the user's answers as an outfit:
 // each with the role of its kind, the answer's text as the explanation.
 // created is false when the answer was saved before and that outfit still
-// exists (an outfit no longer saved is saved again). The refusals:
-// ErrAnswerNotFound and *NotAnOutfitError.
+// exists (an outfit no longer saved is saved again, while its items are
+// still one outfit). The refusals: ErrAnswerNotFound and *NotAnOutfitError.
 func (s *Service) SaveOutfit(ctx context.Context, userID, messageID string) (saved outfits.Saved, created bool, err error) {
 	err = pgx.BeginTxFunc(ctx, s.c.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
@@ -213,16 +213,17 @@ func (s *Service) SaveOutfit(ctx context.Context, userID, messageID string) (sav
 		for _, item := range owned {
 			categories[item.ID] = item.Category
 		}
+		// Deleted items are left out; SaveIn refuses what is left when it is
+		// no outfit.
 		var items []outfits.SaveItem
-		var kept []engine.CompositionItem
 		for _, id := range refs.items {
 			if category, ok := categories[id]; ok {
-				kept = append(kept, engine.CompositionItem{ID: id, Category: category})
-				items = append(items, outfits.SaveItem{ItemID: id, Role: roleOf(category)})
+				role := roleOf(category)
+				if role == "" {
+					return &NotAnOutfitError{Problem: engine.UnknownCategory}
+				}
+				items = append(items, outfits.SaveItem{ItemID: id, Role: role})
 			}
-		}
-		if problem := engine.ValidateComposition(kept); problem != "" {
-			return &NotAnOutfitError{Problem: problem}
 		}
 		explanation := cut(answer.Content, explanationMax)
 		saved, err = outfits.SaveIn(ctx, q, userID, outfits.SaveRequest{Items: items, Explanation: &explanation, IsSaved: true})
@@ -236,10 +237,12 @@ func (s *Service) SaveOutfit(ctx context.Context, userID, messageID string) (sav
 		created = true
 		return q.SetMessageMetadata(ctx, store.SetMessageMetadataParams{ID: answer.ID, MetadataJson: meta})
 	})
-	var notAnOutfit *NotAnOutfitError
+	var notAnOutfit *outfits.CompositionError
 	switch {
-	case errors.Is(err, ErrAnswerNotFound), errors.As(err, &notAnOutfit):
+	case errors.Is(err, ErrAnswerNotFound):
 		return outfits.Saved{}, false, err
+	case errors.As(err, &notAnOutfit):
+		return outfits.Saved{}, false, &NotAnOutfitError{Problem: notAnOutfit.Problem}
 	case err != nil:
 		return outfits.Saved{}, false, fmt.Errorf("stylist: save the answer %s as an outfit: %w", messageID, err)
 	}
@@ -248,7 +251,7 @@ func (s *Service) SaveOutfit(ctx context.Context, userID, messageID string) (sav
 
 // roleOf is the role an item of the category takes in a saved outfit: its
 // slot's first (older) name, as a generated outfit names it. An unknown
-// category has none; the composition refuses it first.
+// category has none, and SaveOutfit refuses it.
 func roleOf(category string) string {
 	if roles := engine.RolesFor(engine.SlotOf(category)); len(roles) > 0 {
 		return roles[0]
@@ -277,18 +280,18 @@ func withSavedOutfit(raw, outfitID string) (string, error) {
 	return string(bytes.TrimSuffix(b.Bytes(), []byte("\n"))), nil
 }
 
-// suggestionOf is what a stored answer shows, read on its own. The answer
+// shownOf is what a stored answer shows, read on its own. The answer
 // is stored and answered either way: a failure to read its items is logged
 // and shows none.
-func (s *Service) suggestionOf(ctx context.Context, userID, messageID, meta string) Suggestion {
-	var shown []Suggestion
+func (s *Service) shownOf(ctx context.Context, userID, messageID, meta string) Shown {
+	var shown []Shown
 	err := pgx.BeginTxFunc(ctx, s.c.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) (err error) {
-		shown, err = s.suggestions(ctx, store.New(tx), userID, []answerRefs{refsOf(meta)})
+		shown, err = s.shownFor(ctx, store.New(tx), userID, []answerRefs{refsOf(meta)})
 		return err
 	})
 	if err != nil {
 		s.c.Log.ErrorContext(ctx, "stylist: the items of a stored answer could not be read; it shows none", "message", messageID, "err", err.Error())
-		return Suggestion{Items: []ShownItem{}}
+		return Shown{Items: []ShownItem{}}
 	}
 	return shown[0]
 }

@@ -152,8 +152,8 @@ type Reply struct {
 	Summary Summary
 	// MessageID is the stored answer's id.
 	MessageID string
-	// Suggestion is what the answer shows of the wardrobe.
-	Suggestion Suggestion
+	// Shown is what the answer shows of the wardrobe.
+	Shown Shown
 	// Replayed: the answer of an earlier request with the same key.
 	Replayed bool
 }
@@ -244,7 +244,7 @@ func (s *Service) replay(ctx context.Context, q *store.Queries, userID string, r
 	}
 	return Reply{
 		ConversationID: row.ConversationId, Text: row.Content, Summary: summary, MessageID: *r.ResourceID,
-		Suggestion: s.suggestionOf(ctx, userID, *r.ResourceID, row.MetadataJson), Replayed: true,
+		Shown: s.shownOf(ctx, userID, *r.ResourceID, row.MetadataJson), Replayed: true,
 	}, nil
 }
 
@@ -298,7 +298,7 @@ func (s *Service) answer(ctx context.Context, userID string, r Request, claim *i
 		if err == nil {
 			return Reply{
 				ConversationID: conversationID, Text: turn.text, Summary: summary, MessageID: answerID,
-				Suggestion: s.suggestionOf(ctx, userID, answerID, string(meta)),
+				Shown: s.shownOf(ctx, userID, answerID, string(meta)),
 			}, nil
 		}
 	}
@@ -644,9 +644,9 @@ func (s *Service) Conversations(ctx context.Context, userID string) ([]Conversat
 type StoredMessage struct {
 	ID, Role, Content string
 	CreatedAt         time.Time
-	// Suggestion is what an answer shows of the wardrobe (a message of the
+	// Shown is what an answer shows of the wardrobe (a message of the
 	// user's shows nothing).
-	Suggestion Suggestion
+	Shown Shown
 }
 
 // Conversation is a conversation with its messages, the oldest first.
@@ -683,12 +683,12 @@ func (s *Service) Conversation(ctx context.Context, userID, id string) (Conversa
 				refs[at] = refsOf(m.MetadataJson)
 			}
 		}
-		shown, err := s.suggestions(ctx, q, userID, refs)
+		shown, err := s.shownFor(ctx, q, userID, refs)
 		if err != nil {
 			return err
 		}
 		for i := range out.Messages {
-			out.Messages[i].Suggestion = shown[i]
+			out.Messages[i].Shown = shown[i]
 		}
 		return nil
 	})

@@ -247,8 +247,9 @@ func SaveIn(ctx context.Context, q *store.Queries, userID string, request SaveRe
 }
 
 // Resave is an outfit of the user's saved again, inside the caller's
-// transaction: one no longer saved is saved (from now), one still saved
-// stays as it is. ErrNotFound when it is not the user's.
+// transaction: one no longer saved is saved (from now) while its items are
+// still one outfit (else *CompositionError), one still saved stays as it
+// is. ErrNotFound when it is not the user's.
 func Resave(ctx context.Context, q *store.Queries, userID, id string) (Saved, error) {
 	row, err := q.LockOutfitOfUser(ctx, store.LockOutfitOfUserParams{ID: id, UserId: userID})
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -257,21 +258,47 @@ func Resave(ctx context.Context, q *store.Queries, userID, id string) (Saved, er
 	if err != nil {
 		return Saved{}, fmt.Errorf("outfits: resave %s: %w", id, err)
 	}
+	links, err := q.LinksOfOutfit(ctx, store.LinksOfOutfitParams{UserID: userID, OutfitID: id})
+	if err != nil {
+		return Saved{}, fmt.Errorf("outfits: resave %s: its items: %w", id, err)
+	}
 	if !row.IsSaved {
+		// Its items may have been deleted since: what is left must still
+		// be one outfit, the rule every saved outfit follows.
+		if err := stillOneOutfit(ctx, q, userID, links); err != nil {
+			return Saved{}, err
+		}
 		saved := true
 		if row, err = q.UpdateOutfit(ctx, store.UpdateOutfitParams{ID: id, UserID: userID, IsSaved: &saved}); err != nil {
 			return Saved{}, fmt.Errorf("outfits: resave %s: %w", id, err)
 		}
-	}
-	links, err := q.LinksOfOutfit(ctx, store.LinksOfOutfitParams{UserID: userID, OutfitID: id})
-	if err != nil {
-		return Saved{}, fmt.Errorf("outfits: resave %s: its items: %w", id, err)
 	}
 	out := Saved{Row: rowOf(row), Items: make([]Link, len(links))}
 	for i, l := range links {
 		out.Items[i] = Link{ID: l.ID, OutfitID: l.OutfitId, WardrobeItemID: l.WardrobeItemId, Role: l.Role, CreatedAt: l.CreatedAt}
 	}
 	return out, nil
+}
+
+// stillOneOutfit refuses (*CompositionError) an outfit whose items, by
+// their kinds now, are not one outfit.
+func stillOneOutfit(ctx context.Context, q *store.Queries, userID string, links []store.OutfitItem) error {
+	ids := make([]string, len(links))
+	for i, l := range links {
+		ids[i] = l.WardrobeItemId
+	}
+	owned, err := q.LockItemsForOutfit(ctx, store.LockItemsForOutfitParams{Ids: ids, UserID: userID})
+	if err != nil {
+		return fmt.Errorf("outfits: its items: %w", err)
+	}
+	composition := make([]engine.CompositionItem, len(owned))
+	for i, item := range owned {
+		composition[i] = engine.CompositionItem{ID: item.ID, Category: item.Category}
+	}
+	if problem := engine.ValidateComposition(composition); problem != "" {
+		return &CompositionError{problem}
+	}
+	return nil
 }
 
 // List is the user's newest outfits (ListLimit at most), all or only the

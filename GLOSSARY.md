@@ -18,6 +18,7 @@ is the word users see in the app; code and API use the English term.
 | **Occasion** | Vaziyat | What the outfit is for: work, wedding, meeting, walk, sport, and so on. | event, context |
 | **Stylist** | Stilist | The AI chat that answers using only the user's wardrobe. | assistant, bot, chatbot |
 | **Conversation** | Suhbat | One stylist chat thread with its messages. | chat session, thread |
+| **Quick reply** | Tezkor javob | A ready follow-up under the newest stylist answer that shows clothes ("Boshqa variant", "Rasmiyroq", "Aksessuar qo‘sh"); a tap sends its fixed words as an ordinary message. | chip, suggestion |
 | **Colour profile** | Rang profili | Undertone and season derived from a selfie by a deterministic analyser; the selfie is never stored. | skin analysis |
 | **Consent** | Rozilik | The user's acceptance of the current legal version and age confirmation; required for every authenticated feature. | agreement, terms acceptance |
 | **Quota** | Kvota; in the admin panel "Kunlik limit" (owner decision, 2026-12-06) | Per-user daily limit of AI calls per feature (Tashkent day). | rate limit (that is a different mechanism) |
