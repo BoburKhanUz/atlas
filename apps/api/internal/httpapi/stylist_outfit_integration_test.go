@@ -223,7 +223,7 @@ func TestOnlyAnOutfitOfTheUsersOwnAnswerIsSaved(t *testing.T) {
 		[]string{"c-jeans", "c-chinos", "c-sneakers", "c-tee"}, // two trousers
 		[]string{}, // no items
 		[]string{"c-tee", "c-jeans", "c-sneakers"}, // an outfit until the shoes go
-		[]string{"c-tee", "c-chinos", "c-boots"}, // an outfit until the boots' kind is unknown
+		[]string{"c-tee", "c-chinos", "c-boots"},   // an outfit until the boots' kind is unknown
 	)
 	for _, id := range answers[:2] {
 		got := a.do(answerOutfitCall(m, id))
