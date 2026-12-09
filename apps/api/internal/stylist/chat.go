@@ -150,6 +150,10 @@ type Reply struct {
 	// Text is the answer with the references resolved to item names.
 	Text    string
 	Summary Summary
+	// MessageID is the stored answer's id.
+	MessageID string
+	// Suggestion is what the answer shows of the wardrobe.
+	Suggestion Suggestion
 	// Replayed: the answer of an earlier request with the same key.
 	Replayed bool
 }
@@ -238,7 +242,10 @@ func (s *Service) replay(ctx context.Context, q *store.Queries, userID string, r
 	if meta.EventProvided != nil {
 		summary.EventProvided = *meta.EventProvided
 	}
-	return Reply{ConversationID: row.ConversationId, Text: row.Content, Summary: summary, Replayed: true}, nil
+	return Reply{
+		ConversationID: row.ConversationId, Text: row.Content, Summary: summary, MessageID: *r.ResourceID,
+		Suggestion: s.suggestionOf(ctx, userID, *r.ResourceID, row.MetadataJson), Replayed: true,
+	}, nil
 }
 
 // answer runs the turn and stores it, completing the claim (when there is
@@ -286,10 +293,13 @@ func (s *Service) answer(ctx context.Context, userID string, r Request, claim *i
 		Provider: turn.provider, Model: turn.model, PromptVersion: PromptVersion, ReferencedItemIDs: turn.referencedIDs, NeedsMoreInfo: turn.needsMoreInfo,
 	})
 	if err == nil {
-		var conversationID string
-		conversationID, err = s.store(ctx, userID, r, turn.text, string(meta), claim)
+		var conversationID, answerID string
+		conversationID, answerID, err = s.store(ctx, userID, r, turn.text, string(meta), claim)
 		if err == nil {
-			return Reply{ConversationID: conversationID, Text: turn.text, Summary: summary}, nil
+			return Reply{
+				ConversationID: conversationID, Text: turn.text, Summary: summary, MessageID: answerID,
+				Suggestion: s.suggestionOf(ctx, userID, answerID, string(meta)),
+			}, nil
 		}
 	}
 	// The provider answered but storing failed: give the call back.
@@ -305,7 +315,7 @@ const foreignKeyViolation = "23503"
 // when the turn starts one) in one transaction. PostgreSQL refuses the NUL
 // character in text: it is left out of both texts and the title (the
 // metadata writes it escaped).
-func (s *Service) store(ctx context.Context, userID string, r Request, answer, meta string, claim *idempotency.Claim) (conversationID string, err error) {
+func (s *Service) store(ctx context.Context, userID string, r Request, answer, meta string, claim *idempotency.Claim) (conversationID, answerID string, err error) {
 	err = pgx.BeginTxFunc(ctx, s.c.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		if r.ConversationID != nil {
@@ -332,7 +342,7 @@ func (s *Service) store(ctx context.Context, userID string, r Request, answer, m
 		}); err != nil {
 			return err
 		}
-		answerID := platform.NewID()
+		answerID = platform.NewID()
 		if err := q.CreateMessage(ctx, store.CreateMessageParams{
 			ID: answerID, ConversationID: conversationID, Role: "assistant", Content: answer, MetadataJson: meta, Later: 1,
 		}); err != nil {
@@ -346,13 +356,13 @@ func (s *Service) store(ctx context.Context, userID string, r Request, answer, m
 	var pgErr *pgconn.PgError
 	switch {
 	case errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation:
-		return "", ErrNoUser
+		return "", "", ErrNoUser
 	case errors.Is(err, ErrConversationNotFound), errors.Is(err, idempotency.ErrClaimLost):
-		return "", err
+		return "", "", err
 	case err != nil:
-		return "", fmt.Errorf("stylist: store: %w", err)
+		return "", "", fmt.Errorf("stylist: store: %w", err)
 	}
-	return conversationID, nil
+	return conversationID, answerID, nil
 }
 
 // ─── The turn ───────────────────────────────────────────────────────────────
@@ -634,6 +644,9 @@ func (s *Service) Conversations(ctx context.Context, userID string) ([]Conversat
 type StoredMessage struct {
 	ID, Role, Content string
 	CreatedAt         time.Time
+	// Suggestion is what an answer shows of the wardrobe (a message of the
+	// user's shows nothing).
+	Suggestion Suggestion
 }
 
 // Conversation is a conversation with its messages, the oldest first.
@@ -662,8 +675,20 @@ func (s *Service) Conversation(ctx context.Context, userID, id string) (Conversa
 			return err
 		}
 		out = Conversation{ID: c.ID, Title: c.Title, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, Messages: make([]StoredMessage, len(rows))}
+		refs := make([]answerRefs, len(rows))
 		for i, m := range rows {
-			out.Messages[len(rows)-1-i] = StoredMessage{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: m.CreatedAt}
+			at := len(rows) - 1 - i
+			out.Messages[at] = StoredMessage{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: m.CreatedAt}
+			if m.Role == "assistant" {
+				refs[at] = refsOf(m.MetadataJson)
+			}
+		}
+		shown, err := s.suggestions(ctx, q, userID, refs)
+		if err != nil {
+			return err
+		}
+		for i := range out.Messages {
+			out.Messages[i].Suggestion = shown[i]
 		}
 		return nil
 	})

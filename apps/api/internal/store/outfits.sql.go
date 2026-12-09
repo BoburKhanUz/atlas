@@ -312,6 +312,45 @@ func (q *Queries) ItemsOfOutfits(ctx context.Context, arg ItemsOfOutfitsParams) 
 	return items, nil
 }
 
+const linksOfOutfit = `-- name: LinksOfOutfit :many
+SELECT oi.id, oi."outfitId", oi."wardrobeItemId", oi.role, oi."createdAt" FROM "OutfitItem" oi
+  JOIN "Outfit" o ON o."id" = oi."outfitId" AND o."userId" = $1
+ WHERE oi."outfitId" = $2
+ ORDER BY oi."createdAt", oi."id"
+`
+
+type LinksOfOutfitParams struct {
+	UserID   string
+	OutfitID string
+}
+
+// The items of one of the user's outfits, in the order they were added.
+func (q *Queries) LinksOfOutfit(ctx context.Context, arg LinksOfOutfitParams) ([]OutfitItem, error) {
+	rows, err := q.db.Query(ctx, linksOfOutfit, arg.UserID, arg.OutfitID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []OutfitItem
+	for rows.Next() {
+		var i OutfitItem
+		if err := rows.Scan(
+			&i.ID,
+			&i.OutfitId,
+			&i.WardrobeItemId,
+			&i.Role,
+			&i.CreatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listOutfits = `-- name: ListOutfits :many
 SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt" FROM "Outfit"
  WHERE "userId" = $1 AND (NOT $2::boolean OR "isSaved")

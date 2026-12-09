@@ -10,6 +10,50 @@ import (
 	"time"
 )
 
+const answerItems = `-- name: AnswerItems :many
+SELECT "id", "category", "subcategory", "colors" FROM "WardrobeItem"
+ WHERE "userId" = $1 AND "id" = ANY($2::text[])
+`
+
+type AnswerItemsParams struct {
+	UserID string
+	Ids    []string
+}
+
+type AnswerItemsRow struct {
+	ID          string
+	Category    string
+	Subcategory *string
+	Colors      string
+}
+
+// The user's items named by stylist answers, with what an answer shows of
+// them (G2). Items deleted since are not found.
+func (q *Queries) AnswerItems(ctx context.Context, arg AnswerItemsParams) ([]AnswerItemsRow, error) {
+	rows, err := q.db.Query(ctx, answerItems, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AnswerItemsRow
+	for rows.Next() {
+		var i AnswerItemsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Category,
+			&i.Subcategory,
+			&i.Colors,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const answerOfUser = `-- name: AnswerOfUser :one
 SELECT m."conversationId", m."content", m."metadataJson" FROM "AiMessage" m
   JOIN "AiConversation" c ON c."id" = m."conversationId" AND c."userId" = $1
@@ -175,8 +219,35 @@ func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) er
 	return err
 }
 
+const lockAnswerOfUser = `-- name: LockAnswerOfUser :one
+SELECT m."id", m."content", m."metadataJson" FROM "AiMessage" m
+  JOIN "AiConversation" c ON c."id" = m."conversationId" AND c."userId" = $1
+ WHERE m."id" = $2 AND m."role" = 'assistant'
+   FOR UPDATE OF m
+`
+
+type LockAnswerOfUserParams struct {
+	UserID string
+	ID     string
+}
+
+type LockAnswerOfUserRow struct {
+	ID           string
+	Content      string
+	MetadataJson string
+}
+
+// A stylist answer of one of the user's conversations, locked until the
+// transaction ends (it is being saved as an outfit).
+func (q *Queries) LockAnswerOfUser(ctx context.Context, arg LockAnswerOfUserParams) (LockAnswerOfUserRow, error) {
+	row := q.db.QueryRow(ctx, lockAnswerOfUser, arg.UserID, arg.ID)
+	var i LockAnswerOfUserRow
+	err := row.Scan(&i.ID, &i.Content, &i.MetadataJson)
+	return i, err
+}
+
 const messagesOfConversation = `-- name: MessagesOfConversation :many
-SELECT "id", "role", "content", "createdAt" FROM "AiMessage"
+SELECT "id", "role", "content", "metadataJson", "createdAt" FROM "AiMessage"
  WHERE "conversationId" = $1
  ORDER BY "createdAt" DESC, "id" DESC LIMIT $2
 `
@@ -187,10 +258,11 @@ type MessagesOfConversationParams struct {
 }
 
 type MessagesOfConversationRow struct {
-	ID        string
-	Role      string
-	Content   string
-	CreatedAt time.Time
+	ID           string
+	Role         string
+	Content      string
+	MetadataJson string
+	CreatedAt    time.Time
 }
 
 // The newest messages of a conversation, the newest first (the caller
@@ -208,6 +280,7 @@ func (q *Queries) MessagesOfConversation(ctx context.Context, arg MessagesOfConv
 			&i.ID,
 			&i.Role,
 			&i.Content,
+			&i.MetadataJson,
 			&i.CreatedAt,
 		); err != nil {
 			return nil, err
@@ -256,6 +329,52 @@ func (q *Queries) RecentMessages(ctx context.Context, arg RecentMessagesParams) 
 		return nil, err
 	}
 	return items, nil
+}
+
+const savedOutfitsAmong = `-- name: SavedOutfitsAmong :many
+SELECT "id" FROM "Outfit"
+ WHERE "userId" = $1 AND "id" = ANY($2::text[]) AND "isSaved"
+`
+
+type SavedOutfitsAmongParams struct {
+	UserID string
+	Ids    []string
+}
+
+// Which of the outfits named are the user's and saved (an answer's outfit
+// counts as saved while it is).
+func (q *Queries) SavedOutfitsAmong(ctx context.Context, arg SavedOutfitsAmongParams) ([]string, error) {
+	rows, err := q.db.Query(ctx, savedOutfitsAmong, arg.UserID, arg.Ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		items = append(items, id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const setMessageMetadata = `-- name: SetMessageMetadata :exec
+UPDATE "AiMessage" SET "metadataJson" = $1 WHERE "id" = $2
+`
+
+type SetMessageMetadataParams struct {
+	MetadataJson string
+	ID           string
+}
+
+func (q *Queries) SetMessageMetadata(ctx context.Context, arg SetMessageMetadataParams) error {
+	_, err := q.db.Exec(ctx, setMessageMetadata, arg.MetadataJson, arg.ID)
+	return err
 }
 
 const touchConversation = `-- name: TouchConversation :execrows

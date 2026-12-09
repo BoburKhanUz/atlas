@@ -152,6 +152,20 @@ func jsText(v any) (string, error) {
 // item's kind may have, and a valid composition; in this order, as the
 // Next.js route judged them.
 func (s *Service) Save(ctx context.Context, userID string, request SaveRequest) (Saved, error) {
+	var saved Saved
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) (err error) {
+		saved, err = SaveIn(ctx, store.New(tx), userID, request)
+		return err
+	})
+	if err != nil {
+		return Saved{}, fmt.Errorf("outfits: save: %w", err) // a refusal (ErrNotOwned, *RoleError, *CompositionError) is in the chain
+	}
+	return saved, nil
+}
+
+// SaveIn is Save inside the caller's transaction, which a refusal or an
+// error leaves to the caller to roll back.
+func SaveIn(ctx context.Context, q *store.Queries, userID string, request SaveRequest) (Saved, error) {
 	roles := engine.SaveRoles()
 	ids := make([]string, 0, len(request.Items))
 	for i, item := range request.Items {
@@ -169,12 +183,12 @@ func (s *Service) Save(ctx context.Context, userID string, request SaveRequest) 
 	var err error
 	if request.Weather != nil {
 		if weather, err = jsText(request.Weather); err != nil {
-			return Saved{}, fmt.Errorf("outfits: save: the weather: %w", err)
+			return Saved{}, fmt.Errorf("the weather: %w", err)
 		}
 	}
 	if request.Reasons != nil {
 		if reasons, err = jsText(request.Reasons); err != nil {
-			return Saved{}, fmt.Errorf("outfits: save: the reasons: %w", err)
+			return Saved{}, fmt.Errorf("the reasons: %w", err)
 		}
 	}
 	insert := store.InsertOutfitParams{
@@ -189,55 +203,75 @@ func (s *Service) Save(ctx context.Context, userID string, request SaveRequest) 
 		insert.Score = &score
 	}
 
-	var saved Saved
-	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		owned, err := q.LockItemsForOutfit(ctx, store.LockItemsForOutfitParams{Ids: ids, UserID: userID})
-		if err != nil {
-			return fmt.Errorf("the items: %w", err)
-		}
-		if len(owned) != len(ids) {
-			return ErrNotOwned
-		}
-		categories := make(map[string]string, len(owned))
-		for _, item := range owned {
-			categories[item.ID] = item.Category
-		}
-		composition := make([]engine.CompositionItem, 0, len(ids))
-		for i, item := range request.Items {
-			category := categories[item.ItemID]
-			// A kind that has no place in an outfit is the composition's to refuse.
-			if slot := engine.SlotOf(category); slot != "" && !slices.Contains(engine.RolesFor(slot), item.Role) {
-				return &RoleError{Index: i, Allowed: engine.RolesFor(slot)}
-			}
-			composition = append(composition, engine.CompositionItem{ID: item.ItemID, Category: category})
-		}
-		if problem := engine.ValidateComposition(composition); problem != "" {
-			return &CompositionError{problem}
-		}
-
-		row, err := q.InsertOutfit(ctx, insert)
-		if err != nil {
-			return fmt.Errorf("the outfit: %w", err)
-		}
-		saved = Saved{Row: rowOf(row), Items: make([]Link, 0, len(request.Items))}
-		for i, item := range request.Items {
-			link, err := q.InsertOutfitItem(ctx, store.InsertOutfitItemParams{
-				ID: platform.NewID(), OutfitID: row.ID, WardrobeItemID: item.ItemID, Role: &item.Role, Place: int32(i),
-			})
-			if err != nil {
-				return fmt.Errorf("item %d: %w", i, err)
-			}
-			saved.Items = append(saved.Items, Link{
-				ID: link.ID, OutfitID: link.OutfitId, WardrobeItemID: link.WardrobeItemId, Role: link.Role, CreatedAt: link.CreatedAt,
-			})
-		}
-		return nil
-	})
+	owned, err := q.LockItemsForOutfit(ctx, store.LockItemsForOutfitParams{Ids: ids, UserID: userID})
 	if err != nil {
-		return Saved{}, fmt.Errorf("outfits: save: %w", err) // a refusal (ErrNotOwned, *RoleError, *CompositionError) is in the chain
+		return Saved{}, fmt.Errorf("the items: %w", err)
+	}
+	if len(owned) != len(ids) {
+		return Saved{}, ErrNotOwned
+	}
+	categories := make(map[string]string, len(owned))
+	for _, item := range owned {
+		categories[item.ID] = item.Category
+	}
+	composition := make([]engine.CompositionItem, 0, len(ids))
+	for i, item := range request.Items {
+		category := categories[item.ItemID]
+		// A kind that has no place in an outfit is the composition's to refuse.
+		if slot := engine.SlotOf(category); slot != "" && !slices.Contains(engine.RolesFor(slot), item.Role) {
+			return Saved{}, &RoleError{Index: i, Allowed: engine.RolesFor(slot)}
+		}
+		composition = append(composition, engine.CompositionItem{ID: item.ItemID, Category: category})
+	}
+	if problem := engine.ValidateComposition(composition); problem != "" {
+		return Saved{}, &CompositionError{problem}
+	}
+
+	row, err := q.InsertOutfit(ctx, insert)
+	if err != nil {
+		return Saved{}, fmt.Errorf("the outfit: %w", err)
+	}
+	saved := Saved{Row: rowOf(row), Items: make([]Link, 0, len(request.Items))}
+	for i, item := range request.Items {
+		link, err := q.InsertOutfitItem(ctx, store.InsertOutfitItemParams{
+			ID: platform.NewID(), OutfitID: row.ID, WardrobeItemID: item.ItemID, Role: &item.Role, Place: int32(i),
+		})
+		if err != nil {
+			return Saved{}, fmt.Errorf("item %d: %w", i, err)
+		}
+		saved.Items = append(saved.Items, Link{
+			ID: link.ID, OutfitID: link.OutfitId, WardrobeItemID: link.WardrobeItemId, Role: link.Role, CreatedAt: link.CreatedAt,
+		})
 	}
 	return saved, nil
+}
+
+// Resave is an outfit of the user's saved again, inside the caller's
+// transaction: one no longer saved is saved (from now), one still saved
+// stays as it is. ErrNotFound when it is not the user's.
+func Resave(ctx context.Context, q *store.Queries, userID, id string) (Saved, error) {
+	row, err := q.LockOutfitOfUser(ctx, store.LockOutfitOfUserParams{ID: id, UserId: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Saved{}, ErrNotFound
+	}
+	if err != nil {
+		return Saved{}, fmt.Errorf("outfits: resave %s: %w", id, err)
+	}
+	if !row.IsSaved {
+		saved := true
+		if row, err = q.UpdateOutfit(ctx, store.UpdateOutfitParams{ID: id, UserID: userID, IsSaved: &saved}); err != nil {
+			return Saved{}, fmt.Errorf("outfits: resave %s: %w", id, err)
+		}
+	}
+	links, err := q.LinksOfOutfit(ctx, store.LinksOfOutfitParams{UserID: userID, OutfitID: id})
+	if err != nil {
+		return Saved{}, fmt.Errorf("outfits: resave %s: its items: %w", id, err)
+	}
+	out := Saved{Row: rowOf(row), Items: make([]Link, len(links))}
+	for i, l := range links {
+		out.Items[i] = Link{ID: l.ID, OutfitID: l.OutfitId, WardrobeItemID: l.WardrobeItemId, Role: l.Role, CreatedAt: l.CreatedAt}
+	}
+	return out, nil
 }
 
 // List is the user's newest outfits (ListLimit at most), all or only the

@@ -201,31 +201,32 @@ var routes = map[string]routeRule{
 	"POST /api/v1/profile/phone/verify": {body: PhoneLinkVerifyBody},
 	mediaRoute:                          {access: public, versionExempt: true, maintenanceExempt: true}, // the signed link is the credential
 
-	"GET /api/v1/wardrobe/items":             {query: WardrobeListQuery},
-	"POST /api/v1/wardrobe/items":            {request: UploadHeaders, bodyLimit: UploadBodyLimit, timeout: UploadTimeout},
-	"GET /api/v1/wardrobe/items/{id}":        {itemID: true},
-	"GET /api/v1/wardrobe/stats":             {},
-	"PATCH /api/v1/wardrobe/items/{id}":      {itemID: true, body: WardrobePatchBody},
-	"DELETE /api/v1/wardrobe/items/{id}":     {itemID: true},
-	"GET /api/v1/weather/current":            {query: WeatherQuery},
-	"POST /api/v1/outfits/generate":          {body: OutfitGenerateBody},
-	"GET /api/v1/outfits":                    {query: OutfitListQuery},
-	"POST /api/v1/outfits":                   {body: OutfitSaveBody},
-	"GET /api/v1/outfits/{id}":               {itemID: true},
-	"PATCH /api/v1/outfits/{id}":             {itemID: true, body: OutfitPatchBody},
-	"DELETE /api/v1/outfits/{id}":            {itemID: true},
-	"POST /api/v1/outfits/{id}/feedback":     {itemID: true, body: OutfitFeedbackBody},
-	"POST /api/v1/stylist/chat":              {body: StylistChatBody, timeout: ChatTimeout},
-	"GET /api/v1/stylist/conversations":      {},
-	"GET /api/v1/stylist/conversations/{id}": {itemID: true},
-	"POST /api/v1/color-profile/analyze":     {request: FormHeaders, bodyLimit: UploadBodyLimit, timeout: SelfieTimeout},
-	"GET /api/v1/color-profile":              {},
-	"DELETE /api/v1/color-profile":           {},
-	"POST /api/v1/client-errors":             {access: public, body: ClientErrorsBody, versionExempt: true, maintenanceExempt: true},
-	"GET /api/v1/openapi.json":               {access: public, versionExempt: true, maintenanceExempt: true},
-	"GET /api/v1/app/version":                {access: public, versionExempt: true, maintenanceExempt: true}, // tells an old app what it needs
-	"GET /api/v1/app/support":                {access: public, maintenanceExempt: true},                      // the "About and help" contacts: the same for everyone
-	"GET /api/v1/app/landing":                {access: public, versionExempt: true, maintenanceExempt: true}, // the website's store links
+	"GET /api/v1/wardrobe/items":                {query: WardrobeListQuery},
+	"POST /api/v1/wardrobe/items":               {request: UploadHeaders, bodyLimit: UploadBodyLimit, timeout: UploadTimeout},
+	"GET /api/v1/wardrobe/items/{id}":           {itemID: true},
+	"GET /api/v1/wardrobe/stats":                {},
+	"PATCH /api/v1/wardrobe/items/{id}":         {itemID: true, body: WardrobePatchBody},
+	"DELETE /api/v1/wardrobe/items/{id}":        {itemID: true},
+	"GET /api/v1/weather/current":               {query: WeatherQuery},
+	"POST /api/v1/outfits/generate":             {body: OutfitGenerateBody},
+	"GET /api/v1/outfits":                       {query: OutfitListQuery},
+	"POST /api/v1/outfits":                      {body: OutfitSaveBody},
+	"GET /api/v1/outfits/{id}":                  {itemID: true},
+	"PATCH /api/v1/outfits/{id}":                {itemID: true, body: OutfitPatchBody},
+	"DELETE /api/v1/outfits/{id}":               {itemID: true},
+	"POST /api/v1/outfits/{id}/feedback":        {itemID: true, body: OutfitFeedbackBody},
+	"POST /api/v1/stylist/chat":                 {body: StylistChatBody, timeout: ChatTimeout},
+	"GET /api/v1/stylist/conversations":         {},
+	"GET /api/v1/stylist/conversations/{id}":    {itemID: true},
+	"POST /api/v1/stylist/messages/{id}/outfit": {itemID: true},
+	"POST /api/v1/color-profile/analyze":        {request: FormHeaders, bodyLimit: UploadBodyLimit, timeout: SelfieTimeout},
+	"GET /api/v1/color-profile":                 {},
+	"DELETE /api/v1/color-profile":              {},
+	"POST /api/v1/client-errors":                {access: public, body: ClientErrorsBody, versionExempt: true, maintenanceExempt: true},
+	"GET /api/v1/openapi.json":                  {access: public, versionExempt: true, maintenanceExempt: true},
+	"GET /api/v1/app/version":                   {access: public, versionExempt: true, maintenanceExempt: true}, // tells an old app what it needs
+	"GET /api/v1/app/support":                   {access: public, maintenanceExempt: true},                      // the "About and help" contacts: the same for everyone
+	"GET /api/v1/app/landing":                   {access: public, versionExempt: true, maintenanceExempt: true}, // the website's store links
 
 	// The admin panel (B8): its sign-in is public, the rest needs the admin
 	// cookie of a signed-in admin. The panel is a web page, not the mobile

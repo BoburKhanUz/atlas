@@ -234,13 +234,18 @@ func (s *Server) SaveOutfit(ctx context.Context, request contract.SaveOutfitRequ
 	if err != nil {
 		return nil, outfitError(err)
 	}
-	answer := savedOutfitBody{outfitRowBody: rowBody(saved.Row), Items: make([]outfitLinkBody, 0, len(saved.Items))}
+	return outfitResponse{http.StatusCreated, map[string]any{"outfit": savedBody(saved)}}, nil
+}
+
+// savedBody is a stored outfit as a save answers it.
+func savedBody(saved outfits.Saved) savedOutfitBody {
+	body := savedOutfitBody{outfitRowBody: rowBody(saved.Row), Items: make([]outfitLinkBody, 0, len(saved.Items))}
 	for _, link := range saved.Items {
-		answer.Items = append(answer.Items, outfitLinkBody{
+		body.Items = append(body.Items, outfitLinkBody{
 			ID: link.ID, OutfitID: link.OutfitID, WardrobeItemID: link.WardrobeItemID, Role: link.Role, CreatedAt: isoMillis(link.CreatedAt),
 		})
 	}
-	return outfitResponse{http.StatusCreated, map[string]any{"outfit": answer}}, nil
+	return body
 }
 
 // ListOutfits: the caller's newest outfits, all or the saved ones.
@@ -479,7 +484,10 @@ type outfitResponse struct {
 
 func (r outfitResponse) write(w http.ResponseWriter) error { return writeJSON(w, r.status, r.body) }
 
-func (r outfitResponse) VisitSaveOutfitResponse(w http.ResponseWriter) error   { return r.write(w) }
+func (r outfitResponse) VisitSaveOutfitResponse(w http.ResponseWriter) error { return r.write(w) }
+func (r outfitResponse) VisitSaveStylistOutfitResponse(w http.ResponseWriter) error {
+	return r.write(w)
+}
 func (r outfitResponse) VisitListOutfitsResponse(w http.ResponseWriter) error  { return r.write(w) }
 func (r outfitResponse) VisitGetOutfitResponse(w http.ResponseWriter) error    { return r.write(w) }
 func (r outfitResponse) VisitUpdateOutfitResponse(w http.ResponseWriter) error { return r.write(w) }

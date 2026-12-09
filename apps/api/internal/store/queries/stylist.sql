@@ -60,6 +60,29 @@ SELECT c."id", c."title", c."updatedAt", last."content" AS last_content, last."r
 -- name: MessagesOfConversation :many
 -- The newest messages of a conversation, the newest first (the caller
 -- shows them oldest first).
-SELECT "id", "role", "content", "createdAt" FROM "AiMessage"
+SELECT "id", "role", "content", "metadataJson", "createdAt" FROM "AiMessage"
  WHERE "conversationId" = sqlc.arg(conversation_id)
  ORDER BY "createdAt" DESC, "id" DESC LIMIT sqlc.arg(row_limit);
+
+-- name: AnswerItems :many
+-- The user's items named by stylist answers, with what an answer shows of
+-- them (G2). Items deleted since are not found.
+SELECT "id", "category", "subcategory", "colors" FROM "WardrobeItem"
+ WHERE "userId" = sqlc.arg(user_id) AND "id" = ANY(sqlc.arg(ids)::text[]);
+
+-- name: SavedOutfitsAmong :many
+-- Which of the outfits named are the user's and saved (an answer's outfit
+-- counts as saved while it is).
+SELECT "id" FROM "Outfit"
+ WHERE "userId" = sqlc.arg(user_id) AND "id" = ANY(sqlc.arg(ids)::text[]) AND "isSaved";
+
+-- name: LockAnswerOfUser :one
+-- A stylist answer of one of the user's conversations, locked until the
+-- transaction ends (it is being saved as an outfit).
+SELECT m."id", m."content", m."metadataJson" FROM "AiMessage" m
+  JOIN "AiConversation" c ON c."id" = m."conversationId" AND c."userId" = sqlc.arg(user_id)
+ WHERE m."id" = sqlc.arg(id) AND m."role" = 'assistant'
+   FOR UPDATE OF m;
+
+-- name: SetMessageMetadata :exec
+UPDATE "AiMessage" SET "metadataJson" = sqlc.arg(metadata_json) WHERE "id" = sqlc.arg(id);

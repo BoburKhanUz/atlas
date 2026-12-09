@@ -3043,6 +3043,16 @@
                     "id": {
                       "type": "string"
                     },
+                    "items": {
+                      "description": "The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)",
+                      "items": {
+                        "$ref": "#/components/schemas/StylistItem"
+                      },
+                      "type": "array"
+                    },
+                    "outfit": {
+                      "$ref": "#/components/schemas/StylistOutfit"
+                    },
                     "role": {
                       "type": "string"
                     }
@@ -3051,7 +3061,9 @@
                     "id",
                     "role",
                     "content",
-                    "createdAt"
+                    "createdAt",
+                    "items",
+                    "outfit"
                   ],
                   "type": "object"
                 },
@@ -5742,12 +5754,102 @@
           },
           "conversationId": {
             "type": "string"
+          },
+          "items": {
+            "description": "The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)",
+            "items": {
+              "$ref": "#/components/schemas/StylistItem"
+            },
+            "type": "array"
+          },
+          "messageId": {
+            "description": "The answer's id (POST /api/v1/stylist/messages/{id}/outfit)",
+            "type": "string"
+          },
+          "outfit": {
+            "$ref": "#/components/schemas/StylistOutfit"
           }
         },
         "required": [
           "conversationId",
           "assistantMessage",
-          "contextSummary"
+          "contextSummary",
+          "messageId",
+          "items",
+          "outfit"
+        ],
+        "type": "object"
+      },
+      "StylistItem": {
+        "additionalProperties": false,
+        "description": "A wardrobe item a stylist answer names (G2), as an outfit item shows it",
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "colors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageObject"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item's primary image; null when it has none"
+          },
+          "subcategory": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "category",
+          "subcategory",
+          "colors",
+          "image"
+        ],
+        "type": "object"
+      },
+      "StylistOutfit": {
+        "additionalProperties": false,
+        "description": "Whether a stylist answer's items can be saved as an outfit (G2)",
+        "properties": {
+          "canSave": {
+            "description": "The items make one outfit (the saved-outfit rules) and no saved outfit was made of this answer",
+            "type": "boolean"
+          },
+          "savedOutfitId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The outfit saved from this answer while it exists and is saved; else null"
+          }
+        },
+        "required": [
+          "canSave",
+          "savedOutfitId"
         ],
         "type": "object"
       },
@@ -15171,6 +15273,158 @@
         "summary": "A conversation with its messages",
         "tags": [
           "stylist"
+        ]
+      }
+    },
+    "/api/v1/stylist/messages/{id}/outfit": {
+      "post": {
+        "operationId": "saveStylistOutfit",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutfitSaveResponse"
+                }
+              }
+            },
+            "description": "The outfit saved from this answer before"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutfitSaveResponse"
+                }
+              }
+            },
+            "description": "The outfit saved now"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: VALIDATION_ERROR (the items are not, or no longer, one outfit)",
+            "x-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND (not one of the caller's stylist answers)",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Save the items of one of the caller's stylist answers as an outfit",
+        "tags": [
+          "stylist"
+        ],
+        "description": "The answer's items, each with the role of its kind, are saved as an outfit with the answer's text as its explanation, when they make one outfit. Saving an answer again returns the same outfit (200) while it exists; an outfit no longer saved is saved again.",
+        "parameters": [
+          {
+            "description": "Resource id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
         ]
       }
     },

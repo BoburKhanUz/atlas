@@ -4214,7 +4214,13 @@ type ConversationResponse struct {
 			// CreatedAt ISO 8601, UTC
 			CreatedAt time.Time `json:"createdAt"`
 			Id        string    `json:"id"`
-			Role      string    `json:"role"`
+
+			// Items The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)
+			Items []StylistItem `json:"items"`
+
+			// Outfit Whether a stylist answer's items can be saved as an outfit (G2)
+			Outfit StylistOutfit `json:"outfit"`
+			Role   string        `json:"role"`
 		} `json:"messages"`
 		Title nullable.Nullable[string] `json:"title"`
 
@@ -4908,6 +4914,35 @@ type StylistChatResponse struct {
 		WeatherProvided   bool `json:"weatherProvided"`
 	} `json:"contextSummary"`
 	ConversationId string `json:"conversationId"`
+
+	// Items The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)
+	Items []StylistItem `json:"items"`
+
+	// MessageId The answer's id (POST /api/v1/stylist/messages/{id}/outfit)
+	MessageId string `json:"messageId"`
+
+	// Outfit Whether a stylist answer's items can be saved as an outfit (G2)
+	Outfit StylistOutfit `json:"outfit"`
+}
+
+// StylistItem A wardrobe item a stylist answer names (G2), as an outfit item shows it
+type StylistItem struct {
+	Category string   `json:"category"`
+	Colors   []string `json:"colors"`
+	Id       string   `json:"id"`
+
+	// Image The item's primary image; null when it has none
+	Image       nullable.Nullable[ImageObject] `json:"image"`
+	Subcategory nullable.Nullable[string]      `json:"subcategory"`
+}
+
+// StylistOutfit Whether a stylist answer's items can be saved as an outfit (G2)
+type StylistOutfit struct {
+	// CanSave The items make one outfit (the saved-outfit rules) and no saved outfit was made of this answer
+	CanSave bool `json:"canSave"`
+
+	// SavedOutfitId The outfit saved from this answer while it exists and is saved; else null
+	SavedOutfitId nullable.Nullable[string] `json:"savedOutfitId"`
 }
 
 // WardrobeItem defines model for WardrobeItem.
@@ -5742,6 +5777,9 @@ type ServerInterface interface {
 	// GetConversation A conversation with its messages
 	// (GET /api/v1/stylist/conversations/{id})
 	GetConversation(w http.ResponseWriter, r *http.Request, id string)
+	// SaveStylistOutfit Save the items of one of the caller's stylist answers as an outfit
+	// (POST /api/v1/stylist/messages/{id}/outfit)
+	SaveStylistOutfit(w http.ResponseWriter, r *http.Request, id string)
 	// ListWardrobeItems Wardrobe items, newest first (cursor pagination)
 	// (GET /api/v1/wardrobe/items)
 	ListWardrobeItems(w http.ResponseWriter, r *http.Request, params ListWardrobeItemsParams)
@@ -7353,6 +7391,32 @@ func (siw *ServerInterfaceWrapper) GetConversation(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// SaveStylistOutfit operation middleware
+func (siw *ServerInterfaceWrapper) SaveStylistOutfit(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SaveStylistOutfit(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWardrobeItems operation middleware
 func (siw *ServerInterfaceWrapper) ListWardrobeItems(w http.ResponseWriter, r *http.Request) {
 
@@ -7769,6 +7833,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/stylist/chat", wrapper.StylistChat)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/stylist/conversations", wrapper.ListConversations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/stylist/conversations/{id}", wrapper.GetConversation)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/stylist/messages/{id}/outfit", wrapper.SaveStylistOutfit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/wardrobe/items", wrapper.ListWardrobeItems)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/wardrobe/items", wrapper.CreateWardrobeItem)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/wardrobe/items/{id}", wrapper.DeleteWardrobeItem)
@@ -15487,6 +15552,150 @@ func (response GetConversation503JSONResponse) VisitGetConversationResponse(w ht
 	return err
 }
 
+type SaveStylistOutfitRequestObject struct {
+	Id string `json:"id"`
+}
+
+type SaveStylistOutfitResponseObject interface {
+	VisitSaveStylistOutfitResponse(w http.ResponseWriter) error
+}
+
+type SaveStylistOutfit200JSONResponse OutfitSaveResponse
+
+func (response SaveStylistOutfit200JSONResponse) VisitSaveStylistOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveStylistOutfit201JSONResponse OutfitSaveResponse
+
+func (response SaveStylistOutfit201JSONResponse) VisitSaveStylistOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveStylistOutfit400JSONResponse ErrorResponse
+
+func (response SaveStylistOutfit400JSONResponse) VisitSaveStylistOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveStylistOutfit401JSONResponse ErrorResponse
+
+func (response SaveStylistOutfit401JSONResponse) VisitSaveStylistOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveStylistOutfit403JSONResponse ErrorResponse
+
+func (response SaveStylistOutfit403JSONResponse) VisitSaveStylistOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveStylistOutfit404JSONResponse ErrorResponse
+
+func (response SaveStylistOutfit404JSONResponse) VisitSaveStylistOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveStylistOutfit426JSONResponse ErrorResponse
+
+func (response SaveStylistOutfit426JSONResponse) VisitSaveStylistOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveStylistOutfit500JSONResponse ErrorResponse
+
+func (response SaveStylistOutfit500JSONResponse) VisitSaveStylistOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SaveStylistOutfit503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SaveStylistOutfit503JSONResponse struct {
+	Body    ErrorResponse
+	Headers SaveStylistOutfit503ResponseHeaders
+}
+
+func (response SaveStylistOutfit503JSONResponse) VisitSaveStylistOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListWardrobeItemsRequestObject struct {
 	Params ListWardrobeItemsParams
 }
@@ -16692,6 +16901,9 @@ type StrictServerInterface interface {
 	// GetConversation A conversation with its messages
 	// (GET /api/v1/stylist/conversations/{id})
 	GetConversation(ctx context.Context, request GetConversationRequestObject) (GetConversationResponseObject, error)
+	// SaveStylistOutfit Save the items of one of the caller's stylist answers as an outfit
+	// (POST /api/v1/stylist/messages/{id}/outfit)
+	SaveStylistOutfit(ctx context.Context, request SaveStylistOutfitRequestObject) (SaveStylistOutfitResponseObject, error)
 	// ListWardrobeItems Wardrobe items, newest first (cursor pagination)
 	// (GET /api/v1/wardrobe/items)
 	ListWardrobeItems(ctx context.Context, request ListWardrobeItemsRequestObject) (ListWardrobeItemsResponseObject, error)
@@ -18734,6 +18946,32 @@ func (sh *strictHandler) GetConversation(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetConversationResponseObject); ok {
 		if err := validResponse.VisitGetConversationResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SaveStylistOutfit operation middleware
+func (sh *strictHandler) SaveStylistOutfit(w http.ResponseWriter, r *http.Request, id string) {
+	var request SaveStylistOutfitRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SaveStylistOutfit(ctx, request.(SaveStylistOutfitRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SaveStylistOutfit")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SaveStylistOutfitResponseObject); ok {
+		if err := validResponse.VisitSaveStylistOutfitResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

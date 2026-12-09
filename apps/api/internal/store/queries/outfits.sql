@@ -123,3 +123,10 @@ VALUES (atlas_now() AT TIME ZONE 'UTC', sqlc.arg(user_id), sqlc.narg(occasion), 
 -- name: CountSavedOutfitsOfUser :one
 -- How many outfits the user has saved (the wardrobe statistics, G1).
 SELECT count(*)::int FROM "Outfit" WHERE "userId" = $1 AND "isSaved";
+
+-- name: LinksOfOutfit :many
+-- The items of one of the user's outfits, in the order they were added.
+SELECT oi.* FROM "OutfitItem" oi
+  JOIN "Outfit" o ON o."id" = oi."outfitId" AND o."userId" = sqlc.arg(user_id)
+ WHERE oi."outfitId" = sqlc.arg(outfit_id)
+ ORDER BY oi."createdAt", oi."id";

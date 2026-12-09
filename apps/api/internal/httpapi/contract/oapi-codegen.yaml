@@ -58,6 +58,7 @@ output-options:
     - stylistChat
     - listConversations
     - getConversation
+    - saveStylistOutfit
     - analyzeColorProfile
     - getColorProfile
     - deleteColorProfile

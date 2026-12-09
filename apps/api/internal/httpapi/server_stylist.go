@@ -10,6 +10,7 @@ import (
 	"lookly/internal/httpapi/contract"
 	"lookly/internal/idempotency"
 	"lookly/internal/stylist"
+	"lookly/internal/wardrobe"
 )
 
 // The Next.js route's messages of the stylist chat.
@@ -68,15 +69,63 @@ func (s *Server) StylistChat(ctx context.Context, request contract.StylistChatRe
 	if err != nil {
 		return nil, chatError(err)
 	}
-	body := contract.StylistChatResponse{ConversationId: reply.ConversationID, AssistantMessage: reply.Text}
-	body.ContextSummary.WardrobeItemCount = reply.Summary.WardrobeItemCount
-	body.ContextSummary.WeatherProvided = reply.Summary.WeatherProvided
-	body.ContextSummary.EventProvided = reply.Summary.EventProvided
+	body := chatBody{
+		ConversationID: reply.ConversationID, AssistantMessage: reply.Text, MessageID: reply.MessageID,
+		ContextSummary: contextSummaryBody{
+			WardrobeItemCount: reply.Summary.WardrobeItemCount, WeatherProvided: reply.Summary.WeatherProvided, EventProvided: reply.Summary.EventProvided,
+		},
+	}
+	body.Items, body.Outfit = s.shown(reply.Suggestion, s.now())
 	return chatResponse{body: body, replayed: reply.Replayed}, nil
 }
 
+// chatBody is the contract's StylistChatResponse.
+type chatBody struct {
+	ConversationID   string             `json:"conversationId"`
+	AssistantMessage string             `json:"assistantMessage"`
+	ContextSummary   contextSummaryBody `json:"contextSummary"`
+	MessageID        string             `json:"messageId"`
+	Items            []stylistItemBody  `json:"items"`
+	Outfit           stylistOutfitBody  `json:"outfit"`
+}
+
+type contextSummaryBody struct {
+	WardrobeItemCount int  `json:"wardrobeItemCount"`
+	WeatherProvided   bool `json:"weatherProvided"`
+	EventProvided     bool `json:"eventProvided"`
+}
+
+// stylistItemBody is a wardrobe item an answer names (StylistItem).
+type stylistItemBody struct {
+	ID          string     `json:"id"`
+	Category    string     `json:"category"`
+	Subcategory *string    `json:"subcategory"`
+	Colors      []string   `json:"colors"`
+	Image       *imageBody `json:"image"`
+}
+
+// stylistOutfitBody is whether an answer can be saved (StylistOutfit).
+type stylistOutfitBody struct {
+	CanSave       bool    `json:"canSave"`
+	SavedOutfitID *string `json:"savedOutfitId"`
+}
+
+// shown is the items and outfit members of an answer's suggestion, each
+// item with its primary image signed now.
+func (s *Server) shown(suggestion stylist.Suggestion, now time.Time) ([]stylistItemBody, stylistOutfitBody) {
+	items := make([]stylistItemBody, len(suggestion.Items))
+	for i, item := range suggestion.Items {
+		items[i] = stylistItemBody{ID: item.ID, Category: item.Category, Subcategory: item.Subcategory, Colors: item.Colors}
+		if p := wardrobe.Primary(item.Images); p >= 0 {
+			image := s.imageBody(item.Images[p], now)
+			items[i].Image = &image
+		}
+	}
+	return items, stylistOutfitBody{CanSave: suggestion.CanSave, SavedOutfitID: suggestion.SavedOutfitID}
+}
+
 type chatResponse struct {
-	body     contract.StylistChatResponse
+	body     chatBody
 	replayed bool
 }
 
@@ -176,8 +225,10 @@ func (s *Server) GetConversation(ctx context.Context, request contract.GetConver
 		ID: c.ID, Title: c.Title, CreatedAt: isoMillis(c.CreatedAt), UpdatedAt: isoMillis(c.UpdatedAt),
 		Messages: make([]messageBody, len(c.Messages)),
 	}
+	now := s.now()
 	for i, m := range c.Messages {
 		body.Messages[i] = messageBody{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: isoMillis(m.CreatedAt)}
+		body.Messages[i].Items, body.Messages[i].Outfit = s.shown(m.Suggestion, now)
 	}
 	return conversationResponse{conversationEnvelope{body}}, nil
 }
@@ -193,10 +244,12 @@ type conversationBody struct {
 }
 
 type messageBody struct {
-	ID        string `json:"id"`
-	Role      string `json:"role"`
-	Content   string `json:"content"`
-	CreatedAt string `json:"createdAt"`
+	ID        string            `json:"id"`
+	Role      string            `json:"role"`
+	Content   string            `json:"content"`
+	CreatedAt string            `json:"createdAt"`
+	Items     []stylistItemBody `json:"items"`
+	Outfit    stylistOutfitBody `json:"outfit"`
 }
 
 type conversationEnvelope struct {
@@ -207,4 +260,29 @@ type conversationResponse struct{ body conversationEnvelope }
 
 func (r conversationResponse) VisitGetConversationResponse(w http.ResponseWriter) error {
 	return writeJSON(w, http.StatusOK, r.body)
+}
+
+// SaveStylistOutfit: saves the items of one of the caller's stylist answers
+// as an outfit; the outfit saved from it before when it still exists.
+func (s *Server) SaveStylistOutfit(ctx context.Context, request contract.SaveStylistOutfitRequestObject) (contract.SaveStylistOutfitResponseObject, error) {
+	id, ok := identityFrom(ctx)
+	if !ok {
+		return nil, apierr.New(apierr.Unauthorized)
+	}
+	saved, created, err := s.s.Stylist.SaveOutfit(ctx, id.UserID, itemID(request.Id))
+	var notAnOutfit *stylist.NotAnOutfitError
+	switch {
+	case errors.Is(err, stylist.ErrAnswerNotFound):
+		return nil, apierr.New(apierr.NotFound)
+	case errors.As(err, &notAnOutfit):
+		message := notAnOutfit.Problem.Message()
+		return nil, apierr.Validation(message, apierr.Detail{Path: "items", Message: message})
+	case err != nil:
+		return nil, err
+	}
+	status := http.StatusOK
+	if created {
+		status = http.StatusCreated
+	}
+	return outfitResponse{status, map[string]any{"outfit": savedBody(saved)}}, nil
 }
