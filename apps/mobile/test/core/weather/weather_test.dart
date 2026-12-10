@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/logging/app_log.dart';
+import 'package:atlas_mobile/core/session/local_user_data.dart';
 import 'package:atlas_mobile/core/weather/data/cities.dart';
 import 'package:atlas_mobile/core/weather/data/city_store.dart';
 import 'package:atlas_mobile/core/weather/data/device_locator.dart';
@@ -349,15 +350,16 @@ void main() {
 
     test('nothing but the city id is persisted (no coordinates, no weather)', () async {
       final w = Weather();
-      // What the harness put there before the app ran (the reminder's
-      // answered card) is not the weather's.
-      final seeded = Map.of(w.h.kv.values);
       w.h.locator.current = LocationAccess.granted;
       await w.start();
       await w.ctl.refreshIfStale();
       await w.ctl.chooseCity(Cities.byId('termez')!);
       final stored = w.h.kv.values.entries.where(
-        (e) => seeded[e.key] != e.value && !e.key.startsWith('atlas.session') && !e.key.startsWith('atlas.onboarding'),
+        (e) =>
+            !e.key.startsWith('atlas.session') &&
+            !e.key.startsWith('atlas.onboarding') &&
+            // The reminder's card, answered by the harness.
+            e.key != LocalUserData.reminderKey('u1'),
       );
       expect(Map.fromEntries(stored), {'atlas.weather.city.u1': 'termez'});
     });

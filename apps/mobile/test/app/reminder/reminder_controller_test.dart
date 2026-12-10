@@ -2,8 +2,10 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/reminder/domain/reminder.dart';
 import 'package:atlas_mobile/app/reminder/reminder_controller.dart';
+import 'package:atlas_mobile/core/logging/app_log.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/local_user_data.dart';
+import 'package:atlas_mobile/features/outfits/domain/calendar.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -356,6 +358,92 @@ void main() {
     r.c.read(calendarChangesProvider.notifier).changed();
     await r.settle();
     expect(r.scheduled.first[1], 'Bugungi obrazingiz: Ofis');
+  });
+
+  test('the calendar unreadable at start: a schedule for another time is not kept', () async {
+    // 09:00 was saved but its schedule never made it to the phone: the
+    // phone still holds 08:00.
+    final r = Rem()
+      ..store(ReminderSettings(enabled: true, time: ReminderTime.fromMinutes(9 * 60)!, cardDone: true).encode())
+      ..calendarReply = TransportFailure(DioExceptionType.connectionError);
+    r.h.reminders
+      ..permitted = true
+      ..scheduled = planReminders(now: DateTime(2026, 12, 10, 6), time: ReminderTime.standard, days: const {});
+    await r.start();
+    expect(r.scheduled.first, [DateTime(2026, 12, 10, 9), invite]);
+    expect(r.scheduled, hasLength(14));
+  });
+
+  test(
+    "settings unreadable at start: the phone's schedule and the card are left alone until they can be read",
+    () async {
+      final r = Rem()
+        ..store(const ReminderSettings(enabled: true, time: ReminderTime.standard, cardDone: true).encode());
+      final before = planReminders(
+        now: DateTime(2026, 12, 10, 6),
+        time: ReminderTime.standard,
+        days: {CalendarDate(2026, 12, 10): 'Ofis'},
+      );
+      r.h.reminders
+        ..permitted = true
+        ..scheduled = before;
+      await r.h.session.restore();
+      r.h.kv.failReads = true;
+      r.c.listen(reminderControllerProvider, (_, _) {});
+      await r.settle();
+      expect(r.state.loaded, isFalse);
+      expect(r.state.cardVisible, isFalse);
+      expect(r.h.reminders.scheduled, before);
+      expect(r.h.reminders.cancelled, 0);
+
+      r.h.kv.failReads = false;
+      await r.ctl.resumed();
+      await r.settle();
+      expect(r.state.loaded, isTrue);
+      expect(r.state.active, isTrue);
+      expect(r.scheduled, hasLength(14));
+    },
+  );
+
+  test("a removal that fails at sign-out is tried again: the last account's outfits never stay", () async {
+    final r = Rem()
+      ..store(const ReminderSettings(enabled: true, time: ReminderTime.standard, cardDone: true).encode())
+      ..calendarReply = JsonReply(200, calendarJson([calendarDayJson('2026-12-11', summaryJson('a', name: 'Ofis'))]));
+    r.h.reminders.permitted = true;
+    r.h.backend.script(P.logout, [
+      JsonReply(200, {'ok': true}),
+    ]);
+    r.h.backend.script(P.login, [JsonReply(200, pairJson(2))]);
+    await r.start();
+    expect(r.scheduled[1], [DateTime(2026, 12, 11, 8), 'Bugungi obrazingiz: Ofis']);
+
+    // The removal at sign-out fails; back in at once, the calendar cannot
+    // be read.
+    r.h.reminders.cancelFailures = 1;
+    r.calendarReply = TransportFailure(DioExceptionType.connectionError);
+    await r.h.session.logout();
+    await r.h.session.login(email: 'a@test.local', password: 'password123');
+    await r.settle();
+    expect(r.h.session.state, isA<Authenticated>());
+    expect(r.scheduled, hasLength(14));
+    expect(r.scheduled.every((s) => s[1] == invite), isTrue);
+  });
+
+  test('closed app: a later sign-out reaches nothing of the reminder', () async {
+    final r = Rem()..store(const ReminderSettings(enabled: true, time: ReminderTime.standard, cardDone: true).encode());
+    r.h.reminders.permitted = true;
+    r.h.backend.script(P.logout, [
+      JsonReply(200, {'ok': true}),
+    ]);
+    await r.start();
+    final lines = <String>[];
+    final sink = AppLog.sink;
+    AppLog.sink = lines.add;
+    addTearDown(() => AppLog.sink = sink);
+    r.c.dispose();
+    await r.h.session.logout();
+    await r.settle();
+    expect(lines.where((l) => l.contains('[E]') || l.contains('reminder')), isEmpty);
   });
 
   test('signing out removes the reminders', () async {

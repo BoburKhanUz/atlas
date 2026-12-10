@@ -28,6 +28,18 @@ final class ReminderTime {
     return null;
   }
 
+  /// The time of day of [moment] (phone time), or null when it is not one of
+  /// [choices].
+  static ReminderTime? at(DateTime moment) => fromMinutes(moment.hour * 60 + moment.minute);
+
+  /// The time [label] ("08:00") stands for, or null.
+  static ReminderTime? fromLabel(String? label) {
+    for (final t in choices) {
+      if (t.label == label) return t;
+    }
+    return null;
+  }
+
   int get hour => minutes ~/ 60;
   int get minute => minutes % 60;
 

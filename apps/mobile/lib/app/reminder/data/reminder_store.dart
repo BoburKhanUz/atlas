@@ -9,14 +9,15 @@ class ReminderStore {
   ReminderStore(this._kv);
   final SecureKeyValueStore _kv;
 
-  /// The stored settings, or the initial ones: none stored or unreadable.
-  Future<ReminderSettings> read(String userId) async {
+  /// The stored settings (the initial ones when none are stored), or null
+  /// when they cannot be read now.
+  Future<ReminderSettings?> read(String userId) async {
     try {
       final raw = await _kv.read(LocalUserData.reminderKey(userId)).timeout(const Duration(seconds: 5));
       return ReminderSettings.decode(raw);
     } on Object catch (e) {
       AppLog.warn('reminder settings unreadable (${e.runtimeType})');
-      return ReminderSettings.initial;
+      return null;
     }
   }
 

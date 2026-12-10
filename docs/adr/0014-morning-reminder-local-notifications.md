@@ -46,14 +46,20 @@ the user's own calendar, which the app can read.
   the user signs out or the session expires (all scheduled reminders are cancelled,
   after any schedule still being made, so none of the previous account's mornings is
   left; the sign-out is heard from the session itself, so signing straight back in
-  cannot hide it). A token refresh or a profile change keeps the same user and changes nothing.
+  cannot hide it, and a removal that fails is tried again by the next run). A stored
+  session that cannot be read counts as signed out here: the next person to sign in may
+  be someone else. A token refresh or a profile change keeps the same user and changes nothing.
   The settings are kept per user in secure storage (`LocalUserData.reminderKey`) and
   removed with the account.
 - **If the calendar cannot be read,** the mornings are planned from the last read in
   this run (days it does not cover get the plain text), so the 14 days still move on.
-  With no read yet in this run, the schedule already on the phone is kept while the
-  time is the one it was made for; otherwise the plain morning text is scheduled, so a
-  reminder still comes.
+  With no read yet in this run, the schedule already on the phone is kept while it is
+  this account's and for the current time (each notification carries its time, read
+  back from the phone); otherwise the plain morning text is scheduled, so a reminder
+  still comes.
+- **If the settings cannot be read** (secure storage unavailable), nothing is shown or
+  changed until they can: the phone's schedule stays and the Home card does not appear;
+  the next return to the app reads them again.
 - **Platform setup it requires:**
   - Android: `compileSdk` 37 (above Flutter's 36; `targetSdk` stays Flutter's) and the
     Android Gradle Plugin 9.1.1, both minimums of the plugin; core library desugaring

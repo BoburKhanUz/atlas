@@ -30,6 +30,9 @@ class FakeReminderNotifications implements ReminderNotifications {
   /// When set, reading the permission throws.
   Object? permissionError;
 
+  /// How many removals fail (a platform error) before they work again.
+  int cancelFailures = 0;
+
   int asked = 0;
   int replaced = 0;
   int cancelled = 0;
@@ -64,12 +67,19 @@ class FakeReminderNotifications implements ReminderNotifications {
 
   @override
   Future<void> cancelAll() async {
+    if (cancelFailures > 0) {
+      cancelFailures--;
+      throw StateError('platform');
+    }
     cancelled++;
     scheduled = [];
   }
 
   @override
-  Future<int> scheduledCount() async => scheduled.length;
+  Future<ReminderTime?> scheduledTime() async {
+    final times = {for (final r in scheduled) ReminderTime.at(r.at)};
+    return times.length == 1 ? times.single : null;
+  }
 
   @override
   Future<void> openSettings() async => settingsOpened++;

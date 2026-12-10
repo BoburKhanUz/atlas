@@ -69,20 +69,23 @@ void main() {
     });
 
     test('even when the page is closed before the server answers', () async {
-      final w = Worn();
-      final sub = await w.open();
-      final gate = Gate();
-      w.h.backend.gates[dayPath] = gate;
-      final sent = w.c.read(todayWornProvider('o1').notifier).toggle();
-      await pumpEventQueue();
-      sub.close();
-      for (var i = 0; i < 20; i++) {
+      for (final gone in [false, true]) {
+        final w = Worn();
+        if (gone) w.putReply = JsonReply(404, errorBody('NOT_FOUND'));
+        final sub = await w.open();
+        final gate = Gate();
+        w.h.backend.gates[dayPath] = gate;
+        final sent = w.c.read(todayWornProvider('o1').notifier).toggle();
         await pumpEventQueue();
+        sub.close();
+        for (var i = 0; i < 20; i++) {
+          await pumpEventQueue();
+        }
+        expect(w.c.exists(todayWornProvider('o1')), isFalse);
+        gate.open();
+        await sent;
+        expect(w.told, 1, reason: gone ? '404' : 'set');
       }
-      expect(w.c.exists(todayWornProvider('o1')), isFalse);
-      gate.open();
-      await sent;
-      expect(w.told, 1);
     });
   });
 }

@@ -77,10 +77,16 @@ final class ReminderState {
 class ReminderController extends Notifier<ReminderState> {
   String? _userId;
 
-  /// Signed out for certain (not while the stored session is being read):
-  /// every reminder is removed by the next run of the queue, whoever has
-  /// signed in by then, so the next account never sees this one's outfits.
+  /// Signed out, or the stored session could not be read (not while it is
+  /// being read): every reminder is removed by the next run of the queue,
+  /// whoever has signed in by then, so the next account never sees this
+  /// one's outfits. Stays set until a removal (or a new schedule, which
+  /// removes everything first) succeeds.
   bool _cancelPending = false;
+
+  /// Counts the times [_cancelPending] was set: a schedule clears it only
+  /// when no sign-out came while it was being made.
+  int _cancelAsks = 0;
   int _generation = 0;
   bool _syncing = false;
   bool _again = false;
@@ -89,10 +95,6 @@ class ReminderController extends Notifier<ReminderState> {
   /// cannot be read, the mornings are planned from them (days they do not
   /// cover get the plain text).
   Map<CalendarDate, String?>? _lastDays;
-
-  /// The time in the stored settings when this run started: what the
-  /// reminders already on the phone were scheduled for.
-  ReminderTime? _storedTime;
 
   ReminderNotifications get _notifications => ref.read(reminderNotificationsProvider);
   ReminderStore get _store => ReminderStore(ref.read(secureKeyValueStoreProvider));
@@ -111,7 +113,7 @@ class ReminderController extends Notifier<ReminderState> {
     void heard() {
       final s = session.state;
       if (s is Unauthenticated || s is SessionExpired) {
-        _cancelPending = true;
+        _askCancel();
         unawaited(sync());
       }
     }
@@ -124,9 +126,8 @@ class ReminderController extends Notifier<ReminderState> {
     ref.onDispose(lifecycle.dispose);
     final generation = ++_generation;
     _userId = userId;
-    if (signedOut) _cancelPending = true;
+    if (signedOut) _askCancel();
     _lastDays = null;
-    _storedTime = null;
     if (userId == null) {
       // Through the same queue as scheduling, so that a schedule still being
       // made for this account is removed after it, not half of it.
@@ -139,11 +140,17 @@ class ReminderController extends Notifier<ReminderState> {
 
   bool _current(int generation) => ref.mounted && generation == _generation;
 
+  void _askCancel() {
+    _cancelPending = true;
+    _cancelAsks++;
+  }
+
   Future<void> _start(String userId, int generation) async {
     final settings = await _store.read(userId);
     final permission = await _permission();
-    if (!_current(generation)) return;
-    _storedTime = settings.time;
+    // Unreadable settings: nothing shown or changed until they can be read
+    // (the next return to the app tries again).
+    if (!_current(generation) || settings == null) return;
     state = ReminderState(loaded: true, settings: settings, permission: permission);
     await sync();
   }
@@ -157,19 +164,25 @@ class ReminderController extends Notifier<ReminderState> {
     }
   }
 
-  Future<void> _cancel() async {
+  /// Whether every reminder was removed.
+  Future<bool> _cancel() async {
     try {
       await _notifications.cancelAll();
+      return true;
     } on Object catch (e) {
       AppLog.warn('reminders not removed (${e.runtimeType})');
+      return false;
     }
   }
 
   /// The app came back: permission may have changed in the phone's settings,
   /// the plan may have changed on another phone, and the 14 days move on.
   Future<void> resumed() async {
-    if (!state.loaded) return;
     final generation = _generation;
+    if (!state.loaded) {
+      if (_userId case final userId?) await _start(userId, generation);
+      return;
+    }
     final permission = await _permission();
     if (!_current(generation)) return;
     if (permission == state.permission && !state.active) return;
@@ -196,16 +209,13 @@ class ReminderController extends Notifier<ReminderState> {
   }
 
   Future<void> _syncOnce() async {
-    if (_cancelPending) {
-      _cancelPending = false;
-      await _cancel();
-    }
+    if (_cancelPending && await _cancel()) _cancelPending = false;
     final generation = _generation;
     if (_userId == null) return;
     final s = state;
     if (!s.loaded) return;
     if (!s.settings.enabled || s.permission == ReminderPermission.denied) {
-      await _cancel();
+      if (await _cancel()) _cancelPending = false;
       return;
     }
     // The permission could not be read: leave the phone's schedule as it is.
@@ -223,9 +233,9 @@ class ReminderController extends Notifier<ReminderState> {
       AppLog.info('reminder: the calendar was not read: ${f.describe()}');
       if (!_current(generation)) return;
       final last = _lastDays;
-      // Nothing read yet in this run: the reminders on the phone were made
-      // for the stored time; they stay while that time is unchanged.
-      if (last == null && time == _storedTime && await _scheduledAny()) return;
+      // Nothing read yet in this run: the reminders on the phone stay while
+      // they are this account's and for this time.
+      if (last == null && !_cancelPending && await _scheduledTime() == time) return;
       // Else plan from the last read, so the 14 days still move on and the
       // reminder still comes.
       days = last ?? const {};
@@ -235,20 +245,22 @@ class ReminderController extends Notifier<ReminderState> {
       _again = ref.mounted;
       return;
     }
+    final asks = _cancelAsks;
     try {
       await _notifications.replace(planReminders(now: now, time: time, days: days));
-      _storedTime = time;
+      // Everything from before went first, unless a sign-out came meanwhile.
+      if (_cancelAsks == asks) _cancelPending = false;
     } on Object catch (e) {
       AppLog.warn('reminders not scheduled (${e.runtimeType})');
     }
   }
 
-  Future<bool> _scheduledAny() async {
+  Future<ReminderTime?> _scheduledTime() async {
     try {
-      return await _notifications.scheduledCount() > 0;
+      return await _notifications.scheduledTime();
     } on Object catch (e) {
       AppLog.warn('scheduled reminders unreadable (${e.runtimeType})');
-      return false;
+      return null;
     }
   }
 

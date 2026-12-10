@@ -21,8 +21,9 @@ abstract interface class ReminderNotifications {
   /// Removes every scheduled reminder.
   Future<void> cancelAll();
 
-  /// How many reminders are scheduled.
-  Future<int> scheduledCount();
+  /// The time the scheduled reminders are for; null when none is scheduled
+  /// or they are not all for one time.
+  Future<ReminderTime?> scheduledTime();
 
   /// The app's page in the phone's settings, where notifications are allowed.
   Future<void> openSettings();
@@ -107,6 +108,8 @@ class PluginReminderNotifications implements ReminderNotifications {
       await _plugin.zonedSchedule(
         id: r.id,
         body: r.text,
+        // What [scheduledTime] reads back.
+        payload: ReminderTime.at(r.at)?.label,
         scheduledDate: tz.TZDateTime.from(r.at, tz.UTC),
         notificationDetails: NotificationDetails(
           android: AndroidNotificationDetails(
@@ -130,9 +133,10 @@ class PluginReminderNotifications implements ReminderNotifications {
   }
 
   @override
-  Future<int> scheduledCount() async {
+  Future<ReminderTime?> scheduledTime() async {
     await _init();
-    return (await _plugin.pendingNotificationRequests()).length;
+    final labels = {for (final p in await _plugin.pendingNotificationRequests()) p.payload};
+    return labels.length == 1 ? ReminderTime.fromLabel(labels.single) : null;
   }
 
   @override

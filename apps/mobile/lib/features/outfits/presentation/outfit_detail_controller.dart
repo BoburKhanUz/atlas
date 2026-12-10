@@ -114,6 +114,7 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
   }
 
   Future<void> _load() async {
+    if (!ref.mounted) return;
     final changes = ref.read(calendarChangesProvider.notifier);
     try {
       final outfit = await ref.read(outfitsRepositoryProvider).get(id);
