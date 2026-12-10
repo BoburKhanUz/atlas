@@ -114,6 +114,10 @@ is left as it is (owner decision A1).
 
 ## For the owner
 
+Owner decisions, 2026-12-10: L1, L3 and A2 accepted as recommended; A1 as described.
+L2: the numbers stay; after F1, the admin panel shows how often each limit refused a
+request, so that raising one is decided from real use (owner, "Ha").
+
 - **L1 — sign-in lockout.** After 10 wrong passwords in 15 minutes an account is
   locked for the rest of the window, also for its owner with the right password. Someone
   who knows an email can keep it locked. Recommended: keep it; it stops password guessing,

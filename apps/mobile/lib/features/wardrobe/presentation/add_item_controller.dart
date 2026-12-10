@@ -8,7 +8,6 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/media/image_preparer.dart';
 import '../../../core/media/photo_picker.dart';
 import '../../../core/media/providers.dart';
-import '../../../core/media/sha256.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
@@ -136,6 +135,9 @@ class AddItemController extends Notifier<AddItemState> {
   /// SHA-256 of the current job's bytes (for the recovery record).
   String? _hash;
 
+  /// Counts [chooseCutout] taps; only the latest one may change the job.
+  int _choice = 0;
+
   /// The running upload's cancel token (null when nothing is sent).
   CancelToken? _cancel;
 
@@ -202,8 +204,9 @@ class AddItemController extends Notifier<AddItemState> {
         if (!ref.mounted) return;
       }
       final chosen = cutout ?? prepared;
-      final (job, recovered) = await _jobFor(chosen);
+      final (job, recovered, hash) = await _jobFor(chosen);
       if (!ref.mounted) return;
+      _hash = hash;
       state = AddItemState(phase: AddPhase.preview, job: job, recovered: recovered, original: prepared, cutout: cutout);
     } on PhotoAccessDenied catch (e) {
       if (ref.mounted) {
@@ -220,23 +223,37 @@ class AddItemController extends Notifier<AddItemState> {
 
   /// A job for [image]: the key of an interrupted upload of exactly this
   /// payload (same bytes AND file name: duplicate-safe), otherwise a new one.
-  Future<(UploadJob, bool)> _jobFor(PreparedImage image) async {
-    final hash = sha256Hex(image.bytes);
+  /// Returns the payload's hash too; the caller keeps it ([_hash]) only when
+  /// it commits the job, after checking that this notifier is still alive.
+  /// Everything read through `ref` is read before the first await: the flow
+  /// can be closed while the hash runs.
+  Future<(UploadJob, bool, String)> _jobFor(PreparedImage image) async {
     final userId = _userId;
-    final pending = userId == null ? null : await _store.read(userId);
+    final store = _store;
+    final hasher = ref.read(contentHasherProvider);
+    final hash = await hasher(image.bytes);
+    final pending = userId == null ? null : await store.read(userId);
     final reuse = pending != null && pending.matches(hash, image.filename);
-    _hash = hash;
-    return (reuse ? UploadJob.recovered(image, pending.idempotencyKey) : UploadJob.create(image), reuse);
+    return (reuse ? UploadJob.recovered(image, pending.idempotencyKey) : UploadJob.create(image), reuse, hash);
   }
 
   /// In the preview: upload the photo with ([withoutBackground]) or without
   /// the background removed. Each version is its own upload (its own key).
   Future<void> chooseCutout(bool withoutBackground) async {
+    // Every tap counts, even one that changes nothing: a switch whose hash
+    // returns after a later tap, or after another photo replaced this
+    // preview, is dropped.
+    final choice = ++_choice;
     final s = state;
     final target = withoutBackground ? s.cutout : s.original;
     if (s.phase != AddPhase.preview || target == null || identical(s.job?.image, target)) return;
-    final (job, recovered) = await _jobFor(target);
-    if (!ref.mounted || state.phase != AddPhase.preview) return;
+    final (job, recovered, hash) = await _jobFor(target);
+    if (!ref.mounted || choice != _choice) return;
+    final now = state;
+    if (now.phase != AddPhase.preview || !identical(now.original, s.original) || !identical(now.cutout, s.cutout)) {
+      return;
+    }
+    _hash = hash;
     state = AddItemState(
       phase: AddPhase.preview,
       job: job,

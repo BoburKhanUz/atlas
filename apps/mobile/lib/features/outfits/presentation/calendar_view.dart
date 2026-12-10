@@ -382,119 +382,140 @@ class _DaySheetState extends ConsumerState<DaySheet> {
     final open = canPlan || canWorn;
     final maxHeight = MediaQuery.sizeOf(context).height * 0.8;
 
-    final List<Widget> body;
+    final Widget body;
     if (_choosing) {
-      body = [
-        _Picker(
-          past: date.isBefore(s.today),
-          busy: busy,
-          currentId: entry?.outfit.id,
-          onChoose: (o) => _run((c) => c.choose(date, o), confirm: true),
-          onBack: () => setState(() => _choosing = false),
-        ),
-      ];
+      body = _Picker(
+        past: date.isBefore(s.today),
+        busy: busy,
+        currentId: entry?.outfit.id,
+        onChoose: (o) => _run((c) => c.choose(date, o), confirm: true),
+        onBack: () => setState(() => _choosing = false),
+      );
     } else {
-      body = [
-        if (entry != null) ...[
-          _OutfitTile(
-            key: const Key('calendar.sheet.outfit'),
-            outfit: entry.outfit,
-            trailing: LucideGlyph.chevronRight,
-            onExpired: ref.read(calendarControllerProvider.notifier).refreshImages,
-            onTap: () {
-              Navigator.of(context).pop();
-              context.push(AtlasRoutes.outfitDetail(entry.outfit.id));
-            },
-          ),
-          const SizedBox(height: AtlasSpacing.md),
-          if (canWorn)
-            entry.worn
-                ? _WornRow(busy: busy, onUndo: () => _run((c) => c.setWorn(date, worn: false)))
-                : LooklyPillButton(
-                    key: const Key('calendar.sheet.worn'),
-                    label: 'Kiydim',
-                    glyph: LucideGlyph.circleCheck,
-                    expand: true,
-                    loading: busy,
-                    onPressed: busy ? null : () => _run((c) => c.setWorn(date, worn: true), confirm: true),
-                  ),
-          if (open) ...[
-            const SizedBox(height: AtlasSpacing.xs),
+      body = SliverList.list(
+        children: [
+          if (entry != null) ...[
+            _OutfitTile(
+              key: const Key('calendar.sheet.outfit'),
+              outfit: entry.outfit,
+              trailing: LucideGlyph.chevronRight,
+              onExpired: ref.read(calendarControllerProvider.notifier).refreshImages,
+              onTap: () {
+                Navigator.of(context).pop();
+                context.push(AtlasRoutes.outfitDetail(entry.outfit.id));
+              },
+            ),
+            const SizedBox(height: AtlasSpacing.md),
+            if (canWorn)
+              entry.worn
+                  ? _WornRow(busy: busy, onUndo: () => _run((c) => c.setWorn(date, worn: false)))
+                  : LooklyPillButton(
+                      key: const Key('calendar.sheet.worn'),
+                      label: 'Kiydim',
+                      glyph: LucideGlyph.circleCheck,
+                      expand: true,
+                      loading: busy,
+                      onPressed: busy ? null : () => _run((c) => c.setWorn(date, worn: true), confirm: true),
+                    ),
+            if (open) ...[
+              const SizedBox(height: AtlasSpacing.xs),
+              LooklyPillButton(
+                key: const Key('calendar.sheet.change'),
+                label: 'Almashtirish',
+                glyph: LucideGlyph.refresh,
+                filled: false,
+                expand: true,
+                onPressed: busy ? null : () => setState(() => _choosing = true),
+              ),
+              const SizedBox(height: AtlasSpacing.xs),
+              LooklyPillButton(
+                key: const Key('calendar.sheet.remove'),
+                label: 'Olib tashlash',
+                glyph: LucideGlyph.trash,
+                filled: false,
+                danger: true,
+                expand: true,
+                onPressed: busy ? null : () => _run((c) => c.clear(date)),
+              ),
+            ],
+          ] else if (open) ...[
+            Text(
+              date.isBefore(s.today)
+                  ? 'Shu kuni nima kiygan edingiz? Tanlagan obrazingiz kiyilgan deb belgilanadi.'
+                  : 'Shu kunga saqlangan obrazlaringizdan birini qo‘ying.',
+              style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+            ),
+            const SizedBox(height: AtlasSpacing.md),
             LooklyPillButton(
-              key: const Key('calendar.sheet.change'),
-              label: 'Almashtirish',
-              glyph: LucideGlyph.refresh,
-              filled: false,
+              key: const Key('calendar.sheet.choose'),
+              label: 'Obraz tanlash',
+              glyph: LucideGlyph.plus,
               expand: true,
               onPressed: busy ? null : () => setState(() => _choosing = true),
             ),
-            const SizedBox(height: AtlasSpacing.xs),
-            LooklyPillButton(
-              key: const Key('calendar.sheet.remove'),
-              label: 'Olib tashlash',
-              glyph: LucideGlyph.trash,
-              filled: false,
-              danger: true,
-              expand: true,
-              onPressed: busy ? null : () => _run((c) => c.clear(date)),
-            ),
           ],
-        ] else if (open) ...[
-          Text(
-            date.isBefore(s.today)
-                ? 'Shu kuni nima kiygan edingiz? Tanlagan obrazingiz kiyilgan deb belgilanadi.'
-                : 'Shu kunga saqlangan obrazlaringizdan birini qo‘ying.',
-            style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
-          ),
-          const SizedBox(height: AtlasSpacing.md),
-          LooklyPillButton(
-            key: const Key('calendar.sheet.choose'),
-            label: 'Obraz tanlash',
-            glyph: LucideGlyph.plus,
-            expand: true,
-            onPressed: busy ? null : () => setState(() => _choosing = true),
-          ),
-        ],
-        if (!open)
-          Padding(
-            padding: EdgeInsets.only(top: entry == null ? 0 : AtlasSpacing.xs),
-            child: Text(
-              key: const Key('calendar.sheet.readOnly'),
-              date.isBefore(s.today)
-                  ? 'O‘tgan 30 kundan oldingi kunlarni faqat ko‘rish mumkin.'
-                  : 'Obrazni 60 kungacha oldindan rejalashtirish mumkin.',
-              style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
-            ),
-          ),
-      ];
-    }
-
-    return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: maxHeight),
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(
-          AtlasSpacing.screen,
-          0,
-          AtlasSpacing.screen,
-          AtlasSpacing.lg + MediaQuery.viewPaddingOf(context).bottom,
-        ),
-        child: Column(
-          key: Key('calendar.sheet.$date'),
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(
-              header: true,
+          if (!open)
+            Padding(
+              padding: EdgeInsets.only(top: entry == null ? 0 : AtlasSpacing.xs),
               child: Text(
-                isToday ? 'Bugun, ${uzbekDayMonth(_local(date))}' : uzbekDate(_local(date)),
-                style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                key: const Key('calendar.sheet.readOnly'),
+                date.isBefore(s.today)
+                    ? 'O‘tgan 30 kundan oldingi kunlarni faqat ko‘rish mumkin.'
+                    : 'Obrazni 60 kungacha oldindan rejalashtirish mumkin.',
+                style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
               ),
             ),
-            const SizedBox(height: AtlasSpacing.md),
-            ...body,
-            if (_error case final error?) ...[
-              const SizedBox(height: AtlasSpacing.sm),
-              Semantics(
+        ],
+      );
+    }
+
+    // Slivers: the saved-outfit picker builds only the tiles in view; the
+    // sheet still sizes itself to short content (shrinkWrap). The reason a
+    // change was refused sits below the scrolling part, so it is in view
+    // and announced wherever the list was scrolled to.
+    final bottom = AtlasSpacing.lg + MediaQuery.viewPaddingOf(context).bottom;
+    final error = _error;
+    return ConstrainedBox(
+      constraints: BoxConstraints(maxHeight: maxHeight),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Flexible(
+            child: CustomScrollView(
+              key: Key('calendar.sheet.$date'),
+              shrinkWrap: true,
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(
+                    AtlasSpacing.screen,
+                    0,
+                    AtlasSpacing.screen,
+                    error == null ? bottom : AtlasSpacing.sm,
+                  ),
+                  sliver: SliverMainAxisGroup(
+                    slivers: [
+                      SliverToBoxAdapter(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            isToday ? 'Bugun, ${uzbekDayMonth(_local(date))}' : uzbekDate(_local(date)),
+                            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                          ),
+                        ),
+                      ),
+                      const SliverToBoxAdapter(child: SizedBox(height: AtlasSpacing.md)),
+                      body,
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (error != null)
+            Padding(
+              padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, bottom),
+              child: Semantics(
                 liveRegion: true,
                 child: Text(
                   error,
@@ -502,9 +523,8 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                   style: text.bodyMedium?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
                 ),
               ),
-            ],
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }
@@ -613,7 +633,7 @@ class _OutfitTile extends StatelessWidget {
   }
 }
 
-/// The saved outfits to choose from.
+/// The saved outfits to choose from, as slivers of the day sheet.
 class _Picker extends ConsumerWidget {
   const _Picker({
     required this.past,
@@ -660,67 +680,76 @@ class _Picker extends ConsumerWidget {
     );
     final Widget content;
     if (s.status == OutfitListStatus.loading) {
-      content = const SizedBox(height: 200, child: LoadingView());
+      content = const SliverToBoxAdapter(child: SizedBox(height: 200, child: LoadingView()));
     } else if (s.status == OutfitListStatus.failed) {
-      content = s.failure is NoNetworkFailure
-          ? OfflineStateView(onRetry: ref.read(provider.notifier).refresh)
-          : ErrorStateView(
-              message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.',
-              onRetry: ref.read(provider.notifier).refresh,
-            );
+      content = SliverToBoxAdapter(
+        child: s.failure is NoNetworkFailure
+            ? OfflineStateView(onRetry: ref.read(provider.notifier).refresh)
+            : ErrorStateView(
+                message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.',
+                onRetry: ref.read(provider.notifier).refresh,
+              ),
+      );
     } else if (s.outfits.isEmpty) {
-      content = Column(
-        key: const Key('calendar.picker.empty'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Avval obrazni saqlang: Tavsiya bo‘limida yoqqan obrazingizni saqlang, keyin uni kunga qo‘yasiz.',
-            style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
-          ),
-          const SizedBox(height: AtlasSpacing.md),
-          LooklyPillButton(
-            key: const Key('calendar.picker.suggest'),
-            label: 'Tavsiyaga o‘tish',
-            glyph: LucideGlyph.sparkles,
-            expand: true,
-            onPressed: () {
-              Navigator.of(context).pop();
-              ref.read(outfitsTabProvider.notifier).show(OutfitsTab.suggest);
+      content = SliverToBoxAdapter(
+        child: Column(
+          key: const Key('calendar.picker.empty'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Avval obrazni saqlang: Tavsiya bo‘limida yoqqan obrazingizni saqlang, keyin uni kunga qo‘yasiz.',
+              style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+            ),
+            const SizedBox(height: AtlasSpacing.md),
+            LooklyPillButton(
+              key: const Key('calendar.picker.suggest'),
+              label: 'Tavsiyaga o‘tish',
+              glyph: LucideGlyph.sparkles,
+              expand: true,
+              onPressed: () {
+                Navigator.of(context).pop();
+                ref.read(outfitsTabProvider.notifier).show(OutfitsTab.suggest);
+              },
+            ),
+          ],
+        ),
+      );
+    } else {
+      final outfits = s.outfits;
+      content = SliverMainAxisGroup(
+        slivers: [
+          if (past)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
+                child: Text(
+                  'Tanlagan obrazingiz kiyilgan deb belgilanadi.',
+                  style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                ),
+              ),
+            ),
+          SliverList.separated(
+            itemCount: outfits.length,
+            separatorBuilder: (_, _) => const SizedBox(height: AtlasSpacing.xs),
+            itemBuilder: (_, i) {
+              final o = outfits[i];
+              return _OutfitTile(
+                key: Key('calendar.picker.${o.id}'),
+                outfit: o,
+                selected: o.id == currentId,
+                trailing: null,
+                onExpired: ref.read(provider.notifier).refreshImages,
+                onTap: busy || o.id == currentId ? null : () => onChoose(o),
+              );
             },
           ),
         ],
       );
-    } else {
-      content = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (past)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
-              child: Text(
-                'Tanlagan obrazingiz kiyilgan deb belgilanadi.',
-                style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
-              ),
-            ),
-          for (final (i, o) in s.outfits.indexed) ...[
-            if (i > 0) const SizedBox(height: AtlasSpacing.xs),
-            _OutfitTile(
-              key: Key('calendar.picker.${o.id}'),
-              outfit: o,
-              selected: o.id == currentId,
-              trailing: null,
-              onExpired: ref.read(provider.notifier).refreshImages,
-              onTap: busy || o.id == currentId ? null : () => onChoose(o),
-            ),
-          ],
-        ],
-      );
     }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        header,
-        const SizedBox(height: AtlasSpacing.xs),
+    return SliverMainAxisGroup(
+      slivers: [
+        SliverToBoxAdapter(child: header),
+        const SliverToBoxAdapter(child: SizedBox(height: AtlasSpacing.xs)),
         content,
       ],
     );

@@ -116,6 +116,25 @@ void main() {
     expect(find.text('Assalomu alaykum!'), findsOneWidget);
   });
 
+  testWidgets('chat: a long conversation builds only the messages in view; the newest shows', (tester) async {
+    final app = StylistApp(tester);
+    await app.start();
+    final messages = [for (var i = 0; i < 120; i++) (i.isEven ? 'user' : 'assistant', 'Xabar $i')];
+    final json = conversationJson('c1', messages);
+    final start = DateTime.utc(2026, 10, 5, 10);
+    for (final (i, m) in ((json['conversation']! as Map)['messages']! as List).indexed) {
+      (m as Map)['createdAt'] = start.add(Duration(minutes: i)).toIso8601String();
+    }
+    app.h.backend.handlers['${P.conversations}/c1'] = (_) => JsonReply(200, json);
+    await app.tap(find.byKey(const Key('stylist.conversation.c1')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.text('Xabar 119'), findsOneWidget);
+    final built = find.textContaining(RegExp(r'^Xabar \d+$'), skipOffstage: false).evaluate().length;
+    expect(built, lessThan(40), reason: 'every message was built, not only those in view');
+    expect(find.text('Xabar 0', skipOffstage: false), findsNothing);
+  });
+
   testWidgets('list: a failed refresh keeps the conversations and says so, with a retry', (tester) async {
     final app = StylistApp(tester);
     await app.start();

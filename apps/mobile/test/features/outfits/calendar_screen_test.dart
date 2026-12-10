@@ -209,6 +209,68 @@ void main() {
     expect(find.bySemanticsLabel('Shanba, 12-dekabr, Ofis kuni, rejalashtirilgan'), findsOneWidget);
   });
 
+  testWidgets('many saved outfits: the picker builds only the tiles in view; the last one can be chosen', (
+    tester,
+  ) async {
+    final server = CalendarServer(saved: [for (var i = 0; i < 50; i++) 'o$i']);
+    final (h, _) = await openCalendar(tester, server);
+    await tapDay(tester, '2026-12-12');
+    await tapKey(tester, 'calendar.sheet.choose');
+    expect(find.byKey(const Key('calendar.picker.o0')), findsOneWidget);
+    final built = find
+        .byWidgetPredicate((w) => '${w.key}'.contains('calendar.picker.o'), skipOffstage: false)
+        .evaluate()
+        .length;
+    expect(built, lessThan(25), reason: 'every saved outfit was built, not only those in view');
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('calendar.picker.o49')),
+      300,
+      scrollable: find.descendant(
+        of: find.byKey(const Key('calendar.sheet.2026-12-12')),
+        matching: find.byType(Scrollable),
+      ),
+    );
+    await tapKey(tester, 'calendar.picker.o49');
+    expect(writes(h).single[2], {'outfitId': 'o49', 'worn': false});
+  });
+
+  testWidgets('many saved outfits: a refused choice says why in view, wherever the list was scrolled, announced', (
+    tester,
+  ) async {
+    final server = CalendarServer(saved: [for (var i = 0; i < 50; i++) 'o$i'])
+      ..failWrites = JsonReply(503, {
+        'error': 'Xizmat vaqtincha ishlamayapti',
+        'code': 'SERVICE_UNAVAILABLE',
+        'requestId': 'r',
+      });
+    await openCalendar(tester, server);
+    await tapDay(tester, '2026-12-12');
+    await tapKey(tester, 'calendar.sheet.choose');
+    final sheet = find.byKey(const Key('calendar.sheet.2026-12-12'));
+    final view = tester.getRect(find.byType(Scaffold).first);
+    final error = find.byKey(const Key('calendar.sheet.error'));
+    for (final id in ['o0', 'o30']) {
+      await tester.scrollUntilVisible(
+        find.byKey(Key('calendar.picker.$id')),
+        300,
+        scrollable: find.descendant(of: sheet, matching: find.byType(Scrollable)),
+      );
+      await tapKey(tester, 'calendar.picker.$id');
+      expect(error, findsOneWidget, reason: 'after choosing $id the reason is not on screen');
+      final at = tester.getRect(error);
+      expect(view.contains(at.topLeft) && view.contains(at.bottomRight), isTrue, reason: 'choosing $id: $at');
+      expect(
+        find.ancestor(
+          of: error,
+          matching: find.byWidgetPredicate((w) => w is Semantics && w.properties.liveRegion == true),
+        ),
+        findsOneWidget,
+      );
+    }
+    expect(find.text('Xizmat vaqtincha ishlamayapti'), findsOneWidget);
+    expect(sheet, findsOneWidget, reason: 'the sheet stays open on a refused choice');
+  });
+
   testWidgets('today: "Kiydim" marks it worn, "Bekor qilish" takes it back and the plan stays', (tester) async {
     final server = CalendarServer(days: {'2026-12-10': ('o1', false)});
     final (h, _) = await openCalendar(tester, server);

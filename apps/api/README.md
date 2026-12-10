@@ -94,6 +94,20 @@ LOOKLY_TEST_DATABASE_URL=postgresql://user@localhost:5432/lookly_test go test -r
 go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 ```
 
+The performance measurement (F1, `docs/plan/F1.md`) is a release check, not part of every
+push: its limits are times, which a busy CI runner would turn into noise (CI only vets it).
+It seeds 51 users with 500 items, 200 saved outfits, a year of calendar days, a month of
+feedback, a profile and signed-in devices each, checks what each endpoint answers, times
+the main endpoints on the server alone, and fails over a limit or when a statement, in its
+custom or its generic plan, reaches a big table other than by an index on its owner's key:
+
+```bash
+LOOKLY_PERF_PLANS="$PWD/../../docs/plan/F1-query-plans.txt" LOOKLY_TEST_DATABASE_URL=... \
+  go test -count=1 -tags integration,nodynamic,perf -run 'TestPerformance|TestThePlanChecker' -v ./internal/httpapi/
+```
+
+Upload time is the image work: `go test -tags nodynamic -run '^$' -bench BenchmarkPhonePhoto ./internal/imaging/`.
+
 ## Change a query or the schema
 
 - A query: edit `internal/store/queries/*.sql`, run `scripts/generate.sh`.

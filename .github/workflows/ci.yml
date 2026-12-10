@@ -268,9 +268,16 @@ jobs:
           unformatted=$(gofmt -l .)
           if [ -n "$unformatted" ]; then echo "$unformatted"; exit 1; fi
       - name: Vet
-        run: go vet -tags nodynamic ./... && go vet -tags integration,nodynamic ./...
+        # The perf tag adds the release's performance measurement
+        # (docs/plan/F1.md): compiled and vetted here, run by hand; only its
+        # plan checker's own test runs in CI (below).
+        run: |
+          go vet -tags nodynamic ./... && go vet -tags integration,nodynamic ./...
+          go vet -tags integration,nodynamic,perf ./internal/httpapi/
       - name: staticcheck
-        run: go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags integration,nodynamic ./...
+        run: |
+          go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags integration,nodynamic ./...
+          go run honnef.co/go/tools/cmd/staticcheck@v0.8.2 -tags integration,nodynamic,perf ./internal/httpapi/
       - name: Tests, with the integration tests against PostgreSQL 16
         # nodynamic: the WebP encoder is the transpiled one, never a libwebp
         # of the runner (ADR 0009); without it the imaging and server tests fail.
@@ -282,6 +289,10 @@ jobs:
           go list ./... | grep -v -x -e lookly/internal/imaging -e lookly/internal/vision \
             | xargs go test -race -tags integration,nodynamic
           go test -race -tags integration,nodynamic ./internal/imaging/ ./internal/vision/
+      - name: The performance measurement's plan checker
+        # Plans written by hand, no seed: seconds. The measurement itself
+        # (TestPerformance) is run by hand before a release.
+        run: go test -count=1 -tags integration,nodynamic,perf -run '^TestThePlanChecker' ./internal/httpapi/
       - name: govulncheck
         run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
       - name: Build

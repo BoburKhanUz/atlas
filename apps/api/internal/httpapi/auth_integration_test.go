@@ -168,6 +168,9 @@ type apiOptions struct {
 	statusStorage func(context.Context) error
 	statusClock   func() time.Time
 	minAppVersion string
+	// tracer sees every statement the server sends to its database (the
+	// performance measurement records the plans of what it ran).
+	tracer pgx.QueryTracer
 }
 
 // api is the server on its own database.
@@ -215,6 +218,16 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	t.Helper()
 	ctx := context.Background()
 	pool := dbtest.Empty(t)
+	if o.tracer != nil {
+		cfg := pool.Config()
+		cfg.ConnConfig.Tracer = o.tracer
+		traced, err := pgxpool.NewWithConfig(ctx, cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(traced.Close) // before the database is dropped
+		pool = traced
+	}
 	if err := migrations.Apply(ctx, pool); err != nil {
 		t.Fatal(err)
 	}

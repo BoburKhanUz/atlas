@@ -297,11 +297,13 @@ class _Messages extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final s = state;
-    final items = <Widget>[
+    // Row builders, oldest first: a row is built only when it scrolls into
+    // view, so a long conversation costs what the screen shows.
+    final items = <Widget Function()>[
       for (final m in s.messages) ...[
-        _Bubble(message: m),
+        () => _Bubble(message: m),
         if (m.showsClothes)
-          _AnswerClothes(
+          () => _AnswerClothes(
             message: m,
             save: s.answerSave?.messageId == m.id ? s.answerSave : null,
             // One save at a time: the other answers' buttons wait.
@@ -310,12 +312,12 @@ class _Messages extends StatelessWidget {
             onImageExpired: onImageExpired,
           ),
       ],
-      if (s.pending != null)
-        _Bubble(
-          message: ChatMessage(role: 'user', content: s.pending!),
+      if (s.pending case final pending?)
+        () => _Bubble(
+          message: ChatMessage(role: 'user', content: pending),
           pending: true,
         ),
-      if (s.send == SendStatus.sending) const _Typing(),
+      if (s.send == SendStatus.sending) () => const _Typing(),
     ];
     if (items.isEmpty) {
       final text = Theme.of(context).textTheme;
@@ -365,13 +367,16 @@ class _Messages extends StatelessWidget {
     // into view on their own.
     return Align(
       alignment: Alignment.topCenter,
-      child: ListView(
+      child: ListView.builder(
         key: const Key('chat.messages'),
         reverse: true,
-        // Few messages sit under the header, not at the bottom.
+        // Few messages sit under the header, not at the bottom. Rows are
+        // still built lazily: once the messages fill the screen the list
+        // takes the full height and builds only the rows in view.
         shrinkWrap: true,
         padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, AtlasSpacing.md),
-        children: items.reversed.toList(),
+        itemCount: items.length,
+        itemBuilder: (_, i) => items[items.length - 1 - i](),
       ),
     );
   }

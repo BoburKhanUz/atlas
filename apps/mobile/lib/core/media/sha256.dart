@@ -1,3 +1,4 @@
+import 'dart:isolate';
 import 'dart:typed_data';
 
 /// SHA-256 (FIPS 180-4) of [data], lower-case hex. Pure Dart, to avoid a
@@ -67,3 +68,8 @@ String sha256Hex(Uint8List data) {
   }
   return h.map((v) => v.toRadixString(16).padLeft(8, '0')).join();
 }
+
+/// [sha256Hex] on another isolate. A prepared photo is up to 8 MB, which
+/// takes longer than many frames to hash on a phone: on the isolate that
+/// runs the screen it would freeze the add-item flow.
+Future<String> sha256HexInBackground(Uint8List data) => Isolate.run(() => sha256Hex(data));

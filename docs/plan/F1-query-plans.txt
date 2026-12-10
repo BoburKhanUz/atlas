@@ -1,0 +1,358 @@
+-- SELECT "day", "outfitId", "worn" FROM "OutfitDay" WHERE "userId" = $1 AND "day" >= $2 AND "day" <= $3 ORDER BY "day"
+-- custom plan
+Index Scan using "OutfitDay_pkey" on "OutfitDay"  (cost=0.29..71.66 rows=30 width=32)
+  Index Cond: (("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text) AND (day >= '2026-11-01'::date) AND (day <= '2026-11-30'::date))
+-- generic plan: the same
+
+-- SELECT c.id, c."userId", c.undertone, c.season, c."contrastLevel", c."recommendedColors", c."neutralColors", c."cautionColors", c."analysisJson", c."createdAt", c."updatedAt", c."analysisVersion", c.confidence, c."undertoneConfidence", c."secondarySeason", c."secondaryConfidence" FROM "UserProfile" p JOIN "ColorProfile" c ON c."id" = p."colorProfileId" AND c."userId" = p."userId" WHERE p."userId" = $1
+-- custom plan
+Nested Loop  (cost=0.00..4.29 rows=1 width=199)
+  Join Filter: (c.id = p."colorProfileId")
+  ->  Seq Scan on "UserProfile" p  (cost=0.00..1.64 rows=1 width=41)
+        Filter: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+  ->  Seq Scan on "ColorProfile" c  (cost=0.00..2.64 rows=1 width=199)
+        Filter: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- custom plan with scans discouraged (UserProfile, ColorProfile)
+Nested Loop  (cost=0.28..16.33 rows=1 width=199)
+  Join Filter: (c.id = p."colorProfileId")
+  ->  Index Scan using "UserProfile_userId_key" on "UserProfile" p  (cost=0.14..8.16 rows=1 width=41)
+        Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+  ->  Index Scan using "ColorProfile_userId_key" on "ColorProfile" c  (cost=0.14..8.16 rows=1 width=199)
+        Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan: the same
+-- generic plan with scans discouraged (UserProfile, ColorProfile)
+Nested Loop  (cost=0.28..16.33 rows=1 width=199)
+  Join Filter: (c.id = p."colorProfileId")
+  ->  Index Scan using "UserProfile_userId_key" on "UserProfile" p  (cost=0.14..8.16 rows=1 width=41)
+        Index Cond: ("userId" = $1)
+  ->  Index Scan using "ColorProfile_userId_key" on "ColorProfile" c  (cost=0.14..8.16 rows=1 width=199)
+        Index Cond: ("userId" = $1)
+
+-- SELECT "version" FROM "LegalConsent" WHERE "userId" = $1 ORDER BY "acceptedAt" DESC, "id" DESC LIMIT $2
+-- custom plan
+Limit  (cost=1.02..1.03 rows=1 width=53)
+  ->  Sort  (cost=1.02..1.03 rows=1 width=53)
+        Sort Key: "acceptedAt" DESC, id DESC
+        ->  Seq Scan on "LegalConsent"  (cost=0.00..1.01 rows=1 width=53)
+              Filter: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- custom plan with scans discouraged (LegalConsent)
+Limit  (cost=8.15..8.16 rows=1 width=53)
+  ->  Sort  (cost=8.15..8.16 rows=1 width=53)
+        Sort Key: "acceptedAt" DESC, id DESC
+        ->  Index Scan using "LegalConsent_userId_idx" on "LegalConsent"  (cost=0.12..8.14 rows=1 width=53)
+              Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan: the same
+-- generic plan with scans discouraged (LegalConsent)
+Limit  (cost=8.15..8.16 rows=1 width=53)
+  ->  Sort  (cost=8.15..8.16 rows=1 width=53)
+        Sort Key: "acceptedAt" DESC, id DESC
+        ->  Index Scan using "LegalConsent_userId_idx" on "LegalConsent"  (cost=0.12..8.14 rows=1 width=53)
+              Index Cond: ("userId" = $1)
+
+-- SELECT count(*)::int FROM "Outfit" WHERE "userId" = $1 AND "isSaved"
+-- custom plan
+Aggregate  (cost=185.98..185.99 rows=1 width=4)
+  ->  Bitmap Heap Scan on "Outfit"  (cost=6.33..185.48 rows=200 width=0)
+        Recheck Cond: (("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text) AND "isSaved")
+        ->  Bitmap Index Scan on "Outfit_userId_isSaved_idx"  (cost=0.00..6.29 rows=200 width=0)
+              Index Cond: (("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text) AND ("isSaved" = true))
+-- generic plan: the same
+
+-- SELECT oi."id", oi."outfitId", oi."wardrobeItemId", oi."role", w."category", w."subcategory", w."colors", w."style", w."material", w."season" FROM "OutfitItem" oi JOIN "Outfit" o ON o."id" = oi."outfitId" AND o."userId" = $1 JOIN "WardrobeItem" w ON w."id" = oi."wardrobeItemId" AND w."userId" = $1 WHERE oi."outfitId" = ANY($2::text[]) ORDER BY oi."outfitId", oi."createdAt", oi."id"
+-- custom plan
+Sort  (cost=521.95..521.96 rows=1 width=189)
+  Sort Key: oi."outfitId", oi."createdAt", oi.id
+  ->  Nested Loop  (cost=188.18..521.94 rows=1 width=189)
+        ->  Hash Join  (cost=187.76..500.62 rows=3 width=98)
+              Hash Cond: (oi."outfitId" = o.id)
+              ->  Index Scan using "OutfitItem_outfitId_idx" on "OutfitItem" oi  (cost=0.29..312.74 rows=150 width=98)
+                    Index Cond: ("outfitId" = ANY ('{cpw99ikxi0u2s3jkoaupsp2hi_outfit_1,cpw99ikxi0u2s3jkoaupsp2hi_outfit_2,cpw99ikxi0u2s3jkoaupsp2hi_outfit_3,cpw99ikxi0u2s3jkoaupsp2hi_outfit_4,cpw99ikxi0u2s3jkoaupsp2hi_outfit_5,cpw99ikxi0u2s3jkoaupsp2hi_outfit_6,cpw99ikxi0u2s3jkoaupsp2hi_outfit_7,cpw99ikxi0u2s3jkoaupsp2hi_outfit_8,cpw99ikxi0u2s3jkoaupsp2hi_outfit_9,cpw99ikxi0u2s3jkoaupsp2hi_outfit_10,cpw99ikxi0u2s3jkoaupsp2hi_outfit_11,cpw99ikxi0u2s3jkoaupsp2hi_outfit_12,cpw99ikxi0u2s3jkoaupsp2hi_outfit_13,cpw99ikxi0u2s3jkoaupsp2hi_outfit_14,cpw99ikxi0u2s3jkoaupsp2hi_outfit_15,cpw99ikxi0u2s3jkoaupsp2hi_outfit_16,cpw99ikxi0u2s3jkoaupsp2hi_outfit_17,cpw99ikxi0u2s3jkoaupsp2hi_outfit_18,cpw99ikxi0u2s3jkoaupsp2hi_outfit_19,cpw99ikxi0u2s3jkoaupsp2hi_outfit_20,cpw99ikxi0u2s3jkoaupsp2hi_outfit_21,cpw99ikxi0u2s3jkoaupsp2hi_outfit_22,cpw99ikxi0u2s3jkoaupsp2hi_outfit_23,cpw99ikxi0u2s3jkoaupsp2hi_outfit_24,cpw99ikxi0u2s3jkoaupsp2hi_outfit_25,cpw99ikxi0u2s3jkoaupsp2hi_outfit_26,cpw99ikxi0u2s3jkoaupsp2hi_outfit_27,cpw99ikxi0u2s3jkoaupsp2hi_outfit_28,cpw99ikxi0u2s3jkoaupsp2hi_outfit_29,cpw99ikxi0u2s3jkoaupsp2hi_outfit_30,cpw99ikxi0u2s3jkoaupsp2hi_outfit_31,cpw99ikxi0u2s3jkoaupsp2hi_outfit_32,cpw99ikxi0u2s3jkoaupsp2hi_outfit_33,cpw99ikxi0u2s3jkoaupsp2hi_outfit_34,cpw99ikxi0u2s3jkoaupsp2hi_outfit_35,cpw99ikxi0u2s3jkoaupsp2hi_outfit_36,cpw99ikxi0u2s3jkoaupsp2hi_outfit_37,cpw99ikxi0u2s3jkoaupsp2hi_outfit_38,cpw99ikxi0u2s3jkoaupsp2hi_outfit_39,cpw99ikxi0u2s3jkoaupsp2hi_outfit_40,cpw99ikxi0u2s3jkoaupsp2hi_outfit_41,cpw99ikxi0u2s3jkoaupsp2hi_outfit_42,cpw99ikxi0u2s3jkoaupsp2hi_outfit_43,cpw99ikxi0u2s3jkoaupsp2hi_outfit_44,cpw99ikxi0u2s3jkoaupsp2hi_outfit_45,cpw99ikxi0u2s3jkoaupsp2hi_outfit_46,cpw99ikxi0u2s3jkoaupsp2hi_outfit_47,cpw99ikxi0u2s3jkoaupsp2hi_outfit_48,cpw99ikxi0u2s3jkoaupsp2hi_outfit_49,cpw99ikxi0u2s3jkoaupsp2hi_outfit_50}'::text[]))
+              ->  Hash  (cost=184.98..184.98 rows=200 width=27)
+                    ->  Bitmap Heap Scan on "Outfit" o  (cost=5.83..184.98 rows=200 width=27)
+                          Recheck Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+                          ->  Bitmap Index Scan on "Outfit_userId_isSaved_idx"  (cost=0.00..5.79 rows=200 width=0)
+                                Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+        ->  Index Scan using "WardrobeItem_pkey" on "WardrobeItem" w  (cost=0.41..7.10 rows=1 width=116)
+              Index Cond: (id = oi."wardrobeItemId")
+              Filter: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan
+Sort  (cost=267.82..267.83 rows=1 width=189)
+  Sort Key: oi."outfitId", oi."createdAt", oi.id
+  ->  Nested Loop  (cost=79.49..267.81 rows=1 width=189)
+        ->  Hash Join  (cost=79.08..259.48 rows=1 width=98)
+              Hash Cond: (o.id = oi."outfitId")
+              ->  Bitmap Heap Scan on "Outfit" o  (cost=5.83..184.98 rows=200 width=27)
+                    Recheck Cond: ("userId" = $1)
+                    ->  Bitmap Index Scan on "Outfit_userId_isSaved_idx"  (cost=0.00..5.79 rows=200 width=0)
+                          Index Cond: ("userId" = $1)
+              ->  Hash  (cost=72.87..72.87 rows=30 width=98)
+                    ->  Index Scan using "OutfitItem_outfitId_idx" on "OutfitItem" oi  (cost=0.29..72.87 rows=30 width=98)
+                          Index Cond: ("outfitId" = ANY ($2))
+        ->  Index Scan using "WardrobeItem_userId_id_idx" on "WardrobeItem" w  (cost=0.41..8.30 rows=1 width=116)
+              Index Cond: (("userId" = $1) AND (id = oi."wardrobeItemId"))
+
+-- INSERT INTO "OutfitGeneration" ("at", "userId", "occasion", "outfits") VALUES (atlas_now() AT TIME ZONE 'UTC', $1, $2, $3)
+-- custom plan
+Insert on "OutfitGeneration"  (cost=0.00..0.27 rows=0 width=0)
+  ->  Result  (cost=0.00..0.27 rows=1 width=84)
+-- generic plan: the same
+
+-- SELECT oi."outfitId", w."id" AS item_id, w."category" FROM "OutfitItem" oi JOIN "Outfit" o ON o."id" = oi."outfitId" AND o."userId" = $1 JOIN "WardrobeItem" w ON w."id" = oi."wardrobeItemId" AND w."userId" = $1 WHERE oi."outfitId" = ANY($2::text[]) ORDER BY oi."outfitId", oi."createdAt", oi."id"
+-- custom plan
+Sort  (cost=401.93..401.94 rows=1 width=99)
+  Sort Key: oi."outfitId", oi."createdAt", oi.id
+  ->  Nested Loop  (cost=188.18..401.92 rows=1 width=99)
+        ->  Hash Join  (cost=187.76..386.72 rows=2 width=93)
+              Hash Cond: (oi."outfitId" = o.id)
+              ->  Index Scan using "OutfitItem_outfitId_idx" on "OutfitItem" oi  (cost=0.29..199.00 rows=90 width=93)
+                    Index Cond: ("outfitId" = ANY ('{cpw99ikxi0u2s3jkoaupsp2hi_outfit_1,cpw99ikxi0u2s3jkoaupsp2hi_outfit_2,cpw99ikxi0u2s3jkoaupsp2hi_outfit_3,cpw99ikxi0u2s3jkoaupsp2hi_outfit_4,cpw99ikxi0u2s3jkoaupsp2hi_outfit_5,cpw99ikxi0u2s3jkoaupsp2hi_outfit_6,cpw99ikxi0u2s3jkoaupsp2hi_outfit_7,cpw99ikxi0u2s3jkoaupsp2hi_outfit_8,cpw99ikxi0u2s3jkoaupsp2hi_outfit_9,cpw99ikxi0u2s3jkoaupsp2hi_outfit_10,cpw99ikxi0u2s3jkoaupsp2hi_outfit_11,cpw99ikxi0u2s3jkoaupsp2hi_outfit_12,cpw99ikxi0u2s3jkoaupsp2hi_outfit_13,cpw99ikxi0u2s3jkoaupsp2hi_outfit_14,cpw99ikxi0u2s3jkoaupsp2hi_outfit_15,cpw99ikxi0u2s3jkoaupsp2hi_outfit_16,cpw99ikxi0u2s3jkoaupsp2hi_outfit_17,cpw99ikxi0u2s3jkoaupsp2hi_outfit_18,cpw99ikxi0u2s3jkoaupsp2hi_outfit_19,cpw99ikxi0u2s3jkoaupsp2hi_outfit_20,cpw99ikxi0u2s3jkoaupsp2hi_outfit_21,cpw99ikxi0u2s3jkoaupsp2hi_outfit_22,cpw99ikxi0u2s3jkoaupsp2hi_outfit_23,cpw99ikxi0u2s3jkoaupsp2hi_outfit_24,cpw99ikxi0u2s3jkoaupsp2hi_outfit_25,cpw99ikxi0u2s3jkoaupsp2hi_outfit_26,cpw99ikxi0u2s3jkoaupsp2hi_outfit_27,cpw99ikxi0u2s3jkoaupsp2hi_outfit_28,cpw99ikxi0u2s3jkoaupsp2hi_outfit_29,cpw99ikxi0u2s3jkoaupsp2hi_outfit_30}'::text[]))
+              ->  Hash  (cost=184.98..184.98 rows=200 width=27)
+                    ->  Bitmap Heap Scan on "Outfit" o  (cost=5.83..184.98 rows=200 width=27)
+                          Recheck Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+                          ->  Bitmap Index Scan on "Outfit_userId_isSaved_idx"  (cost=0.00..5.79 rows=200 width=0)
+                                Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+        ->  Index Scan using "WardrobeItem_pkey" on "WardrobeItem" w  (cost=0.41..7.59 rows=1 width=31)
+              Index Cond: (id = oi."wardrobeItemId")
+              Filter: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan
+Sort  (cost=267.82..267.83 rows=1 width=99)
+  Sort Key: oi."outfitId", oi."createdAt", oi.id
+  ->  Nested Loop  (cost=79.49..267.81 rows=1 width=99)
+        ->  Hash Join  (cost=79.08..259.48 rows=1 width=93)
+              Hash Cond: (o.id = oi."outfitId")
+              ->  Bitmap Heap Scan on "Outfit" o  (cost=5.83..184.98 rows=200 width=27)
+                    Recheck Cond: ("userId" = $1)
+                    ->  Bitmap Index Scan on "Outfit_userId_isSaved_idx"  (cost=0.00..5.79 rows=200 width=0)
+                          Index Cond: ("userId" = $1)
+              ->  Hash  (cost=72.87..72.87 rows=30 width=93)
+                    ->  Index Scan using "OutfitItem_outfitId_idx" on "OutfitItem" oi  (cost=0.29..72.87 rows=30 width=93)
+                          Index Cond: ("outfitId" = ANY ($2))
+        ->  Index Scan using "WardrobeItem_userId_id_idx" on "WardrobeItem" w  (cost=0.41..8.30 rows=1 width=31)
+              Index Cond: (("userId" = $1) AND (id = oi."wardrobeItemId"))
+
+-- SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt" FROM "Outfit" WHERE "userId" = $1 AND (NOT $2::boolean OR "isSaved") ORDER BY "createdAt" DESC, "id" DESC LIMIT $3
+-- custom plan
+Limit  (cost=192.12..192.25 rows=50 width=127)
+  ->  Sort  (cost=192.12..192.62 rows=200 width=127)
+        Sort Key: "createdAt" DESC, id DESC
+        ->  Bitmap Heap Scan on "Outfit"  (cost=6.33..185.48 rows=200 width=127)
+              Recheck Cond: (("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text) AND "isSaved")
+              ->  Bitmap Index Scan on "Outfit_userId_isSaved_idx"  (cost=0.00..6.29 rows=200 width=0)
+                    Index Cond: (("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text) AND ("isSaved" = true))
+-- generic plan: the same
+
+-- SELECT id, "userId", category, subcategory, colors, pattern, material, "sleeveLength", fit, style, season, gender, formality, confidences, "wasCorrected", "correctionLog", "createdAt", "updatedAt", "analysisModel", "analysisProvider", "analysisRawConfidences", "analysisVersion", "analyzedAt" FROM "WardrobeItem" i WHERE i."userId" = $1 AND ($2::text IS NULL OR i."category" = $2::text) AND ($3::text IS NULL OR (i."createdAt", i."id") < (SELECT c."createdAt", c."id" FROM "WardrobeItem" c WHERE c."id" = $3::text AND c."userId" = $1)) ORDER BY i."createdAt" DESC, i."id" DESC LIMIT $4
+-- custom plan
+Limit  (cost=0.41..167.55 rows=101 width=429)
+  ->  Index Scan Backward using "WardrobeItem_userId_createdAt_id_idx" on "WardrobeItem" i  (cost=0.41..827.81 rows=500 width=429)
+        Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan
+Limit  (cost=8.84..82.18 rows=3 width=429)
+  InitPlan 1 (returns $0,$1)
+    ->  Index Scan using "WardrobeItem_userId_id_idx" on "WardrobeItem" c  (cost=0.41..8.43 rows=1 width=33)
+          Index Cond: (("userId" = $1) AND (id = $3))
+  ->  Index Scan Backward using "WardrobeItem_userId_createdAt_id_idx" on "WardrobeItem" i  (cost=0.41..831.56 rows=34 width=429)
+        Index Cond: ("userId" = $1)
+        Filter: ((($2 IS NULL) OR (category = $2)) AND (($3 IS NULL) OR (ROW("createdAt", id) < ROW($0, $1))))
+
+-- SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt" FROM "Outfit" WHERE "userId" = $1 AND "id" = ANY($2::text[])
+-- custom plan
+Bitmap Heap Scan on "Outfit"  (cost=122.89..126.90 rows=1 width=127)
+  Recheck Cond: (("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text) AND (id = ANY ('{cpw99ikxi0u2s3jkoaupsp2hi_outfit_100,cpw99ikxi0u2s3jkoaupsp2hi_outfit_99,cpw99ikxi0u2s3jkoaupsp2hi_outfit_98,cpw99ikxi0u2s3jkoaupsp2hi_outfit_97,cpw99ikxi0u2s3jkoaupsp2hi_outfit_96,cpw99ikxi0u2s3jkoaupsp2hi_outfit_95,cpw99ikxi0u2s3jkoaupsp2hi_outfit_94,cpw99ikxi0u2s3jkoaupsp2hi_outfit_93,cpw99ikxi0u2s3jkoaupsp2hi_outfit_92,cpw99ikxi0u2s3jkoaupsp2hi_outfit_91,cpw99ikxi0u2s3jkoaupsp2hi_outfit_90,cpw99ikxi0u2s3jkoaupsp2hi_outfit_89,cpw99ikxi0u2s3jkoaupsp2hi_outfit_88,cpw99ikxi0u2s3jkoaupsp2hi_outfit_87,cpw99ikxi0u2s3jkoaupsp2hi_outfit_86,cpw99ikxi0u2s3jkoaupsp2hi_outfit_85,cpw99ikxi0u2s3jkoaupsp2hi_outfit_84,cpw99ikxi0u2s3jkoaupsp2hi_outfit_83,cpw99ikxi0u2s3jkoaupsp2hi_outfit_82,cpw99ikxi0u2s3jkoaupsp2hi_outfit_81,cpw99ikxi0u2s3jkoaupsp2hi_outfit_80,cpw99ikxi0u2s3jkoaupsp2hi_outfit_79,cpw99ikxi0u2s3jkoaupsp2hi_outfit_78,cpw99ikxi0u2s3jkoaupsp2hi_outfit_77,cpw99ikxi0u2s3jkoaupsp2hi_outfit_76,cpw99ikxi0u2s3jkoaupsp2hi_outfit_75,cpw99ikxi0u2s3jkoaupsp2hi_outfit_74,cpw99ikxi0u2s3jkoaupsp2hi_outfit_73,cpw99ikxi0u2s3jkoaupsp2hi_outfit_72,cpw99ikxi0u2s3jkoaupsp2hi_outfit_71}'::text[])))
+  ->  BitmapAnd  (cost=122.81..122.81 rows=1 width=0)
+        ->  Bitmap Index Scan on "Outfit_userId_isSaved_idx"  (cost=0.00..5.79 rows=200 width=0)
+              Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+        ->  Bitmap Index Scan on "Outfit_pkey"  (cost=0.00..116.77 rows=30 width=0)
+              Index Cond: (id = ANY ('{cpw99ikxi0u2s3jkoaupsp2hi_outfit_100,cpw99ikxi0u2s3jkoaupsp2hi_outfit_99,cpw99ikxi0u2s3jkoaupsp2hi_outfit_98,cpw99ikxi0u2s3jkoaupsp2hi_outfit_97,cpw99ikxi0u2s3jkoaupsp2hi_outfit_96,cpw99ikxi0u2s3jkoaupsp2hi_outfit_95,cpw99ikxi0u2s3jkoaupsp2hi_outfit_94,cpw99ikxi0u2s3jkoaupsp2hi_outfit_93,cpw99ikxi0u2s3jkoaupsp2hi_outfit_92,cpw99ikxi0u2s3jkoaupsp2hi_outfit_91,cpw99ikxi0u2s3jkoaupsp2hi_outfit_90,cpw99ikxi0u2s3jkoaupsp2hi_outfit_89,cpw99ikxi0u2s3jkoaupsp2hi_outfit_88,cpw99ikxi0u2s3jkoaupsp2hi_outfit_87,cpw99ikxi0u2s3jkoaupsp2hi_outfit_86,cpw99ikxi0u2s3jkoaupsp2hi_outfit_85,cpw99ikxi0u2s3jkoaupsp2hi_outfit_84,cpw99ikxi0u2s3jkoaupsp2hi_outfit_83,cpw99ikxi0u2s3jkoaupsp2hi_outfit_82,cpw99ikxi0u2s3jkoaupsp2hi_outfit_81,cpw99ikxi0u2s3jkoaupsp2hi_outfit_80,cpw99ikxi0u2s3jkoaupsp2hi_outfit_79,cpw99ikxi0u2s3jkoaupsp2hi_outfit_78,cpw99ikxi0u2s3jkoaupsp2hi_outfit_77,cpw99ikxi0u2s3jkoaupsp2hi_outfit_76,cpw99ikxi0u2s3jkoaupsp2hi_outfit_75,cpw99ikxi0u2s3jkoaupsp2hi_outfit_74,cpw99ikxi0u2s3jkoaupsp2hi_outfit_73,cpw99ikxi0u2s3jkoaupsp2hi_outfit_72,cpw99ikxi0u2s3jkoaupsp2hi_outfit_71}'::text[]))
+-- generic plan: the same
+
+-- SELECT "id", "email", "phone", "name", "createdAt", "birthDate" FROM "User" WHERE "id" = $1
+-- custom plan
+Seq Scan on "User"  (cost=0.00..1.64 rows=1 width=120)
+  Filter: (id = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- custom plan with scans discouraged (User)
+Index Scan using "User_pkey" on "User"  (cost=0.14..8.16 rows=1 width=120)
+  Index Cond: (id = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan: the same
+-- generic plan with scans discouraged (User)
+Index Scan using "User_pkey" on "User"  (cost=0.14..8.16 rows=1 width=120)
+  Index Cond: (id = $1)
+
+-- SELECT f."outfitId", f."feedback" FROM "OutfitFeedback" f WHERE f."userId" = $1 AND f."createdAt" >= atlas_now() - $2::int * interval '1 day' GROUP BY f."outfitId", f."feedback" ORDER BY max(f."createdAt") DESC, f."outfitId", f."feedback" LIMIT $3
+-- custom plan
+Limit  (cost=37.99..38.06 rows=30 width=41)
+  ->  Sort  (cost=37.99..38.06 rows=30 width=41)
+        Sort Key: (max("createdAt")) DESC, "outfitId", feedback
+        ->  HashAggregate  (cost=36.95..37.25 rows=30 width=41)
+              Group Key: "outfitId", feedback
+              ->  Bitmap Heap Scan on "OutfitFeedback" f  (cost=4.51..36.73 rows=30 width=41)
+                    Recheck Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+                    Filter: ("createdAt" >= (atlas_now() - '30 days'::interval))
+                    ->  Bitmap Index Scan on "OutfitFeedback_userId_outfitId_idx"  (cost=0.00..4.50 rows=30 width=0)
+                          Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan
+Limit  (cost=37.41..37.41 rows=1 width=41)
+  ->  Sort  (cost=37.41..37.43 rows=10 width=41)
+        Sort Key: (max("createdAt")) DESC, "outfitId", feedback
+        ->  GroupAggregate  (cost=37.04..37.24 rows=10 width=41)
+              Group Key: "outfitId", feedback
+              ->  Sort  (cost=37.04..37.06 rows=10 width=41)
+                    Sort Key: "outfitId", feedback
+                    ->  Bitmap Heap Scan on "OutfitFeedback" f  (cost=4.50..36.87 rows=10 width=41)
+                          Recheck Cond: ("userId" = $1)
+                          Filter: ("createdAt" >= (atlas_now() - (($2)::double precision * '1 day'::interval)))
+                          ->  Bitmap Index Scan on "OutfitFeedback_userId_outfitId_idx"  (cost=0.00..4.50 rows=30 width=0)
+                                Index Cond: ("userId" = $1)
+
+-- SELECT EXISTS ( SELECT 1 FROM "Session" s JOIN "SessionFamily" f ON f."id" = s."familyId" WHERE s."id" = $1 AND s."userId" = $2 AND f."revokedAt" IS NULL AND NOT EXISTS (SELECT 1 FROM "User" u WHERE u."id" = s."userId" AND u."blockedAt" IS NOT NULL) AND (s."revokedAt" IS NULL OR s."replacedById" IS NOT NULL) ) AS alive
+-- custom plan
+Result  (cost=15.51..15.52 rows=1 width=1)
+  InitPlan 1 (returns $0)
+    ->  Nested Loop Anti Join  (cost=8.31..15.51 rows=1 width=0)
+          ->  Hash Join  (cost=8.31..13.86 rows=1 width=17)
+                Hash Cond: (f.id = s."familyId")
+                ->  Seq Scan on "SessionFamily" f  (cost=0.00..5.01 rows=201 width=26)
+                      Filter: ("revokedAt" IS NULL)
+                ->  Hash  (cost=8.30..8.30 rows=1 width=43)
+                      ->  Index Scan using "Session_userId_idx" on "Session" s  (cost=0.28..8.30 rows=1 width=43)
+                            Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+                            Filter: ((("revokedAt" IS NULL) OR ("replacedById" IS NOT NULL)) AND (id = 'cf5pskd9vw2uznvbbrbn109y7'::text))
+          ->  Seq Scan on "User" u  (cost=0.00..1.64 rows=1 width=17)
+                Filter: (("blockedAt" IS NOT NULL) AND (id = 'cpw99ikxi0u2s3jkoaupsp2hi'::text))
+-- custom plan with scans discouraged (SessionFamily, User)
+Result  (cost=24.84..24.85 rows=1 width=1)
+  InitPlan 1 (returns $1)
+    ->  Nested Loop Anti Join  (cost=0.69..24.84 rows=1 width=0)
+          ->  Nested Loop  (cost=0.55..16.67 rows=1 width=17)
+                ->  Index Scan using "Session_userId_idx" on "Session" s  (cost=0.28..8.30 rows=1 width=43)
+                      Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+                      Filter: ((("revokedAt" IS NULL) OR ("replacedById" IS NOT NULL)) AND (id = 'cf5pskd9vw2uznvbbrbn109y7'::text))
+                ->  Index Scan using "SessionFamily_pkey" on "SessionFamily" f  (cost=0.27..8.29 rows=1 width=26)
+                      Index Cond: (id = s."familyId")
+                      Filter: ("revokedAt" IS NULL)
+          ->  Index Scan using "User_pkey" on "User" u  (cost=0.14..8.16 rows=1 width=17)
+                Index Cond: (id = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+                Filter: ("blockedAt" IS NOT NULL)
+-- generic plan
+Result  (cost=15.51..15.52 rows=1 width=1)
+  InitPlan 1 (returns $0)
+    ->  Nested Loop Anti Join  (cost=8.31..15.51 rows=1 width=0)
+          ->  Hash Join  (cost=8.31..13.86 rows=1 width=17)
+                Hash Cond: (f.id = s."familyId")
+                ->  Seq Scan on "SessionFamily" f  (cost=0.00..5.01 rows=201 width=26)
+                      Filter: ("revokedAt" IS NULL)
+                ->  Hash  (cost=8.30..8.30 rows=1 width=43)
+                      ->  Index Scan using "Session_pkey" on "Session" s  (cost=0.28..8.30 rows=1 width=43)
+                            Index Cond: (id = $1)
+                            Filter: ((("revokedAt" IS NULL) OR ("replacedById" IS NOT NULL)) AND ("userId" = $2))
+          ->  Seq Scan on "User" u  (cost=0.00..1.64 rows=1 width=17)
+                Filter: (("blockedAt" IS NOT NULL) AND (id = $2))
+-- generic plan with scans discouraged (SessionFamily, User)
+Result  (cost=24.84..24.85 rows=1 width=1)
+  InitPlan 1 (returns $1)
+    ->  Nested Loop Anti Join  (cost=0.69..24.84 rows=1 width=0)
+          ->  Nested Loop  (cost=0.55..16.67 rows=1 width=17)
+                ->  Index Scan using "Session_pkey" on "Session" s  (cost=0.28..8.30 rows=1 width=43)
+                      Index Cond: (id = $1)
+                      Filter: ((("revokedAt" IS NULL) OR ("replacedById" IS NOT NULL)) AND ("userId" = $2))
+                ->  Index Scan using "SessionFamily_pkey" on "SessionFamily" f  (cost=0.27..8.29 rows=1 width=26)
+                      Index Cond: (id = s."familyId")
+                      Filter: ("revokedAt" IS NULL)
+          ->  Index Scan using "User_pkey" on "User" u  (cost=0.14..8.16 rows=1 width=17)
+                Index Cond: (id = $2)
+                Filter: ("blockedAt" IS NOT NULL)
+
+-- INSERT INTO "RateLimitBucket" AS b ("key", "count", "resetAt") VALUES ($1, 1, atlas_now() + $2::bigint * interval '1 millisecond') ON CONFLICT ("key") DO UPDATE SET "count" = CASE WHEN b."resetAt" <= atlas_now() THEN 1 ELSE b."count" + 1 END, "resetAt" = CASE WHEN b."resetAt" <= atlas_now() THEN atlas_now() + $2::bigint * interval '1 millisecond' ELSE b."resetAt" END RETURNING "count", "resetAt", atlas_now()::timestamp(3) AS now
+-- custom plan
+Insert on "RateLimitBucket" b  (cost=0.00..0.27 rows=1 width=44)
+  Conflict Resolution: UPDATE
+  Conflict Arbiter Indexes: RateLimitBucket_pkey
+  ->  Result  (cost=0.00..0.27 rows=1 width=44)
+-- generic plan: the same
+
+-- SELECT "id", "email", "phone", "name", "createdAt" FROM "User" WHERE "id" = $1
+-- custom plan
+Seq Scan on "User"  (cost=0.00..1.64 rows=1 width=116)
+  Filter: (id = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- custom plan with scans discouraged (User)
+Index Scan using "User_pkey" on "User"  (cost=0.14..8.16 rows=1 width=116)
+  Index Cond: (id = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan: the same
+-- generic plan with scans discouraged (User)
+Index Scan using "User_pkey" on "User"  (cost=0.14..8.16 rows=1 width=116)
+  Index Cond: (id = $1)
+
+-- SELECT id, "userId", "preferredStyles", "dislikedStyles", "favoriteColors", "dislikedColors", language, "createdAt", "updatedAt" FROM "UserPreferences" WHERE "userId" = $1
+-- custom plan
+Seq Scan on "UserPreferences"  (cost=0.00..1.64 rows=1 width=114)
+  Filter: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- custom plan with scans discouraged (UserPreferences)
+Index Scan using "UserPreferences_userId_key" on "UserPreferences"  (cost=0.14..8.16 rows=1 width=114)
+  Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan: the same
+-- generic plan with scans discouraged (UserPreferences)
+Index Scan using "UserPreferences_userId_key" on "UserPreferences"  (cost=0.14..8.16 rows=1 width=114)
+  Index Cond: ("userId" = $1)
+
+-- SELECT id, "userId", gender, "ageRange", height, weight, "bodyShape", "skinTone", "skinUndertone", "hairColor", "eyeColor", "clothingSize", "preferredFit", "typicalBudget", "colorProfileId", "createdAt", "updatedAt" FROM "UserProfile" WHERE "userId" = $1
+-- custom plan
+Seq Scan on "UserProfile"  (cost=0.00..1.64 rows=1 width=339)
+  Filter: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- custom plan with scans discouraged (UserProfile)
+Index Scan using "UserProfile_userId_key" on "UserProfile"  (cost=0.14..8.16 rows=1 width=339)
+  Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan: the same
+-- generic plan with scans discouraged (UserProfile)
+Index Scan using "UserProfile_userId_key" on "UserProfile"  (cost=0.14..8.16 rows=1 width=339)
+  Index Cond: ("userId" = $1)
+
+-- SELECT "id", "category", "subcategory", "colors", "pattern", "material", "sleeveLength", "fit", "style", "season", "gender", "formality" FROM "WardrobeItem" WHERE "userId" = $1 ORDER BY "id" LIMIT $2
+-- custom plan
+Limit  (cost=601.54..602.79 rows=500 width=253)
+  ->  Sort  (cost=601.54..602.79 rows=500 width=253)
+        Sort Key: id
+        ->  Bitmap Heap Scan on "WardrobeItem"  (cost=8.16..579.12 rows=500 width=253)
+              Recheck Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+              ->  Bitmap Index Scan on "WardrobeItem_userId_style_idx"  (cost=0.00..8.04 rows=500 width=0)
+                    Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan
+Limit  (cost=0.41..81.95 rows=50 width=253)
+  ->  Index Scan using "WardrobeItem_userId_id_idx" on "WardrobeItem"  (cost=0.41..815.81 rows=500 width=253)
+        Index Cond: ("userId" = $1)
+
+-- SELECT "id", "category", "colors", "season" FROM "WardrobeItem" WHERE "userId" = $1 ORDER BY "id" LIMIT $2
+-- custom plan
+Limit  (cost=601.54..602.79 rows=500 width=70)
+  ->  Sort  (cost=601.54..602.79 rows=500 width=70)
+        Sort Key: id
+        ->  Bitmap Heap Scan on "WardrobeItem"  (cost=8.16..579.12 rows=500 width=70)
+              Recheck Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+              ->  Bitmap Index Scan on "WardrobeItem_userId_style_idx"  (cost=0.00..8.04 rows=500 width=0)
+                    Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+-- generic plan
+Limit  (cost=0.41..81.95 rows=50 width=70)
+  ->  Index Scan using "WardrobeItem_userId_id_idx" on "WardrobeItem"  (cost=0.41..815.81 rows=500 width=70)
+        Index Cond: ("userId" = $1)
+
+-- SELECT i.id, i."wardrobeItemId", i."storageKey", i."thumbnailKey", i."isPrimary", i.width, i.height, i."createdAt", i.bytes, i."displayKey", i."mimeType", i.sha256 FROM "WardrobeImage" i JOIN "WardrobeItem" w ON w."id" = i."wardrobeItemId" WHERE i."wardrobeItemId" = ANY($1::text[]) AND w."userId" = $2 ORDER BY i."createdAt", i."id"
+-- custom plan
+Sort  (cost=1050.40..1050.40 rows=2 width=296)
+  Sort Key: i."createdAt", i.id
+  ->  Hash Join  (cost=477.53..1050.39 rows=2 width=296)
+        Hash Cond: (w.id = i."wardrobeItemId")
+        ->  Bitmap Heap Scan on "WardrobeItem" w  (cost=8.16..579.12 rows=500 width=25)
+              Recheck Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+              ->  Bitmap Index Scan on "WardrobeItem_userId_style_idx"  (cost=0.00..8.04 rows=500 width=0)
+                    Index Cond: ("userId" = 'cpw99ikxi0u2s3jkoaupsp2hi'::text)
+        ->  Hash  (cost=468.12..468.12 rows=100 width=296)
+              ->  Index Scan using "WardrobeImage_wardrobeItemId_idx" on "WardrobeImage" i  (cost=0.41..468.12 rows=100 width=296)
+                    Index Cond: ("wardrobeItemId" = ANY ('{cpw99ikxi0u2s3jkoaupsp2hi_item_1,cpw99ikxi0u2s3jkoaupsp2hi_item_2,cpw99ikxi0u2s3jkoaupsp2hi_item_3,cpw99ikxi0u2s3jkoaupsp2hi_item_4,cpw99ikxi0u2s3jkoaupsp2hi_item_5,cpw99ikxi0u2s3jkoaupsp2hi_item_6,cpw99ikxi0u2s3jkoaupsp2hi_item_7,cpw99ikxi0u2s3jkoaupsp2hi_item_8,cpw99ikxi0u2s3jkoaupsp2hi_item_9,cpw99ikxi0u2s3jkoaupsp2hi_item_10,cpw99ikxi0u2s3jkoaupsp2hi_item_11,cpw99ikxi0u2s3jkoaupsp2hi_item_12,cpw99ikxi0u2s3jkoaupsp2hi_item_13,cpw99ikxi0u2s3jkoaupsp2hi_item_14,cpw99ikxi0u2s3jkoaupsp2hi_item_15,cpw99ikxi0u2s3jkoaupsp2hi_item_16,cpw99ikxi0u2s3jkoaupsp2hi_item_17,cpw99ikxi0u2s3jkoaupsp2hi_item_18,cpw99ikxi0u2s3jkoaupsp2hi_item_19,cpw99ikxi0u2s3jkoaupsp2hi_item_20,cpw99ikxi0u2s3jkoaupsp2hi_item_21,cpw99ikxi0u2s3jkoaupsp2hi_item_22,cpw99ikxi0u2s3jkoaupsp2hi_item_23,cpw99ikxi0u2s3jkoaupsp2hi_item_24,cpw99ikxi0u2s3jkoaupsp2hi_item_25,cpw99ikxi0u2s3jkoaupsp2hi_item_26,cpw99ikxi0u2s3jkoaupsp2hi_item_27,cpw99ikxi0u2s3jkoaupsp2hi_item_28,cpw99ikxi0u2s3jkoaupsp2hi_item_29,cpw99ikxi0u2s3jkoaupsp2hi_item_30,cpw99ikxi0u2s3jkoaupsp2hi_item_31,cpw99ikxi0u2s3jkoaupsp2hi_item_32,cpw99ikxi0u2s3jkoaupsp2hi_item_33,cpw99ikxi0u2s3jkoaupsp2hi_item_34,cpw99ikxi0u2s3jkoaupsp2hi_item_35,cpw99ikxi0u2s3jkoaupsp2hi_item_36,cpw99ikxi0u2s3jkoaupsp2hi_item_37,cpw99ikxi0u2s3jkoaupsp2hi_item_38,cpw99ikxi0u2s3jkoaupsp2hi_item_39,cpw99ikxi0u2s3jkoaupsp2hi_item_40,cpw99ikxi0u2s3jkoaupsp2hi_item_41,cpw99ikxi0u2s3jkoaupsp2hi_item_42,cpw99ikxi0u2s3jkoaupsp2hi_item_43,cpw99ikxi0u2s3jkoaupsp2hi_item_44,cpw99ikxi0u2s3jkoaupsp2hi_item_45,cpw99ikxi0u2s3jkoaupsp2hi_item_46,cpw99ikxi0u2s3jkoaupsp2hi_item_47,cpw99ikxi0u2s3jkoaupsp2hi_item_48,cpw99ikxi0u2s3jkoaupsp2hi_item_49,cpw99ikxi0u2s3jkoaupsp2hi_item_50,cpw99ikxi0u2s3jkoaupsp2hi_item_51,cpw99ikxi0u2s3jkoaupsp2hi_item_52,cpw99ikxi0u2s3jkoaupsp2hi_item_53,cpw99ikxi0u2s3jkoaupsp2hi_item_54,cpw99ikxi0u2s3jkoaupsp2hi_item_55,cpw99ikxi0u2s3jkoaupsp2hi_item_56,cpw99ikxi0u2s3jkoaupsp2hi_item_57,cpw99ikxi0u2s3jkoaupsp2hi_item_58,cpw99ikxi0u2s3jkoaupsp2hi_item_59,cpw99ikxi0u2s3jkoaupsp2hi_item_60,cpw99ikxi0u2s3jkoaupsp2hi_item_61,cpw99ikxi0u2s3jkoaupsp2hi_item_62,cpw99ikxi0u2s3jkoaupsp2hi_item_63,cpw99ikxi0u2s3jkoaupsp2hi_item_64,cpw99ikxi0u2s3jkoaupsp2hi_item_65,cpw99ikxi0u2s3jkoaupsp2hi_item_66,cpw99ikxi0u2s3jkoaupsp2hi_item_67,cpw99ikxi0u2s3jkoaupsp2hi_item_68,cpw99ikxi0u2s3jkoaupsp2hi_item_69,cpw99ikxi0u2s3jkoaupsp2hi_item_70,cpw99ikxi0u2s3jkoaupsp2hi_item_71,cpw99ikxi0u2s3jkoaupsp2hi_item_72,cpw99ikxi0u2s3jkoaupsp2hi_item_73,cpw99ikxi0u2s3jkoaupsp2hi_item_74,cpw99ikxi0u2s3jkoaupsp2hi_item_75,cpw99ikxi0u2s3jkoaupsp2hi_item_76,cpw99ikxi0u2s3jkoaupsp2hi_item_77,cpw99ikxi0u2s3jkoaupsp2hi_item_78,cpw99ikxi0u2s3jkoaupsp2hi_item_79,cpw99ikxi0u2s3jkoaupsp2hi_item_80,cpw99ikxi0u2s3jkoaupsp2hi_item_81,cpw99ikxi0u2s3jkoaupsp2hi_item_82,cpw99ikxi0u2s3jkoaupsp2hi_item_83,cpw99ikxi0u2s3jkoaupsp2hi_item_84,cpw99ikxi0u2s3jkoaupsp2hi_item_85,cpw99ikxi0u2s3jkoaupsp2hi_item_86,cpw99ikxi0u2s3jkoaupsp2hi_item_87,cpw99ikxi0u2s3jkoaupsp2hi_item_88,cpw99ikxi0u2s3jkoaupsp2hi_item_89,cpw99ikxi0u2s3jkoaupsp2hi_item_90,cpw99ikxi0u2s3jkoaupsp2hi_item_91,cpw99ikxi0u2s3jkoaupsp2hi_item_92,cpw99ikxi0u2s3jkoaupsp2hi_item_93,cpw99ikxi0u2s3jkoaupsp2hi_item_94,cpw99ikxi0u2s3jkoaupsp2hi_item_95,cpw99ikxi0u2s3jkoaupsp2hi_item_96,cpw99ikxi0u2s3jkoaupsp2hi_item_97,cpw99ikxi0u2s3jkoaupsp2hi_item_98,cpw99ikxi0u2s3jkoaupsp2hi_item_99,cpw99ikxi0u2s3jkoaupsp2hi_item_100}'::text[]))
+-- generic plan
+Sort  (cost=140.51..140.51 rows=1 width=296)
+  Sort Key: i."createdAt", i.id
+  ->  Nested Loop  (cost=0.82..140.50 rows=1 width=296)
+        ->  Index Scan using "WardrobeImage_wardrobeItemId_idx" on "WardrobeImage" i  (cost=0.41..56.14 rows=10 width=296)
+              Index Cond: ("wardrobeItemId" = ANY ($1))
+        ->  Index Only Scan using "WardrobeItem_userId_id_idx" on "WardrobeItem" w  (cost=0.41..8.43 rows=1 width=25)
+              Index Cond: (("userId" = $2) AND (id = i."wardrobeItemId"))
+

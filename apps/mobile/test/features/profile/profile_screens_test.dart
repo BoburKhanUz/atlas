@@ -61,7 +61,7 @@ class ProfileApp {
       overrides: [
         ...appOverrides(h, realUpdateCheck: realUpdateCheck),
         photoPickerProvider.overrideWithValue(picker),
-        imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor())),
+        imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor(), run: inPlace)),
         ...overrides,
       ],
     );

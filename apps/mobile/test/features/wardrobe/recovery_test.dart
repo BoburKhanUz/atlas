@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -5,7 +6,9 @@ import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/media/sha256.dart';
+import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart';
+import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/data/pending_upload_store.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
@@ -34,7 +37,12 @@ Future<PreparedImage> preparedPhoto([String name = 'IMG_0042.HEIC']) =>
     ImagePreparer(StubCompressor()).prepare(photo(name).bytes, originalName: name);
 
 class Flow {
-  Flow({FakePicker? picker, DateTime? processStart}) : picker = picker ?? FakePicker(result: photo()) {
+  Flow({
+    FakePicker? picker,
+    DateTime? processStart,
+    Future<String> Function(Uint8List)? hasher,
+    BackgroundRemover? remover,
+  }) : picker = picker ?? FakePicker(result: photo()) {
     h = SessionHarness(stored: pair(1));
     c = ProviderContainer(
       overrides: [
@@ -43,6 +51,8 @@ class Flow {
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor())),
         uploadSleepProvider.overrideWithValue((_) async {}),
         if (processStart != null) processStartedAtProvider.overrideWithValue(processStart),
+        if (hasher != null) contentHasherProvider.overrideWithValue(hasher),
+        if (remover != null) backgroundRemoverProvider.overrideWithValue(remover),
       ],
     );
     addTearDown(c.dispose);
@@ -63,9 +73,13 @@ class Flow {
         r.method == 'GET' ? JsonReply(200, pageJson(const [])) : list[(n++).clamp(0, list.length - 1)];
   }
 
+  /// The screen's subscription: closing it disposes the flow (autoDispose),
+  /// as leaving the screen does.
+  late ProviderSubscription<AddItemState> screen;
+
   Future<void> start() async {
     await h.session.restore();
-    c.listen(addItemControllerProvider, (_, _) {});
+    screen = c.listen(addItemControllerProvider, (_, _) {});
     await pumpEventQueue();
   }
 }
@@ -139,6 +153,131 @@ void main() {
       final r = record(key: 'secret-key-123', sha: 'deadbeefcafe');
       expect(r.toString(), isNot(contains('secret-key-123')));
       expect(r.toString(), isNot(contains('deadbeefcafe')));
+    });
+  });
+
+  group('the flow is closed while the photo is hashed', () {
+    late List<Object> reported;
+    setUp(() {
+      reported = [];
+      UnexpectedErrors.report = (error, _) => reported.add(error);
+      addTearDown(() => UnexpectedErrors.report = (_, _) {});
+    });
+
+    test('after picking: the late hash is dropped, nothing is reported', () async {
+      final hashing = Completer<String>();
+      var hashed = 0;
+      final f = Flow(
+        hasher: (_) {
+          hashed++;
+          return hashing.future;
+        },
+        remover: _FixedRemover(null),
+      );
+      await f.start();
+      final picking = f.ctl.pick(PhotoSource.gallery);
+      await _until(() => hashed == 1); // preparation runs on another isolate: real time
+      expect(f.state.phase, AddPhase.preparing);
+      f.screen.close();
+      await pumpEventQueue();
+      hashing.complete('h');
+      await picking;
+      expect(reported, isEmpty);
+    });
+
+    test('after switching the cut-out: the late hash is dropped, nothing throws', () async {
+      final hashes = <Completer<String>>[];
+      final cutout = await preparedPhoto('cut.jpg');
+      final f = Flow(
+        hasher: (_) {
+          final c = Completer<String>();
+          hashes.add(c);
+          return c.future;
+        },
+        remover: _FixedRemover(cutout.bytes),
+      );
+      await f.start();
+      final picking = f.ctl.pick(PhotoSource.gallery);
+      await _until(() => hashes.length == 1);
+      hashes.single.complete('h-cut');
+      await picking;
+      expect(f.state.phase, AddPhase.preview);
+      expect(f.state.cutout, isNotNull);
+      final switching = f.ctl.chooseCutout(false);
+      await _until(() => hashes.length == 2);
+      f.screen.close();
+      await pumpEventQueue();
+      hashes.last.complete('h-original');
+      await expectLater(switching, completes);
+      expect(reported, isEmpty);
+    });
+  });
+
+  group('switching the cut-out while its photo is hashed', () {
+    /// A flow whose every hash waits on the test; picks A, its cut-out
+    /// hashed as 'h-cut', and returns at A's preview.
+    Future<(Flow, List<Completer<String>>)> atPreview() async {
+      final hashes = <Completer<String>>[];
+      final f = Flow(
+        hasher: (_) {
+          final c = Completer<String>();
+          hashes.add(c);
+          return c.future;
+        },
+        remover: _FixedRemover((await preparedPhoto('cut.jpg')).bytes),
+      );
+      await f.start();
+      final picking = f.ctl.pick(PhotoSource.gallery);
+      await _until(() => hashes.length == 1);
+      hashes.single.complete('h-cut');
+      await picking;
+      expect(f.state.phase, AddPhase.preview);
+      expect(identical(f.state.job!.image, f.state.cutout), isTrue);
+      return (f, hashes);
+    }
+
+    test('a new photo picked meanwhile keeps its own preview; the old switch is dropped', () async {
+      final (f, hashes) = await atPreview();
+      final switching = f.ctl.chooseCutout(false);
+      await _until(() => hashes.length == 2);
+      final picking = f.ctl.pick(PhotoSource.gallery);
+      await _until(() => hashes.length == 3);
+      hashes[2].complete('h-new');
+      await picking;
+      final job = f.state.job!;
+      final original = f.state.original;
+      hashes[1].complete('h-old-original');
+      await switching;
+      expect(identical(f.state.job, job), isTrue, reason: 'the old photo\'s switch replaced the new photo\'s job');
+      expect(identical(f.state.original, original), isTrue);
+      f.replies([TransportFailure(DioExceptionType.connectionError)]);
+      await f.ctl.upload();
+      expect((await f.store.read('u1'))?.sha256, 'h-new', reason: 'the kept hash is not the new photo\'s');
+    });
+
+    test('switched back before the hash returned: the later choice stands', () async {
+      final (f, hashes) = await atPreview();
+      final cutJob = f.state.job!;
+      final toOriginal = f.ctl.chooseCutout(false);
+      await _until(() => hashes.length == 2);
+      await f.ctl.chooseCutout(true); // the cut-out is still the job: nothing to hash
+      hashes[1].complete('h-original');
+      await toOriginal;
+      expect(identical(f.state.job, cutJob), isTrue, reason: 'the earlier tap won over the later one');
+    });
+
+    test('a finished switch keeps the switched photo\'s hash for the recovery record', () async {
+      final (f, hashes) = await atPreview();
+      final switching = f.ctl.chooseCutout(false);
+      await _until(() => hashes.length == 2);
+      hashes[1].complete('h-original');
+      await switching;
+      expect(identical(f.state.job!.image, f.state.original), isTrue);
+      f.replies([TransportFailure(DioExceptionType.connectionError)]);
+      await f.ctl.upload();
+      final record = await f.store.read('u1');
+      expect(record?.sha256, 'h-original');
+      expect(record?.filename, f.state.job!.image.filename);
     });
   });
 
@@ -336,4 +475,21 @@ void main() {
       expect(await current.c.read(interruptedUploadProvider.future), isNull);
     });
   });
+}
+
+class _FixedRemover implements BackgroundRemover {
+  _FixedRemover(this.result);
+  final Uint8List? result;
+
+  @override
+  Future<Uint8List?> cutout(Uint8List photo) async => result;
+}
+
+/// Waits (real time, at most 10 s) until [done] holds.
+Future<void> _until(bool Function() done) async {
+  final deadline = DateTime.now().add(const Duration(seconds: 10));
+  while (!done()) {
+    if (DateTime.now().isAfter(deadline)) fail('timed out waiting');
+    await Future<void>.delayed(const Duration(milliseconds: 2));
+  }
 }

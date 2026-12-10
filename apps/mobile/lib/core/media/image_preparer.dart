@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:isolate';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 
@@ -79,14 +82,22 @@ class PreparedImage {
   String toString() => 'PreparedImage(${width}x$height, ${bytes.length} bytes)';
 }
 
+/// Runs [work] somewhere and completes with its result ([Isolate.run]'s shape).
+typedef BackgroundRun = Future<R> Function<R>(FutureOr<R> Function() work);
+
 /// Turns whatever the camera or gallery returned (JPEG, PNG, WebP, HEIC/HEIF,
 /// AVIF…) into an upload the backend accepts:
 /// JPEG · orientation applied · longest side ≤ 4096 · shortest ≥ 256 ·
 /// ≤ 8 MB · no EXIF/GPS/XMP/ICC/comments. Every output of the platform
 /// encoder is re-checked here (fail closed).
 class ImagePreparer {
-  const ImagePreparer(this._compressor);
+  const ImagePreparer(this._compressor, {this.run = Isolate.run});
   final ImageCompressor _compressor;
+
+  /// Runs the byte checks away from the screen's isolate; the app always
+  /// uses the default, [Isolate.run]. Widget tests pass one that runs them
+  /// in place, so a screen's flow does not wait on real time.
+  final BackgroundRun run;
 
   /// [maxSide] caps the longest side (default: the wardrobe limit, 4096;
   /// the colour-analysis selfie uses 1024). It can only lower the cap.
@@ -96,7 +107,7 @@ class ImagePreparer {
     int maxSide = UploadLimits.maxLongestSide,
   }) async {
     assert(maxSide >= UploadLimits.minShortestSide && maxSide <= UploadLimits.maxLongestSide);
-    final probe = ImageProbe.inspect(source);
+    final probe = await _probe(source);
     if (probe.format == ImageFormat.unknown) throw const ImagePreparationException(PreparationError.unreadable);
     final shortest = probe.shortestSide;
     if (shortest != null && shortest < UploadLimits.minShortestSide) {
@@ -104,14 +115,12 @@ class ImagePreparer {
     }
 
     for (final quality in UploadLimits.qualities) {
-      var out = await _encode(source, quality, _targetShortest(probe, maxSide));
-      var info = JpegStructure.parse(out);
+      var (out, info) = await _encode(source, quality, _targetShortest(probe, maxSide));
       if (_longest(info) > maxSide) {
         // The source size was unknown or the encoder rounded up: one more
         // pass on our own (already oriented, metadata-free) output.
         final again = ImageProbe(format: ImageFormat.jpeg, width: info.width, height: info.height);
-        out = await _encode(out, quality, _targetShortest(again, maxSide));
-        info = JpegStructure.parse(out);
+        (out, info) = await _encode(out, quality, _targetShortest(again, maxSide));
         if (_longest(info) > maxSide) {
           throw const ImagePreparationException(PreparationError.unreadable);
         }
@@ -132,18 +141,42 @@ class ImagePreparer {
     throw const ImagePreparationException(PreparationError.tooLarge);
   }
 
-  Future<Uint8List> _encode(Uint8List source, int quality, int? targetShortest) async {
+  /// The platform encoder's output, metadata removed, with its structure.
+  Future<(Uint8List, JpegStructure)> _encode(Uint8List source, int quality, int? targetShortest) async {
     final Uint8List encoded;
     try {
       encoded = await _compressor.toJpeg(source, quality: quality, targetShortestSide: targetShortest);
     } on Object {
       throw const ImagePreparationException(PreparationError.unreadable);
     }
+    final checked = await _check(encoded);
+    if (checked == null) throw const ImagePreparationException(PreparationError.unreadable);
+    return checked;
+  }
+
+  // The checks read every byte of a photo of up to several megabytes,
+  // longer than many frames on a phone: they run on another isolate, never
+  // on the one that runs the screen. The closures are built by static
+  // functions, so that what is sent to the isolate holds only the bytes.
+  Future<ImageProbe> _probe(Uint8List source) => run(_inspect(source));
+
+  Future<(Uint8List, JpegStructure)?> _check(Uint8List encoded) => run(_strip(encoded));
+
+  static ImageProbe Function() _inspect(Uint8List source) =>
+      () => ImageProbe.inspect(source);
+
+  static (Uint8List, JpegStructure)? Function() _strip(Uint8List encoded) =>
+      () => _stripAndParse(encoded);
+
+  /// Null when [encoded] is not a complete JPEG.
+  static (Uint8List, JpegStructure)? _stripAndParse(Uint8List encoded) {
+    final Uint8List clean;
     try {
-      return JpegSanitizer.strip(encoded); // also proves it is a complete JPEG
+      clean = JpegSanitizer.strip(encoded); // also proves it is a complete JPEG
     } on FormatException {
-      throw const ImagePreparationException(PreparationError.unreadable);
+      return null;
     }
+    return (clean, JpegStructure.parse(clean));
   }
 
   /// Target for the shorter side so that the longer one ends ≤ [maxSide].

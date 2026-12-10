@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:atlas_api/atlas_api.dart' as api;
@@ -148,5 +149,11 @@ class StubCompressor implements ImageCompressor {
   Future<Uint8List> toJpeg(Uint8List source, {required int quality, int? targetShortestSide}) async =>
       output ?? withDeviceMetadata(fixtureBytes('plain_landscape.jpg'));
 }
+
+/// Runs the preparer's byte checks in place, for widget tests: under the
+/// test binding's fake clock a real isolate only finishes during the few
+/// real-time waits a harness gives, so a screen's flow would race it. The
+/// background run itself is tested in `image_preparation_background_test`.
+Future<R> inPlace<R>(FutureOr<R> Function() work) async => work();
 
 PickedPhoto photo([String name = 'IMG_0042.HEIC']) => PickedPhoto(fixtureBytes('plain_landscape.jpg'), name);
