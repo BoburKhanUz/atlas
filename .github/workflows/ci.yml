@@ -403,6 +403,20 @@ jobs:
           channel: stable
           flutter-version: 3.47.6
           cache: true
+      # The image's default Xcode 16 has the iOS 18 SDK; connectivity_plus 7.3
+      # uses iOS 26 SDK API (NWPath.isUltraConstrained), so build with Xcode 26.
+      - name: Select Xcode 26
+        run: |
+          ls -d /Applications/Xcode*.app
+          xcode=""
+          for app in /Applications/Xcode_26*.app; do
+            case "$app" in *[Bb]eta*) ;; *) [ -d "$app" ] && xcode="$app" ;; esac
+          done
+          if [ -z "$xcode" ]; then
+            echo "::error::no Xcode 26 on this runner image"
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
       - name: Toolchain
         run: flutter --version && xcodebuild -version
       - name: Install dependencies (lockfile enforced)
