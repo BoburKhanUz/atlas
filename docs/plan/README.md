@@ -96,4 +96,4 @@ boshla", 2026-12-09). Subscriptions come in a later version.
 
 | Stage | Goal | Exit criteria |
 |---|---|---|
-| F1 | Final quality audit | All security gates, performance measurements, device checks; no open blocking finding |
+| F1 | Final quality audit (spec `F1.md`; started at `9c7e00c` on 2026-12-10, "Ha") | All security gates, performance measurements, device checks; no open blocking finding |
