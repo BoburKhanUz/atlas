@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:material_ui/material_ui.dart' show PaintingBinding;
 
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
@@ -98,10 +97,7 @@ class DeleteAccountController extends Notifier<DeleteAccountState> {
     final kv = ref.read(secureKeyValueStoreProvider);
     final session = ref.read(sessionControllerProvider);
     await LocalUserData.clear(kv, userId);
-    // Decoded images of this user's wardrobe/outfits (memory only).
-    PaintingBinding.instance.imageCache
-      ..clear()
-      ..clearLiveImages();
+    // The decoded pictures go with the sign-out below (signedOutCleanupProvider).
     if (ref.mounted) state = DeleteAccountState(phase: DeletePhase.deleted, checking: state.checking);
     await session.endAfterAccountDeletion();
   }

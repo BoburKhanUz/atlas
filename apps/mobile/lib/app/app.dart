@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design/theme.dart';
+import '../core/session/signed_out_cleanup.dart';
 import 'reminder/reminder_controller.dart';
 import 'router.dart';
 
@@ -13,6 +14,8 @@ class AtlasApp extends ConsumerWidget {
     // The morning reminder runs from the start, signed in or not: it
     // schedules for the signed-in user and removes the reminders at sign-out.
     ref.listen(reminderControllerProvider, (_, _) {});
+    // At every sign-out the pictures of that account leave memory.
+    ref.listen(signedOutCleanupProvider, (_, _) {});
     return MaterialApp.router(
       title: 'Lookly',
       debugShowCheckedModeBanner: false,

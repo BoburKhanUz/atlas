@@ -41,6 +41,10 @@ class PlatformSecureKeyValueStore implements SecureKeyValueStore {
   Future<void> write(String key, String value) => _storage.write(key: key, value: value);
   @override
   Future<void> delete(String key) => _storage.delete(key: key);
+
+  /// Deletes every value this store holds (the guard against what an
+  /// earlier install left in the iPhone's Keychain, `fresh_install.dart`).
+  Future<void> deleteAll() => _storage.deleteAll();
 }
 
 /// Secure storage could not be read or written. The message never contains

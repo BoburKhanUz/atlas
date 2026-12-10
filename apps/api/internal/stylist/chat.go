@@ -599,7 +599,7 @@ func (s *Service) load(ctx context.Context, q *store.Queries, userID string, con
 	}
 
 	if conversationID != nil {
-		messages, err := q.RecentMessages(ctx, store.RecentMessagesParams{ConversationID: *conversationID, RowLimit: historyRows})
+		messages, err := q.RecentMessages(ctx, store.RecentMessagesParams{ConversationID: *conversationID, UserID: userID, RowLimit: historyRows})
 		if err != nil {
 			return loaded{}, fmt.Errorf("history: %w", err)
 		}
@@ -670,7 +670,7 @@ func (s *Service) Conversation(ctx context.Context, userID, id string) (Conversa
 		if err != nil {
 			return err
 		}
-		rows, err := q.MessagesOfConversation(ctx, store.MessagesOfConversationParams{ConversationID: id, RowLimit: MessagesShown})
+		rows, err := q.MessagesOfConversation(ctx, store.MessagesOfConversationParams{ConversationID: id, UserID: userID, RowLimit: MessagesShown})
 		if err != nil {
 			return err
 		}

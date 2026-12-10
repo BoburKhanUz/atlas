@@ -114,7 +114,7 @@ func (s *Service) shownFor(ctx context.Context, q *store.Queries, userID string,
 		foundIDs = append(foundIDs, r.ID)
 	}
 	if len(foundIDs) > 0 {
-		images, err := wardrobe.ImagesOf(ctx, q, foundIDs)
+		images, err := wardrobe.ImagesOf(ctx, q, userID, foundIDs)
 		if err != nil {
 			return nil, err
 		}
@@ -235,7 +235,11 @@ func (s *Service) SaveOutfit(ctx context.Context, userID, messageID string) (sav
 			return err
 		}
 		created = true
-		return q.SetMessageMetadata(ctx, store.SetMessageMetadataParams{ID: answer.ID, MetadataJson: meta})
+		changed, err := q.SetMessageMetadata(ctx, store.SetMessageMetadataParams{ID: answer.ID, UserID: userID, MetadataJson: meta})
+		if err == nil && changed != 1 {
+			return fmt.Errorf("changed %d rows of the locked answer", changed)
+		}
+		return err
 	})
 	var notAnOutfit *outfits.CompositionError
 	switch {

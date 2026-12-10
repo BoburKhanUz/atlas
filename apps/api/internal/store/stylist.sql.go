@@ -247,13 +247,15 @@ func (q *Queries) LockAnswerOfUser(ctx context.Context, arg LockAnswerOfUserPara
 }
 
 const messagesOfConversation = `-- name: MessagesOfConversation :many
-SELECT "id", "role", "content", "metadataJson", "createdAt" FROM "AiMessage"
- WHERE "conversationId" = $1
- ORDER BY "createdAt" DESC, "id" DESC LIMIT $2
+SELECT m."id", m."role", m."content", m."metadataJson", m."createdAt" FROM "AiMessage" m
+  JOIN "AiConversation" c ON c."id" = m."conversationId"
+ WHERE m."conversationId" = $1 AND c."userId" = $2
+ ORDER BY m."createdAt" DESC, m."id" DESC LIMIT $3
 `
 
 type MessagesOfConversationParams struct {
 	ConversationID string
+	UserID         string
 	RowLimit       int32
 }
 
@@ -265,10 +267,10 @@ type MessagesOfConversationRow struct {
 	CreatedAt    time.Time
 }
 
-// The newest messages of a conversation, the newest first (the caller
-// shows them oldest first).
+// The newest messages of a conversation of the user's, the newest first
+// (the caller shows them oldest first).
 func (q *Queries) MessagesOfConversation(ctx context.Context, arg MessagesOfConversationParams) ([]MessagesOfConversationRow, error) {
-	rows, err := q.db.Query(ctx, messagesOfConversation, arg.ConversationID, arg.RowLimit)
+	rows, err := q.db.Query(ctx, messagesOfConversation, arg.ConversationID, arg.UserID, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -294,13 +296,15 @@ func (q *Queries) MessagesOfConversation(ctx context.Context, arg MessagesOfConv
 }
 
 const recentMessages = `-- name: RecentMessages :many
-SELECT "role", "content", "metadataJson" FROM "AiMessage"
- WHERE "conversationId" = $1
- ORDER BY "createdAt" DESC, "id" DESC LIMIT $2
+SELECT m."role", m."content", m."metadataJson" FROM "AiMessage" m
+  JOIN "AiConversation" c ON c."id" = m."conversationId"
+ WHERE m."conversationId" = $1 AND c."userId" = $2
+ ORDER BY m."createdAt" DESC, m."id" DESC LIMIT $3
 `
 
 type RecentMessagesParams struct {
 	ConversationID string
+	UserID         string
 	RowLimit       int32
 }
 
@@ -310,9 +314,9 @@ type RecentMessagesRow struct {
 	MetadataJson string
 }
 
-// The newest messages of a conversation, the newest first.
+// The newest messages of a conversation of the user's, the newest first.
 func (q *Queries) RecentMessages(ctx context.Context, arg RecentMessagesParams) ([]RecentMessagesRow, error) {
-	rows, err := q.db.Query(ctx, recentMessages, arg.ConversationID, arg.RowLimit)
+	rows, err := q.db.Query(ctx, recentMessages, arg.ConversationID, arg.UserID, arg.RowLimit)
 	if err != nil {
 		return nil, err
 	}
@@ -363,18 +367,25 @@ func (q *Queries) SavedOutfitsAmong(ctx context.Context, arg SavedOutfitsAmongPa
 	return items, nil
 }
 
-const setMessageMetadata = `-- name: SetMessageMetadata :exec
-UPDATE "AiMessage" SET "metadataJson" = $1 WHERE "id" = $2
+const setMessageMetadata = `-- name: SetMessageMetadata :execrows
+UPDATE "AiMessage" m SET "metadataJson" = $1
+  FROM "AiConversation" c
+ WHERE m."id" = $2 AND c."id" = m."conversationId" AND c."userId" = $3
 `
 
 type SetMessageMetadataParams struct {
 	MetadataJson string
 	ID           string
+	UserID       string
 }
 
-func (q *Queries) SetMessageMetadata(ctx context.Context, arg SetMessageMetadataParams) error {
-	_, err := q.db.Exec(ctx, setMessageMetadata, arg.MetadataJson, arg.ID)
-	return err
+// Only a message in a conversation of the user's.
+func (q *Queries) SetMessageMetadata(ctx context.Context, arg SetMessageMetadataParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setMessageMetadata, arg.MetadataJson, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const touchConversation = `-- name: TouchConversation :execrows

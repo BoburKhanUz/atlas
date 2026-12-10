@@ -57,7 +57,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 
 - Build and sign on macOS CI; TestFlight on the owner's iPhone.
 - Done 2026-12-08: iPhone only (`TARGETED_DEVICE_FAMILY = 1`, no iPad orientations) and the app's privacy manifest `ios/Runner/PrivacyInfo.xcprivacy` (no tracking; the data types listed there; no required-reason API in the app's own code), both checked by `test/app/ios_project_test.dart`. Xcode's privacy report on a Mac is still to run (device test I12).
-- `ITSAppUsesNonExemptEncryption`; remove `NSAllowsLocalNetworking` from the release `Info.plist`.
+- `ITSAppUsesNonExemptEncryption`. Done 2026-12-10 (F1): `NSAllowsLocalNetworking` removed from `Info.plist`, checked by `test/app/ios_project_test.dart`; the Keychain is emptied on the first run after an install (`lib/core/session/fresh_install.dart`; code and tests done, device test I09 still open). Every iPhone that already has the app installed has no install marker yet, so the first run of this version empties it once: TestFlight testers, the owner included, are signed out once and see the intro again, and a pending upload, the reminder setting and the weather city are lost. There are no App Store users yet.
 - `NSCameraUsageDescription` names only the wardrobe; the camera is also used for the colour-analysis selfie.
 - The App Store link on the update screen (`lib/features/update/store_link.dart`) once the App Store record exists.
 - App Privacy answers (the same data as Google Play's form, and the same types as `PrivacyInfo.xcprivacy`: name, e-mail, phone number, account id, photos, stylist messages and other profile data linked to the user; approximate location and crash data not linked; nothing for tracking).

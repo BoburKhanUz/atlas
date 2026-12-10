@@ -410,7 +410,7 @@ func withGarments(ctx context.Context, q *store.Queries, userID string, rows []s
 	if len(itemIDs) == 0 {
 		return outfits, nil
 	}
-	byItem, err := wardrobe.ImagesOf(ctx, q, itemIDs)
+	byItem, err := wardrobe.ImagesOf(ctx, q, userID, itemIDs)
 	if err != nil {
 		return nil, err
 	}

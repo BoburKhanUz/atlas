@@ -99,7 +99,7 @@ Run on **two devices or emulators**: API 29–33 (for example API 29 or 30) and 
 | I06 | Photo library permission | Add item → Gallery → limited/full library and PHPicker behave; `NSPhotoLibraryUsageDescription` text is correct | NOT TESTED | |
 | I07 | HEIC | Pick a HEIC photo (iPhone default) → converted to JPEG, uploads, upright | NOT TESTED | |
 | I08 | Image picker | Camera and gallery return images; cancelling returns to the screen without errors | NOT TESTED | |
-| I09 | Keychain persistence | Sign in → kill → reopen → signed in. Delete and reinstall → record whether the session survives (Keychain items can outlive the app); if it does, it must still be validated with the server (refresh) before use | NOT TESTED | |
+| I09 | Keychain persistence | Sign in → kill → reopen → signed in. Delete and reinstall → signed out, and the intro slides show again (the app empties the Keychain on the first run after an install) | NOT TESTED | |
 | I10 | Location permission | "When in use" prompt only after the tap; approximate location works; denied → manual city | NOT TESTED | |
 | I11 | App lifecycle | Background → foreground: stale weather refreshes; session restored; no duplicate requests | NOT TESTED | |
 | I12 | Privacy manifest | `PrivacyInfo.xcprivacy` present for the app and required-reason APIs declared (including plugins); Xcode privacy report has no errors | NOT TESTED | |

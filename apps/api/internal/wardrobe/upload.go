@@ -225,7 +225,7 @@ func (u *Uploads) replay(ctx context.Context, userID string, r *idempotency.Repl
 	if err != nil {
 		return Created{}, fmt.Errorf("wardrobe: read the replayed item: %w", err)
 	}
-	item, err := one(ctx, q, row)
+	item, err := one(ctx, q, userID, row)
 	if err != nil {
 		return Created{}, err
 	}
@@ -390,7 +390,7 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 				return err
 			}
 		}
-		item, err = one(ctx, q, row)
+		item, err = one(ctx, q, up.UserID, row)
 		return err
 	})
 	if err != nil {
@@ -434,7 +434,7 @@ func (u *Uploads) created(ctx context.Context, userID, itemID string) (*Item, er
 	if err != nil {
 		return nil, err
 	}
-	item, err := one(ctx, q, row)
+	item, err := one(ctx, q, userID, row)
 	if err != nil {
 		return nil, err
 	}

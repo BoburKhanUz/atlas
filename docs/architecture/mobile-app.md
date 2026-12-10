@@ -491,7 +491,7 @@ Three distinct situations:
   - The red pill is pinned under the page; above text 1.3 it is part of the page, right after the field that enables it, so a disabled button is never in view while the field is not.
   - 200 or 404 means deleted. 404 is authoritative: the user row is gone, while the access token is a stateless JWT.
   - Timeout, network or 5xx → unknown. "Tekshirish" sends DELETE again explicitly, and 404 confirms.
-  - After confirmation, the app removes this user's per-user keys (onboarding marker, pending upload record, weather city — `LocalUserData`), never another user's. It clears the in-memory image cache, then calls `SessionController.endAfterAccountDeletion()`: tokens are cleared **without** `/auth/logout` (the server already deleted every session), and the sign-out reason `accountDeleted` makes the sign-in screen say "Hisobingiz o‘chirildi.".
+  - After confirmation, the app removes this user's per-user keys (onboarding marker, pending upload record, weather city, reminder setting — `LocalUserData`), never another user's. It then calls `SessionController.endAfterAccountDeletion()`: tokens are cleared **without** `/auth/logout` (the server already deleted every session), and the sign-out reason `accountDeleted` makes the sign-in screen say "Hisobingiz o‘chirildi.". The in-memory picture cache is emptied by `signedOutCleanupProvider` (`lib/core/session/signed_out_cleanup.dart`) on that sign-out, as on every other.
   - If the session can't be renewed during an unconfirmed deletion, nothing is claimed or cleared and the sign-in screen says the account *may* have been deleted.
 - **Contract follow-ups (backend, not done here):**
   - Expand `ProfileRow` and regenerate the client.
@@ -564,9 +564,9 @@ flutter build apk --release --dart-define=ATLAS_ENV=production --dart-define=ATL
   - Release signing comes from `android/key.properties`, which is not committed; without it release builds fail (3.10; local opt-in `-PallowDebugSigning=true` only). R8 shrinking is enabled for release: keep each release's `mapping.txt` to read its Java crash reports.
   - `AtlasApplication` installs the crash records first (`CrashRecords.kt`): uncaught Java/Kotlin exceptions, and on Android 11+ native crashes and ANRs from the exit history, sent at the next start ([`docs/ai/monitoring.md`](../ai/monitoring.md)).
 - **iOS:**
-  - The App Transport Security default applies, with only `NSAllowsLocalNetworking` for local development.
+  - The App Transport Security default applies with no exception (`test/app/ios_project_test.dart`). Local development needs none: iOS allows local addresses by default, and Dart's own sockets do not go through App Transport Security.
   - Usage descriptions for camera, photo library and location are added in the phases that use them.
-  - Keychain accessibility: `first_unlock_this_device`.
+  - Keychain accessibility: `first_unlock_this_device`. The Keychain outlives the app, so the secure store is emptied on the first run after an install, before anything is read from it (`lib/core/session/fresh_install.dart`).
   - Building needs macOS and Xcode. In environments without them, iOS is verified statically (project and plist validity, `flutter analyze`).
 - **Logging:** the redacting logger is disabled in release (`kReleaseMode`); `debugPrint` is never used for API data.
 

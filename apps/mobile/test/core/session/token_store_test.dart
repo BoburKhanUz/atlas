@@ -261,5 +261,16 @@ void main() {
       expect(android['storageCipherAlgorithm'], 'AES_GCM_NoPadding');
       expect(android['keyCipherAlgorithm'], 'RSA_ECB_OAEPwithSHA_256andMGF1Padding');
     });
+
+    test('deleteAll empties the platform store with the same options', () async {
+      final store = PlatformSecureKeyValueStore();
+      await store.write('k', 'v');
+      await store.deleteAll();
+      expect(calls.map((c) => c.method), ['write', 'deleteAll']);
+      final written = (calls.first.arguments as Map)['options'] as Map;
+      final deleted = (calls.last.arguments as Map)['options'] as Map;
+      expect(deleted, isNotEmpty);
+      expect(deleted, written);
+    });
   });
 }

@@ -14,10 +14,11 @@ SELECT "id", "category", "subcategory", "colors", "pattern", "material", "sleeve
   FROM "WardrobeItem" WHERE "userId" = sqlc.arg(user_id) ORDER BY "createdAt", "id" LIMIT sqlc.arg(row_limit);
 
 -- name: RecentMessages :many
--- The newest messages of a conversation, the newest first.
-SELECT "role", "content", "metadataJson" FROM "AiMessage"
- WHERE "conversationId" = sqlc.arg(conversation_id)
- ORDER BY "createdAt" DESC, "id" DESC LIMIT sqlc.arg(row_limit);
+-- The newest messages of a conversation of the user's, the newest first.
+SELECT m."role", m."content", m."metadataJson" FROM "AiMessage" m
+  JOIN "AiConversation" c ON c."id" = m."conversationId"
+ WHERE m."conversationId" = sqlc.arg(conversation_id) AND c."userId" = sqlc.arg(user_id)
+ ORDER BY m."createdAt" DESC, m."id" DESC LIMIT sqlc.arg(row_limit);
 
 -- name: CreateConversation :exec
 -- A new conversation; its last change is its first answer, a millisecond
@@ -58,11 +59,12 @@ SELECT c."id", c."title", c."updatedAt", last."content" AS last_content, last."r
  ORDER BY c."updatedAt" DESC, c."id" DESC LIMIT sqlc.arg(row_limit);
 
 -- name: MessagesOfConversation :many
--- The newest messages of a conversation, the newest first (the caller
--- shows them oldest first).
-SELECT "id", "role", "content", "metadataJson", "createdAt" FROM "AiMessage"
- WHERE "conversationId" = sqlc.arg(conversation_id)
- ORDER BY "createdAt" DESC, "id" DESC LIMIT sqlc.arg(row_limit);
+-- The newest messages of a conversation of the user's, the newest first
+-- (the caller shows them oldest first).
+SELECT m."id", m."role", m."content", m."metadataJson", m."createdAt" FROM "AiMessage" m
+  JOIN "AiConversation" c ON c."id" = m."conversationId"
+ WHERE m."conversationId" = sqlc.arg(conversation_id) AND c."userId" = sqlc.arg(user_id)
+ ORDER BY m."createdAt" DESC, m."id" DESC LIMIT sqlc.arg(row_limit);
 
 -- name: AnswerItems :many
 -- The user's items named by stylist answers, with what an answer shows of
@@ -84,5 +86,8 @@ SELECT m."id", m."content", m."metadataJson" FROM "AiMessage" m
  WHERE m."id" = sqlc.arg(id) AND m."role" = 'assistant'
    FOR UPDATE OF m;
 
--- name: SetMessageMetadata :exec
-UPDATE "AiMessage" SET "metadataJson" = sqlc.arg(metadata_json) WHERE "id" = sqlc.arg(id);
+-- name: SetMessageMetadata :execrows
+-- Only a message in a conversation of the user's.
+UPDATE "AiMessage" m SET "metadataJson" = sqlc.arg(metadata_json)
+  FROM "AiConversation" c
+ WHERE m."id" = sqlc.arg(id) AND c."id" = m."conversationId" AND c."userId" = sqlc.arg(user_id);

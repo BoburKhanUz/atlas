@@ -191,7 +191,7 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 		return generated, nil
 	}
 
-	images, err := s.primaryImages(ctx, result.Outfits)
+	images, err := s.primaryImages(ctx, userID, result.Outfits)
 	if err != nil {
 		return Generated{}, fmt.Errorf("outfits: generate: %w", err)
 	}
@@ -344,7 +344,7 @@ func recentFeedback(ctx context.Context, q *store.Queries, userID string) (engin
 
 // primaryImages is the primary image (else the first) of each item of the
 // outfits that has one, by item id.
-func (s *Service) primaryImages(ctx context.Context, outfits []engine.Candidate) (map[string]*wardrobe.Image, error) {
+func (s *Service) primaryImages(ctx context.Context, userID string, outfits []engine.Candidate) (map[string]*wardrobe.Image, error) {
 	var ids []string
 	for _, outfit := range outfits {
 		for _, piece := range outfit.Items {
@@ -353,7 +353,7 @@ func (s *Service) primaryImages(ctx context.Context, outfits []engine.Candidate)
 			}
 		}
 	}
-	images, err := wardrobe.ImagesOf(ctx, store.New(s.pool), ids)
+	images, err := wardrobe.ImagesOf(ctx, store.New(s.pool), userID, ids)
 	if err != nil {
 		return nil, err
 	}

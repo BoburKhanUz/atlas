@@ -28,10 +28,13 @@ SELECT * FROM "WardrobeItem" WHERE "id" = $1 AND "userId" = $2;
 SELECT * FROM "WardrobeItem" WHERE "id" = $1 AND "userId" = $2 FOR UPDATE;
 
 -- name: WardrobeImagesOfItems :many
--- In the order they were added (Prisma read them without an order; rows are
--- returned in insertion order in practice).
-SELECT * FROM "WardrobeImage" WHERE "wardrobeItemId" = ANY(sqlc.arg(item_ids)::text[])
- ORDER BY "createdAt", "id";
+-- The images of items of the user's, in the order they were added (Prisma
+-- read them without an order; rows are returned in insertion order in
+-- practice).
+SELECT i.* FROM "WardrobeImage" i
+  JOIN "WardrobeItem" w ON w."id" = i."wardrobeItemId"
+ WHERE i."wardrobeItemId" = ANY(sqlc.arg(item_ids)::text[]) AND w."userId" = sqlc.arg(user_id)
+ ORDER BY i."createdAt", i."id";
 
 -- name: UpdateWardrobeItem :one
 -- Writes the fields whose set_* flag is true (to the value, or to NULL),
@@ -51,12 +54,13 @@ UPDATE "WardrobeItem" SET
   "wasCorrected"  = true,
   "correctionLog" = sqlc.arg(correction_log)::text,
   "updatedAt"     = sqlc.arg(updated_at)::timestamp(3)
- WHERE "id" = sqlc.arg(id)
+ WHERE "id" = sqlc.arg(id) AND "userId" = sqlc.arg(user_id)
 RETURNING *;
 
--- name: DeleteWardrobeItem :exec
--- Its images and outfit entries go with it (ON DELETE CASCADE).
-DELETE FROM "WardrobeItem" WHERE "id" = $1;
+-- name: DeleteWardrobeItem :execrows
+-- An item of the user's; its images and outfit entries go with it (ON
+-- DELETE CASCADE).
+DELETE FROM "WardrobeItem" WHERE "id" = sqlc.arg(id) AND "userId" = sqlc.arg(user_id);
 
 -- name: DeleteWardrobeItemsOfUser :execrows
 -- Every item of the user's (the demo seed's --reset); their images and

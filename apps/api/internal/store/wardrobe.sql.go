@@ -33,14 +33,23 @@ func (q *Queries) CountWardrobeItemsOfUser(ctx context.Context, userid string) (
 	return count, err
 }
 
-const deleteWardrobeItem = `-- name: DeleteWardrobeItem :exec
-DELETE FROM "WardrobeItem" WHERE "id" = $1
+const deleteWardrobeItem = `-- name: DeleteWardrobeItem :execrows
+DELETE FROM "WardrobeItem" WHERE "id" = $1 AND "userId" = $2
 `
 
-// Its images and outfit entries go with it (ON DELETE CASCADE).
-func (q *Queries) DeleteWardrobeItem(ctx context.Context, id string) error {
-	_, err := q.db.Exec(ctx, deleteWardrobeItem, id)
-	return err
+type DeleteWardrobeItemParams struct {
+	ID     string
+	UserID string
+}
+
+// An item of the user's; its images and outfit entries go with it (ON
+// DELETE CASCADE).
+func (q *Queries) DeleteWardrobeItem(ctx context.Context, arg DeleteWardrobeItemParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteWardrobeItem, arg.ID, arg.UserID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const deleteWardrobeItemsOfUser = `-- name: DeleteWardrobeItemsOfUser :execrows
@@ -346,7 +355,7 @@ UPDATE "WardrobeItem" SET
   "wasCorrected"  = true,
   "correctionLog" = $23::text,
   "updatedAt"     = $24::timestamp(3)
- WHERE "id" = $25
+ WHERE "id" = $25 AND "userId" = $26
 RETURNING id, "userId", category, subcategory, colors, pattern, material, "sleeveLength", fit, style, season, gender, formality, confidences, "wasCorrected", "correctionLog", "createdAt", "updatedAt", "analysisModel", "analysisProvider", "analysisRawConfidences", "analysisVersion", "analyzedAt"
 `
 
@@ -376,6 +385,7 @@ type UpdateWardrobeItemParams struct {
 	CorrectionLog   string
 	UpdatedAt       time.Time
 	ID              string
+	UserID          string
 }
 
 // Writes the fields whose set_* flag is true (to the value, or to NULL),
@@ -407,6 +417,7 @@ func (q *Queries) UpdateWardrobeItem(ctx context.Context, arg UpdateWardrobeItem
 		arg.CorrectionLog,
 		arg.UpdatedAt,
 		arg.ID,
+		arg.UserID,
 	)
 	var i WardrobeItem
 	err := row.Scan(
@@ -482,14 +493,22 @@ func (q *Queries) WardrobeForStats(ctx context.Context, arg WardrobeForStatsPara
 }
 
 const wardrobeImagesOfItems = `-- name: WardrobeImagesOfItems :many
-SELECT id, "wardrobeItemId", "storageKey", "thumbnailKey", "isPrimary", width, height, "createdAt", bytes, "displayKey", "mimeType", sha256 FROM "WardrobeImage" WHERE "wardrobeItemId" = ANY($1::text[])
- ORDER BY "createdAt", "id"
+SELECT i.id, i."wardrobeItemId", i."storageKey", i."thumbnailKey", i."isPrimary", i.width, i.height, i."createdAt", i.bytes, i."displayKey", i."mimeType", i.sha256 FROM "WardrobeImage" i
+  JOIN "WardrobeItem" w ON w."id" = i."wardrobeItemId"
+ WHERE i."wardrobeItemId" = ANY($1::text[]) AND w."userId" = $2
+ ORDER BY i."createdAt", i."id"
 `
 
-// In the order they were added (Prisma read them without an order; rows are
-// returned in insertion order in practice).
-func (q *Queries) WardrobeImagesOfItems(ctx context.Context, itemIds []string) ([]WardrobeImage, error) {
-	rows, err := q.db.Query(ctx, wardrobeImagesOfItems, itemIds)
+type WardrobeImagesOfItemsParams struct {
+	ItemIds []string
+	UserID  string
+}
+
+// The images of items of the user's, in the order they were added (Prisma
+// read them without an order; rows are returned in insertion order in
+// practice).
+func (q *Queries) WardrobeImagesOfItems(ctx context.Context, arg WardrobeImagesOfItemsParams) ([]WardrobeImage, error) {
+	rows, err := q.db.Query(ctx, wardrobeImagesOfItems, arg.ItemIds, arg.UserID)
 	if err != nil {
 		return nil, err
 	}

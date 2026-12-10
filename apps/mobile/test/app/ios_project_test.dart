@@ -19,6 +19,16 @@ void main() {
     expect(plist, isNot(contains('~ipad')));
   });
 
+  test('Info.plist has no App Transport Security exception', () {
+    // Release builds talk to the server over HTTPS only. Local development
+    // needs no exception either: iOS allows local addresses by default, and
+    // Dart's own sockets do not go through App Transport Security.
+    final plist = File('ios/Runner/Info.plist').readAsStringSync();
+    expect(plist, isNot(contains('NSAppTransportSecurity')));
+    expect(plist, isNot(contains('NSAllowsLocalNetworking')));
+    expect(plist, isNot(contains('NSAllowsArbitraryLoads')));
+  });
+
   group('privacy manifest', () {
     final manifest = File('ios/Runner/PrivacyInfo.xcprivacy');
 

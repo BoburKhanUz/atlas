@@ -87,7 +87,7 @@ func (s *Service) List(ctx context.Context, userID string, category *string, lim
 		rows = rows[:limit]
 		page.NextCursor = &rows[limit-1].ID
 	}
-	page.Items, err = withImages(ctx, q, rows)
+	page.Items, err = withImages(ctx, q, userID, rows)
 	return page, err
 }
 
@@ -101,7 +101,7 @@ func (s *Service) Get(ctx context.Context, userID, id string) (Item, error) {
 	if err != nil {
 		return Item{}, fmt.Errorf("wardrobe: read: %w", err)
 	}
-	return one(ctx, q, row)
+	return one(ctx, q, userID, row)
 }
 
 // Correct applies a correction: each attribute that differs is written and
@@ -135,12 +135,12 @@ func (s *Service) Correct(ctx context.Context, userID, id string, p Patch) (Item
 			if err != nil {
 				return err
 			}
-			row, err = q.UpdateWardrobeItem(ctx, c.params(id, log, now))
+			row, err = q.UpdateWardrobeItem(ctx, c.params(userID, id, log, now))
 			if err != nil {
 				return err
 			}
 		}
-		item, err = one(ctx, q, row)
+		item, err = one(ctx, q, userID, row)
 		return err
 	})
 	if err != nil {
@@ -166,7 +166,7 @@ func (s *Service) Delete(ctx context.Context, userID, id string) error {
 			}
 			return err
 		}
-		images, err := q.WardrobeImagesOfItems(ctx, []string{id})
+		images, err := q.WardrobeImagesOfItems(ctx, store.WardrobeImagesOfItemsParams{UserID: userID, ItemIds: []string{id}})
 		if err != nil {
 			return err
 		}
@@ -178,7 +178,11 @@ func (s *Service) Delete(ctx context.Context, userID, id string) error {
 				}
 			}
 		}
-		return q.DeleteWardrobeItem(ctx, id)
+		deleted, err := q.DeleteWardrobeItem(ctx, store.DeleteWardrobeItemParams{ID: id, UserID: userID})
+		if err == nil && deleted != 1 {
+			return fmt.Errorf("deleted %d rows of the locked item", deleted)
+		}
+		return err
 	})
 	if errors.Is(err, ErrNotFound) {
 		return err
@@ -208,9 +212,9 @@ func appendLog(row store.WardrobeItem, made []Correction) (string, error) {
 	return jsonText(log), nil
 }
 
-func (c change) params(id, log string, now time.Time) store.UpdateWardrobeItemParams {
+func (c change) params(userID, id, log string, now time.Time) store.UpdateWardrobeItemParams {
 	p := store.UpdateWardrobeItemParams{
-		ID: id, CorrectionLog: log, UpdatedAt: now,
+		ID: id, UserID: userID, CorrectionLog: log, UpdatedAt: now,
 		SetSubcategory: c.subcategory.Set, Subcategory: c.subcategory.Value,
 		SetPattern: c.pattern.Set, Pattern: c.pattern.Value,
 		SetMaterial: c.material.Set, Material: c.material.Value,
@@ -232,8 +236,8 @@ func (c change) params(id, log string, now time.Time) store.UpdateWardrobeItemPa
 	return p
 }
 
-func one(ctx context.Context, q *store.Queries, row store.WardrobeItem) (Item, error) {
-	items, err := withImages(ctx, q, []store.WardrobeItem{row})
+func one(ctx context.Context, q *store.Queries, userID string, row store.WardrobeItem) (Item, error) {
+	items, err := withImages(ctx, q, userID, []store.WardrobeItem{row})
 	if err != nil {
 		return Item{}, err
 	}
@@ -242,7 +246,7 @@ func one(ctx context.Context, q *store.Queries, row store.WardrobeItem) (Item, e
 
 // withImages reads the rows' lists and attaches their images, in the order
 // of the rows.
-func withImages(ctx context.Context, q *store.Queries, rows []store.WardrobeItem) ([]Item, error) {
+func withImages(ctx context.Context, q *store.Queries, userID string, rows []store.WardrobeItem) ([]Item, error) {
 	items := make([]Item, len(rows))
 	if len(rows) == 0 {
 		return items, nil
@@ -256,7 +260,7 @@ func withImages(ctx context.Context, q *store.Queries, rows []store.WardrobeItem
 		}
 		items[i], ids[i], index[row.ID] = item, row.ID, i
 	}
-	images, err := ImagesOf(ctx, q, ids)
+	images, err := ImagesOf(ctx, q, userID, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -266,10 +270,11 @@ func withImages(ctx context.Context, q *store.Queries, rows []store.WardrobeItem
 	return items, nil
 }
 
-// ImagesOf reads the images of the items named, by item id, each item's in
-// the order they were added.
-func ImagesOf(ctx context.Context, q *store.Queries, itemIDs []string) (map[string][]Image, error) {
-	rows, err := q.WardrobeImagesOfItems(ctx, itemIDs)
+// ImagesOf reads the images of the user's items named, by item id, each
+// item's in the order they were added. An item that is not the user's has
+// none.
+func ImagesOf(ctx context.Context, q *store.Queries, userID string, itemIDs []string) (map[string][]Image, error) {
+	rows, err := q.WardrobeImagesOfItems(ctx, store.WardrobeImagesOfItemsParams{UserID: userID, ItemIds: itemIDs})
 	if err != nil {
 		return nil, fmt.Errorf("wardrobe: images: %w", err)
 	}

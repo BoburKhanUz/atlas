@@ -21,8 +21,9 @@ enum IntroStatus {
 /// Remembers, per install, that the intro slides were seen. A user who is
 /// signed in (an installed app updated to this version, or a sign-in) is
 /// not new, so that counts as seen too. The marker lives in the app's
-/// secure key-value store, which is not backed up: a reinstall shows the
-/// slides again.
+/// secure key-value store, which is not backed up and is emptied on a
+/// reinstall (on the iPhone by `core/session/fresh_install.dart`): a
+/// reinstall shows the slides again.
 class IntroGate extends ChangeNotifier {
   IntroGate({required this._store, required this._session}) {
     _session.addListener(_onSession);

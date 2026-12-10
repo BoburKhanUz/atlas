@@ -5,11 +5,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../network/providers.dart';
 import 'auth_state.dart';
+import 'fresh_install.dart';
 import 'session_controller.dart';
 import 'token_store.dart';
 
-/// Platform secure storage (Keystore / Keychain). Tests override it.
-final secureKeyValueStoreProvider = Provider<SecureKeyValueStore>((ref) => PlatformSecureKeyValueStore());
+/// Platform secure storage (Keystore / Keychain). On the iPhone it is
+/// emptied on the first run after an install, because the Keychain outlives
+/// the app (`fresh_install.dart`). Tests override it.
+final secureKeyValueStoreProvider = Provider<SecureKeyValueStore>((ref) {
+  final platform = PlatformSecureKeyValueStore();
+  if (!needsFreshInstallGuard(defaultTargetPlatform)) return platform;
+  return FreshInstallGuardedStore(inner: platform, marker: const FileInstallMarker(), wipeAll: platform.deleteAll);
+});
 
 final tokenStoreProvider = Provider<TokenStore>((ref) => TokenStore(ref.watch(secureKeyValueStoreProvider)));
 
