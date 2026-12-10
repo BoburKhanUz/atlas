@@ -233,6 +233,8 @@ abstract final class P {
   static const weather = '/api/v1/weather/current';
   static const outfits = '/api/v1/outfits';
   static const generate = '/api/v1/outfits/generate';
+  static const calendar = '/api/v1/calendar';
+  static String calendarDay(String date) => '/api/v1/calendar/$date';
   static const chat = '/api/v1/stylist/chat';
   static const conversations = '/api/v1/stylist/conversations';
   static String answerOutfit(String messageId) => '/api/v1/stylist/messages/$messageId/outfit';

@@ -10,6 +10,7 @@ import '../../../core/network/nullable_text.dart';
 import '../../../core/weather/data/location.dart';
 import '../../../core/weather/domain/weather.dart';
 import '../../../core/widgets/signed_image.dart';
+import '../domain/calendar.dart';
 import '../domain/outfit.dart';
 import '../domain/outfit_candidate.dart';
 import 'generated_outfits.dart';
@@ -130,6 +131,33 @@ class OutfitsRepository {
 
   Future<void> delete(String id) => _client.callVoid((api) => api.getOutfitsApi().deleteOutfit(id: id));
 
+  /// The days of [from]..[to] (at most 62 days) that have an outfit, oldest
+  /// first (GET /api/v1/calendar).
+  Future<List<CalendarEntry>> calendar(CalendarDate from, CalendarDate to) async {
+    final r = await _client.call((api) => api.getOutfitsApi().getCalendar(from: _dateOf(from), to: _dateOf(to)));
+    return List.unmodifiable(r.days.map(_entryOf));
+  }
+
+  /// Puts the saved outfit [outfitId] on [date], replacing the day's outfit
+  /// (PUT /api/v1/calendar/{date}). ONE request.
+  Future<CalendarEntry> setDay(CalendarDate date, {required String outfitId, required bool worn}) async {
+    final request = gen.CalendarDayRequest(
+      (b) => b
+        ..outfitId = outfitId
+        ..worn = worn,
+    );
+    return _entryOf(
+      (await _client.call(
+        (api) => api.getOutfitsApi().setCalendarDay(date: _dateOf(date), calendarDayRequest: request),
+      )).day,
+    );
+  }
+
+  /// Removes the day's outfit (DELETE /api/v1/calendar/{date}; an empty day
+  /// is fine).
+  Future<void> clearDay(CalendarDate date) =>
+      _client.callVoid((api) => api.getOutfitsApi().deleteCalendarDay(date: _dateOf(date)));
+
   Future<void> feedback(String id, OutfitFeedback kind) => _client.callVoid(
     (api) => api.getOutfitsApi().sendOutfitFeedback(
       id: id,
@@ -214,6 +242,14 @@ OutfitSummary _summaryOf(gen.OutfitSummary o) => OutfitSummary(
       ),
     ),
   ),
+);
+
+gen.Date _dateOf(CalendarDate d) => gen.Date(d.year, d.month, d.day);
+
+CalendarEntry _entryOf(gen.CalendarDay d) => CalendarEntry(
+  date: CalendarDate(d.date.year, d.date.month, d.date.day),
+  worn: d.worn,
+  outfit: _summaryOf(d.outfit),
 );
 
 OutfitDetail _detailOf(gen.OutfitDetail o) => OutfitDetail(

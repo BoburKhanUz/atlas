@@ -168,6 +168,16 @@ Map<String, Object?> summaryJson(
 
 Map<String, Object?> listJson(List<Map<String, Object?>> outfits) => {'outfits': outfits};
 
+/// A `CalendarDay`: [date] is YYYY-MM-DD.
+Map<String, Object?> calendarDayJson(String date, Map<String, Object?> outfit, {bool worn = false}) => {
+  'date': date,
+  'worn': worn,
+  'outfit': outfit,
+};
+
+/// GET /api/v1/calendar body.
+Map<String, Object?> calendarJson(List<Map<String, Object?>> days) => {'days': days};
+
 Map<String, Object?> detailJson(String id, {String? name, bool isSaved = true}) => {
   'outfit': {
     'id': id,
