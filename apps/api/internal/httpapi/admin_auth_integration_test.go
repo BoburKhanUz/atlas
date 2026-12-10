@@ -242,7 +242,8 @@ func TestAdminFirstSignInAddsTheAuthenticator(t *testing.T) {
 	// The body rule refuses what is not six digits before the server looks.
 	wantError(t, a.adminCode(signIn.Value, "12345"), http.StatusBadRequest, "VALIDATION_ERROR", "Kod 6 ta raqamdan iborat bo‘lsin")
 
-	code := a.adminCode(signIn.Value, authenticatorCode(t, key, a.adminNow()))
+	used := authenticatorCode(t, key, a.adminNow())
+	code := a.adminCode(signIn.Value, used)
 	if code.status != http.StatusOK {
 		t.Fatalf("code: %d %s", code.status, code.raw)
 	}
@@ -268,12 +269,13 @@ func TestAdminFirstSignInAddsTheAuthenticator(t *testing.T) {
 	}
 
 	// The next sign-in asks for a code, not a new authenticator, and the code
-	// already used is refused (replay) until the next time step.
+	// already used is refused (replay) until the next time step. The replay
+	// sends the very code that was used: one worked out again from the real
+	// clock belongs to the next step when a step starts in between.
 	again := a.adminLogin(adminEmail, adminPassword)
 	if again.status != http.StatusOK || again.body["step"] != "code" || again.body["enrolment"] != nil {
 		t.Fatalf("second login: %d %s", again.status, again.raw)
 	}
-	used := authenticatorCode(t, key, a.adminNow())
 	wantError(t, a.adminCode(again.cookies[httpapi.AdminCookie].Value, used), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
 	a.adminLater(30 * time.Second)
 	if next := a.adminCode(again.cookies[httpapi.AdminCookie].Value, authenticatorCode(t, key, a.adminNow())); next.status != http.StatusOK {

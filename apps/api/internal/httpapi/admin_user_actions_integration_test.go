@@ -21,6 +21,7 @@ import (
 	"lookly/internal/admin"
 	"lookly/internal/apierr"
 	"lookly/internal/dbtest"
+	"lookly/internal/httpapi"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -184,11 +185,21 @@ func TestASuperAdminDeletesAnAccountWithTheEmailAndACode(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{})
 	a.newAdmin(adminEmail, adminPassword)
-	token, key := a.adminFirstSignIn(adminEmail, adminPassword)
+	// Signed in by hand, to keep the code the sign-in used.
+	login := a.adminLogin(adminEmail, adminPassword)
+	if login.status != http.StatusOK || login.body["step"] != "enrol" {
+		t.Fatalf("first sign-in: %d %s", login.status, login.raw)
+	}
+	key := login.body["enrolment"].(map[string]any)["key"].(string)
+	signInCode := authenticatorCode(t, key, a.adminNow())
+	signedIn := a.adminCode(login.cookies[httpapi.AdminCookie].Value, signInCode)
+	a.is(signedIn, http.StatusOK, "")
+	token := signedIn.cookies[httpapi.AdminCookie].Value
 	phone := a.mobileRegister(nil)
 	id := a.userID(phone.email)
-	// The sign-in's code is used: it does not delete.
-	used := a.adminAction(token, id, "delete", map[string]any{"email": phone.email, "code": authenticatorCode(t, key, a.adminNow())})
+	// The sign-in's code is used: it does not delete. The very code is sent:
+	// one worked out again from the real clock can belong to the next step.
+	used := a.adminAction(token, id, "delete", map[string]any{"email": phone.email, "code": signInCode})
 	wantError(t, used, http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
 	a.adminLater(30 * time.Second)
 	code := authenticatorCode(t, key, a.adminNow())
