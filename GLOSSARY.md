@@ -32,6 +32,9 @@ is the word users see in the app; code and API use the English term.
 | **Key kinds** | Asosiy turlar | The four kinds the balance checks: a top (shirt or dress), a bottom (pants or dress), shoes, outerwear. | essentials |
 | **Base colour** | Bazaviy rang | An item main colour from G1's fixed list (white, black, gray, beige, navy, cream, ivory, tan, khaki, brown) that goes with most others; not the outfit engine's narrower "neutral". | basic colour |
 | **Season readiness** | The "Hozir: …" card ("Hozir: Qish") | Whether the items that fit the current Tashkent season include a top, a bottom and shoes (in autumn and winter also outerwear), and which of these are missing. | season coverage |
+| **Outfit calendar** | Kalendar | The fourth tab in Obrazlar (G3): one saved outfit per day, planned up to 60 days ahead, and the days it was worn. | planner, schedule, diary |
+| **Worn** | Kiyildi ("Kiydim", "Bugun kiydim") | The mark that the day's outfit was actually worn; today and the past 30 days only. | done, checked |
+| **Morning reminder** | Ertalabki eslatma | A notification the phone shows every morning at the user's time (05:00–12:00, 08:00 by default) with the day's planned outfit, scheduled on the phone 14 days ahead (G3, ADR 0014); nothing is sent by the server. | push, alarm, alert |
 | **Contract** | — | `docs/api/openapi.json`: the API every client and server must match exactly. | spec, schema (ambiguous) |
 
 ## Admin panel (B8, W2)

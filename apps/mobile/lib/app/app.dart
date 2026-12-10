@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design/theme.dart';
+import 'reminder/reminder_controller.dart';
 import 'router.dart';
 
 class AtlasApp extends ConsumerWidget {
@@ -9,6 +10,9 @@ class AtlasApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // The morning reminder runs from the start, signed in or not: it
+    // schedules for the signed-in user and removes the reminders at sign-out.
+    ref.listen(reminderControllerProvider, (_, _) {});
     return MaterialApp.router(
       title: 'Lookly',
       debugShowCheckedModeBanner: false,

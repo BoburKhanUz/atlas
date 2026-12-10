@@ -28,6 +28,7 @@ import '../../../features/wardrobe/domain/wardrobe_item.dart';
 import '../../../features/wardrobe/domain/wardrobe_list.dart';
 import '../../../features/wardrobe/presentation/item_images.dart';
 import '../../../features/wardrobe/providers.dart';
+import '../../reminder/presentation/reminder_widgets.dart';
 import '../domain/weather_tip.dart';
 import '../providers.dart';
 
@@ -116,6 +117,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             children: [
               _TodayCard(onOpen: _openSuggestions),
               const SizedBox(height: AtlasCards.gap),
+              const ReminderCard(),
               if (weatherKnown)
                 // Side by side as in the mockup while each tile keeps its words
                 // whole; on a narrow phone or with large text, one under the other.

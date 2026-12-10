@@ -424,6 +424,8 @@ void main() {
     ]);
     // Taken back, the outfit stays planned for today.
     expect(app.today, ('o1', false));
+    // Each change is told to the morning reminder.
+    expect(app.container.read(calendarChangesProvider), 2);
   });
 
   testWidgets('already worn today: the page opens on "Bugun kiyildi"; an unsaved outfit has no button', (tester) async {

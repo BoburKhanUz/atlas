@@ -239,6 +239,59 @@ void main() {
     });
   });
 
+  test('the morning reminder is told of every change, and of none that failed', () async {
+    final cal = Cal()
+      ..reads['2026-12-01'] = JsonReply(
+        200,
+        month([
+          calendarDayJson('2026-12-10', summaryJson('a')),
+          calendarDayJson('2026-12-09', summaryJson('a'), worn: true),
+        ]),
+      );
+    await cal.open();
+    int told() => cal.c.read(calendarChangesProvider);
+    expect(told(), 0);
+    await cal.ctl.choose(CalendarDate(2026, 12, 11), summary('b'));
+    expect(told(), 1);
+    await cal.ctl.setWorn(CalendarDate(2026, 12, 10), worn: true);
+    expect(told(), 2);
+    await cal.ctl.clear(CalendarDate(2026, 12, 11));
+    expect(told(), 3);
+    await cal.ctl.setWorn(CalendarDate(2026, 12, 9), worn: false); // a past day: cleared
+    expect(told(), 4);
+
+    // Outside the windows, refused or offline: nothing changed.
+    await cal.ctl.choose(CalendarDate(2027, 3, 1), summary('b'));
+    cal.putReply = JsonReply(400, {'error': 'Xato', 'code': 'VALIDATION_ERROR', 'requestId': 'r1'});
+    await cal.ctl.choose(CalendarDate(2026, 12, 11), summary('b'));
+    cal.putReply = TransportFailure(DioExceptionType.connectionError);
+    await cal.ctl.choose(CalendarDate(2026, 12, 11), summary('b'));
+    expect(told(), 4);
+
+    // The outfit was deleted elsewhere: gone from its days.
+    cal.putReply = JsonReply(404, {'error': 'Topilmadi', 'code': 'NOT_FOUND', 'requestId': 'r1'});
+    await cal.ctl.choose(CalendarDate(2026, 12, 11), summary('gone'));
+    expect(told(), 5);
+  });
+
+  test('a change the server takes after the calendar was closed is still told to the morning reminder', () async {
+    final cal = Cal();
+    await cal.h.session.restore();
+    final sub = cal.c.listen(calendarControllerProvider, (_, _) {});
+    await cal.settle();
+    final gate = Gate();
+    cal.h.backend.gates[P.calendarDay('2026-12-11')] = gate;
+    final sent = cal.ctl.choose(CalendarDate(2026, 12, 11), summary('a'));
+    await pumpEventQueue();
+    sub.close();
+    await cal.settle();
+    expect(cal.c.exists(calendarControllerProvider), isFalse, reason: 'closed');
+    gate.open();
+    await sent;
+    expect(cal.writes, hasLength(1));
+    expect(cal.c.read(calendarChangesProvider), 1);
+  });
+
   test('removing an outfit clears the day; offline it stays and says why', () async {
     final cal = Cal()..reads['2026-12-01'] = JsonReply(200, month([calendarDayJson('2026-12-11', summaryJson('a'))]));
     await cal.open();

@@ -159,8 +159,12 @@ class CalendarController extends Notifier<CalendarState> {
       return null;
     }
     state = state.copyWith(busy: () => date, today: today);
+    // Told even when the screen is gone by the time the server answers: the
+    // morning reminder shows the day's outfit.
+    final changes = ref.read(calendarChangesProvider.notifier);
     try {
       final entry = await send(ref.read(outfitsRepositoryProvider));
+      changes.changed();
       if (!ref.mounted) return null;
       final days = Map.of(state.days);
       if (date.firstOfMonth == state.month) {
@@ -174,12 +178,14 @@ class CalendarController extends Notifier<CalendarState> {
       return null;
     } catch (error, stack) {
       final f = failureOf(error, stack);
+      // The outfit was deleted elsewhere: it is gone from every day.
+      final gone = f is ApiHttpFailure && f.code == ApiErrorCode.notFound;
+      if (gone) changes.changed();
       if (!ref.mounted) return f;
       AppLog.info('calendar day not changed: ${f.describe()}');
       state = state.copyWith(busy: () => null);
-      // The outfit was deleted elsewhere: read the month again (it is gone
-      // from every day).
-      if (f is ApiHttpFailure && f.code == ApiErrorCode.notFound) unawaited(_load());
+      // Read the month again without it.
+      if (gone) unawaited(_load());
       return f;
     }
   }

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
+import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../domain/calendar.dart';
 import '../providers.dart';
@@ -56,14 +57,19 @@ class TodayWornController extends Notifier<TodayWornState> {
     if (state.busy) return null;
     final worn = !wornToday;
     state = TodayWornState(today: state.today, busy: true);
+    // Told even when the page is gone by the time the server answers.
+    final changes = ref.read(calendarChangesProvider.notifier);
     try {
       final entry = await ref.read(outfitsRepositoryProvider).setDay(_today(), outfitId: outfitId, worn: worn);
+      changes.changed();
       if (!ref.mounted) return null;
       state = TodayWornState(today: entry);
       ref.invalidate(calendarControllerProvider);
       return null;
     } catch (error, stack) {
       final f = failureOf(error, stack);
+      // The outfit was deleted elsewhere: gone from its days.
+      if (f is ApiHttpFailure && f.code == ApiErrorCode.notFound) changes.changed();
       if (!ref.mounted) return f;
       AppLog.info('"Bugun kiydim" not set: ${f.describe()}');
       state = TodayWornState(today: state.today);

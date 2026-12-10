@@ -32,7 +32,7 @@ import 'profile_labels.dart';
 /// what you have in Lookly, how complete the profile is, your colour profile
 /// and preferences, the documents and the account.
 class ProfileScreen extends ConsumerWidget {
-  const ProfileScreen({super.key, required this.counts, required this.refreshCounts});
+  const ProfileScreen({super.key, required this.counts, required this.refreshCounts, this.reminder});
 
   /// What the user has in the other tabs (the app reads their lists: Profile
   /// imports no other feature).
@@ -40,6 +40,10 @@ class ProfileScreen extends ConsumerWidget {
 
   /// Loads those lists again (pull to refresh).
   final Future<void> Function() refreshCounts;
+
+  /// The morning reminder's setting (the app layer owns the reminder); it
+  /// brings its own gap below it.
+  final Widget? reminder;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -112,6 +116,7 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: AtlasCards.gap),
+                ?reminder,
                 // Shown once the colour profile is known, so a complete profile never
                 // flashes "4 / 5" while it loads.
                 if (ref.watch(colorProfileProvider.select((c) => c.current)) case final colour?)

@@ -315,6 +315,28 @@ void main() {
     }
   });
 
+  group('the morning reminder icons', () {
+    // Worked out by hand from the Lucide data.
+    final expected = {
+      // The dome, an arc of radius 6 about (12, 8), tops out at y = 2; the
+      // rim's corners are arcs of radius 1 about (4, 16) and (20, 16), so
+      // they reach x = 3 and 21; the clapper, an arc of radius 2 about
+      // (12, 20), hangs down to y = 22.
+      LucideGlyph.bell: const Rect.fromLTRB(3, 2, 21, 22),
+      // The face, a circle of radius 10 about (12, 12).
+      LucideGlyph.clock: const Rect.fromLTRB(2, 2, 22, 22),
+    };
+    for (final MapEntry(key: glyph, value: rect) in expected.entries) {
+      test('${glyph.name} sits where the SVG puts it', () {
+        final bounds = tight(glyph.outline);
+        expect(bounds.left, moreOrLessEquals(rect.left, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.top, moreOrLessEquals(rect.top, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.right, moreOrLessEquals(rect.right, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
+      });
+    }
+  });
+
   group('the onboarding icons', () {
     // Worked out by hand from the Lucide data: thumbs-up's palm box runs from
     // x = 2 to the rounded corner at x ≈ 21.85 (the curve from (19.83, 10) to

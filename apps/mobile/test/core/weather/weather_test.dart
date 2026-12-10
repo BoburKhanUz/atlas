@@ -349,12 +349,15 @@ void main() {
 
     test('nothing but the city id is persisted (no coordinates, no weather)', () async {
       final w = Weather();
+      // What the harness put there before the app ran (the reminder's
+      // answered card) is not the weather's.
+      final seeded = Map.of(w.h.kv.values);
       w.h.locator.current = LocationAccess.granted;
       await w.start();
       await w.ctl.refreshIfStale();
       await w.ctl.chooseCity(Cities.byId('termez')!);
       final stored = w.h.kv.values.entries.where(
-        (e) => !e.key.startsWith('atlas.session') && !e.key.startsWith('atlas.onboarding'),
+        (e) => seeded[e.key] != e.value && !e.key.startsWith('atlas.session') && !e.key.startsWith('atlas.onboarding'),
       );
       expect(Map.fromEntries(stored), {'atlas.weather.city.u1': 'termez'});
     });

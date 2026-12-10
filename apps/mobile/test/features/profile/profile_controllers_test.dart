@@ -479,6 +479,7 @@ void main() {
         p.h.kv.values[OnboardingMarkerStore.keyFor(u)] = 'completed';
         p.h.kv.values[PendingUploadStore.keyFor(u)] = 'r';
         p.h.kv.values[CityStore.keyFor(u)] = 'tashkent';
+        p.h.kv.values[LocalUserData.reminderKey(u)] = '{"v":1,"enabled":true,"minutes":480,"cardDone":true}';
       }
       p.c.listen(deleteAccountControllerProvider, (_, _) {});
       return (p, p.c.read(deleteAccountControllerProvider.notifier));

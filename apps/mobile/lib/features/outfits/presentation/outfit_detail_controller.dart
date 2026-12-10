@@ -114,6 +114,7 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
   }
 
   Future<void> _load() async {
+    final changes = ref.read(calendarChangesProvider.notifier);
     try {
       final outfit = await ref.read(outfitsRepositoryProvider).get(id);
       if (!ref.mounted) return;
@@ -124,6 +125,8 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
       state = OutfitDetailState(status: OutfitDetailStatus.ready, outfit: outfit);
     } catch (error, stack) {
       final f = failureOf(error, stack);
+      // Deleted elsewhere: its days went with it (told even when the page is gone).
+      if (_gone(f)) changes.changed();
       if (!ref.mounted) return;
       if (state.running != null) {
         _reloadWanted = true;
@@ -161,15 +164,18 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
   }
 
   Future<void> _delete() async {
+    // Its days go with it; told even when the page is gone by then.
+    final changes = ref.read(calendarChangesProvider.notifier);
     try {
       await ref.read(outfitsRepositoryProvider).delete(id);
+      changes.changed();
       if (!ref.mounted) return;
       ref.invalidate(outfitListProvider);
-      // Its days go with it.
       ref.invalidate(calendarControllerProvider);
       state = state.copyWith(status: OutfitDetailStatus.deleted, running: () => null);
     } catch (error, stack) {
       final f = failureOf(error, stack);
+      if (_gone(f)) changes.changed();
       if (!ref.mounted) return;
       if (_gone(f)) {
         // Already gone: the outcome the user wanted.
@@ -198,13 +204,18 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
     OutfitDetail outfit,
     Future<OutfitUpdate> Function(OutfitsRepository repo) call,
   ) async {
+    final changes = ref.read(calendarChangesProvider.notifier);
     try {
       final row = await call(ref.read(outfitsRepositoryProvider));
+      // A planned day's reminder shows the outfit's name.
+      if (action == OutfitAction.rename) changes.changed();
       if (!ref.mounted) return;
       ref.invalidate(outfitListProvider);
       state = OutfitDetailState(status: OutfitDetailStatus.ready, outfit: outfit.withUpdate(row));
     } catch (error, stack) {
       final f = failureOf(error, stack);
+      // Deleted elsewhere: its days went with it.
+      if (_gone(f)) changes.changed();
       if (!ref.mounted) return;
       AppLog.info('outfit ${action.name} failed: ${f.describe()}');
       if (_gone(f)) return _markGone(f);
@@ -216,6 +227,8 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
 
   void _markGone(ApiFailure f) {
     ref.invalidate(outfitListProvider);
+    // Deleted elsewhere: its days went with it.
+    ref.invalidate(calendarControllerProvider);
     state = state.copyWith(status: OutfitDetailStatus.notFound, running: () => null, failure: () => f);
   }
 }

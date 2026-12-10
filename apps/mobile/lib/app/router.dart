@@ -52,6 +52,7 @@ import '../features/wardrobe/presentation/wardrobe_stats_screen.dart';
 import 'home/presentation/home_screen.dart';
 import 'not_found_screen.dart';
 import 'profile_stats.dart';
+import 'reminder/presentation/reminder_widgets.dart';
 import 'shell.dart';
 
 /// The only place that decides where the user may be, from the auth state,
@@ -263,6 +264,7 @@ GoRouter buildRouter({
                 builder: (_, ref, _) => ProfileScreen(
                   counts: ref.watch(profileCountsProvider),
                   refreshCounts: ref.read(refreshProfileCountsProvider),
+                  reminder: const ReminderSetting(),
                 ),
               ),
             ),

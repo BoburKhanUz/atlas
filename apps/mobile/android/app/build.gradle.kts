@@ -8,12 +8,17 @@ plugins {
 
 android {
     namespace = "uz.lookly.app"
-    compileSdk = flutter.compileSdkVersion
+    // 37, above Flutter's 36: flutter_local_notifications 23 (the morning
+    // reminder, ADR 0014) is built against it. targetSdk stays Flutter's.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications (the morning reminder, ADR 0014) uses
+        // java.time on Android versions that lack it.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     // BuildConfig.VERSION_NAME and VERSION_CODE go into crash records (CrashRecords.kt).
@@ -125,4 +130,6 @@ dependencies {
     // leaves the phone. Google Play services downloads the model at install
     // time (AndroidManifest meta-data); until then the original photo is used.
     implementation("com.google.android.gms:play-services-mlkit-subject-segmentation:16.0.0-beta1")
+    // Library desugaring for flutter_local_notifications (ADR 0014).
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

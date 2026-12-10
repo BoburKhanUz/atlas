@@ -44,6 +44,18 @@ final calendarControllerProvider = NotifierProvider.autoDispose<CalendarControll
   CalendarController.new,
 );
 
+/// Counts the calendar changes made in this run of the app: a day set or
+/// cleared, an outfit renamed or deleted (its days show its name, or go with
+/// it). The morning reminder (the app layer) schedules again on each one.
+final calendarChangesProvider = NotifierProvider<CalendarChanges, int>(CalendarChanges.new);
+
+class CalendarChanges extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void changed() => state++;
+}
+
 /// "Bugun kiydim" on a saved outfit's page, per outfit id.
 final todayWornProvider = NotifierProvider.autoDispose.family<TodayWornController, TodayWornState, String>(
   TodayWornController.new,

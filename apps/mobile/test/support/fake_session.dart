@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:atlas_mobile/app/reminder/reminder_controller.dart';
 import 'package:atlas_mobile/core/app_policy/app_policy.dart';
 import 'package:atlas_mobile/core/config/environment_config.dart';
 import 'package:atlas_mobile/core/legal/consent_gate.dart';
@@ -10,6 +11,7 @@ import 'package:atlas_mobile/core/legal/providers.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
 import 'package:atlas_mobile/core/network/connectivity.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
+import 'package:atlas_mobile/core/session/local_user_data.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/session/session_controller.dart';
 import 'package:atlas_mobile/core/session/session_interceptor.dart';
@@ -26,6 +28,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 
 import 'fake_http.dart';
 import 'fake_location.dart';
+import 'fake_reminders.dart';
 
 /// Test tokens, assembled at runtime (no realistic token literals in the
 /// sources). Each is unique and easy to grep for in captured logs.
@@ -295,6 +298,9 @@ Map<String, Object?> meJson({bool consentRequired = false}) => {
 /// The real session stack (controller + interceptors + generated client)
 /// against [FakeBackend], with fake time.
 class SessionHarness {
+  /// The phone's notifications (the morning reminder).
+  final reminders = FakeReminderNotifications();
+
   SessionHarness({SessionTokens? stored, bool online = true, this.startupWait = const Duration(seconds: 8)})
     : network = FakeNetwork(online: online) {
     if (stored != null) kv.put(stored);
@@ -416,8 +422,17 @@ List<Override> appOverrides(
   bool? consentRequired = false,
   bool realUpdateCheck = false,
   bool showIntro = false,
+  bool reminderCard = false,
 }) {
   if (onboarded) markOnboarded(h.kv);
+  // Home's one-off reminder card counts as answered (reminder off), as the
+  // intro slides count as seen; the reminder's own tests ask for it.
+  if (!reminderCard) {
+    h.kv.values.putIfAbsent(
+      LocalUserData.reminderKey('u1'),
+      () => '{"v":1,"enabled":false,"minutes":480,"cardDone":true}',
+    );
+  }
 
   return [
     // The intro slides count as seen, in a store of their own: h.kv holds
@@ -449,6 +464,8 @@ List<Override> appOverrides(
     ),
     deviceNetworkProvider.overrideWithValue(h.network),
     sessionControllerProvider.overrideWithValue(h.session),
+    // The morning reminder schedules on a fake: no plugin in tests.
+    reminderNotificationsProvider.overrideWithValue(h.reminders),
     secureKeyValueStoreProvider.overrideWithValue(h.kv),
     dioProvider.overrideWithValue(h.dio),
     consentRefusalsProvider.overrideWithValue(h.consentRefusals),

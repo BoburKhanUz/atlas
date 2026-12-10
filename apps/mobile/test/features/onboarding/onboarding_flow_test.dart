@@ -6,6 +6,7 @@ import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/profile/options.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
+import 'package:atlas_mobile/core/session/local_user_data.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
 import 'package:atlas_mobile/features/onboarding/onboarding_gate.dart';
 import 'package:atlas_mobile/features/onboarding/presentation/onboarding_controller.dart';
@@ -247,7 +248,12 @@ void main() {
       expect(h.kv.values[OnboardingMarkerStore.keyFor('u1')], 'completed');
       // Answers are not kept after completion (memory) and never stored.
       expect(c.read(onboardingControllerProvider).answers.isEmpty, isTrue);
-      expect(h.kv.values.keys.toSet(), {'atlas.session.v1', OnboardingMarkerStore.keyFor('u1')});
+      expect(h.kv.values.keys.toSet(), {
+        'atlas.session.v1',
+        OnboardingMarkerStore.keyFor('u1'),
+        // Written by the test harness: Home's reminder card counts as answered.
+        LocalUserData.reminderKey('u1'),
+      });
     });
 
     test('nothing chosen: Finish sends no PATCH, still completes', () async {

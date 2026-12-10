@@ -24,7 +24,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | Tokens only in Keystore-backed secure storage, never logged | `lib/core/session/token_store.dart` and its tests; logging is off in release builds |
 | Release signing fails closed | `tool/check_release_signing_guard.sh` in CI |
 | R8 and resource shrinking on | `android/app/build.gradle.kts` (`isMinifyEnabled`, `isShrinkResources`) |
-| SDK levels | `minSdk` 24, `compileSdk` and `targetSdk` from Flutter 3.47.6 (36). Check Google Play's target level again at submission |
+| SDK levels | `minSdk` 24, `targetSdk` from Flutter 3.47.6 (36), `compileSdk` 37 (flutter_local_notifications, ADR 0014). Check Google Play's target level again at submission |
 | Generated API client equals the contract | `tool/openapi/generate_api.sh --check` in CI |
 | Account deletion in the app | Profile → delete account; widget and backend tests; public page `/delete-account` (W0) |
 | Privacy policy and terms at a public address | `/privacy`, `/terms` on the website, linked in the app. The texts are drafts until legal review (below) |

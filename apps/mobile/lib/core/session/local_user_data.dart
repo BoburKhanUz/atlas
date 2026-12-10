@@ -14,12 +14,16 @@ abstract final class LocalUserData {
   /// The manually chosen weather city.
   static String weatherCityKey(String userId) => 'atlas.weather.city.${_safe(userId)}';
 
+  /// The morning reminder's settings (on or off, the time, the Home card).
+  static String reminderKey(String userId) => 'atlas.reminder.v1.${_safe(userId)}';
+
   static String _safe(String userId) => userId.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_');
 
   static List<String> keysFor(String userId) => [
     onboardingMarkerKey(userId),
     pendingUploadKey(userId),
     weatherCityKey(userId),
+    reminderKey(userId),
   ];
 
   /// Deletes them; a failure is logged (type only) and the rest continue.

@@ -128,6 +128,88 @@ void main() {
     expect(gets, 3, reason: 'read again once the change ended');
   });
 
+  group('the morning reminder is told when the plan can change', () {
+    int told(Detail d) => d.c.read(calendarChangesProvider);
+
+    test('a rename (the reminder shows the name); not saving or unsaving', () async {
+      final d = Detail()
+        ..patchReplies = [
+          JsonReply(200, rowJson('o1', isSaved: false)),
+          JsonReply(200, rowJson('o1')),
+          JsonReply(200, rowJson('o1', name: 'Juma')),
+        ];
+      await d.open();
+      await d.ctl.setSaved(saved: false);
+      await d.ctl.setSaved(saved: true);
+      expect(told(d), 0);
+      await d.ctl.rename('Juma');
+      expect(told(d), 1);
+    });
+
+    test('a delete, also when it was already gone', () async {
+      final d = Detail();
+      await d.open();
+      await d.ctl.delete();
+      expect(told(d), 1);
+      final e = Detail()..deleteReply = JsonReply(404, errorBody('NOT_FOUND'));
+      await e.open();
+      await e.ctl.delete();
+      expect(told(e), 1);
+    });
+
+    test('deleted elsewhere: found on open or on a change', () async {
+      final d = Detail()..getReply = JsonReply(404, errorBody('NOT_FOUND'));
+      await d.open();
+      expect(told(d), 1);
+      final e = Detail()..patchReplies = [JsonReply(404, errorBody('NOT_FOUND'))];
+      await e.open();
+      expect(told(e), 0);
+      await e.ctl.setSaved(saved: false);
+      expect(told(e), 1);
+    });
+
+    test('told even when the page is closed before the server answers', () async {
+      for (final act in ['delete', 'rename', 'open gone']) {
+        final d = Detail();
+        if (act == 'open gone') d.getReply = JsonReply(404, errorBody('NOT_FOUND'));
+        await d.h.session.restore();
+        final gate = Gate();
+        if (act == 'open gone') d.h.backend.gates[path] = gate;
+        final sub = d.c.listen(outfitDetailControllerProvider('o1'), (_, _) {});
+        for (var i = 0; i < 20; i++) {
+          await pumpEventQueue();
+        }
+        Future<void>? sent;
+        if (act != 'open gone') {
+          d.h.backend.gates[path] = gate;
+          sent = act == 'delete' ? d.ctl.delete() : d.ctl.rename('Juma');
+          await pumpEventQueue();
+        }
+        sub.close();
+        for (var i = 0; i < 20; i++) {
+          await pumpEventQueue();
+        }
+        expect(d.c.exists(outfitDetailControllerProvider('o1')), isFalse, reason: '$act: closed');
+        gate.open();
+        await sent;
+        for (var i = 0; i < 20; i++) {
+          await pumpEventQueue();
+        }
+        expect(told(d), 1, reason: act);
+      }
+    });
+
+    test('a failed change tells nothing', () async {
+      final d = Detail()
+        ..patchReplies = [TransportFailure(DioExceptionType.connectionError)]
+        ..deleteReply = TransportFailure(DioExceptionType.connectionError);
+      await d.open();
+      await d.ctl.rename('Juma');
+      await d.ctl.delete();
+      expect(told(d), 0);
+    });
+  });
+
   test('unsave / save: PATCH {isSaved}', () async {
     final d = Detail();
     d.patchReplies = [JsonReply(200, rowJson('o1', isSaved: false)), JsonReply(200, rowJson('o1'))];
