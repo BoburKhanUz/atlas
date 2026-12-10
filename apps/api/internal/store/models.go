@@ -186,6 +186,14 @@ type Outfit struct {
 	SavedAt         *time.Time
 }
 
+type OutfitDay struct {
+	UserId    string
+	Day       time.Time
+	OutfitId  string
+	Worn      bool
+	UpdatedAt time.Time
+}
+
 type OutfitFeedback struct {
 	ID        string
 	UserId    string

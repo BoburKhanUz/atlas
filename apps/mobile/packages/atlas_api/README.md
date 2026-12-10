@@ -77,12 +77,15 @@ Class | Method | HTTP request | Description
 [*LegalApi*](doc/LegalApi.md) | [**acceptLegalDocuments**](doc/LegalApi.md#acceptlegaldocuments) | **POST** /api/v1/legal/consent | Accept the current legal texts after they changed (ends CONSENT_REQUIRED)
 [*LegalApi*](doc/LegalApi.md) | [**getLegalDocuments**](doc/LegalApi.md#getlegaldocuments) | **GET** /api/v1/legal | The current privacy policy and terms of use (versioned; registration accepts the version)
 [*MediaApi*](doc/MediaApi.md) | [**getMedia**](doc/MediaApi.md#getmedia) | **GET** /api/v1/media/{key} | A private image through its signed URL (use the URLs from API responses as-is)
+[*OutfitsApi*](doc/OutfitsApi.md) | [**deleteCalendarDay**](doc/OutfitsApi.md#deletecalendarday) | **DELETE** /api/v1/calendar/{date} | Takes the outfit off a day of the caller&#39;s calendar
 [*OutfitsApi*](doc/OutfitsApi.md) | [**deleteOutfit**](doc/OutfitsApi.md#deleteoutfit) | **DELETE** /api/v1/outfits/{id} | Delete an outfit
 [*OutfitsApi*](doc/OutfitsApi.md) | [**generateOutfits**](doc/OutfitsApi.md#generateoutfits) | **POST** /api/v1/outfits/generate | Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) plus optional AI reranking/explanation that never fails the request (fallback: true). The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.
+[*OutfitsApi*](doc/OutfitsApi.md) | [**getCalendar**](doc/OutfitsApi.md#getcalendar) | **GET** /api/v1/calendar | The caller&#39;s outfit calendar: the days with an outfit, planned or worn (docs/plan/G3.md)
 [*OutfitsApi*](doc/OutfitsApi.md) | [**getOutfit**](doc/OutfitsApi.md#getoutfit) | **GET** /api/v1/outfits/{id} | One outfit with its items
 [*OutfitsApi*](doc/OutfitsApi.md) | [**listOutfits**](doc/OutfitsApi.md#listoutfits) | **GET** /api/v1/outfits | Recent outfits (50), optionally saved only
 [*OutfitsApi*](doc/OutfitsApi.md) | [**saveOutfit**](doc/OutfitsApi.md#saveoutfit) | **POST** /api/v1/outfits | Save an outfit made of own wardrobe items
 [*OutfitsApi*](doc/OutfitsApi.md) | [**sendOutfitFeedback**](doc/OutfitsApi.md#sendoutfitfeedback) | **POST** /api/v1/outfits/{id}/feedback | Like, dislike, save or reject an outfit
+[*OutfitsApi*](doc/OutfitsApi.md) | [**setCalendarDay**](doc/OutfitsApi.md#setcalendarday) | **PUT** /api/v1/calendar/{date} | Puts one of the caller&#39;s saved outfits on a day, planned or worn; replaces the day&#39;s outfit
 [*OutfitsApi*](doc/OutfitsApi.md) | [**updateOutfit**](doc/OutfitsApi.md#updateoutfit) | **PATCH** /api/v1/outfits/{id} | Rename or (un)save an outfit
 [*ProfileApi*](doc/ProfileApi.md) | [**analyzeColorProfile**](doc/ProfileApi.md#analyzecolorprofile) | **POST** /api/v1/color-profile/analyze | Analyse a selfie into a colour profile, replacing the current one. Deterministic and on the server only: the selfie is not stored, logged or sent to any AI provider. Nothing is stored for any error.
 [*ProfileApi*](doc/ProfileApi.md) | [**deleteColorProfile**](doc/ProfileApi.md#deletecolorprofile) | **DELETE** /api/v1/color-profile | Delete the colour profile and the selfie-derived skin tone, undertone, hair and eye colour (idempotent; selfies are never stored)
@@ -118,6 +121,10 @@ Class | Method | HTTP request | Description
  - [AppSupportResponse](doc/AppSupportResponse.md)
  - [AppVersionResponse](doc/AppVersionResponse.md)
  - [AuthResponse](doc/AuthResponse.md)
+ - [CalendarDay](doc/CalendarDay.md)
+ - [CalendarDayRequest](doc/CalendarDayRequest.md)
+ - [CalendarDayResponse](doc/CalendarDayResponse.md)
+ - [CalendarResponse](doc/CalendarResponse.md)
  - [ClientErrorReport](doc/ClientErrorReport.md)
  - [ClientErrorsRequest](doc/ClientErrorsRequest.md)
  - [ColorAnalysisResponse](doc/ColorAnalysisResponse.md)

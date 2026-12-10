@@ -150,6 +150,9 @@ type routeRule struct {
 	// itemID: the path holds an id ({id} in the route's pattern), judged
 	// (ItemID) before the query and the body, as the Next.js routes do.
 	itemID bool
+	// day: the path holds a calendar day ({date} in the route's pattern),
+	// judged (CalendarDate) as the id is.
+	day bool
 	// query judges the query string and rewrites it in canonical form
 	// before the generated decoder reads it.
 	query QueryRule
@@ -216,6 +219,9 @@ var routes = map[string]routeRule{
 	"DELETE /api/v1/outfits/{id}":               {itemID: true},
 	"POST /api/v1/outfits/{id}/feedback":        {itemID: true, body: OutfitFeedbackBody},
 	"POST /api/v1/stylist/chat":                 {body: StylistChatBody, timeout: ChatTimeout},
+	"GET /api/v1/calendar":                      {query: CalendarQuery},
+	"PUT /api/v1/calendar/{date}":               {day: true, body: CalendarDayBody},
+	"DELETE /api/v1/calendar/{date}":            {day: true},
 	"GET /api/v1/stylist/conversations":         {},
 	"GET /api/v1/stylist/conversations/{id}":    {itemID: true},
 	"POST /api/v1/stylist/messages/{id}/outfit": {itemID: true},
@@ -427,6 +433,12 @@ func (g *Gate) middleware(next http.Handler) http.Handler {
 				return
 			}
 		}
+		if rule.day {
+			if _, refusal := CalendarDate(pathSegment(info.route, r.URL.EscapedPath(), "{date}")); refusal != nil {
+				WriteError(w, r, refusal)
+				return
+			}
+		}
 		if rule.query != nil {
 			canonical, refusal := rule.query(r.URL.Query())
 			if refusal != nil {
@@ -520,12 +532,16 @@ func (g *Gate) now() time.Time {
 // idSegment is the segment of the escaped path that the route's pattern
 // names {id}. The router has matched the path to the pattern segment by
 // segment, so the escaped path holds the id whole.
-func idSegment(route, escapedPath string) string {
+func idSegment(route, escapedPath string) string { return pathSegment(route, escapedPath, "{id}") }
+
+// pathSegment is the escaped path's segment where the route's pattern has
+// the placeholder; "" when there is none (refused as an empty value).
+func pathSegment(route, escapedPath, placeholder string) string {
 	pattern := strings.Split(route[strings.IndexByte(route, ' ')+1:], "/")
 	path := strings.Split(escapedPath, "/")
-	at := slices.Index(pattern, "{id}")
+	at := slices.Index(pattern, placeholder)
 	if at < 0 || len(path) != len(pattern) {
-		return "" // no id where the rule says there is one: refused as an empty id
+		return ""
 	}
 	return path[at]
 }

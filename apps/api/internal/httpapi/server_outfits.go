@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 
 	"lookly/internal/apierr"
 	"lookly/internal/engine"
@@ -262,25 +263,31 @@ func (s *Server) ListOutfits(ctx context.Context, request contract.ListOutfitsRe
 	now := s.now()
 	list := make([]outfitSummaryBody, 0, len(stored))
 	for _, outfit := range stored {
-		summary := outfitSummaryBody{
-			ID: outfit.ID, Name: outfit.Name, Occasion: outfit.Occasion, Score: outfit.Score, Reasons: outfit.Reasons,
-			Explanation: outfit.Explanation, IsSaved: outfit.IsSaved, WeatherSnapshot: outfit.Weather,
-			CreatedAt: isoMillis(outfit.CreatedAt), Items: make([]outfitSummaryItemBody, 0, len(outfit.Garments)),
-		}
-		for _, g := range outfit.Garments {
-			item := outfitSummaryItemBody{
-				ID: g.WardrobeItemID, Role: g.Role, Category: g.Category, Subcategory: g.Subcategory, Colors: g.Colors,
-				Style: g.Style, Material: g.Material, Season: g.Season,
-			}
-			if primary := wardrobe.Primary(g.Images); primary >= 0 {
-				image := s.imageBody(g.Images[primary], now)
-				item.Image = &image
-			}
-			summary.Items = append(summary.Items, item)
-		}
-		list = append(list, summary)
+		list = append(list, s.summaryBody(outfit, now))
 	}
 	return outfitResponse{http.StatusOK, map[string]any{"outfits": list}}, nil
+}
+
+// summaryBody is an outfit as a list shows it (OutfitSummary): each item
+// with its primary image, signed at now.
+func (s *Server) summaryBody(outfit outfits.Stored, now time.Time) outfitSummaryBody {
+	summary := outfitSummaryBody{
+		ID: outfit.ID, Name: outfit.Name, Occasion: outfit.Occasion, Score: outfit.Score, Reasons: outfit.Reasons,
+		Explanation: outfit.Explanation, IsSaved: outfit.IsSaved, WeatherSnapshot: outfit.Weather,
+		CreatedAt: isoMillis(outfit.CreatedAt), Items: make([]outfitSummaryItemBody, 0, len(outfit.Garments)),
+	}
+	for _, g := range outfit.Garments {
+		item := outfitSummaryItemBody{
+			ID: g.WardrobeItemID, Role: g.Role, Category: g.Category, Subcategory: g.Subcategory, Colors: g.Colors,
+			Style: g.Style, Material: g.Material, Season: g.Season,
+		}
+		if primary := wardrobe.Primary(g.Images); primary >= 0 {
+			image := s.imageBody(g.Images[primary], now)
+			item.Image = &image
+		}
+		summary.Items = append(summary.Items, item)
+	}
+	return summary
 }
 
 // GetOutfit: one outfit of the caller's with its items.

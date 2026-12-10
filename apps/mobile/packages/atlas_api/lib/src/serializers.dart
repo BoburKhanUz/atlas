@@ -20,6 +20,10 @@ import 'package:atlas_api/src/model/app_maintenance.dart';
 import 'package:atlas_api/src/model/app_support_response.dart';
 import 'package:atlas_api/src/model/app_version_response.dart';
 import 'package:atlas_api/src/model/auth_response.dart';
+import 'package:atlas_api/src/model/calendar_day.dart';
+import 'package:atlas_api/src/model/calendar_day_request.dart';
+import 'package:atlas_api/src/model/calendar_day_response.dart';
+import 'package:atlas_api/src/model/calendar_response.dart';
 import 'package:atlas_api/src/model/client_error_report.dart';
 import 'package:atlas_api/src/model/client_errors_request.dart';
 import 'package:atlas_api/src/model/color_analysis_response.dart';
@@ -135,6 +139,10 @@ part 'serializers.g.dart';
   AppSupportResponse,
   AppVersionResponse,
   AuthResponse,
+  CalendarDay,
+  CalendarDayRequest,
+  CalendarDayResponse,
+  CalendarResponse,
   ClientErrorReport,
   ClientErrorsRequest,
   ColorAnalysisResponse,

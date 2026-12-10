@@ -14,6 +14,10 @@ Serializers _$serializers =
           ..add(AppSupportResponse.serializer)
           ..add(AppVersionResponse.serializer)
           ..add(AuthResponse.serializer)
+          ..add(CalendarDay.serializer)
+          ..add(CalendarDayRequest.serializer)
+          ..add(CalendarDayResponse.serializer)
+          ..add(CalendarResponse.serializer)
           ..add(ClientErrorReport.serializer)
           ..add(ClientErrorReportKindEnum.serializer)
           ..add(ClientErrorReportPlatformEnum.serializer)
@@ -156,6 +160,10 @@ Serializers _$serializers =
           ..add(WeatherResponse.serializer)
           ..add(WeatherResponseWeather.serializer)
           ..add(WebAuthResponse.serializer)
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(CalendarDay)]),
+            () => ListBuilder<CalendarDay>(),
+          )
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(ClientErrorReport)]),
             () => ListBuilder<ClientErrorReport>(),

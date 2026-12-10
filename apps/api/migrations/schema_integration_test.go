@@ -368,6 +368,22 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."PhoneCode"`:                                  `0`,
 		`table public."PhoneCode"`:                                 `r`,
 	})
+	// 00012_outfit_calendar: the outfit calendar, one outfit per user and
+	// day (G3).
+	maps.Copy(want, map[string]string{
+		`column public."OutfitDay"."outfitId"`:                    `text not null`,
+		`column public."OutfitDay"."updatedAt"`:                   `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."OutfitDay"."userId"`:                      `text not null`,
+		`column public."OutfitDay".day`:                           `date not null`,
+		`column public."OutfitDay".worn`:                          `boolean not null`,
+		`constraint public."OutfitDay"."OutfitDay_outfitId_fkey"`: `FOREIGN KEY ("outfitId") REFERENCES "Outfit"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."OutfitDay"."OutfitDay_pkey"`:          `PRIMARY KEY ("userId", day)`,
+		`constraint public."OutfitDay"."OutfitDay_userId_fkey"`:   `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`index public."OutfitDay_outfitId_idx"`:                   `CREATE INDEX "OutfitDay_outfitId_idx" ON public."OutfitDay" USING btree ("outfitId")`,
+		`index public."OutfitDay_pkey"`:                           `CREATE UNIQUE INDEX "OutfitDay_pkey" ON public."OutfitDay" USING btree ("userId", day)`,
+		`rows public."OutfitDay"`:                                 `0`,
+		`table public."OutfitDay"`:                                `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -817,5 +833,48 @@ func TestThePhoneMigrationKeepsTheAccountsAndRollsBack(t *testing.T) {
 	}
 	if err := pool.QueryRow(ctx, `SELECT email, "passwordHash" FROM "User" WHERE id = 'u1'`).Scan(&email, &hash); err != nil || email != "old@test.local" || hash != "x" {
 		t.Errorf("after the roll back: %q %q (%v)", email, hash, err)
+	}
+}
+
+// 00012 adds a table only: the accounts and outfits stay, a day goes with
+// its outfit, and rolling back leaves the schema of 00011.
+func TestTheOutfitCalendarMigrationKeepsTheRowsAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 11)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now());
+		INSERT INTO "Outfit" (id, "userId", "isSaved", "savedAt", "updatedAt") VALUES ('o1', 'u1', true, now(), now()), ('o2', 'u1', true, now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 12); err != nil {
+		t.Fatalf("migrate up to 12: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "OutfitDay" ("userId", day, "outfitId", worn) VALUES ('u1', '2026-12-10', 'o1', false), ('u1', '2026-12-11', 'o2', true)`); err != nil {
+		t.Fatalf("store two days: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "OutfitDay" ("userId", day, "outfitId", worn) VALUES ('u1', '2026-12-10', 'o2', false)`); err == nil {
+		t.Error("a second outfit was stored on a day")
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM "Outfit" WHERE id = 'o1'`); err != nil {
+		t.Fatal(err)
+	}
+	var days int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "OutfitDay"`).Scan(&days); err != nil || days != 1 {
+		t.Errorf("after deleting an outfit: %d days (%v), want 1", days, err)
+	}
+	if _, err := p.DownTo(ctx, 11); err != nil {
+		t.Fatalf("roll back to 00011: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 11))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "Outfit"`).Scan(&n); err != nil || n != 1 {
+		t.Errorf("after the roll back: %d outfits (%v), want 1", n, err)
 	}
 }

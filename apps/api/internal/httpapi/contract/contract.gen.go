@@ -4090,6 +4090,34 @@ type AuthResponse struct {
 	union json.RawMessage
 }
 
+// CalendarDay defines model for CalendarDay.
+type CalendarDay struct {
+	// Date The day, YYYY-MM-DD
+	Date   string        `json:"date"`
+	Outfit OutfitSummary `json:"outfit"`
+
+	// Worn The outfit was worn that day (false: planned)
+	Worn bool `json:"worn"`
+}
+
+// CalendarDayRequest defines model for CalendarDayRequest.
+type CalendarDayRequest struct {
+	OutfitId string `json:"outfitId"`
+
+	// Worn Worn that day (today or up to 30 days back); false plans it (today up to 60 days ahead)
+	Worn bool `json:"worn"`
+}
+
+// CalendarDayResponse defines model for CalendarDayResponse.
+type CalendarDayResponse struct {
+	Day CalendarDay `json:"day"`
+}
+
+// CalendarResponse defines model for CalendarResponse.
+type CalendarResponse struct {
+	Days []CalendarDay `json:"days"`
+}
+
 // ClientErrorReport defines model for ClientErrorReport.
 type ClientErrorReport struct {
 	// AppVersion App version and build, e.g. 0.1.0+1 (web: the build id)
@@ -5279,6 +5307,15 @@ type RegisterParams struct {
 // RegisterParamsXAtlasClient defines parameters for Register.
 type RegisterParamsXAtlasClient string
 
+// GetCalendarParams defines parameters for GetCalendar.
+type GetCalendarParams struct {
+	// From The first day, YYYY-MM-DD
+	From string `form:"from" json:"from"`
+
+	// To The last day, YYYY-MM-DD: not before from, at most 61 days after it (62 days)
+	To string `form:"to" json:"to"`
+}
+
 // AnalyzeColorProfileMultipartBody defines parameters for AnalyzeColorProfile.
 type AnalyzeColorProfileMultipartBody struct {
 	// File Selfie (JPEG, PNG, WebP), ≤ 8 MB, shortest side ≥ 256 px
@@ -5401,6 +5438,9 @@ type RefreshSessionJSONRequestBody = MobileRefreshRequest
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterRequest
+
+// SetCalendarDayJSONRequestBody defines body for SetCalendarDay for application/json ContentType.
+type SetCalendarDayJSONRequestBody = CalendarDayRequest
 
 // ReportClientErrorsJSONRequestBody defines body for ReportClientErrors for application/json ContentType.
 type ReportClientErrorsJSONRequestBody = ClientErrorsRequest
@@ -5714,6 +5754,15 @@ type ServerInterface interface {
 	// Register Create an account and sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/register)
 	Register(w http.ResponseWriter, r *http.Request, params RegisterParams)
+	// GetCalendar The caller's outfit calendar: the days with an outfit, planned or worn (docs/plan/G3.md)
+	// (GET /api/v1/calendar)
+	GetCalendar(w http.ResponseWriter, r *http.Request, params GetCalendarParams)
+	// DeleteCalendarDay Takes the outfit off a day of the caller's calendar
+	// (DELETE /api/v1/calendar/{date})
+	DeleteCalendarDay(w http.ResponseWriter, r *http.Request, date string)
+	// SetCalendarDay Puts one of the caller's saved outfits on a day, planned or worn; replaces the day's outfit
+	// (PUT /api/v1/calendar/{date})
+	SetCalendarDay(w http.ResponseWriter, r *http.Request, date string)
 	// ReportClientErrors Error reports from the apps (crash monitoring): scrubbed, written to the server log and stored without the stack for 90 days
 	// (POST /api/v1/client-errors)
 	ReportClientErrors(w http.ResponseWriter, r *http.Request)
@@ -6991,6 +7040,104 @@ func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Reque
 	handler.ServeHTTP(w, r)
 }
 
+// GetCalendar operation middleware
+func (siw *ServerInterfaceWrapper) GetCalendar(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetCalendarParams
+
+	// ------------- Required query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCalendar(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteCalendarDay operation middleware
+func (siw *ServerInterfaceWrapper) DeleteCalendarDay(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "date" -------------
+	var date string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", r.PathValue("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteCalendarDay(w, r, date)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetCalendarDay operation middleware
+func (siw *ServerInterfaceWrapper) SetCalendarDay(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "date" -------------
+	var date string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", r.PathValue("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetCalendarDay(w, r, date)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ReportClientErrors operation middleware
 func (siw *ServerInterfaceWrapper) ReportClientErrors(w http.ResponseWriter, r *http.Request) {
 
@@ -7814,6 +7961,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/password/reset", wrapper.ResetPassword)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/refresh", wrapper.RefreshSession)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/register", wrapper.Register)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/calendar", wrapper.GetCalendar)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/calendar/{date}", wrapper.DeleteCalendarDay)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/calendar/{date}", wrapper.SetCalendarDay)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/client-errors", wrapper.ReportClientErrors)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/color-profile", wrapper.DeleteColorProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/color-profile", wrapper.GetColorProfile)
@@ -12883,6 +13033,383 @@ func (response Register503JSONResponse) VisitRegisterResponse(w http.ResponseWri
 	return err
 }
 
+type GetCalendarRequestObject struct {
+	Params GetCalendarParams
+}
+
+type GetCalendarResponseObject interface {
+	VisitGetCalendarResponse(w http.ResponseWriter) error
+}
+
+type GetCalendar200JSONResponse CalendarResponse
+
+func (response GetCalendar200JSONResponse) VisitGetCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendar400JSONResponse ErrorResponse
+
+func (response GetCalendar400JSONResponse) VisitGetCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendar401JSONResponse ErrorResponse
+
+func (response GetCalendar401JSONResponse) VisitGetCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendar403JSONResponse ErrorResponse
+
+func (response GetCalendar403JSONResponse) VisitGetCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendar426JSONResponse ErrorResponse
+
+func (response GetCalendar426JSONResponse) VisitGetCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendar500JSONResponse ErrorResponse
+
+func (response GetCalendar500JSONResponse) VisitGetCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetCalendar503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetCalendar503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetCalendar503ResponseHeaders
+}
+
+func (response GetCalendar503JSONResponse) VisitGetCalendarResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCalendarDayRequestObject struct {
+	Date string `json:"date"`
+}
+
+type DeleteCalendarDayResponseObject interface {
+	VisitDeleteCalendarDayResponse(w http.ResponseWriter) error
+}
+
+type DeleteCalendarDay200JSONResponse OkResponse
+
+func (response DeleteCalendarDay200JSONResponse) VisitDeleteCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCalendarDay400JSONResponse ErrorResponse
+
+func (response DeleteCalendarDay400JSONResponse) VisitDeleteCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCalendarDay401JSONResponse ErrorResponse
+
+func (response DeleteCalendarDay401JSONResponse) VisitDeleteCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCalendarDay403JSONResponse ErrorResponse
+
+func (response DeleteCalendarDay403JSONResponse) VisitDeleteCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCalendarDay426JSONResponse ErrorResponse
+
+func (response DeleteCalendarDay426JSONResponse) VisitDeleteCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCalendarDay500JSONResponse ErrorResponse
+
+func (response DeleteCalendarDay500JSONResponse) VisitDeleteCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteCalendarDay503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DeleteCalendarDay503JSONResponse struct {
+	Body    ErrorResponse
+	Headers DeleteCalendarDay503ResponseHeaders
+}
+
+func (response DeleteCalendarDay503JSONResponse) VisitDeleteCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCalendarDayRequestObject struct {
+	Date string `json:"date"`
+	Body *SetCalendarDayJSONRequestBody
+}
+
+type SetCalendarDayResponseObject interface {
+	VisitSetCalendarDayResponse(w http.ResponseWriter) error
+}
+
+type SetCalendarDay200JSONResponse CalendarDayResponse
+
+func (response SetCalendarDay200JSONResponse) VisitSetCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCalendarDay400JSONResponse ErrorResponse
+
+func (response SetCalendarDay400JSONResponse) VisitSetCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCalendarDay401JSONResponse ErrorResponse
+
+func (response SetCalendarDay401JSONResponse) VisitSetCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCalendarDay403JSONResponse ErrorResponse
+
+func (response SetCalendarDay403JSONResponse) VisitSetCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCalendarDay404JSONResponse ErrorResponse
+
+func (response SetCalendarDay404JSONResponse) VisitSetCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCalendarDay413JSONResponse ErrorResponse
+
+func (response SetCalendarDay413JSONResponse) VisitSetCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCalendarDay426JSONResponse ErrorResponse
+
+func (response SetCalendarDay426JSONResponse) VisitSetCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCalendarDay500JSONResponse ErrorResponse
+
+func (response SetCalendarDay500JSONResponse) VisitSetCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetCalendarDay503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SetCalendarDay503JSONResponse struct {
+	Body    ErrorResponse
+	Headers SetCalendarDay503ResponseHeaders
+}
+
+func (response SetCalendarDay503JSONResponse) VisitSetCalendarDayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ReportClientErrorsRequestObject struct {
 	Body *ReportClientErrorsJSONRequestBody
 }
@@ -16838,6 +17365,15 @@ type StrictServerInterface interface {
 	// Register Create an account and sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/register)
 	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
+	// GetCalendar The caller's outfit calendar: the days with an outfit, planned or worn (docs/plan/G3.md)
+	// (GET /api/v1/calendar)
+	GetCalendar(ctx context.Context, request GetCalendarRequestObject) (GetCalendarResponseObject, error)
+	// DeleteCalendarDay Takes the outfit off a day of the caller's calendar
+	// (DELETE /api/v1/calendar/{date})
+	DeleteCalendarDay(ctx context.Context, request DeleteCalendarDayRequestObject) (DeleteCalendarDayResponseObject, error)
+	// SetCalendarDay Puts one of the caller's saved outfits on a day, planned or worn; replaces the day's outfit
+	// (PUT /api/v1/calendar/{date})
+	SetCalendarDay(ctx context.Context, request SetCalendarDayRequestObject) (SetCalendarDayResponseObject, error)
 	// ReportClientErrors Error reports from the apps (crash monitoring): scrubbed, written to the server log and stored without the stack for 90 days
 	// (POST /api/v1/client-errors)
 	ReportClientErrors(ctx context.Context, request ReportClientErrorsRequestObject) (ReportClientErrorsResponseObject, error)
@@ -18351,6 +18887,91 @@ func (sh *strictHandler) Register(w http.ResponseWriter, r *http.Request, params
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RegisterResponseObject); ok {
 		if err := validResponse.VisitRegisterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetCalendar operation middleware
+func (sh *strictHandler) GetCalendar(w http.ResponseWriter, r *http.Request, params GetCalendarParams) {
+	var request GetCalendarRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetCalendar(ctx, request.(GetCalendarRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetCalendar")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetCalendarResponseObject); ok {
+		if err := validResponse.VisitGetCalendarResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteCalendarDay operation middleware
+func (sh *strictHandler) DeleteCalendarDay(w http.ResponseWriter, r *http.Request, date string) {
+	var request DeleteCalendarDayRequestObject
+
+	request.Date = date
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteCalendarDay(ctx, request.(DeleteCalendarDayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteCalendarDay")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteCalendarDayResponseObject); ok {
+		if err := validResponse.VisitDeleteCalendarDayResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetCalendarDay operation middleware
+func (sh *strictHandler) SetCalendarDay(w http.ResponseWriter, r *http.Request, date string) {
+	var request SetCalendarDayRequestObject
+
+	request.Date = date
+
+	var body SetCalendarDayJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SetCalendarDay(ctx, request.(SetCalendarDayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetCalendarDay")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetCalendarDayResponseObject); ok {
+		if err := validResponse.VisitSetCalendarDayResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

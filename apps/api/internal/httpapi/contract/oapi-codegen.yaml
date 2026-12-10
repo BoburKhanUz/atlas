@@ -43,6 +43,9 @@ output-options:
     - deleteAccount
     - listWardrobeItems
     - getWardrobeStats
+    - getCalendar
+    - setCalendarDay
+    - deleteCalendarDay
     - getWardrobeItem
     - updateWardrobeItem
     - deleteWardrobeItem
