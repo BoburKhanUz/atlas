@@ -29,7 +29,7 @@ missing piece inside an unrelated change; apply the rule from that stage on.
 | Strings in ARB (`gen_l10n`) | Literal Uzbek strings in code | M3 |
 | No cross-feature imports, no API models in screens | Holds: `test/app/cross_feature_imports_test.dart` refuses any (also `core` importing a feature) | M2 (done) |
 | Portrait only, iPhone only, privacy manifest | Done (`app/portrait_lock.dart`, the Android manifest, `Info.plist`, `PrivacyInfo.xcprivacy`); Xcode's privacy report not yet run on a Mac | M7 |
-| `integration_test/`, iOS CI job | None | M6 |
+| `integration_test/` on devices | None (the `ios` CI job builds for the simulator and runs the native XCTest, G4) | M6 |
 
 Until then, a change must not make any of these worse (no new literal strings in a file
 already moved to ARB, no new cross-feature import, no new fixed height that breaks large

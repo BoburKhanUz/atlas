@@ -106,7 +106,8 @@ Tools that may be missing in a fresh cloud session: `semgrep`, a running Docker 
 (start `dockerd`; Docker Hub may rate-limit pulls). staticcheck and govulncheck run
 pinned through `go run`. Say when a gate ran in CI only.
 
-CI (`.github/workflows/ci.yml`) runs the web, e2e, api (Go), mobile, docker,
-secret-scan and repo-rules jobs on every push; `brand:check` is local
+CI (`.github/workflows/ci.yml`) runs the web, e2e, api (Go), mobile, ios (simulator
+build and native tests, macOS), dart-client, docker, secret-scan and repo-rules jobs on
+every push; `brand:check` is local
 until it is added to CI. A red CI on our branch is the next task, before
 anything else.

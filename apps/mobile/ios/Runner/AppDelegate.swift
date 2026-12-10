@@ -16,5 +16,9 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    // Background removal for wardrobe photos (SubjectCutout.swift, ADR 0015).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SubjectCutout") {
+      SubjectCutout.attach(registrar.messenger())
+    }
   }
 }

@@ -11,7 +11,7 @@ is the word users see in the app; code and API use the English term.
 | **Catalog** | — | The fixed lists of allowed attribute values and their Uzbek labels (`apps/api/internal/catalog/catalog.json`, the source since B7.6). | taxonomy |
 | **Analysis** | Tahlil | Turning an item photo into attributes (AI vision, with a deterministic fallback). | detection, recognition |
 | **Correction** | Tuzatish | A user's change to an analysed attribute; kept in the item's correction log. | edit, override |
-| **Cut-out** | Fonni olib tashlash | The item photo with its background removed on the device (Android only today). | mask, segmentation |
+| **Cut-out** | Fonni olib tashlash | The item photo with its background removed on the device (Android; iOS 17+), on the cut-out colour (since G4 with a soft shadow). | mask, segmentation |
 | **Outfit** | Obraz | A set of the user's own items worn together (top, bottom, shoes, optional layers). | look, combo, set |
 | **Candidate** | Variant | An outfit the engine proposes in one generate request, before the user saves it. | suggestion, option |
 | **Outfit engine** | — | The deterministic rules that build and score candidates from the wardrobe, weather and occasion. | algorithm, recommender |

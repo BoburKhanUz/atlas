@@ -93,10 +93,14 @@ abstract final class AtlasColors {
   /// [background] fully transparent: the top of the fade above the tab bar.
   static const backgroundClear = Color(0x00FAF9FF);
 
-  /// The plain background a cut-out garment photo is placed on (must equal
-  /// BACKGROUND in android/…/SubjectCutout.kt): a surface of this colour
+  /// The plain background a cut-out garment photo is placed on
+  /// (StudioCutout bakes it into the photo): a surface of this colour
   /// lets cut-out clothes stand on it without a visible box.
   static const cutout = Color(0xFFF7F5F1);
+
+  /// The soft shadow StudioCutout gives a cut-out garment: the brand ink
+  /// at 20 %, a neutral shade on [cutout].
+  static const cutoutShadow = Color(0x331F1147);
 
   /// A large icon tile on the violet backdrop (the password reset's key,
   /// `design/m5-sign-in.png`): [accentSoft] deepening to a tint of

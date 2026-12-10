@@ -191,7 +191,7 @@ void main() {
       expect(s.state.job!.image, same(s.state.original));
     });
 
-    test('the platform remover answers null off Android (tests run on the host)', () async {
+    test('the platform remover answers null off Android and iOS (tests run on the host)', () async {
       expect(await const PlatformBackgroundRemover().cutout(fixtureBytes('plain_landscape.jpg')), isNull);
     });
   });

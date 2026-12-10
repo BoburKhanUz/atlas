@@ -380,3 +380,49 @@ jobs:
         run: tool/check_release_signing_guard.sh
       - name: Generated API client matches docs/api/openapi.json
         run: tool/openapi/generate_api.sh --check
+
+  ios:
+    # The iPhone app's native code (apps/mobile/ios, e.g. background removal,
+    # ADR 0015): built for the simulator, its XCTest run there. No signing and
+    # no secrets; TestFlight on a real iPhone needs the Apple account and is
+    # separate. macOS runners are free for this public repository.
+    name: ios (simulator build, native tests)
+    runs-on: macos-15
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: apps/mobile
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.47.6
+          cache: true
+      - name: Toolchain
+        run: flutter --version && xcodebuild -version
+      - name: Install dependencies (lockfile enforced)
+        run: flutter pub get --enforce-lockfile
+      - name: Build for the simulator (development config)
+        run: flutter build ios --simulator --debug --dart-define-from-file=config/development.json
+      - name: Native tests on an iPhone simulator (iOS 17 or later)
+        run: |
+          udid=$(xcrun simctl list devices available --json | python3 -I -c '
+          import json, re, sys
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if not m or int(m.group(1)) < 17:
+                  continue
+              for d in devices:
+                  if d["name"].startswith("iPhone"):
+                      found.append(((int(m.group(1)), int(m.group(2))), d["udid"]))
+          print(max(found)[1] if found else "")
+          ')
+          if [ -z "$udid" ]; then echo "no iPhone simulator with iOS 17 or later"; exit 1; fi
+          xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug \
+            -destination "id=$udid" -only-testing:RunnerTests CODE_SIGNING_ALLOWED=NO
