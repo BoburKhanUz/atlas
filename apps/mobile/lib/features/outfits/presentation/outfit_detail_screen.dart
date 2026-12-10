@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -131,10 +132,20 @@ class OutfitDetailScreen extends ConsumerWidget {
                       AtlasSpacing.screen,
                       AtlasSpacing.sm + MediaQuery.paddingOf(context).bottom,
                     ),
-                    child: _SaveButton(
-                      saved: outfit.isSaved,
-                      loading: running == OutfitAction.save || running == OutfitAction.unsave,
-                      onPressed: busy ? null : () => c.setSaved(saved: !outfit.isSaved),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        // Only a saved outfit goes on the calendar.
+                        if (outfit.isSaved) ...[
+                          _TodayWornButton(outfitId: outfit.id, disabled: busy),
+                          const SizedBox(height: AtlasSpacing.xs),
+                        ],
+                        _SaveButton(
+                          saved: outfit.isSaved,
+                          loading: running == OutfitAction.save || running == OutfitAction.unsave,
+                          onPressed: busy ? null : () => c.setSaved(saved: !outfit.isSaved),
+                        ),
+                      ],
                     ),
                   ),
               ],
@@ -171,6 +182,52 @@ class OutfitDetailScreen extends ConsumerWidget {
       ),
     );
     if (ok == true) await c.delete();
+  }
+}
+
+/// "Bugun kiydim": puts the outfit on today as worn (replacing another
+/// outfit planned for today); "Bugun kiyildi" when it is, and a tap takes
+/// the mark back (the outfit stays planned for today).
+class _TodayWornButton extends ConsumerWidget {
+  const _TodayWornButton({required this.outfitId, required this.disabled});
+  final String outfitId;
+
+  /// Another change of the outfit is being sent.
+  final bool disabled;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final provider = todayWornProvider(outfitId);
+    final s = ref.watch(provider);
+    final c = ref.read(provider.notifier);
+    final worn = c.wornToday;
+    final label = worn ? 'Bugun kiyildi' : 'Bugun kiydim';
+    return PillWholeWords(
+      label: label,
+      child: LooklyPillButton(
+        key: const Key('outfitDetail.wornToday'),
+        label: label,
+        semanticLabel: worn ? 'Bugun kiyildi. Belgini olib tashlash' : null,
+        glyph: LucideGlyph.circleCheck,
+        selected: worn,
+        expand: true,
+        loading: s.busy,
+        onPressed: disabled || s.busy
+            ? null
+            : () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final failure = await c.toggle();
+                if (failure != null) {
+                  messenger.showSnackBar(SnackBar(content: Text(failure.userMessage)));
+                } else {
+                  unawaited(HapticFeedback.mediumImpact());
+                  messenger.showSnackBar(
+                    SnackBar(content: Text(worn ? 'Belgi olib tashlandi' : 'Bugun kiyildi deb belgilandi')),
+                  );
+                }
+              },
+      ),
+    );
   }
 }
 

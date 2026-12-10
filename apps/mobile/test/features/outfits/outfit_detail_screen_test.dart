@@ -11,6 +11,7 @@ import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
 import 'package:atlas_mobile/features/outfits/presentation/outfit_detail_screen.dart';
+import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/item_detail_screen.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -91,6 +92,12 @@ class DetailApp {
   /// The outfit cannot be read (a server error).
   bool failGet = false;
 
+  /// Today's calendar day (10 December 2026 in Tashkent): (outfit id, worn).
+  (String, bool)? today;
+
+  List<Object?> get calendarWrites =>
+      h.backend.to(P.calendarDay('2026-12-10')).map((r) => [r.method, jsonDecode(r.bodyText)]).toList();
+
   List<Object?> get patches =>
       h.backend.to(_path).where((r) => r.method == 'PATCH').map((r) => jsonDecode(r.bodyText)).toList();
   int get gets => h.backend.to(_path).where((r) => r.method == 'GET').length;
@@ -113,6 +120,15 @@ class DetailApp {
       ),
       _ => JsonReply(200, {'ok': true}),
     };
+    h.backend.handlers[P.calendar] = (r) => JsonReply(
+      200,
+      calendarJson([if (today case (final id, final worn)) calendarDayJson('2026-12-10', summaryJson(id), worn: worn)]),
+    );
+    h.backend.handlers[P.calendarDay('2026-12-10')] = (r) {
+      final body = jsonDecode(r.bodyText) as Map<String, Object?>;
+      today = (body['outfitId']! as String, body['worn']! as bool);
+      return JsonReply(200, {'day': calendarDayJson('2026-12-10', summaryJson(today!.$1), worn: today!.$2)});
+    };
     for (final (id, _, _, _, _) in _garments) {
       h.backend.handlers['${P.wardrobe}/$id'] = (r) => JsonReply(200, {'item': itemJson(id)});
       for (final suffix in ['', '_thumb', '_display']) {
@@ -120,7 +136,9 @@ class DetailApp {
             BytesReply(200, fixtureBytes('plain_landscape.jpg'));
       }
     }
-    container = ProviderContainer(overrides: appOverrides(h));
+    container = ProviderContainer(
+      overrides: [...appOverrides(h), calendarClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 10, 5))],
+    );
     addTearDown(container.dispose);
     unawaited(h.session.restore());
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AtlasApp()));
@@ -380,6 +398,41 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
     expect(find.byType(OutfitDetailScreen), findsNothing);
+  });
+
+  testWidgets('"Bugun kiydim" puts the saved outfit on today as worn; "Bugun kiyildi" takes the mark back', (
+    tester,
+  ) async {
+    final app = DetailApp(tester)..today = ('o9', false); // another outfit planned for today
+    await app.open();
+    final button = _key('outfitDetail.wornToday');
+    expect(find.descendant(of: button, matching: find.text('Bugun kiydim')), findsOneWidget);
+    await app.tap(button);
+    expect(find.descendant(of: button, matching: find.text('Bugun kiyildi')), findsOneWidget);
+    expect(find.text('Bugun kiyildi deb belgilandi'), findsOneWidget);
+    await app.tap(button);
+    expect(find.descendant(of: button, matching: find.text('Bugun kiydim')), findsOneWidget);
+    expect(app.calendarWrites, [
+      [
+        'PUT',
+        {'outfitId': 'o1', 'worn': true},
+      ],
+      [
+        'PUT',
+        {'outfitId': 'o1', 'worn': false},
+      ],
+    ]);
+    // Taken back, the outfit stays planned for today.
+    expect(app.today, ('o1', false));
+  });
+
+  testWidgets('already worn today: the page opens on "Bugun kiyildi"; an unsaved outfit has no button', (tester) async {
+    final app = DetailApp(tester)..today = ('o1', true);
+    await app.open();
+    expect(find.descendant(of: _key('outfitDetail.wornToday'), matching: find.text('Bugun kiyildi')), findsOneWidget);
+    await app.tap(_key('outfitDetail.toggleSave'));
+    expect(_key('outfitDetail.wornToday'), findsNothing);
+    expect(app.calendarWrites, isEmpty);
   });
 
   testWidgets('a page that did not load: back works, rename, delete and save are not shown', (tester) async {

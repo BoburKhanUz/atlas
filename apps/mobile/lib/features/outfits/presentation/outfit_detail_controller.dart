@@ -165,6 +165,8 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
       await ref.read(outfitsRepositoryProvider).delete(id);
       if (!ref.mounted) return;
       ref.invalidate(outfitListProvider);
+      // Its days go with it.
+      ref.invalidate(calendarControllerProvider);
       state = state.copyWith(status: OutfitDetailStatus.deleted, running: () => null);
     } catch (error, stack) {
       final f = failureOf(error, stack);
@@ -172,6 +174,7 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
       if (_gone(f)) {
         // Already gone: the outcome the user wanted.
         ref.invalidate(outfitListProvider);
+        ref.invalidate(calendarControllerProvider);
         state = state.copyWith(status: OutfitDetailStatus.deleted, running: () => null);
         return;
       }

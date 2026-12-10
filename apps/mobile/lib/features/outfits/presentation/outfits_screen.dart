@@ -20,14 +20,16 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../domain/outfit.dart';
+import '../domain/outfit_title.dart';
 import '../providers.dart';
+import 'calendar_view.dart';
 import 'candidate_card.dart';
 import 'generate_controller.dart';
 import 'outfit_images.dart';
 import 'outfit_list_controller.dart';
 
-/// Obrazlar (the M5 mockups): candidates for today, the saved outfits and
-/// the recent ones, switched by a glass segmented control.
+/// Obrazlar (the M5 mockups): candidates for today, the saved outfits, the
+/// recent ones and the calendar (G3), switched by a glass segmented control.
 class OutfitsScreen extends ConsumerWidget {
   const OutfitsScreen({super.key});
 
@@ -42,6 +44,7 @@ class OutfitsScreen extends ConsumerWidget {
         OutfitsTab.suggest => null,
         OutfitsTab.saved => () => ref.read(outfitListProvider(true).notifier).refresh(),
         OutfitsTab.recent => () => ref.read(outfitListProvider(false).notifier).refresh(),
+        OutfitsTab.calendar => () => ref.read(calendarControllerProvider.notifier).refresh(),
       },
       slivers: [
         SliverPadding(
@@ -59,6 +62,7 @@ class OutfitsScreen extends ConsumerWidget {
           OutfitsTab.suggest => const _Suggestions(),
           OutfitsTab.saved => const _OutfitList(savedOnly: true),
           OutfitsTab.recent => const _OutfitList(savedOnly: false),
+          OutfitsTab.calendar => const CalendarTab(),
         },
         const SliverToBoxAdapter(child: SizedBox(height: AtlasSpacing.xl)),
       ],
@@ -66,29 +70,37 @@ class OutfitsScreen extends ConsumerWidget {
   }
 }
 
-const _tabLabels = {OutfitsTab.suggest: 'Tavsiya', OutfitsTab.saved: 'Saqlangan', OutfitsTab.recent: 'So‘nggi'};
+const _tabLabels = {
+  OutfitsTab.suggest: 'Tavsiya',
+  OutfitsTab.saved: 'Saqlangan',
+  OutfitsTab.recent: 'So‘nggi',
+  OutfitsTab.calendar: 'Kalendar',
+};
 
-/// Three equal segments on a frosted pill; the chosen one violet. Each
-/// segment is a 48 pt (or taller, with large text) tab a screen reader
+/// The four sections as segments on a frosted pill; the chosen one violet.
+/// In one row while the labels fit at 85 % of their size or more; else in
+/// two rows of two (a narrow phone, large text), so a label is never tiny.
+/// Each segment is a 48 pt (or taller, with large text) tab a screen reader
 /// reads as selected or not.
 class _TabSwitch extends StatelessWidget {
   const _TabSwitch({super.key, required this.selected, required this.onSelected});
   final OutfitsTab selected;
   final ValueChanged<OutfitsTab> onSelected;
 
+  /// Below this the labels would shrink too far for one row.
+  static const _smallest = 0.85;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
     final height = math.max(48.0, 18 + scaler.scale(22));
-    const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
     final tabs = OutfitsTab.values;
     final base = text.titleMedium?.copyWith(fontWeight: FontWeight.w600, fontSize: 15);
     return LayoutBuilder(
       builder: (context, box) {
-        // One size for all three labels: the longest one decides how far
-        // they shrink (never cut, never one smaller than the others).
-        final segment = (box.maxWidth - 6 - 2) / 3 - 2 * AtlasSpacing.xs;
+        // One size for every label: the longest one decides how far they
+        // shrink (never cut, never one smaller than the others).
         final longest = _tabLabels.values
             .map(
               (l) => (TextPainter(
@@ -104,8 +116,68 @@ class _TabSwitch extends StatelessWidget {
               return w;
             })
             .reduce(math.max);
-        final style = base?.copyWith(fontSize: 15 * math.min(1.0, segment / longest));
+        double fit(int perRow) => ((box.maxWidth - 6 - (perRow - 1)) / perRow - 2 * AtlasSpacing.xs) / longest;
+        final perRow = fit(tabs.length) >= _smallest ? tabs.length : 2;
+        final style = base?.copyWith(fontSize: 15 * math.min(1.0, fit(perRow)));
+        final radius = BorderRadius.all(Radius.circular(perRow == tabs.length ? AtlasRadii.pill : AtlasRadii.xl));
+        const segmentRadius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
+
+        Widget segment(OutfitsTab t) => Expanded(
+          child: Semantics(
+            button: true,
+            selected: t == selected,
+            label: _tabLabels[t],
+            onTap: () => onSelected(t),
+            excludeSemantics: true,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: t == selected ? AtlasColors.violetCard : null,
+                borderRadius: segmentRadius,
+                boxShadow: t == selected ? AtlasShadows.lift : null,
+              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  key: Key('outfits.tab.${t.name}'),
+                  borderRadius: segmentRadius,
+                  onTap: () => onSelected(t),
+                  child: SizedBox(
+                    height: height,
+                    child: Center(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
+                        child: Text(
+                          _tabLabels[t]!,
+                          maxLines: 1,
+                          softWrap: false,
+                          style: style?.copyWith(color: t == selected ? AtlasColors.onAccent : AtlasColors.ink),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        // A hairline between two segments of a row that are both unselected.
+        Widget hairline(OutfitsTab left, OutfitsTab right) => Container(
+          width: 1,
+          height: height * 0.5,
+          color: left == selected || right == selected ? AtlasColors.sheenClear : AtlasColors.hairline,
+        );
+
+        final rows = [
+          for (var i = 0; i < tabs.length; i += perRow)
+            Row(
+              children: [
+                for (var j = i; j < i + perRow; j++) ...[if (j > i) hairline(tabs[j - 1], tabs[j]), segment(tabs[j])],
+              ],
+            ),
+        ];
         return DecoratedBox(
+          key: Key('outfits.tabs.rows${rows.length}'),
           decoration: BoxDecoration(
             color: AtlasColors.surface.withValues(alpha: 0.86),
             borderRadius: radius,
@@ -114,58 +186,11 @@ class _TabSwitch extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.all(3),
-            child: SizedBox(
-              height: height,
-              child: Row(
-                children: [
-                  for (final (i, t) in tabs.indexed) ...[
-                    // A hairline between two segments that are both unselected.
-                    if (i > 0)
-                      Container(
-                        width: 1,
-                        height: height * 0.5,
-                        color: t == selected || tabs[i - 1] == selected ? AtlasColors.sheenClear : AtlasColors.hairline,
-                      ),
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        selected: t == selected,
-                        label: _tabLabels[t],
-                        onTap: () => onSelected(t),
-                        excludeSemantics: true,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            gradient: t == selected ? AtlasColors.violetCard : null,
-                            borderRadius: radius,
-                            boxShadow: t == selected ? AtlasShadows.lift : null,
-                          ),
-                          child: Material(
-                            type: MaterialType.transparency,
-                            child: InkWell(
-                              key: Key('outfits.tab.${t.name}'),
-                              borderRadius: radius,
-                              onTap: () => onSelected(t),
-                              child: Center(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
-                                  child: Text(
-                                    _tabLabels[t]!,
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    style: style?.copyWith(
-                                      color: t == selected ? AtlasColors.onAccent : AtlasColors.ink,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (i, r) in rows.indexed) ...[if (i > 0) const SizedBox(height: 3), r],
+              ],
             ),
           ),
         );
@@ -397,13 +422,7 @@ class _OutfitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final title =
-        outfit.name ??
-        switch (outfit.occasion) {
-          null => 'Obraz',
-          'casual' => 'Kundalik obraz',
-          final o => '${OutfitLabels.occasion(o)} uchun obraz',
-        };
+    final title = outfitTitle(outfit);
     final weather = OutfitLabels.snapshotTag(
       temperature: outfit.weatherSnapshot.temperature,
       condition: outfit.weatherSnapshot.condition,

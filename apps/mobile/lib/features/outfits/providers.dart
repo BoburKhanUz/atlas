@@ -2,10 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/providers.dart';
 import 'data/outfits_repository.dart';
+import 'presentation/calendar_controller.dart';
 import 'presentation/generate_controller.dart';
 import 'presentation/generated_item_image_controller.dart';
 import 'presentation/outfit_detail_controller.dart';
 import 'presentation/outfit_list_controller.dart';
+import 'presentation/today_worn_controller.dart';
 
 final outfitsRepositoryProvider = Provider<OutfitsRepository>(
   (ref) => OutfitsRepository(ref.watch(atlasApiClientProvider)),
@@ -34,7 +36,20 @@ final generatedItemImageProvider = NotifierProvider.autoDispose
 final outfitDetailControllerProvider = NotifierProvider.autoDispose
     .family<OutfitDetailController, OutfitDetailState, String>(OutfitDetailController.new);
 
-enum OutfitsTab { suggest, saved, recent }
+/// The clock the calendar reads "today" from (the Tashkent date of it).
+final calendarClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
+/// The Kalendar tab's month and its days.
+final calendarControllerProvider = NotifierProvider.autoDispose<CalendarController, CalendarState>(
+  CalendarController.new,
+);
+
+/// "Bugun kiydim" on a saved outfit's page, per outfit id.
+final todayWornProvider = NotifierProvider.autoDispose.family<TodayWornController, TodayWornState, String>(
+  TodayWornController.new,
+);
+
+enum OutfitsTab { suggest, saved, recent, calendar }
 
 /// The visible section of the Outfits tab.
 final outfitsTabProvider = NotifierProvider<OutfitsTabController, OutfitsTab>(OutfitsTabController.new);
