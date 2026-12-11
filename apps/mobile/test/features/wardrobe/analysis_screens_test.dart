@@ -20,43 +20,71 @@ const twoLow = {'category': 0.92, 'color': 0.9, 'fit': 0.15, 'gender': 0.3};
 Finder inRow(String field, String text) =>
     find.descendant(of: find.byKey(Key('review.$field')), matching: find.text(text));
 
-/// The app with item 'a' (two low-confidence attributes) whose PATCH
-/// answers with the changed fields applied.
+/// The app whose items have two low-confidence attributes; a PATCH applies
+/// the changed fields, and a later GET answers the item as saved.
 App appWithLowItem(WidgetTester tester) {
   final app = App(tester);
+  final saved = <String, Map<String, Object?>>{};
   app.item = (id, r) {
     if (r.method == 'PATCH') {
       final changes = jsonDecode(r.bodyText) as Map<String, Object?>;
-      return JsonReply(200, {
-        'item': {
-          ...itemJson(
-            id,
-            confidences: twoLow,
-            correctionLog: [
-              for (final e in changes.entries)
-                {'field': e.key, 'from': '"regular"', 'to': jsonEncode(e.value), 'at': '2026-10-05T11:00:00.000Z'},
-            ],
-          ),
-          ...changes,
-        },
-      });
+      final item = saved[id] = {
+        ...itemJson(
+          id,
+          confidences: twoLow,
+          correctionLog: [
+            for (final e in changes.entries)
+              {'field': e.key, 'from': '"regular"', 'to': jsonEncode(e.value), 'at': '2026-10-05T11:00:00.000Z'},
+          ],
+        ),
+        ...changes,
+      };
+      return JsonReply(200, {'item': item});
     }
-    return r.method == 'GET' ? JsonReply(200, {'item': itemJson(id, confidences: twoLow)}) : null;
+    return r.method == 'GET' ? JsonReply(200, {'item': saved[id] ?? itemJson(id, confidences: twoLow)}) : null;
   };
   return app;
 }
 
 void main() {
-  testWidgets('after upload: needs-correction review; "To‘g‘ri" settles it without any request', (tester) async {
+  /// Adds a photo from the empty wardrobe and waits for its analysis: the
+  /// new item's tile.
+  Future<void> addAnalysed(App app, WidgetTester tester) async {
+    await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
+    await app.tap(find.byKey(const Key('add.gallery')));
+    await app.tap(find.byKey(const Key('add.upload')));
+    await tester.pump(const Duration(seconds: 1)); // back in the wardrobe
+    await app.analysed();
+    expect(find.byKey(const Key('wardrobe.item.new-1')), findsOneWidget);
+  }
+
+  /// Scrolls the item page until [f] is built and on screen.
+  Future<void> scrollTo(WidgetTester tester, Finder f) => tester.scrollUntilVisible(
+    f,
+    150,
+    scrollable: find.descendant(of: find.byType(ItemDetailScreen), matching: find.byType(Scrollable)).first,
+  );
+
+  /// Opens the new item's page (its route transition done).
+  Future<void> openNew(App app, WidgetTester tester) async {
+    await app.tap(find.byKey(const Key('wardrobe.item.new-1')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(ItemDetailScreen), findsOneWidget);
+  }
+
+  testWidgets('after the analysis: the new item\'s page asks to check; "To‘g‘ri" settles it without any request', (
+    tester,
+  ) async {
     final app = App(tester);
     await app.start(
       wardrobe: (r) => r.method == 'POST' ? accepted('new-1', confidences: twoLow) : JsonReply(200, pageJson(const [])),
     );
-    await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
-    await app.tap(find.byKey(const Key('add.gallery')));
-    await app.tap(find.byKey(const Key('add.upload')));
-    expect(find.byKey(const Key('add.needsCorrection')), findsOneWidget);
-    expect(find.byKey(const Key('review.banner')), findsOneWidget);
+    await addAnalysed(app, tester);
+    expect(find.byKey(const Key('wardrobe.review.new-1')), findsOneWidget, reason: 'the tile says "Tekshiring"');
+    await openNew(app, tester);
+    await scrollTo(tester, find.byKey(const Key('review.banner')));
+    await scrollTo(tester, find.byKey(const Key('review.fit')));
     // The row to check has an amber dot read as its confidence.
     expect(
       find.descendant(
@@ -67,23 +95,23 @@ void main() {
     );
     // A high confidence is not tagged: only what needs attention is.
     expect(inRow('category', 'Yuqori ishonch'), findsNothing);
-    final sent = app.h.backend.sent.length;
-    await app.tap(inRow('fit', 'To‘g‘ri'));
-    await app.tap(inRow('gender', 'To‘g‘ri'));
-    expect(find.byKey(const Key('add.completed')), findsOneWidget);
-    expect(find.byKey(const Key('review.banner')), findsNothing);
-    expect(app.h.backend.sent.length, sent, reason: 'acknowledgement is client-session-only');
+    // API requests only: the page's photo loads as it scrolls into view.
+    int apiCalls() => app.h.backend.sent.where((r) => !r.uri.path.startsWith('/api/v1/media/')).length;
+    final sent = apiCalls();
+    await app.reveal(inRow('fit', 'To‘g‘ri'), screen: ItemDetailScreen);
+    await app.reveal(inRow('gender', 'To‘g‘ri'), screen: ItemDetailScreen);
+    expect(find.byKey(const Key('review.banner')), findsNothing, reason: 'nothing left to check');
+    expect(apiCalls(), sent, reason: 'acknowledgement is client-session-only');
   });
 
-  testWidgets('after upload: "Tuzatish" opens the editor; Save → one PATCH → review settled', (tester) async {
+  testWidgets('after the analysis: "Tuzatish" on the new item opens the editor; Save → one PATCH', (tester) async {
     final app = appWithLowItem(tester);
     await app.start(
       wardrobe: (r) => r.method == 'POST' ? accepted('new-1', confidences: twoLow) : JsonReply(200, pageJson(const [])),
     );
-    await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
-    await app.tap(find.byKey(const Key('add.gallery')));
-    await app.tap(find.byKey(const Key('add.upload')));
-    await app.tap(inRow('fit', 'Tuzatish'));
+    await addAnalysed(app, tester);
+    await openNew(app, tester);
+    await app.reveal(inRow('fit', 'Tuzatish'), screen: ItemDetailScreen);
     expect(find.byType(EditItemScreen), findsOneWidget);
     await app.reveal(find.byKey(const Key('edit.fit.slim')), screen: EditItemScreen);
     await app.reveal(find.byKey(const Key('edit.gender.female')), screen: EditItemScreen);
@@ -94,8 +122,8 @@ void main() {
     final patches = app.h.backend.to('${P.wardrobe}/new-1').where((r) => r.method == 'PATCH').toList();
     expect(patches, hasLength(1));
     expect(jsonDecode(patches.single.bodyText), {'fit': 'slim', 'gender': 'female'});
-    expect(find.byKey(const Key('add.completed')), findsOneWidget);
-    expect(inRow('fit', 'Siz tuzatgansiz'), findsOneWidget);
+    await scrollTo(tester, inRow('fit', 'Siz tuzatgansiz'));
+    expect(find.byKey(const Key('review.banner')), findsNothing, reason: 'both corrected');
   });
 
   testWidgets('detail: acknowledgement lasts for this visit only and is never sent', (tester) async {
@@ -197,7 +225,7 @@ void main() {
     ('small phone', const Size(320, 568), 1.0),
     ('2× text', const Size(375, 667), 2.0),
   ]) {
-    testWidgets('layouts hold ($name): review step and editor', (tester) async {
+    testWidgets('layouts hold ($name): the new item\'s review and editor', (tester) async {
       tester.view.physicalSize = size * 3;
       tester.view.devicePixelRatio = 3;
       tester.platformDispatcher.textScaleFactorTestValue = scale;
@@ -208,12 +236,12 @@ void main() {
         wardrobe: (r) =>
             r.method == 'POST' ? accepted('new-1', confidences: lowConfidences) : JsonReply(200, pageJson(const [])),
       );
-      await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
-      await app.tap(find.byKey(const Key('add.gallery')));
-      await app.tap(find.byKey(const Key('add.upload')));
+      await addAnalysed(app, tester);
       expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('add.needsCorrection')), findsOneWidget);
-      await app.tap(find.byKey(const Key('add.edit')));
+      await openNew(app, tester);
+      expect(find.byKey(const Key('review.banner')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await app.tap(find.byKey(const Key('item.edit')));
       expect(tester.takeException(), isNull);
       await app.reveal(find.byKey(const Key('edit.formality.formal')), screen: EditItemScreen);
       await app.tap(find.byKey(const Key('edit.save')));

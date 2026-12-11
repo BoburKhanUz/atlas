@@ -33,7 +33,7 @@ void main() {
     AppLog.policy = policy;
   });
 
-  test('upload → review → acknowledge → edits (fail, 400, 404, success): nothing sensitive logged', () async {
+  test('upload → analysed item → edits (fail, 400, 404, success): nothing sensitive logged', () async {
     final h = SessionHarness(stored: pair(1));
     var posts = 0;
     h.backend.handlers[P.wardrobe] = (r) {
@@ -84,9 +84,11 @@ void main() {
     expect(pending.toString(), 'PendingUpload($at)');
     lines.add(pending.toString().replaceAll(at, '<time>'));
     await add.upload(); // replayed
-    for (final a in c.read(addItemControllerProvider).toReview.toList()) {
-      add.acknowledge(a);
+    // The wardrobe reads the item the analysis made of it.
+    for (var i = 0; i < 20 && !h.backend.to('${P.wardrobe}/n1').any((r) => r.method == 'GET'); i++) {
+      await pumpEventQueue();
     }
+    expect(h.backend.to('${P.wardrobe}/n1').where((r) => r.method == 'GET'), isNotEmpty);
 
     c.listen(editItemControllerProvider('n1'), (_, _) {});
     for (var i = 0; i < 20 && c.read(editItemControllerProvider('n1')).draft == null; i++) {

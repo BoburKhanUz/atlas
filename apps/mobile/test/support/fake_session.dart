@@ -521,7 +521,7 @@ List<Override> appOverrides(
     maintenanceRefusalsProvider.overrideWithValue(h.maintenanceRefusals),
     atlasApiClientProvider.overrideWithValue(h.client),
     deviceLocatorProvider.overrideWithValue(h.locator),
-    // The waits between reads of an upload being analysed end at once.
+    // The waits for a running duplicate upload (IDEMPOTENCY_IN_PROGRESS) end at once.
     uploadSleepProvider.overrideWithValue(uploadSleep ?? (_) async {}),
   ];
 }

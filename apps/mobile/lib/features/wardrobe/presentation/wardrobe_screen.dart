@@ -4,28 +4,37 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/media/item_thumbnail.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/atlas_page.dart';
+import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
+import '../../../core/widgets/lookly_confirm_dialog.dart';
 import '../../../core/widgets/lookly_header_card.dart';
 import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lookly_pill_row.dart';
 import '../../../core/widgets/lucide_icon.dart';
+import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/signed_image.dart';
 import '../../../core/widgets/skeleton.dart';
 import '../../../core/widgets/state_views.dart';
 import '../data/analysis_review.dart';
 import '../data/wardrobe_repository.dart';
 import '../domain/wardrobe_item.dart';
+import '../domain/wardrobe_upload.dart';
 import '../providers.dart';
+import 'add_item_controller.dart' show RejectReason;
 import 'item_images.dart';
 import 'wardrobe_list_controller.dart';
+import 'wardrobe_messages.dart';
 
 /// The wardrobe in the M5 style (Home's approved style): a header card with
 /// the count, the category filter, the clothes two to a row on cut-out
-/// tiles (each garment whole), and an add button above the tab bar.
+/// tiles (each garment whole), and an add button above the tab bar. Photos
+/// still being analysed, or whose analysis failed, come first
+/// (docs/plan/B12.md).
 class WardrobeScreen extends ConsumerWidget {
   const WardrobeScreen({super.key});
 
@@ -33,6 +42,8 @@ class WardrobeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(wardrobeListProvider);
     final list = ref.read(wardrobeListProvider.notifier);
+    final uploads = ref.watch(uploadsProvider);
+    final uploadsNotifier = ref.read(uploadsProvider.notifier);
     final interrupted = ref.watch(interruptedUploadProvider).value;
     final dismissed = ref.watch(interruptedNoticeDismissedProvider);
     // An upload of an earlier run may have reached the server: show the
@@ -56,10 +67,19 @@ class WardrobeScreen extends ConsumerWidget {
         constraints: const BoxConstraints(minHeight: 420),
         child: ErrorStateView(message: failure.userMessage, onRetry: list.refresh),
       ),
-      WardrobeListState(items: []) => _Empty(all: s.category == 'all', onAdd: add),
+      WardrobeListState(items: []) when uploads.uploads.isEmpty => _Empty(all: s.category == 'all', onAdd: add),
       _ => null,
     };
-    final rows = (s.items.length / columns).ceil();
+    // The uploads first (newest first), then the items.
+    final count = uploads.uploads.length + s.items.length;
+    final rows = (count / columns).ceil();
+    Widget tile(int i, double width) => i < uploads.uploads.length
+        ? _UploadTile(
+            upload: uploads.uploads[i],
+            working: uploads.working.contains(uploads.uploads[i].id),
+            width: width,
+          )
+        : _ItemTile(item: s.items[i - uploads.uploads.length], onExpired: list.refreshUrls);
 
     return AtlasPage(
       title: 'Garderob',
@@ -69,7 +89,7 @@ class WardrobeScreen extends ConsumerWidget {
         subtitle: s.overview == null ? null : '${s.overview!.count}${s.overview!.more ? '+' : ''} ta kiyim',
         subtitleKey: const Key('wardrobe.count'),
       ),
-      onRefresh: list.refresh,
+      onRefresh: () => Future.wait([list.refresh(), uploadsNotifier.refresh()]),
       // On a narrow phone or with large text, only the camera icon in a round
       // button (screen readers still hear "Kiyim qo‘shish"). Not over the
       // empty state, whose card has its own "Kiyim qo‘shish".
@@ -85,6 +105,10 @@ class WardrobeScreen extends ConsumerWidget {
               onPressed: add,
             ),
       slivers: [
+        if (uploads.notice case final reason?)
+          SliverToBoxAdapter(
+            child: _RejectedNotice(reason: reason, onAddAgain: add, onDismiss: uploadsNotifier.dismissNotice),
+          ),
         if (interrupted != null && !dismissed)
           SliverToBoxAdapter(
             child: _InterruptedNotice(
@@ -131,23 +155,30 @@ class WardrobeScreen extends ConsumerWidget {
               itemCount: rows,
               itemBuilder: (context, row) {
                 if (row >= rows - 3) WidgetsBinding.instance.addPostFrameCallback((_) => list.loadMore());
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: AtlasCards.gap),
-                  child: IntrinsicHeight(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (var c = 0; c < columns; c++) ...[
-                          if (c > 0) const SizedBox(width: AtlasCards.gap),
-                          Expanded(
-                            child: row * columns + c < s.items.length
-                                ? _ItemTile(item: s.items[row * columns + c], onExpired: list.refreshUrls)
-                                : const SizedBox.shrink(),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
+                // The tiles' width, for text that fits itself to it (it
+                // cannot ask under IntrinsicHeight).
+                return LayoutBuilder(
+                  builder: (context, box) {
+                    final width = (box.maxWidth - (columns - 1) * AtlasCards.gap) / columns;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: AtlasCards.gap),
+                      child: IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (var c = 0; c < columns; c++) ...[
+                              if (c > 0) const SizedBox(width: AtlasCards.gap),
+                              Expanded(
+                                child: row * columns + c < count
+                                    ? tile(row * columns + c, width)
+                                    : const SizedBox.shrink(),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 );
               },
             ),
@@ -275,6 +306,202 @@ class _ItemTile extends StatelessWidget {
               ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// A photo the server accepted that is not an item yet: its picture, and
+/// "Tahlil qilinmoqda…" while the analysis runs, or "Tahlil qilinmadi" with
+/// "Qayta urinish" when it failed. Either can be deleted.
+class _UploadTile extends ConsumerWidget {
+  const _UploadTile({required this.upload, required this.working, required this.width});
+  final WardrobeUpload upload;
+
+  /// Its retry or delete is running.
+  final bool working;
+
+  /// The tile's width in the grid.
+  final double width;
+
+  static const _padding = AtlasSpacing.xs;
+  static const _textPadding = AtlasSpacing.xxs;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final uploads = ref.read(uploadsProvider.notifier);
+    final failed = upload.state == UploadState.failed;
+    final text = Theme.of(context).textTheme;
+    final image = upload.image;
+    final thumb = thumbnailRef(
+      imageId: image.id,
+      url: image.url,
+      thumbnailUrl: image.thumbnailUrl,
+      expiresAt: image.urlExpiresAt,
+    );
+    final status = failed ? 'Tahlil qilinmadi' : 'Tahlil qilinmoqda…';
+    final message = upload.message ?? WardrobeMessages.analysisFailed;
+
+    Future<void> retry() async {
+      final messenger = ScaffoldMessenger.of(context);
+      final failure = await uploads.retry(upload.id);
+      if (failure != null) messenger.showSnackBar(SnackBar(content: Text(WardrobeMessages.uploadFailed(failure))));
+    }
+
+    Future<void> delete() async {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        barrierColor: AtlasColors.scrim,
+        builder: (_) => const LooklyConfirmDialog(
+          title: 'Rasmni o‘chirasizmi?',
+          message: 'Rasm garderobga qo‘shilmaydi va butunlay o‘chiriladi.',
+          confirmLabel: 'O‘chirish',
+          confirmKey: Key('wardrobe.upload.confirmDelete'),
+          destructive: true,
+        ),
+      );
+      if (confirmed != true || !context.mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      final failure = await uploads.delete(upload.id);
+      messenger.showSnackBar(SnackBar(content: Text(failure?.userMessage ?? 'Rasm o‘chirildi')));
+    }
+
+    return LooklyCard(
+      key: Key('wardrobe.upload.${upload.id}'),
+      padding: const EdgeInsets.all(_padding),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AspectRatio(
+            aspectRatio: 1.3,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: AtlasColors.cutout,
+                borderRadius: BorderRadius.circular(AtlasCards.inner),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AtlasCards.inner),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.all(AtlasSpacing.xxs),
+                      child: Opacity(
+                        // Not an item yet: the picture stays a little faded.
+                        opacity: 0.6,
+                        child: SignedImage(image: thumb, onExpired: uploads.refresh, fit: BoxFit.contain),
+                      ),
+                    ),
+                    Positioned(
+                      top: AtlasSpacing.xs,
+                      left: AtlasSpacing.xs,
+                      child: ExcludeSemantics(
+                        child: Container(
+                          padding: const EdgeInsets.all(AtlasSpacing.xxs),
+                          decoration: const BoxDecoration(color: AtlasColors.surface, shape: BoxShape.circle),
+                          child: LucideIcon(
+                            failed ? LucideGlyph.circleAlert : LucideGlyph.sparkles,
+                            size: 18,
+                            color: failed ? AtlasColors.error : AtlasColors.accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      top: 0,
+                      right: 0,
+                      child: RoundIconButton(
+                        key: Key('wardrobe.upload.delete.${upload.id}'),
+                        glyph: LucideGlyph.trash,
+                        label: 'Rasmni o‘chirish',
+                        color: AtlasColors.error,
+                        onPressed: working ? null : delete,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(_textPadding, AtlasSpacing.xs, _textPadding, AtlasSpacing.xxs),
+            child: Semantics(
+              liveRegion: true,
+              label: failed ? '$status. $message' : status,
+              excludeSemantics: true,
+              // A narrow phone at large text: smaller type, never a split word.
+              child: FittedTitle(
+                status,
+                key: Key('wardrobe.upload.status.${upload.id}'),
+                header: false,
+                width: width - 2 * (_padding + _textPadding),
+                style: text.labelLarge?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: failed ? AtlasColors.error : AtlasColors.ink,
+                  fontSize: 15,
+                  height: 1.2,
+                ),
+              ),
+            ),
+          ),
+          if (failed) ...[
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs),
+              child: Text(message, style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary)),
+            ),
+            const SizedBox(height: AtlasSpacing.xs),
+            PillWholeWords(
+              label: 'Qayta urinish',
+              width: width - 2 * _padding,
+              child: LooklyPillButton(
+                tapKey: Key('wardrobe.upload.retry.${upload.id}'),
+                label: 'Qayta urinish',
+                glyph: LucideGlyph.refresh,
+                filled: false,
+                expand: true,
+                loading: working,
+                onPressed: working ? null : retry,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// A photo whose analysis found no garment was removed (owner decision 2,
+/// docs/plan/B12.md): said once, until closed.
+class _RejectedNotice extends StatelessWidget {
+  const _RejectedNotice({required this.reason, required this.onAddAgain, required this.onDismiss});
+  final RejectReason reason;
+  final VoidCallback onAddAgain;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.sm),
+      child: LooklyNotice(
+        key: const Key('wardrobe.rejected'),
+        compact: true,
+        liveRegion: true,
+        glyph: LucideGlyph.imageOff,
+        message: 'Rasm garderobga qo‘shilmadi. ${WardrobeMessages.reject(reason)}',
+        actions: [
+          LooklyNoticeAction(
+            key: const Key('wardrobe.rejected.dismiss'),
+            label: 'Yopish',
+            glyph: LucideGlyph.x,
+            onPressed: onDismiss,
+          ),
+          LooklyNoticeAction(
+            key: const Key('wardrobe.rejected.add'),
+            label: 'Qaytadan suratga olish',
+            glyph: LucideGlyph.camera,
+            onPressed: onAddAgain,
+          ),
+        ],
       ),
     );
   }

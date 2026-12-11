@@ -6,6 +6,7 @@ import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/media/sha256.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/features/wardrobe/presentation/uploads_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -64,6 +65,15 @@ class App {
       await tester.pump(const Duration(milliseconds: 20));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 2)));
     }
+  }
+
+  /// Waits for the wardrobe's next read of its uploads
+  /// ([UploadsController.firstWait]). The fake server's analysis is done by
+  /// then (its uploads list is empty), so an accepted upload becomes its item
+  /// and the reads stop: no timer is left when the test ends.
+  Future<void> analysed() async {
+    await tester.pump(UploadsController.firstWait);
+    await settle();
   }
 
   /// Scrolls the topmost scrollable that holds [f] (lazy lists build their

@@ -11,29 +11,24 @@ import '../../../core/media/providers.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/session/providers.dart';
-import '../data/analysis_review.dart';
 import '../data/pending_upload_store.dart';
 import '../data/upload_job.dart';
-import '../domain/upload_result.dart';
-import '../domain/wardrobe_item.dart';
-import '../domain/wardrobe_upload.dart';
 import '../providers.dart';
 
 /// The add-item lifecycle. The server accepts the photo and analyses it in
-/// the background (docs/plan/B12.md); this flow waits for the analysis by
-/// reading the upload again with growing waits:
+/// the background (docs/plan/B12.md); the wardrobe follows the analysis
+/// ([UploadsController]), so this flow ends as soon as the photo is accepted:
 ///
-///   choose → preparing → preview → uploading (bytes) → analysing (waiting)
-///     → completed        (nothing to review)
-///     → needsCorrection  (low-confidence attributes to review)
-///     → failed           (Retry: the same job, or the analysis again)
-///     → rejected         (a new photo is needed)
+///   choose → preparing → preview → uploading (bytes) → saving (the answer)
+///     → sent      (accepted: the screen returns to the wardrobe)
+///     → failed    (Retry: the same job, same key)
+///     → rejected  (a new photo is needed)
 ///
-/// "analysing" always ends: the analysis' outcome, a failed request
-/// (failed), Cancel (failed; the server finishes the analysis anyway), the
-/// end of the session, or an app restart (the recovery record then explains
-/// what happened).
-enum AddPhase { choose, preparing, preview, uploading, analysing, completed, needsCorrection, failed, rejected }
+/// "saving" always ends: the server's answer, a failed request (failed),
+/// Cancel (failed; the server may have accepted the photo anyway), the end
+/// of the session, or an app restart (the recovery record then explains what
+/// happened).
+enum AddPhase { choose, preparing, preview, uploading, saving, sent, failed, rejected }
 
 /// Why a photo cannot be uploaded at all (a new photo is needed).
 enum RejectReason {
@@ -46,13 +41,14 @@ enum RejectReason {
   keyMismatch,
   accessDenied,
 
-  /// NOT_A_GARMENT with detail `subject`: no clothing item in the photo.
+  /// No clothing item in the photo (the analysis' outcome, or NOT_A_GARMENT).
   notAGarment,
 
-  /// NOT_A_GARMENT, subject `multiple_garments`.
+  /// Several garments in the photo.
   multipleGarments,
 
-  /// NOT_A_GARMENT, subject `unclear`.
+  /// The photo is not clear (also NOT_A_GARMENT with subject `unclear`:
+  /// a blurred photo is refused before the analysis).
   unclearPhoto,
 
   /// The photo could not be analysed (the AI refused it).
@@ -68,15 +64,12 @@ class AddItemState {
     this.phase = AddPhase.choose,
     this.job,
     this.progress = 0,
-    this.result,
     this.failure,
     this.reject,
     this.deniedSource,
     this.recovered = false,
-    this.acknowledged = const {},
     this.original,
     this.cutout,
-    this.failedUpload,
   });
 
   final AddPhase phase;
@@ -86,7 +79,6 @@ class AddItemState {
 
   /// 0–1 while uploading.
   final double progress;
-  final UploadResult? result;
 
   /// Retryable failure (phase failed).
   final ApiFailure? failure;
@@ -97,57 +89,22 @@ class AddItemState {
   /// photo (same bytes and file name).
   final bool recovered;
 
-  /// "This is correct" — for this review session only; never sent.
-  final Set<ItemAttribute> acknowledged;
-
   /// The prepared photo as taken, and the same photo with its background
   /// removed (null when removal was not possible). Kept while previewing, so
   /// the user can choose; the job holds the chosen one.
   final PreparedImage? original;
   final PreparedImage? cutout;
 
-  /// The upload whose analysis failed after the server's retries (phase
-  /// failed): Retry analyses it again instead of sending the photo.
-  final WardrobeUpload? failedUpload;
-
   /// The job uploads the photo without its background.
   bool get usesCutout => cutout != null && identical(job?.image, cutout);
 
-  WardrobeItem? get item => result?.item;
-
-  /// Low-confidence attributes still to look at.
-  Set<ItemAttribute> get toReview {
-    final i = item;
-    return i == null ? const {} : attributesToReview(i, acknowledged: acknowledged);
-  }
-
-  bool get busy => phase == AddPhase.preparing || phase == AddPhase.uploading || phase == AddPhase.analysing;
-
-  AddItemState copyWith({AddPhase? phase, UploadResult? result, Set<ItemAttribute>? acknowledged}) => AddItemState(
-    phase: phase ?? this.phase,
-    job: job,
-    progress: progress,
-    result: result ?? this.result,
-    failure: failure,
-    reject: reject,
-    deniedSource: deniedSource,
-    recovered: recovered,
-    acknowledged: acknowledged ?? this.acknowledged,
-    original: original,
-    cutout: cutout,
-    failedUpload: failedUpload,
-  );
+  bool get busy => phase == AddPhase.preparing || phase == AddPhase.uploading || phase == AddPhase.saving;
 }
 
 class AddItemController extends Notifier<AddItemState> {
   /// IDEMPOTENCY_IN_PROGRESS: automatic waits (Retry-After, ≤ 30 s), at most 3.
   static const maxInProgressWaits = 3;
   static const maxInProgressWait = Duration(seconds: 30);
-
-  /// The waits between reads of an upload being analysed: doubling from the
-  /// first to the last, then the last (docs/plan/B12.md).
-  static const firstAnalysisWait = Duration(seconds: 2);
-  static const lastAnalysisWait = Duration(seconds: 30);
 
   /// SHA-256 of the current job's bytes (for the recovery record).
   String? _hash;
@@ -165,13 +122,6 @@ class AddItemController extends Notifier<AddItemState> {
 
   @override
   AddItemState build() {
-    // An edit saved elsewhere (editor) updates the item under review.
-    ref.listen(wardrobeItemUpdatesProvider, (_, updated) {
-      final current = state.item;
-      if (updated == null || current == null || updated.id != current.id) return;
-      final result = UploadResult(item: updated, replayed: state.result!.replayed);
-      state = _settled(state.copyWith(result: result));
-    });
     unawaited(Future.microtask(_recoverLostPhoto));
     return const AddItemState();
   }
@@ -281,16 +231,12 @@ class AddItemController extends Notifier<AddItemState> {
   }
 
   /// Upload the job; also the Retry action (same job: same key, same bytes,
-  /// same file name; after a failed analysis, the analysis again). Ignored
-  /// while an upload is running (double tap).
+  /// same file name). Ignored while an upload is running (double tap).
   Future<void> upload() async {
     final job = state.job;
     if (job == null || (state.phase != AddPhase.preview && state.phase != AddPhase.failed)) return;
     final recovered = state.recovered;
-    final failedUpload = state.failedUpload;
-    state = failedUpload == null
-        ? AddItemState(phase: AddPhase.uploading, job: job, recovered: recovered)
-        : AddItemState(phase: AddPhase.analysing, job: job, progress: 1, recovered: recovered);
+    state = AddItemState(phase: AddPhase.uploading, job: job, recovered: recovered);
     final cancel = _cancel = CancelToken();
     // The upload has its own cancel token, so the session's end does not
     // reach it on its own: tie the two (with the session's reason, so the
@@ -301,10 +247,10 @@ class AddItemController extends Notifier<AddItemState> {
     unawaited(ref.read(sessionControllerProvider).requestCancelToken.whenCancel.then((e) => tied?.cancel(e.error)));
     // The screen can close while the upload runs (a maintenance or update
     // screen replaces it): the server's answer must still clear the
-    // recovery record and put the item in the wardrobe.
+    // recovery record and put the upload in the wardrobe.
     final keep = ref.keepAlive();
     try {
-      await _upload(job, recovered, cancel, again: failedUpload);
+      await _upload(job, recovered, cancel);
     } finally {
       tied = null;
       if (identical(_cancel, cancel)) _cancel = null;
@@ -312,95 +258,73 @@ class AddItemController extends Notifier<AddItemState> {
     }
   }
 
-  /// Stops the running upload (or its wait for a running duplicate, or for
-  /// the analysis). The server may already have accepted the photo, so the
-  /// job and its recovery record are kept: Retry sends the same key and gets
-  /// the accepted upload back instead of a duplicate.
+  /// Stops the running upload (or its wait for the answer, or for a running
+  /// duplicate). The server may already have accepted the photo, so the job
+  /// and its recovery record are kept: Retry sends the same key and gets the
+  /// accepted upload back instead of a duplicate.
   void cancel() {
     final cancel = _cancel;
-    if (cancel == null || (state.phase != AddPhase.uploading && state.phase != AddPhase.analysing)) return;
+    if (cancel == null || (state.phase != AddPhase.uploading && state.phase != AddPhase.saving)) return;
     if (state.job case final job?) _maybeStored.add(job.idempotencyKey);
     cancel.cancel();
   }
 
-  /// The screen was left. After a cancelled upload the wardrobe reloads, so
-  /// an item the server stored anyway is shown.
+  /// The screen was left. After a cancelled upload the wardrobe and its
+  /// uploads are read again, so a photo the server accepted anyway is shown.
   void closed() {
     if (_maybeStored.isEmpty) return;
     _maybeStored.clear();
     unawaited(ref.read(wardrobeListProvider.notifier).refresh());
+    unawaited(ref.read(uploadsProvider.notifier).refresh());
   }
 
-  /// Sends [job] (or, with [again], analyses that failed upload again) and
-  /// follows the analysis to its end.
-  Future<void> _upload(UploadJob job, bool recovered, CancelToken cancel, {WardrobeUpload? again}) async {
+  /// Sends [job] and hands the accepted upload to the wardrobe, which
+  /// follows its analysis.
+  Future<void> _upload(UploadJob job, bool recovered, CancelToken cancel) async {
     await _remember(job);
     final repository = ref.read(wardrobeRepositoryProvider);
     var waits = 0;
     while (true) {
       try {
-        final String id;
-        final WardrobeUpload? accepted;
-        var replayed = false;
-        if (again != null) {
-          id = again.id;
-          accepted = await _analyseAgain(again, cancel);
-        } else {
-          final answer = await repository.upload(
-            job,
-            cancelToken: cancel,
-            onSendProgress: (sent, total) {
-              if (!ref.mounted || total <= 0) return;
-              final p = (sent / total).clamp(0.0, 1.0);
-              state = AddItemState(
-                phase: p >= 1 ? AddPhase.analysing : AddPhase.uploading,
-                job: job,
-                progress: p,
-                recovered: recovered,
-              );
-            },
-          );
-          id = answer.upload.id;
-          accepted = answer.upload;
-          replayed = answer.replayed;
-        }
+        final answer = await repository.upload(
+          job,
+          cancelToken: cancel,
+          onSendProgress: (sent, total) {
+            if (!ref.mounted || total <= 0) return;
+            final p = (sent / total).clamp(0.0, 1.0);
+            state = AddItemState(
+              phase: p >= 1 ? AddPhase.saving : AddPhase.uploading,
+              job: job,
+              progress: p,
+              recovered: recovered,
+            );
+          },
+        );
         if (!ref.mounted) return;
-        state = AddItemState(phase: AddPhase.analysing, job: job, progress: 1, recovered: recovered);
-        final ended = await _follow(id, accepted, cancel);
+        // The server has the photo: an interrupted upload no longer needs
+        // its record.
+        await _forget();
         if (!ref.mounted) return;
-        switch (ended) {
-          case _Analysed(:final item):
-            await _forget();
-            if (!ref.mounted) return;
-            // The session can end after the answer arrived (while the record
-            // was cleared): the item belongs to the account that left.
-            if (cancel.cancelError?.error case final SessionEndedFailure ended) {
-              state = _afterFailure(job, ended, recovered);
-              return;
-            }
-            _maybeStored.remove(job.idempotencyKey); // that one is shown now
-            ref.read(wardrobeListProvider.notifier).insert(item);
-            final result = UploadResult(item: item, replayed: replayed);
-            state = _settled(AddItemState(job: job, progress: 1, result: result, recovered: recovered));
-          case _AnalysisFailed(:final upload):
-            state = AddItemState(phase: AddPhase.failed, job: job, recovered: recovered, failedUpload: upload);
-          case _Rejected(:final reason):
-            await _forget();
-            if (ref.mounted) state = AddItemState(phase: AddPhase.rejected, reject: reason);
+        // The session can end after the answer arrived (while the record
+        // was cleared): the upload belongs to the account that left.
+        if (cancel.cancelError?.error case final SessionEndedFailure ended) {
+          state = _afterFailure(job, ended, recovered);
+          return;
         }
+        if (answer.replayed) AppLog.info('upload replayed: the server already had this photo');
+        _maybeStored.remove(job.idempotencyKey); // the wardrobe shows that one now
+        ref.read(uploadsProvider.notifier).accepted(answer.upload);
+        state = AddItemState(phase: AddPhase.sent, job: job, progress: 1, recovered: recovered);
         return;
       } catch (error, stack) {
         final f = failureOf(error, stack);
         if (!ref.mounted) return;
         AppLog.info('upload failed: ${f.describe()}');
-        if (again == null &&
-            f is ApiHttpFailure &&
-            f.code == ApiErrorCode.idempotencyInProgress &&
-            waits < maxInProgressWaits) {
+        if (f is ApiHttpFailure && f.code == ApiErrorCode.idempotencyInProgress && waits < maxInProgressWaits) {
           waits++;
           var wait = f.retryAfter ?? const Duration(seconds: 2);
           if (wait > maxInProgressWait) wait = maxInProgressWait;
-          state = AddItemState(phase: AddPhase.analysing, job: job, progress: 1, recovered: recovered);
+          state = AddItemState(phase: AddPhase.saving, job: job, progress: 1, recovered: recovered);
           // A cancel ends the wait at once.
           await Future.any([ref.read(uploadSleepProvider)(wait), cancel.whenCancel]);
           if (!ref.mounted) return;
@@ -419,79 +343,13 @@ class AddItemController extends Notifier<AddItemState> {
           }
           continue; // same job
         }
-        final next = _afterFailure(job, f, recovered, failedUpload: again);
+        final next = _afterFailure(job, f, recovered);
         if (next.phase == AddPhase.rejected) await _forget();
         if (ref.mounted) state = next;
         return;
       }
     }
   }
-
-  /// "Qayta urinish" after a failed analysis. A retry the server refuses as
-  /// a conflict was already started (its answer was lost): the upload is
-  /// read again instead (null: it is the item now).
-  Future<WardrobeUpload?> _analyseAgain(WardrobeUpload upload, CancelToken cancel) async {
-    final repository = ref.read(wardrobeRepositoryProvider);
-    try {
-      return await repository.retryUpload(upload.id, cancelToken: cancel);
-    } on ApiHttpFailure catch (f) {
-      if (f.code != ApiErrorCode.conflict) rethrow;
-      return _listed(upload.id, cancel);
-    }
-  }
-
-  /// The user's upload [id] as listed now; null when it is not listed (its
-  /// analysis made the item with its id).
-  Future<WardrobeUpload?> _listed(String id, CancelToken cancel) async =>
-      (await ref.read(wardrobeRepositoryProvider).uploads(cancelToken: cancel)).where((u) => u.id == id).firstOrNull;
-
-  /// Waits for upload [id]'s analysis, from its state [now] (null: no longer
-  /// an upload): reads the user's uploads after growing waits until this one
-  /// is no longer analysing. An upload no longer listed is the item with its
-  /// id. A rejected upload is deleted here: its notice is this flow's
-  /// rejection (owner decision 2, docs/plan/B12.md). Throws on a failed
-  /// request, a cancel and the end of the session.
-  Future<_Outcome> _follow(String id, WardrobeUpload? now, CancelToken cancel) async {
-    final repository = ref.read(wardrobeRepositoryProvider);
-    final sleep = ref.read(uploadSleepProvider);
-    var current = now;
-    var wait = firstAnalysisWait;
-    while (true) {
-      switch (current?.state) {
-        case null || UploadState.done:
-          return _Analysed(await repository.get(id, cancelToken: cancel));
-        case UploadState.failed:
-          return _AnalysisFailed(current!);
-        case UploadState.rejected:
-          try {
-            await repository.delete(id);
-          } catch (error, stack) {
-            // The server removes it after a week anyway.
-            AppLog.info('rejected upload not deleted: ${failureOf(error, stack).describe()}');
-          }
-          return _Rejected(_rejectionOf(current!.reason));
-        case UploadState.analysing:
-          await Future.any([sleep(wait), cancel.whenCancel]);
-          if (cancel.isCancelled) throw _cancelledBy(cancel);
-          wait = wait * 2 > lastAnalysisWait ? lastAnalysisWait : wait * 2;
-          current = await _listed(id, cancel);
-      }
-    }
-  }
-
-  /// What cancelled [cancel]: the end of the session (its reason, so the
-  /// flow resets as for any ended session), or the user.
-  static ApiFailure _cancelledBy(CancelToken cancel) => switch (cancel.cancelError?.error) {
-    final SessionEndedFailure ended => ended,
-    _ => const CancelledFailure(),
-  };
-
-  static RejectReason _rejectionOf(UploadReason? reason) => switch (reason) {
-    UploadReason.multipleGarments => RejectReason.multipleGarments,
-    UploadReason.unclear => RejectReason.unclearPhoto,
-    UploadReason.imageRejected => RejectReason.imageRejected,
-    UploadReason.noGarment || UploadReason.aiUnavailable || null => RejectReason.notAGarment,
-  };
 
   /// The recovery record for this job, written before the first attempt
   /// (kept on failure; an earlier record of the same payload is kept as is
@@ -518,7 +376,7 @@ class AddItemController extends Notifier<AddItemState> {
     if (userId != null) await _store.clear(userId);
   }
 
-  AddItemState _afterFailure(UploadJob job, ApiFailure f, bool recovered, {WardrobeUpload? failedUpload}) {
+  AddItemState _afterFailure(UploadJob job, ApiFailure f, bool recovered) {
     if (f is SessionEndedFailure) return const AddItemState(); // the router leaves for sign-in
     if (f is ApiHttpFailure) {
       final reject = switch (f.code) {
@@ -536,9 +394,8 @@ class AddItemController extends Notifier<AddItemState> {
       if (reject != null) return AddItemState(phase: AddPhase.rejected, reject: reject);
     }
     // Network, timeout, 5xx, busy, rate limit, still in progress: keep the
-    // job (and a failed analysis to retry); the user retries it (never
-    // automatically).
-    return AddItemState(phase: AddPhase.failed, job: job, failure: f, recovered: recovered, failedUpload: failedUpload);
+    // job; the user retries it (never automatically).
+    return AddItemState(phase: AddPhase.failed, job: job, failure: f, recovered: recovered);
   }
 
   /// The server names what it saw in the `subject` detail.
@@ -549,18 +406,6 @@ class AddItemController extends Notifier<AddItemState> {
       'unclear' => RejectReason.unclearPhoto,
       _ => RejectReason.notAGarment,
     };
-  }
-
-  /// completed or needsCorrection, from the server's item and the
-  /// acknowledgements of this session.
-  static AddItemState _settled(AddItemState s) =>
-      s.copyWith(phase: s.toReview.isEmpty ? AddPhase.completed : AddPhase.needsCorrection);
-
-  /// "This is correct": hides the warning for this review session only. No
-  /// request, no server change.
-  void acknowledge(ItemAttribute attribute) {
-    if (state.item == null) return;
-    state = _settled(state.copyWith(acknowledged: {...state.acknowledged, attribute}));
   }
 
   /// Start over with another photo (the job is dropped; a recovery record
@@ -577,24 +422,4 @@ class AddItemController extends Notifier<AddItemState> {
     PreparationError.unreadable => RejectReason.unreadable,
     PreparationError.orientation => RejectReason.orientation,
   };
-}
-
-/// How an upload's analysis ended.
-sealed class _Outcome {
-  const _Outcome();
-}
-
-final class _Analysed extends _Outcome {
-  const _Analysed(this.item);
-  final WardrobeItem item;
-}
-
-final class _AnalysisFailed extends _Outcome {
-  const _AnalysisFailed(this.upload);
-  final WardrobeUpload upload;
-}
-
-final class _Rejected extends _Outcome {
-  const _Rejected(this.reason);
-  final RejectReason reason;
 }

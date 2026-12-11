@@ -3,7 +3,7 @@ import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import 'add_item_controller.dart';
 
-/// Uzbek texts of the add-item flow.
+/// Uzbek texts of the add-item flow and of the wardrobe's uploads.
 abstract final class WardrobeMessages {
   /// A cancelled upload: the photo may already have reached the server.
   static const uploadCancelled =
@@ -14,14 +14,8 @@ abstract final class WardrobeMessages {
   static const uploadBusy = 'Xizmat hozir band. Birozdan so‘ng qayta urinib ko‘ring.';
 
   /// The photo was accepted, but its analysis failed after the server's
-  /// retries (the server's text when it sent one).
+  /// retries (when the server sent no text of its own).
   static const analysisFailed = 'Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';
-
-  /// The text of the failed phase: a failed request, or a failed analysis.
-  static String failed(AddItemState s) => switch (s) {
-    AddItemState(failure: null, failedUpload: final upload?) => upload.message ?? analysisFailed,
-    _ => uploadFailed(s.failure),
-  };
 
   /// The text for an upload that failed and can be tried again.
   static String uploadFailed(ApiFailure? failure) => switch (failure) {
@@ -29,6 +23,8 @@ abstract final class WardrobeMessages {
     // Not the shared text for this code ("the AI service is down"): for an
     // upload it also means a busy server.
     ApiHttpFailure(code: ApiErrorCode.aiUnavailable) => uploadBusy,
+    // "Qayta urinish" on a failed analysis at the day's limit.
+    ApiHttpFailure(code: ApiErrorCode.aiQuotaExceeded) => reject(RejectReason.aiQuota),
     final f? => f.userMessage,
     null => 'Yuklab bo‘lmadi.',
   };

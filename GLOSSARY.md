@@ -7,6 +7,7 @@ is the word users see in the app; code and API use the English term.
 |---|---|---|---|
 | **Wardrobe** | Garderob | All clothing items one user owns in Lookly. | closet, collection |
 | **Item** (wardrobe item) | Kiyim | One physical garment, shoe or accessory, with its photo and attributes. | product, piece, garment record |
+| **Upload** | Yuklangan rasm | A photo the server accepted that is not an item yet (B12): analysing, failed ("Qayta urinish") or rejected (no single garment; removed with a notice). When its analysis is done it becomes the item with the same id. | pending item, draft |
 | **Attributes** | Xususiyatlar | Catalog values of an item: category, subcategory, colours, pattern, material, sleeve length, fit, style, season, gender, formality. Always catalog ids, never free text. | tags, labels |
 | **Catalog** | — | The fixed lists of allowed attribute values and their Uzbek labels (`apps/api/internal/catalog/catalog.json`, the source since B7.6). | taxonomy |
 | **Analysis** | Tahlil | Turning an item photo into attributes (AI vision, with a deterministic fallback). | detection, recognition |

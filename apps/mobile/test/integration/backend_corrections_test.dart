@@ -12,12 +12,13 @@ import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/providers.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
-import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart';
+import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart' show ItemAttribute;
 import 'package:atlas_mobile/features/wardrobe/data/item_edit.dart';
 import 'package:atlas_mobile/features/wardrobe/data/pending_upload_store.dart';
 import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_catalog.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_repository.dart';
+import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_upload.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -35,6 +36,20 @@ final _base = Platform.environment['ATLAS_IT_BASE_URL'];
 const _items = '/api/v1/wardrobe/items';
 
 String _other(List<String> options, String? current) => options.firstWhere((o) => o != current);
+
+/// How many photos the account holds once no upload is analysing any more:
+/// its items plus the uploads that ended without one.
+Future<int> _held(WardrobeRepository repo) async {
+  final until = DateTime.now().add(const Duration(minutes: 1));
+  while (true) {
+    final uploads = await repo.uploads();
+    if (uploads.every((u) => u.state != UploadState.analysing)) {
+      return uploads.length + (await repo.list()).items.length;
+    }
+    if (DateTime.now().isAfter(until)) fail('an upload was still analysing after a minute');
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+  }
+}
 
 /// The app's wardrobe providers on a real-backend device (one app run).
 ProviderContainer _appRun(Device d, {String name = 'IMG_0042.HEIC'}) {
@@ -152,7 +167,7 @@ void main() {
   });
 
   group('real backend: interrupted upload recovery', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
-    test('lost answer → restart → same photo reuses the key → replayed, ONE item; record cleared', () async {
+    test('lost answer → restart → same photo reuses the key → replayed, ONE photo; record cleared', () async {
       final d = await registered();
       final userId = d.stored!.user.id;
       // Run 1: the server stores the item, the answer is lost.
@@ -166,7 +181,7 @@ void main() {
       d.apiAdapter.loseResponse = null;
       final record = await PendingUploadStore(d.kv).read(userId);
       expect(record!.idempotencyKey, key);
-      expect((await WardrobeRepository(d.client).list()).items, hasLength(1), reason: 'the server did store it');
+      expect(await _held(WardrobeRepository(d.client)), 1, reason: 'the server did store it');
 
       // Run 2 (later): the notice, then the same photo again.
       await Future<void>.delayed(const Duration(milliseconds: 5));
@@ -178,10 +193,8 @@ void main() {
       expect(run2.read(addItemControllerProvider).job!.idempotencyKey, key);
       expect(run2.read(addItemControllerProvider).recovered, isTrue);
       await add.upload();
-      final s = run2.read(addItemControllerProvider);
-      expect(s.phase, anyOf(AddPhase.completed, AddPhase.needsCorrection));
-      expect(s.result!.replayed, isTrue);
-      expect((await WardrobeRepository(d.client).list()).items, hasLength(1), reason: 'no duplicate');
+      expect(run2.read(addItemControllerProvider).phase, AddPhase.sent);
+      expect(await _held(WardrobeRepository(d.client)), 1, reason: 'no duplicate');
       expect(await PendingUploadStore(d.kv).read(userId), isNull);
     });
 
@@ -201,10 +214,8 @@ void main() {
       await add.pick(PhotoSource.gallery);
       expect(run2.read(addItemControllerProvider).job!.idempotencyKey, isNot(key));
       await add.upload();
-      final s = run2.read(addItemControllerProvider);
-      expect(s.phase, anyOf(AddPhase.completed, AddPhase.needsCorrection));
-      expect(s.result!.replayed, isFalse);
-      expect((await WardrobeRepository(d.client).list()).items, hasLength(2));
+      expect(run2.read(addItemControllerProvider).phase, AddPhase.sent);
+      expect(await _held(WardrobeRepository(d.client)), 2);
     });
   });
 }

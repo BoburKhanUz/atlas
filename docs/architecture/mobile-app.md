@@ -350,15 +350,22 @@ Three distinct situations:
 
 ## Analysis lifecycle and corrections (3.6, implemented)
 
-- **State machine (`AddItemController`, `AddPhase`):**
-  - choose → preparing → preview → uploading → analysing → completed | needsCorrection | failed | rejected.
-  - Analysis is synchronous within the upload, so "analysing" ends with the server's answer, the request timeout (→ failed with Retry), the end of the session (→ reset; sign-in follows) or a restart (→ recovery below).
-  - There is no polling.
+- **State machine (`AddItemController`, `AddPhase`; B12, `docs/plan/B12.md`):**
+  - choose → preparing → preview → uploading → saving → sent | failed | rejected.
+  - The server accepts the photo with `202` and an upload (`analysing`); the analysis runs in the worker. On `sent` the screen goes back to the wardrobe at once. The refusals made before anything is stored (413, 415, 422 with `IMAGE_DIMENSIONS`, `INVALID_IMAGE` or a too-blurred `NOT_A_GARMENT`, 429 `AI_QUOTA_EXCEEDED`, 503 `AI_UNAVAILABLE`) still end the flow in `rejected` or `failed` on this screen.
+  - A request timeout ends in `failed` with Retry (the same key, so a photo the server already has is replayed, not stored twice), the end of the session resets the flow, a restart goes to the recovery below.
+- **Uploads in the wardrobe (`UploadsController`, `uploadsProvider`, one per signed-in user):**
+  - Reads `GET /wardrobe/uploads` when the user signs in and after the 202; while one upload is `analysing` it reads again after 2, 4, 8, 16 and then every 30 s, while the app is open (any tab: Home's counts follow too). Nothing analysing, no reads.
+  - An upload that leaves the list, or comes back `done`, is read as its item (`GET /wardrobe/items/{id}`, the same id) and put first in the wardrobe list; a 404 means it was deleted meanwhile; any other failure reloads the list.
+  - `rejected` (no single garment, owner decision 2): the upload is deleted on the server and the wardrobe says once why, with "Qaytadan suratga olish" and "Yopish".
+  - `failed` (the analysis gave up, owner decision 3): a tile with the server's text and "Qayta urinish" (`POST /wardrobe/uploads/{id}/retry`, takes the day's unit again; `CONFLICT` means an earlier retry already started it, so the list is read again).
+  - Tiles come first in the grid, newest first; each can be deleted (`DELETE /wardrobe/items/{id}`, confirmed first). A read that started before a newer change (an accepted upload, a retry, a delete) is not applied.
+  - The analysis review (confidence, "Tekshiring") is on the item's page only; the add flow no longer shows a result.
 - **Confidence (`ConfidenceRules`, `analysis_review.dart`) — the only place the thresholds live:**
   - ≥ 0.70 is High, ≥ 0.40 is Medium, < 0.40 is Low. These are the same values as the web client.
   - Keys map to attributes; the backend's `color` key maps to `colors`. Unknown keys are ignored.
   - An attribute needs review when it is Low, not in `correctionLog`, and not acknowledged in this session.
-  - The result is *completed* when nothing needs review, *needsCorrection* otherwise.
+  - The item's page shows the review when something needs it, and nothing otherwise.
   - Display: only what asks for attention is tagged. Medium and Low show their tag, High shows none, a corrected attribute shows "Siz tuzatgansiz". In the wardrobe grid an item that needs review carries a "Tekshiring" badge on its photo.
 - **Background removal (on the phone; Android, iOS 17+; ADR 0015):** after the photo is prepared, `BackgroundRemover` asks the native side for the garment on a transparent background (`uz.lookly.app/subject_cutout`, method `foreground`, a PNG of at most 2048 px; Android: ML Kit subject segmentation, `SubjectCutout.kt`; iOS: Vision, `SubjectCutout.swift`; a 20 s limit on Android, 25 s here for both). `StudioCutout` gives it the studio look: the cut-out colour, a soft shadow following the outline (3 % below, blur 2 % of the longer side), cropped with an 8 % margin plus the shadow's offset below; a narrow garment gets more backdrop up to 256 px; under 2 % of the photo, or a crop whose longer side is under 256 px, is no cut-out. The result goes through `ImagePreparer` again (same limits, no metadata). The preview offers "Fonni olib tashlash" (on when a cut-out exists); each version is its own upload with its own Idempotency-Key. No model yet, no garment found, a timeout or any error keeps the original photo without a switch. iOS below 17 and other platforms upload the original.
 - **Item names:** the grid and the detail screen name an item by its main colour and type ("Oq futbolka", "To‘q ko‘k shim"; `WardrobeLabels.itemName`), with colour swatches; the type alone when the colour is unknown.
@@ -373,10 +380,10 @@ Three distinct situations:
   - A double tap sends one request. 400 field errors are shown on the attribute.
   - 401 goes through the session layer (refresh, re-send). A terminal session error discards the edits.
   - 404 closes the editor, removes the item and refreshes the list.
-  - On success, the list, the detail and the add-flow review are updated from the server's answer.
+  - On success, the list and the detail are updated from the server's answer.
 - **Interrupted-upload recovery (`PendingUploadStore`):** duplicate-safe, *not* a background resume.
   - Before the first send, a per-user record goes to secure storage under `atlas.upload.pending.v1.<userId>`. It holds `userId`, the `Idempotency-Key`, the SHA-256 of the prepared bytes, the file name and the creation time. It never holds image bytes.
-  - The record is deleted on success, on rejection and after 24 h. A failure keeps it.
+  - The record is deleted when the server accepts the photo (the 202), on rejection and after 24 h. A failure keeps it.
   - After a restart (a record older than this process), the wardrobe shows a notice. If the user prepares the same photo again (same hash **and** file name), the stored key is reused and the server replays, so there is no duplicate item. Anything else gets a new key; a different payload is never sent with an existing key.
   - `retrieveLostData()` (Android) restores a camera photo lost to process death.
   - SHA-256 is pure Dart (`sha256.dart`), with no new dependency.

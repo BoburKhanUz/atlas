@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/time/refresh_throttle.dart';
 import 'package:atlas_mobile/core/widgets/state_views.dart';
 import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
@@ -320,7 +321,7 @@ void main() {
     expect(find.byKey(const Key('wardrobe.item.a')), findsNothing);
   });
 
-  testWidgets('add: gallery → preview → upload → success → open the item', (tester) async {
+  testWidgets('add: gallery → preview → upload → back in the wardrobe → analysed → open the item', (tester) async {
     final app = App(tester);
     await app.start(wardrobe: (r) => r.method == 'POST' ? accepted('new-1') : JsonReply(200, pageJson(['a'])));
     await app.tap(find.byKey(const Key('wardrobe.add')));
@@ -329,8 +330,13 @@ void main() {
     await app.tap(find.byKey(const Key('add.gallery')));
     expect(find.byKey(const Key('add.preview')), findsOneWidget);
     await app.tap(find.byKey(const Key('add.upload')));
-    expect(find.byKey(const Key('add.completed')), findsOneWidget);
-    await app.tap(find.byKey(const Key('add.open')));
+    await tester.pump(const Duration(seconds: 1)); // route transition done
+    await app.settle();
+    expect(app.location, AtlasRoutes.wardrobe, reason: 'no waiting for the analysis');
+    expect(find.byKey(const Key('wardrobe.upload.new-1')), findsOneWidget);
+    await app.analysed();
+    expect(find.byKey(const Key('wardrobe.upload.new-1')), findsNothing);
+    await app.tap(find.byKey(const Key('wardrobe.item.new-1')));
     expect(find.byWidgetPredicate((w) => w is ItemDetailScreen && w.id == 'new-1'), findsOneWidget);
   });
 
@@ -422,7 +428,9 @@ void main() {
     await app.tap(find.byKey(const Key('add.upload')));
     expect(find.byKey(const Key('add.failure')), findsOneWidget);
     await app.tap(find.byKey(const Key('add.retry')));
-    expect(find.byKey(const Key('add.completed')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1)); // back in the wardrobe
+    await app.analysed();
+    expect(find.byKey(const Key('wardrobe.item.new-1')), findsOneWidget);
     final keys = app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST').map((r) => r.header('Idempotency-Key'));
     expect(keys.toSet(), hasLength(1));
   });
@@ -447,7 +455,9 @@ void main() {
     expect(tester.widget<Text>(find.byKey(const Key('add.failure'))).data, WardrobeMessages.uploadBusy);
     expect(find.textContaining('AI xizmati'), findsNothing);
     await app.tap(find.byKey(const Key('add.retry')));
-    expect(find.byKey(const Key('add.completed')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1)); // back in the wardrobe
+    await app.analysed();
+    expect(find.byKey(const Key('wardrobe.item.new-1')), findsOneWidget);
     final keys = app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST').map((r) => r.header('Idempotency-Key'));
     expect(keys.toSet(), hasLength(1));
   });
@@ -487,7 +497,13 @@ void main() {
       await app.tap(find.byKey(const Key('add.gallery')));
       await app.tap(find.byKey(const Key('add.upload')));
       expect(tester.takeException(), isNull);
-      expect(find.byKey(const Key('add.completed')), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1)); // back in the wardrobe
+      await app.settle();
+      expect(find.byKey(const Key('wardrobe.upload.new-1')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await app.analysed();
+      expect(find.byKey(const Key('wardrobe.item.new-1')), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   }
 }

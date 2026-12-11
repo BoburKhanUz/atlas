@@ -241,14 +241,7 @@ class _Details extends StatelessWidget {
         const SizedBox(height: AtlasSpacing.lg),
         const _SectionTitle('Xususiyatlar'),
         const SizedBox(height: AtlasSpacing.sm),
-        AttributeReviewList(
-          item: item,
-          acknowledged: acknowledged,
-          onAcknowledge: onAcknowledge,
-          onEdit: onEdit,
-          showBanner: false,
-          hideEmpty: true,
-        ),
+        AttributeReviewList(item: item, acknowledged: acknowledged, onAcknowledge: onAcknowledge, onEdit: onEdit),
         if (item.wasCorrected) ...[
           const SizedBox(height: AtlasSpacing.lg),
           const _SectionTitle('Siz tuzatgan maydonlar'),

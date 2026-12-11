@@ -7,7 +7,6 @@ import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/media/sha256.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
-import 'package:atlas_mobile/features/wardrobe/data/analysis_review.dart';
 import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/data/pending_upload_store.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';
@@ -294,7 +293,7 @@ void main() {
       };
       await f.ctl.upload();
       expect(keyAtSend, job.idempotencyKey);
-      expect(f.state.phase, AddPhase.completed);
+      expect(f.state.phase, AddPhase.sent);
       expect(await f.store.read('u1'), isNull);
     });
 
@@ -314,29 +313,33 @@ void main() {
       expect(await f.store.read('u1'), isNull);
     });
 
-    test('after a restart: same photo (hash + file name) → the SAME key; the server replays; record deleted', () async {
-      final prepared = await preparedPhoto();
-      final f = Flow();
-      await f.store.save(
-        record(
-          key: 'earlier-key-1234',
-          sha: sha256Hex(prepared.bytes),
-          name: prepared.filename,
-          at: DateTime.now().toUtc(),
-        ),
-      );
-      await f.start();
-      await f.ctl.pick(PhotoSource.gallery);
-      expect(f.state.job!.idempotencyKey, 'earlier-key-1234');
-      expect(f.state.recovered, isTrue);
-      f.replies([
-        accepted('n1', headers: {'Idempotent-Replayed': 'true'}),
-      ]);
-      await f.ctl.upload();
-      expect(f.uploads.single.header('Idempotency-Key'), 'earlier-key-1234');
-      expect(f.state.result!.replayed, isTrue);
-      expect(await f.store.read('u1'), isNull);
-    });
+    test(
+      'after a restart: same photo (hash + file name) → the SAME key; the replayed upload is followed; record deleted',
+      () async {
+        final prepared = await preparedPhoto();
+        final f = Flow();
+        await f.store.save(
+          record(
+            key: 'earlier-key-1234',
+            sha: sha256Hex(prepared.bytes),
+            name: prepared.filename,
+            at: DateTime.now().toUtc(),
+          ),
+        );
+        await f.start();
+        await f.ctl.pick(PhotoSource.gallery);
+        expect(f.state.job!.idempotencyKey, 'earlier-key-1234');
+        expect(f.state.recovered, isTrue);
+        f.replies([
+          accepted('n1', headers: {'Idempotent-Replayed': 'true'}),
+        ]);
+        await f.ctl.upload();
+        expect(f.uploads.single.header('Idempotency-Key'), 'earlier-key-1234');
+        expect(f.state.phase, AddPhase.sent);
+        expect(f.c.read(uploadsProvider).uploads.map((u) => u.id), ['n1']);
+        expect(await f.store.read('u1'), isNull);
+      },
+    );
 
     test('a different photo (hash) or a different file name → a NEW key', () async {
       for (final (sha, name) in [('another-hash', 'IMG_0042.jpg'), (null, 'OTHER.jpg')]) {
@@ -402,7 +405,7 @@ void main() {
       expect(f.state.job!.image.filename, 'camera.jpg');
     });
 
-    test('timeout while analysing → failed → Retry (same key) → replayed result', () async {
+    test('timeout while sending → failed → Retry (same key) → the replayed upload is followed', () async {
       final f = Flow();
       await f.start();
       await f.ctl.pick(PhotoSource.gallery);
@@ -411,54 +414,13 @@ void main() {
         accepted('n1', headers: {'Idempotent-Replayed': 'true'}),
       ]);
       await f.ctl.upload();
-      expect(f.state.phase, AddPhase.failed, reason: 'analysing never stays forever');
+      expect(f.state.phase, AddPhase.failed, reason: 'sending never stays forever');
+      expect(await f.store.read('u1'), isNotNull, reason: 'an unknown outcome keeps the key');
       await f.ctl.upload();
-      expect(f.state.phase, AddPhase.completed);
-      expect(f.state.result!.replayed, isTrue);
+      expect(f.state.phase, AddPhase.sent);
+      expect(f.c.read(uploadsProvider).uploads.map((u) => u.id), ['n1']);
       expect(f.uploads.map((r) => r.header('Idempotency-Key')).toSet(), hasLength(1));
-    });
-
-    test(
-      'low confidence → needsCorrection; "this is correct" is session-only (no request, no server change)',
-      () async {
-        final f = Flow();
-        await f.start();
-        await f.ctl.pick(PhotoSource.gallery);
-        f.replies([accepted('n1', confidences: lowConfidences)]);
-        await f.ctl.upload();
-        expect(f.state.phase, AddPhase.needsCorrection);
-        final before = f.h.backend.sent.length;
-        for (final a in f.state.toReview.toList()) {
-          f.ctl.acknowledge(a);
-        }
-        expect(f.state.phase, AddPhase.completed);
-        expect(f.h.backend.sent.length, before, reason: 'acknowledging sends nothing');
-        expect(f.state.item!.wasCorrected, isFalse);
-        expect(attributesToReview(f.state.item!), isNotEmpty, reason: 'server truth unchanged');
-      },
-    );
-
-    test('an edit saved in the editor settles the review from server data', () async {
-      final f = Flow();
-      await f.start();
-      await f.ctl.pick(PhotoSource.gallery);
-      f.replies([
-        accepted('n1', confidences: {'fit': 0.1}),
-      ]);
-      await f.ctl.upload();
-      expect(f.state.phase, AddPhase.needsCorrection);
-      // The same item as the server returns it after the correction.
-      final fixed = itemFrom(
-        itemJson(
-          'n1',
-          confidences: {'fit': 0.1},
-          correctionLog: [
-            {'field': 'fit', 'from': 'regular', 'to': 'slim', 'at': '2026-10-05T00:00:00.000Z'},
-          ],
-        ),
-      );
-      f.c.read(wardrobeItemUpdatesProvider.notifier).publish(fixed);
-      expect(f.state.phase, AddPhase.completed);
+      expect(await f.store.read('u1'), isNull);
     });
 
     test('interrupted-upload notice: only for a record left by an EARLIER run', () async {

@@ -82,8 +82,8 @@ class ReviewBanner extends StatelessWidget {
 /// left, the value in bold on the right half. An attribute the AI was unsure
 /// of and the user has not settled has an amber dot (read as its confidence)
 /// and "To‘g‘ri" / "Tuzatish" under its name; a corrected one says "Siz
-/// tuzatgansiz". [showBanner]: the amber notice above the card (a screen
-/// that places [ReviewBanner] itself passes false).
+/// tuzatgansiz". Attributes with no value ("—") are left out unless one
+/// needs checking. The item page places [ReviewBanner] above it.
 class AttributeReviewList extends StatelessWidget {
   const AttributeReviewList({
     super.key,
@@ -91,19 +91,12 @@ class AttributeReviewList extends StatelessWidget {
     required this.acknowledged,
     required this.onAcknowledge,
     required this.onEdit,
-    this.showBanner = true,
-    this.hideEmpty = false,
   });
 
   final WardrobeItem item;
   final Set<ItemAttribute> acknowledged;
   final void Function(ItemAttribute) onAcknowledge;
   final VoidCallback? onEdit;
-  final bool showBanner;
-
-  /// Leave out attributes with no value ("—") unless one needs checking
-  /// (the item page; the add screen shows them all, to be filled in).
-  final bool hideEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -113,37 +106,28 @@ class AttributeReviewList extends StatelessWidget {
     final toReview = attributesToReview(item, acknowledged: acknowledged);
     final rows = [
       for (final a in ItemAttribute.values)
-        if (!hideEmpty || toReview.contains(a) || attributeValue(draft, a) != '—') a,
+        if (toReview.contains(a) || attributeValue(draft, a) != '—') a,
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (showBanner && toReview.isNotEmpty) ...[
-          ReviewBanner(count: toReview.length),
-          const SizedBox(height: AtlasSpacing.md),
+    return LooklyCard(
+      opaque: true,
+      padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.xxs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, a) in rows.indexed)
+            _Row(
+              key: Key('review.${a.field}'),
+              name: attributeName(a),
+              value: attributeValue(draft, a),
+              level: levels[a],
+              corrected: corrected.contains(a),
+              needsReview: toReview.contains(a),
+              last: i == rows.length - 1,
+              onAcknowledge: () => onAcknowledge(a),
+              onEdit: onEdit,
+            ),
         ],
-        LooklyCard(
-          opaque: true,
-          padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.xxs),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final (i, a) in rows.indexed)
-                _Row(
-                  key: Key('review.${a.field}'),
-                  name: attributeName(a),
-                  value: attributeValue(draft, a),
-                  level: levels[a],
-                  corrected: corrected.contains(a),
-                  needsReview: toReview.contains(a),
-                  last: i == rows.length - 1,
-                  onAcknowledge: () => onAcknowledge(a),
-                  onEdit: onEdit,
-                ),
-            ],
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

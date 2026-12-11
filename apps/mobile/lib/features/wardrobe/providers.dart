@@ -12,6 +12,7 @@ import 'presentation/add_item_controller.dart';
 import 'presentation/edit_item_controller.dart';
 import 'presentation/item_delete_controller.dart';
 import 'presentation/item_image_refresh_controller.dart';
+import 'presentation/uploads_controller.dart';
 import 'presentation/wardrobe_list_controller.dart';
 
 final wardrobeRepositoryProvider = Provider<WardrobeRepository>(
@@ -25,6 +26,10 @@ final uploadSleepProvider = Provider<Future<void> Function(Duration)>((ref) => F
 
 final wardrobeListProvider = NotifierProvider<WardrobeListController, WardrobeListState>(WardrobeListController.new);
 
+/// The user's uploads that are not items yet, read again while one is
+/// analysing (docs/plan/B12.md).
+final uploadsProvider = NotifierProvider<UploadsController, UploadsState>(UploadsController.new);
+
 /// One add-item flow; disposed when its screen closes (bytes are dropped).
 final addItemControllerProvider = NotifierProvider.autoDispose<AddItemController, AddItemState>(AddItemController.new);
 
@@ -35,16 +40,6 @@ final pendingUploadStoreProvider = Provider<PendingUploadStore>(
 
 /// When this app process started (to tell a record left by an earlier run).
 final processStartedAtProvider = Provider<DateTime>((ref) => DateTime.now().toUtc());
-
-/// The latest server version of an edited item (published by the editor).
-final wardrobeItemUpdatesProvider = NotifierProvider<WardrobeItemUpdates, WardrobeItem?>(WardrobeItemUpdates.new);
-
-class WardrobeItemUpdates extends Notifier<WardrobeItem?> {
-  @override
-  WardrobeItem? build() => null;
-
-  void publish(WardrobeItem item) => state = item;
-}
 
 /// One item, always read from the server (fresh signed URLs), for its page. No automatic retry: the page shows a failure at
 /// once with its own "Qayta urinish" (a deleted item never comes back, and

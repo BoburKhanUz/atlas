@@ -64,7 +64,7 @@ Map<String, Object?> patched(Map<String, Object?> changes, {List<Map<String, Obj
 }
 
 void main() {
-  test('one PATCH per Save with only the changed fields; list, detail and review updated', () async {
+  test('one PATCH per Save with only the changed fields; the server\'s version is kept', () async {
     final e = Editor();
     await e.open();
     expect(e.state.status, EditStatus.editing);
@@ -89,8 +89,9 @@ void main() {
       },
     ]);
     expect(e.patches.single.header('Authorization'), 'Bearer ${access(1)}');
-    expect(e.c.read(wardrobeItemUpdatesProvider)!.fit, 'slim');
-    expect(e.c.read(wardrobeItemUpdatesProvider)!.wasCorrected, isTrue);
+    // The editor now holds the server's version.
+    expect(e.state.original!.fit, 'slim');
+    expect(e.state.original!.wasCorrected, isTrue);
   });
 
   test('nothing changed (or only a reordered list) → no request at all', () async {

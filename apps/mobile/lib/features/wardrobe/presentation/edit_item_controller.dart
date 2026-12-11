@@ -116,7 +116,6 @@ class EditItemController extends Notifier<EditState> {
       final updated = await ref.read(wardrobeRepositoryProvider).update(id, patch);
       if (!ref.mounted) return;
       ref.read(wardrobeListProvider.notifier).replace(updated);
-      ref.read(wardrobeItemUpdatesProvider.notifier).publish(updated);
       ref.invalidate(wardrobeItemProvider(id));
       state = EditState(status: EditStatus.saved, original: updated, draft: ItemDraft.of(updated));
     } catch (error, stack) {

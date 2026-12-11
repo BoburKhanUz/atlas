@@ -12,13 +12,13 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
 import '../providers.dart';
 import 'add_item_controller.dart';
-import 'review_panel.dart';
 import 'wardrobe_messages.dart';
 
 /// Add a garment (the owner's mockup `design/m5-add-item.png`): camera or
-/// gallery → prepared on the device → preview → upload (progress) →
-/// analysing → the analysed item, or a clear failure with Retry (same
-/// upload) or "choose another photo".
+/// gallery → prepared on the device → preview → upload (progress) → back to
+/// the wardrobe as soon as the server accepted the photo (the wardrobe shows
+/// it while it is analysed, docs/plan/B12.md), or a clear failure with Retry
+/// (same upload) or "choose another photo".
 class AddItemScreen extends ConsumerWidget {
   const AddItemScreen({super.key});
 
@@ -26,10 +26,14 @@ class AddItemScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(addItemControllerProvider);
     final c = ref.read(addItemControllerProvider.notifier);
+    // Accepted: the wardrobe shows the photo while it is analysed.
+    ref.listen(addItemControllerProvider.select((s) => s.phase), (_, phase) {
+      if (phase == AddPhase.sent) context.go(AtlasRoutes.wardrobe);
+    });
     return PopScope(
       // Back while preparing just leaves (nothing was sent). Back while
-      // uploading or analysing cancels first; the server may already have
-      // stored the item, so the wardrobe reloads when this screen closes.
+      // uploading or saving cancels first; the server may already have
+      // accepted the photo, so the wardrobe reloads when this screen closes.
       canPop: !s.busy || s.phase == AddPhase.preparing,
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return c.closed();
@@ -69,9 +73,9 @@ class AddItemScreen extends ConsumerWidget {
                       ),
                       AddPhase.preview ||
                       AddPhase.uploading ||
-                      AddPhase.analysing ||
+                      AddPhase.saving ||
+                      AddPhase.sent ||
                       AddPhase.failed => _Upload(state: s),
-                      AddPhase.completed || AddPhase.needsCorrection => _Success(state: s),
                       AddPhase.rejected => _Rejected(state: s, onAgain: c.reset),
                     },
                   ),
@@ -143,7 +147,7 @@ class _Padded extends StatelessWidget {
 
 /// A scrolling column with the screen's padding.
 class _Scroll extends StatelessWidget {
-  const _Scroll({super.key, required this.children});
+  const _Scroll({required this.children});
   final List<Widget> children;
 
   @override
@@ -434,14 +438,16 @@ class _Upload extends ConsumerWidget {
             const SizedBox(height: AtlasCards.gap),
           ],
           ...switch (state.phase) {
-            AddPhase.uploading || AddPhase.analysing => [
+            AddPhase.uploading || AddPhase.saving => [
               if (state.phase == AddPhase.uploading)
                 _ProgressCard(key: const Key('add.uploading'), label: 'Yuklanmoqda…', value: state.progress)
               else
-                const _ProgressCard(key: Key('add.analysing'), label: 'Tahlil qilinmoqda…'),
+                const _ProgressCard(key: Key('add.saving'), label: 'Saqlanmoqda…'),
               const SizedBox(height: AtlasSpacing.xs),
               _TextAction(key: const Key('add.cancel'), label: 'Bekor qilish', onPressed: c.cancel),
             ],
+            // Accepted: the screen is leaving for the wardrobe.
+            AddPhase.sent => [const _ProgressCard(key: Key('add.sent'), label: 'Saqlanmoqda…', value: 1)],
             AddPhase.failed => [
               LooklyCard(
                 child: Row(
@@ -453,7 +459,7 @@ class _Upload extends ConsumerWidget {
                       child: Semantics(
                         liveRegion: true,
                         child: Text(
-                          WardrobeMessages.failed(state),
+                          WardrobeMessages.uploadFailed(state.failure),
                           key: const Key('add.failure'),
                           style: text.bodyMedium?.copyWith(color: AtlasColors.error),
                         ),
@@ -520,105 +526,6 @@ class _TextAction extends StatelessWidget {
         style: Theme.of(context).textTheme.titleMedium
             ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.accent),
       ),
-    );
-  }
-}
-
-class _Success extends ConsumerWidget {
-  const _Success({required this.state});
-  final AddItemState state;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final item = state.item!;
-    final c = ref.read(addItemControllerProvider.notifier);
-    final text = Theme.of(context).textTheme;
-    final review = state.phase == AddPhase.needsCorrection;
-    void edit() => context.push(AtlasRoutes.wardrobeItemEdit(item.id));
-    return _Scroll(
-      key: Key(review ? 'add.needsCorrection' : 'add.completed'),
-      children: [
-        // Added either way; when something is to check, the amber notice
-        // above the attributes says so.
-        ExcludeSemantics(
-          child: Center(
-            child: Container(
-              width: 48,
-              height: 48,
-              decoration: const BoxDecoration(color: AtlasColors.success, shape: BoxShape.circle),
-              child: const Center(child: LucideIcon(LucideGlyph.check, size: 26, color: AtlasColors.onAccent)),
-            ),
-          ),
-        ),
-        const SizedBox(height: AtlasSpacing.md),
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            review ? 'Qo‘shildi — tekshirib chiqing' : 'Garderobga qo‘shildi',
-            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
-            textAlign: TextAlign.center,
-          ),
-        ),
-        if (state.result!.replayed)
-          Padding(
-            padding: const EdgeInsets.only(top: AtlasSpacing.xs),
-            child: Text(
-              'Bu rasm avvalroq yuklangan ekan — takror qo‘shilmadi.',
-              key: const Key('add.replayed'),
-              style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        const SizedBox(height: AtlasSpacing.md),
-        // The photo that was sent (the one without background when chosen),
-        // framed like the preview so it reads as the same picture.
-        Center(
-          child: Container(
-            width: 140,
-            height: 140,
-            decoration: const BoxDecoration(
-              color: AtlasColors.cutout,
-              borderRadius: AtlasCards.shape,
-              boxShadow: AtlasShadows.tile,
-            ),
-            child: ClipRRect(
-              borderRadius: AtlasCards.shape,
-              child: Image.memory(
-                state.job!.image.bytes,
-                key: const Key('add.sentPhoto'),
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-                excludeFromSemantics: true,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: AtlasSpacing.md),
-        AttributeReviewList(item: item, acknowledged: state.acknowledged, onAcknowledge: c.acknowledge, onEdit: edit),
-        const SizedBox(height: AtlasSpacing.md),
-        LooklyPillButton(
-          key: const Key('add.open'),
-          label: 'Kiyimni ko‘rish',
-          expand: true,
-          onPressed: () => context.pushReplacement(AtlasRoutes.wardrobeItem(item.id)),
-        ),
-        const SizedBox(height: AtlasSpacing.sm),
-        LooklyPillButton(
-          key: const Key('add.edit'),
-          label: 'Xususiyatlarni tuzatish',
-          filled: false,
-          expand: true,
-          onPressed: edit,
-        ),
-        const SizedBox(height: AtlasSpacing.sm),
-        LooklyPillButton(
-          key: const Key('add.more'),
-          label: 'Yana qo‘shish',
-          filled: false,
-          expand: true,
-          onPressed: c.reset,
-        ),
-      ],
     );
   }
 }

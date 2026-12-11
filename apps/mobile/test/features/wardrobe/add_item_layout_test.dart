@@ -22,10 +22,9 @@ import 'wardrobe_fixtures.dart';
 void main() {
   setUpAll(loadAppFonts);
 
-  /// No text in the screen is split inside a word or cut by a line limit.
-  void expectWhole(WidgetTester tester, String step) {
-    final screen = find.byType(AddItemScreen);
-    for (final e in find.descendant(of: screen, matching: find.byType(RichText)).evaluate()) {
+  /// No text inside [of] is split inside a word or cut by a line limit.
+  void expectWholeIn(WidgetTester tester, Finder of, String step) {
+    for (final e in find.descendant(of: of, matching: find.byType(RichText)).evaluate()) {
       final p = e.renderObject! as RenderParagraph;
       final text = p.text.toPlainText();
       expect(p.didExceedMaxLines, isFalse, reason: '"$text" in $step: cut');
@@ -36,6 +35,9 @@ void main() {
       );
     }
   }
+
+  /// No text in the add screen is split inside a word or cut by a line limit.
+  void expectWhole(WidgetTester tester, String step) => expectWholeIn(tester, find.byType(AddItemScreen), step);
 
   /// [key] can be scrolled to, is at least 48 pt tall and lies above the
   /// home indicator.
@@ -127,9 +129,49 @@ void main() {
         await expectReachable(tester, 'add.cancel', h - bottom, 'uploading');
         app.h.backend.gates.remove(P.wardrobe)?.open();
         await app.settle();
+        await app.analysed();
       });
 
-      testWidgets('a failed analysis: the server\'s text, "Qayta urinish" analyses it again', (tester) async {
+      testWidgets('sent: back in the wardrobe at once, the photo first, "Tahlil qilinmoqda…"', (tester) async {
+        final app = await open(tester);
+        app.h.backend.script(P.uploads, [
+          JsonReply(200, {
+            'uploads': [acceptedUploadJson('new-1')],
+            'hasMore': false,
+          }),
+          JsonReply(200, {'uploads': <Object>[], 'hasMore': false}),
+        ]);
+        await app.tap(find.byKey(const Key('add.gallery')));
+        await app.tap(find.byKey(const Key('add.upload')));
+        await tester.pump(const Duration(seconds: 1)); // route transition done
+        await app.settle();
+        expect(app.location, AtlasRoutes.wardrobe);
+        expect(find.byType(AddItemScreen), findsNothing);
+        expect(tester.takeException(), isNull);
+        final tile = find.byKey(const Key('wardrobe.upload.new-1'));
+        expect(tile, findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('wardrobe.upload.status.new-1')),
+            matching: find.text('Tahlil qilinmoqda…'),
+          ),
+          findsOneWidget,
+        );
+        final first = tester.getRect(tile);
+        final item = tester.getRect(find.byKey(const Key('wardrobe.item.a')));
+        expect((first.top, first.left < item.left), (item.top, true), reason: 'the upload first, in the first row');
+        expectWholeIn(tester, tile, 'analysing');
+        await expectReachable(tester, 'wardrobe.upload.delete.new-1', h - bottom, 'analysing');
+        await app.analysed(); // still analysing: read again after the next wait
+        expect(tile, findsOneWidget);
+        await tester.pump(const Duration(seconds: 4));
+        await app.settle();
+        expect(tile, findsNothing, reason: 'analysed: the item now');
+        expect(find.byKey(const Key('wardrobe.item.new-1')), findsOneWidget);
+        expect(app.h.backend.calls(P.uploads), 3, reason: 'on opening, then after 2 s and 4 s');
+      });
+
+      testWidgets('a failed analysis: the tile\'s text, "Qayta urinish" analyses it again', (tester) async {
         final app = await open(tester);
         const text = 'Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';
         app.h.backend.script(P.uploads, [
@@ -144,14 +186,33 @@ void main() {
         ]);
         await app.tap(find.byKey(const Key('add.camera')));
         await app.tap(find.byKey(const Key('add.upload')));
-        expect(tester.widget<Text>(find.byKey(const Key('add.failure'))).data, text);
+        await tester.pump(const Duration(seconds: 1)); // route transition done
+        await app.analysed();
+        final tile = find.byKey(const Key('wardrobe.upload.new-1'));
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('wardrobe.upload.status.new-1')),
+            matching: find.text('Tahlil qilinmadi'),
+          ),
+          findsOneWidget,
+        );
+        expect(find.descendant(of: tile, matching: find.text(text)), findsOneWidget);
         expect(tester.takeException(), isNull);
-        expectWhole(tester, 'analysis failed');
-        await expectReachable(tester, 'add.retry', h - bottom, 'analysis failed');
-        await app.tap(find.byKey(const Key('add.retry')));
-        expect(find.byKey(const Key('add.completed')), findsOneWidget);
+        expectWholeIn(tester, tile, 'analysis failed');
+        await expectReachable(tester, 'wardrobe.upload.retry.new-1', h - bottom, 'analysis failed');
+        await expectReachable(tester, 'wardrobe.upload.delete.new-1', h - bottom, 'analysis failed');
+        await app.tap(find.byKey(const Key('wardrobe.upload.retry.new-1')));
+        expect(
+          find.descendant(
+            of: find.byKey(const Key('wardrobe.upload.status.new-1')),
+            matching: find.text('Tahlil qilinmoqda…'),
+          ),
+          findsOneWidget,
+        );
         expect(app.h.backend.calls(P.retryUpload('new-1')), 1);
-        expect(app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST'), hasLength(1));
+        await app.analysed();
+        expect(find.byKey(const Key('wardrobe.item.new-1')), findsOneWidget);
+        expect(app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST'), hasLength(1), reason: 'not sent again');
       });
 
       testWidgets('a failed upload: the reason, "Qayta urinish" and another photo', (tester) async {
@@ -164,24 +225,6 @@ void main() {
         await expectReachable(tester, 'add.retry', h - bottom, 'failed');
         await expectReachable(tester, 'add.another', h - bottom, 'failed');
       });
-
-      for (final (step, confidences) in [
-        ('added', const <String, double>{}),
-        ('added, to check', const {'category': 0.92, 'color': 0.9, 'fit': 0.15, 'gender': 0.3}),
-      ]) {
-        testWidgets('$step: the badge, the photo sent, the attributes and three buttons', (tester) async {
-          final app = await open(tester, upload: (_) => accepted('new-1', confidences: confidences));
-          await app.tap(find.byKey(const Key('add.gallery')));
-          await app.tap(find.byKey(const Key('add.upload')));
-          expect(find.byKey(Key(confidences.isEmpty ? 'add.completed' : 'add.needsCorrection')), findsOneWidget);
-          expect(find.byKey(const Key('add.sentPhoto')), findsOneWidget);
-          expect(tester.takeException(), isNull);
-          expectWhole(tester, step);
-          for (final key in ['add.open', 'add.edit', 'add.more']) {
-            await expectReachable(tester, key, h - bottom, step);
-          }
-        });
-      }
 
       testWidgets('a refused photo: the reason and another photo', (tester) async {
         final app = await open(tester);

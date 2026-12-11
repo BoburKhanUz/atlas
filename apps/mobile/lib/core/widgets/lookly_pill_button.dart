@@ -10,36 +10,42 @@ import 'lucide_icon.dart';
 /// label's longest word to fit whole beside the icon in the width it is
 /// given: a narrow phone at large text ("Saqlanganlardan", "Saqlanganlar").
 class PillWholeWords extends StatelessWidget {
-  const PillWholeWords({super.key, required this.label, required this.child});
+  const PillWholeWords({super.key, required this.label, required this.child, this.width});
 
   final String label;
   final Widget child;
 
+  /// The button's width, from a caller that knows it: needed under an
+  /// [IntrinsicHeight] (the wardrobe grid), where the room cannot be asked.
+  final double? width;
+
   @override
   Widget build(BuildContext context) {
+    final known = width;
+    if (known != null) return _fit(context, known);
+    return LayoutBuilder(builder: (context, box) => _fit(context, box.maxWidth));
+  }
+
+  Widget _fit(BuildContext context, double maxWidth) {
     final scaler = MediaQuery.textScalerOf(context);
-    return LayoutBuilder(
-      builder: (context, box) {
-        final style = LooklyPillButton.labelStyle(context);
-        var word = 0.0;
-        for (final w in label.split(' ')) {
-          final p = TextPainter(
-            text: TextSpan(text: w, style: style),
-            textDirection: TextDirection.ltr,
-            textScaler: scaler,
-            maxLines: 1,
-          )..layout();
-          word = math.max(word, p.width);
-          p.dispose();
-        }
-        final room = LooklyPillButton.labelRoom(box.maxWidth);
-        if (word <= room || word == 0) return child;
-        final size = style?.fontSize ?? 16;
-        return MediaQuery(
-          data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scaler.scale(size) / size * room / word)),
-          child: child,
-        );
-      },
+    final style = LooklyPillButton.labelStyle(context);
+    var word = 0.0;
+    for (final w in label.split(' ')) {
+      final p = TextPainter(
+        text: TextSpan(text: w, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      word = math.max(word, p.width);
+      p.dispose();
+    }
+    final room = LooklyPillButton.labelRoom(maxWidth);
+    if (word <= room || word == 0) return child;
+    final size = style?.fontSize ?? 16;
+    return MediaQuery(
+      data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scaler.scale(size) / size * room / word)),
+      child: child,
     );
   }
 }
