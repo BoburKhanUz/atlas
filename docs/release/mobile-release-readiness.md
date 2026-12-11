@@ -1,7 +1,8 @@
 # Lookly mobile: release readiness
 
 Where the first release stands (owner decisions of 2026-11-29: Android first, free;
-subscriptions in the first update; iOS later). Updated at M7 (2026-11-29). Each item
+subscriptions in the first update; iOS later). Updated at M7 (2026-11-29) and in F1
+(2026-12-11). Each item
 is **done** (with the evidence and where it is checked), **open** (who does it), or
 **later** (not part of the first, Android-only release). The checklist behind it is
 `.claude/skills/lookly-release/SKILL.md`; nothing is marked done from memory.
@@ -10,9 +11,9 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 
 | Level | Status |
 |---|---|
-| Code | **Ready for a first Android build.** Every automated check passes locally and in CI (Flutter 1830 tests, the Go server with its database tests, the website and the browser suites). The app shows "update the app" when the server stops serving its version (M7). |
-| Server | **Waiting for D1.** The deployment files are tested locally (`deploy/compose-test.sh`, `deploy/check-stack.py`); no server exists yet. |
-| Devices | **Not tested.** No app build has run on a real phone yet (M6, `mobile-device-test-plan.md`). |
+| Code | **Ready for a first Android build.** Every automated check passes locally and in CI (at F1.2: Flutter 2059 tests, the Go server with its database tests, the website and the browser suites). F1 audited security (`security-audit.md`) and performance (`docs/plan/F1.md`). The app shows "update the app" when the server stops serving its version (M7). |
+| Server | **Staging runs** on the owner's VPS at `lookly.uz` since 2026-12-07 (D1, `docs/deploy/staging.md`), deployed from GitHub by the owner. Production is not set up. |
+| Devices | **Not tested yet.** The owner's Uzbek checklist (`device-checklist-uz.md`, F1.3) is ready; results are recorded in `mobile-device-test-plan.md` as they come. |
 | Store | **Not ready.** Needs the owner's Google Play account, the upload key, the listing and the data safety form. |
 
 ## Done (checked automatically)
@@ -38,8 +39,8 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 
 | Item | Who | Notes |
 |---|---|---|
-| Server on a domain with HTTPS | D1: the owner provides the server and the domain; Claude writes the deploy workflow | Production config for the app (`config/production.json`) is made by the release pipeline, never committed |
-| Device test plan on two Android phones (API 29–33 and 34+) | M6 | Every item PASS, or FAIL with an accepted exception. Includes real AI (paid, owner approval with a cap) |
+| Production server on a domain with HTTPS | Owner (go-ahead for production, rule 8), Claude's steps | Staging on `lookly.uz` is done (D1). Production config for the app (`config/production.json`) is made by the release pipeline, never committed |
+| Device test plan on two Android phones (API 29–33 and 34+) | Owner (`device-checklist-uz.md`), Claude for the items that need tools | Every item PASS, or FAIL with an accepted exception. Includes real AI (paid, owner approval with a cap) |
 | Google Play developer account | Owner | One-time fee |
 | Upload key and Play App Signing | Owner, with Claude's steps | The key stays outside the repository (a GitHub secret and a password manager) |
 | Version for the store | Claude, at release | `pubspec.yaml` `version` and `build_info.dart` together (a test keeps them equal); the server's release commit recorded |
@@ -51,7 +52,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | Privacy policy matches M8 | Done 2026-12-08 | Version `2026-12-08.1-draft`, wording approved by the owner: the phone number, the SMS codes and the gateway, the birth date in the profile (`docs/plan/M8.md`). Still a draft for counsel, with the existing placeholders |
 | support@lookly.uz exists | Owner | Named on the deletion page and in the store listing |
 | Personal data hosting in Uzbekistan | Owner, legal review | `docs/deploy/staging.md`, "Before production" |
-| Security release gate | Claude, at release | `lookly-security`: insecure defaults, dependency audit, static analysis |
+| Security release gate | Claude, at release | Run for the whole system in F1.1 (`security-audit.md`; the owner's open decisions L1–L3 are listed there). Run again on the release commit: insecure defaults, dependency audit (govulncheck in CI), static analysis |
 
 ## Later (iOS, after the Android release)
 
@@ -67,6 +68,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 - No offline database: offline shows the last data loaded while the app runs.
 - The stylist answers in one piece (no streaming), with a 70 s limit.
 - Saved outfits and conversations are not paginated.
-- No push notifications or analytics.
+- No push notifications from the server and no analytics; the morning reminder is a
+  notification the phone schedules itself (G3, ADR 0014).
 - Profile body fields (sizes, fit) are not shown or edited.
 - In profile editing, adding to a full list is ignored but still removes the value from the opposite list; the chips are disabled at the limit, so the UI prevents it.
