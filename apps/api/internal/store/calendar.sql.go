@@ -65,6 +65,25 @@ func (q *Queries) DeleteCalendarDay(ctx context.Context, arg DeleteCalendarDayPa
 	return err
 }
 
+const lockCalendarDayOutfit = `-- name: LockCalendarDayOutfit :one
+SELECT "outfitId" FROM "OutfitDay"
+ WHERE "userId" = $1 AND "day" = $2
+   FOR UPDATE
+`
+
+type LockCalendarDayOutfitParams struct {
+	UserID string
+	Day    time.Time
+}
+
+// The outfit on the user's day, locked until the transaction ends.
+func (q *Queries) LockCalendarDayOutfit(ctx context.Context, arg LockCalendarDayOutfitParams) (string, error) {
+	row := q.db.QueryRow(ctx, lockCalendarDayOutfit, arg.UserID, arg.Day)
+	var outfitId string
+	err := row.Scan(&outfitId)
+	return outfitId, err
+}
+
 const outfitsOfUserByID = `-- name: OutfitsOfUserByID :many
 SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt" FROM "Outfit" WHERE "userId" = $1 AND "id" = ANY($2::text[])
 `

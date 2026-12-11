@@ -13087,7 +13087,7 @@
                 }
               }
             },
-            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR (a day outside the windows: a plan from today to 60 days ahead, worn from 30 days back to today; or the outfit is not saved)",
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR (a day outside the windows: a plan from today to 60 days ahead, worn from 30 days back to today; or the outfit is not saved and not already on that day)",
             "x-error-codes": [
               "BAD_REQUEST",
               "VALIDATION_ERROR"

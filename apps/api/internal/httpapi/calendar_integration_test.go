@@ -195,6 +195,44 @@ func TestOnlyTheUsersOwnSavedOutfitGoesOnTheirCalendar(t *testing.T) {
 	}
 }
 
+// An outfit taken out of the saved ones can still be marked worn, or not, on
+// a day it is already on (owner decision, 2026-12-11), but goes on no other
+// day.
+func TestAnUnsavedOutfitIsStillWornOnItsOwnDays(t *testing.T) {
+	t.Parallel()
+	a, m, _, outfit := calendarAt(t, calendarNow)
+	other := a.save(m, map[string]any{"items": casualPieces, "occasion": "work", "isSaved": true})
+	a.is(a.do(calendarPut(m, "2026-11-26", dayBody(outfit, true))), http.StatusOK, "")
+	a.is(a.do(calendarPut(m, "2026-11-27", dayBody(outfit, false))), http.StatusOK, "")
+	a.is(a.do(calendarPut(m, "2026-11-28", dayBody(other, false))), http.StatusOK, "")
+	a.is(a.do(outfitCall(m, http.MethodPatch, outfit, map[string]any{"isSaved": false})), http.StatusOK, "")
+
+	got := a.do(calendarPut(m, "2026-11-27", dayBody(outfit, true)))
+	a.is(got, http.StatusOK, "")
+	if day := got.body["day"].(map[string]any); day["worn"] != true {
+		t.Errorf("worn today: %s", got.raw)
+	}
+	a.is(a.do(calendarPut(m, "2026-11-27", dayBody(outfit, false))), http.StatusOK, "")
+	a.is(a.do(calendarPut(m, "2026-11-26", dayBody(outfit, true))), http.StatusOK, "")
+	if got := a.days(m, "2026-11-26", "2026-11-27"); got != "2026-11-26 "+outfit+" worn, 2026-11-27 "+outfit+" planned" {
+		t.Fatalf("its own days: %q", got)
+	}
+	// Not on an empty day, past or ahead, and not over another outfit.
+	for _, put := range []struct {
+		date string
+		worn bool
+	}{{"2026-11-25", true}, {"2026-11-29", false}, {"2026-11-28", false}} {
+		got := a.do(calendarPut(m, put.date, dayBody(outfit, put.worn)))
+		a.is(got, http.StatusBadRequest, "VALIDATION_ERROR")
+		if got.text("error") != "Avval obrazni saqlang" {
+			t.Errorf("%s: %q", put.date, got.text("error"))
+		}
+	}
+	if got := a.days(m, "2026-11-25", "2026-11-29"); got != "2026-11-26 "+outfit+" worn, 2026-11-27 "+outfit+" planned, 2026-11-28 "+other+" planned" {
+		t.Errorf("after the refusals: %q", got)
+	}
+}
+
 // A day goes with its outfit and with the account; an outfit taken out of
 // the saved ones stays on its days.
 func TestADayGoesWithItsOutfitAndItsAccount(t *testing.T) {

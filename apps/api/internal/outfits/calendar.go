@@ -33,7 +33,8 @@ const (
 	PlanInThePast DayRefusal = "plan_in_the_past"
 	// WornOutsideWindow: worn on a day after today or before today − WornBack.
 	WornOutsideWindow DayRefusal = "worn_outside_window"
-	// NotSaved: the outfit is the user's but not a saved one.
+	// NotSaved: the outfit is the user's but not a saved one, and not
+	// already on that day.
 	NotSaved DayRefusal = "not_saved"
 )
 
@@ -118,9 +119,11 @@ func daysWithOutfits(ctx context.Context, q *store.Queries, userID string, rows 
 }
 
 // SetDay puts a saved outfit of the user's on date (midnight UTC), worn or
-// planned, replacing the day's outfit. It returns ErrNotFound when the
-// outfit is not the user's, and a DayRefusal when the day's window or the
-// outfit does not allow it.
+// planned, replacing the day's outfit. An outfit taken out of the saved
+// ones may still be marked worn or not on a day it is already on (owner
+// decision, 2026-12-11). It returns ErrNotFound when the outfit is not the
+// user's, and a DayRefusal when the day's window or the outfit does not
+// allow it.
 func (s *Service) SetDay(ctx context.Context, userID string, date time.Time, outfitID string, worn bool, now time.Time) (Day, error) {
 	if err := judgeDay(date, Today(now), worn); err != nil {
 		return Day{}, err
@@ -138,7 +141,13 @@ func (s *Service) SetDay(ctx context.Context, userID string, date time.Time, out
 			return err
 		}
 		if !outfit.IsSaved {
-			return NotSaved
+			onDay, err := q.LockCalendarDayOutfit(ctx, store.LockCalendarDayOutfitParams{UserID: userID, Day: date})
+			if errors.Is(err, pgx.ErrNoRows) || err == nil && onDay != outfitID {
+				return NotSaved
+			}
+			if err != nil {
+				return err
+			}
 		}
 		if err := q.SetCalendarDay(ctx, store.SetCalendarDayParams{UserID: userID, Day: date, OutfitID: outfitID, Worn: worn}); err != nil {
 			return err

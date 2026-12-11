@@ -10,6 +10,12 @@ SELECT "day", "outfitId", "worn" FROM "OutfitDay"
 -- The user's outfits of those named, in no particular order.
 SELECT * FROM "Outfit" WHERE "userId" = sqlc.arg(user_id) AND "id" = ANY(sqlc.arg(ids)::text[]);
 
+-- name: LockCalendarDayOutfit :one
+-- The outfit on the user's day, locked until the transaction ends.
+SELECT "outfitId" FROM "OutfitDay"
+ WHERE "userId" = sqlc.arg(user_id) AND "day" = sqlc.arg(day)
+   FOR UPDATE;
+
 -- name: SetCalendarDay :exec
 -- Puts the outfit on the user's day, replacing the day's outfit.
 INSERT INTO "OutfitDay" ("userId", "day", "outfitId", "worn")
