@@ -15,7 +15,7 @@ Files:
 | `deploy/remote-deploy.sh` | The server's side of the Deploy workflow, installed as `/usr/local/sbin/lookly-deploy` |
 | `deploy/server.env.example` | Settings template with the AI configuration (OpenAI only, owner decision 2026-11-27); copied to `deploy/server.env` (git-ignored) on the server |
 | `deploy/compose.sh` | `docker compose` with the base file, the overlay and `deploy/server.env`; refuses a `LOOKLY_ENV` other than `staging` or `production` and stamps the images with the checked-out commit (shown by `/api/health`) |
-| `deploy/check-stack.py` | Checks a running stack through Caddy: routing, security headers, sign-up, an upload and its signed image, a reset request; it creates and deletes one test account, and refuses an address other than this machine without `--remote` |
+| `deploy/check-stack.py` | Checks a running stack through Caddy: routing, security headers, sign-up, an upload, its signed image and its analysis by the worker, a reset request; it creates and deletes one test account, and refuses an address other than this machine without `--remote` |
 | `deploy/check-web-api.js` | Run inside the website's container (CI's docker job): checks that the website reaches the API at `LOOKLY_API_INTERNAL_URL`, where the landing page reads its store links |
 | `deploy/backup.sh` | Database dump and images archive into `deploy/backups/<UTC time>/` (git-ignored, readable by the owner of the files only) |
 

@@ -6,10 +6,12 @@ schema, the image volume, the worker).
 
   python3 -I deploy/check-stack.py [base URL] [--outbox-volume NAME] [--remote]
 
-The base URL defaults to http://127.0.0.1:3000 (docker-compose.yml). With
+The base URL defaults to http://127.0.0.1:3000 (docker-compose.yml). It waits
+for the worker to analyse the upload: on this machine (mock AI) the upload must
+become the item; with --remote a real AI may also reject the test picture, so a
+failed or rejected analysis is reported, not counted as a failure. With
 --outbox-volume (a development stack, whose reset mails are files in that volume)
-it also waits for the worker to write the reset mail; without it the worker is
-not checked. Standard library only; it prints what it checked and exits 1 at the
+it also waits for the worker to write the reset mail. Standard library only; it prints what it checked and exits 1 at the
 first failure.
 
 It creates one test account with one wardrobe item and deletes it again (also
@@ -133,8 +135,9 @@ def main(argv):
     expect(status == 200 and hdrs.get("referrer-policy") == "no-referrer", "GET /reset-password: 200, no referrer")
 
     # One journey through every part: sign-up (database, schema), an upload (the
-    # image volume, the image pipeline), its signed image through Caddy, a reset
-    # request (the job queue; with --outbox-volume, the worker's mail).
+    # image volume, the image pipeline), its signed image through Caddy, its
+    # analysis (the job queue and the worker), a reset request (with
+    # --outbox-volume, the worker's mail).
     status, _, body = request(base, "GET", "/api/v1/legal")
     version = json.loads(body).get("version") if status == 200 else None
     expect(bool(version), "GET /api/v1/legal: the current legal version")
@@ -145,7 +148,7 @@ def main(argv):
     expect(status == 201, f"POST /api/v1/auth/register: 201 (got {status})")
     token = json.loads(body)["accessToken"]
     try:
-        journey(base, volume, email, token)
+        journey(base, volume, email, token, remote)
     finally:
         status, _, _ = request(base, "DELETE", "/api/v1/account", headers={**MOBILE, "Authorization": f"Bearer {token}"})
         expect(status == 200, f"DELETE /api/v1/account: the test account removed (got {status})")
@@ -155,17 +158,19 @@ def main(argv):
     print("stack check passed")
 
 
-def journey(base, volume, email, token):
+def journey(base, volume, email, token, remote):
     with open(PICTURE, "rb") as f:
         data, ctype = multipart("file", "black-coat.png", "image/png", f.read())
     status, _, body = request(base, "POST", "/api/v1/wardrobe/items", raw=data, content_type=ctype,
                               headers={**MOBILE, "Authorization": f"Bearer {token}"})
-    expect(status == 201, f"POST /api/v1/wardrobe/items: 201, the picture stored (got {status} {body[:200]!r})")
-    image = json.loads(body)["item"]["primaryImage"]
+    expect(status == 202, f"POST /api/v1/wardrobe/items: 202, the picture stored (got {status} {body[:200]!r})")
+    upload = json.loads(body)["upload"]
+    image = upload["image"]
     status, hdrs, body = request(base, "GET", image["url"])
     expect(status == 200 and hdrs.get("content-type", "").startswith("image/") and len(body) > 0,
            "GET the signed image: 200, an image")
     expect(hdrs.get("x-content-type-options") == "nosniff", "GET the signed image: nosniff")
+    analysed(base, token, upload["id"], remote)
     before = set(outbox_files(volume)) if volume else set()
     status, _, _ = request(base, "POST", "/api/v1/auth/password/forgot", body={"email": email})
     expect(status == 200, "POST /api/v1/auth/password/forgot: 200")
@@ -174,6 +179,32 @@ def journey(base, volume, email, token):
         while time.time() < deadline and not (set(outbox_files(volume)) - before):
             time.sleep(1)
         expect(bool(set(outbox_files(volume)) - before), "the worker wrote the reset mail to the outbox")
+
+
+def analysed(base, token, upload_id, remote):
+    """Waits for the worker to finish the upload's analysis (docs/plan/B12.md): the
+    upload leaves the list as the item with the same id, or stays as failed or
+    rejected (accepted only with --remote, where a real AI judges the picture)."""
+    auth = {**MOBILE, "Authorization": f"Bearer {token}"}
+    deadline = time.time() + 60
+    while True:
+        status, _, body = request(base, "GET", "/api/v1/wardrobe/uploads", headers=auth)
+        if status != 200:
+            raise Failed(f"GET /api/v1/wardrobe/uploads: 200 (got {status})")
+        mine = [u for u in json.loads(body)["uploads"] if u["id"] == upload_id]
+        if not mine or mine[0]["state"] != "analysing" or time.time() >= deadline:
+            break
+        time.sleep(1)
+    expect(not mine or mine[0]["state"] != "analysing", "the worker finished the analysis within 60 s")
+    if mine:
+        ended = f"{mine[0]['state']} ({mine[0]['reason']})"
+        if not remote:
+            raise Failed(f"the analysis made the item (it ended {ended})")
+        print(f"--  the analysis ended {ended}, not as an item (a real AI judged the test picture)")
+        return
+    status, _, body = request(base, "GET", f"/api/v1/wardrobe/items/{upload_id}", headers=auth)
+    expect(status == 200 and json.loads(body)["item"]["id"] == upload_id,
+           f"GET /api/v1/wardrobe/items/{{id}}: the analysed item (got {status})")
 
 
 if __name__ == "__main__":

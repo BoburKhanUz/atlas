@@ -171,7 +171,7 @@ jobs:
         run: docker compose -p ci --env-file "$RUNNER_TEMP/ci.env" build
       # The whole stack of docker-compose.yml (PostgreSQL, lookly migrate, the
       # API, the worker, the website, Caddy), checked through Caddy: routing,
-      # security headers, sign-up, an upload, its signed image, the reset mail.
+      # security headers, sign-up, an upload, its signed image, its analysis, the reset mail.
       - name: Start the stack and check it through Caddy
         run: |
           # Wait only on the services with a health check: Compose before v5
