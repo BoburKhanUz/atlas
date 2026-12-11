@@ -174,14 +174,20 @@ func TestAnAttemptHasItsRoutesTimeLimit(t *testing.T) {
 	// Registered after the servers' own cleanups, so it runs before them:
 	// a server closes only when its handlers have returned.
 	t.Cleanup(func() { close(release) })
-	c, _ := client(t, settings(150*time.Millisecond), silent.URL, silent.URL)
+	c, rec := client(t, settings(150*time.Millisecond), silent.URL, silent.URL)
 
 	// The route's limit, when the request names none: two attempts of it.
+	// The attempts are the client's own count: on a loaded machine the
+	// second can time out before the server's handler runs, so the server
+	// may see only one (a race run once failed on asked = 1).
 	started := time.Now()
 	_, err := c.GenerateText(context.Background(), ai.StylistChat, question)
 	var failure *ai.Error
-	if !errors.As(err, &failure) || failure.Kind != ai.Timeout || asked.Load() != 2 {
-		t.Fatalf("got %v after %d attempts", err, asked.Load())
+	if !errors.As(err, &failure) || failure.Kind != ai.Timeout || asked.Load() < 1 {
+		t.Fatalf("got %v, the server asked %d times", err, asked.Load())
+	}
+	if calls := rec.all(); len(calls) != 1 || calls[0].Attempts != 2 || !slices.Equal(calls[0].AttemptOutcomes, []string{"timeout", "timeout"}) {
+		t.Fatalf("the record: %+v", calls)
 	}
 	if took := time.Since(started); took < 250*time.Millisecond || took > 5*time.Second {
 		t.Errorf("two attempts of 150 ms took %v", took)
