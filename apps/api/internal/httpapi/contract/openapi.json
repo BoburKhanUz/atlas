@@ -3194,136 +3194,6 @@
         ],
         "type": "object"
       },
-      "Detection": {
-        "additionalProperties": false,
-        "description": "Attributes detected from the photo",
-        "properties": {
-          "category": {
-            "type": "string"
-          },
-          "colors": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "confidence": {
-            "additionalProperties": {
-              "type": "number"
-            },
-            "propertyNames": {
-              "type": "string"
-            },
-            "type": "object"
-          },
-          "fit": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "formality": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "gender": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "material": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "mock": {
-            "description": "true when the deterministic development mock produced the attributes; false for a real vision provider",
-            "type": "boolean"
-          },
-          "pattern": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "season": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "sleeveLength": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "style": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "subcategory": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "required": [
-          "category",
-          "subcategory",
-          "colors",
-          "pattern",
-          "material",
-          "sleeveLength",
-          "fit",
-          "style",
-          "season",
-          "gender",
-          "formality",
-          "confidence",
-          "mock"
-        ],
-        "type": "object"
-      },
       "ErrorResponse": {
         "additionalProperties": false,
         "description": "Every error response. Clients branch on `code`, never on `error`.",
@@ -6600,6 +6470,97 @@
         ],
         "type": "object"
       },
+      "WardrobeUpload": {
+        "additionalProperties": false,
+        "description": "A photo accepted for the wardrobe that is not an item yet (docs/plan/B12.md). Its garment analysis runs in the background; an upload that is done leaves GET /wardrobe/uploads and is read as the item with the same id.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string",
+            "description": "The upload's id, and the id of the item it becomes"
+          },
+          "image": {
+            "$ref": "#/components/schemas/ImageObject"
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What to tell the user about a failed or rejected upload, in Uzbek; null otherwise"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ai_unavailable",
+                  "multiple_garments",
+                  "no_garment",
+                  "unclear",
+                  "image_rejected"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a failed or rejected upload ended without an item; null otherwise"
+          },
+          "state": {
+            "description": "analysing: the analysis runs, or waits to be tried again. failed: the AI failed after the server's retries; POST /wardrobe/uploads/{id}/retry starts it again. rejected: the photo is not one garment, or could not be analysed; delete it once its message is shown (it is removed a week later otherwise). done: only in a replayed upload: the upload is the item with this id now.",
+            "enum": [
+              "analysing",
+              "failed",
+              "rejected",
+              "done"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "reason",
+          "message",
+          "image",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object"
+      },
+      "WardrobeUploadListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "hasMore": {
+            "description": "More uploads exist than the 100 newest listed",
+            "type": "boolean"
+          },
+          "uploads": {
+            "items": {
+              "$ref": "#/components/schemas/WardrobeUpload"
+            },
+            "maxItems": 100,
+            "type": "array"
+          }
+        },
+        "required": [
+          "uploads",
+          "hasMore"
+        ],
+        "type": "object"
+      },
       "WardrobeStatsSeason": {
         "additionalProperties": false,
         "properties": {
@@ -6663,16 +6624,12 @@
       "WardrobeUploadResponse": {
         "additionalProperties": false,
         "properties": {
-          "detection": {
-            "$ref": "#/components/schemas/Detection"
-          },
-          "item": {
-            "$ref": "#/components/schemas/WardrobeItem"
+          "upload": {
+            "$ref": "#/components/schemas/WardrobeUpload"
           }
         },
         "required": [
-          "item",
-          "detection"
+          "upload"
         ],
         "type": "object"
       },
@@ -6800,9 +6757,10 @@
             "enum": [
               "maintenance_cleanup",
               "storage_sweep",
-              "ai_budget_check"
+              "ai_budget_check",
+              "wardrobe_remove_rejected_uploads"
             ],
-            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check."
+            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the removal of rejected uploads kept a week."
           },
           "intervalMinutes": {
             "type": "integer",
@@ -16184,7 +16142,7 @@
           "required": true
         },
         "responses": {
-          "201": {
+          "202": {
             "content": {
               "application/json": {
                 "schema": {
@@ -16192,7 +16150,7 @@
                 }
               }
             },
-            "description": "Created (or replayed for a repeated Idempotency-Key)",
+            "description": "Accepted: the photo is stored and analysed in the background (or replayed for a repeated Idempotency-Key: the upload as it is now)",
             "headers": {
               "Idempotent-Replayed": {
                 "description": "\"true\" when this is the original response of an earlier request with the same Idempotency-Key",
@@ -16314,7 +16272,7 @@
                 }
               }
             },
-            "description": "Error. code: IMAGE_DIMENSIONS | INVALID_IMAGE | NOT_A_GARMENT",
+            "description": "Error. code: IMAGE_DIMENSIONS | INVALID_IMAGE | NOT_A_GARMENT (NOT_A_GARMENT here: the photo is too blurred to analyse; what the AI finds is told later, on the upload)",
             "x-error-codes": [
               "IMAGE_DIMENSIONS",
               "INVALID_IMAGE",
@@ -16376,7 +16334,7 @@
                 }
               }
             },
-            "description": "Error. code: AI_UNAVAILABLE | MAINTENANCE",
+            "description": "Error. code: AI_UNAVAILABLE | MAINTENANCE (AI_UNAVAILABLE here: the server is too busy to take the photo now)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -16399,7 +16357,7 @@
             "cookieAuth": []
           }
         ],
-        "summary": "Upload a garment photo; returns the item with detected attributes",
+        "summary": "Upload a garment photo; returns the upload, whose garment analysis runs in the background",
         "tags": [
           "wardrobe"
         ]
@@ -16407,6 +16365,7 @@
     },
     "/api/v1/wardrobe/items/{id}": {
       "delete": {
+        "description": "Deleting an upload still analysing does not give its unit of the day's analyses back: the AI may already be looking at it.",
         "operationId": "deleteWardrobeItem",
         "parameters": [
           {
@@ -16541,12 +16500,13 @@
             "cookieAuth": []
           }
         ],
-        "summary": "Delete an item and its images",
+        "summary": "Delete an item and its images, or an upload that is not an item yet",
         "tags": [
           "wardrobe"
         ]
       },
       "get": {
+        "description": "An upload that is not an item yet answers 404.",
         "operationId": "getWardrobeItem",
         "parameters": [
           {
@@ -16686,6 +16646,7 @@
         ]
       },
       "patch": {
+        "description": "An upload that is not an item yet answers 404.",
         "operationId": "updateWardrobeItem",
         "parameters": [
           {
@@ -16947,6 +16908,271 @@
           }
         ],
         "summary": "The caller's wardrobe statistics: counts per category and main colour, the current season, the balance score (docs/plan/G1.md)",
+        "tags": [
+          "wardrobe"
+        ]
+      }
+    },
+    "/api/v1/wardrobe/uploads": {
+      "get": {
+        "description": "An app polls this while uploads are analysing. An upload leaves the list when its analysis is done (it is the item with the same id then) or when it is deleted.",
+        "operationId": "listWardrobeUploads",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardrobeUploadListResponse"
+                }
+              }
+            },
+            "description": "The uploads"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "The user's uploads that are not items yet, newest first (at most 100)",
+        "tags": [
+          "wardrobe"
+        ]
+      }
+    },
+    "/api/v1/wardrobe/uploads/{id}/retry": {
+      "post": {
+        "operationId": "retryWardrobeUpload",
+        "parameters": [
+          {
+            "description": "Resource id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardrobeUploadResponse"
+                }
+              }
+            },
+            "description": "Accepted: the upload is analysing again"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT (the upload is not failed: it is analysing or rejected)",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: AI_QUOTA_EXCEEDED (the day's analyses are used up)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "AI_QUOTA_EXCEEDED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Analyse a failed upload again; takes a unit of the day's analyses",
         "tags": [
           "wardrobe"
         ]

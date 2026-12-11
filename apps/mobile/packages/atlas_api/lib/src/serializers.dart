@@ -40,7 +40,6 @@ import 'package:atlas_api/src/model/conversation_response.dart';
 import 'package:atlas_api/src/model/conversation_response_conversation.dart';
 import 'package:atlas_api/src/model/conversation_response_conversation_messages_inner.dart';
 import 'package:atlas_api/src/model/correction_log_entry.dart';
-import 'package:atlas_api/src/model/detection.dart';
 import 'package:atlas_api/src/model/error_response.dart';
 import 'package:atlas_api/src/model/error_response_details_inner.dart';
 import 'package:atlas_api/src/model/health_response.dart';
@@ -124,6 +123,8 @@ import 'package:atlas_api/src/model/wardrobe_stats_kind.dart';
 import 'package:atlas_api/src/model/wardrobe_stats_response.dart';
 import 'package:atlas_api/src/model/wardrobe_stats_season.dart';
 import 'package:atlas_api/src/model/wardrobe_stats_tip.dart';
+import 'package:atlas_api/src/model/wardrobe_upload.dart';
+import 'package:atlas_api/src/model/wardrobe_upload_list_response.dart';
 import 'package:atlas_api/src/model/wardrobe_upload_response.dart';
 import 'package:atlas_api/src/model/weather_query.dart';
 import 'package:atlas_api/src/model/weather_response.dart';
@@ -159,7 +160,6 @@ part 'serializers.g.dart';
   ConversationResponseConversation,
   ConversationResponseConversationMessagesInner,
   CorrectionLogEntry,
-  Detection,
   ErrorResponse,
   ErrorResponseDetailsInner,
   HealthResponse,
@@ -243,6 +243,8 @@ part 'serializers.g.dart';
   WardrobeStatsResponse,
   WardrobeStatsSeason,
   WardrobeStatsTip,
+  WardrobeUpload,
+  WardrobeUploadListResponse,
   WardrobeUploadResponse,
   WeatherQuery,
   WeatherResponse,

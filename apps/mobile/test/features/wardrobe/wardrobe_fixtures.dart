@@ -7,6 +7,7 @@ import 'package:atlas_mobile/core/media/photo_picker.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_mapping.dart';
 import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_item.dart';
 
+import '../../support/fake_session.dart';
 import '../../support/jpeg_fixtures.dart';
 
 /// Signed-URL signature values used in fixtures (assembled at runtime).
@@ -84,24 +85,10 @@ Map<String, Object?> pageJson(List<String> ids, {String? next, String category =
   'nextCursor': next,
 };
 
-Map<String, Object?> uploadJson(String id, {Map<String, Object?>? confidences}) => {
-  'item': itemJson(id, confidences: confidences),
-  'detection': {
-    'category': 'shirt',
-    'subcategory': 'tshirt',
-    'colors': ['white'],
-    'pattern': 'solid',
-    'material': 'cotton',
-    'sleeveLength': 'short',
-    'fit': null,
-    'style': 'casual',
-    'season': ['summer'],
-    'gender': null,
-    'formality': 'casual',
-    'confidence': {'category': 0.92},
-    'mock': true,
-  },
-};
+/// The server's 202 to an upload of item [id]; its background analysis
+/// makes [itemJson] of it ([AcceptedReply]).
+AcceptedReply accepted(String id, {Map<String, Object?>? confidences, Map<String, String> headers = const {}}) =>
+    AcceptedReply(id, itemJson(id, confidences: confidences), headers: headers);
 
 /// The system picker stand-in.
 class FakePicker implements PhotoPicker {

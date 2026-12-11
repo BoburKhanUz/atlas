@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/textproto"
+	"net/url"
 	"reflect"
 	"slices"
 	"strconv"
@@ -91,6 +92,16 @@ func form(t *testing.T, parts ...formPart) (string, string) {
 	return b.String(), w.FormDataContentType()
 }
 
+// uploadsCall lists the session user's uploads not yet items.
+func uploadsCall(m mobileSession) call {
+	return call{method: http.MethodGet, path: "/api/v1/wardrobe/uploads", mobile: true, bearer: m.accessToken}
+}
+
+// retryCall asks for a failed upload's analysis again.
+func retryCall(m mobileSession, id string) call {
+	return call{path: "/api/v1/wardrobe/uploads/" + url.PathEscape(id) + "/retry", contract: "/api/v1/wardrobe/uploads/{id}/retry", mobile: true, bearer: m.accessToken}
+}
+
 // uploadCall is an upload of the form by the session's user; key is the
 // Idempotency-Key ("" for none).
 func uploadCall(t *testing.T, m mobileSession, key string, parts ...formPart) call {
@@ -138,6 +149,21 @@ func (w *uploadWorld) items() int {
 	return query[int](w.api, `SELECT count(*) FROM "WardrobeItem" WHERE "userId" = $1`, w.user)
 }
 
+// uploads are the user's uploads not yet items.
+func (w *uploadWorld) uploads() int {
+	w.t.Helper()
+	return query[int](w.api, `SELECT count(*) FROM "WardrobeUpload" WHERE "userId" = $1`, w.user)
+}
+
+// analyse runs the analysis job of the accepted upload id, as the worker
+// does.
+func (a *api) analyse(id string) {
+	a.t.Helper()
+	if err := a.analyses.Analyse(context.Background(), id, false); err != nil {
+		a.t.Fatalf("analyse %s: %v", id, err)
+	}
+}
+
 func (w *uploadWorld) keys() int {
 	w.t.Helper()
 	return query[int](w.api, `SELECT count(*) FROM "IdempotencyKey" WHERE "userId" = $1`, w.user)
@@ -181,11 +207,12 @@ func (w *uploadWorld) uploadsLeft(at time.Time) int {
 	return left
 }
 
-// nothingLeft checks that a refused upload left nothing behind.
-func (w *uploadWorld) nothingLeft(what string, items, files, keys, left int) {
+// nothingLeft checks that a refused upload left nothing behind: entries
+// are the user's items and uploads.
+func (w *uploadWorld) nothingLeft(what string, entries, files, keys, left int) {
 	w.t.Helper()
-	if got := w.items(); got != items {
-		w.t.Errorf("%s: %d items, want %d", what, got, items)
+	if got := w.items() + w.uploads(); got != entries {
+		w.t.Errorf("%s: %d items and uploads, want %d", what, got, entries)
 	}
 	if got := len(w.files()); got != files {
 		w.t.Errorf("%s: %d files stored, want %d: %v", what, got, files, w.files())
@@ -198,7 +225,10 @@ func (w *uploadWorld) nothingLeft(what string, items, files, keys, left int) {
 	}
 }
 
-func TestUploadCreatesAnItemWithItsDetectedAttributes(t *testing.T) {
+// An upload is accepted at once: its picture is stored, it holds the day's
+// attempt, and its analysis waits in the queue. The analysis turns it into
+// the item, under its id, with the detected attributes.
+func TestAnUploadIsAcceptedAndItsAnalysisMakesItsItem(t *testing.T) {
 	t.Parallel()
 	// The links are signed by a clock that stands still, so that the item
 	// reads back with the same links however long the test takes.
@@ -211,40 +241,100 @@ func TestUploadCreatesAnItemWithItsDetectedAttributes(t *testing.T) {
 			want = c.Detection
 		}
 	}
+	const key = "upload-key-0001"
+	stamp := w.t0.Format("2006-01-02T15:04:05.000Z")
 
-	got := w.do(uploadCall(t, w.m, "", filePart("e2e-white-shirt.png", "image/png", data)))
-	w.is(got, http.StatusCreated, "")
+	got := w.do(uploadCall(t, w.m, key, filePart("e2e-white-shirt.png", "image/png", data)))
+	w.is(got, http.StatusAccepted, "")
 	if got.header.Get("Idempotent-Replayed") != "" {
 		t.Error("a first upload is marked replayed")
 	}
-
-	// The detection is the Next.js mock's for this picture and name.
-	var body struct {
-		Item      map[string]any         `json:"item"`
-		Detection golden.VisionDetection `json:"detection"`
+	up := got.body["upload"].(map[string]any)
+	id := up["id"].(string)
+	if up["state"] != "analysing" || up["reason"] != nil || up["message"] != nil || up["createdAt"] != stamp || up["updatedAt"] != stamp {
+		t.Errorf("upload %s", got.raw)
 	}
-	if err := json.Unmarshal(got.raw, &body); err != nil {
+	if image := up["image"].(map[string]any); image["id"] != id || image["width"] != float64(512) || image["height"] != float64(512) || image["isPrimary"] != true {
+		t.Errorf("upload's image %v", image)
+	}
+
+	// The upload's row: the keys of the three stored files, what was
+	// uploaded and under which name.
+	var row struct {
+		StorageKey, DisplayKey, ThumbnailKey, MimeType, Sha256, HintName string
+		Width, Height, Bytes                                             int
+	}
+	if err := w.pool.QueryRow(context.Background(), `SELECT "storageKey","displayKey","thumbnailKey","mimeType","sha256","hintName","width","height","bytes" FROM "WardrobeUpload" WHERE "id" = $1`, id).
+		Scan(&row.StorageKey, &row.DisplayKey, &row.ThumbnailKey, &row.MimeType, &row.Sha256, &row.HintName, &row.Width, &row.Height, &row.Bytes); err != nil {
 		t.Fatal(err)
 	}
-	if !reflect.DeepEqual(body.Detection, want) {
-		t.Errorf("detection %+v, want %+v", body.Detection, want)
+	digest := sha256.Sum256(data)
+	base := strings.TrimSuffix(row.StorageKey, ".png")
+	if !strings.HasPrefix(base, "users/"+w.user+"/") || !storage.ValidKey(row.StorageKey) || row.DisplayKey != base+"_display.webp" || row.ThumbnailKey != base+"_thumb.webp" ||
+		row.MimeType != "image/png" || row.Sha256 != hex.EncodeToString(digest[:]) || row.HintName != "e2e-white-shirt.png" || row.Width != 512 || row.Height != 512 || row.Bytes != len(data) {
+		t.Errorf("upload row %+v", row)
 	}
-	// The item holds what was detected, uncorrected.
-	item := body.Item
-	id := item["id"].(string)
+	if files := w.files(); !slices.Equal(files, []string{row.StorageKey, row.DisplayKey, row.ThumbnailKey}) {
+		t.Errorf("stored files %v", files)
+	}
+	// The answer's links open the variants: WebP, the display at full size
+	// (the picture is smaller than 1600), the thumbnail at 400.
+	opens := func(what string, a answer, path ...string) {
+		t.Helper()
+		for name, side := range map[string]int{"url": 512, "thumbnailUrl": 400} {
+			link := a.text(append(path, name)...)
+			wr := httptestGet(w.api, link)
+			if wr.Code != http.StatusOK || wr.Header().Get("Content-Type") != "image/webp" {
+				t.Fatalf("%s %s %s: %d %s", what, name, link, wr.Code, wr.Header().Get("Content-Type"))
+			}
+			cfg, err := xwebp.DecodeConfig(wr.Body)
+			if err != nil || cfg.Width != side || cfg.Height != side {
+				t.Errorf("%s %s: %dx%d (%v), want %d", what, name, cfg.Width, cfg.Height, err, side)
+			}
+		}
+	}
+	opens("the upload", got, "upload", "image")
+	if strings.Contains(string(got.raw), row.StorageKey) {
+		t.Error("the answer names the master")
+	}
+	if left := w.uploadsLeft(w.t0); left != wardrobe.DailyUploads-1 {
+		t.Errorf("%d uploads left today", left)
+	}
+	// Its analysis waits in the queue; the upload is listed, and is no item.
+	if n := query[int](w.api, `SELECT count(*) FROM river.river_job WHERE "kind" = 'wardrobe_analyse_upload' AND "args"->>'uploadId' = $1`, id); n != 1 {
+		t.Errorf("%d analysis jobs", n)
+	}
+	listed := w.do(uploadsCall(w.m))
+	w.is(listed, http.StatusOK, "")
+	if uploads := listed.body["uploads"].([]any); len(uploads) != 1 || !reflect.DeepEqual(uploads[0], got.body["upload"]) || listed.body["hasMore"] != false {
+		t.Errorf("listed %s", listed.raw)
+	}
+	w.is(w.do(itemCall(w.m, http.MethodGet, id, nil)), http.StatusNotFound, "NOT_FOUND")
+	if n := len(w.do(listCall(w.m, "")).body["items"].([]any)); n != 0 {
+		t.Errorf("%d items listed", n)
+	}
+
+	w.analyse(id)
+
+	// The item holds what was detected, uncorrected, under the upload's id.
+	read := w.do(itemCall(w.m, http.MethodGet, id, nil))
+	w.is(read, http.StatusOK, "")
+	item := read.body["item"].(map[string]any)
 	if item["category"] != "shirt" || item["subcategory"] != "tshirt" || !reflect.DeepEqual(item["colors"], []any{"ivory"}) ||
 		item["pattern"] != "solid" || item["wasCorrected"] != false || len(item["correctionLog"].([]any)) != 0 ||
-		item["createdAt"] != w.t0.Format("2006-01-02T15:04:05.000Z") || item["updatedAt"] != item["createdAt"] {
-		t.Errorf("item %s", got.raw)
+		item["createdAt"] != stamp || item["updatedAt"] != item["createdAt"] {
+		t.Errorf("item %s", read.raw)
 	}
 	confidences, _ := json.Marshal(item["confidences"])
 	wantConfidences, _ := json.Marshal(want.Confidence)
 	if string(confidences) != string(wantConfidences) {
 		t.Errorf("item confidences %s, want %s", confidences, wantConfidences)
 	}
-
-	// The row, as the Next.js API writes it.
-	row := w.storedItem(id)
+	if item["category"] != want.Category || want.Pattern == nil || item["pattern"] != *want.Pattern {
+		t.Errorf("item %v, the mock's detection %+v", item, want)
+	}
+	// The row, as the Next.js API wrote it.
+	stored := w.storedItem(id)
 	wantRow := map[string]any{
 		"userId": w.user, "colors": `["ivory"]`, "season": `["spring","summer"]`, "correctionLog": "[]", "wasCorrected": false,
 		"confidences":      `{"category":0.42,"subcategory":0.15,"color":0.94,"pattern":0.78,"material":0.34,"style":0.38,"season":0.36,"sleeveLength":0.12,"fit":0.13,"formality":0.29,"gender":0.18}`,
@@ -253,12 +343,11 @@ func TestUploadCreatesAnItemWithItsDetectedAttributes(t *testing.T) {
 		"material": "cotton", "sleeveLength": "long", "fit": "regular", "style": "minimal", "gender": "unisex", "formality": "smart_casual",
 	}
 	for column, value := range wantRow {
-		if !reflect.DeepEqual(row[column], value) {
-			t.Errorf("stored %s: %v, want %v", column, row[column], value)
+		if !reflect.DeepEqual(stored[column], value) {
+			t.Errorf("stored %s: %v, want %v", column, stored[column], value)
 		}
 	}
-
-	// One image row: the keys of the three stored files, what was uploaded.
+	// One image row: the upload's three files, what was uploaded.
 	var img struct {
 		StorageKey, DisplayKey, ThumbnailKey, MimeType, Sha256 string
 		Width, Height, Bytes                                   int
@@ -268,38 +357,28 @@ func TestUploadCreatesAnItemWithItsDetectedAttributes(t *testing.T) {
 		Scan(&img.StorageKey, &img.DisplayKey, &img.ThumbnailKey, &img.MimeType, &img.Sha256, &img.Width, &img.Height, &img.Bytes, &img.IsPrimary); err != nil {
 		t.Fatal(err)
 	}
-	digest := sha256.Sum256(data)
-	base := strings.TrimSuffix(img.StorageKey, ".png")
-	if !strings.HasPrefix(base, "users/"+w.user+"/") || !storage.ValidKey(img.StorageKey) || img.DisplayKey != base+"_display.webp" || img.ThumbnailKey != base+"_thumb.webp" ||
-		img.MimeType != "image/png" || img.Sha256 != hex.EncodeToString(digest[:]) || img.Width != 512 || img.Height != 512 || img.Bytes != len(data) || !img.IsPrimary {
+	if img.StorageKey != row.StorageKey || img.DisplayKey != row.DisplayKey || img.ThumbnailKey != row.ThumbnailKey || img.MimeType != row.MimeType ||
+		img.Sha256 != row.Sha256 || img.Width != 512 || img.Height != 512 || img.Bytes != len(data) || !img.IsPrimary {
 		t.Errorf("image row %+v", img)
 	}
-	if files := w.files(); !slices.Equal(files, []string{img.StorageKey, img.DisplayKey, img.ThumbnailKey}) {
+	if files := w.files(); len(files) != 3 {
 		t.Errorf("stored files %v", files)
 	}
-	// The answer's links open the variants: WebP, the display at full size
-	// (the picture is smaller than 1600), the thumbnail at 400.
-	for name, side := range map[string]int{"url": 512, "thumbnailUrl": 400} {
-		link := got.text("item", "primaryImage", name)
-		wr := httptestGet(w.api, link)
-		if wr.Code != http.StatusOK || wr.Header().Get("Content-Type") != "image/webp" {
-			t.Fatalf("%s %s: %d %s", name, link, wr.Code, wr.Header().Get("Content-Type"))
-		}
-		cfg, err := xwebp.DecodeConfig(wr.Body)
-		if err != nil || cfg.Width != side || cfg.Height != side {
-			t.Errorf("%s: %dx%d (%v), want %d", name, cfg.Width, cfg.Height, err, side)
-		}
+	opens("the item", read, "item", "primaryImage")
+	if w.uploads() != 0 || len(w.do(uploadsCall(w.m)).body["uploads"].([]any)) != 0 {
+		t.Errorf("%d uploads left", w.uploads())
 	}
-	if strings.Contains(string(got.raw), img.StorageKey) {
-		t.Error("the answer names the master")
+
+	// A retry of the request answers the item it became.
+	again := w.do(uploadCall(t, w.m, key, filePart("e2e-white-shirt.png", "image/png", data)))
+	w.is(again, http.StatusAccepted, "")
+	if again.header.Get("Idempotent-Replayed") != "true" || again.text("upload", "id") != id || again.text("upload", "state") != "done" ||
+		again.text("upload", "image", "id") != item["primaryImage"].(map[string]any)["id"] {
+		t.Errorf("the retry: %s", again.raw)
 	}
+	opens("the retry", again, "upload", "image")
 	if left := w.uploadsLeft(w.t0); left != wardrobe.DailyUploads-1 {
 		t.Errorf("%d uploads left today", left)
-	}
-	// The item reads back as it was answered.
-	read := w.do(itemCall(w.m, http.MethodGet, id, nil))
-	if !reflect.DeepEqual(read.body["item"], got.body["item"]) {
-		t.Errorf("read back %s", read.raw)
 	}
 }
 
@@ -336,13 +415,15 @@ func TestUploadFileNamesAndDeclaredTypes(t *testing.T) {
 		"files under other names":    {[]formPart{{name: "other", filename: ptr("dress.png"), typ: "image/png", data: []byte("x")}, filePart("polo.png", "image/png", data)}, "shirt"},
 	} {
 		got := w.do(uploadCall(t, w.m, "", c.parts...))
-		w.is(got, http.StatusCreated, "")
-		if got.text("detection", "category") != c.category || got.text("item", "category") != c.category {
-			t.Errorf("%s: category %s, want %s", name, got.text("detection", "category"), c.category)
-		}
+		w.is(got, http.StatusAccepted, "")
+		id := got.text("upload", "id")
 		// Whatever it was declared as, the master is what the bytes are.
-		if key := query[string](w.api, `SELECT "storageKey" FROM "WardrobeImage" WHERE "wardrobeItemId" = $1`, got.text("item", "id")); !strings.HasSuffix(key, ".png") {
+		if key := query[string](w.api, `SELECT "storageKey" FROM "WardrobeUpload" WHERE "id" = $1`, id); !strings.HasSuffix(key, ".png") {
 			t.Errorf("%s: master %s", name, key)
+		}
+		w.analyse(id)
+		if category := query[string](w.api, `SELECT "category" FROM "WardrobeItem" WHERE "id" = $1`, id); category != c.category {
+			t.Errorf("%s: category %s, want %s", name, category, c.category)
 		}
 	}
 }
@@ -360,24 +441,24 @@ func TestUploadKeepsEachFormatAndTurnsThePictureUpright(t *testing.T) {
 		"vision/lossless-navy.webp": {".webp", "image/webp", 300, 300},
 	} {
 		got := w.do(uploadCall(t, w.m, "", filePart("x", "image/jpeg", picture(t, file))))
-		w.is(got, http.StatusCreated, "")
+		w.is(got, http.StatusAccepted, "")
 		var key, mimeType string
 		var width, height int
-		if err := w.pool.QueryRow(context.Background(), `SELECT "storageKey","mimeType","width","height" FROM "WardrobeImage" WHERE "wardrobeItemId" = $1`, got.text("item", "id")).
+		if err := w.pool.QueryRow(context.Background(), `SELECT "storageKey","mimeType","width","height" FROM "WardrobeUpload" WHERE "id" = $1`, got.text("upload", "id")).
 			Scan(&key, &mimeType, &width, &height); err != nil {
 			t.Fatal(err)
 		}
 		if !strings.HasSuffix(key, want.ext) || mimeType != want.mime || width != want.width || height != want.height {
 			t.Errorf("%s: %s %s %dx%d, want %+v", file, key, mimeType, width, height, want)
 		}
-		image := got.body["item"].(map[string]any)["primaryImage"].(map[string]any)
+		image := got.body["upload"].(map[string]any)["image"].(map[string]any)
 		if image["width"] != float64(want.width) || image["height"] != float64(want.height) {
 			t.Errorf("%s: answered %vx%v", file, image["width"], image["height"])
 		}
 	}
 }
 
-// Every refusal leaves nothing behind: no item, no file, no key. The attempt
+// Every refusal leaves nothing behind: no upload, no file, no key. The attempt
 // is not counted against the day either, but for a picture whose header
 // passed and whose pixels could not be read: that one took a processing
 // slot.
@@ -483,11 +564,12 @@ func TestUploadRefusalsStoreNothing(t *testing.T) {
 	w.exec(`DELETE FROM "LegalConsent" WHERE "userId" = $1`, w.user)
 	a2 := w.mobileRegister(nil)
 	fresh := uploadCall(t, a2, key, filePart("shirt.png", "image/png", good))
-	w.is(w.do(fresh), http.StatusCreated, "")
+	w.is(w.do(fresh), http.StatusAccepted, "")
 }
 
-// A retry with the same key and the same request answers with the item the
-// first one created, and creates nothing.
+// A retry with the same key and the same request answers with the upload
+// the first one accepted, and accepts nothing; once analysed, with the item
+// it became.
 func TestUploadIdempotency(t *testing.T) {
 	t.Parallel()
 	w := newUploadWorld(t, apiOptions{})
@@ -497,8 +579,8 @@ func TestUploadIdempotency(t *testing.T) {
 	shirt := []formPart{filePart("white-shirt.png", "image/png", good), textPart("filename", "white-shirt.png")}
 
 	first := w.do(request(key, shirt...))
-	w.is(first, http.StatusCreated, "")
-	id := first.text("item", "id")
+	w.is(first, http.StatusAccepted, "")
+	id := first.text("upload", "id")
 
 	for name, c := range map[string]call{
 		"the same request":         request(key, shirt...),
@@ -506,15 +588,13 @@ func TestUploadIdempotency(t *testing.T) {
 		"the key with white space": request(" "+key+"\t", shirt...),
 	} {
 		again := w.do(c)
-		w.is(again, http.StatusCreated, "")
-		if again.header.Get("Idempotent-Replayed") != "true" || again.text("item", "id") != id {
-			t.Errorf("%s: replayed %q, item %s", name, again.header.Get("Idempotent-Replayed"), again.text("item", "id"))
-		}
-		if !reflect.DeepEqual(again.body["detection"], first.body["detection"]) {
-			t.Errorf("%s: detection %v", name, again.body["detection"])
+		w.is(again, http.StatusAccepted, "")
+		if again.header.Get("Idempotent-Replayed") != "true" || again.text("upload", "id") != id || again.text("upload", "state") != "analysing" ||
+			again.text("upload", "createdAt") != first.text("upload", "createdAt") {
+			t.Errorf("%s: replayed %q, upload %s", name, again.header.Get("Idempotent-Replayed"), again.raw)
 		}
 	}
-	// One item, one set of files, one upload counted.
+	// One upload, one set of files, one upload counted.
 	w.nothingLeft("after replays", 1, 3, 1, wardrobe.DailyUploads-1)
 
 	// Another request under the key: refused, whatever differs.
@@ -532,30 +612,30 @@ func TestUploadIdempotency(t *testing.T) {
 		}
 	}
 	// The same request under another key, or without one, is a new upload.
-	w.is(w.do(request("upload-key-0002", shirt...)), http.StatusCreated, "")
-	w.is(w.do(request("", shirt...)), http.StatusCreated, "")
+	w.is(w.do(request("upload-key-0002", shirt...)), http.StatusAccepted, "")
+	w.is(w.do(request("", shirt...)), http.StatusAccepted, "")
 	w.nothingLeft("after new uploads", 3, 9, 2, wardrobe.DailyUploads-3)
 
-	// A replay answers with the item as it is now: corrected.
+	// Analysed, a replay answers with the item it became, corrected or not.
+	w.analyse(id)
 	w.is(w.do(itemCall(w.m, http.MethodPatch, id, map[string]any{"category": "pants", "subcategory": "jeans", "colors": []string{"blue"}})), http.StatusOK, "")
 	corrected := w.do(request(key, shirt...))
-	w.is(corrected, http.StatusCreated, "")
-	if corrected.text("detection", "category") != "pants" || corrected.text("item", "category") != "pants" || corrected.body["detection"].(map[string]any)["mock"] != true ||
-		!reflect.DeepEqual(corrected.body["detection"].(map[string]any)["colors"], []any{"blue"}) ||
-		!reflect.DeepEqual(corrected.body["detection"].(map[string]any)["confidence"], first.body["detection"].(map[string]any)["confidence"]) {
+	w.is(corrected, http.StatusAccepted, "")
+	if corrected.header.Get("Idempotent-Replayed") != "true" || corrected.text("upload", "id") != id || corrected.text("upload", "state") != "done" {
 		t.Errorf("replay after a correction: %s", corrected.raw)
 	}
+	w.nothingLeft("after the analysis", 3, 9, 2, wardrobe.DailyUploads-3)
 
 	// Once the item is deleted, the key answers that it is gone.
 	w.is(w.do(itemCall(w.m, http.MethodDelete, id, nil)), http.StatusOK, "")
 	gone := w.do(request(key, shirt...))
 	w.is(gone, http.StatusNotFound, "NOT_FOUND")
-	if gone.text("error") != "Bu so‘rov bilan yaratilgan buyum o‘chirilgan" {
+	if gone.text("error") != "Bu so‘rov bilan yuklangan rasm o‘chirilgan" {
 		t.Errorf("message %q", gone.text("error"))
 	}
 	// Another user's key of the same name is their own.
 	theirs := w.mobileRegister(nil)
-	w.is(w.do(uploadCall(t, theirs, key, shirt...)), http.StatusCreated, "")
+	w.is(w.do(uploadCall(t, theirs, key, shirt...)), http.StatusAccepted, "")
 }
 
 func TestUploadWhileTheSameRequestRunsWaitsAndACrashedOneIsTakenOver(t *testing.T) {
@@ -581,17 +661,17 @@ func TestUploadWhileTheSameRequestRunsWaitsAndACrashedOneIsTakenOver(t *testing.
 	// Five minutes after it started it is taken for crashed.
 	w.clock(w.t0.Add(4 * time.Minute))
 	done := w.do(uploadCall(t, w.m, key, parts...))
-	w.is(done, http.StatusCreated, "")
+	w.is(done, http.StatusAccepted, "")
 	var status, resource string
 	if err := w.pool.QueryRow(context.Background(), `SELECT "status","resourceId" FROM "IdempotencyKey" WHERE "id" = 'ik1'`).Scan(&status, &resource); err != nil {
 		t.Fatal(err)
 	}
-	if status != "completed" || resource != done.text("item", "id") || done.header.Get("Idempotent-Replayed") != "" {
+	if status != "completed" || resource != done.text("upload", "id") || done.header.Get("Idempotent-Replayed") != "" {
 		t.Errorf("after the takeover: %s %s, replayed %q", status, resource, done.header.Get("Idempotent-Replayed"))
 	}
 	// And from then on it replays.
 	again := w.do(uploadCall(t, w.m, key, parts...))
-	if again.header.Get("Idempotent-Replayed") != "true" || again.text("item", "id") != resource {
+	if again.header.Get("Idempotent-Replayed") != "true" || again.text("upload", "id") != resource {
 		t.Errorf("replay after the takeover: %s", again.raw)
 	}
 }
@@ -605,7 +685,7 @@ func TestUploadRefusalReleasesTheKey(t *testing.T) {
 	w.is(w.do(uploadCall(t, w.m, key, filePart("shirt.png", "image/png", picture(t, "images/garbage.bin")))), http.StatusUnprocessableEntity, "INVALID_IMAGE")
 	w.nothingLeft("after the refusal", 0, 0, 0, wardrobe.DailyUploads)
 	got := w.do(uploadCall(t, w.m, key, filePart("shirt.png", "image/png", picture(t, whiteShirt))))
-	w.is(got, http.StatusCreated, "")
+	w.is(got, http.StatusAccepted, "")
 	if got.header.Get("Idempotent-Replayed") != "" {
 		t.Error("marked replayed")
 	}
@@ -641,18 +721,18 @@ func TestUploadDailyLimit(t *testing.T) {
 	}
 	w.clock(at)
 	const key = "upload-key-0099"
-	w.is(upload(w.m, key), http.StatusCreated, "") // the 99th
+	w.is(upload(w.m, key), http.StatusAccepted, "") // the 99th
 	// A refused picture is not one of the hundred.
 	w.is(w.do(uploadCall(t, w.m, "", filePart("shirt.png", "image/png", picture(t, "images/garbage.bin")))), http.StatusUnprocessableEntity, "INVALID_IMAGE")
-	w.is(upload(w.m, ""), http.StatusCreated, "") // the 100th
+	w.is(upload(w.m, ""), http.StatusAccepted, "") // the 100th
 
 	refused := upload(w.m, "upload-key-0101")
 	w.is(refused, http.StatusTooManyRequests, "AI_QUOTA_EXCEEDED")
 	if refused.text("error") != "Bugun 100 ta rasm yukladingiz. Limit Toshkent vaqti bilan yarim tunda yangilanadi." || refused.header.Get("Retry-After") != "30" {
 		t.Errorf("refusal %s, Retry-After %q", refused.raw, refused.header.Get("Retry-After"))
 	}
-	if w.items() != 2 || len(w.files()) != 6 || w.keys() != 1 {
-		t.Errorf("after the refusal: %d items, %d files, %d keys", w.items(), len(w.files()), w.keys())
+	if w.uploads() != 2 || len(w.files()) != 6 || w.keys() != 1 {
+		t.Errorf("after the refusal: %d uploads, %d files, %d keys", w.uploads(), len(w.files()), w.keys())
 	}
 	// What the picture is comes before the limit: at the limit, a file we
 	// do not take is told so, not to come back tomorrow.
@@ -664,13 +744,13 @@ func TestUploadDailyLimit(t *testing.T) {
 	}
 	// A replay is not an upload: it is answered at the limit too.
 	replay := upload(w.m, key)
-	w.is(replay, http.StatusCreated, "")
+	w.is(replay, http.StatusAccepted, "")
 	if replay.header.Get("Idempotent-Replayed") != "true" {
 		t.Error("the replay at the limit is not marked")
 	}
 	// Another user has their own day.
 	other := w.mobileRegister(nil)
-	w.is(upload(other, ""), http.StatusCreated, "")
+	w.is(upload(other, ""), http.StatusAccepted, "")
 
 	// The last millisecond of the day: still refused, a second to wait.
 	w.clock(day.Add(19*time.Hour - time.Millisecond))
@@ -681,7 +761,7 @@ func TestUploadDailyLimit(t *testing.T) {
 	}
 	// Midnight in Tashkent: a new day.
 	w.clock(day.Add(19 * time.Hour))
-	w.is(upload(w.m, "upload-key-0101"), http.StatusCreated, "")
+	w.is(upload(w.m, "upload-key-0101"), http.StatusAccepted, "")
 }
 
 // A wardrobe holds a thousand items.
@@ -694,7 +774,7 @@ func TestUploadIntoAFullWardrobe(t *testing.T) {
 	upload := func(key string) answer {
 		return w.do(uploadCall(t, w.m, key, filePart("shirt.png", "image/png", good)))
 	}
-	w.is(upload(""), http.StatusCreated, "") // the thousandth
+	w.is(upload(""), http.StatusAccepted, "") // the thousandth
 
 	full := upload("upload-key-0001")
 	w.is(full, http.StatusBadRequest, "VALIDATION_ERROR")
@@ -704,13 +784,13 @@ func TestUploadIntoAFullWardrobe(t *testing.T) {
 	w.nothingLeft("a full wardrobe", wardrobe.MaxItems, 3, 0, wardrobe.DailyUploads-1)
 	// Another user's wardrobe is their own.
 	other := w.mobileRegister(nil)
-	w.is(w.do(uploadCall(t, other, "", filePart("shirt.png", "image/png", good))), http.StatusCreated, "")
+	w.is(w.do(uploadCall(t, other, "", filePart("shirt.png", "image/png", good))), http.StatusAccepted, "")
 
 	// One item less, and there is room again, for the same key too.
 	w.is(w.do(itemCall(w.m, http.MethodDelete, "cfull1", nil)), http.StatusOK, "")
-	w.is(upload("upload-key-0001"), http.StatusCreated, "")
-	if w.items() != wardrobe.MaxItems {
-		t.Errorf("%d items", w.items())
+	w.is(upload("upload-key-0001"), http.StatusAccepted, "")
+	if w.items()+w.uploads() != wardrobe.MaxItems {
+		t.Errorf("%d items, %d uploads", w.items(), w.uploads())
 	}
 }
 
@@ -734,7 +814,7 @@ func TestAnUploadHoldsAPlaceInTheWardrobe(t *testing.T) {
 	}
 	// The upload gone, its place is free again.
 	w.exec(`DELETE FROM "WardrobeUpload" WHERE "id" = 'cupload1'`)
-	w.is(w.do(uploadCall(t, w.m, "", filePart("shirt.png", "image/png", good))), http.StatusCreated, "")
+	w.is(w.do(uploadCall(t, w.m, "", filePart("shirt.png", "image/png", good))), http.StatusAccepted, "")
 }
 
 // Uploads at the same time into the last free place: one gets it.
@@ -746,7 +826,7 @@ func TestConcurrentUploadsDoNotOverfillAWardrobe(t *testing.T) {
 		SELECT 'cfull' || n, $1, 'shirt', now() FROM generate_series(1, $2::int) n`, w.user, wardrobe.MaxItems-1)
 	// More at a time than the API lets one user send: the use case itself.
 	uploads := wardrobe.NewUploads(wardrobe.UploadsConfig{
-		Pool: w.pool, Images: w.images, Processor: w.processor, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Log: slog.New(slog.DiscardHandler),
+		Pool: w.pool, Images: w.images, Processor: w.processor, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Queue: w.analysisQueue, Log: slog.New(slog.DiscardHandler),
 	})
 	const n = 5
 	var wg sync.WaitGroup
@@ -813,7 +893,7 @@ func TestUploadThatCannotBeStoredLeavesNothing(t *testing.T) {
 		}
 		w.nothingLeft("write "+strconv.Itoa(failAt)+" failed", 0, 0, 0, wardrobe.DailyUploads)
 		// The retry, with the same key, goes through.
-		w.is(w.do(uploadCall(t, w.m, key, filePart("shirt.png", "image/png", picture(t, whiteShirt)))), http.StatusCreated, "")
+		w.is(w.do(uploadCall(t, w.m, key, filePart("shirt.png", "image/png", picture(t, whiteShirt)))), http.StatusAccepted, "")
 	}
 }
 
@@ -829,7 +909,7 @@ func TestUploadThatCannotBeProcessedInTimeLeavesNothing(t *testing.T) {
 	// there, not before the database steps ahead of it (a busy CI machine
 	// can spend that long on them, and the error is then theirs).
 	uploads := wardrobe.NewUploads(wardrobe.UploadsConfig{
-		Pool: w.pool, Images: w.images, Processor: slotDeadline{processor, 300 * time.Millisecond}, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Log: slog.New(slog.DiscardHandler),
+		Pool: w.pool, Images: w.images, Processor: slotDeadline{processor, 300 * time.Millisecond}, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Queue: w.analysisQueue, Log: slog.New(slog.DiscardHandler),
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
@@ -915,7 +995,7 @@ func TestUploadRunsWithItsOwnTimeLimit(t *testing.T) {
 	}
 	store := &deadlineStore{Store: local}
 	w := newUploadWorld(t, apiOptions{images: store})
-	w.is(w.do(uploadCall(t, w.m, "", filePart("shirt.png", "image/png", picture(t, whiteShirt)))), http.StatusCreated, "")
+	w.is(w.do(uploadCall(t, w.m, "", filePart("shirt.png", "image/png", picture(t, whiteShirt)))), http.StatusAccepted, "")
 	if store.left <= httpapi.RequestTimeout || store.left > httpapi.UploadTimeout {
 		t.Fatalf("%s left while storing", store.left)
 	}
@@ -962,7 +1042,7 @@ func TestUploadIdentityIsTheNextJSAPIs(t *testing.T) {
 		},
 	} {
 		key := "identity-" + strconv.Itoa(len(name))
-		w.is(w.do(uploadCall(t, w.m, key, c.parts...)), http.StatusCreated, "")
+		w.is(w.do(uploadCall(t, w.m, key, c.parts...)), http.StatusAccepted, "")
 		if got, want := hashOf(key), idempotency.MultipartHash(good, c.filename, c.fields); got != want {
 			t.Errorf("%s: the request's hash is not the one of %q %v", name, c.filename, c.fields)
 		}
@@ -970,7 +1050,7 @@ func TestUploadIdentityIsTheNextJSAPIs(t *testing.T) {
 }
 
 // A key whose request was completed without a resource answers that the
-// item is gone, as the Next.js API answers.
+// upload is gone, as the Next.js API answered for its item.
 func TestUploadReplayWithoutAResource(t *testing.T) {
 	t.Parallel()
 	w := newUploadWorld(t, apiOptions{})
@@ -981,7 +1061,7 @@ func TestUploadReplayWithoutAResource(t *testing.T) {
 		idempotency.MultipartHash(good, "shirt.png", map[string]string{}), w.t0.Add(-time.Minute), w.t0.Add(24*time.Hour-time.Minute))
 	gone := w.do(uploadCall(t, w.m, key, filePart("shirt.png", "image/png", good)))
 	w.is(gone, http.StatusNotFound, "NOT_FOUND")
-	if gone.text("error") != "Bu so‘rov bilan yaratilgan buyum o‘chirilgan" {
+	if gone.text("error") != "Bu so‘rov bilan yuklangan rasm o‘chirilgan" {
 		t.Errorf("message %q", gone.text("error"))
 	}
 	w.nothingLeft("the replay", 0, 0, 1, wardrobe.DailyUploads)
@@ -1041,8 +1121,8 @@ func TestUploadOfAnAccountDeletedMeanwhile(t *testing.T) {
 	store.do = func() { w.exec(`DELETE FROM "User" WHERE "id" = $1`, w.user) }
 	got := w.do(uploadCall(t, w.m, "upload-key-0001", filePart("shirt.png", "image/png", picture(t, whiteShirt))))
 	w.is(got, http.StatusUnauthorized, "UNAUTHORIZED")
-	if files := w.files(); len(files) != 0 || w.items() != 0 {
-		t.Errorf("left behind: %v, %d items", files, w.items())
+	if files := w.files(); len(files) != 0 || w.items()+w.uploads() != 0 {
+		t.Errorf("left behind: %v, %d items, %d uploads", files, w.items(), w.uploads())
 	}
 	if strings.Contains(w.logs(), "internal error") {
 		t.Errorf("logged as a failure of the server: %s", w.logs())
@@ -1051,7 +1131,7 @@ func TestUploadOfAnAccountDeletedMeanwhile(t *testing.T) {
 	// The same when the account is gone before the key is claimed (the gate
 	// let the request in a moment earlier).
 	uploads := wardrobe.NewUploads(wardrobe.UploadsConfig{
-		Pool: w.pool, Images: w.images, Processor: w.processor, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Log: slog.New(slog.DiscardHandler),
+		Pool: w.pool, Images: w.images, Processor: w.processor, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Queue: w.analysisQueue, Log: slog.New(slog.DiscardHandler),
 	})
 	for _, key := range []string{"", "upload-key-0002"} {
 		_, err := uploads.Create(context.Background(), wardrobe.Upload{
@@ -1084,10 +1164,10 @@ func (s *cancelDuringPut) Put(ctx context.Context, key string, data []byte) erro
 	return err
 }
 
-// Once the files are stored, the item is created whatever becomes of the
-// request: a client that left learns of the item from its retry, not of a
+// Once the files are stored, the upload is accepted whatever becomes of the
+// request: a client that left learns of the upload from its retry, not of a
 // failure that may or may not have happened.
-func TestUploadThatEndsWhileItsItemIsCreated(t *testing.T) {
+func TestUploadThatEndsWhileItIsAccepted(t *testing.T) {
 	t.Parallel()
 	local, err := storage.NewLocal(t.TempDir())
 	if err != nil {
@@ -1096,7 +1176,7 @@ func TestUploadThatEndsWhileItsItemIsCreated(t *testing.T) {
 	store := &cancelDuringPut{Store: local}
 	w := newUploadWorld(t, apiOptions{images: store})
 	uploads := wardrobe.NewUploads(wardrobe.UploadsConfig{
-		Pool: w.pool, Images: store, Processor: w.processor, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Log: slog.New(slog.DiscardHandler),
+		Pool: w.pool, Images: store, Processor: w.processor, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Queue: w.analysisQueue, Log: slog.New(slog.DiscardHandler),
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	store.cancel = cancel
@@ -1108,8 +1188,8 @@ func TestUploadThatEndsWhileItsItemIsCreated(t *testing.T) {
 	}
 	w.nothingLeft("created", 1, 3, 1, wardrobe.DailyUploads-1)
 	replay := w.do(uploadCall(t, w.m, key, filePart("shirt.png", "image/png", picture(t, whiteShirt))))
-	w.is(replay, http.StatusCreated, "")
-	if replay.header.Get("Idempotent-Replayed") != "true" || replay.text("item", "id") != created.Item.ID {
+	w.is(replay, http.StatusAccepted, "")
+	if replay.header.Get("Idempotent-Replayed") != "true" || replay.text("upload", "id") != created.Upload.ID {
 		t.Errorf("the retry: %s", replay.raw)
 	}
 }
@@ -1206,11 +1286,11 @@ func TestUploadsOfAUserAtATimeAreBounded(t *testing.T) {
 	}()
 
 	finish()
-	if !slices.Equal(statuses, []int{201, 201}) || otherStatus != http.StatusCreated {
+	if !slices.Equal(statuses, []int{202, 202}) || otherStatus != http.StatusAccepted {
 		t.Errorf("the uploads in flight: %v, the other user's %d", statuses, otherStatus)
 	}
 	// The places are free again.
-	w.is(w.do(uploadCall(t, w.m, "", filePart("shirt.png", "image/png", good))), http.StatusCreated, "")
+	w.is(w.do(uploadCall(t, w.m, "", filePart("shirt.png", "image/png", good))), http.StatusAccepted, "")
 	w.nothingLeft("in the end", 3, 9+3, 0, wardrobe.DailyUploads-3) // and the other user's three files
 }
 

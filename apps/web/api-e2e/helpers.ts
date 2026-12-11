@@ -52,16 +52,44 @@ export const GARMENTS = {
   coat: ['black-coat.png', [20, 20, 20]],
 } as const satisfies Record<string, readonly [string, readonly [number, number, number]]>
 
-/** Uploads one garment for a mobile session; returns the created item. */
-export async function upload(api: Api, s: MobileSession, kind: keyof typeof GARMENTS, key?: string) {
+export interface Item {
+  id: string
+  category: string
+  primaryImage: { id: string; url: string }
+}
+
+/** Sends one garment for a mobile session; the answer is the accepted upload (202, docs/plan/B12.md). */
+export async function send(api: Api, s: MobileSession, kind: keyof typeof GARMENTS, key?: string) {
   const [name, rgb] = GARMENTS[kind]
   const res = await api.post('/api/v1/wardrobe/items', {
     bearer: s.accessToken,
     headers: key ? { 'Idempotency-Key': key } : {},
     multipart: { file: await garment(name, [...rgb] as [number, number, number]) },
   })
-  expect(res.status, `upload ${name}`).toBe(201)
+  expect(res.status, `upload ${name}`).toBe(202)
   return res
+}
+
+/** The item the upload id becomes once the worker has analysed it (the mock analysis: a moment). */
+export async function analysed(api: Api, s: MobileSession, id: string): Promise<Item> {
+  let item: Item | undefined
+  await expect
+    .poll(
+      async () => {
+        const res = await api.get(`/api/v1/wardrobe/items/${id}`, { bearer: s.accessToken })
+        if (res.status === 200) item = res.body.item as Item
+        return res.status
+      },
+      { message: `the analysis of upload ${id}`, timeout: 20_000, intervals: [100, 250, 500] },
+    )
+    .toBe(200)
+  return item!
+}
+
+/** Uploads one garment and waits for its analysis; returns the item it became. */
+export async function upload(api: Api, s: MobileSession, kind: keyof typeof GARMENTS, key?: string): Promise<Item> {
+  const accepted = await send(api, s, kind, key)
+  return analysed(api, s, (accepted.body.upload as { id: string }).id)
 }
 
 /** The reset links e-mailed to `to` (the worker writes them to the outbox), oldest first. */

@@ -3,8 +3,7 @@
 //
 
 // ignore_for_file: unused_element
-import 'package:atlas_api/src/model/detection.dart';
-import 'package:atlas_api/src/model/wardrobe_item.dart';
+import 'package:atlas_api/src/model/wardrobe_upload.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
 
@@ -13,15 +12,11 @@ part 'wardrobe_upload_response.g.dart';
 /// WardrobeUploadResponse
 ///
 /// Properties:
-/// * [detection]
-/// * [item]
+/// * [upload]
 @BuiltValue()
 abstract class WardrobeUploadResponse implements Built<WardrobeUploadResponse, WardrobeUploadResponseBuilder> {
-  @BuiltValueField(wireName: r'detection')
-  Detection get detection;
-
-  @BuiltValueField(wireName: r'item')
-  WardrobeItem get item;
+  @BuiltValueField(wireName: r'upload')
+  WardrobeUpload get upload;
 
   WardrobeUploadResponse._();
 
@@ -46,10 +41,8 @@ class _$WardrobeUploadResponseSerializer implements PrimitiveSerializer<Wardrobe
     WardrobeUploadResponse object, {
     FullType specifiedType = FullType.unspecified,
   }) sync* {
-    yield r'detection';
-    yield serializers.serialize(object.detection, specifiedType: const FullType(Detection));
-    yield r'item';
-    yield serializers.serialize(object.item, specifiedType: const FullType(WardrobeItem));
+    yield r'upload';
+    yield serializers.serialize(object.upload, specifiedType: const FullType(WardrobeUpload));
   }
 
   @override
@@ -73,13 +66,10 @@ class _$WardrobeUploadResponseSerializer implements PrimitiveSerializer<Wardrobe
       final key = serializedList[i] as String;
       final value = serializedList[i + 1];
       switch (key) {
-        case r'detection':
-          final valueDes = serializers.deserialize(value, specifiedType: const FullType(Detection)) as Detection;
-          result.detection.replace(valueDes);
-          break;
-        case r'item':
-          final valueDes = serializers.deserialize(value, specifiedType: const FullType(WardrobeItem)) as WardrobeItem;
-          result.item.replace(valueDes);
+        case r'upload':
+          final valueDes =
+              serializers.deserialize(value, specifiedType: const FullType(WardrobeUpload)) as WardrobeUpload;
+          result.upload.replace(valueDes);
           break;
         default:
           unhandled.add(key);

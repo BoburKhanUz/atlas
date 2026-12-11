@@ -29,3 +29,37 @@ DELETE FROM "WardrobeUpload" WHERE "id" = $1;
 UPDATE "WardrobeUpload"
    SET "state" = sqlc.arg(state), "reason" = sqlc.arg(reason), "chargedDay" = NULL, "updatedAt" = atlas_now()
  WHERE "id" = sqlc.arg(id);
+
+-- name: WardrobeUploadOfUser :one
+-- An upload of the user's, in any state.
+SELECT * FROM "WardrobeUpload" WHERE "id" = sqlc.arg(id) AND "userId" = sqlc.arg(user_id);
+
+-- name: LockWardrobeUploadOfUser :one
+-- The same, locked until the transaction ends.
+SELECT * FROM "WardrobeUpload" WHERE "id" = sqlc.arg(id) AND "userId" = sqlc.arg(user_id) FOR UPDATE;
+
+-- name: ListWardrobeUploadsOfUser :many
+-- The user's uploads, newest first ("WardrobeUpload_userId_createdAt_id_idx").
+SELECT * FROM "WardrobeUpload"
+ WHERE "userId" = sqlc.arg(user_id)
+ ORDER BY "createdAt" DESC, "id" DESC
+ LIMIT sqlc.arg(row_limit);
+
+-- name: RestartWardrobeUpload :exec
+-- A failed upload analysing again, holding the unit taken for it (none for
+-- the mock).
+UPDATE "WardrobeUpload"
+   SET "state" = 'analysing', "reason" = NULL, "chargedDay" = sqlc.narg(charged_day), "updatedAt" = atlas_now()
+ WHERE "id" = sqlc.arg(id);
+
+-- name: DeleteRejectedWardrobeUploads :many
+-- The rejected uploads last changed before the given time, at most
+-- row_limit of them, oldest first ("WardrobeUpload_rejected_updatedAt_idx");
+-- an upload another transaction holds is left for the next run.
+DELETE FROM "WardrobeUpload"
+ WHERE "id" IN (SELECT up."id" FROM "WardrobeUpload" up
+                 WHERE up."state" = 'rejected' AND up."updatedAt" < sqlc.arg(before)
+                 ORDER BY up."updatedAt"
+                 LIMIT sqlc.arg(row_limit)
+                   FOR UPDATE SKIP LOCKED)
+RETURNING "id", "userId", "storageKey", "displayKey", "thumbnailKey";

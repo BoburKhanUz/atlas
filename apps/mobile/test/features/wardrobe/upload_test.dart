@@ -12,6 +12,8 @@ import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/data/pending_upload_store.dart';
+import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_item.dart';
+import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_upload.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/wardrobe_messages.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
@@ -57,13 +59,15 @@ class Setup {
     h = SessionHarness(stored: pair(1));
     container = ProviderContainer(
       overrides: [
-        ...appOverrides(h),
+        ...appOverrides(
+          h,
+          uploadSleep: (d) async {
+            sleeps.add(d);
+            await onSleep?.call(d);
+          },
+        ),
         photoPickerProvider.overrideWithValue(this.picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor())),
-        uploadSleepProvider.overrideWithValue((d) async {
-          sleeps.add(d);
-          await onSleep?.call(d);
-        }),
         if (remover != null) backgroundRemoverProvider.overrideWithValue(remover),
         pendingUploadStoreProvider.overrideWith(
           (ref) => _HookedStore(ref.watch(secureKeyValueStoreProvider), () async => onClear?.call()),
@@ -172,7 +176,7 @@ void main() {
       expect(s.state.job!.image.filename, 'IMG_0042.jpg');
       expect(JpegSanitizer.hasMetadata(s.state.job!.image.bytes), isFalse);
 
-      s.replies([JsonReply(201, uploadJson('new-1'))]);
+      s.replies([accepted('new-1')]);
       await s.c.upload();
       expect(containsBytes(s.uploads.single.body, s.state.job!.image.bytes), isTrue);
     });
@@ -190,7 +194,7 @@ void main() {
 
       await s.c.chooseCutout(false);
       final original = s.state.original!;
-      s.replies([JsonReply(201, uploadJson('new-1'))]);
+      s.replies([accepted('new-1')]);
       await s.c.upload();
       expect(containsBytes(s.uploads.single.body, original.bytes), isTrue);
       expect(s.uploads, hasLength(1));
@@ -224,7 +228,7 @@ void main() {
     test('multipart body: exact prepared bytes, file name, JPEG type, Content-Length, key, Bearer', () async {
       final s = Setup();
       await s.ready();
-      s.replies([JsonReply(201, uploadJson('new-1'))]);
+      s.replies([accepted('new-1')]);
       final job = s.state.job!;
       await s.c.upload();
 
@@ -248,7 +252,7 @@ void main() {
     test('phases: preparing → preview → uploading → analysing → success; the item joins the list', () async {
       final s = Setup();
       await s.ready();
-      s.replies([JsonReply(201, uploadJson('new-1'))]);
+      s.replies([accepted('new-1')]);
       await s.c.upload();
       expect(s.phases.toSet().toList(), [
         AddPhase.preparing,
@@ -263,7 +267,7 @@ void main() {
     test('network failure: no automatic retry; Retry sends the SAME key, bytes and file name', () async {
       final s = Setup();
       await s.ready();
-      s.replies([TransportFailure(DioExceptionType.connectionError), JsonReply(201, uploadJson('new-1'))]);
+      s.replies([TransportFailure(DioExceptionType.connectionError), accepted('new-1')]);
       await s.c.upload();
       expect(s.state.phase, AddPhase.failed);
       expect(s.uploads, hasLength(1), reason: 'uploads are never retried automatically');
@@ -282,7 +286,7 @@ void main() {
       await s.ready();
       s.replies([
         TransportFailure(DioExceptionType.receiveTimeout),
-        JsonReply(201, uploadJson('new-1'), headers: {'Idempotent-Replayed': 'true'}),
+        accepted('new-1', headers: {'Idempotent-Replayed': 'true'}),
       ]);
       await s.c.upload();
       await s.c.upload();
@@ -297,11 +301,12 @@ void main() {
       s.replies([
         JsonReply(409, errorBody('IDEMPOTENCY_IN_PROGRESS'), headers: {'Retry-After': '3'}),
         JsonReply(409, errorBody('IDEMPOTENCY_IN_PROGRESS'), headers: {'Retry-After': '300'}),
-        JsonReply(201, uploadJson('new-1')),
+        accepted('new-1'),
       ]);
       await s.c.upload();
       expect(s.state.phase, AddPhase.completed);
-      expect(s.sleeps, [const Duration(seconds: 3), const Duration(seconds: 30)]);
+      // Two waits for the running upload, then the first wait for its analysis.
+      expect(s.sleeps, [const Duration(seconds: 3), const Duration(seconds: 30), const Duration(seconds: 2)]);
       expect(s.uploads.map((r) => r.header('Idempotency-Key')).toSet(), hasLength(1));
     });
 
@@ -384,7 +389,7 @@ void main() {
       await s.ready();
       s.replies([
         JsonReply(503, errorBody('AI_UNAVAILABLE'), headers: {'Retry-After': '15'}),
-        JsonReply(201, uploadJson('ai-1')),
+        accepted('ai-1'),
       ]);
       await s.c.upload();
       expect(s.state.phase, AddPhase.failed);
@@ -416,7 +421,7 @@ void main() {
     test('cancel while uploading: the request is aborted, the job is kept, Retry sends the SAME key', () async {
       final s = Setup();
       await s.ready();
-      s.replies([JsonReply(201, uploadJson('new-1'))]);
+      s.replies([accepted('new-1')]);
       s.h.backend.gates[P.wardrobe] = Gate();
       final running = s.c.upload();
       await pumpEventQueue();
@@ -471,7 +476,7 @@ void main() {
       s.h.backend.handlers[P.wardrobe] = (r) async {
         if (r.method != 'POST') return JsonReply(200, pageJson(const []));
         if (++posts == 1) await hold.future; // upload A hangs, then is cancelled
-        return JsonReply(201, uploadJson('new-$posts'));
+        return accepted('new-$posts');
       };
       final a = s.c.upload();
       await pumpEventQueue();
@@ -503,7 +508,7 @@ void main() {
     test('double tap: one upload request', () async {
       final s = Setup();
       await s.ready();
-      s.replies([JsonReply(201, uploadJson('new-1'))]);
+      s.replies([accepted('new-1')]);
       await Future.wait([s.c.upload(), s.c.upload(), s.c.upload()]);
       expect(s.uploads, hasLength(1));
     });
@@ -512,7 +517,7 @@ void main() {
       final s = Setup();
       await s.ready();
       s.h.backend.script(P.refresh, [JsonReply(200, pairJson(2))]);
-      s.replies([JsonReply(401, errorBody('UNAUTHORIZED')), JsonReply(201, uploadJson('new-1'))]);
+      s.replies([JsonReply(401, errorBody('UNAUTHORIZED')), accepted('new-1')]);
       final job = s.state.job!;
       await s.c.upload();
       expect(s.state.phase, AddPhase.completed);
@@ -531,7 +536,7 @@ void main() {
         final s = Setup();
         await s.ready();
         s.container.listen(wardrobeListProvider, (_, _) {});
-        s.replies([JsonReply(201, uploadJson('new-1'))]);
+        s.replies([accepted('new-1')]);
         final gate = Gate();
         s.h.backend.gates[P.wardrobe] = gate;
         final running = s.c.upload();
@@ -552,7 +557,7 @@ void main() {
       final s = Setup();
       await s.ready();
       s.container.listen(wardrobeListProvider, (_, _) {});
-      s.replies([JsonReply(201, uploadJson('new-1'))]);
+      s.replies([accepted('new-1')]);
       s.onClear = () async {
         s.onClear = null;
         await s.h.session.endAfterAccountDeletion();
@@ -567,7 +572,7 @@ void main() {
       final s = Setup();
       await s.ready();
       s.container.listen(wardrobeListProvider, (_, _) {});
-      s.replies([JsonReply(201, uploadJson('new-1'))]);
+      s.replies([accepted('new-1')]);
       final gate = Gate();
       s.h.backend.gates[P.wardrobe] = gate;
       final running = s.c.upload();
@@ -602,6 +607,268 @@ void main() {
       expect(s.state.phase, AddPhase.choose);
       expect(s.state.job, isNull);
       expect(s.h.session.state, const SessionExpired(SignedOutReason.reused));
+    });
+  });
+
+  group('the background analysis (docs/plan/B12.md)', () {
+    JsonReply listed(List<Map<String, Object?>> uploads) => JsonReply(200, {'uploads': uploads, 'hasMore': false});
+    final analysing = acceptedUploadJson('new-1');
+    PendingUploadStore store(Setup s) => s.container.read(pendingUploadStoreProvider);
+
+    test('waits with growing waits until the upload is the item, then reads it', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([accepted('new-1')]);
+      s.h.backend.script(P.uploads, [
+        for (var i = 0; i < 6; i++) listed([analysing]),
+        listed(const []),
+      ]);
+      await s.c.upload();
+      expect(s.state.phase, AddPhase.completed);
+      expect(s.state.item!.id, 'new-1');
+      expect(s.sleeps, [
+        for (final n in [2, 4, 8, 16, 30, 30, 30]) Duration(seconds: n),
+      ]);
+      expect(s.h.backend.calls(P.uploads), 7);
+      expect(s.h.backend.to('${P.wardrobe}/new-1').single.method, 'GET');
+      expect(s.container.read(wardrobeListProvider).items.map((i) => i.id), contains('new-1'));
+      expect(await store(s).read('u1'), isNull, reason: 'the record goes with the outcome');
+    });
+
+    test('while it waits the flow shows "analysing" and the record is kept', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([accepted('new-1')]);
+      s.h.backend.script(P.uploads, [
+        listed([analysing]),
+        listed(const []),
+      ]);
+      final seen = <(AddPhase, bool)>[];
+      s.onSleep = (_) async => seen.add((s.state.phase, await store(s).read('u1') != null));
+      await s.c.upload();
+      expect(seen, [(AddPhase.analysing, true), (AddPhase.analysing, true)]);
+      expect(s.state.phase, AddPhase.completed);
+    });
+
+    test('a replayed upload that is already the item is read at once, without waiting', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([
+        JsonReply(
+          202,
+          {'upload': acceptedUploadJson('new-1', state: 'done')},
+          headers: {'Idempotent-Replayed': 'true'},
+        ),
+      ]);
+      s.h.backend.script('${P.wardrobe}/new-1', [
+        JsonReply(200, {'item': itemJson('new-1')}),
+      ]);
+      await s.c.upload();
+      expect(s.state.phase, AddPhase.completed);
+      expect(s.state.result!.replayed, isTrue);
+      expect(s.sleeps, isEmpty);
+      expect(s.h.backend.calls(P.uploads), 0);
+    });
+
+    test('an analysis that failed: the server\'s text, and Retry analyses it again (no second upload)', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([accepted('new-1')]);
+      const text = 'Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';
+      s.h.backend.script(P.uploads, [
+        listed([acceptedUploadJson('new-1', state: 'failed', reason: 'ai_unavailable', message: text)]),
+        listed(const []),
+      ]);
+      s.h.backend.script(P.retryUpload('new-1'), [
+        JsonReply(202, {'upload': analysing}),
+      ]);
+      await s.c.upload();
+      expect(s.state.phase, AddPhase.failed);
+      expect(s.state.failure, isNull);
+      expect(s.state.failedUpload!.id, 'new-1');
+      expect(WardrobeMessages.failed(s.state), text);
+      expect(await store(s).read('u1'), isNotNull, reason: 'kept: the photo was fine, only the AI failed');
+      await s.c.upload(); // Retry
+      expect(s.state.phase, AddPhase.completed);
+      expect(s.state.item!.id, 'new-1');
+      expect(s.uploads, hasLength(1), reason: 'the photo is not sent again');
+      expect(s.h.backend.to(P.retryUpload('new-1')).single.method, 'POST');
+    });
+
+    test('a failed analysis without the server\'s text shows the app\'s own', () {
+      final state = AddItemState(
+        phase: AddPhase.failed,
+        failedUpload: WardrobeUpload(
+          id: 'new-1',
+          state: UploadState.failed,
+          reason: UploadReason.aiUnavailable,
+          message: null,
+          image: ItemImage(
+            id: 'i',
+            url: 'u',
+            thumbnailUrl: null,
+            urlExpiresAt: DateTime.utc(2030),
+            isPrimary: true,
+            width: null,
+            height: null,
+          ),
+          createdAt: DateTime.utc(2026),
+        ),
+      );
+      expect(WardrobeMessages.failed(state), WardrobeMessages.analysisFailed);
+    });
+
+    test('Retry refused as already started (its answer was lost): the upload is followed as it is', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([accepted('new-1')]);
+      s.h.backend.script(P.uploads, [
+        listed([acceptedUploadJson('new-1', state: 'failed', reason: 'ai_unavailable')]),
+        listed([analysing]),
+        listed(const []),
+      ]);
+      s.h.backend.script(P.retryUpload('new-1'), [JsonReply(409, errorBody('CONFLICT'))]);
+      await s.c.upload();
+      await s.c.upload(); // Retry
+      expect(s.state.phase, AddPhase.completed);
+      expect(s.h.backend.calls(P.uploads), 3);
+    });
+
+    test('Retry fails on the network: failed again, and the next Retry still analyses again', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([accepted('new-1')]);
+      s.h.backend.script(P.uploads, [
+        listed([acceptedUploadJson('new-1', state: 'failed', reason: 'ai_unavailable')]),
+        listed(const []),
+      ]);
+      s.h.backend.script(P.retryUpload('new-1'), [
+        TransportFailure(DioExceptionType.connectionError),
+        JsonReply(202, {'upload': analysing}),
+      ]);
+      await s.c.upload();
+      await s.c.upload(); // Retry: no network
+      expect(s.state.phase, AddPhase.failed);
+      expect(s.state.failure, isA<ApiUnreachableFailure>());
+      expect(s.state.failedUpload!.id, 'new-1');
+      await s.c.upload(); // Retry again
+      expect(s.state.phase, AddPhase.completed);
+      expect(s.uploads, hasLength(1));
+      expect(s.h.backend.calls(P.retryUpload('new-1')), 2);
+    });
+
+    test('Retry at the day\'s analysis limit: the daily-limit explanation', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([accepted('new-1')]);
+      s.h.backend.script(P.uploads, [
+        listed([acceptedUploadJson('new-1', state: 'failed', reason: 'ai_unavailable')]),
+      ]);
+      s.h.backend.script(P.retryUpload('new-1'), [
+        JsonReply(429, errorBody('AI_QUOTA_EXCEEDED'), headers: {'Retry-After': '3600'}),
+      ]);
+      await s.c.upload();
+      await s.c.upload(); // Retry
+      expect((s.state.phase, s.state.reject), (AddPhase.rejected, RejectReason.aiQuota));
+    });
+
+    for (final (reason, rejection) in [
+      ('no_garment', RejectReason.notAGarment),
+      ('multiple_garments', RejectReason.multipleGarments),
+      ('unclear', RejectReason.unclearPhoto),
+      ('image_rejected', RejectReason.imageRejected),
+      ('a_new_reason', RejectReason.notAGarment),
+    ]) {
+      test(
+        'not one garment ($reason): rejected with its explanation; the upload is deleted, the record cleared',
+        () async {
+          final s = Setup();
+          await s.ready();
+          s.replies([accepted('new-1')]);
+          s.h.backend.script(P.uploads, [
+            listed([
+              acceptedUploadJson('new-1', state: 'rejected', reason: reason, message: 'Rasm kiyim deb tanilmadi.'),
+            ]),
+          ]);
+          s.h.backend.script('${P.wardrobe}/new-1', [
+            JsonReply(200, {'ok': true}),
+          ]);
+          await s.c.upload();
+          expect((s.state.phase, s.state.reject), (AddPhase.rejected, rejection));
+          expect(s.h.backend.to('${P.wardrobe}/new-1').single.method, 'DELETE');
+          expect(await store(s).read('u1'), isNull);
+          expect(s.container.read(wardrobeListProvider).items.map((i) => i.id), isNot(contains('new-1')));
+        },
+      );
+    }
+
+    test('a rejected upload that cannot be deleted now is still rejected (the server removes it later)', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([accepted('new-1')]);
+      s.h.backend.script(P.uploads, [
+        listed([acceptedUploadJson('new-1', state: 'rejected', reason: 'no_garment')]),
+      ]);
+      s.h.backend.script('${P.wardrobe}/new-1', [TransportFailure(DioExceptionType.connectionError)]);
+      await s.c.upload();
+      expect((s.state.phase, s.state.reject), (AddPhase.rejected, RejectReason.notAGarment));
+    });
+
+    test('cancel while waiting for the analysis: stops at once; Retry resends the SAME key and follows it', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([
+        accepted('new-1'),
+        JsonReply(202, {'upload': analysing}, headers: {'Idempotent-Replayed': 'true'}),
+      ]);
+      s.h.backend.script(P.uploads, [listed(const [])]);
+      var first = true;
+      s.onSleep = (_) {
+        if (!first) return Future<void>.value();
+        first = false;
+        s.c.cancel();
+        return Completer<void>().future; // the wait never ends by itself
+      };
+      await s.c.upload();
+      expect(s.state.phase, AddPhase.failed);
+      expect(s.state.failure, isA<CancelledFailure>());
+      expect(s.h.backend.calls(P.uploads), 0, reason: 'no request after the cancel');
+      expect(await store(s).read('u1'), isNotNull);
+      await s.c.upload(); // Retry
+      expect(s.state.phase, AddPhase.completed);
+      expect(s.uploads.map((r) => r.header('Idempotency-Key')).toSet(), hasLength(1));
+      expect(s.state.result!.replayed, isTrue);
+    });
+
+    test('reading the upload fails on the network: failed; Retry resends the SAME key', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([accepted('new-1')]);
+      var offline = true;
+      s.h.backend.handlers[P.uploads] = (_) =>
+          offline ? TransportFailure(DioExceptionType.connectionError) : listed(const []);
+      await s.c.upload();
+      expect(s.state.phase, AddPhase.failed);
+      expect(s.state.failure, isA<ApiUnreachableFailure>());
+      expect(s.state.failedUpload, isNull, reason: 'the photo itself is sent again (replayed)');
+      offline = false;
+      await s.c.upload();
+      expect(s.state.phase, AddPhase.completed);
+      expect(s.uploads.map((r) => r.header('Idempotency-Key')).toSet(), hasLength(1));
+    });
+
+    test('the session ends while waiting for the analysis: reset as for any ended session', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([accepted('new-1')]);
+      s.h.backend.script(P.uploads, [
+        listed([analysing]),
+      ]);
+      s.onSleep = (_) => s.h.session.endAfterAccountDeletion();
+      await s.c.upload();
+      expect(s.state.phase, AddPhase.choose);
+      expect(s.state.job, isNull);
+      expect(s.h.backend.calls(P.uploads), 0, reason: 'no request after the session ended');
     });
   });
 }

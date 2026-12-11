@@ -50,9 +50,7 @@ void main() {
   testWidgets('after upload: needs-correction review; "To‘g‘ri" settles it without any request', (tester) async {
     final app = App(tester);
     await app.start(
-      wardrobe: (r) => r.method == 'POST'
-          ? JsonReply(201, uploadJson('new-1', confidences: twoLow))
-          : JsonReply(200, pageJson(const [])),
+      wardrobe: (r) => r.method == 'POST' ? accepted('new-1', confidences: twoLow) : JsonReply(200, pageJson(const [])),
     );
     await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
     await app.tap(find.byKey(const Key('add.gallery')));
@@ -80,9 +78,7 @@ void main() {
   testWidgets('after upload: "Tuzatish" opens the editor; Save → one PATCH → review settled', (tester) async {
     final app = appWithLowItem(tester);
     await app.start(
-      wardrobe: (r) => r.method == 'POST'
-          ? JsonReply(201, uploadJson('new-1', confidences: twoLow))
-          : JsonReply(200, pageJson(const [])),
+      wardrobe: (r) => r.method == 'POST' ? accepted('new-1', confidences: twoLow) : JsonReply(200, pageJson(const [])),
     );
     await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
     await app.tap(find.byKey(const Key('add.gallery')));
@@ -209,9 +205,8 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final app = appWithLowItem(tester);
       await app.start(
-        wardrobe: (r) => r.method == 'POST'
-            ? JsonReply(201, uploadJson('new-1', confidences: lowConfidences))
-            : JsonReply(200, pageJson(const [])),
+        wardrobe: (r) =>
+            r.method == 'POST' ? accepted('new-1', confidences: lowConfidences) : JsonReply(200, pageJson(const [])),
       );
       await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
       await app.tap(find.byKey(const Key('add.gallery')));

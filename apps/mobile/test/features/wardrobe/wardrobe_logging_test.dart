@@ -33,11 +33,8 @@ void main() {
   });
 
   for (final (name, replies) in [
-    ('success', [JsonReply(201, uploadJson('n1')) as FakeReply]),
-    (
-      'network failure then retry',
-      [TransportFailure(DioExceptionType.connectionError), JsonReply(201, uploadJson('n1'))],
-    ),
+    ('success', [accepted('n1') as FakeReply]),
+    ('network failure then retry', [TransportFailure(DioExceptionType.connectionError), accepted('n1')]),
     (
       'in progress then mismatch',
       [
@@ -59,7 +56,6 @@ void main() {
           ...appOverrides(h),
           photoPickerProvider.overrideWithValue(FakePicker(result: photo())),
           imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor())),
-          uploadSleepProvider.overrideWithValue((_) async {}),
         ],
       );
       addTearDown(c.dispose);

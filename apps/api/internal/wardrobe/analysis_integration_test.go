@@ -289,6 +289,32 @@ func TestAnUploadTheAIKeepsFailingIsLeftFailed(t *testing.T) {
 	}
 }
 
+// An item that cannot be stored is worth trying again; on the job's last
+// attempt the upload ends as failed, its unit given back (the user has
+// nothing to show for it), and never stays analysing.
+func TestAnUploadWhoseItemCannotBeStoredEndsFailed(t *testing.T) {
+	t.Parallel()
+	w := newAnalysisWorld(t, jeansAnalysis(true), jeansAnalysis(true))
+	w.upload("c1", true)
+	w.exec(`CREATE FUNCTION refuse_images() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the disk of the database is full'; END $$`)
+	w.exec(`CREATE TRIGGER refuse_images BEFORE INSERT ON "WardrobeImage" FOR EACH ROW EXECUTE FUNCTION refuse_images()`)
+	if err := w.analyses.Analyse(context.Background(), "c1", false); err == nil || !strings.Contains(err.Error(), "the disk of the database is full") {
+		t.Fatalf("err %v", err)
+	}
+	if got := w.state("c1"); got != "analysing (holds a unit)" || w.used() != 1 {
+		t.Fatalf("after a failure: %s, used %d", got, w.used())
+	}
+	if err := w.analyses.Analyse(context.Background(), "c1", true); err != nil {
+		t.Fatal(err)
+	}
+	if got := w.state("c1"); got != "failed ai_unavailable" {
+		t.Errorf("after the last attempt: %s", got)
+	}
+	if n := w.number(`SELECT count(*) FROM "WardrobeItem" WHERE id = 'c1'`); n != 0 || w.used() != 0 || len(w.events.events) != 1 || w.events.events[0] != "refunded/analysis_failed" {
+		t.Errorf("%d items, used %d, events %v", n, w.used(), w.events.events)
+	}
+}
+
 // An upload removed meanwhile, or its account, ends the job without
 // writing anything, whether before the analysis or during it.
 func TestAnUploadRemovedDuringItsAnalysisWritesNothing(t *testing.T) {

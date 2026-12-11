@@ -76,19 +76,36 @@ test.describe('staging smoke', () => {
       for (const g of GARMENTS) {
         const buffer = await renderSynthetic(syntheticVisionItems().find((i) => i.id === g.synthetic)!)
         const res = await request.post('/api/v1/wardrobe/items', { headers: auth, multipart: { file: { name: g.name, mimeType: 'image/png', buffer } } })
-        if (real && res.status() === 422) {
+        // Accepted at once; the worker analyses it (docs/plan/B12.md).
+        expect(res.status(), `upload ${g.synthetic}`).toBe(202)
+        const { upload } = (await res.json()) as { upload: { id: string; state: string } }
+        expect(upload.state).toBe('analysing')
+        forbidden.push(upload.id)
+        // Until the upload is an item, or ended without one.
+        let outcome = 'analysing'
+        await expect
+          .poll(
+            async () => {
+              if ((await request.get(`/api/v1/wardrobe/items/${upload.id}`, { headers: auth })).status() === 200) return (outcome = 'item')
+              const list = (await (await request.get('/api/v1/wardrobe/uploads', { headers: auth })).json()) as { uploads: Array<{ id: string; state: string; reason: string | null }> }
+              const mine = list.uploads.find((u) => u.id === upload.id)
+              return (outcome = mine ? (mine.reason ? `${mine.state}: ${mine.reason}` : mine.state) : 'gone')
+            },
+            { message: `the analysis of ${g.synthetic}`, timeout: 60_000, intervals: [500, 1000, 2000] },
+          )
+          .not.toBe('analysing')
+        if (real && outcome.startsWith('rejected')) {
           // A real provider may refuse a synthetic drawing; that is a controlled answer, not a failure.
-          expect(await errorCode(res)).toBe('NOT_A_GARMENT')
-          test.info().annotations.push({ type: 'vision', description: `${g.synthetic}: refused (NOT_A_GARMENT)` })
+          test.info().annotations.push({ type: 'vision', description: `${g.synthetic}: ${outcome}` })
           continue
         }
-        expect(res.status(), `upload ${g.synthetic}`).toBe(201)
-        const body = (await res.json()) as { item: { id: string }; detection: { category: string; mock: boolean } }
-        // Mock vs real is visible on every analysis: the smoke fails if the target runs the other one.
-        expect(body.detection.mock, 'analysis provider matches STAGING_SMOKE_PROVIDER').toBe(!real)
-        if (!real) expect(body.detection.category).toBe(g.category)
-        items.push(body.item.id)
-        forbidden.push(body.item.id)
+        expect(outcome, `the analysis of ${g.synthetic}`).toBe('item')
+        // Mock or real shows in the monitoring step (the providers on ai.request); the mock's category is the file name's.
+        if (!real) {
+          const { item } = (await (await request.get(`/api/v1/wardrobe/items/${upload.id}`, { headers: auth })).json()) as { item: { category: string } }
+          expect(item.category).toBe(g.category)
+        }
+        items.push(upload.id)
       }
     })
 

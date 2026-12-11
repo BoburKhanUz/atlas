@@ -185,8 +185,12 @@ type api struct {
 	processor *imaging.Processor
 	limiter   *ratelimit.Limiter
 	analyzer  *vision.Analyzer
-	sessions  *session.Service
-	gate      *httpapi.Gate
+	// analyses run the analysis job of an accepted upload (analyse).
+	analyses *wardrobe.Analyses
+	// analysisQueue queues them.
+	analysisQueue wardrobe.AnalysisQueue
+	sessions      *session.Service
+	gate          *httpapi.Gate
 	// policy is the app's policy in force; appSettings saves the settings.
 	policy      *apppolicy.Cache
 	appSettings *admin.SettingsService
@@ -285,6 +289,14 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	}
 	weatherService := weather.New(pool, forecasts, limiter, log)
 	a.analyzer = newAnalyzer(t, pool, a.processor, log, o.ai, o.aiAt)
+	a.analyses = wardrobe.NewAnalyses(wardrobe.AnalysesConfig{
+		Pool: pool, Images: a.images, Analyzer: a.analyzer, Events: ai.NewMonitor(log, "test"), Log: log,
+	})
+	uploadQueue, ok := queue.(wardrobe.AnalysisQueue)
+	if !ok {
+		t.Fatalf("the queue %T does not queue analyses", queue)
+	}
+	a.analysisQueue = uploadQueue
 	keys := idempotency.New(pool)
 	aiSettings := testAI(t)
 	if o.ai != nil {
@@ -311,7 +323,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Weather: weatherService, Outfits: outfits.New(pool, weatherService, limiter, newRanker(t, pool, log, o.ai, o.aiAt, o.rankingBudget, o.rankingAttempt), log),
 		Wardrobe: wardrobe.New(pool, a.images, log), Media: a.media, Images: a.images, Now: o.now,
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
-			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: a.analyzer, Limiter: limiter, Keys: keys, Log: log,
+			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: a.analyzer, Limiter: limiter, Keys: keys, Queue: uploadQueue, Log: log,
 		}),
 		Stylist:         newStylist(t, pool, keys, log, o.ai, o.aiAt, o.stylistDeadline),
 		Colors:          color.NewService(pool, a.processor, colorMonitor, aicalls.New(pool, log), quota.New(pool, colorMonitor, log), log),

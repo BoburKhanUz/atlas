@@ -240,7 +240,7 @@ func TestAStoredPictureIsAnalysedWithTheAdmissionsUnit(t *testing.T) {
 	if err != nil || !got.Used || got.Provider != config.AIOpenAI || got.Model != "gpt-test" || got.Version != vision.AnalysisVersion {
 		t.Fatalf("analysis %+v, %v", got, err)
 	}
-	if got.Detection.Category != "pants" || got.Detection.Subcategory == nil || *got.Detection.Subcategory != "jeans" || !slices.Equal(got.Detection.Colors, []string{"blue"}) || got.GiveBack != nil {
+	if got.Detection.Category != "pants" || got.Detection.Subcategory == nil || *got.Detection.Subcategory != "jeans" || !slices.Equal(got.Detection.Colors, []string{"blue"}) {
 		t.Errorf("detection %+v", got.Detection)
 	}
 	if p.quotas.used != 0 || p.quotas.refunds != 0 || p.provider.asked != 1 {
@@ -273,7 +273,12 @@ func TestAStoredPicturesRefusalSaysWhetherItsUnitWasUsed(t *testing.T) {
 		p := newParts(t, everyone, c.answer)
 		_, err := p.analyzer.AnalyzeStored(context.Background(), vision.Stored{UserID: "u1", Master: sharp(t)})
 		f := failureOf(t, err)
-		if f.Kind != c.kind || f.Subject != c.subject || f.Billable != c.billable {
+		// A unit the provider was not billed for goes back with a reason.
+		refund := c.reason
+		if c.billable {
+			refund = ""
+		}
+		if f.Kind != c.kind || f.Subject != c.subject || f.Billable != c.billable || f.Refund != refund {
 			t.Errorf("%s: %+v", name, f)
 		}
 		if p.quotas.used != 0 || p.quotas.refunds != 0 {
@@ -345,5 +350,48 @@ func TestTheMockAnalysesAStoredUploadFromWhatItKept(t *testing.T) {
 	}
 	if p.quotas.used != 0 || p.quotas.refunds != 0 {
 		t.Errorf("used %d, refunds %d", p.quotas.used, p.quotas.refunds)
+	}
+}
+
+// A failed upload is admitted again for the provider with a new unit of
+// the day, without its photo (it passed the blur check when it was sent);
+// the day's analyses used up refuse it; the mock takes it without a unit.
+func TestAFailedUploadIsAdmittedAgain(t *testing.T) {
+	t.Parallel()
+	p := newParts(t, everyone)
+	admission, err := p.analyzer.AdmitAgain(context.Background(), "u1")
+	if err != nil || admission.Mock || !admission.Charge.Allowed || p.quotas.used != 1 || p.provider.asked != 0 {
+		t.Fatalf("admission %+v, %v, used %d, asked %d", admission, err, p.quotas.used, p.provider.asked)
+	}
+	p.quotas.used = p.quotas.limit
+	_, err = p.analyzer.AdmitAgain(context.Background(), "u1")
+	if f := failureOf(t, err); f.Kind != vision.QuotaExceeded || f.RetryAfter != 90*time.Second {
+		t.Errorf("used up: %+v", f)
+	}
+
+	p = newParts(t, everyone)
+	p.allowed = false
+	admission, err = p.analyzer.AdmitAgain(context.Background(), "u1")
+	if err != nil || !admission.Mock || admission.Disabled != ai.AdminDisabled || admission.Charge.Allowed || p.quotas.used != 0 {
+		t.Errorf("the owner's switch off: %+v, %v, used %d", admission, err, p.quotas.used)
+	}
+}
+
+// An admission whose upload was not kept gives its unit back; the mock's
+// holds none.
+func TestAReleasedAdmissionGivesItsUnitBack(t *testing.T) {
+	t.Parallel()
+	p := newParts(t, everyone)
+	admission, err := p.analyzer.Admit(context.Background(), "u1", sharp(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.analyzer.Release(context.Background(), admission, "upload_failed")
+	if p.quotas.refunds != 1 {
+		t.Errorf("%d refunds", p.quotas.refunds)
+	}
+	p.analyzer.Release(context.Background(), vision.Admission{Mock: true}, "upload_failed")
+	if p.quotas.refunds != 1 {
+		t.Errorf("the mock's admission: %d refunds", p.quotas.refunds)
 	}
 }

@@ -23,6 +23,7 @@ import 'package:atlas_mobile/features/intro/providers.dart';
 import 'package:atlas_mobile/features/onboarding/data/onboarding_marker_store.dart';
 import 'package:atlas_mobile/features/update/app_update_gate.dart';
 import 'package:atlas_mobile/features/update/providers.dart';
+import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
@@ -139,6 +140,11 @@ class FakeBackend implements HttpClientAdapter {
   final handlers = <String, FutureOr<FakeReply> Function(SentRequest request)>{};
   final _calls = <String, int>{};
 
+  /// The items the server's background analysis made of accepted uploads
+  /// ([AcceptedReply]), by id: GET /wardrobe/items/{id} answers them when
+  /// that path has no script or handler of its own.
+  final analysed = <String, Map<String, Object?>>{};
+
   /// Held replies for a path (completed by the test).
   final gates = <String, Gate>{};
 
@@ -186,9 +192,15 @@ class FakeBackend implements HttpClientAdapter {
       reply = await handler(request);
     } else {
       final list = scripts[path];
-      if (list == null || list.isEmpty) throw StateError('no reply scripted for $path');
-      reply = list[(call - 1).clamp(0, list.length - 1)];
+      final item = path.startsWith('${P.wardrobe}/') ? analysed[path.substring(P.wardrobe.length + 1)] : null;
+      if ((list == null || list.isEmpty) && item != null && options.method == 'GET') {
+        reply = JsonReply(200, {'item': item});
+      } else {
+        if (list == null || list.isEmpty) throw StateError('no reply scripted for $path');
+        reply = list[(call - 1).clamp(0, list.length - 1)];
+      }
     }
+    if (reply is AcceptedReply) analysed[reply.id] = reply.item;
     switch (reply) {
       case TransportFailure(:final type, :final error):
         throw DioException(requestOptions: options, type: type, error: error);
@@ -224,6 +236,35 @@ class FakeBackend implements HttpClientAdapter {
   void close({bool force = false}) {}
 }
 
+/// A 202 answer to an upload: the upload, analysing. The server's
+/// background analysis then makes [item] of it: the uploads list (empty by
+/// default) no longer has it and GET /wardrobe/items/{id} answers [item]
+/// ([FakeBackend.analysed]).
+class AcceptedReply extends JsonReply {
+  AcceptedReply(this.id, this.item, {super.headers}) : super(202, {'upload': acceptedUploadJson(id)});
+  final String id;
+  final Map<String, Object?> item;
+}
+
+/// A contract upload ([state] analysing unless given).
+Map<String, Object?> acceptedUploadJson(String id, {String state = 'analysing', String? reason, String? message}) => {
+  'id': id,
+  'state': state,
+  'reason': reason,
+  'message': message,
+  'image': {
+    'id': 'img-$id',
+    'url': 'http://api.test/api/v1/media/$id/display.webp?exp=1&sig=a',
+    'thumbnailUrl': 'http://api.test/api/v1/media/$id/thumb.webp?exp=1&sig=a',
+    'urlExpiresAt': '2099-01-01T00:00:00.000Z',
+    'isPrimary': true,
+    'width': 800,
+    'height': 1000,
+  },
+  'createdAt': '2026-10-05T10:00:00.000Z',
+  'updatedAt': '2026-10-05T10:00:00.000Z',
+};
+
 /// Paths of the contract.
 abstract final class P {
   static const login = '/api/v1/auth/login';
@@ -233,6 +274,8 @@ abstract final class P {
   static const me = '/api/v1/auth/me';
   static const wardrobe = '/api/v1/wardrobe/items';
   static const wardrobeStats = '/api/v1/wardrobe/stats';
+  static const uploads = '/api/v1/wardrobe/uploads';
+  static String retryUpload(String id) => '/api/v1/wardrobe/uploads/$id/retry';
   static const weather = '/api/v1/weather/current';
   static const outfits = '/api/v1/outfits';
   static const generate = '/api/v1/outfits/generate';
@@ -307,6 +350,10 @@ class SessionHarness {
     // Opening the Wardrobe tab lists items: an empty wardrobe by default.
     backend.script(P.wardrobe, [
       JsonReply(200, {'items': <Object>[], 'nextCursor': null}),
+    ]);
+    // Accepted uploads are analysed at once: none is left in the list.
+    backend.script(P.uploads, [
+      JsonReply(200, {'uploads': <Object>[], 'hasMore': false}),
     ]);
     // Opening the Stylist tab lists conversations: none by default.
     backend.script(P.conversations, [
@@ -423,6 +470,7 @@ List<Override> appOverrides(
   bool realUpdateCheck = false,
   bool showIntro = false,
   bool reminderCard = false,
+  Future<void> Function(Duration)? uploadSleep,
 }) {
   if (onboarded) markOnboarded(h.kv);
   // Home's one-off reminder card counts as answered (reminder off), as the
@@ -473,6 +521,8 @@ List<Override> appOverrides(
     maintenanceRefusalsProvider.overrideWithValue(h.maintenanceRefusals),
     atlasApiClientProvider.overrideWithValue(h.client),
     deviceLocatorProvider.overrideWithValue(h.locator),
+    // The waits between reads of an upload being analysed end at once.
+    uploadSleepProvider.overrideWithValue(uploadSleep ?? (_) async {}),
   ];
 }
 

@@ -277,14 +277,15 @@ void main() {
       expect(h.sent.single.header('Authorization'), 'Bearer access-1');
     });
 
-    test('the 201 body deserializes into the generated WardrobeUploadResponse', () async {
-      final h = Harness([JsonReply(201, wardrobeUploadJson())], token: 't');
+    test('the 202 body deserializes into the generated WardrobeUploadResponse', () async {
+      final h = Harness([JsonReply(202, wardrobeUploadJson())], token: 't');
       final res = await h.client.call(
         (api) => api.getWardrobeApi().createWardrobeItem(file: MultipartFile.fromBytes(jpeg, filename: 'a.jpg')),
       );
-      expect(res.item.id, 'item-1');
-      expect(res.detection.category, 'shirt');
-      expect(res.detection.mock, isTrue); // boolean const decodes as a real bool
+      expect(res.upload.id, 'item-1');
+      expect(res.upload.state, WardrobeUploadStateEnum.analysing);
+      expect(res.upload.reason, isNull);
+      expect(res.upload.image.id, imageJson()['id']);
     });
   });
 

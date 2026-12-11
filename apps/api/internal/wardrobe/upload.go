@@ -5,11 +5,14 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/idempotency"
@@ -37,15 +40,15 @@ const UploadRoute = "POST /api/v1/wardrobe/items"
 var (
 	// ErrWardrobeFull: the user has MaxItems items.
 	ErrWardrobeFull = errors.New("wardrobe: the wardrobe is full")
-	// ErrReplayGone: the request was completed earlier, and the item it
-	// created has been deleted since.
-	ErrReplayGone = errors.New("wardrobe: the item this request created was deleted")
+	// ErrReplayGone: the request was completed earlier, and the upload it
+	// created (or the item it became) has been deleted since.
+	ErrReplayGone = errors.New("wardrobe: the upload this request created was deleted")
 	// ErrNoUser: the account does not exist (any more).
 	ErrNoUser = errors.New("wardrobe: no such user")
-	// ErrOutcomeUnknown: the item's rows were written and their commit did
-	// not report success; the item was not found afterwards, or could not
-	// be looked up. The stored files and the day's count were left.
-	ErrOutcomeUnknown = errors.New("wardrobe: whether the item was created is not known")
+	// ErrOutcomeUnknown: the upload's row was written and its commit did
+	// not report success; the upload was not found afterwards, or could not
+	// be looked up. The stored files, the unit and the day's count were left.
+	ErrOutcomeUnknown = errors.New("wardrobe: whether the upload was accepted is not known")
 )
 
 // DailyLimitError: the user has uploaded DailyUploads pictures today.
@@ -72,11 +75,26 @@ type Upload struct {
 	IdempotencyKey string
 }
 
+// Accepted is an accepted upload as its user sees it: a photo stored for
+// the wardrobe whose analysis runs in the worker, or (State UploadDone,
+// only in a replay) the item it became.
+type Accepted struct {
+	ID, State string
+	// Reason says why a failed or rejected upload ended without an item.
+	Reason *string
+	// Image is its picture (for an upload, an image under the upload's id).
+	Image                Image
+	CreatedAt, UpdatedAt time.Time
+}
+
+// UploadDone is the state of a replayed upload whose analysis is done: it
+// is the item with its id now.
+const UploadDone = "done"
+
 // Created is the outcome of an upload.
 type Created struct {
-	Item      Item
-	Detection vision.Detection
-	// Replayed: the request had been completed before; this is its item
+	Upload Accepted
+	// Replayed: the request had been completed before; this is its upload
 	// as it is now, and nothing was created.
 	Replayed bool
 }
@@ -86,23 +104,33 @@ type Processor interface {
 	Process(ctx context.Context, data []byte) (imaging.Variants, error)
 }
 
-// Analyzer analyses an uploaded garment (*vision.Analyzer).
+// Analyzer admits an uploaded garment for its analysis in the worker
+// (*vision.Analyzer).
 type Analyzer interface {
-	Analyze(ctx context.Context, r vision.Request) (vision.Analysis, error)
+	Admit(ctx context.Context, userID string, file []byte) (vision.Admission, error)
+	AdmitAgain(ctx context.Context, userID string) (vision.Admission, error)
+	Release(ctx context.Context, admission vision.Admission, reason string)
 	// Replayed tells the monitoring a request was answered from an earlier one.
 	Replayed(ctx context.Context)
 }
 
-// Uploads creates items from uploaded pictures.
+// AnalysisQueue queues an accepted upload's analysis inside a transaction
+// (*jobs.Queue): the job exists if and only if the transaction commits.
+type AnalysisQueue interface {
+	AnalyseUploadTx(ctx context.Context, tx pgx.Tx, uploadID string) error
+}
+
+// Uploads accepts uploaded pictures for the wardrobe.
 type Uploads struct {
 	pool      *pgxpool.Pool
 	images    storage.Store
 	processor Processor
 	analyzer  Analyzer
+	queue     AnalysisQueue
 	limiter   *ratelimit.Limiter
 	keys      *idempotency.Service
 	log       *slog.Logger
-	// inTx runs the transaction that creates an item's rows.
+	// inTx runs the transaction that creates an upload's row.
 	inTx func(ctx context.Context, pool *pgxpool.Pool, options pgx.TxOptions, fn func(pgx.Tx) error) error
 }
 
@@ -112,6 +140,7 @@ type UploadsConfig struct {
 	Images    storage.Store
 	Processor Processor
 	Analyzer  Analyzer
+	Queue     AnalysisQueue
 	Limiter   *ratelimit.Limiter
 	Keys      *idempotency.Service
 	Log       *slog.Logger
@@ -120,7 +149,7 @@ type UploadsConfig struct {
 // NewUploads returns the upload use case.
 func NewUploads(c UploadsConfig) *Uploads {
 	return &Uploads{
-		pool: c.Pool, images: c.Images, processor: c.Processor, analyzer: c.Analyzer, limiter: c.Limiter, keys: c.Keys, log: c.Log,
+		pool: c.Pool, images: c.Images, processor: c.Processor, analyzer: c.Analyzer, queue: c.Queue, limiter: c.Limiter, keys: c.Keys, log: c.Log,
 		inTx: func(ctx context.Context, pool *pgxpool.Pool, options pgx.TxOptions, fn func(pgx.Tx) error) error {
 			return pgx.BeginTxFunc(ctx, pool, options, fn)
 		},
@@ -137,31 +166,37 @@ func DailyUploadHit(userID string, now time.Time) ratelimit.Hit {
 	return uploadDay.For(userID + " " + platform.TashkentWall(now).Format(time.DateOnly))
 }
 
-// Create checks, stores and analyses an uploaded picture and creates its
-// item, in this order: the claim on the idempotency key; the picture's
-// header (format, dimensions); the wardrobe's size; the day's count; the
-// processing; the files; the garment analysis; the rows. Nothing is left behind by a failure: no
-// row, no file, no claim on the key. The attempt is given back to the day
-// too, with one exception: a picture whose header passed and whose pixels
-// did not decode stays counted, because it took a processing slot (else a
-// stream of such files would keep the slots busy at no cost).
+// Create checks and stores an uploaded picture and accepts it for its
+// analysis in the worker, in this order: the claim on the idempotency key;
+// the picture's header (format, dimensions); the wardrobe's size (items and
+// uploads); the day's count; the processing; the admission (the blur check
+// and the day's analysis unit, docs/plan/B12.md); the files; the upload's
+// row and its analysis job, in one transaction. Nothing is left behind by a
+// failure: no row, no job, no file, no unit, no claim on the key. The
+// attempt is given back to the day too, with one exception: a picture whose
+// header passed and whose pixels did not decode stays counted, because it
+// took a processing slot (else a stream of such files would keep the slots
+// busy at no cost).
 //
-// One failure is of another kind: the rows were written and the commit did
+// One failure is of another kind: the row was written and the commit did
 // not report success (a timeout during the commit, a lost connection). The
-// commit may have been done, or may still be done. The item is looked up:
-// if it is there, the upload succeeded; if not, nothing is taken back, the
-// files and the count are kept for the sweep to judge (it asks the database
-// before it removes a file), and the error says so (ErrOutcomeUnknown). The
-// claim on the key is released if the database lets its row go within the
-// cleanup's time (the commit was lost: a retry runs at once); a commit
-// still on its way then keeps it, and completes it when it lands (if that
-// commit is lost after all, the key stays "in progress" until it is taken
-// for crashed, five minutes after it was claimed).
+// commit may have been done, or may still be done. The upload is looked up:
+// if it is there (or is an item already), the upload succeeded; if not,
+// nothing is taken back, the files, the unit and the count are kept for the
+// sweep to judge (it asks the database before it removes a file), and the
+// error says so (ErrOutcomeUnknown). The claim on the key is released if the
+// database lets its row go within the cleanup's time (the commit was lost: a
+// retry runs at once); a commit still on its way then keeps it, and
+// completes it when it lands (if that commit is lost after all, the key
+// stays "in progress" until it is taken for crashed, five minutes after it
+// was claimed).
 //
 // The refusals: imaging.ErrUnsupported, imaging.ErrInvalid and
-// imaging.ErrDimensions for the picture; *vision.Failure for the analysis; ErrWardrobeFull and
-// *DailyLimitError for the limits; idempotency.ErrMismatch and
-// *idempotency.InProgressError for the key; ErrReplayGone; ErrNoUser.
+// imaging.ErrDimensions for the picture; *vision.Failure for the admission
+// (an unprocessable picture, a blurred photo, the day's analyses used up);
+// ErrWardrobeFull and *DailyLimitError for the limits;
+// idempotency.ErrMismatch and *idempotency.InProgressError for the key;
+// ErrReplayGone; ErrNoUser.
 func (u *Uploads) Create(ctx context.Context, up Upload) (Created, error) {
 	var claim *idempotency.Claim
 	if up.IdempotencyKey != "" {
@@ -212,56 +247,45 @@ func (u *Uploads) Create(ctx context.Context, up Upload) (Created, error) {
 	return created, nil
 }
 
-// replay answers a request completed earlier with its item as it is now.
+// replay answers a request completed earlier with its upload as it is now:
+// the upload, or the item it became.
 func (u *Uploads) replay(ctx context.Context, userID string, r *idempotency.Replay) (Created, error) {
 	if r.ResourceID == nil {
 		return Created{}, ErrReplayGone
 	}
-	q := store.New(u.pool)
-	row, err := q.WardrobeItemOfUser(ctx, store.WardrobeItemOfUserParams{ID: *r.ResourceID, UserId: userID})
-	if errors.Is(err, pgx.ErrNoRows) {
+	found, err := u.accepted(ctx, userID, *r.ResourceID)
+	if err != nil {
+		return Created{}, fmt.Errorf("wardrobe: read the replayed upload: %w", err)
+	}
+	if found == nil {
 		return Created{}, ErrReplayGone
 	}
-	if err != nil {
-		return Created{}, fmt.Errorf("wardrobe: read the replayed item: %w", err)
-	}
-	item, err := one(ctx, q, userID, row)
-	if err != nil {
-		return Created{}, err
-	}
 	u.analyzer.Replayed(ctx)
-	return Created{Item: item, Detection: detectionOf(item, row.AnalysisProvider), Replayed: true}, nil
-}
-
-// detectionOf is the detection as the item stores it (a replay answers
-// with it): the attributes as they are now, corrections included.
-func detectionOf(item Item, provider *string) vision.Detection {
-	return vision.Detection{
-		Category: item.Category, Subcategory: item.Subcategory, Colors: item.Colors, Pattern: item.Pattern, Material: item.Material,
-		SleeveLength: item.SleeveLength, Fit: item.Fit, Style: item.Style, Season: item.Season, Gender: item.Gender,
-		Formality: item.Formality, Confidence: item.Confidences,
-		Mock: provider == nil || *provider == vision.MockProvider,
-	}
+	return Created{Upload: *found, Replayed: true}, nil
 }
 
 // foreignKeyViolation is PostgreSQL's error code for a row that names a row
 // which is not there.
 const foreignKeyViolation = "23503"
 
-// createTimeout bounds the transaction that creates the item's rows. It
+// createTimeout bounds the transaction that creates an upload's row. It
 // runs to its end whatever becomes of the request: once the files are
 // stored, a request that ends while the commit is on its way must not leave
-// the caller guessing whether the item exists.
+// the caller guessing whether the upload exists.
 const createTimeout = 10 * time.Second
 
+// maxHintName is how many characters of the file's name the upload keeps
+// for the development mock (the column's limit).
+const maxHintName = 255
+
 // create does the work of an upload that holds its claim. On failure, undo
-// gives back what was taken so far (the day's count, the stored files),
-// given the failure.
+// gives back what was taken so far (the day's count, the analysis unit, the
+// stored files), given the failure.
 func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Claim) (created Created, undo func(ctx context.Context, cause error), err error) {
 	var undos []func(context.Context, error)
 	undo = func(ctx context.Context, cause error) {
 		if errors.Is(cause, ErrOutcomeUnknown) {
-			return // the item may exist: its files and its count stay
+			return // the upload may exist: its files, its unit and its count stay
 		}
 		for i := len(undos) - 1; i >= 0; i-- {
 			undos[i](ctx, cause)
@@ -277,7 +301,7 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 	}
 
 	// A full wardrobe is refused before any work; the count that decides
-	// is taken again under the user's lock, with the item's creation.
+	// is taken again under the user's lock, with the upload's creation.
 	count, err := q.CountWardrobeOfUser(ctx, up.UserID)
 	if err != nil {
 		return Created{}, undo, fmt.Errorf("wardrobe: count items: %w", err)
@@ -313,11 +337,19 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 	if err != nil {
 		return Created{}, undo, err
 	}
-
 	picture, err := NewPicture(up.UserID, up.File, variants)
 	if err != nil {
 		return Created{}, undo, err
 	}
+
+	// What needs only the photo is judged in the request, so that its
+	// refusals stay immediate; the AI's part runs in the worker.
+	admission, err := u.analyzer.Admit(ctx, up.UserID, up.File)
+	if err != nil {
+		return Created{}, undo, err
+	}
+	undos = append(undos, func(ctx context.Context, _ error) { u.analyzer.Release(ctx, admission, "upload_failed") })
+
 	undos = append(undos, func(ctx context.Context, _ error) {
 		if err := picture.Remove(ctx, u.images); err != nil {
 			u.log.Warn("wardrobe: files of a failed upload not removed; the sweep removes them", "userId", up.UserID, "err", err.Error())
@@ -327,19 +359,13 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		return Created{}, undo, err
 	}
 
-	// The analysis runs outside the transaction, after the files are
-	// stored (as the Next.js server orders it): a failure leaves nothing.
-	analysis, err := u.analyzer.Analyze(ctx, vision.Request{UserID: up.UserID, File: up.File, Sample: variants.Sample, HintName: up.HintName})
-	if err != nil {
-		return Created{}, undo, err
+	var chargedDay pgtype.Date
+	if !admission.Mock {
+		chargedDay = admission.Charge.Day()
 	}
-	if analysis.GiveBack != nil {
-		// No item, no charge (the Next.js route kept it).
-		undos = append(undos, func(ctx context.Context, _ error) { analysis.GiveBack(ctx, "upload_failed") })
-	}
-	detection := analysis.Detection
-	var item Item
-	itemID := platform.NewID()
+	uploadID := platform.NewID()
+	row := picture.UploadRow(uploadID, up.UserID, truncatedName(up.HintName, maxHintName), chargedDay)
+	var accepted Accepted
 	// written: every row was written; only the commit was left to do.
 	written := false
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), createTimeout)
@@ -362,20 +388,23 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		if count >= MaxItems {
 			return ErrWardrobeFull
 		}
-		row, err := q.InsertWardrobeItem(ctx, analysedItem(itemID, up.UserID, analysis))
-		if err != nil {
+		if err := q.InsertWardrobeUpload(ctx, row); err != nil {
 			return err
 		}
-		if err := q.InsertWardrobeImage(ctx, picture.Row(row.ID)); err != nil {
+		if err := u.queue.AnalyseUploadTx(ctx, tx, uploadID); err != nil {
 			return err
 		}
 		if claim != nil {
-			if err := idempotency.Complete(ctx, q, *claim, row.ID, 201); err != nil {
+			if err := idempotency.Complete(ctx, q, *claim, uploadID, http.StatusAccepted); err != nil {
 				return err
 			}
 		}
-		item, err = one(ctx, q, up.UserID, row)
-		return err
+		stored, err := q.WardrobeUploadOfUser(ctx, store.WardrobeUploadOfUserParams{ID: uploadID, UserID: up.UserID})
+		if err != nil {
+			return err
+		}
+		accepted = acceptedOf(stored)
+		return nil
 	})
 	if err != nil {
 		for _, refusal := range []error{ErrNoUser, ErrWardrobeFull, idempotency.ErrClaimLost} {
@@ -385,24 +414,84 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		}
 		if !written {
 			// A failure before the commit: rolled back for certain.
-			return Created{}, undo, fmt.Errorf("wardrobe: create the item: %w", err)
+			return Created{}, undo, fmt.Errorf("wardrobe: create the upload: %w", err)
 		}
 		// The commit did not report success: it may have been done, or may
 		// still be done (a database finishes a commit it has begun).
-		found, lookErr := u.created(ctx, up.UserID, itemID)
+		found, lookErr := u.lookUp(ctx, up.UserID, uploadID)
 		if found == nil { // not there (yet), or the look-up failed too
 			lookup := "not found"
 			if lookErr != nil {
 				lookup = lookErr.Error()
 			}
-			u.log.Error("wardrobe: an upload's item may or may not exist; its files are left to the sweep",
-				"userId", up.UserID, "itemId", itemID, "err", err.Error(), "lookup", lookup)
+			u.log.Error("wardrobe: an upload may or may not exist; its files are left to the sweep",
+				"userId", up.UserID, "uploadId", uploadID, "err", err.Error(), "lookup", lookup)
 			return Created{}, undo, fmt.Errorf("%w: %w", ErrOutcomeUnknown, err)
 		}
-		u.log.Warn("wardrobe: an upload's transaction reported a failure after its commit", "userId", up.UserID, "itemId", itemID, "err", err.Error())
-		item = *found
+		u.log.Warn("wardrobe: an upload's transaction reported a failure after its commit", "userId", up.UserID, "uploadId", uploadID, "err", err.Error())
+		accepted = *found
 	}
-	return Created{Item: item, Detection: detection}, undo, nil
+	return Created{Upload: accepted}, undo, nil
+}
+
+// truncatedName is name cut to at most limit characters.
+func truncatedName(name string, limit int) string {
+	if utf8.RuneCountInString(name) <= limit {
+		return name
+	}
+	return string([]rune(name)[:limit])
+}
+
+// acceptedOf is an upload's row as its user sees it.
+func acceptedOf(row store.WardrobeUpload) Accepted {
+	return Accepted{
+		ID: row.ID, State: row.State, Reason: row.Reason, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
+		Image: Image{
+			ID: row.ID, StorageKey: row.StorageKey, DisplayKey: &row.DisplayKey, ThumbnailKey: &row.ThumbnailKey,
+			IsPrimary: true, Width: &row.Width, Height: &row.Height,
+		},
+	}
+}
+
+// accepted is the user's upload id as it is now: the upload, or the item it
+// became (UploadDone); nil when neither is there.
+func (u *Uploads) accepted(ctx context.Context, userID, id string) (*Accepted, error) {
+	q := store.New(u.pool)
+	row, err := q.WardrobeUploadOfUser(ctx, store.WardrobeUploadOfUserParams{ID: id, UserID: userID})
+	if err == nil {
+		found := acceptedOf(row)
+		return &found, nil
+	}
+	if !errors.Is(err, pgx.ErrNoRows) {
+		return nil, err
+	}
+	itemRow, err := q.WardrobeItemOfUser(ctx, store.WardrobeItemOfUserParams{ID: id, UserId: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	item, err := one(ctx, q, userID, itemRow)
+	if err != nil {
+		return nil, err
+	}
+	done := Accepted{ID: item.ID, State: UploadDone, CreatedAt: item.CreatedAt, UpdatedAt: item.UpdatedAt}
+	for _, img := range item.Images {
+		if img.IsPrimary || done.Image.ID == "" {
+			done.Image = img
+		}
+	}
+	return &done, nil
+}
+
+// lookUp looks an upload up after its commit failed: nil when it is not
+// there (yet). It asks with time of its own; the transaction's may be used
+// up.
+func (u *Uploads) lookUp(ctx context.Context, userID, id string) (*Accepted, error) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
+	defer cancel()
+	return u.accepted(ctx, userID, id)
 }
 
 // analysedItem is the row of the item an analysis describes.
@@ -425,26 +514,6 @@ func analysedItem(itemID, userID string, analysis vision.Analysis) store.InsertW
 		AnalysisProvider: &analysis.Provider, AnalysisModel: &analysis.Model, AnalysisVersion: &analysis.Version,
 		AnalysisRawConfidences: raw,
 	}
-}
-
-// created looks an item up after its commit failed: nil when it is not
-// there (yet). It asks with time of its own; the transaction's may be used up.
-func (u *Uploads) created(ctx context.Context, userID, itemID string) (*Item, error) {
-	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), removeTimeout)
-	defer cancel()
-	q := store.New(u.pool)
-	row, err := q.WardrobeItemOfUser(ctx, store.WardrobeItemOfUserParams{ID: itemID, UserId: userID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	item, err := one(ctx, q, userID, row)
-	if err != nil {
-		return nil, err
-	}
-	return &item, nil
 }
 
 // confidencesText is the confidences as the Next.js API stores them: a JSON

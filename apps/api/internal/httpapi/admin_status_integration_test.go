@@ -185,7 +185,8 @@ func TestTheSystemStatusShowsEveryCard(t *testing.T) {
 		"openai":    `{"calls":5,"failed":1,"medianMs":2000,"state":"ok"}`,
 		"jobs": `[{"intervalMinutes":60,"kind":"maintenance_cleanup","lastSuccessAt":"` + noon.Add(-30*time.Minute).UTC().Format(time.RFC3339) + `","state":"ok"},` +
 			`{"intervalMinutes":60,"kind":"storage_sweep","lastSuccessAt":null,"state":"unknown"},` +
-			`{"intervalMinutes":15,"kind":"ai_budget_check","lastSuccessAt":"` + noon.Add(-30*time.Minute).UTC().Format(time.RFC3339) + `","state":"ok"}]`,
+			`{"intervalMinutes":15,"kind":"ai_budget_check","lastSuccessAt":"` + noon.Add(-30*time.Minute).UTC().Format(time.RFC3339) + `","state":"ok"},` +
+			`{"intervalMinutes":60,"kind":"wardrobe_remove_rejected_uploads","lastSuccessAt":null,"state":"unknown"}]`,
 		"queue": `{"failed24h":2,"retrying":1,"waiting":2}`,
 		// No platform policy is set: the per-platform minimums are none;
 		// the server setting applies only to requests that name no
@@ -288,7 +289,7 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 		}
 		return out
 	}
-	for _, kind := range []string{"maintenance_cleanup", "storage_sweep", "ai_budget_check"} {
+	for _, kind := range []string{"maintenance_cleanup", "storage_sweep", "ai_budget_check", "wardrobe_remove_rejected_uploads"} {
 		a.riverJob(kind, "completed", at(noon.Add(-time.Minute)))
 	}
 	if got := worker(); got != "down" {
@@ -308,7 +309,7 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 	a.riverLeader(noon.Add(-3*time.Hour), noon.Add(10*time.Second))
 	a.exec(`DELETE FROM river.river_job WHERE kind = 'ai_budget_check'`)
 	a.riverJob("ai_budget_check", "completed", at(noon.Add(-30*time.Minute-time.Second)))
-	if got, w := jobs(), "ok ok down"; strings.Join(got, " ") != w {
+	if got, w := jobs(), "ok ok down ok"; strings.Join(got, " ") != w {
 		t.Errorf("a budget check late by over twice its interval: %v, want %s", got, w)
 	}
 	if got := worker(); got != "down" {
@@ -320,18 +321,18 @@ func TestTheSystemStatusThresholds(t *testing.T) {
 	a.exec(`DELETE FROM river.river_job WHERE kind = 'ai_budget_check'`)
 	a.riverJob("ai_budget_check", "completed", at(noon))
 	a.riverLeader(noon.Add(-2*time.Hour+time.Second), noon.Add(10*time.Second))
-	if got, w := jobs(), "ok unknown ok"; strings.Join(got, " ") != w {
+	if got, w := jobs(), "ok unknown ok ok"; strings.Join(got, " ") != w {
 		t.Errorf("a sweep not yet run, the worker up 1:59:59: %v, want %s", got, w)
 	}
 	if got := worker(); got != "ok" {
 		t.Errorf("a job not yet run: the worker is %s, want ok", got)
 	}
 	a.riverLeader(noon.Add(-2*time.Hour), noon.Add(10*time.Second))
-	if got, w := jobs(), "ok down ok"; strings.Join(got, " ") != w {
+	if got, w := jobs(), "ok down ok ok"; strings.Join(got, " ") != w {
 		t.Errorf("a sweep not run in the worker's 2 hours: %v, want %s", got, w)
 	}
 	a.exec(`DELETE FROM river.river_leader`)
-	if got, w := jobs(), "ok down ok"; strings.Join(got, " ") != w {
+	if got, w := jobs(), "ok down ok ok"; strings.Join(got, " ") != w {
 		t.Errorf("a sweep not run and no leader: %v, want %s", got, w)
 	}
 

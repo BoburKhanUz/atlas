@@ -20,6 +20,7 @@ import (
 	"lookly/internal/golden"
 	"lookly/internal/idempotency"
 	"lookly/internal/imaging"
+	"lookly/internal/jobs"
 	"lookly/internal/quota"
 	"lookly/internal/ratelimit"
 	"lookly/internal/vision"
@@ -46,6 +47,20 @@ func mockAnalyzer(t *testing.T, pool *pgxpool.Pool) *vision.Analyzer {
 	})
 }
 
+// queue is the job queue on the world's database (River's tables made
+// on first use).
+func (w *sweepWorld) queue() *jobs.Queue {
+	w.t.Helper()
+	if _, err := jobs.Migrate(context.Background(), w.pool); err != nil {
+		w.t.Fatal(err)
+	}
+	q, err := jobs.NewQueue(w.pool, slog.New(slog.DiscardHandler))
+	if err != nil {
+		w.t.Fatal(err)
+	}
+	return q
+}
+
 // uploads is the upload use case over the world's database and storage,
 // for one user; processor nil: the real one.
 func (w *sweepWorld) uploads(processor wardrobe.Processor) (*wardrobe.Uploads, wardrobe.Upload) {
@@ -55,7 +70,7 @@ func (w *sweepWorld) uploads(processor wardrobe.Processor) (*wardrobe.Uploads, w
 		processor = imaging.NewProcessor(1)
 	}
 	u := wardrobe.NewUploads(wardrobe.UploadsConfig{
-		Pool: w.pool, Images: w.images, Processor: processor, Keys: idempotency.New(w.pool), Analyzer: mockAnalyzer(w.t, w.pool),
+		Pool: w.pool, Images: w.images, Processor: processor, Keys: idempotency.New(w.pool), Analyzer: mockAnalyzer(w.t, w.pool), Queue: w.queue(),
 		Limiter: ratelimit.New(w.pool, []byte("wardrobe-test-secret-wardrobe-test-secret")),
 		Log:     slog.New(slog.NewJSONHandler(w.log, nil)),
 	})
@@ -75,14 +90,15 @@ func (w *sweepWorld) count(sql string) int {
 }
 
 const (
-	itemRows      = `SELECT count(*) FROM "WardrobeItem"`
+	uploadRows    = `SELECT count(*) FROM "WardrobeUpload"`
+	analysisJobs  = `SELECT count(*) FROM river.river_job WHERE kind = 'wardrobe_analyse_upload'`
 	completedKeys = `SELECT count(*) FROM "IdempotencyKey" WHERE "status" = 'completed'`
 	anyKeys       = `SELECT count(*) FROM "IdempotencyKey"`
 	countedToday  = `SELECT COALESCE(sum("count"), 0)::int FROM "RateLimitBucket"`
 )
 
 // A transaction that was committed and then reported as failed (its answer
-// was lost) created the item: the upload succeeds, with its files.
+// was lost) accepted the upload: it succeeds, with its files and its job.
 func TestAnUploadWhoseCommitWasReportedAsFailedIsAnUpload(t *testing.T) {
 	t.Parallel()
 	w := newSweepWorld(t)
@@ -94,11 +110,11 @@ func TestAnUploadWhoseCommitWasReportedAsFailedIsAnUpload(t *testing.T) {
 		return errors.New("the connection broke after the commit")
 	})
 	created, err := u.Create(context.Background(), up)
-	if err != nil || created.Item.ID == "" || len(created.Item.Images) != 1 {
-		t.Fatalf("created %+v, err %v", created.Item, err)
+	if err != nil || created.Upload.ID == "" || created.Upload.State != wardrobe.UploadAnalysing {
+		t.Fatalf("created %+v, err %v", created.Upload, err)
 	}
-	if w.count(itemRows) != 1 || len(w.stored()) != 3 || w.count(completedKeys) != 1 || w.count(countedToday) != 1 {
-		t.Errorf("%d items, files %v, %d completed keys, %d counted", w.count(itemRows), w.stored(), w.count(completedKeys), w.count(countedToday))
+	if w.count(uploadRows) != 1 || w.count(analysisJobs) != 1 || len(w.stored()) != 3 || w.count(completedKeys) != 1 || w.count(countedToday) != 1 {
+		t.Errorf("%d uploads, %d jobs, files %v, %d completed keys, %d counted", w.count(uploadRows), w.count(analysisJobs), w.stored(), w.count(completedKeys), w.count(countedToday))
 	}
 	if !strings.Contains(w.log.String(), "reported a failure after its commit") || !strings.Contains(w.log.String(), "the connection broke after the commit") {
 		t.Errorf("not logged: %s", w.log.String())
@@ -106,26 +122,27 @@ func TestAnUploadWhoseCommitWasReportedAsFailedIsAnUpload(t *testing.T) {
 }
 
 // A transaction that fails while the rows are written is rolled back for
-// certain, and leaves nothing: no row, no file, no claim on the key, and
-// the attempt is given back to the day.
+// certain, and leaves nothing: no row, no job, no file, no claim on the
+// key, and the attempt is given back to the day.
 func TestAnUploadWhoseRowsCannotBeWrittenLeavesNothing(t *testing.T) {
 	t.Parallel()
 	w := newSweepWorld(t)
-	w.exec(`CREATE FUNCTION refuse_images() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the disk of the database is full'; END $$`)
-	w.exec(`CREATE TRIGGER refuse_images BEFORE INSERT ON "WardrobeImage" FOR EACH ROW EXECUTE FUNCTION refuse_images()`)
 	u, up := w.uploads(nil)
+	// The upload's row is written; its job is not.
+	w.exec(`CREATE FUNCTION refuse_jobs() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the disk of the database is full'; END $$`)
+	w.exec(`CREATE TRIGGER refuse_jobs BEFORE INSERT ON river.river_job FOR EACH ROW EXECUTE FUNCTION refuse_jobs()`)
 	_, err := u.Create(context.Background(), up)
 	if err == nil || errors.Is(err, wardrobe.ErrOutcomeUnknown) || !strings.Contains(err.Error(), "the disk of the database is full") {
 		t.Fatalf("err %v", err)
 	}
-	if w.count(itemRows) != 0 || len(w.stored()) != 0 || w.count(anyKeys) != 0 || w.count(countedToday) != 0 {
-		t.Errorf("%d items, files %v, %d keys, %d counted", w.count(itemRows), w.stored(), w.count(anyKeys), w.count(countedToday))
+	if w.count(uploadRows) != 0 || len(w.stored()) != 0 || w.count(anyKeys) != 0 || w.count(countedToday) != 0 {
+		t.Errorf("%d uploads, files %v, %d keys, %d counted", w.count(uploadRows), w.stored(), w.count(anyKeys), w.count(countedToday))
 	}
 }
 
 // A commit that did not report success may still be done (a database
-// finishes a commit it has begun). The item is not there yet when it is
-// looked up: nothing is taken back, so that the item, when the commit
+// finishes a commit it has begun). The upload is not there yet when it is
+// looked up: nothing is taken back, so that the upload, when the commit
 // lands, has its files.
 func TestAnUploadWhoseCommitMayStillLandKeepsItsFiles(t *testing.T) {
 	t.Parallel()
@@ -156,9 +173,9 @@ func TestAnUploadWhoseCommitMayStillLandKeepsItsFiles(t *testing.T) {
 	// The open transaction holds the key's row: the claim cannot be
 	// released (the answer waits for that as long as the cleanup has, ten
 	// seconds), and the log says what becomes of the key.
-	if w.count(itemRows) != 0 || len(w.stored()) != 3 || w.count(countedToday) != 1 || w.count(anyKeys) != 1 || w.count(completedKeys) != 0 {
-		t.Fatalf("before the commit lands: %d items, files %v, %d counted, %d keys (%d completed)",
-			w.count(itemRows), w.stored(), w.count(countedToday), w.count(anyKeys), w.count(completedKeys))
+	if w.count(uploadRows) != 0 || len(w.stored()) != 3 || w.count(countedToday) != 1 || w.count(anyKeys) != 1 || w.count(completedKeys) != 0 {
+		t.Fatalf("before the commit lands: %d uploads, files %v, %d counted, %d keys (%d completed)",
+			w.count(uploadRows), w.stored(), w.count(countedToday), w.count(anyKeys), w.count(completedKeys))
 	}
 	for _, want := range []string{`"level":"ERROR"`, "may or may not exist", `"lookup":"not found"`} {
 		if !strings.Contains(w.log.String(), want) {
@@ -172,12 +189,12 @@ func TestAnUploadWhoseCommitMayStillLandKeepsItsFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	open = nil
-	if w.count(itemRows) != 1 || len(w.stored()) != 3 || w.count(completedKeys) != 1 {
-		t.Errorf("after the commit landed: %d items, files %v, %d completed keys", w.count(itemRows), w.stored(), w.count(completedKeys))
+	if w.count(uploadRows) != 1 || w.count(analysisJobs) != 1 || len(w.stored()) != 3 || w.count(completedKeys) != 1 {
+		t.Errorf("after the commit landed: %d uploads, %d jobs, files %v, %d completed keys", w.count(uploadRows), w.count(analysisJobs), w.stored(), w.count(completedKeys))
 	}
-	// The retry the client makes is answered with that item.
+	// The retry the client makes is answered with that upload.
 	again, err := u.Create(context.Background(), up)
-	if err != nil || !again.Replayed || len(again.Item.Images) != 1 {
+	if err != nil || !again.Replayed || again.Upload.State != wardrobe.UploadAnalysing {
 		t.Errorf("the retry: %+v, %v", again, err)
 	}
 	// Had it not landed, the files would be the sweep's an hour later.
@@ -185,7 +202,7 @@ func TestAnUploadWhoseCommitMayStillLandKeepsItsFiles(t *testing.T) {
 
 // A commit that did not report success and was lost (the database rolled
 // it back): the files stay for the sweep, and the key is free, so the
-// client's retry runs at once and creates the item, once.
+// client's retry runs at once and creates the upload, once.
 func TestAnUploadWhoseCommitWasLostCanBeRetriedAtOnce(t *testing.T) {
 	t.Parallel()
 	w := newSweepWorld(t)
@@ -211,26 +228,26 @@ func TestAnUploadWhoseCommitWasLostCanBeRetriedAtOnce(t *testing.T) {
 	if _, err := u.Create(context.Background(), up); !errors.Is(err, wardrobe.ErrOutcomeUnknown) {
 		t.Fatalf("err %v", err)
 	}
-	if w.count(itemRows) != 0 || len(w.stored()) != 3 || w.count(countedToday) != 1 || w.count(anyKeys) != 0 {
-		t.Fatalf("after the lost commit: %d items, files %v, %d counted, %d keys", w.count(itemRows), w.stored(), w.count(countedToday), w.count(anyKeys))
+	if w.count(uploadRows) != 0 || w.count(analysisJobs) != 0 || len(w.stored()) != 3 || w.count(countedToday) != 1 || w.count(anyKeys) != 0 {
+		t.Fatalf("after the lost commit: %d uploads, %d jobs, files %v, %d counted, %d keys", w.count(uploadRows), w.count(analysisJobs), w.stored(), w.count(countedToday), w.count(anyKeys))
 	}
 	if strings.Contains(w.log.String(), "not released") {
 		t.Errorf("the key was not released: %s", w.log.String())
 	}
 	lost = false
 	created, err := u.Create(context.Background(), up)
-	if err != nil || created.Replayed || len(created.Item.Images) != 1 {
+	if err != nil || created.Replayed || created.Upload.State != wardrobe.UploadAnalysing {
 		t.Fatalf("the retry: %+v, %v", created, err)
 	}
-	// One item with its three files; the first attempt's three are the
-	// sweep's, and its count stays.
-	if w.count(itemRows) != 1 || len(w.stored()) != 6 || w.count(completedKeys) != 1 || w.count(countedToday) != 2 {
-		t.Errorf("after the retry: %d items, files %v, %d completed keys, %d counted", w.count(itemRows), w.stored(), w.count(completedKeys), w.count(countedToday))
+	// One upload with its three files and its job; the first attempt's
+	// three are the sweep's, and its count stays.
+	if w.count(uploadRows) != 1 || w.count(analysisJobs) != 1 || len(w.stored()) != 6 || w.count(completedKeys) != 1 || w.count(countedToday) != 2 {
+		t.Errorf("after the retry: %d uploads, %d jobs, files %v, %d completed keys, %d counted", w.count(uploadRows), w.count(analysisJobs), w.stored(), w.count(completedKeys), w.count(countedToday))
 	}
 }
 
-// When the transaction failed and the database cannot say whether the item
-// exists, nothing is taken back: the files stay for the sweep, which asks
+// When the transaction failed and the database cannot say whether the
+// upload exists, nothing is taken back: the files stay for the sweep, which asks
 // the database before it removes anything, and the failure says so.
 func TestAnUploadWhoseOutcomeCannotBeToldKeepsItsFiles(t *testing.T) {
 	t.Parallel()
@@ -243,7 +260,7 @@ func TestAnUploadWhoseOutcomeCannotBeToldKeepsItsFiles(t *testing.T) {
 	t.Cleanup(own.Close)
 	w.user("u_one")
 	u := wardrobe.NewUploads(wardrobe.UploadsConfig{
-		Pool: own, Images: w.images, Processor: imaging.NewProcessor(1), Keys: idempotency.New(w.pool), Analyzer: mockAnalyzer(t, w.pool),
+		Pool: own, Images: w.images, Processor: imaging.NewProcessor(1), Keys: idempotency.New(w.pool), Analyzer: mockAnalyzer(t, w.pool), Queue: w.queue(),
 		Limiter: ratelimit.New(w.pool, []byte("wardrobe-test-secret-wardrobe-test-secret")),
 		Log:     slog.New(slog.NewJSONHandler(w.log, nil)),
 	})
@@ -261,10 +278,10 @@ func TestAnUploadWhoseOutcomeCannotBeToldKeepsItsFiles(t *testing.T) {
 	if !errors.Is(err, wardrobe.ErrOutcomeUnknown) || !strings.Contains(err.Error(), "the connection broke after the commit") {
 		t.Fatalf("err %v", err)
 	}
-	// The item is there in fact, and so are its files, its count and its
-	// key, which a retry is answered from.
-	if w.count(itemRows) != 1 || len(w.stored()) != 3 || w.count(countedToday) != 1 || w.count(completedKeys) != 1 {
-		t.Errorf("%d items, files %v, %d counted, %d completed keys", w.count(itemRows), w.stored(), w.count(countedToday), w.count(completedKeys))
+	// The upload is there in fact, and so are its job, its files, its
+	// count and its key, which a retry is answered from.
+	if w.count(uploadRows) != 1 || w.count(analysisJobs) != 1 || len(w.stored()) != 3 || w.count(countedToday) != 1 || w.count(completedKeys) != 1 {
+		t.Errorf("%d uploads, %d jobs, files %v, %d counted, %d completed keys", w.count(uploadRows), w.count(analysisJobs), w.stored(), w.count(countedToday), w.count(completedKeys))
 	}
 	if !strings.Contains(w.log.String(), "may or may not exist") || !strings.Contains(w.log.String(), `"lookup":"closed pool"`) {
 		t.Errorf("not logged: %s", w.log.String())
@@ -294,8 +311,8 @@ func TestADecodersPanicOnAnUploadIsLogged(t *testing.T) {
 		}
 	}
 	// It took a processing slot: counted; nothing else is left.
-	if w.count(itemRows) != 0 || len(w.stored()) != 0 || w.count(anyKeys) != 0 || w.count(countedToday) != 1 {
-		t.Errorf("%d items, files %v, %d keys, %d counted", w.count(itemRows), w.stored(), w.count(anyKeys), w.count(countedToday))
+	if w.count(uploadRows) != 0 || len(w.stored()) != 0 || w.count(anyKeys) != 0 || w.count(countedToday) != 1 {
+		t.Errorf("%d uploads, files %v, %d keys, %d counted", w.count(uploadRows), w.stored(), w.count(anyKeys), w.count(countedToday))
 	}
 	// An ordinary refusal is not logged as one.
 	quiet := newSweepWorld(t)

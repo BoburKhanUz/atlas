@@ -387,10 +387,22 @@ the correction body (`WardrobePatchBody`) by the Next.js schemas' golden cases.
   `bodyLimit` and `timeout`). Then, in order: the idempotency claim
   (`internal/idempotency`: the Next.js API's rows and request hash), the item limit
   (1000), the day's count (100 a day of Uzbekistan time, in the rate limiter), the
-  picture (`internal/imaging`), the three files, the mock's detection
-  (`internal/vision`), and one transaction that locks the user, checks the item limit
-  again, creates the item and its image row and completes the claim. A failure at any
-  step gives back what was taken before it: the files, the day's count, the claim.
+  picture (`internal/imaging`), the three files, the analysis admission
+  (`internal/vision`: the route, the blur check, the day's analysis unit), and one
+  transaction that locks the user, checks the item limit again (items and uploads),
+  creates the upload row (`WardrobeUpload`) and its analysis job and completes the
+  claim. The answer is 202 with the upload, analysing (`docs/plan/B12.md`). A failure
+  at any step gives back what was taken before it: the files, the day's count, the
+  unit, the claim.
+- **Analysis** (`wardrobe.Analyses`, job `wardrobe_analyse_upload` in its own worker
+  queue): the worker analyses the stored master and, in one transaction, turns the
+  upload into the item with the same id (done), marks it rejected (not one garment, or
+  a picture the provider refused) or, after its last attempt, failed (the unit is
+  given back in the same transaction when it was not used). `GET /wardrobe/uploads`
+  lists what is not an item yet; `POST /wardrobe/uploads/{id}/retry` analyses a failed
+  upload again; `DELETE /wardrobe/items/{id}` also removes an upload (a job that finds
+  it gone writes nothing). Rejected uploads older than a week are removed hourly
+  (`wardrobe_remove_rejected_uploads`, 500 a run).
 - **Answers** have the Next.js serializer's shape (`serializeWardrobeItem`): lists
   decoded, times with milliseconds, images as signed links (`url` is the display
   variant, or the master for an image from before the variants). Storage keys never

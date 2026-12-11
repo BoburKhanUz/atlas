@@ -1,13 +1,18 @@
 import { expect, test } from './fixtures'
-import { garment, signUpMobile, storedFilesOf, upload } from './helpers'
+import { analysed, garment, send, signUpMobile, storedFilesOf, upload } from './helpers'
 
-/** The wardrobe: upload with the mock analysis, the list, a correction, the pictures, removal. */
+/** The wardrobe: an upload accepted and analysed by the worker, the list, a correction, the pictures, removal. */
 test.describe('wardrobe', () => {
-  test('an upload is analysed, listed, corrected, shown and removed', async ({ api }) => {
+  test('an upload is accepted, analysed, listed, corrected, shown and removed', async ({ api }) => {
     const s = await signUpMobile(api, 'wr')
-    const created = await upload(api, s, 'shirt', `api-e2e-${Date.now()}`)
-    const { item, detection } = created.body as { item: { id: string; primaryImage: { url: string } }; detection: { category: string; mock: boolean } }
-    expect(detection).toMatchObject({ category: 'shirt', mock: true })
+    const accepted = await send(api, s, 'shirt', `api-e2e-${Date.now()}`)
+    const upload = accepted.body.upload as { id: string; state: string; image: { url: string } }
+    expect(upload.state).toBe('analysing')
+    expect((await api.get(upload.image.url)).status).toBe(200)
+    const item = await analysed(api, s, upload.id)
+    expect(item.category).toBe('shirt')
+    const uploads = await api.get('/api/v1/wardrobe/uploads', { bearer: s.accessToken })
+    expect([uploads.status, uploads.body.uploads]).toEqual([200, []])
 
     const list = await api.get('/api/v1/wardrobe/items?category=shirt&limit=10', { bearer: s.accessToken })
     expect(list.status).toBe(200)
@@ -33,10 +38,10 @@ test.describe('wardrobe', () => {
   test('the same Idempotency-Key gives the first answer again; another body under it is refused', async ({ api }) => {
     const s = await signUpMobile(api, 'idem')
     const key = `api-e2e-idem-${Date.now()}`
-    const first = await upload(api, s, 'jeans', key)
-    const replay = await upload(api, s, 'jeans', key)
+    const first = await send(api, s, 'jeans', key)
+    const replay = await send(api, s, 'jeans', key)
     expect(replay.headers['idempotent-replayed']).toBe('true')
-    expect((replay.body.item as { id: string }).id).toBe((first.body.item as { id: string }).id)
+    expect((replay.body.upload as { id: string }).id).toBe((first.body.upload as { id: string }).id)
     const other = await api.post('/api/v1/wardrobe/items', {
       bearer: s.accessToken, headers: { 'Idempotency-Key': key }, multipart: { file: await garment('black-coat.png', [20, 20, 20]) },
     })
@@ -47,7 +52,7 @@ test.describe('wardrobe', () => {
   test('another user’s item is not found, and a file that is no picture is refused', async ({ api }) => {
     const owner = await signUpMobile(api, 'own')
     const stranger = await signUpMobile(api, 'str')
-    const { item } = (await upload(api, owner, 'sneaker')).body as { item: { id: string } }
+    const item = await upload(api, owner, 'sneaker')
     for (const call of [
       api.get(`/api/v1/wardrobe/items/${item.id}`, { bearer: stranger.accessToken }),
       api.patch(`/api/v1/wardrobe/items/${item.id}`, { bearer: stranger.accessToken, data: { fit: 'slim' } }),

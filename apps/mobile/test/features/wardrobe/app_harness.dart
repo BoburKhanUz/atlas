@@ -27,7 +27,8 @@ class App {
   GoRouter get router => container.read(routerProvider);
   String get location => router.routerDelegate.currentConfiguration.uri.toString();
 
-  /// Replies for GET/PATCH/DELETE of one item (default: the stored item).
+  /// Replies for GET/PATCH/DELETE of one item (default: the stored item,
+  /// or the item an accepted upload became).
   FakeReply? Function(String id, SentRequest r)? item;
 
   Future<void> start({FakeReply Function(SentRequest)? wardrobe, List<Override> overrides = const []}) async {
@@ -37,7 +38,7 @@ class App {
           item?.call(id, r) ??
           (r.method == 'DELETE'
               ? JsonReply(200, {'ok': true})
-              : JsonReply(200, {'item': itemJson(id, corrected: id == 'a')}));
+              : JsonReply(200, {'item': h.backend.analysed[id] ?? itemJson(id, corrected: id == 'a')}));
     }
     h.backend.handlers['/api/v1/media/users/u1/a_thumb.webp'] = (r) =>
         BytesReply(200, fixtureBytes('plain_landscape.jpg'));

@@ -17,7 +17,7 @@ Status: **implemented behind configuration, not evaluated.** Gemini and OpenAI a
 
 The file name is never sent to a provider (it only feeds the development mock), and no storage URL is ever sent: providers receive the prepared bytes only.
 
-With `AI_VISION_PROVIDER=mock` (development, e2e, local Docker) steps 3–7 are replaced by the previous deterministic mock, no quota is used and `detection.mock` is `true`.
+With `AI_VISION_PROVIDER=mock` (development, e2e, local Docker) steps 3–7 are replaced by the previous deterministic mock, no quota is used and the item records `mock` as its analysis provider.
 
 ## Outcomes
 
@@ -37,7 +37,7 @@ A released key can be reused: the mobile app retries `AI_UNAVAILABLE` with the s
 ## Confidence
 
 - Raw model confidences are stored unchanged in `WardrobeItem.analysisRawConfidences` (JSON).
-- **They are not calibrated.** Until a calibration table exists, the confidences presented to clients (`WardrobeItem.confidences`, `detection.confidences`) are capped at `UNCALIBRATED_MAX_CONFIDENCE = 0.69`, just below the clients' 0.70 "high" band, so no real-provider attribute is shown as high confidence.
+- **They are not calibrated.** Until a calibration table exists, the confidences presented to clients (`WardrobeItem.confidences`; until B12 also the upload's `detection.confidence`) are capped at `UNCALIBRATED_MAX_CONFIDENCE = 0.69`, just below the clients' 0.70 "high" band, so no real-provider attribute is shown as high confidence.
 - Colour cross-check (`color-check.ts`; every threshold is a named constant there):
   - The centre 60 % of the prepared image is sampled at 48×48 and each pixel is mapped to the nearest catalog colour.
   - Support = share of pixels in the primary colour's family (`COLOR_FAMILIES`).
@@ -48,7 +48,7 @@ These thresholds are first guesses and must be tuned with the harness below.
 
 ## Stored metadata
 
-Migration `20261008000000_wardrobe_analysis_metadata` adds nullable `analysisProvider`, `analysisModel`, `analysisVersion`, `analyzedAt` and `analysisRawConfidences` to `WardrobeItem`, and labels every existing row explicitly as the mock (`mock` / `mock-vision` / `pre-4.1`, `analyzedAt = createdAt`). `detection.mock` is derived from `analysisProvider` (`mock` or null → true).
+Migration `20261008000000_wardrobe_analysis_metadata` adds nullable `analysisProvider`, `analysisModel`, `analysisVersion`, `analyzedAt` and `analysisRawConfidences` to `WardrobeItem`, and labels every existing row explicitly as the mock (`mock` / `mock-vision` / `pre-4.1`, `analyzedAt = createdAt`). Until B12 the upload's `detection.mock` was derived from `analysisProvider` (`mock` or null → true); since B12 the upload answers 202 without a detection (`docs/plan/B12.md`).
 
 Rollback: `docs/database/rollback/down-wardrobe-analysis-metadata.sql`, run before `down-ai-usage.sql` (see `docs/database/cutover.md`). It drops only the five columns; items and their attributes stay.
 

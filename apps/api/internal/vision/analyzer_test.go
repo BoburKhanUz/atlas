@@ -41,8 +41,12 @@ func TestTheOwnersSwitchAnalysesWithoutAI(t *testing.T) {
 		Allowed: func(context.Context) bool { return false },
 		Log:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	})
-	got, err := a.Analyze(context.Background(), vision.Request{UserID: "u1", HintName: "shirt.jpg"})
-	if err != nil || got.Provider != vision.MockProvider || provider.asked != 0 {
+	admission, err := a.Admit(context.Background(), "u1", nil)
+	if err != nil || !admission.Mock || admission.Disabled != ai.AdminDisabled || admission.Charge.Allowed {
+		t.Fatalf("admission %+v, err %v", admission, err)
+	}
+	got, err := a.AnalyzeStored(context.Background(), vision.Stored{UserID: "u1", HintName: "shirt.jpg", Mock: admission.Mock})
+	if err != nil || got.Provider != vision.MockProvider || got.Used || provider.asked != 0 {
 		t.Fatalf("analysis %+v, err %v, provider asked %d times", got, err, provider.asked)
 	}
 	if len(monitor.requests) != 1 || monitor.requests[0].Outcome != "disabled" || monitor.requests[0].Reason != ai.AdminDisabled {

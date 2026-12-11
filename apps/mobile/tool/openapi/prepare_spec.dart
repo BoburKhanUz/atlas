@@ -11,7 +11,7 @@
 // changed for binary content.
 //
 // Second limitation: the generator turns a non-string `const` (e.g.
-// `Detection.mock: {type: boolean, const: true}`, `OkResponse.ok`) into a
+// `OkResponse.ok: {type: boolean, const: true}`) into a
 // *string* enum whose only wire value is "true", so the real JSON boolean
 // decodes as "unknown". For generation only, such a `const` is relaxed to its
 // plain type (`{type: boolean}`); the value stays documented in the contract

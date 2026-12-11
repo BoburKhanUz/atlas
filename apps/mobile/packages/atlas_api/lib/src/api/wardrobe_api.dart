@@ -16,6 +16,7 @@ import 'package:atlas_api/src/model/wardrobe_item_response.dart';
 import 'package:atlas_api/src/model/wardrobe_list_response.dart';
 import 'package:atlas_api/src/model/wardrobe_patch_response.dart';
 import 'package:atlas_api/src/model/wardrobe_stats_response.dart';
+import 'package:atlas_api/src/model/wardrobe_upload_list_response.dart';
 import 'package:atlas_api/src/model/wardrobe_upload_response.dart';
 
 class WardrobeApi {
@@ -25,7 +26,7 @@ class WardrobeApi {
 
   const WardrobeApi(this._dio, this._serializers);
 
-  /// Upload a garment photo; returns the item with detected attributes
+  /// Upload a garment photo; returns the upload, whose garment analysis runs in the background
   ///
   ///
   /// Parameters:
@@ -122,8 +123,8 @@ class WardrobeApi {
     );
   }
 
-  /// Delete an item and its images
-  ///
+  /// Delete an item and its images, or an upload that is not an item yet
+  /// Deleting an upload still analysing does not give its unit of the day&#39;s analyses back: the AI may already be looking at it.
   ///
   /// Parameters:
   /// * [id] - Resource id
@@ -202,7 +203,7 @@ class WardrobeApi {
   }
 
   /// One wardrobe item
-  ///
+  /// An upload that is not an item yet answers 404.
   ///
   /// Parameters:
   /// * [id] - Resource id
@@ -440,8 +441,161 @@ class WardrobeApi {
     );
   }
 
-  /// Correct detected attributes (recorded in correctionLog)
+  /// The user&#39;s uploads that are not items yet, newest first (at most 100)
+  /// An app polls this while uploads are analysing. An upload leaves the list when its analysis is done (it is the item with the same id then) or when it is deleted.
   ///
+  /// Parameters:
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [WardrobeUploadListResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<WardrobeUploadListResponse>> listWardrobeUploads({
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/wardrobe/uploads';
+    final _options = Options(
+      method: r'GET',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{
+        'secure': <Map<String, String>>[
+          {'type': 'apiKey', 'name': 'cookieAuth', 'keyName': 'atlas_at', 'where': ''},
+          {'type': 'http', 'scheme': 'bearer', 'name': 'bearerAuth'},
+        ],
+        ...?extra,
+      },
+      validateStatus: validateStatus,
+    );
+
+    final _response = await _dio.request<Object>(
+      _path,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    WardrobeUploadListResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(WardrobeUploadListResponse))
+                as WardrobeUploadListResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<WardrobeUploadListResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// Analyse a failed upload again; takes a unit of the day&#39;s analyses
+  ///
+  ///
+  /// Parameters:
+  /// * [id] - Resource id
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [WardrobeUploadResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<WardrobeUploadResponse>> retryWardrobeUpload({
+    required String id,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/wardrobe/uploads/{id}/retry'.replaceAll(
+      '{'
+      r'id'
+      '}',
+      encodeQueryParameter(_serializers, id, const FullType(String)).toString(),
+    );
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{
+        'secure': <Map<String, String>>[
+          {'type': 'apiKey', 'name': 'cookieAuth', 'keyName': 'atlas_at', 'where': ''},
+          {'type': 'http', 'scheme': 'bearer', 'name': 'bearerAuth'},
+        ],
+        ...?extra,
+      },
+      validateStatus: validateStatus,
+    );
+
+    final _response = await _dio.request<Object>(
+      _path,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    WardrobeUploadResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(WardrobeUploadResponse))
+                as WardrobeUploadResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<WardrobeUploadResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// Correct detected attributes (recorded in correctionLog)
+  /// An upload that is not an item yet answers 404.
   ///
   /// Parameters:
   /// * [id] - Resource id

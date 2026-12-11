@@ -104,11 +104,13 @@ Class | Method | HTTP request | Description
 [*StylistApi*](doc/StylistApi.md) | [**listConversations**](doc/StylistApi.md#listconversations) | **GET** /api/v1/stylist/conversations | Recent stylist conversations (50)
 [*StylistApi*](doc/StylistApi.md) | [**saveStylistOutfit**](doc/StylistApi.md#savestylistoutfit) | **POST** /api/v1/stylist/messages/{id}/outfit | Save the items of one of the caller&#39;s stylist answers as an outfit
 [*StylistApi*](doc/StylistApi.md) | [**stylistChat**](doc/StylistApi.md#stylistchat) | **POST** /api/v1/stylist/chat | Send a message to the AI stylist. The user message and the answer are stored together, only when the turn succeeds: any error (incl. 503 AI_UNAVAILABLE and 429 AI_QUOTA_EXCEEDED) stores nothing. An unknown or foreign conversationId is 404 (never a new conversation).
-[*WardrobeApi*](doc/WardrobeApi.md) | [**createWardrobeItem**](doc/WardrobeApi.md#createwardrobeitem) | **POST** /api/v1/wardrobe/items | Upload a garment photo; returns the item with detected attributes
-[*WardrobeApi*](doc/WardrobeApi.md) | [**deleteWardrobeItem**](doc/WardrobeApi.md#deletewardrobeitem) | **DELETE** /api/v1/wardrobe/items/{id} | Delete an item and its images
+[*WardrobeApi*](doc/WardrobeApi.md) | [**createWardrobeItem**](doc/WardrobeApi.md#createwardrobeitem) | **POST** /api/v1/wardrobe/items | Upload a garment photo; returns the upload, whose garment analysis runs in the background
+[*WardrobeApi*](doc/WardrobeApi.md) | [**deleteWardrobeItem**](doc/WardrobeApi.md#deletewardrobeitem) | **DELETE** /api/v1/wardrobe/items/{id} | Delete an item and its images, or an upload that is not an item yet
 [*WardrobeApi*](doc/WardrobeApi.md) | [**getWardrobeItem**](doc/WardrobeApi.md#getwardrobeitem) | **GET** /api/v1/wardrobe/items/{id} | One wardrobe item
 [*WardrobeApi*](doc/WardrobeApi.md) | [**getWardrobeStats**](doc/WardrobeApi.md#getwardrobestats) | **GET** /api/v1/wardrobe/stats | The caller&#39;s wardrobe statistics: counts per category and main colour, the current season, the balance score (docs/plan/G1.md)
 [*WardrobeApi*](doc/WardrobeApi.md) | [**listWardrobeItems**](doc/WardrobeApi.md#listwardrobeitems) | **GET** /api/v1/wardrobe/items | Wardrobe items, newest first (cursor pagination)
+[*WardrobeApi*](doc/WardrobeApi.md) | [**listWardrobeUploads**](doc/WardrobeApi.md#listwardrobeuploads) | **GET** /api/v1/wardrobe/uploads | The user&#39;s uploads that are not items yet, newest first (at most 100)
+[*WardrobeApi*](doc/WardrobeApi.md) | [**retryWardrobeUpload**](doc/WardrobeApi.md#retrywardrobeupload) | **POST** /api/v1/wardrobe/uploads/{id}/retry | Analyse a failed upload again; takes a unit of the day&#39;s analyses
 [*WardrobeApi*](doc/WardrobeApi.md) | [**updateWardrobeItem**](doc/WardrobeApi.md#updatewardrobeitem) | **PATCH** /api/v1/wardrobe/items/{id} | Correct detected attributes (recorded in correctionLog)
 [*WeatherApi*](doc/WeatherApi.md) | [**getCurrentWeather**](doc/WeatherApi.md#getcurrentweather) | **GET** /api/v1/weather/current | Current weather (cached 30 min per ~1 km cell)
 
@@ -141,7 +143,6 @@ Class | Method | HTTP request | Description
  - [ConversationResponseConversation](doc/ConversationResponseConversation.md)
  - [ConversationResponseConversationMessagesInner](doc/ConversationResponseConversationMessagesInner.md)
  - [CorrectionLogEntry](doc/CorrectionLogEntry.md)
- - [Detection](doc/Detection.md)
  - [ErrorResponse](doc/ErrorResponse.md)
  - [ErrorResponseDetailsInner](doc/ErrorResponseDetailsInner.md)
  - [HealthResponse](doc/HealthResponse.md)
@@ -225,6 +226,8 @@ Class | Method | HTTP request | Description
  - [WardrobeStatsResponse](doc/WardrobeStatsResponse.md)
  - [WardrobeStatsSeason](doc/WardrobeStatsSeason.md)
  - [WardrobeStatsTip](doc/WardrobeStatsTip.md)
+ - [WardrobeUpload](doc/WardrobeUpload.md)
+ - [WardrobeUploadListResponse](doc/WardrobeUploadListResponse.md)
  - [WardrobeUploadResponse](doc/WardrobeUploadResponse.md)
  - [WeatherQuery](doc/WeatherQuery.md)
  - [WeatherResponse](doc/WeatherResponse.md)

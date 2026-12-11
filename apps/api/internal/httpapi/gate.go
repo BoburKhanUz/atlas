@@ -210,6 +210,8 @@ var routes = map[string]routeRule{
 	"GET /api/v1/wardrobe/stats":                {},
 	"PATCH /api/v1/wardrobe/items/{id}":         {itemID: true, body: WardrobePatchBody},
 	"DELETE /api/v1/wardrobe/items/{id}":        {itemID: true},
+	"GET /api/v1/wardrobe/uploads":              {},
+	"POST /api/v1/wardrobe/uploads/{id}/retry":  {itemID: true},
 	"GET /api/v1/weather/current":               {query: WeatherQuery},
 	"POST /api/v1/outfits/generate":             {body: OutfitGenerateBody},
 	"GET /api/v1/outfits":                       {query: OutfitListQuery},

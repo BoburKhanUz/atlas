@@ -453,7 +453,7 @@ class _Upload extends ConsumerWidget {
                       child: Semantics(
                         liveRegion: true,
                         child: Text(
-                          WardrobeMessages.uploadFailed(state.failure),
+                          WardrobeMessages.failed(state),
                           key: const Key('add.failure'),
                           style: text.bodyMedium?.copyWith(color: AtlasColors.error),
                         ),

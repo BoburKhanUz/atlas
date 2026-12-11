@@ -764,9 +764,10 @@ func (e AdminSignInStepStep) Valid() bool {
 
 // Defines values for AdminStatusJobKind.
 const (
-	AiBudgetCheck      AdminStatusJobKind = "ai_budget_check"
-	MaintenanceCleanup AdminStatusJobKind = "maintenance_cleanup"
-	StorageSweep       AdminStatusJobKind = "storage_sweep"
+	AiBudgetCheck                 AdminStatusJobKind = "ai_budget_check"
+	MaintenanceCleanup            AdminStatusJobKind = "maintenance_cleanup"
+	StorageSweep                  AdminStatusJobKind = "storage_sweep"
+	WardrobeRemoveRejectedUploads AdminStatusJobKind = "wardrobe_remove_rejected_uploads"
 )
 
 // Valid indicates whether the value is a known member of the AdminStatusJobKind enum.
@@ -777,6 +778,8 @@ func (e AdminStatusJobKind) Valid() bool {
 	case MaintenanceCleanup:
 		return true
 	case StorageSweep:
+		return true
+	case WardrobeRemoveRejectedUploads:
 		return true
 	default:
 		return false
@@ -2418,6 +2421,57 @@ func (e WardrobeStatsTipCode) Valid() bool {
 	}
 }
 
+// Defines values for WardrobeUploadReason.
+const (
+	AiUnavailable    WardrobeUploadReason = "ai_unavailable"
+	ImageRejected    WardrobeUploadReason = "image_rejected"
+	MultipleGarments WardrobeUploadReason = "multiple_garments"
+	NoGarment        WardrobeUploadReason = "no_garment"
+	Unclear          WardrobeUploadReason = "unclear"
+)
+
+// Valid indicates whether the value is a known member of the WardrobeUploadReason enum.
+func (e WardrobeUploadReason) Valid() bool {
+	switch e {
+	case AiUnavailable:
+		return true
+	case ImageRejected:
+		return true
+	case MultipleGarments:
+		return true
+	case NoGarment:
+		return true
+	case Unclear:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WardrobeUploadState.
+const (
+	WardrobeUploadStateAnalysing WardrobeUploadState = "analysing"
+	WardrobeUploadStateDone      WardrobeUploadState = "done"
+	WardrobeUploadStateFailed    WardrobeUploadState = "failed"
+	WardrobeUploadStateRejected  WardrobeUploadState = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the WardrobeUploadState enum.
+func (e WardrobeUploadState) Valid() bool {
+	switch e {
+	case WardrobeUploadStateAnalysing:
+		return true
+	case WardrobeUploadStateDone:
+		return true
+	case WardrobeUploadStateFailed:
+		return true
+	case WardrobeUploadStateRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetAdminAiCentreParamsPeriod.
 const (
 	GetAdminAiCentreParamsPeriodN30d  GetAdminAiCentreParamsPeriod = "30d"
@@ -3684,7 +3738,7 @@ type AdminSignInStepStep string
 type AdminStatusJob struct {
 	IntervalMinutes int `json:"intervalMinutes"`
 
-	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check.
+	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the removal of rejected uploads kept a week.
 	Kind          AdminStatusJobKind           `json:"kind"`
 	LastSuccessAt nullable.Nullable[time.Time] `json:"lastSuccessAt"`
 
@@ -3692,7 +3746,7 @@ type AdminStatusJob struct {
 	State AdminStatusState `json:"state"`
 }
 
-// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check.
+// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the removal of rejected uploads kept a week.
 type AdminStatusJobKind string
 
 // AdminStatusState A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
@@ -4264,25 +4318,6 @@ type CorrectionLogEntry struct {
 	Field string    `json:"field"`
 	From  string    `json:"from"`
 	To    string    `json:"to"`
-}
-
-// Detection Attributes detected from the photo
-type Detection struct {
-	Category   string                    `json:"category"`
-	Colors     []string                  `json:"colors"`
-	Confidence map[string]float64        `json:"confidence"`
-	Fit        nullable.Nullable[string] `json:"fit"`
-	Formality  nullable.Nullable[string] `json:"formality"`
-	Gender     nullable.Nullable[string] `json:"gender"`
-	Material   nullable.Nullable[string] `json:"material"`
-
-	// Mock true when the deterministic development mock produced the attributes; false for a real vision provider
-	Mock         bool                      `json:"mock"`
-	Pattern      nullable.Nullable[string] `json:"pattern"`
-	Season       []string                  `json:"season"`
-	SleeveLength nullable.Nullable[string] `json:"sleeveLength"`
-	Style        nullable.Nullable[string] `json:"style"`
-	Subcategory  nullable.Nullable[string] `json:"subcategory"`
 }
 
 // ErrorResponse Every error response. Clients branch on `code`, never on `error`.
@@ -5152,11 +5187,44 @@ type WardrobeStatsTip struct {
 // WardrobeStatsTipCode add_kind: kinds holds the one kind the wardrobe lacks; season_gap: kinds holds what the current season lacks and has no add_kind tip of its own (no season_gap when none is left); the others have no kinds
 type WardrobeStatsTipCode string
 
+// WardrobeUpload A photo accepted for the wardrobe that is not an item yet (docs/plan/B12.md). Its garment analysis runs in the background; an upload that is done leaves GET /wardrobe/uploads and is read as the item with the same id.
+type WardrobeUpload struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Id The upload's id, and the id of the item it becomes
+	Id string `json:"id"`
+
+	// Image A stored garment image. The full-resolution master is never exposed.
+	Image ImageObject `json:"image"`
+
+	// Message What to tell the user about a failed or rejected upload, in Uzbek; null otherwise
+	Message nullable.Nullable[string] `json:"message"`
+
+	// Reason Why a failed or rejected upload ended without an item; null otherwise
+	Reason nullable.Nullable[WardrobeUploadReason] `json:"reason"`
+
+	// State analysing: the analysis runs, or waits to be tried again. failed: the AI failed after the server's retries; POST /wardrobe/uploads/{id}/retry starts it again. rejected: the photo is not one garment, or could not be analysed; delete it once its message is shown (it is removed a week later otherwise). done: only in a replayed upload: the upload is the item with this id now.
+	State     WardrobeUploadState `json:"state"`
+	UpdatedAt time.Time           `json:"updatedAt"`
+}
+
+// WardrobeUploadReason defines model for WardrobeUpload.Reason.
+type WardrobeUploadReason string
+
+// WardrobeUploadState analysing: the analysis runs, or waits to be tried again. failed: the AI failed after the server's retries; POST /wardrobe/uploads/{id}/retry starts it again. rejected: the photo is not one garment, or could not be analysed; delete it once its message is shown (it is removed a week later otherwise). done: only in a replayed upload: the upload is the item with this id now.
+type WardrobeUploadState string
+
+// WardrobeUploadListResponse defines model for WardrobeUploadListResponse.
+type WardrobeUploadListResponse struct {
+	// HasMore More uploads exist than the 100 newest listed
+	HasMore bool             `json:"hasMore"`
+	Uploads []WardrobeUpload `json:"uploads"`
+}
+
 // WardrobeUploadResponse defines model for WardrobeUploadResponse.
 type WardrobeUploadResponse struct {
-	// Detection Attributes detected from the photo
-	Detection Detection    `json:"detection"`
-	Item      WardrobeItem `json:"item"`
+	// Upload A photo accepted for the wardrobe that is not an item yet (docs/plan/B12.md). Its garment analysis runs in the background; an upload that is done leaves GET /wardrobe/uploads and is read as the item with the same id.
+	Upload WardrobeUpload `json:"upload"`
 }
 
 // WeatherResponse defines model for WeatherResponse.
@@ -5832,10 +5900,10 @@ type ServerInterface interface {
 	// ListWardrobeItems Wardrobe items, newest first (cursor pagination)
 	// (GET /api/v1/wardrobe/items)
 	ListWardrobeItems(w http.ResponseWriter, r *http.Request, params ListWardrobeItemsParams)
-	// CreateWardrobeItem Upload a garment photo; returns the item with detected attributes
+	// CreateWardrobeItem Upload a garment photo; returns the upload, whose garment analysis runs in the background
 	// (POST /api/v1/wardrobe/items)
 	CreateWardrobeItem(w http.ResponseWriter, r *http.Request, params CreateWardrobeItemParams)
-	// DeleteWardrobeItem Delete an item and its images
+	// DeleteWardrobeItem Delete an item and its images, or an upload that is not an item yet
 	// (DELETE /api/v1/wardrobe/items/{id})
 	DeleteWardrobeItem(w http.ResponseWriter, r *http.Request, id string)
 	// GetWardrobeItem One wardrobe item
@@ -5847,6 +5915,12 @@ type ServerInterface interface {
 	// GetWardrobeStats The caller's wardrobe statistics: counts per category and main colour, the current season, the balance score (docs/plan/G1.md)
 	// (GET /api/v1/wardrobe/stats)
 	GetWardrobeStats(w http.ResponseWriter, r *http.Request)
+	// ListWardrobeUploads The user's uploads that are not items yet, newest first (at most 100)
+	// (GET /api/v1/wardrobe/uploads)
+	ListWardrobeUploads(w http.ResponseWriter, r *http.Request)
+	// RetryWardrobeUpload Analyse a failed upload again; takes a unit of the day's analyses
+	// (POST /api/v1/wardrobe/uploads/{id}/retry)
+	RetryWardrobeUpload(w http.ResponseWriter, r *http.Request, id string)
 	// GetCurrentWeather Current weather (cached 30 min per ~1 km cell)
 	// (GET /api/v1/weather/current)
 	GetCurrentWeather(w http.ResponseWriter, r *http.Request, params GetCurrentWeatherParams)
@@ -7756,6 +7830,46 @@ func (siw *ServerInterfaceWrapper) GetWardrobeStats(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// ListWardrobeUploads operation middleware
+func (siw *ServerInterfaceWrapper) ListWardrobeUploads(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWardrobeUploads(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryWardrobeUpload operation middleware
+func (siw *ServerInterfaceWrapper) RetryWardrobeUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryWardrobeUpload(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCurrentWeather operation middleware
 func (siw *ServerInterfaceWrapper) GetCurrentWeather(w http.ResponseWriter, r *http.Request) {
 
@@ -7990,6 +8104,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/wardrobe/items/{id}", wrapper.GetWardrobeItem)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/wardrobe/items/{id}", wrapper.UpdateWardrobeItem)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/wardrobe/stats", wrapper.GetWardrobeStats)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/wardrobe/uploads", wrapper.ListWardrobeUploads)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/wardrobe/uploads/{id}/retry", wrapper.RetryWardrobeUpload)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/weather/current", wrapper.GetCurrentWeather)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/status", wrapper.GetAdminStatus)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/settings/mobile-app", wrapper.PutAdminMobileAppSettings)
@@ -16404,16 +16520,16 @@ type CreateWardrobeItemResponseObject interface {
 	VisitCreateWardrobeItemResponse(w http.ResponseWriter) error
 }
 
-type CreateWardrobeItem201ResponseHeaders struct {
+type CreateWardrobeItem202ResponseHeaders struct {
 	IdempotentReplayed *string
 }
 
-type CreateWardrobeItem201JSONResponse struct {
+type CreateWardrobeItem202JSONResponse struct {
 	Body    WardrobeUploadResponse
-	Headers CreateWardrobeItem201ResponseHeaders
+	Headers CreateWardrobeItem202ResponseHeaders
 }
 
-func (response CreateWardrobeItem201JSONResponse) VisitCreateWardrobeItemResponse(w http.ResponseWriter) error {
+func (response CreateWardrobeItem202JSONResponse) VisitCreateWardrobeItemResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -16423,7 +16539,7 @@ func (response CreateWardrobeItem201JSONResponse) VisitCreateWardrobeItemRespons
 	if response.Headers.IdempotentReplayed != nil {
 		w.Header().Set("Idempotent-Replayed", fmt.Sprint(*response.Headers.IdempotentReplayed))
 	}
-	w.WriteHeader(201)
+	w.WriteHeader(202)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -17132,6 +17248,261 @@ func (response GetWardrobeStats503JSONResponse) VisitGetWardrobeStatsResponse(w 
 	return err
 }
 
+type ListWardrobeUploadsRequestObject struct {
+}
+
+type ListWardrobeUploadsResponseObject interface {
+	VisitListWardrobeUploadsResponse(w http.ResponseWriter) error
+}
+
+type ListWardrobeUploads200JSONResponse WardrobeUploadListResponse
+
+func (response ListWardrobeUploads200JSONResponse) VisitListWardrobeUploadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWardrobeUploads401JSONResponse ErrorResponse
+
+func (response ListWardrobeUploads401JSONResponse) VisitListWardrobeUploadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWardrobeUploads403JSONResponse ErrorResponse
+
+func (response ListWardrobeUploads403JSONResponse) VisitListWardrobeUploadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWardrobeUploads426JSONResponse ErrorResponse
+
+func (response ListWardrobeUploads426JSONResponse) VisitListWardrobeUploadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWardrobeUploads500JSONResponse ErrorResponse
+
+func (response ListWardrobeUploads500JSONResponse) VisitListWardrobeUploadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListWardrobeUploads503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ListWardrobeUploads503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ListWardrobeUploads503ResponseHeaders
+}
+
+func (response ListWardrobeUploads503JSONResponse) VisitListWardrobeUploadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryWardrobeUploadRequestObject struct {
+	Id string `json:"id"`
+}
+
+type RetryWardrobeUploadResponseObject interface {
+	VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error
+}
+
+type RetryWardrobeUpload202JSONResponse WardrobeUploadResponse
+
+func (response RetryWardrobeUpload202JSONResponse) VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryWardrobeUpload401JSONResponse ErrorResponse
+
+func (response RetryWardrobeUpload401JSONResponse) VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryWardrobeUpload403JSONResponse ErrorResponse
+
+func (response RetryWardrobeUpload403JSONResponse) VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryWardrobeUpload404JSONResponse ErrorResponse
+
+func (response RetryWardrobeUpload404JSONResponse) VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryWardrobeUpload409JSONResponse ErrorResponse
+
+func (response RetryWardrobeUpload409JSONResponse) VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryWardrobeUpload426JSONResponse ErrorResponse
+
+func (response RetryWardrobeUpload426JSONResponse) VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryWardrobeUpload429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RetryWardrobeUpload429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RetryWardrobeUpload429ResponseHeaders
+}
+
+func (response RetryWardrobeUpload429JSONResponse) VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryWardrobeUpload500JSONResponse ErrorResponse
+
+func (response RetryWardrobeUpload500JSONResponse) VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryWardrobeUpload503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RetryWardrobeUpload503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RetryWardrobeUpload503ResponseHeaders
+}
+
+func (response RetryWardrobeUpload503JSONResponse) VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetCurrentWeatherRequestObject struct {
 	Params GetCurrentWeatherParams
 }
@@ -17499,10 +17870,10 @@ type StrictServerInterface interface {
 	// ListWardrobeItems Wardrobe items, newest first (cursor pagination)
 	// (GET /api/v1/wardrobe/items)
 	ListWardrobeItems(ctx context.Context, request ListWardrobeItemsRequestObject) (ListWardrobeItemsResponseObject, error)
-	// CreateWardrobeItem Upload a garment photo; returns the item with detected attributes
+	// CreateWardrobeItem Upload a garment photo; returns the upload, whose garment analysis runs in the background
 	// (POST /api/v1/wardrobe/items)
 	CreateWardrobeItem(ctx context.Context, request CreateWardrobeItemRequestObject) (CreateWardrobeItemResponseObject, error)
-	// DeleteWardrobeItem Delete an item and its images
+	// DeleteWardrobeItem Delete an item and its images, or an upload that is not an item yet
 	// (DELETE /api/v1/wardrobe/items/{id})
 	DeleteWardrobeItem(ctx context.Context, request DeleteWardrobeItemRequestObject) (DeleteWardrobeItemResponseObject, error)
 	// GetWardrobeItem One wardrobe item
@@ -17514,6 +17885,12 @@ type StrictServerInterface interface {
 	// GetWardrobeStats The caller's wardrobe statistics: counts per category and main colour, the current season, the balance score (docs/plan/G1.md)
 	// (GET /api/v1/wardrobe/stats)
 	GetWardrobeStats(ctx context.Context, request GetWardrobeStatsRequestObject) (GetWardrobeStatsResponseObject, error)
+	// ListWardrobeUploads The user's uploads that are not items yet, newest first (at most 100)
+	// (GET /api/v1/wardrobe/uploads)
+	ListWardrobeUploads(ctx context.Context, request ListWardrobeUploadsRequestObject) (ListWardrobeUploadsResponseObject, error)
+	// RetryWardrobeUpload Analyse a failed upload again; takes a unit of the day's analyses
+	// (POST /api/v1/wardrobe/uploads/{id}/retry)
+	RetryWardrobeUpload(ctx context.Context, request RetryWardrobeUploadRequestObject) (RetryWardrobeUploadResponseObject, error)
 	// GetCurrentWeather Current weather (cached 30 min per ~1 km cell)
 	// (GET /api/v1/weather/current)
 	GetCurrentWeather(ctx context.Context, request GetCurrentWeatherRequestObject) (GetCurrentWeatherResponseObject, error)
@@ -19817,6 +20194,56 @@ func (sh *strictHandler) GetWardrobeStats(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetWardrobeStatsResponseObject); ok {
 		if err := validResponse.VisitGetWardrobeStatsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListWardrobeUploads operation middleware
+func (sh *strictHandler) ListWardrobeUploads(w http.ResponseWriter, r *http.Request) {
+	var request ListWardrobeUploadsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListWardrobeUploads(ctx, request.(ListWardrobeUploadsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListWardrobeUploads")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListWardrobeUploadsResponseObject); ok {
+		if err := validResponse.VisitListWardrobeUploadsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RetryWardrobeUpload operation middleware
+func (sh *strictHandler) RetryWardrobeUpload(w http.ResponseWriter, r *http.Request, id string) {
+	var request RetryWardrobeUploadRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RetryWardrobeUpload(ctx, request.(RetryWardrobeUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RetryWardrobeUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RetryWardrobeUploadResponseObject); ok {
+		if err := validResponse.VisitRetryWardrobeUploadResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

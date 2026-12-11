@@ -38,7 +38,7 @@ const (
 	msgBadForm         = "Yaroqsiz forma ma’lumotlari"
 	msgNoFile          = "Rasm fayli topilmadi"
 	msgImageTooLarge   = "Rasm hajmi 8 MB dan oshmasligi kerak"
-	msgReplayGone      = "Bu so‘rov bilan yaratilgan buyum o‘chirilgan"
+	msgReplayGone      = "Bu so‘rov bilan yuklangan rasm o‘chirilgan"
 	msgBusy            = "Server hozir band. Birozdan so‘ng qayta urinib ko‘ring."
 )
 
@@ -136,9 +136,9 @@ func FormHeaders(r *http.Request) *apierr.Error {
 	return nil
 }
 
-// CreateWardrobeItem: an uploaded picture becomes an item with its detected
-// attributes. A retry with the same Idempotency-Key answers with the item
-// the first request created.
+// CreateWardrobeItem: an uploaded picture is stored and accepted as an
+// upload, whose garment analysis runs in the worker (docs/plan/B12.md). A
+// retry with the same Idempotency-Key answers with that upload as it is now.
 func (s *Server) CreateWardrobeItem(ctx context.Context, request contract.CreateWardrobeItemRequestObject) (contract.CreateWardrobeItemResponseObject, error) {
 	id, ok := identityFrom(ctx)
 	if !ok {
@@ -180,10 +180,92 @@ func (s *Server) CreateWardrobeItem(ctx context.Context, request contract.Create
 		}
 		return nil, uploadError(err)
 	}
-	return uploadResponse{
-		body:     uploadBody{Item: s.itemBody(created.Item), Detection: detectionBodyOf(created.Detection)},
-		replayed: created.Replayed,
-	}, nil
+	return uploadResponse{body: acceptedResponse{Upload: s.acceptedBody(created.Upload)}, replayed: created.Replayed}, nil
+}
+
+// ListWardrobeUploads: the caller's uploads that are not items yet.
+func (s *Server) ListWardrobeUploads(ctx context.Context, _ contract.ListWardrobeUploadsRequestObject) (contract.ListWardrobeUploadsResponseObject, error) {
+	id, ok := identityFrom(ctx)
+	if !ok {
+		return nil, apierr.New(apierr.Unauthorized)
+	}
+	uploads, more, err := s.s.Uploads.List(ctx, id.UserID)
+	if err != nil {
+		return nil, err
+	}
+	body := uploadListBody{Uploads: make([]acceptedBody, len(uploads)), HasMore: more}
+	for i, up := range uploads {
+		body.Uploads[i] = s.acceptedBody(up)
+	}
+	return uploadListResponse{body}, nil
+}
+
+// RetryWardrobeUpload: a failed upload of the caller's analysed again.
+func (s *Server) RetryWardrobeUpload(ctx context.Context, request contract.RetryWardrobeUploadRequestObject) (contract.RetryWardrobeUploadResponseObject, error) {
+	id, ok := identityFrom(ctx)
+	if !ok {
+		return nil, apierr.New(apierr.Unauthorized)
+	}
+	retried, err := s.s.Uploads.Retry(ctx, id.UserID, itemID(request.Id))
+	var failure *vision.Failure
+	switch {
+	case err == nil:
+		return retryResponse{acceptedResponse{Upload: s.acceptedBody(retried)}}, nil
+	case errors.Is(err, wardrobe.ErrNotFound):
+		return nil, apierr.New(apierr.NotFound)
+	case errors.Is(err, wardrobe.ErrNotFailed):
+		return nil, apierr.With(apierr.Conflict, msgNotFailed)
+	case errors.As(err, &failure):
+		return nil, analysisError(failure)
+	}
+	return nil, err
+}
+
+// msgNotFailed: a retry of an upload that is analysing or rejected.
+const msgNotFailed = "Bu rasm hozir tahlil qilinmoqda yoki kiyim deb tanilmagan."
+
+// uploadMessages say what became of a failed or rejected upload.
+var uploadMessages = map[string]string{
+	wardrobe.ReasonAIUnavailable: "Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.",
+	wardrobe.ReasonImageRejected: msgImageNotAnalysable,
+	vision.MultipleGarments:      notAGarmentMessages[vision.MultipleGarments],
+	vision.NoGarment:             notAGarmentMessages[vision.NoGarment],
+	vision.Unclear:               notAGarmentMessages[vision.Unclear],
+}
+
+// acceptedBody is an upload in the contract's shape.
+type acceptedBody struct {
+	ID        string    `json:"id"`
+	State     string    `json:"state"`
+	Reason    *string   `json:"reason"`
+	Message   *string   `json:"message"`
+	Image     imageBody `json:"image"`
+	CreatedAt string    `json:"createdAt"`
+	UpdatedAt string    `json:"updatedAt"`
+}
+
+func (s *Server) acceptedBody(up wardrobe.Accepted) acceptedBody {
+	body := acceptedBody{
+		ID: up.ID, State: up.State, Reason: up.Reason, Image: s.imageBody(up.Image, s.now()),
+		CreatedAt: isoMillis(up.CreatedAt), UpdatedAt: isoMillis(up.UpdatedAt),
+	}
+	if up.Reason != nil {
+		message, ok := uploadMessages[*up.Reason]
+		if !ok {
+			message = msgImageNotAnalysable
+		}
+		body.Message = &message
+	}
+	return body
+}
+
+type acceptedResponse struct {
+	Upload acceptedBody `json:"upload"`
+}
+
+type uploadListBody struct {
+	Uploads []acceptedBody `json:"uploads"`
+	HasMore bool           `json:"hasMore"`
 }
 
 func isDeclaredImage(contentType string) bool {
@@ -385,38 +467,8 @@ func readUploadForm(reader *multipart.Reader) (uploadForm, *apierr.Error) {
 	}
 }
 
-// detectionBody is a detection in the Next.js API's shape.
-type detectionBody struct {
-	Category     string             `json:"category"`
-	Subcategory  *string            `json:"subcategory"`
-	Colors       []string           `json:"colors"`
-	Pattern      *string            `json:"pattern"`
-	Material     *string            `json:"material"`
-	SleeveLength *string            `json:"sleeveLength"`
-	Fit          *string            `json:"fit"`
-	Style        *string            `json:"style"`
-	Season       []string           `json:"season"`
-	Gender       *string            `json:"gender"`
-	Formality    *string            `json:"formality"`
-	Confidence   map[string]float64 `json:"confidence"`
-	Mock         bool               `json:"mock"`
-}
-
-func detectionBodyOf(d vision.Detection) detectionBody {
-	return detectionBody{
-		Category: d.Category, Subcategory: d.Subcategory, Colors: d.Colors, Pattern: d.Pattern, Material: d.Material,
-		SleeveLength: d.SleeveLength, Fit: d.Fit, Style: d.Style, Season: d.Season, Gender: d.Gender, Formality: d.Formality,
-		Confidence: d.Confidence, Mock: d.Mock,
-	}
-}
-
-type uploadBody struct {
-	Item      wardrobeItemBody `json:"item"`
-	Detection detectionBody    `json:"detection"`
-}
-
 type uploadResponse struct {
-	body     uploadBody
+	body     acceptedResponse
 	replayed bool
 }
 
@@ -424,5 +476,17 @@ func (r uploadResponse) VisitCreateWardrobeItemResponse(w http.ResponseWriter) e
 	if r.replayed {
 		w.Header().Set("Idempotent-Replayed", "true")
 	}
-	return writeJSON(w, http.StatusCreated, r.body)
+	return writeJSON(w, http.StatusAccepted, r.body)
+}
+
+type uploadListResponse struct{ body uploadListBody }
+
+func (r uploadListResponse) VisitListWardrobeUploadsResponse(w http.ResponseWriter) error {
+	return writeJSON(w, http.StatusOK, r.body)
+}
+
+type retryResponse struct{ body acceptedResponse }
+
+func (r retryResponse) VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error {
+	return writeJSON(w, http.StatusAccepted, r.body)
 }

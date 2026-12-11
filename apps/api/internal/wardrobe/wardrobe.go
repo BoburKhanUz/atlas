@@ -153,18 +153,29 @@ func (s *Service) Correct(ctx context.Context, userID, id string, p Patch) (Item
 }
 
 // Delete removes an item of the user's with its image rows and outfit
-// entries, then its image files. The files go after the rows are gone: one
-// that cannot be removed is logged and left to the sweep, and the item is
-// deleted all the same. ErrNotFound when there is none.
+// entries, or an upload of the user's that is not an item yet, then its
+// image files. The files go after the rows are gone: one that cannot be
+// removed is logged and left to the sweep, and the item is deleted all the
+// same. ErrNotFound when there is neither. An upload still analysing keeps
+// its unit of the day's analyses used (the AI may be looking at it); its
+// job finds it gone and writes nothing.
 func (s *Service) Delete(ctx context.Context, userID, id string) error {
 	var keys []string
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		if _, err := q.LockWardrobeItemOfUser(ctx, store.LockWardrobeItemOfUserParams{ID: id, UserId: userID}); err != nil {
+			if !errors.Is(err, pgx.ErrNoRows) {
+				return err
+			}
+			up, err := q.LockWardrobeUploadOfUser(ctx, store.LockWardrobeUploadOfUserParams{ID: id, UserID: userID})
 			if errors.Is(err, pgx.ErrNoRows) {
 				return ErrNotFound
 			}
-			return err
+			if err != nil {
+				return err
+			}
+			keys = []string{up.StorageKey, up.DisplayKey, up.ThumbnailKey}
+			return q.DeleteWardrobeUpload(ctx, id)
 		}
 		images, err := q.WardrobeImagesOfItems(ctx, store.WardrobeImagesOfItemsParams{UserID: userID, ItemIds: []string{id}})
 		if err != nil {

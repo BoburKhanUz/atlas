@@ -48,21 +48,14 @@ Map<String, Object?> wardrobeListJson() => {
 };
 
 Map<String, Object?> wardrobeUploadJson() => {
-  'item': wardrobeItemJson(),
-  'detection': {
-    'category': 'shirt',
-    'subcategory': 'tshirt',
-    'colors': ['white'],
-    'pattern': 'solid',
-    'material': 'cotton',
-    'sleeveLength': 'short',
-    'fit': null,
-    'style': 'casual',
-    'season': ['summer'],
-    'gender': null,
-    'formality': 'casual',
-    'confidence': {'category': 0.92},
-    'mock': true, // contract: const true
+  'upload': {
+    'id': 'item-1',
+    'state': 'analysing',
+    'reason': null,
+    'message': null,
+    'image': imageJson(),
+    'createdAt': '2026-10-05T10:00:00.000Z',
+    'updatedAt': '2026-10-05T10:00:00.000Z',
   },
 };
 

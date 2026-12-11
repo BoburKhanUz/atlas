@@ -1,8 +1,8 @@
 import 'package:atlas_api/atlas_api.dart' as api;
 
-import '../domain/upload_result.dart';
 import '../domain/wardrobe_item.dart';
 import '../domain/wardrobe_stats.dart';
+import '../domain/wardrobe_upload.dart';
 
 /// The wardrobe's domain item for a generated API item. Values are copied
 /// as they are: unknown catalog ids from a newer server stay, the images
@@ -42,22 +42,28 @@ ItemImage _imageOf(api.ImageObject o) => ItemImage(
   height: o.height,
 );
 
-/// The analysis the upload answered with (the contract's `detection`),
-/// copied as it is.
-ItemAnalysis itemAnalysisOf(api.Detection d) => ItemAnalysis(
-  category: d.category,
-  subcategory: d.subcategory,
-  colors: d.colors.toList(),
-  pattern: d.pattern,
-  material: d.material,
-  style: d.style,
-  season: d.season.toList(),
-  sleeveLength: d.sleeveLength,
-  fit: d.fit,
-  formality: d.formality,
-  gender: d.gender,
-  confidence: d.confidence.toMap(),
-  mock: d.mock,
+/// The domain upload for a generated upload. A state a newer server sends
+/// that this app does not know reads as analysing (the app keeps waiting);
+/// an unknown reason reads as none.
+WardrobeUpload wardrobeUploadOf(api.WardrobeUpload u) => WardrobeUpload(
+  id: u.id,
+  state: switch (u.state) {
+    api.WardrobeUploadStateEnum.failed => UploadState.failed,
+    api.WardrobeUploadStateEnum.rejected => UploadState.rejected,
+    api.WardrobeUploadStateEnum.done => UploadState.done,
+    _ => UploadState.analysing,
+  },
+  reason: switch (u.reason) {
+    api.WardrobeUploadReasonEnum.aiUnavailable => UploadReason.aiUnavailable,
+    api.WardrobeUploadReasonEnum.multipleGarments => UploadReason.multipleGarments,
+    api.WardrobeUploadReasonEnum.noGarment => UploadReason.noGarment,
+    api.WardrobeUploadReasonEnum.unclear => UploadReason.unclear,
+    api.WardrobeUploadReasonEnum.imageRejected => UploadReason.imageRejected,
+    _ => null,
+  },
+  message: u.message,
+  image: _imageOf(u.image),
+  createdAt: u.createdAt,
 );
 
 /// The statistics for a generated answer. A kind, tip, level or season a

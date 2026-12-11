@@ -110,6 +110,10 @@ func (s *Service) Charge(ctx context.Context, userID string, feature ai.Feature,
 	return charge, nil
 }
 
+// Day is the day (in Uzbekistan) an allowed charge was taken from: kept
+// with what holds the unit, to give it back to that day later.
+func (c Charge) Day() pgtype.Date { return c.day }
+
 // Refund gives an allowed charge back, to the day it was taken from; reason
 // is a code for the monitoring. It never fails and does not end with the
 // request: a unit that could not be given back is logged. A charge is

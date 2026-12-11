@@ -12,7 +12,7 @@ type Status = {
   worker: { state: State; leaderUntil: string | null }
   storage: { state: State; checkMs: number | null; checkedAt: string }
   openai: { state: State; calls: number; failed: number; medianMs: number | null }
-  jobs: { kind: 'maintenance_cleanup' | 'storage_sweep' | 'ai_budget_check'; intervalMinutes: number; lastSuccessAt: string | null; state: State }[]
+  jobs: { kind: 'maintenance_cleanup' | 'storage_sweep' | 'ai_budget_check' | 'wardrobe_remove_rejected_uploads'; intervalMinutes: number; lastSuccessAt: string | null; state: State }[]
   queue: { waiting: number; retrying: number; failed24h: number }
   versions: { server: string; schema: number; minAppVersion: string | null; android: string | null; ios: string | null }
   appPolicy: { state: State; policy: 'ok' | 'stale' | 'unavailable'; since: string | null; invalidKeys: string[] }
@@ -23,6 +23,7 @@ const JOB: Record<Status['jobs'][number]['kind'], string> = {
   maintenance_cleanup: 'Eski yozuvlarni tozalash',
   storage_sweep: 'Keraksiz rasmlarni tozalash',
   ai_budget_check: 'AI byudjetini tekshirish',
+  wardrobe_remove_rejected_uploads: 'Kiyim deb tanilmagan rasmlarni o‘chirish',
 }
 const isStatus = (url: string) => new URL(url).pathname === '/api/admin/v1/status'
 
@@ -40,6 +41,7 @@ function sample(real: Status): Status {
       { kind: 'maintenance_cleanup', intervalMinutes: 60, lastSuccessAt: '2026-12-05T10:00:00Z', state: 'ok' },
       { kind: 'storage_sweep', intervalMinutes: 360, lastSuccessAt: null, state: 'down' },
       { kind: 'ai_budget_check', intervalMinutes: 15, lastSuccessAt: null, state: 'unknown' },
+      { kind: 'wardrobe_remove_rejected_uploads', intervalMinutes: 60, lastSuccessAt: '2026-12-05T10:05:00Z', state: 'ok' },
     ],
     queue: { waiting: 3, retrying: 1, failed24h: 1250 },
     versions: { server: '1.4.0', schema: 42, minAppVersion: null, android: '1.1.0', ios: null },
@@ -120,6 +122,7 @@ test.describe('admin system status', () => {
       'Eski yozuvlarni tozalashHar 1 soatda05.12.2026 15:00Ishlayapti',
       'Keraksiz rasmlarni tozalashHar 6 soatdaHozircha ma’lumot yo‘qIshlamayapti',
       'AI byudjetini tekshirishHar 15 daqiqadaHozircha ma’lumot yo‘qMa’lumot yo‘q',
+      'Kiyim deb tanilmagan rasmlarni o‘chirishHar 1 soatda05.12.2026 15:05Ishlayapti',
     ])
     const queue = card(page, 'Navbat')
     await expect(queue.getByRole('term')).toHaveText(['Kutmoqda', 'Qayta urinilmoqda', 'Xato (24 soat)'])

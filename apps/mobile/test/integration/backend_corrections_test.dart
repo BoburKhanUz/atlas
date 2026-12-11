@@ -26,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../features/wardrobe/wardrobe_fixtures.dart' show FakePicker, StubCompressor, photo;
 import '../support/fake_http.dart' show FakeNetwork;
 import '../support/fake_session.dart' show MemorySecureStore;
+import 'analysed_upload.dart';
 import 'backend_session_test.dart' show Device, registered;
 import 'backend_wardrobe_test.dart' show attempt, failureWith, prepared;
 
@@ -62,7 +63,7 @@ void main() {
     test('PATCH a field → one correction logged, wasCorrected, GET shows it; confidences unchanged', () async {
       final d = await registered();
       final repo = WardrobeRepository(d.client);
-      final item = (await repo.upload(UploadJob.create(prepared()))).item;
+      final item = await analysedUpload(repo, UploadJob.create(prepared()));
       final fit = _other(WardrobeCatalog.fits, item.fit);
       final r = await d.client.call(
         (api) => api.getWardrobeApi().updateWardrobeItem(
@@ -82,7 +83,7 @@ void main() {
     test('the app diff: changed fields only; lists set-compared; same value again → no new log entry', () async {
       final d = await registered();
       final repo = WardrobeRepository(d.client);
-      final item = (await repo.upload(UploadJob.create(prepared()))).item;
+      final item = await analysedUpload(repo, UploadJob.create(prepared()));
       final draft = ItemDraft.of(item)
           .withValue(ItemAttribute.fit, _other(WardrobeCatalog.fits, item.fit))
           .withValue(ItemAttribute.colors, item.colors.reversed.toList());
@@ -106,7 +107,7 @@ void main() {
     test('a value outside the contract is refused before any request', () async {
       final d = await registered();
       final repo = WardrobeRepository(d.client);
-      final item = (await repo.upload(UploadJob.create(prepared()))).item;
+      final item = await analysedUpload(repo, UploadJob.create(prepared()));
       final before = d.apiAdapter.counts['$_items/${item.id}'] ?? 0;
       expect(() => repo.update(item.id, {'fit': 'baggy-ish'}), throwsArgumentError);
       expect(() => repo.update(item.id, {'colors': 'white'}), throwsArgumentError);
@@ -115,7 +116,7 @@ void main() {
 
     test('PATCH another user\'s item → 404 (indistinguishable from a missing one)', () async {
       final owner = await registered();
-      final item = (await WardrobeRepository(owner.client).upload(UploadJob.create(prepared()))).item;
+      final item = await analysedUpload(WardrobeRepository(owner.client), UploadJob.create(prepared()));
       final stranger = await registered();
       final result = await attempt(() => WardrobeRepository(stranger.client).update(item.id, {'fit': 'slim'}));
       expect(result, failureWith(ApiErrorCode.notFound, 404));
@@ -125,7 +126,7 @@ void main() {
     test('PATCH across an expired access token: refresh, then the PATCH is re-sent once', () async {
       final d = await registered();
       final repo = WardrobeRepository(d.client);
-      final item = (await repo.upload(UploadJob.create(prepared()))).item;
+      final item = await analysedUpload(repo, UploadJob.create(prepared()));
       final s = d.stored!;
       final e = Device(
         kv: MemorySecureStore()

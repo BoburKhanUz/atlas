@@ -71,7 +71,7 @@ describe('the panel names every value the contract sends', () => {
     expect(Object.values(AI_PART_LABELS)).toEqual(['Kiyim tahlili', 'Obraz tushuntirishi', 'Stilist suhbati', 'Rang tahlili'])
   })
   it('scheduled jobs, as docs/plan/B8.md words them', () => {
-    expect(JOB_LABELS).toEqual({ maintenance_cleanup: 'Eski yozuvlarni tozalash', storage_sweep: 'Keraksiz rasmlarni tozalash', ai_budget_check: 'AI byudjetini tekshirish' })
+    expect(JOB_LABELS).toEqual({ maintenance_cleanup: 'Eski yozuvlarni tozalash', storage_sweep: 'Keraksiz rasmlarni tozalash', ai_budget_check: 'AI byudjetini tekshirish', wardrobe_remove_rejected_uploads: 'Kiyim deb tanilmagan rasmlarni o‘chirish' })
     expect(Object.keys(JOB_LABELS).sort()).toEqual([...schemas.AdminStatusJob.properties.kind.enum].sort())
   })
   it('status states and roles', () => {

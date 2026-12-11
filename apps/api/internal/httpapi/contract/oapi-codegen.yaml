@@ -50,6 +50,8 @@ output-options:
     - updateWardrobeItem
     - deleteWardrobeItem
     - createWardrobeItem
+    - listWardrobeUploads
+    - retryWardrobeUpload
     - getCurrentWeather
     - generateOutfits
     - listOutfits

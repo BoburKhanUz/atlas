@@ -13,6 +13,16 @@ abstract final class WardrobeMessages {
   /// the analysis is down): the same upload can be sent again.
   static const uploadBusy = 'Xizmat hozir band. Birozdan so‘ng qayta urinib ko‘ring.';
 
+  /// The photo was accepted, but its analysis failed after the server's
+  /// retries (the server's text when it sent one).
+  static const analysisFailed = 'Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  /// The text of the failed phase: a failed request, or a failed analysis.
+  static String failed(AddItemState s) => switch (s) {
+    AddItemState(failure: null, failedUpload: final upload?) => upload.message ?? analysisFailed,
+    _ => uploadFailed(s.failure),
+  };
+
   /// The text for an upload that failed and can be tried again.
   static String uploadFailed(ApiFailure? failure) => switch (failure) {
     CancelledFailure() => uploadCancelled,
@@ -35,6 +45,7 @@ abstract final class WardrobeMessages {
     RejectReason.notAGarment => 'Rasmda kiyim topilmadi. Kiyim, poyabzal, sumka yoki aksessuarni suratga oling.',
     RejectReason.multipleGarments => 'Rasmda bir nechta kiyim bor. Har bir kiyimni alohida suratga oling.',
     RejectReason.unclearPhoto => 'Rasm aniq emas. Kiyimni yorug‘ joyda, aniq qilib suratga oling.',
+    RejectReason.imageRejected => 'Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang.',
     RejectReason.aiQuota => 'Bugungi limit tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.',
     RejectReason.accessDenied =>
       source == PhotoSource.camera

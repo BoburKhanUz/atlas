@@ -74,9 +74,8 @@ void main() {
         setView(tester);
         final app = App(tester);
         await app.start(
-          wardrobe: (r) => r.method == 'POST'
-              ? (upload?.call(r) ?? JsonReply(201, uploadJson('new-1')))
-              : JsonReply(200, pageJson(const ['a'])),
+          wardrobe: (r) =>
+              r.method == 'POST' ? (upload?.call(r) ?? accepted('new-1')) : JsonReply(200, pageJson(const ['a'])),
           overrides: overrides,
         );
         await app.tap(find.byKey(const Key('wardrobe.add')));
@@ -130,6 +129,31 @@ void main() {
         await app.settle();
       });
 
+      testWidgets('a failed analysis: the server\'s text, "Qayta urinish" analyses it again', (tester) async {
+        final app = await open(tester);
+        const text = 'Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';
+        app.h.backend.script(P.uploads, [
+          JsonReply(200, {
+            'uploads': [acceptedUploadJson('new-1', state: 'failed', reason: 'ai_unavailable', message: text)],
+            'hasMore': false,
+          }),
+          JsonReply(200, {'uploads': <Object>[], 'hasMore': false}),
+        ]);
+        app.h.backend.script(P.retryUpload('new-1'), [
+          JsonReply(202, {'upload': acceptedUploadJson('new-1')}),
+        ]);
+        await app.tap(find.byKey(const Key('add.camera')));
+        await app.tap(find.byKey(const Key('add.upload')));
+        expect(tester.widget<Text>(find.byKey(const Key('add.failure'))).data, text);
+        expect(tester.takeException(), isNull);
+        expectWhole(tester, 'analysis failed');
+        await expectReachable(tester, 'add.retry', h - bottom, 'analysis failed');
+        await app.tap(find.byKey(const Key('add.retry')));
+        expect(find.byKey(const Key('add.completed')), findsOneWidget);
+        expect(app.h.backend.calls(P.retryUpload('new-1')), 1);
+        expect(app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST'), hasLength(1));
+      });
+
       testWidgets('a failed upload: the reason, "Qayta urinish" and another photo', (tester) async {
         final app = await open(tester, upload: (_) => TransportFailure(DioExceptionType.connectionError));
         await app.tap(find.byKey(const Key('add.camera')));
@@ -146,7 +170,7 @@ void main() {
         ('added, to check', const {'category': 0.92, 'color': 0.9, 'fit': 0.15, 'gender': 0.3}),
       ]) {
         testWidgets('$step: the badge, the photo sent, the attributes and three buttons', (tester) async {
-          final app = await open(tester, upload: (_) => JsonReply(201, uploadJson('new-1', confidences: confidences)));
+          final app = await open(tester, upload: (_) => accepted('new-1', confidences: confidences));
           await app.tap(find.byKey(const Key('add.gallery')));
           await app.tap(find.byKey(const Key('add.upload')));
           expect(find.byKey(Key(confidences.isEmpty ? 'add.completed' : 'add.needsCorrection')), findsOneWidget);
@@ -180,7 +204,7 @@ void main() {
       wardrobe: (r) {
         if (r.method != 'POST') return JsonReply(200, pageJson(stored ? const ['new-1', 'a'] : const ['a']));
         stored = true;
-        return JsonReply(201, uploadJson('new-1'));
+        return accepted('new-1');
       },
     );
     await app.tap(find.byKey(const Key('wardrobe.add')));
@@ -207,7 +231,7 @@ void main() {
       wardrobe: (r) {
         if (r.method != 'POST') return JsonReply(200, pageJson(stored ? const ['new-1', 'a'] : const ['a']));
         stored = true;
-        return JsonReply(201, uploadJson('new-1'));
+        return accepted('new-1');
       },
     );
     app.router.go(AtlasRoutes.wardrobeAdd);

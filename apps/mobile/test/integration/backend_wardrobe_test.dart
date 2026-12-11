@@ -13,11 +13,13 @@ import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_repository.dart';
+import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_upload.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_session.dart' show MemorySecureStore;
 import '../support/jpeg_fixtures.dart';
+import 'analysed_upload.dart';
 import 'backend_session_test.dart' show Device, registered;
 
 final _base = Platform.environment['ATLAS_IT_BASE_URL'];
@@ -45,21 +47,21 @@ Matcher failureWith(ApiErrorCode code, int status) =>
 
 void main() {
   group('real backend: wardrobe', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
-    test('upload → detection → list → detail → delete → 404', () async {
+    test('upload → accepted → analysed → list → detail → delete → 404', () async {
       final d = await registered();
       final repo = WardrobeRepository(d.client);
       final job = UploadJob.create(prepared());
       final result = await repo.upload(job);
       expect(result.replayed, isFalse);
-      expect(result.item.id, isNotEmpty);
-      expect(result.analysis.mock, isTrue, reason: 'contract: mock vision for now');
-      expect(result.item.images, isNotEmpty);
+      expect(result.upload.id, isNotEmpty);
+      expect(result.upload.state, UploadState.analysing);
+      final analysed = await analysedItem(repo, result.upload.id);
+      expect(analysed.images, isNotEmpty);
+      expect(await repo.uploads(), isEmpty, reason: 'an analysed upload is an item');
       final list = await repo.list();
-      expect(list.items.map((i) => i.id), [result.item.id]);
-      final item = await repo.get(result.item.id);
-      expect(item.category, result.item.category);
-      await repo.delete(result.item.id);
-      expect(await attempt(() => repo.get(result.item.id)), failureWith(ApiErrorCode.notFound, 404));
+      expect(list.items.map((i) => i.id), [analysed.id]);
+      await repo.delete(analysed.id);
+      expect(await attempt(() => repo.get(analysed.id)), failureWith(ApiErrorCode.notFound, 404));
       expect((await repo.list()).items, isEmpty);
     });
 
@@ -68,9 +70,11 @@ void main() {
       final repo = WardrobeRepository(d.client);
       final job = UploadJob.create(prepared());
       final first = await repo.upload(job);
+      await analysedItem(repo, first.upload.id);
       final second = await repo.upload(job);
       expect(second.replayed, isTrue);
-      expect(second.item.id, first.item.id);
+      expect(second.upload.id, first.upload.id);
+      expect(second.upload.state, UploadState.done);
       expect((await repo.list()).items, hasLength(1));
     });
 
@@ -114,7 +118,7 @@ void main() {
       final d = await registered();
       final repo = WardrobeRepository(d.client);
       for (var i = 0; i < 3; i++) {
-        await repo.upload(UploadJob.create(prepared(name: 'item$i.jpg')));
+        await analysedUpload(repo, UploadJob.create(prepared(name: 'item$i.jpg')));
       }
       final p1 = await d.client.call((api) => api.getWardrobeApi().listWardrobeItems(limit: 2));
       expect(p1.items, hasLength(2));
@@ -133,7 +137,7 @@ void main() {
     test('signed media: display + thumbnail load without Bearer; tampered or altered URLs fail', () async {
       final d = await registered();
       final repo = WardrobeRepository(d.client);
-      final item = (await repo.upload(UploadJob.create(prepared()))).item;
+      final item = await analysedUpload(repo, UploadJob.create(prepared()));
       final image = item.primaryImage!;
       Future<Response<List<int>>> get(String url) =>
           d.client.dio.get<List<int>>(url, options: Options(responseType: ResponseType.bytes));
@@ -182,7 +186,8 @@ void main() {
       await Future<void>.delayed(const Duration(seconds: 11));
       final repo = WardrobeRepository(e.client);
       final result = await repo.upload(UploadJob.create(prepared()));
-      expect(result.item.id, isNotEmpty);
+      expect(result.upload.id, isNotEmpty);
+      await analysedItem(repo, result.upload.id);
       expect(e.refreshCalls, 1);
       expect(e.apiAdapter.counts['/api/v1/wardrobe/items'], 2, reason: '401, then the re-sent upload');
       expect((await repo.list()).items, hasLength(1), reason: 'one item, not two');

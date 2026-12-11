@@ -7,9 +7,62 @@ package store
 
 import (
 	"context"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const deleteRejectedWardrobeUploads = `-- name: DeleteRejectedWardrobeUploads :many
+DELETE FROM "WardrobeUpload"
+ WHERE "id" IN (SELECT up."id" FROM "WardrobeUpload" up
+                 WHERE up."state" = 'rejected' AND up."updatedAt" < $1
+                 ORDER BY up."updatedAt"
+                 LIMIT $2
+                   FOR UPDATE SKIP LOCKED)
+RETURNING "id", "userId", "storageKey", "displayKey", "thumbnailKey"
+`
+
+type DeleteRejectedWardrobeUploadsParams struct {
+	Before   time.Time
+	RowLimit int32
+}
+
+type DeleteRejectedWardrobeUploadsRow struct {
+	ID           string
+	UserId       string
+	StorageKey   string
+	DisplayKey   string
+	ThumbnailKey string
+}
+
+// The rejected uploads last changed before the given time, at most
+// row_limit of them, oldest first ("WardrobeUpload_rejected_updatedAt_idx");
+// an upload another transaction holds is left for the next run.
+func (q *Queries) DeleteRejectedWardrobeUploads(ctx context.Context, arg DeleteRejectedWardrobeUploadsParams) ([]DeleteRejectedWardrobeUploadsRow, error) {
+	rows, err := q.db.Query(ctx, deleteRejectedWardrobeUploads, arg.Before, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []DeleteRejectedWardrobeUploadsRow
+	for rows.Next() {
+		var i DeleteRejectedWardrobeUploadsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserId,
+			&i.StorageKey,
+			&i.DisplayKey,
+			&i.ThumbnailKey,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
 
 const deleteWardrobeUpload = `-- name: DeleteWardrobeUpload :exec
 DELETE FROM "WardrobeUpload" WHERE "id" = $1
@@ -88,6 +141,92 @@ func (q *Queries) InsertWardrobeUpload(ctx context.Context, arg InsertWardrobeUp
 	return err
 }
 
+const listWardrobeUploadsOfUser = `-- name: ListWardrobeUploadsOfUser :many
+SELECT id, "userId", state, reason, "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName", "chargedDay", "createdAt", "updatedAt" FROM "WardrobeUpload"
+ WHERE "userId" = $1
+ ORDER BY "createdAt" DESC, "id" DESC
+ LIMIT $2
+`
+
+type ListWardrobeUploadsOfUserParams struct {
+	UserID   string
+	RowLimit int32
+}
+
+// The user's uploads, newest first ("WardrobeUpload_userId_createdAt_id_idx").
+func (q *Queries) ListWardrobeUploadsOfUser(ctx context.Context, arg ListWardrobeUploadsOfUserParams) ([]WardrobeUpload, error) {
+	rows, err := q.db.Query(ctx, listWardrobeUploadsOfUser, arg.UserID, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WardrobeUpload
+	for rows.Next() {
+		var i WardrobeUpload
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserId,
+			&i.State,
+			&i.Reason,
+			&i.StorageKey,
+			&i.DisplayKey,
+			&i.ThumbnailKey,
+			&i.Width,
+			&i.Height,
+			&i.MimeType,
+			&i.Bytes,
+			&i.Sha256,
+			&i.Sample,
+			&i.HintName,
+			&i.ChargedDay,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const lockWardrobeUploadOfUser = `-- name: LockWardrobeUploadOfUser :one
+SELECT id, "userId", state, reason, "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName", "chargedDay", "createdAt", "updatedAt" FROM "WardrobeUpload" WHERE "id" = $1 AND "userId" = $2 FOR UPDATE
+`
+
+type LockWardrobeUploadOfUserParams struct {
+	ID     string
+	UserID string
+}
+
+// The same, locked until the transaction ends.
+func (q *Queries) LockWardrobeUploadOfUser(ctx context.Context, arg LockWardrobeUploadOfUserParams) (WardrobeUpload, error) {
+	row := q.db.QueryRow(ctx, lockWardrobeUploadOfUser, arg.ID, arg.UserID)
+	var i WardrobeUpload
+	err := row.Scan(
+		&i.ID,
+		&i.UserId,
+		&i.State,
+		&i.Reason,
+		&i.StorageKey,
+		&i.DisplayKey,
+		&i.ThumbnailKey,
+		&i.Width,
+		&i.Height,
+		&i.MimeType,
+		&i.Bytes,
+		&i.Sha256,
+		&i.Sample,
+		&i.HintName,
+		&i.ChargedDay,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
 const lockWardrobeUploadToAnalyse = `-- name: LockWardrobeUploadToAnalyse :one
 SELECT id, "userId", state, reason, "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName", "chargedDay", "createdAt", "updatedAt" FROM "WardrobeUpload" WHERE "id" = $1 AND "state" = 'analysing' FOR UPDATE
 `
@@ -96,6 +235,59 @@ SELECT id, "userId", state, reason, "storageKey", "displayKey", "thumbnailKey", 
 // upload's removal go one at a time.
 func (q *Queries) LockWardrobeUploadToAnalyse(ctx context.Context, id string) (WardrobeUpload, error) {
 	row := q.db.QueryRow(ctx, lockWardrobeUploadToAnalyse, id)
+	var i WardrobeUpload
+	err := row.Scan(
+		&i.ID,
+		&i.UserId,
+		&i.State,
+		&i.Reason,
+		&i.StorageKey,
+		&i.DisplayKey,
+		&i.ThumbnailKey,
+		&i.Width,
+		&i.Height,
+		&i.MimeType,
+		&i.Bytes,
+		&i.Sha256,
+		&i.Sample,
+		&i.HintName,
+		&i.ChargedDay,
+		&i.CreatedAt,
+		&i.UpdatedAt,
+	)
+	return i, err
+}
+
+const restartWardrobeUpload = `-- name: RestartWardrobeUpload :exec
+UPDATE "WardrobeUpload"
+   SET "state" = 'analysing', "reason" = NULL, "chargedDay" = $1, "updatedAt" = atlas_now()
+ WHERE "id" = $2
+`
+
+type RestartWardrobeUploadParams struct {
+	ChargedDay pgtype.Date
+	ID         string
+}
+
+// A failed upload analysing again, holding the unit taken for it (none for
+// the mock).
+func (q *Queries) RestartWardrobeUpload(ctx context.Context, arg RestartWardrobeUploadParams) error {
+	_, err := q.db.Exec(ctx, restartWardrobeUpload, arg.ChargedDay, arg.ID)
+	return err
+}
+
+const wardrobeUploadOfUser = `-- name: WardrobeUploadOfUser :one
+SELECT id, "userId", state, reason, "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName", "chargedDay", "createdAt", "updatedAt" FROM "WardrobeUpload" WHERE "id" = $1 AND "userId" = $2
+`
+
+type WardrobeUploadOfUserParams struct {
+	ID     string
+	UserID string
+}
+
+// An upload of the user's, in any state.
+func (q *Queries) WardrobeUploadOfUser(ctx context.Context, arg WardrobeUploadOfUserParams) (WardrobeUpload, error) {
+	row := q.db.QueryRow(ctx, wardrobeUploadOfUser, arg.ID, arg.UserID)
 	var i WardrobeUpload
 	err := row.Scan(
 		&i.ID,

@@ -40,7 +40,7 @@ void main() {
       if (r.method == 'GET') return JsonReply(200, pageJson(['n1']));
       return posts++ == 0
           ? TransportFailure(DioExceptionType.receiveTimeout)
-          : JsonReply(201, uploadJson('n1', confidences: lowConfidences), headers: {'Idempotent-Replayed': 'true'});
+          : accepted('n1', confidences: lowConfidences, headers: {'Idempotent-Replayed': 'true'});
     };
     final patchReplies = <FakeReply>[
       TransportFailure(DioExceptionType.connectionError),
@@ -66,7 +66,6 @@ void main() {
         ...appOverrides(h),
         photoPickerProvider.overrideWithValue(FakePicker(result: photo())),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor())),
-        uploadSleepProvider.overrideWithValue((_) async {}),
       ],
     );
     addTearDown(c.dispose);

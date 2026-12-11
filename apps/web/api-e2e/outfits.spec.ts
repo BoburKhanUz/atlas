@@ -45,7 +45,7 @@ test.describe('outfits', () => {
     expect(typeof generated.body.message).toBe('string')
 
     const other = await signUpMobile(api, 'other')
-    const { item } = (await upload(api, other, 'shirt')).body as { item: { id: string } }
+    const item = await upload(api, other, 'shirt')
     const foreign = await api.post('/api/v1/outfits', { bearer: s.accessToken, data: { items: [{ itemId: item.id, role: 'top' }], occasion: 'casual' } })
     expect([foreign.status, foreign.body.code]).toEqual([403, 'FORBIDDEN'])
   })

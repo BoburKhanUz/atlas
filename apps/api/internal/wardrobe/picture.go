@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"fmt"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"lookly/internal/imaging"
 	"lookly/internal/platform"
 	"lookly/internal/storage"
@@ -63,4 +65,16 @@ func (p Picture) Row(itemID string) store.InsertWardrobeImageParams {
 	row := p.row
 	row.ID, row.ItemID = platform.NewID(), itemID
 	return row
+}
+
+// UploadRow is the row of the accepted upload id of the user's that holds
+// the picture: with what the development mock reads (the picture's
+// sample, the file's name) and the day of the unit it holds (none: the
+// mock analyses it).
+func (p Picture) UploadRow(id, userID, hintName string, chargedDay pgtype.Date) store.InsertWardrobeUploadParams {
+	return store.InsertWardrobeUploadParams{
+		ID: id, UserID: userID, StorageKey: p.Master, DisplayKey: p.Display, ThumbnailKey: p.Thumbnail,
+		Width: *p.row.Width, Height: *p.row.Height, MimeType: *p.row.MimeType, Bytes: *p.row.Bytes, Sha256: *p.row.Sha256,
+		Sample: p.variants.Sample, HintName: hintName, ChargedDay: chargedDay,
+	}
 }

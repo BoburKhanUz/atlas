@@ -26,6 +26,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../support/fake_http.dart' show FakeNetwork;
 import '../support/fake_location.dart';
 import '../support/fake_session.dart' show MemorySecureStore;
+import 'analysed_upload.dart';
 import 'backend_session_test.dart' show Device, registered;
 import 'backend_wardrobe_test.dart' show attempt, failureWith, prepared;
 
@@ -39,7 +40,7 @@ Future<List<String>> outfitWardrobe(Device d) async {
   final repo = WardrobeRepository(d.client);
   final ids = <String>[];
   for (final (i, (category, sub)) in const [('shirt', 'tshirt'), ('pants', 'jeans'), ('shoes', 'sneakers')].indexed) {
-    final item = (await repo.upload(UploadJob.create(prepared(name: 'piece$i.jpg')))).item;
+    final item = await analysedUpload(repo, UploadJob.create(prepared(name: 'piece$i.jpg')));
     final updated = item.category == category && item.subcategory == sub
         ? item
         : await repo.update(item.id, {if (item.category != category) 'category': category, 'subcategory': sub});

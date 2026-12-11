@@ -37,7 +37,7 @@ Data rules:
 |---|---|
 | health and config | `/api/health` returns `ok` and the database is `ok`; the OpenAPI document is served |
 | auth | anonymous `401`; register (or log in to the dedicated account); `me` |
-| wardrobe upload and vision | 3 synthetic garments (rendered by `synthetic-vision.ts`); `detection.mock` must match the mode. Mock: exact categories. Real: a controlled `NOT_A_GARMENT` refusal is accepted and annotated. |
+| wardrobe upload and vision | 3 synthetic garments (rendered by `synthetic-vision.ts`), each accepted (202) and analysed by the worker (B12); the smoke waits until each is an item. Mock: exact categories. Real: an upload the provider rejects (`rejected`, not a garment) is accepted and annotated. |
 | colour profile | synthetic selfie, deterministic (no provider): `spring` / `warm` |
 | stylist | `200` with a non-empty answer. `503 AI_UNAVAILABLE` fails with the hint "feature off or user outside the rollout". |
 | outfit generation and AI explanation | `200`; every outfit has an explanation. Mock: `fallback: true` (deterministic). Real: `fallback: false` expected (soft assertion, reported). |
@@ -52,9 +52,9 @@ Data rules:
 | Select | `STAGING_SMOKE_PROVIDER=mock` or unset | `STAGING_SMOKE_PROVIDER=real` **and** `STAGING_SMOKE_REAL_PROVIDER_OPT_IN=1` |
 | CI | yes: the browser suite (`playwright.config.ts`, CI's e2e job) runs it against the Go server with mock providers | **never:** `smokeMode` refuses when `CI` is set, and no workflow references the staging config (asserted in `staging-smoke.test.ts`) |
 | Cost | none | the target's provider budget; about 5 billable requests per run |
-| Distinguished by | `detection.mock === true`; `ai.request` provider `mock`; no AI provider quota charged | `detection.mock === false`; real provider names; quota charged |
+| Distinguished by | `ai.request` provider `mock`; no AI provider quota charged | real provider names; quota charged |
 
-The runner never holds a provider key; it only talks to the target over HTTP. A run in one mode against a target in the other mode fails at the vision step. Verified on 2026-11-28 against a local Go server with mock providers, with its log: every step passed, the log step included.
+The runner never holds a provider key; it only talks to the target over HTTP. A run in one mode against a target in the other mode fails at the monitoring step (the providers on `ai.request`), and a mock run against a real target usually at the vision step's exact categories; without a log file the mode is not checked (B12: the upload's answer no longer says whether the mock analysed it). Verified on 2026-11-28 against a local Go server with mock providers, with its log: every step passed, the log step included.
 
 ### Running it
 

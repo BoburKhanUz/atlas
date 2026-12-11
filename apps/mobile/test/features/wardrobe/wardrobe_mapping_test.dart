@@ -5,6 +5,7 @@ import 'package:atlas_mobile/core/widgets/signed_image.dart';
 import 'package:atlas_mobile/features/wardrobe/data/upload_job.dart';
 import 'package:atlas_mobile/features/wardrobe/data/wardrobe_repository.dart';
 import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_item.dart';
+import 'package:atlas_mobile/features/wardrobe/domain/wardrobe_upload.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/item_images.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -299,45 +300,100 @@ void main() {
       expect(await repo.update('it-full', {'fit': 'slim'}), _full);
     });
 
-    test('an upload answers the item, the analysis and whether it was a replay', () async {
+    Map<String, Object?> upload(String id, String state, {String? reason, String? message}) => {
+      'id': id,
+      'state': state,
+      'reason': reason,
+      'message': message,
+      'image': {
+        'id': 'img-$id',
+        'url': 'http://api.test/api/v1/media/$id/display.webp?exp=1&sig=a',
+        'thumbnailUrl': 'http://api.test/api/v1/media/$id/thumb.webp?exp=1&sig=a',
+        'urlExpiresAt': '2026-10-06T09:00:00.000Z',
+        'isPrimary': true,
+        'width': 800,
+        'height': 1000,
+      },
+      'createdAt': '2026-10-06T08:00:00.000Z',
+      'updatedAt': '2026-10-06T08:01:00.000Z',
+    };
+
+    test('an upload answers the accepted upload and whether it was a replay', () async {
       final (repo, h) = await _repository();
       h.backend.script(P.wardrobe, [
-        JsonReply(
-          201,
-          {
-            'item': _minimalJson(),
-            'detection': {
-              'category': 'bag',
-              'subcategory': null,
-              'colors': ['black'],
-              'pattern': null,
-              'material': 'leather',
-              'sleeveLength': null,
-              'fit': null,
-              'style': 'classic',
-              'season': ['winter', 'autumn'],
-              'gender': 'unisex',
-              'formality': 'formal',
-              'confidence': {'category': 0.88, 'material': 0.4},
-              'mock': true,
-            },
-          },
-          headers: {'Idempotent-Replayed': 'true'},
-        ),
+        JsonReply(202, {'upload': upload('up-1', 'analysing')}, headers: {'Idempotent-Replayed': 'true'}),
       ]);
       final image = PreparedImage(bytes: Uint8List.fromList([1, 2, 3]), filename: 'bag.jpg', width: 1, height: 1);
       final r = await repo.upload(UploadJob.create(image));
-      expect(r.item, _minimal);
       expect(r.replayed, isTrue);
-      final a = r.analysis;
+      final u = r.upload;
+      expect((u.id, u.state, u.reason, u.message), ('up-1', UploadState.analysing, null, null));
+      expect(u.createdAt, DateTime.utc(2026, 10, 6, 8));
       expect(
-        (a.category, a.subcategory, a.pattern, a.material, a.sleeveLength, a.fit),
-        ('bag', null, null, 'leather', null, null),
+        (u.image.id, u.image.url, u.image.thumbnailUrl, u.image.isPrimary, u.image.width, u.image.height),
+        (
+          'img-up-1',
+          'http://api.test/api/v1/media/up-1/display.webp?exp=1&sig=a',
+          'http://api.test/api/v1/media/up-1/thumb.webp?exp=1&sig=a',
+          true,
+          800,
+          1000,
+        ),
       );
-      expect((a.style, a.gender, a.formality, a.mock), ('classic', 'unisex', 'formal', true));
-      expect(a.colors, ['black']);
-      expect(a.season, ['winter', 'autumn']);
-      expect(a.confidence, {'category': 0.88, 'material': 0.4});
+      expect(u.image.urlExpiresAt, DateTime.utc(2026, 10, 6, 9));
+    });
+
+    test('a first upload is not a replay', () async {
+      final (repo, h) = await _repository();
+      h.backend.script(P.wardrobe, [
+        JsonReply(202, {'upload': upload('up-1', 'analysing')}),
+      ]);
+      final image = PreparedImage(bytes: Uint8List.fromList([1, 2, 3]), filename: 'bag.jpg', width: 1, height: 1);
+      expect((await repo.upload(UploadJob.create(image))).replayed, isFalse);
+    });
+
+    test('the uploads list: every state and reason; unknown ones read as analysing and none', () async {
+      final (repo, h) = await _repository();
+      h.backend.script(P.uploads, [
+        JsonReply(200, {
+          'uploads': [
+            upload('a', 'analysing'),
+            upload('f', 'failed', reason: 'ai_unavailable', message: 'Kiyimni hozir tahlil qilib bo‘lmadi.'),
+            upload('m', 'rejected', reason: 'multiple_garments', message: 'Bir nechta kiyim.'),
+            upload('n', 'rejected', reason: 'no_garment', message: 'Kiyim yo‘q.'),
+            upload('u', 'rejected', reason: 'unclear', message: 'Aniq emas.'),
+            upload('i', 'rejected', reason: 'image_rejected', message: 'Tahlil qilib bo‘lmadi.'),
+            upload('d', 'done'),
+            upload('x', 'paused', reason: 'too_dark', message: 'Yangi holat.'),
+          ],
+          'hasMore': false,
+        }),
+      ]);
+      final list = await repo.uploads();
+      expect(
+        [for (final u in list) (u.id, u.state, u.reason, u.message)],
+        [
+          ('a', UploadState.analysing, null, null),
+          ('f', UploadState.failed, UploadReason.aiUnavailable, 'Kiyimni hozir tahlil qilib bo‘lmadi.'),
+          ('m', UploadState.rejected, UploadReason.multipleGarments, 'Bir nechta kiyim.'),
+          ('n', UploadState.rejected, UploadReason.noGarment, 'Kiyim yo‘q.'),
+          ('u', UploadState.rejected, UploadReason.unclear, 'Aniq emas.'),
+          ('i', UploadState.rejected, UploadReason.imageRejected, 'Tahlil qilib bo‘lmadi.'),
+          ('d', UploadState.done, null, null),
+          ('x', UploadState.analysing, null, 'Yangi holat.'),
+        ],
+      );
+      expect(h.backend.to(P.uploads).single.method, 'GET');
+    });
+
+    test('a retry posts to the upload\'s retry path and answers it analysing', () async {
+      final (repo, h) = await _repository();
+      h.backend.script(P.retryUpload('f'), [
+        JsonReply(202, {'upload': upload('f', 'analysing')}),
+      ]);
+      final u = await repo.retryUpload('f');
+      expect((u.id, u.state), ('f', UploadState.analysing));
+      expect(h.backend.to(P.retryUpload('f')).single.method, 'POST');
     });
   });
 

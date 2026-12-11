@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -72,4 +73,48 @@ func AnalysisTimeout(visionTimeout time.Duration) time.Duration {
 func (q *Queue) AnalyseUploadTx(ctx context.Context, tx pgx.Tx, uploadID string) error {
 	_, err := q.client.InsertTx(ctx, tx, AnalyseUploadArgs{UploadID: uploadID}, nil)
 	return explain(err)
+}
+
+// RejectedUploadsInterval is how often the rejected uploads kept longer
+// than a week are removed (and once at every start); rejectedUploadsPerRun
+// bounds one run, rejectedMaxAttempts River's attempts at it.
+const (
+	RejectedUploadsInterval = time.Hour
+	rejectedUploadsPerRun   = 500
+	rejectedMaxAttempts     = 3
+)
+
+// RejectedUploadsArgs is the removal of the rejected uploads their users
+// did not delete (wardrobe.RejectedUploadsKept).
+type RejectedUploadsArgs struct{}
+
+// Kind names the job in River's tables.
+func (RejectedUploadsArgs) Kind() string { return "wardrobe_remove_rejected_uploads" }
+
+// RejectedRemover removes rejected uploads (*wardrobe.Service).
+type RejectedRemover interface {
+	RemoveRejected(ctx context.Context, limit int) (int, error)
+}
+
+type rejectedUploadsWorker struct {
+	river.WorkerDefaults[RejectedUploadsArgs]
+	remover RejectedRemover
+	log     *slog.Logger
+}
+
+// Work runs one removal; more than one run's worth is left to the next.
+func (w *rejectedUploadsWorker) Work(ctx context.Context, job *river.Job[RejectedUploadsArgs]) error {
+	removed, err := w.remover.RemoveRejected(ctx, rejectedUploadsPerRun)
+	if err != nil {
+		return err
+	}
+	if removed > 0 {
+		w.log.Info("rejected uploads removed", "jobId", job.ID, "removed", removed)
+	}
+	return nil
+}
+
+// Timeout bounds one run (River cancels it after this).
+func (w *rejectedUploadsWorker) Timeout(*river.Job[RejectedUploadsArgs]) time.Duration {
+	return 2 * time.Minute
 }

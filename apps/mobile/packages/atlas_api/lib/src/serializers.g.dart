@@ -38,7 +38,6 @@ Serializers _$serializers =
           ..add(ConversationResponseConversation.serializer)
           ..add(ConversationResponseConversationMessagesInner.serializer)
           ..add(CorrectionLogEntry.serializer)
-          ..add(Detection.serializer)
           ..add(ErrorResponse.serializer)
           ..add(ErrorResponseCodeEnum.serializer)
           ..add(ErrorResponseDetailsInner.serializer)
@@ -155,7 +154,11 @@ Serializers _$serializers =
           ..add(WardrobeStatsSeasonCurrentEnum.serializer)
           ..add(WardrobeStatsTip.serializer)
           ..add(WardrobeStatsTipCodeEnum.serializer)
+          ..add(WardrobeUpload.serializer)
+          ..add(WardrobeUploadListResponse.serializer)
+          ..add(WardrobeUploadReasonEnum.serializer)
           ..add(WardrobeUploadResponse.serializer)
+          ..add(WardrobeUploadStateEnum.serializer)
           ..add(WeatherQuery.serializer)
           ..add(WeatherResponse.serializer)
           ..add(WeatherResponseWeather.serializer)
@@ -277,12 +280,6 @@ Serializers _$serializers =
             () => ListBuilder<ImageObject>(),
           )
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
-          ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
-          ..addBuilderFactory(
-            const FullType(BuiltMap, const [const FullType(String), const FullType(num)]),
-            () => MapBuilder<String, num>(),
-          )
-          ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(StylistItem)]),
             () => ListBuilder<StylistItem>(),
@@ -322,6 +319,10 @@ Serializers _$serializers =
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(WardrobeStatsTip)]),
             () => ListBuilder<WardrobeStatsTip>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(WardrobeUpload)]),
+            () => ListBuilder<WardrobeUpload>(),
           ))
         .build();
 

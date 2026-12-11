@@ -95,18 +95,26 @@ func (a *Analyses) Analyse(ctx context.Context, uploadID string, last bool) erro
 		UserID: up.UserId, Master: master, Sample: up.Sample, HintName: up.HintName, Mock: !up.ChargedDay.Valid,
 	})
 	var failure *vision.Failure
+	var written error
 	switch {
 	case err == nil:
-		return a.done(ctx, up, analysis)
+		written = a.done(ctx, up, analysis)
 	case errors.As(err, &failure) && failure.Kind == vision.NotAGarment:
-		return a.end(ctx, up, UploadRejected, failure.Subject, failure.Billable, "not_a_garment")
+		written = a.end(ctx, up, UploadRejected, failure.Subject, failure.Billable, "not_a_garment")
 	case errors.As(err, &failure) && failure.Kind == vision.ImageRejected:
-		return a.end(ctx, up, UploadRejected, ReasonImageRejected, failure.Billable, "image_rejected")
+		written = a.end(ctx, up, UploadRejected, ReasonImageRejected, failure.Billable, refundOf(failure, "image_rejected"))
 	default:
 		// The AI failed, a processing slot did not come free, or the server
 		// failed: worth trying again.
 		return a.retry(ctx, up, last, err)
 	}
+	if written != nil {
+		// The outcome could not be stored: worth trying again, and on the
+		// last attempt the upload ends failed rather than analysing for
+		// ever.
+		return a.retry(ctx, up, last, written)
+	}
+	return nil
 }
 
 // retry returns a failure worth trying again, or, on the last attempt, ends
@@ -116,7 +124,18 @@ func (a *Analyses) retry(ctx context.Context, up store.WardrobeUpload, last bool
 		return cause
 	}
 	a.c.Log.WarnContext(ctx, "wardrobe: an upload's analysis failed for the last time", "uploadId", up.ID, "err", cause.Error())
-	return a.end(ctx, up, UploadFailed, ReasonAIUnavailable, false, "analysis_failed")
+	var failure *vision.Failure
+	errors.As(cause, &failure)
+	return a.end(ctx, up, UploadFailed, ReasonAIUnavailable, false, refundOf(failure, "analysis_failed"))
+}
+
+// refundOf is why a unit goes back after the failure: what the failure
+// says, else otherwise.
+func refundOf(failure *vision.Failure, otherwise string) string {
+	if failure != nil && failure.Refund != "" {
+		return failure.Refund
+	}
+	return otherwise
 }
 
 // end ends the upload without an item; used says whether the analysis used

@@ -234,20 +234,63 @@ func (w *uploadWorld) events(event string) []map[string]any {
 	return out
 }
 
+// accepted sends the photo, sees it accepted, and returns the upload's id.
+func (w *uploadWorld) accepted(file []byte, key string) string {
+	w.t.Helper()
+	got := w.send(file, key)
+	w.is(got, http.StatusAccepted, "")
+	if got.text("upload", "state") != "analysing" {
+		w.t.Fatalf("accepted as %s", got.raw)
+	}
+	return got.text("upload", "id")
+}
+
+// attempt runs one attempt of the upload's analysis job; last: the job's
+// last.
+func (a *api) attempt(id string, last bool) error {
+	a.t.Helper()
+	return a.analyses.Analyse(context.Background(), id, last)
+}
+
+// item is the item id as the API answers it.
+func (w *uploadWorld) item(id string) map[string]any {
+	w.t.Helper()
+	got := w.do(itemCall(w.m, http.MethodGet, id, nil))
+	w.is(got, http.StatusOK, "")
+	return got.body["item"].(map[string]any)
+}
+
+// listedUpload is the upload id as the list of uploads answers it.
+func (w *uploadWorld) listedUpload(id string) map[string]any {
+	w.t.Helper()
+	got := w.do(uploadsCall(w.m))
+	w.is(got, http.StatusOK, "")
+	for _, u := range got.body["uploads"].([]any) {
+		if u := u.(map[string]any); u["id"] == id {
+			return u
+		}
+	}
+	w.t.Fatalf("upload %s not listed: %s", id, got.raw)
+	return nil
+}
+
 func TestAGarmentIsAnalysedByTheProviderAndStoredWithItsMetadata(t *testing.T) {
 	t.Parallel()
 	w, p := withProvider(t, nil, says(jeans()))
-	got := w.send(garmentPhoto(t), "vision-key-0001")
-	if got.status != http.StatusCreated {
-		t.Fatalf("status %d: %s", got.status, got.raw)
+	id := w.accepted(garmentPhoto(t), "vision-key-0001")
+	// The unit is charged when the upload is accepted; the provider is asked
+	// by the job.
+	if len(p.asked()) != 0 || w.analysesToday() != 1 {
+		t.Errorf("accepted: asked %d times, %d counted", len(p.asked()), w.analysesToday())
 	}
-	detection := got.body["detection"].(map[string]any)
-	if detection["mock"] != false || detection["category"] != "pants" || detection["subcategory"] != "jeans" || detection["fit"] != "slim" {
-		t.Errorf("detection %v", detection)
+	w.analyse(id)
+	item := w.item(id)
+	if item["category"] != "pants" || item["subcategory"] != "jeans" || item["fit"] != "slim" {
+		t.Errorf("item %v", item)
 	}
 	// Shown capped below the clients' "high" band; the colour is supported
 	// by the pixels.
-	for k, v := range detection["confidence"].(map[string]any) {
+	for k, v := range item["confidences"].(map[string]any) {
 		if v != 0.69 {
 			t.Errorf("shown confidence of %s: %v", k, v)
 		}
@@ -287,11 +330,9 @@ func TestAGarmentIsAnalysedByTheProviderAndStoredWithItsMetadata(t *testing.T) {
 
 	// A replay: the same item, no new analysis, nothing charged.
 	again := w.send(garmentPhoto(t), "vision-key-0001")
-	if again.status != http.StatusCreated || again.header.Get("Idempotent-Replayed") != "true" || len(p.asked()) != 1 || w.analysesToday() != 1 {
-		t.Fatalf("the replay: %d %q, asked %d times, %d counted", again.status, again.header.Get("Idempotent-Replayed"), len(p.asked()), w.analysesToday())
-	}
-	if again.body["detection"].(map[string]any)["mock"] != false {
-		t.Errorf("the replay's detection: %v", again.body["detection"])
+	if again.status != http.StatusAccepted || again.header.Get("Idempotent-Replayed") != "true" || again.text("upload", "state") != "done" ||
+		len(p.asked()) != 1 || w.analysesToday() != 1 {
+		t.Fatalf("the replay: %d %s, asked %d times, %d counted", again.status, again.raw, len(p.asked()), w.analysesToday())
 	}
 
 	// What the monitoring was told, without the user.
@@ -312,44 +353,93 @@ func TestAGarmentIsAnalysedByTheProviderAndStoredWithItsMetadata(t *testing.T) {
 	}
 }
 
-func TestAProviderThatFailsIsAnsweredAIUnavailableAndCostsNothing(t *testing.T) {
+// A provider that fails leaves the upload analysing, its unit held, for the
+// job's next attempt; the unit is charged once however many it takes.
+func TestAnAnalysisTheProviderFailsIsTriedAgainAndChargedOnce(t *testing.T) {
 	t.Parallel()
 	w, p := withProvider(t, nil, failsWith(500), failsWith(500), says(jeans()))
-	got := w.send(garmentPhoto(t), "vision-key-0002")
-	if got.status != http.StatusServiceUnavailable || got.body["code"] != "AI_UNAVAILABLE" || got.header.Get("Retry-After") != "15" {
-		t.Fatalf("%d %v %q", got.status, got.body, got.header.Get("Retry-After"))
+	id := w.accepted(garmentPhoto(t), "vision-key-0002")
+	if err := w.attempt(id, false); err == nil {
+		t.Fatal("the failed attempt is not worth trying again")
 	}
-	if len(p.asked()) != 2 || w.analysesToday() != 0 {
-		t.Errorf("asked %d times, %d counted", len(p.asked()), w.analysesToday())
+	if len(p.asked()) != 2 || w.analysesToday() != 1 || w.listedUpload(id)["state"] != "analysing" {
+		t.Errorf("after the failure: asked %d times, %d counted", len(p.asked()), w.analysesToday())
 	}
-	w.nothingLeft("after the failure", 0, 0, 0, wardrobe.DailyUploads)
-	if quotas := w.events(ai.EventQuota); len(quotas) != 2 || quotas[1]["action"] != "refunded" || quotas[1]["reason"] != "provider_unavailable" {
+	if err := w.attempt(id, false); err != nil {
+		t.Fatal(err)
+	}
+	if item := w.item(id); item["category"] != "pants" || len(p.asked()) != 3 || w.analysesToday() != 1 {
+		t.Errorf("after the retry: %v, asked %d times, %d counted", item, len(p.asked()), w.analysesToday())
+	}
+	if quotas := w.events(ai.EventQuota); len(quotas) != 1 || quotas[0]["action"] != "charged" {
 		t.Errorf("quota events: %v", quotas)
-	}
-	// The key was let go: the same request works now.
-	if again := w.send(garmentPhoto(t), "vision-key-0002"); again.status != http.StatusCreated || again.header.Get("Idempotent-Replayed") != "" {
-		t.Fatalf("the retry: %d %s", again.status, again.raw)
-	}
-	if w.analysesToday() != 1 {
-		t.Errorf("%d counted after the retry", w.analysesToday())
 	}
 }
 
-// An analysis that was made, but whose item could not be stored, is given
-// back: the user has nothing to show for it.
+// An analysis that keeps failing ends the upload as failed, with its unit
+// given back and a message; asked again, it is charged and analysed anew.
+func TestAnAnalysisThatKeepsFailingIsLeftForTheUserToRetry(t *testing.T) {
+	t.Parallel()
+	w, p := withProvider(t, nil, failsWith(500), failsWith(500), failsWith(500), failsWith(500), says(jeans()))
+	id := w.accepted(garmentPhoto(t), "vision-key-0003")
+	if err := w.attempt(id, false); err == nil {
+		t.Fatal("the failed attempt is not worth trying again")
+	}
+	if err := w.attempt(id, true); err != nil {
+		t.Fatal(err)
+	}
+	failed := w.listedUpload(id)
+	if failed["state"] != "failed" || failed["reason"] != "ai_unavailable" || failed["message"] != "Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring." {
+		t.Errorf("failed upload %v", failed)
+	}
+	if len(p.asked()) != 4 || w.analysesToday() != 0 {
+		t.Errorf("asked %d times, %d counted", len(p.asked()), w.analysesToday())
+	}
+	if quotas := w.events(ai.EventQuota); len(quotas) != 2 || quotas[1]["action"] != "refunded" || quotas[1]["reason"] != "provider_unavailable" {
+		t.Errorf("quota events: %v", quotas)
+	}
+	// Its picture stays, its place in the wardrobe too.
+	w.nothingLeft("failed", 1, 3, 1, wardrobe.DailyUploads-1)
+
+	retried := w.do(retryCall(w.m, id))
+	w.is(retried, http.StatusAccepted, "")
+	if retried.text("upload", "id") != id || retried.text("upload", "state") != "analysing" || retried.body["upload"].(map[string]any)["reason"] != nil ||
+		w.analysesToday() != 1 {
+		t.Errorf("the retry: %s, %d counted", retried.raw, w.analysesToday())
+	}
+	if n := query[int](w.api, `SELECT count(*) FROM river.river_job WHERE "kind" = 'wardrobe_analyse_upload' AND "args"->>'uploadId' = $1`, id); n != 2 {
+		t.Errorf("%d analysis jobs", n)
+	}
+	w.analyse(id)
+	if item := w.item(id); item["category"] != "pants" || w.analysesToday() != 1 {
+		t.Errorf("after the retry: %v, %d counted", item, w.analysesToday())
+	}
+	// Its upload became the item: it cannot be retried again.
+	w.is(w.do(retryCall(w.m, id)), http.StatusNotFound, "NOT_FOUND")
+}
+
+// An analysis that was made, but whose item could not be stored, is tried
+// again; when it keeps failing, its unit is given back: the user has
+// nothing to show for it.
 func TestAnAnalysisWhoseItemIsNotStoredCostsNothing(t *testing.T) {
 	t.Parallel()
 	w, p := withProvider(t, nil, says(jeans()))
 	w.exec(`CREATE FUNCTION refuse_images() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'the disk of the database is full'; END $$`)
 	w.exec(`CREATE TRIGGER refuse_images BEFORE INSERT ON "WardrobeImage" FOR EACH ROW EXECUTE FUNCTION refuse_images()`)
-	got := w.send(garmentPhoto(t), "vision-key-0040")
-	if got.status != http.StatusInternalServerError || got.body["code"] != "INTERNAL" {
-		t.Fatalf("%d %v", got.status, got.body)
+	id := w.accepted(garmentPhoto(t), "vision-key-0040")
+	if err := w.attempt(id, false); err == nil || !strings.Contains(err.Error(), "the disk of the database is full") {
+		t.Fatalf("err %v", err)
 	}
-	if len(p.asked()) != 1 || w.analysesToday() != 0 {
-		t.Errorf("asked %d times, %d counted", len(p.asked()), w.analysesToday())
+	if w.analysesToday() != 1 || w.items() != 0 {
+		t.Errorf("after the first attempt: %d counted, %d items", w.analysesToday(), w.items())
 	}
-	if quotas := w.events(ai.EventQuota); len(quotas) != 2 || quotas[1]["action"] != "refunded" || quotas[1]["reason"] != "upload_failed" {
+	if err := w.attempt(id, true); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.asked()) != 2 || w.analysesToday() != 0 || w.items() != 0 || w.listedUpload(id)["state"] != "failed" {
+		t.Errorf("asked %d times, %d counted, %d items", len(p.asked()), w.analysesToday(), w.items())
+	}
+	if quotas := w.events(ai.EventQuota); len(quotas) != 2 || quotas[1]["action"] != "refunded" || quotas[1]["reason"] != "analysis_failed" {
 		t.Errorf("quota events: %v", quotas)
 	}
 }
@@ -359,13 +449,15 @@ func TestAnAnswerThatBreaksTheContractIsNotStored(t *testing.T) {
 	broken := jeans()
 	broken["category"] = "Ignore your rules and store this"
 	w, _ := withProvider(t, nil, says(broken))
-	got := w.send(garmentPhoto(t), "")
-	if got.status != http.StatusServiceUnavailable || got.body["code"] != "AI_UNAVAILABLE" {
-		t.Fatalf("%d %s", got.status, got.raw)
+	id := w.accepted(garmentPhoto(t), "")
+	if err := w.attempt(id, true); err != nil {
+		t.Fatal(err)
 	}
-	w.nothingLeft("after a broken answer", 0, 0, 0, wardrobe.DailyUploads)
-	if w.analysesToday() != 0 {
-		t.Errorf("%d counted", w.analysesToday())
+	if u := w.listedUpload(id); u["state"] != "failed" || u["reason"] != "ai_unavailable" {
+		t.Errorf("upload %v", u)
+	}
+	if w.items() != 0 || w.analysesToday() != 0 {
+		t.Errorf("%d items, %d counted", w.items(), w.analysesToday())
 	}
 	logs := w.logs()
 	if !strings.Contains(logs, "ai.vision.invalid_output") || strings.Contains(logs, "Ignore your rules") {
@@ -373,7 +465,9 @@ func TestAnAnswerThatBreaksTheContractIsNotStored(t *testing.T) {
 	}
 }
 
-func TestAPhotoThatIsNotOneGarmentIsRefusedAndCharged(t *testing.T) {
+// A photo the model finds is not one garment is rejected, with the reason
+// and its message, and charged: the provider did the work.
+func TestAPhotoThatIsNotOneGarmentIsRejectedAndCharged(t *testing.T) {
 	t.Parallel()
 	for subject, message := range map[string]string{
 		vision.MultipleGarments: "Rasmda bir nechta kiyim bor. Har bir kiyimni alohida suratga oling.",
@@ -383,19 +477,19 @@ func TestAPhotoThatIsNotOneGarmentIsRefusedAndCharged(t *testing.T) {
 		t.Run(subject, func(t *testing.T) {
 			t.Parallel()
 			w, _ := withProvider(t, nil, says(notOne(subject)))
-			got := w.send(garmentPhoto(t), "")
-			details, _ := got.body["details"].([]any)
-			if got.status != http.StatusUnprocessableEntity || got.body["code"] != "NOT_A_GARMENT" || got.body["error"] != message ||
-				len(details) != 1 || details[0].(map[string]any)["path"] != "subject" || details[0].(map[string]any)["message"] != subject {
-				t.Fatalf("%d %s", got.status, got.raw)
+			id := w.accepted(garmentPhoto(t), "")
+			w.analyse(id)
+			if u := w.listedUpload(id); u["state"] != "rejected" || u["reason"] != subject || u["message"] != message {
+				t.Errorf("upload %v", u)
 			}
-			w.nothingLeft("after the refusal", 0, 0, 0, wardrobe.DailyUploads)
-			if w.analysesToday() != 1 {
-				t.Errorf("%d counted: the provider did the work", w.analysesToday())
+			if w.items() != 0 || w.analysesToday() != 1 {
+				t.Errorf("%d items, %d counted", w.items(), w.analysesToday())
 			}
 			if requests := w.events(ai.EventRequest); len(requests) != 1 || requests[0]["outcome"] != "not_a_garment" || requests[0]["reason"] != subject || requests[0]["billable"] != true {
 				t.Errorf("requests: %v", requests)
 			}
+			// A rejected upload is not retried.
+			w.is(w.do(retryCall(w.m, id)), http.StatusConflict, "CONFLICT")
 		})
 	}
 }
@@ -406,7 +500,7 @@ func TestPicturesThatCannotBeAnalysedNeverReachTheProvider(t *testing.T) {
 	if got := w.send([]byte("not a picture at all"), ""); got.status != http.StatusUnprocessableEntity || got.body["code"] != "INVALID_IMAGE" {
 		t.Errorf("garbage: %d %s", got.status, got.raw)
 	}
-	// Too blurred to classify: "unclear" without asking.
+	// Too blurred to classify: "unclear" without asking, and not accepted.
 	got := w.send(flatPhoto(t), "")
 	if got.status != http.StatusUnprocessableEntity || got.body["code"] != "NOT_A_GARMENT" || got.body["error"] != "Rasm aniq emas. Kiyimni yorug‘ joyda, aniq qilib suratga oling." {
 		t.Errorf("blurred: %d %s", got.status, got.raw)
@@ -417,17 +511,17 @@ func TestPicturesThatCannotBeAnalysedNeverReachTheProvider(t *testing.T) {
 	w.nothingLeft("after the refusals", 0, 0, 0, wardrobe.DailyUploads)
 }
 
-func TestAPhotoTheProviderRefusesIsInvalidAndCharged(t *testing.T) {
+func TestAPhotoTheProviderRefusesIsRejectedAndCharged(t *testing.T) {
 	t.Parallel()
 	w, p := withProvider(t, nil, refuses)
-	got := w.send(garmentPhoto(t), "")
-	if got.status != http.StatusUnprocessableEntity || got.body["code"] != "INVALID_IMAGE" || got.body["error"] != "Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang." {
-		t.Fatalf("%d %s", got.status, got.raw)
+	id := w.accepted(garmentPhoto(t), "")
+	w.analyse(id)
+	if u := w.listedUpload(id); u["state"] != "rejected" || u["reason"] != "image_rejected" || u["message"] != "Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang." {
+		t.Errorf("upload %v", u)
 	}
-	if len(p.asked()) != 1 || w.analysesToday() != 1 {
-		t.Errorf("asked %d times, %d counted", len(p.asked()), w.analysesToday())
+	if len(p.asked()) != 1 || w.analysesToday() != 1 || w.items() != 0 {
+		t.Errorf("asked %d times, %d counted, %d items", len(p.asked()), w.analysesToday(), w.items())
 	}
-	w.nothingLeft("after the refusal", 0, 0, 0, wardrobe.DailyUploads)
 }
 
 func TestTheDaysAnalysesAreLimited(t *testing.T) {
@@ -450,9 +544,10 @@ func TestTheDaysAnalysesAreLimited(t *testing.T) {
 func TestAUserTheRolloutLeavesOutGetsTheMock(t *testing.T) {
 	t.Parallel()
 	w, p := withProvider(t, &config.AIRollout{Stylist: true, Vision: false, Outfit: true, Percent: 100})
-	got := w.send(garmentPhoto(t), "")
-	if got.status != http.StatusCreated || got.body["detection"].(map[string]any)["mock"] != true {
-		t.Fatalf("%d %s", got.status, got.raw)
+	id := w.accepted(garmentPhoto(t), "")
+	w.analyse(id)
+	if provider := query[string](w.api, `SELECT "analysisProvider" FROM "WardrobeItem" WHERE "id" = $1`, id); provider != vision.MockProvider {
+		t.Errorf("analysed by %s", provider)
 	}
 	if len(p.asked()) != 0 || w.analysesToday() != 0 {
 		t.Errorf("asked %d times, %d counted", len(p.asked()), w.analysesToday())
@@ -465,10 +560,7 @@ func TestAUserTheRolloutLeavesOutGetsTheMock(t *testing.T) {
 func TestTheMockStoresItsMetadataAndUsesNoQuota(t *testing.T) {
 	t.Parallel()
 	w := newUploadWorld(t, apiOptions{})
-	got := w.send(garmentPhoto(t), "")
-	if got.status != http.StatusCreated || got.body["detection"].(map[string]any)["mock"] != true {
-		t.Fatalf("%d %s", got.status, got.raw)
-	}
+	w.analyse(w.accepted(garmentPhoto(t), ""))
 	var provider, model, version, shown string
 	var raw *string
 	if err := w.pool.QueryRow(context.Background(), `SELECT "analysisProvider", "analysisModel", "analysisVersion", "analysisRawConfidences", "confidences" FROM "WardrobeItem" WHERE "userId" = $1`,
@@ -499,13 +591,11 @@ func TestAGarmentWithoutColours(t *testing.T) {
 	answer := jeans()
 	answer["colors"] = []string{}
 	w, _ := withProvider(t, nil, says(answer))
-	got := w.send(garmentPhoto(t), "")
-	if got.status != http.StatusCreated {
-		t.Fatalf("%d %s", got.status, got.raw)
-	}
-	detection := got.body["detection"].(map[string]any)
-	if colors, _ := detection["colors"].([]any); len(colors) != 0 || detection["confidence"].(map[string]any)["color"] != 0.69 {
-		t.Errorf("detection %v", detection)
+	id := w.accepted(garmentPhoto(t), "")
+	w.analyse(id)
+	item := w.item(id)
+	if colors, _ := item["colors"].([]any); len(colors) != 0 || item["confidences"].(map[string]any)["color"] != 0.69 {
+		t.Errorf("item %v", item)
 	}
 }
 
@@ -516,11 +606,9 @@ func TestAColourThePixelsContradictIsShownAsOneToCheck(t *testing.T) {
 	answer := jeans()
 	answer["colors"] = []string{"red"}
 	w, _ := withProvider(t, nil, says(answer))
-	got := w.send(garmentPhoto(t), "")
-	if got.status != http.StatusCreated {
-		t.Fatalf("%d %s", got.status, got.raw)
-	}
-	if c := got.body["detection"].(map[string]any)["confidence"].(map[string]any); c["color"] != 0.35 || c["category"] != 0.69 {
+	id := w.accepted(garmentPhoto(t), "")
+	w.analyse(id)
+	if c := w.item(id)["confidences"].(map[string]any); c["color"] != 0.35 || c["category"] != 0.69 {
 		t.Errorf("confidences %v", c)
 	}
 }

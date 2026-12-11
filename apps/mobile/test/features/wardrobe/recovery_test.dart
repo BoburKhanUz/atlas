@@ -49,7 +49,6 @@ class Flow {
         ...appOverrides(h),
         photoPickerProvider.overrideWithValue(this.picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor())),
-        uploadSleepProvider.overrideWithValue((_) async {}),
         if (processStart != null) processStartedAtProvider.overrideWithValue(processStart),
         if (hasher != null) contentHasherProvider.overrideWithValue(hasher),
         if (remover != null) backgroundRemoverProvider.overrideWithValue(remover),
@@ -291,7 +290,7 @@ void main() {
       f.h.backend.handlers[P.wardrobe] = (r) async {
         if (r.method == 'GET') return JsonReply(200, pageJson(const []));
         keyAtSend = (await f.store.read('u1'))?.idempotencyKey;
-        return JsonReply(201, uploadJson('n1'));
+        return accepted('n1');
       };
       await f.ctl.upload();
       expect(keyAtSend, job.idempotencyKey);
@@ -331,7 +330,7 @@ void main() {
       expect(f.state.job!.idempotencyKey, 'earlier-key-1234');
       expect(f.state.recovered, isTrue);
       f.replies([
-        JsonReply(201, uploadJson('n1'), headers: {'Idempotent-Replayed': 'true'}),
+        accepted('n1', headers: {'Idempotent-Replayed': 'true'}),
       ]);
       await f.ctl.upload();
       expect(f.uploads.single.header('Idempotency-Key'), 'earlier-key-1234');
@@ -409,7 +408,7 @@ void main() {
       await f.ctl.pick(PhotoSource.gallery);
       f.replies([
         TransportFailure(DioExceptionType.receiveTimeout),
-        JsonReply(201, uploadJson('n1'), headers: {'Idempotent-Replayed': 'true'}),
+        accepted('n1', headers: {'Idempotent-Replayed': 'true'}),
       ]);
       await f.ctl.upload();
       expect(f.state.phase, AddPhase.failed, reason: 'analysing never stays forever');
@@ -425,7 +424,7 @@ void main() {
         final f = Flow();
         await f.start();
         await f.ctl.pick(PhotoSource.gallery);
-        f.replies([JsonReply(201, uploadJson('n1', confidences: lowConfidences))]);
+        f.replies([accepted('n1', confidences: lowConfidences)]);
         await f.ctl.upload();
         expect(f.state.phase, AddPhase.needsCorrection);
         final before = f.h.backend.sent.length;
@@ -444,7 +443,7 @@ void main() {
       await f.start();
       await f.ctl.pick(PhotoSource.gallery);
       f.replies([
-        JsonReply(201, uploadJson('n1', confidences: {'fit': 0.1})),
+        accepted('n1', confidences: {'fit': 0.1}),
       ]);
       await f.ctl.upload();
       expect(f.state.phase, AddPhase.needsCorrection);

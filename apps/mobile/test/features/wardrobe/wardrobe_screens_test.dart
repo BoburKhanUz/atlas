@@ -322,9 +322,7 @@ void main() {
 
   testWidgets('add: gallery → preview → upload → success → open the item', (tester) async {
     final app = App(tester);
-    await app.start(
-      wardrobe: (r) => r.method == 'POST' ? JsonReply(201, uploadJson('new-1')) : JsonReply(200, pageJson(['a'])),
-    );
+    await app.start(wardrobe: (r) => r.method == 'POST' ? accepted('new-1') : JsonReply(200, pageJson(['a'])));
     await app.tap(find.byKey(const Key('wardrobe.add')));
     expect(find.byType(AddItemScreen), findsOneWidget);
     expect(app.picker.calls, isEmpty, reason: 'no permission prompt before the user chooses a source');
@@ -343,7 +341,7 @@ void main() {
       wardrobe: (r) {
         if (r.method != 'POST') return JsonReply(200, pageJson(stored ? ['new-1', 'a'] : ['a']));
         stored = true;
-        return JsonReply(201, uploadJson('new-1'));
+        return accepted('new-1');
       },
     );
     await app.tap(find.byKey(const Key('wardrobe.add')));
@@ -416,7 +414,7 @@ void main() {
       wardrobe: (r) {
         if (r.method != 'POST') return JsonReply(200, pageJson(const []));
         posts++;
-        return posts == 1 ? TransportFailure(DioExceptionType.connectionError) : JsonReply(201, uploadJson('new-1'));
+        return posts == 1 ? TransportFailure(DioExceptionType.connectionError) : accepted('new-1');
       },
     );
     await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
@@ -440,7 +438,7 @@ void main() {
         posts++;
         return posts == 1
             ? JsonReply(503, errorBody('AI_UNAVAILABLE'), headers: {'Retry-After': '15'})
-            : JsonReply(201, uploadJson('new-1'));
+            : accepted('new-1');
       },
     );
     await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
@@ -477,10 +475,7 @@ void main() {
       addTearDown(tester.view.reset);
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final app = App(tester);
-      await app.start(
-        wardrobe: (r) =>
-            r.method == 'POST' ? JsonReply(201, uploadJson('new-1')) : JsonReply(200, pageJson(['a', 'b'])),
-      );
+      await app.start(wardrobe: (r) => r.method == 'POST' ? accepted('new-1') : JsonReply(200, pageJson(['a', 'b'])));
       expect(tester.takeException(), isNull);
       await app.tap(find.byKey(const Key('wardrobe.item.a')));
       expect(tester.takeException(), isNull);

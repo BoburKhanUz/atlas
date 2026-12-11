@@ -197,6 +197,11 @@ var periodic = []periodicJob{
 		// leaves it to that one.
 		return BudgetCheckArgs{}, &river.InsertOpts{MaxAttempts: budgetCheckMaxAttempts}
 	}},
+	{RejectedUploadsInterval, func() (river.JobArgs, *river.InsertOpts) {
+		// Not unique, as the cleanup: two runs at once skip each other's
+		// rows.
+		return RejectedUploadsArgs{}, &river.InsertOpts{MaxAttempts: rejectedMaxAttempts}
+	}},
 }
 
 // Scheduled are the jobs NewClient runs on a schedule, with their
@@ -222,6 +227,8 @@ type Workers struct {
 	// attempt (AnalysisTimeout of the vision provider's limit).
 	Analyses        Analyser
 	AnalysisTimeout time.Duration
+	// Rejected removes the rejected uploads kept longer than a week.
+	Rejected RejectedRemover
 }
 
 // NewClient returns the River client with every worker and periodic job.
@@ -246,6 +253,9 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 		return nil, err
 	}
 	if err := river.AddWorkerSafely(workers, &analyseUploadWorker{analyses: w.Analyses, timeout: w.AnalysisTimeout}); err != nil {
+		return nil, err
+	}
+	if err := river.AddWorkerSafely(workers, &rejectedUploadsWorker{remover: w.Rejected, log: log}); err != nil {
 		return nil, err
 	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{

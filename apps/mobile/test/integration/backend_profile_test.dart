@@ -29,6 +29,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_http.dart' show FakeNetwork;
 import '../support/fake_session.dart' show MemorySecureStore;
+import 'analysed_upload.dart';
 import 'backend_session_test.dart' show Device, rawPost, registered;
 import 'backend_wardrobe_test.dart' show attempt, failureWith, prepared;
 
@@ -203,10 +204,10 @@ void main() {
       final b = Device(); // the same account on a second device
       await b.session.restore();
       await b.session.login(email: email, password: _password);
-      final item = (await WardrobeRepository(a.client).upload(UploadJob.create(prepared()))).item;
+      final item = await analysedUpload(WardrobeRepository(a.client), UploadJob.create(prepared()));
       final mediaUrl = item.primaryImage!.url;
       final other = await registered();
-      final otherItem = (await WardrobeRepository(other.client).upload(UploadJob.create(prepared()))).item;
+      final otherItem = await analysedUpload(WardrobeRepository(other.client), UploadJob.create(prepared()));
 
       final c = appRun(a);
       c.listen(deleteAccountControllerProvider, (_, _) {});

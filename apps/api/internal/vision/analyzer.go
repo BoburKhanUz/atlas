@@ -47,8 +47,9 @@ type Failure struct {
 	// stored-picture analysis's caller, which gives the unit back
 	// otherwise.
 	Billable bool
-	// refund names, for the monitoring, why a unit is given back.
-	refund string
+	// Refund names, for the monitoring, why the unit goes back when the
+	// failure is not Billable ("" when the failure says nothing more).
+	Refund string
 }
 
 func (f *Failure) Error() string {
@@ -103,17 +104,6 @@ type Analyzer struct {
 // NewAnalyzer returns the analyzer.
 func NewAnalyzer(c AnalyzerConfig) *Analyzer { return &Analyzer{c: c} }
 
-// Request is one picture to analyse.
-type Request struct {
-	UserID string
-	// File is the upload as it was sent.
-	File []byte
-	// Sample and HintName are what the mock reads (imaging.Variants.Sample,
-	// the file's name). A provider is never sent the name.
-	Sample   []byte
-	HintName string
-}
-
 // Analysis is what is stored with the item.
 type Analysis struct {
 	Detection                Detection
@@ -121,24 +111,9 @@ type Analysis struct {
 	// RawConfidences are the model's own confidences, unchanged (nil for
 	// the mock).
 	RawConfidences map[string]float64
-	// GiveBack returns the day's unit the analysis was charged, when what
-	// it was made for fails after it (the item could not be stored); nil
-	// when nothing was charged. Called at most once.
-	GiveBack func(ctx context.Context, reason string)
-	// Used: for AnalyzeStored, the provider analysed it, so the unit the
-	// admission took stays used.
+	// Used: the provider analysed it, so the unit the admission took
+	// stays used.
 	Used bool
-}
-
-// Analyze analyses a picture. The refusals are *Failure; imaging.ErrBusy
-// when no processing slot came free in time; any other error is the
-// server's (a quota that could not be counted, an unexpected failure).
-func (a *Analyzer) Analyze(ctx context.Context, r Request) (Analysis, error) {
-	provider, disabled, mock := a.route(ctx, r.UserID)
-	if mock {
-		return a.mock(ctx, r.Sample, r.HintName, disabled), nil
-	}
-	return a.withProvider(ctx, r, provider)
 }
 
 // route is who analyses the user's garments now: the provider, or the
@@ -196,6 +171,32 @@ func (a *Analyzer) Admit(ctx context.Context, userID string, file []byte) (Admis
 		return Admission{}, err
 	}
 	return Admission{Charge: charge}, nil
+}
+
+// AdmitAgain admits an upload whose analysis failed for another analysis:
+// the route and the day's quota (its photo passed the blur check when it
+// was sent). The refusals are *Failure (the day's analyses used up); any
+// other error is the server's.
+func (a *Analyzer) AdmitAgain(ctx context.Context, userID string) (Admission, error) {
+	provider, disabled, mock := a.route(ctx, userID)
+	if mock {
+		return Admission{Mock: true, Disabled: disabled}, nil
+	}
+	charge, err := a.charge(ctx, userID, provider, time.Now())
+	if err != nil {
+		return Admission{}, err
+	}
+	return Admission{Charge: charge}, nil
+}
+
+// Release gives back the unit an admission took, when what it was taken
+// for was not kept (the upload could not be stored); reason is a code for
+// the monitoring. Nothing for the mock's admission.
+func (a *Analyzer) Release(ctx context.Context, admission Admission, reason string) {
+	if admission.Mock {
+		return
+	}
+	a.c.Quotas.Refund(ctx, admission.Charge, reason)
 }
 
 // Stored is an accepted upload's picture, analysed in the worker.
@@ -266,34 +267,6 @@ func (a *Analyzer) mock(ctx context.Context, sample []byte, hintName, disabled s
 	return Analysis{Detection: detection, Provider: MockProvider, Model: MockModel, Version: MockVersion}
 }
 
-func (a *Analyzer) withProvider(ctx context.Context, r Request, provider string) (Analysis, error) {
-	started := time.Now()
-	picture, err := a.prepare(ctx, r.File, provider, started)
-	if err != nil {
-		return Analysis{}, err
-	}
-	if err := a.blurred(ctx, picture, provider, started); err != nil {
-		return Analysis{}, err
-	}
-	charge, err := a.charge(ctx, r.UserID, provider, started)
-	if err != nil {
-		return Analysis{}, err
-	}
-	analysis, err := a.ask(ctx, picture, provider, started)
-	var failure *Failure
-	switch {
-	case err == nil:
-		analysis.GiveBack = func(ctx context.Context, reason string) { a.c.Quotas.Refund(ctx, charge, reason) }
-		return analysis, nil
-	case errors.As(err, &failure) && failure.Billable:
-	case errors.As(err, &failure):
-		a.c.Quotas.Refund(ctx, charge, failure.refund)
-	default:
-		a.c.Quotas.Refund(ctx, charge, "internal_error")
-	}
-	return Analysis{}, err
-}
-
 // request tells the monitoring how a request to the provider's route ended.
 func (a *Analyzer) request(ctx context.Context, provider string, started time.Time, outcome, reason string, billable bool) {
 	latency := time.Since(started)
@@ -312,7 +285,7 @@ func (a *Analyzer) prepare(ctx context.Context, data []byte, provider string, st
 	}
 	if err != nil {
 		a.request(ctx, provider, started, ImageRejected, "unprocessable_image", false)
-		return imaging.VisionInput{}, &Failure{Kind: ImageRejected, refund: "unprocessable_image"}
+		return imaging.VisionInput{}, &Failure{Kind: ImageRejected, Refund: "unprocessable_image"}
 	}
 	return picture, nil
 }
@@ -344,7 +317,7 @@ func (a *Analyzer) charge(ctx context.Context, userID, provider string, started 
 // ask asks the provider about a prepared picture (its time limit and the
 // one safe retry are the client's), validates the answer and checks its
 // colour. A failure the provider is billed for is Billable; for any other,
-// refund names why for the monitoring.
+// Refund names why for the monitoring.
 func (a *Analyzer) ask(ctx context.Context, picture imaging.VisionInput, provider string, started time.Time) (Analysis, error) {
 	settings := a.c.Settings
 	result, err := a.c.Client.AnalyzeImage(ctx, ai.ClothingAnalysis, GarmentRequest(picture, settings.MaxSide, ai.VisionOptions{
@@ -365,7 +338,7 @@ func (a *Analyzer) ask(ctx context.Context, picture imaging.VisionInput, provide
 		}
 		reason := "provider_" + string(providerErr.Kind)
 		a.request(ctx, provider, started, AIUnavailable, reason, false)
-		return Analysis{}, &Failure{Kind: AIUnavailable, refund: reason}
+		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: reason}
 	}
 	model := result.Metadata.Model
 
@@ -374,7 +347,7 @@ func (a *Analyzer) ask(ctx context.Context, picture imaging.VisionInput, provide
 	if err != nil {
 		a.request(ctx, provider, started, AIUnavailable, "invalid_output", false)
 		a.c.Log.WarnContext(ctx, "ai.vision.invalid_output", "provider", provider, "model", model, "version", AnalysisVersion, "reason", err.Error())
-		return Analysis{}, &Failure{Kind: AIUnavailable, refund: "invalid_output"}
+		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: "invalid_output"}
 	}
 	if !interpretation.Garment {
 		a.request(ctx, provider, started, NotAGarment, interpretation.Subject, true)

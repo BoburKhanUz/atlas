@@ -193,7 +193,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 			Client: models, Quotas: quotas, Monitor: monitor, Route: cfg.AI.Outfit, Rollout: cfg.AI.Rollout, Allowed: appPolicy.OutfitAIAllowed, Log: log,
 		}), log),
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
-			Pool: pool, Images: images, Processor: pictures, Limiter: limiter, Keys: keys, Log: log,
+			Pool: pool, Images: images, Processor: pictures, Queue: queue, Limiter: limiter, Keys: keys, Log: log,
 			Analyzer: vision.NewAnalyzer(vision.AnalyzerConfig{
 				Client: models, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: appPolicy.VisionAIAllowed, Log: log,
 			}),
@@ -442,6 +442,7 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 			Pool: pool, Images: images, Analyzer: analyzer, Events: monitor, Log: log,
 		}),
 		AnalysisTimeout: jobs.AnalysisTimeout(cfg.AI.Vision.Timeout),
+		Rejected:        wardrobe.New(pool, images, log),
 	})
 	if err != nil {
 		log.Error("worker setup", "err", database.Describe(err))
