@@ -386,24 +386,6 @@ type answer struct {
 	cookies map[string]*http.Cookie // what the answer sets
 }
 
-// knownContractGaps are answers both servers give that the contract does not
-// list for the operation: the cross-site guard applies to every write (the
-// contract lists FORBIDDEN only where a session is required), and starting a
-// session can find the store busy. Their bodies are still checked against
-// the error schema. docs/plan/B2.md records the gap. (Sign-in and refresh
-// document 403 since B8, for ACCOUNT_BLOCKED.)
-var knownContractGaps = map[string]bool{
-	"POST /api/v1/auth/register 403": true,
-	"POST /api/v1/auth/login 503":    true,
-	"POST /api/v1/auth/register 503": true,
-	// B3: the same guard on the two public writes of the password reset.
-	"POST /api/v1/auth/password/forgot 403": true,
-	"POST /api/v1/auth/password/reset 403":  true,
-	// B3: deleting an account while its sessions are locked too long is
-	// "busy, try again", which the contract does not list for it.
-	"DELETE /api/v1/account 503": true,
-}
-
 func (a *api) do(c call) answer {
 	a.t.Helper()
 	if c.method == "" {
@@ -448,11 +430,7 @@ func (a *api) do(c call) answer {
 	if contractPath == "" {
 		contractPath = c.path
 	}
-	if gap := fmt.Sprintf("%s %s %d", c.method, contractPath, w.Code); knownContractGaps[gap] {
-		contracttest.Schema(a.t, "ErrorResponse", out.raw)
-	} else {
-		contracttest.Response(a.t, c.method, contractPath, w.Code, w.Header(), out.raw)
-	}
+	contracttest.Response(a.t, c.method, contractPath, w.Code, w.Header(), out.raw)
 	if err := json.Unmarshal(out.raw, &out.body); err != nil {
 		a.t.Fatalf("%s %s: body is not a JSON object: %s", c.method, c.path, out.raw)
 	}
@@ -1568,9 +1546,8 @@ func TestABusySessionStoreAnswers503AndKeepsTheCookies(t *testing.T) {
 	a.is(a.refreshWeb(s.rt), http.StatusOK, "")
 }
 
-// Starting a session can find the store busy too. Both servers then answer
-// 503 on sign-in and registration, which the contract does not list for
-// those operations (knownContractGaps).
+// Starting a session can find the store busy too: sign-in and registration
+// then answer 503 SESSION_BUSY, as the contract lists for them.
 func TestABusyStoreAtSignInAnswers503(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{lockTimeout: 300 * time.Millisecond})

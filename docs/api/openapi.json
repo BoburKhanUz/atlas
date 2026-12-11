@@ -11600,7 +11600,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -11610,6 +11610,7 @@
               }
             },
             "x-error-codes": [
+              "SESSION_BUSY",
               "MAINTENANCE"
             ]
           }
@@ -11830,8 +11831,9 @@
                 }
               }
             },
-            "description": "Error. code: ACCOUNT_BLOCKED",
+            "description": "Error. code: FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
+              "FORBIDDEN",
               "ACCOUNT_BLOCKED"
             ]
           },
@@ -11903,7 +11905,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -11913,6 +11915,7 @@
               }
             },
             "x-error-codes": [
+              "SESSION_BUSY",
               "MAINTENANCE"
             ]
           }
@@ -12206,6 +12209,19 @@
               "VALIDATION_ERROR"
             ]
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
           "413": {
             "content": {
               "application/json": {
@@ -12333,6 +12349,19 @@
               "BAD_REQUEST",
               "RESET_TOKEN_INVALID",
               "VALIDATION_ERROR"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
             ]
           },
           "413": {
@@ -12512,8 +12541,9 @@
                 }
               }
             },
-            "description": "Error. code: ACCOUNT_BLOCKED",
+            "description": "Error. code: FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
+              "FORBIDDEN",
               "ACCOUNT_BLOCKED"
             ]
           },
@@ -12632,6 +12662,19 @@
               "VALIDATION_ERROR"
             ]
           },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
           "409": {
             "content": {
               "application/json": {
@@ -12713,7 +12756,7 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE",
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE (SESSION_BUSY: the account was created but its session was not; signing in works, registering again answers CONFLICT)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -12723,6 +12766,7 @@
               }
             },
             "x-error-codes": [
+              "SESSION_BUSY",
               "MAINTENANCE"
             ]
           }
@@ -13201,6 +13245,19 @@
             "x-error-codes": [
               "BAD_REQUEST",
               "VALIDATION_ERROR"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
             ]
           },
           "413": {
@@ -14483,8 +14540,9 @@
                 }
               }
             },
-            "description": "Error. code: VALIDATION_ERROR",
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
             "x-error-codes": [
+              "BAD_REQUEST",
               "VALIDATION_ERROR"
             ]
           },
@@ -14622,8 +14680,9 @@
                 }
               }
             },
-            "description": "Error. code: VALIDATION_ERROR",
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
             "x-error-codes": [
+              "BAD_REQUEST",
               "VALIDATION_ERROR"
             ]
           },
@@ -15668,8 +15727,9 @@
                 }
               }
             },
-            "description": "Error. code: VALIDATION_ERROR",
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
             "x-error-codes": [
+              "BAD_REQUEST",
               "VALIDATION_ERROR"
             ]
           },
@@ -15807,8 +15867,9 @@
                 }
               }
             },
-            "description": "Error. code: VALIDATION_ERROR (the items are not, or no longer, one outfit)",
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR (the items are not, or no longer, one outfit)",
             "x-error-codes": [
+              "BAD_REQUEST",
               "VALIDATION_ERROR"
             ]
           },
@@ -16377,8 +16438,9 @@
                 }
               }
             },
-            "description": "Error. code: VALIDATION_ERROR",
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
             "x-error-codes": [
+              "BAD_REQUEST",
               "VALIDATION_ERROR"
             ]
           },
@@ -16516,8 +16578,9 @@
                 }
               }
             },
-            "description": "Error. code: VALIDATION_ERROR",
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
             "x-error-codes": [
+              "BAD_REQUEST",
               "VALIDATION_ERROR"
             ]
           },

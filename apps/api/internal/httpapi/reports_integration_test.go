@@ -98,6 +98,37 @@ func TestReportsAreLimitedPerAddressAndForEveryone(t *testing.T) {
 	a.is(a.do(from("192.0.2.1")), http.StatusTooManyRequests, "RATE_LIMITED")
 }
 
+// One IPv6 /64 is one address for the limit: a client with an ordinary
+// IPv6 range must not take a new address per report to pass it.
+func TestReportsFromOneIPv6RangeShareTheLimit(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{trustProxy: true})
+	from := func(addr string) call {
+		return call{path: reportsPath, body: reportBody(1), headers: map[string]string{"X-Forwarded-For": addr}}
+	}
+	for i := range clienterrors.PerAddress.Limit {
+		a.is(a.do(from("2001:db8:7:9::"+strconv.FormatInt(int64(i+1), 16))), http.StatusOK, "")
+	}
+	a.is(a.do(from("2001:db8:7:9:ffff::1")), http.StatusTooManyRequests, "RATE_LIMITED")
+	// The next /64 is another address.
+	a.is(a.do(from("2001:db8:7:a::1")), http.StatusOK, "")
+}
+
+// Another site cannot post reports through a visitor's browser: the
+// cross-site guard refuses the write and nothing is logged or stored.
+func TestReportsFromAnotherSiteAreRefused(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	a.is(a.do(call{path: reportsPath, body: reportBody(1), headers: map[string]string{"Origin": "https://evil.example"}}),
+		http.StatusForbidden, "FORBIDDEN")
+	if n := len(clientErrorLines(a)); n != 0 {
+		t.Errorf("%d report lines logged", n)
+	}
+	if n := query[int](a, `SELECT count(*)::int FROM "ClientError"`); n != 0 {
+		t.Errorf("%d reports stored", n)
+	}
+}
+
 func TestTheContractIsServedAsItIs(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{})

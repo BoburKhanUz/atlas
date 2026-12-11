@@ -55,7 +55,7 @@ func NewBudgetWarner(centre *AICentreService, pool *pgxpool.Pool, sender mail.Se
 // an error means one or more did not and are tried at the next check.
 func (w *BudgetWarner) Check(ctx context.Context) (int, error) {
 	sent := 0
-	err := pgx.BeginTxFunc(ctx, w.pool, pgx.TxOptions{}, func(tx pgx.Tx) error {
+	err := pgx.BeginTxFunc(ctx, w.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		locked, err := store.New(tx).TryLockBudgetWarnings(ctx)
 		if err != nil {
 			return fmt.Errorf("lock the budget warnings: %w", err)

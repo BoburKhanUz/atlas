@@ -271,10 +271,23 @@ class AddItemController extends Notifier<AddItemState> {
     final recovered = state.recovered;
     state = AddItemState(phase: AddPhase.uploading, job: job, recovered: recovered);
     final cancel = _cancel = CancelToken();
+    // The upload has its own cancel token, so the session's end does not
+    // reach it on its own: tie the two (with the session's reason, so the
+    // flow resets as for any ended session), or a stored item could be shown
+    // after sign-out. The tie is dropped when the upload ends: the session's
+    // token lives until sign-out and must not keep this upload's photo.
+    CancelToken? tied = cancel;
+    unawaited(ref.read(sessionControllerProvider).requestCancelToken.whenCancel.then((e) => tied?.cancel(e.error)));
+    // The screen can close while the upload runs (a maintenance or update
+    // screen replaces it): the server's answer must still clear the
+    // recovery record and put the item in the wardrobe.
+    final keep = ref.keepAlive();
     try {
       await _upload(job, recovered, cancel);
     } finally {
+      tied = null;
       if (identical(_cancel, cancel)) _cancel = null;
+      if (ref.mounted) keep.close();
     }
   }
 
@@ -320,6 +333,12 @@ class AddItemController extends Notifier<AddItemState> {
             );
         await _forget();
         if (!ref.mounted) return;
+        // The session can end after the answer arrived (while the record was
+        // cleared): the item belongs to the account that left.
+        if (cancel.cancelError?.error case final SessionEndedFailure ended) {
+          state = _afterFailure(job, ended, recovered);
+          return;
+        }
         _maybeStored.remove(job.idempotencyKey); // that one is shown now
         ref.read(wardrobeListProvider.notifier).insert(result.item);
         state = _settled(AddItemState(job: job, progress: 1, result: result, recovered: recovered));
@@ -336,6 +355,10 @@ class AddItemController extends Notifier<AddItemState> {
           // A cancel ends the wait at once.
           await Future.any([ref.read(uploadSleepProvider)(wait), cancel.whenCancel]);
           if (!ref.mounted) return;
+          if (cancel.cancelError?.error case final SessionEndedFailure ended) {
+            state = _afterFailure(job, ended, recovered); // as for any ended session
+            return;
+          }
           if (cancel.isCancelled) {
             state = AddItemState(
               phase: AddPhase.failed,

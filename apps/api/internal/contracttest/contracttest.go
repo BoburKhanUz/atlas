@@ -105,6 +105,41 @@ func Response(t testing.TB, method, path string, status int, header http.Header,
 		t.Errorf("%s %s %s: body does not match the contract: %v\nbody: %s",
 			method, path, strconv.Itoa(status), err, body)
 	}
+	if err := listedCode(resp.Value.Extensions, body); err != nil {
+		t.Errorf("%s %s %d: %v", method, path, status, err)
+	}
+}
+
+// listedCode checks an error body's code against the codes the contract
+// lists for its status (x-error-codes), when it lists them: the apps rely on
+// those codes, so an answer with another one is a broken contract.
+func listedCode(extensions map[string]any, body []byte) error {
+	raw, ok := extensions["x-error-codes"]
+	if !ok {
+		return nil
+	}
+	list, ok := raw.([]any)
+	if !ok {
+		return fmt.Errorf("x-error-codes is %T, not a list", raw)
+	}
+	var answer struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(body, &answer); err != nil {
+		return fmt.Errorf("error body is not JSON: %w", err)
+	}
+	codes := make([]string, 0, len(list))
+	for _, c := range list {
+		code, ok := c.(string)
+		if !ok {
+			return fmt.Errorf("x-error-codes holds %T, not a code", c)
+		}
+		if code == answer.Code {
+			return nil
+		}
+		codes = append(codes, code)
+	}
+	return fmt.Errorf("error code %q is not listed (%s)", answer.Code, strings.Join(codes, ", "))
 }
 
 // RepoPath resolves a path relative to the repository root.

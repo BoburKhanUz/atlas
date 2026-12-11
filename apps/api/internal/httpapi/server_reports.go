@@ -8,6 +8,7 @@ import (
 	"lookly/internal/apierr"
 	"lookly/internal/clienterrors"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/ratelimit"
 )
 
 // clientReports are the reports of a judged body.
@@ -35,7 +36,7 @@ func (s *Server) ReportClientErrors(ctx context.Context, request contract.Report
 	}
 	addr := ""
 	if a, ok := ClientAddr(requestFrom(ctx), s.s.TrustProxy); ok {
-		addr = a.String()
+		addr = ratelimit.AddressSubject(a) // an IPv6 /64 is one address
 	}
 	err := s.s.Reports.Report(ctx, addr, clientReports(*request.Body))
 	var limited *clienterrors.LimitedError

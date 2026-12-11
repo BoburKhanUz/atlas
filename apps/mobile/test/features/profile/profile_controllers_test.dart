@@ -583,6 +583,70 @@ void main() {
       expect(left(q).keys, containsAll(LocalUserData.keysFor('u1')));
     });
 
+    // The page can go away while the DELETE is in flight (a maintenance or
+    // update screen replaces it): the server's answer must still be acted on.
+    for (final (answer, script, deleted) in [
+      ('200', (SessionHarness h) {}, true),
+      ('404', (SessionHarness h) => h.backend.script(P.account, [JsonReply(404, errorBody('NOT_FOUND'))]), true),
+      (
+        'a session that cannot be renewed',
+        (SessionHarness h) {
+          h.backend.script(P.account, [JsonReply(401, errorBody('UNAUTHORIZED'))]);
+          h.backend.script(P.refresh, [JsonReply(401, errorBody('INVALID_TOKEN'))]);
+        },
+        false,
+      ),
+    ]) {
+      test('the page closes during the DELETE, then $answer arrives: still acted on', () async {
+        final p = Profile();
+        await p.start();
+        p.h.kv.values[OnboardingMarkerStore.keyFor('u1')] = 'completed';
+        script(p.h);
+        final page = p.c.listen(deleteAccountControllerProvider, (_, _) {});
+        final d = p.c.read(deleteAccountControllerProvider.notifier);
+        final gate = Gate();
+        p.h.backend.gates[P.account] = gate;
+        final run = d.delete(typed: 'O‘CHIRISH');
+        await pumpEventQueue();
+        page.close();
+        await pumpEventQueue();
+        gate.open();
+        await run;
+        await pumpEventQueue();
+        expect(p.c.exists(deleteAccountControllerProvider), isFalse, reason: 'released once the request ended');
+        if (deleted) {
+          expect(p.h.session.state, const Unauthenticated(SignedOutReason.accountDeleted));
+          expect(p.h.kv.values.containsKey(OnboardingMarkerStore.keyFor('u1')), isFalse);
+        } else {
+          expect(p.c.read(accountMaybeDeletedProvider), isTrue);
+          expect(p.h.kv.values.containsKey(OnboardingMarkerStore.keyFor('u1')), isTrue);
+        }
+      });
+    }
+
+    // Busy and maintenance are answered before anything is deleted: a first
+    // try says "not deleted" (try again), not "may be deleted". After a lost
+    // answer they still leave the outcome unknown.
+    // SESSION_BUSY is sent three times (the retry interceptor tries twice more).
+    for (final (code, answers) in [('SESSION_BUSY', 3), ('MAINTENANCE', 1)]) {
+      test('503 $code → failed (nothing deleted); during "Tekshirish" it stays unknown', () async {
+        final (p, d) = await start();
+        p.h.backend.script(P.account, [
+          for (var i = 0; i < answers; i++) JsonReply(503, errorBody(code), headers: {'Retry-After': '1'}),
+          TransportFailure(DioExceptionType.receiveTimeout),
+          for (var i = 0; i < answers; i++) JsonReply(503, errorBody(code), headers: {'Retry-After': '1'}),
+        ]);
+        await d.delete(typed: 'O‘CHIRISH');
+        expect(of(p).phase, DeletePhase.failed);
+        expect(p.h.session.state, isA<Authenticated>());
+        expect(left(p).keys, containsAll(LocalUserData.keysFor('u1')));
+        await d.delete(typed: 'O‘CHIRISH');
+        expect(of(p).phase, DeletePhase.unknown, reason: 'the answer was lost');
+        await d.delete();
+        expect(of(p).phase, DeletePhase.unknown, reason: 'a busy check says nothing about the lost one');
+      });
+    }
+
     test('double tap → one DELETE', () async {
       final (p, d) = await start();
       p.h.backend.gates[P.account] = Gate();

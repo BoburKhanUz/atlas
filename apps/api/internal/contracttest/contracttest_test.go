@@ -65,3 +65,41 @@ func TestTheClientErrorStatisticsShowEveryKindAReportMayHave(t *testing.T) {
 		}
 	}
 }
+
+// An error answer must carry one of the codes the contract lists for its
+// status: the apps act on those codes.
+func TestAnErrorCodeMustBeListedForItsStatus(t *testing.T) {
+	t.Parallel()
+	responses := Document(t).Paths.Find("/api/v1/account").GetOperation("DELETE").Responses
+	cases := []struct {
+		status int
+		body   string
+		ok     bool
+	}{
+		{503, `{"error":"x","code":"SESSION_BUSY","requestId":"r"}`, true},
+		{503, `{"error":"x","code":"MAINTENANCE","requestId":"r"}`, true},
+		{503, `{"error":"x","code":"AI_UNAVAILABLE","requestId":"r"}`, false},
+		{401, `{"error":"x","requestId":"r"}`, false},
+	}
+	for _, c := range cases {
+		err := listedCode(responses.Status(c.status).Value.Extensions, []byte(c.body))
+		if (err == nil) != c.ok {
+			t.Errorf("%d %s: want ok=%v, got err=%v", c.status, c.body, c.ok, err)
+		}
+	}
+	// A status without a list (a success) is not checked.
+	if err := listedCode(responses.Status(200).Value.Extensions, []byte(`{"ok":true}`)); err != nil {
+		t.Errorf("200: %v", err)
+	}
+}
+
+// A code list that holds something other than codes is a broken contract,
+// never a pass for a body without a code.
+func TestAnErrorCodeListMustHoldCodes(t *testing.T) {
+	t.Parallel()
+	for _, list := range []any{"SESSION_BUSY", []any{1}, []any{nil}} {
+		if err := listedCode(map[string]any{"x-error-codes": list}, []byte(`{"error":"x"}`)); err == nil {
+			t.Errorf("%#v passed", list)
+		}
+	}
+}

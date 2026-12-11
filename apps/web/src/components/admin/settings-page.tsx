@@ -452,7 +452,8 @@ function MobileAppTab({ ctx }: { ctx: Ctx }) {
   const refusedRelease = errors.release !== undefined
   useEffect(() => {
     if (refusedRelease && more.current) more.current.open = true
-    // only a new try opens it: typing in a box after the admin closed it does not
+    // Only a new try opens it: typing in a box after the admin closed it does not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refusedRelease is read at the try, on purpose
   }, [ctx.tries])
   return (
     <div className="flex flex-col gap-4">

@@ -295,6 +295,7 @@ function Admins() {
   const [notice, setNotice] = useState<PageNotice | null>(null)
   const admins = result.state === 'ready' ? result.data.admins : null
   // An invite link's "until" is judged when the list arrives (a link that ran out meanwhile reads expired after a reload).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the list's arrival is the moment to read the clock
   const now = useMemo(() => Date.now(), [admins])
   const acting = (actingId && admins?.find((a) => a.id === actingId)) || null
 

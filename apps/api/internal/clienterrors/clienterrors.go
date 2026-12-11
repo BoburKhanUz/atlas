@@ -175,7 +175,8 @@ func NewService(limiter Limiter, log *slog.Logger, store Store) *Service {
 }
 
 // Report logs and stores the reports of a request from addr (the client's
-// address, when it is known), within the limits.
+// address as ratelimit.AddressSubject gives it, when it is known), within the
+// limits.
 func (s *Service) Report(ctx context.Context, addr string, reports []Report) error {
 	hits := []ratelimit.Hit{ForAll.For("all")}
 	if addr != "" {

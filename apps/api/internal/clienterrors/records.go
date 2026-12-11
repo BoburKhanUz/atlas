@@ -45,7 +45,7 @@ func stored(r Report) store.InsertClientErrorParams {
 func (r *Records) StoreReports(ctx context.Context, reports []Report) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
-	err := pgx.BeginFunc(ctx, r.pool, func(tx pgx.Tx) error {
+	err := pgx.BeginTxFunc(ctx, r.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		for _, report := range reports {
 			if err := q.InsertClientError(ctx, stored(report)); err != nil {

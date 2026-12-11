@@ -3,7 +3,9 @@
 **Status:** written on 2026-12-06 from technical plan v3 and the owner's decisions of
 the same day (listed under "Decisions"); the owner asked for it to be built the same
 day ("Davom et p0 ni yop"). Started at `dfdb6a3`. The server and the admin panel are
-built (P0.1–P0.4), and so is the app's part (P0.5); see "State".
+built (P0.1–P0.4), and so is the app's part (P0.5); see "State". File and line
+references below describe the code at `dfdb6a3`, when this was written; lines have
+moved since, so look the named function or value up rather than the line.
 
 ## Problem
 

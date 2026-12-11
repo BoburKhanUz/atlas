@@ -58,9 +58,10 @@ class NetworkTimeouts {
   /// Per POST /auth/refresh call (client-recovery-vectors: 12 s).
   final Duration refresh;
 
-  /// Receive timeout of the two AI operations only (POST /stylist/chat and
-  /// POST /outfits/generate): the server may take up to its 60 s
-  /// `maxDuration`. Every other request keeps [receive].
+  /// Receive timeout of the AI operations only (POST /stylist/chat,
+  /// POST /outfits/generate and the upload POST /wardrobe/items, whose
+  /// analysis runs inside the request; `AtlasAiTimeoutInterceptor`). Every
+  /// other request keeps [receive].
   final Duration ai;
 }
 

@@ -90,7 +90,6 @@ describe('governance manifest and gates', () => {
 // ─── A governed test dataset on disk (synthetic renders, temporary dir) ──────
 let root = ''
 const conf = Object.fromEntries(CONFIDENCE_KEYS.map((k) => [k, 0.9]))
-const garment = (category: string, subcategory: string, colors: string[], extra: Record<string, unknown> = {}) => ({ subject: 'single_garment', category, subcategory, colors, pattern: 'solid', material: 'denim', sleeveLength: null, fit: 'regular', style: 'casual', season: ['spring'], gender: 'unisex', formality: 'casual', confidence: conf, ...extra })
 const label = (value: string | string[], confidence: 'high' | 'medium' | 'low' = 'high') => ({ value, confidence })
 
 async function writeDataset(dir: string, over: Partial<Manifest> = {}, annotations?: unknown) {

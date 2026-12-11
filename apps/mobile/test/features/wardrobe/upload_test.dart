@@ -9,7 +9,9 @@ import 'package:atlas_mobile/core/media/providers.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
+import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
+import 'package:atlas_mobile/features/wardrobe/data/pending_upload_store.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_controller.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/wardrobe_messages.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
@@ -37,6 +39,19 @@ class FakeRemover implements BackgroundRemover {
   }
 }
 
+/// The real store, with a hook before each clear.
+class _HookedStore extends PendingUploadStore {
+  _HookedStore(super.kv, this.beforeClear);
+
+  final Future<void> Function() beforeClear;
+
+  @override
+  Future<void> clear(String userId) async {
+    await beforeClear();
+    await super.clear(userId);
+  }
+}
+
 class Setup {
   Setup({FakePicker? picker, BackgroundRemover? remover}) : picker = picker ?? FakePicker(result: photo()) {
     h = SessionHarness(stored: pair(1));
@@ -50,11 +65,17 @@ class Setup {
           await onSleep?.call(d);
         }),
         if (remover != null) backgroundRemoverProvider.overrideWithValue(remover),
+        pendingUploadStoreProvider.overrideWith(
+          (ref) => _HookedStore(ref.watch(secureKeyValueStoreProvider), () async => onClear?.call()),
+        ),
       ],
     );
     addTearDown(container.dispose);
-    container.listen(addItemControllerProvider, (_, s) => phases.add(s.phase));
+    page = container.listen(addItemControllerProvider, (_, s) => phases.add(s.phase));
   }
+
+  /// The add-item screen's hold on the controller.
+  late final ProviderSubscription<AddItemState> page;
 
   late final SessionHarness h;
   late final ProviderContainer container;
@@ -64,6 +85,9 @@ class Setup {
 
   /// Runs inside each IDEMPOTENCY_IN_PROGRESS wait.
   Future<void> Function(Duration)? onSleep;
+
+  /// Runs before the recovery record is cleared.
+  Future<void> Function()? onClear;
 
   AddItemController get c => container.read(addItemControllerProvider.notifier);
   AddItemState get state => container.read(addItemControllerProvider);
@@ -499,6 +523,74 @@ void main() {
       expect(containsBytes(b.body, job.image.bytes), isTrue);
       expect(int.parse(b.header('Content-Length').toString()), b.body.length);
       expect(s.h.backend.calls(P.refresh), 1);
+    });
+
+    test(
+      'the screen closes during the upload, then 201 arrives: the item joins the list, the record is cleared',
+      () async {
+        final s = Setup();
+        await s.ready();
+        s.container.listen(wardrobeListProvider, (_, _) {});
+        s.replies([JsonReply(201, uploadJson('new-1'))]);
+        final gate = Gate();
+        s.h.backend.gates[P.wardrobe] = gate;
+        final running = s.c.upload();
+        await pumpEventQueue();
+        expect(await s.container.read(pendingUploadStoreProvider).read('u1'), isNotNull);
+        s.page.close(); // a maintenance or update screen replaced the add-item screen
+        await pumpEventQueue();
+        gate.open();
+        await running;
+        await pumpEventQueue();
+        expect(s.container.read(wardrobeListProvider).items.map((i) => i.id), contains('new-1'));
+        expect(await s.container.read(pendingUploadStoreProvider).read('u1'), isNull);
+        expect(s.container.exists(addItemControllerProvider), isFalse, reason: 'released once the upload ended');
+      },
+    );
+
+    test('the session ends after 201, while the record is cleared: the item is not shown', () async {
+      final s = Setup();
+      await s.ready();
+      s.container.listen(wardrobeListProvider, (_, _) {});
+      s.replies([JsonReply(201, uploadJson('new-1'))]);
+      s.onClear = () async {
+        s.onClear = null;
+        await s.h.session.endAfterAccountDeletion();
+      };
+      await s.c.upload();
+      expect(s.state.phase, AddPhase.choose, reason: 'reset as for any ended session');
+      await pumpEventQueue();
+      expect(s.container.read(wardrobeListProvider).items.map((i) => i.id), isNot(contains('new-1')));
+    });
+
+    test('the session ends during the upload: the upload is abandoned and its answer ignored', () async {
+      final s = Setup();
+      await s.ready();
+      s.container.listen(wardrobeListProvider, (_, _) {});
+      s.replies([JsonReply(201, uploadJson('new-1'))]);
+      final gate = Gate();
+      s.h.backend.gates[P.wardrobe] = gate;
+      final running = s.c.upload();
+      await pumpEventQueue();
+      await s.h.session.endAfterAccountDeletion();
+      await running;
+      expect(s.state.phase, AddPhase.choose, reason: 'reset as for any ended session');
+      gate.open();
+      await pumpEventQueue();
+      expect(s.container.read(wardrobeListProvider).items.map((i) => i.id), isNot(contains('new-1')));
+    });
+
+    test('the session ends while waiting for a running upload: reset as for any ended session', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([
+        JsonReply(409, errorBody('IDEMPOTENCY_IN_PROGRESS'), headers: {'Retry-After': '5'}),
+      ]);
+      s.onSleep = (_) => s.h.session.endAfterAccountDeletion();
+      await s.c.upload();
+      expect(s.state.phase, AddPhase.choose);
+      expect(s.state.job, isNull);
+      expect(s.uploads, hasLength(1), reason: 'no request after the session ended');
     });
 
     test('session ended during upload → flow reset; the router takes the user to sign-in', () async {

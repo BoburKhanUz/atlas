@@ -9,7 +9,6 @@
  * They do not replace the native-speaker rubric in docs/ai/provider-evaluation.md.
  */
 import { MOBILE_LABELS } from './client-labels'
-import type { LLMProvider } from './protocol'
 import { CATEGORIES, COLORS, FITS, FORMALITIES, GENDERS, MATERIALS, OCCASIONS, PATTERNS, SEASONS, SLEEVE_LENGTHS, STYLES, SUBCATEGORIES } from './catalog'
 
 /** Evaluation status written into every machine-readable summary. */

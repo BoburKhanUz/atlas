@@ -1,9 +1,9 @@
 # Lookly mobile app (Flutter): architecture
 
-The native app in `apps/mobile` is the primary Lookly product UI for Android and iOS. The Next.js app (`apps/web`) stays the backend and the web reference client.
+The native app in `apps/mobile` is the primary Lookly product UI for Android and iOS. The Go service (`apps/api`) is the only API; the Next.js app (`apps/web`) is the website and the admin panel.
 
 The app consumes the backend only through the published contract:
-- `docs/api/openapi.json`: OpenAPI 3.1 for the 29 operations, request and response schemas, and error codes per status (`x-error-codes`).
+- `docs/api/openapi.json`: OpenAPI 3.1 for the 82 operations (the user API and the admin API), request and response schemas, and error codes per status (`x-error-codes`).
 - `docs/architecture/sessions.md`: the session model, mobile mode and error codes.
 - `docs/api/client-recovery-vectors.json`: session recovery rules (vectors V01–V09, each with its `mobile` instruction).
 - `docs/architecture/media.md`: upload rules, variants and signed URLs.
@@ -455,7 +455,7 @@ Three distinct situations:
     - "Suhbatni yangilash" (refresh) replaces the local transcript with the server's, exactly. A new chat with no id yet offers the conversation list instead.
     - Sending again needs explicit confirmation, and the dialog warns it may duplicate.
   - If the server answers with a different conversation id (an unknown or foreign id makes it start a new conversation), the app switches to that id and says so.
-- **AI receive timeout:** `POST /stylist/chat` and `POST /outfits/generate` wait up to 70 s (`NetworkTimeouts.ai`; the server's `maxDuration` is 60 s). `AtlasAiTimeoutInterceptor` matches method and exact path; every other request keeps 20 s, and retry rules are unchanged (neither POST is retried automatically).
+- **AI receive timeout:** `POST /stylist/chat`, `POST /outfits/generate` and the upload `POST /wardrobe/items` wait up to 70 s (`NetworkTimeouts.ai`). That is longer than the server takes for a chat (55 s, `ChatTimeout`) and a generation (its 30 s request limit, `RequestTimeout`); the server allows an upload 90 s (`UploadTimeout`), so on a very slow upload the app stops waiting first, and Retry gets the stored item back with the same key. `AtlasAiTimeoutInterceptor` matches method and exact path; every other request keeps 20 s, and retry rules are unchanged (none of the three POSTs is retried automatically).
 - **Privacy:**
   - Message text, answers, weather values and tokens are never logged.
   - Conversation ids are redacted in logged paths (`/stylist/conversations/[id]`).

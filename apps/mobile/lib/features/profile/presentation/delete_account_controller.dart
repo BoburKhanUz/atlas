@@ -41,8 +41,10 @@ class DeleteAccountState {
 }
 
 /// DELETE /api/v1/account — immediate and irreversible. One request per
-/// explicit action, never retried automatically; success is claimed only
-/// after the server confirms (200 or 404).
+/// explicit action; the network layer re-sends it only after answers that
+/// deleted nothing (503 SESSION_BUSY, or a 401 before the session was renewed).
+/// Success is claimed only after the
+/// server confirms (200 or 404).
 class DeleteAccountController extends Notifier<DeleteAccountState> {
   @override
   DeleteAccountState build() => const DeleteAccountState();
@@ -60,6 +62,18 @@ class DeleteAccountController extends Notifier<DeleteAccountState> {
     final userId = ref.read(authStateProvider).user?.id;
     if (userId == null) return;
     state = DeleteAccountState(phase: DeletePhase.deleting, checking: checking);
+    // The page can close while the DELETE is in flight (a maintenance or
+    // update screen replaces it): the answer must still clear this user's
+    // data and end the session, so the controller stays alive until then.
+    final keep = ref.keepAlive();
+    try {
+      await _send(userId);
+    } finally {
+      if (ref.mounted) keep.close();
+    }
+  }
+
+  Future<void> _send(String userId) async {
     try {
       await ref.read(accountRepositoryProvider).delete();
     } catch (error, stack) {
@@ -85,7 +99,12 @@ class DeleteAccountController extends Notifier<DeleteAccountState> {
         return;
       }
       if (!ref.mounted) return;
-      final definite = f is ApiHttpFailure && f.statusCode < 500;
+      // Busy and maintenance are answered before anything is deleted, so a
+      // first try is a definite "not deleted"; after a lost answer they say
+      // nothing about that one.
+      final untouched =
+          f is ApiHttpFailure && (f.code == ApiErrorCode.sessionBusy || f.code == ApiErrorCode.maintenance);
+      final definite = f is ApiHttpFailure && (f.statusCode < 500 || (untouched && !state.checking));
       state = DeleteAccountState(phase: definite ? DeletePhase.failed : DeletePhase.unknown, failure: f);
       return;
     }
