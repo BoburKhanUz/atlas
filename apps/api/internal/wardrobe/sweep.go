@@ -21,7 +21,7 @@ const (
 	SweepMinAge = time.Hour
 	// SweepMaxRemovals and SweepSmallRun bound what a run removes, unless
 	// the operator sets a number: at most as many orphans as there are old
-	// files with an image row, never more than SweepMaxRemovals, and
+	// files an image row or an upload names, never more than SweepMaxRemovals, and
 	// always up to SweepSmallRun. Orphans are few (a crashed upload, a
 	// deletion whose files could not be removed); a run that finds more
 	// orphans than files it knows, or more than a thousand, is more likely
@@ -37,19 +37,19 @@ const (
 	sweepNamesLogged = 20
 )
 
-// ErrSweepRefused: the database holds no image row at all while the storage
+// ErrSweepRefused: the database holds no image row and no upload at all while the storage
 // holds files old enough to remove. Nothing was removed: a server pointed
 // at an empty or wrong database must not empty the storage.
 var ErrSweepRefused = errors.New("wardrobe: the database holds no images while the storage does; nothing was removed")
 
-// ErrSweepTooMany: more old files are named by no image row than a run may
+// ErrSweepTooMany: more old files are named by no image row or upload than a run may
 // remove. Nothing was removed.
 var ErrSweepTooMany = errors.New("wardrobe: more orphaned files than a sweep may remove; nothing was removed")
 
 // SweepReport is what a sweep found and did.
 type SweepReport struct {
 	Files      int // every file seen
-	Referenced int // named by an image row: kept
+	Referenced int // named by an image row or an upload: kept
 	Recent     int // younger than SweepMinAge: kept, whether named yet or not
 	Removed    int // unreferenced and old: removed
 	NotRemoved int // unreferenced and old, left: a refused run, or a removal that failed
@@ -64,7 +64,7 @@ func (r SweepReport) LogValue() slog.Value {
 	)
 }
 
-// Sweeper removes stored image files that no image row names: what a
+// Sweeper removes stored image files that no image row or upload names: what a
 // crashed upload left, and the files of a deleted item that could not be
 // removed at the time.
 type Sweeper struct {
@@ -87,7 +87,7 @@ func NewSweeper(pool *pgxpool.Pool, images storage.Store, log *slog.Logger, now 
 }
 
 // limit is how many orphans a run may remove, given how many old files it
-// found named by an image row.
+// found named by an image row or an upload.
 func (s *Sweeper) limit(referenced int) int {
 	if s.max > 0 {
 		return s.max
@@ -98,8 +98,8 @@ func (s *Sweeper) limit(referenced int) int {
 // candidate is an old file of a name we make, by its owner.
 type candidate struct{ key, owner string }
 
-// unreferenced gives the candidates no image row names, asking the database
-// about their owners' images in batches.
+// unreferenced gives the candidates no image row or upload names, asking the
+// database about their owners' images and uploads in batches.
 func (s *Sweeper) unreferenced(ctx context.Context, q *store.Queries, candidates []candidate, each func(c candidate, referenced bool)) error {
 	for len(candidates) > 0 {
 		owners := map[string]bool{}
@@ -112,7 +112,7 @@ func (s *Sweeper) unreferenced(ctx context.Context, q *store.Queries, candidates
 		for owner := range owners {
 			ids = append(ids, owner)
 		}
-		rows, err := q.ImageKeysOfUsers(ctx, ids)
+		rows, err := q.StoredKeysOfUsers(ctx, ids)
 		if err != nil {
 			return fmt.Errorf("referenced files: %w", err)
 		}
@@ -135,7 +135,7 @@ func (s *Sweeper) unreferenced(ctx context.Context, q *store.Queries, candidates
 
 // Sweep goes through every stored file once, then removes the orphans it
 // found. A file of a name we never make is counted and logged, never
-// removed. A file no image row names is an orphan when it is older than
+// removed. A file no image row or upload names is an orphan when it is older than
 // SweepMinAge. Nothing is removed when the database holds no image at all
 // (ErrSweepRefused) or when there are more orphans than a run may remove
 // (ErrSweepTooMany); otherwise each orphan is removed after the database
@@ -146,7 +146,7 @@ func (s *Sweeper) Sweep(ctx context.Context) (SweepReport, error) {
 	var report SweepReport
 	q := store.New(s.pool)
 	cutoff := s.now().Add(-SweepMinAge)
-	hasImages, err := q.AnyWardrobeImage(ctx)
+	hasImages, err := q.AnyStoredPicture(ctx)
 	if err != nil {
 		return report, fmt.Errorf("wardrobe: sweep: %w", err)
 	}
@@ -205,7 +205,7 @@ func (s *Sweeper) Sweep(ctx context.Context) (SweepReport, error) {
 		return report, ErrSweepRefused
 	case found > limit:
 		report.NotRemoved = found
-		return report, fmt.Errorf("%w: %d orphans beside %d files with an image row, at most %d a run (if the database is the right one, set STORAGE_SWEEP_MAX_REMOVALS for a run)",
+		return report, fmt.Errorf("%w: %d orphans beside %d named files, at most %d a run (if the database is the right one, set STORAGE_SWEEP_MAX_REMOVALS for a run)",
 			ErrSweepTooMany, found, report.Referenced, limit)
 	}
 

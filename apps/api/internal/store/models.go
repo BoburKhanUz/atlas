@@ -384,6 +384,26 @@ type WardrobeItem struct {
 	AnalyzedAt             *time.Time
 }
 
+type WardrobeUpload struct {
+	ID           string
+	UserId       string
+	State        string
+	Reason       *string
+	StorageKey   string
+	DisplayKey   string
+	ThumbnailKey string
+	Width        int32
+	Height       int32
+	MimeType     string
+	Bytes        int32
+	Sha256       string
+	Sample       []byte
+	HintName     string
+	ChargedDay   pgtype.Date
+	CreatedAt    time.Time
+	UpdatedAt    time.Time
+}
+
 type WeatherCache struct {
 	ID        string
 	CacheKey  string

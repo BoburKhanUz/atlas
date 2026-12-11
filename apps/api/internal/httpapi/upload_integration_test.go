@@ -714,6 +714,29 @@ func TestUploadIntoAFullWardrobe(t *testing.T) {
 	}
 }
 
+// An upload not yet an item holds its place in the wardrobe: it may become
+// one, and a thousand items plus uploads is the limit.
+func TestAnUploadHoldsAPlaceInTheWardrobe(t *testing.T) {
+	t.Parallel()
+	w := newUploadWorld(t, apiOptions{})
+	good := picture(t, whiteShirt)
+	w.exec(`INSERT INTO "WardrobeItem" ("id","userId","category","updatedAt")
+		SELECT 'cfull' || n, $1, 'shirt', now() FROM generate_series(1, $2::int) n`, w.user, wardrobe.MaxItems-1)
+	w.exec(`INSERT INTO "WardrobeUpload" ("id","userId","state","storageKey","displayKey","thumbnailKey","width","height","mimeType","bytes","sha256","sample","hintName")
+		VALUES ('cupload1', $1, 'analysing', 'k/master', 'k/display', 'k/thumb', 1200, 1600, 'image/webp', 1000, 'abc', decode(repeat('00', 3072), 'hex'), 'shirt.jpg')`, w.user)
+	full := w.do(uploadCall(t, w.m, "", filePart("shirt.png", "image/png", good)))
+	w.is(full, http.StatusBadRequest, "VALIDATION_ERROR")
+	if full.text("error") != "Garderobingizda 1000 ta kiyim bor. Yangisini qo‘shish uchun avval keraksizlarini o‘chiring." {
+		t.Errorf("refusal %s", full.raw)
+	}
+	if w.items() != wardrobe.MaxItems-1 {
+		t.Errorf("%d items", w.items())
+	}
+	// The upload gone, its place is free again.
+	w.exec(`DELETE FROM "WardrobeUpload" WHERE "id" = 'cupload1'`)
+	w.is(w.do(uploadCall(t, w.m, "", filePart("shirt.png", "image/png", good))), http.StatusCreated, "")
+}
+
 // Uploads at the same time into the last free place: one gets it.
 func TestConcurrentUploadsDoNotOverfillAWardrobe(t *testing.T) {
 	t.Parallel()

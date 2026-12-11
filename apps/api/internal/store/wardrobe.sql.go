@@ -10,16 +10,17 @@ import (
 	"time"
 )
 
-const anyWardrobeImage = `-- name: AnyWardrobeImage :one
-SELECT EXISTS (SELECT 1 FROM "WardrobeImage")
+const anyStoredPicture = `-- name: AnyStoredPicture :one
+SELECT (EXISTS (SELECT 1 FROM "WardrobeImage") OR EXISTS (SELECT 1 FROM "WardrobeUpload"))::boolean AS present
 `
 
-// Whether the database holds any image row at all.
-func (q *Queries) AnyWardrobeImage(ctx context.Context) (bool, error) {
-	row := q.db.QueryRow(ctx, anyWardrobeImage)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
+// Whether the database names any stored picture at all: an image row or an
+// upload.
+func (q *Queries) AnyStoredPicture(ctx context.Context) (bool, error) {
+	row := q.db.QueryRow(ctx, anyStoredPicture)
+	var present bool
+	err := row.Scan(&present)
+	return present, err
 }
 
 const countWardrobeItemsOfUser = `-- name: CountWardrobeItemsOfUser :one
@@ -28,6 +29,20 @@ SELECT count(*) FROM "WardrobeItem" WHERE "userId" = $1
 
 func (q *Queries) CountWardrobeItemsOfUser(ctx context.Context, userid string) (int64, error) {
 	row := q.db.QueryRow(ctx, countWardrobeItemsOfUser, userid)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const countWardrobeOfUser = `-- name: CountWardrobeOfUser :one
+SELECT ((SELECT count(*) FROM "WardrobeItem" item WHERE item."userId" = $1::text)
+      + (SELECT count(*) FROM "WardrobeUpload" up WHERE up."userId" = $1::text))::bigint AS count
+`
+
+// What the wardrobe's limit counts: the user's items and uploads (an upload
+// holds a place until it becomes an item or is removed).
+func (q *Queries) CountWardrobeOfUser(ctx context.Context, userID string) (int64, error) {
+	row := q.db.QueryRow(ctx, countWardrobeOfUser, userID)
 	var count int64
 	err := row.Scan(&count)
 	return count, err
@@ -337,6 +352,45 @@ func (q *Queries) LockWardrobeItemOfUser(ctx context.Context, arg LockWardrobeIt
 		&i.AnalyzedAt,
 	)
 	return i, err
+}
+
+const storedKeysOfUsers = `-- name: StoredKeysOfUsers :many
+SELECT img."storageKey", img."displayKey", img."thumbnailKey"
+  FROM "WardrobeItem" item
+  JOIN "WardrobeImage" img ON img."wardrobeItemId" = item."id"
+ WHERE item."userId" = ANY($1::text[])
+UNION ALL
+SELECT up."storageKey", up."displayKey", up."thumbnailKey"
+  FROM "WardrobeUpload" up
+ WHERE up."userId" = ANY($1::text[])
+`
+
+type StoredKeysOfUsersRow struct {
+	StorageKey   string
+	DisplayKey   *string
+	ThumbnailKey *string
+}
+
+// Every storage key these users' items and uploads name (the sweep keeps
+// those files). By the owner indexes, not by reading the whole tables.
+func (q *Queries) StoredKeysOfUsers(ctx context.Context, userIds []string) ([]StoredKeysOfUsersRow, error) {
+	rows, err := q.db.Query(ctx, storedKeysOfUsers, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []StoredKeysOfUsersRow
+	for rows.Next() {
+		var i StoredKeysOfUsersRow
+		if err := rows.Scan(&i.StorageKey, &i.DisplayKey, &i.ThumbnailKey); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const updateWardrobeItem = `-- name: UpdateWardrobeItem :one

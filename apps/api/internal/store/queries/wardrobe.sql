@@ -72,6 +72,12 @@ DELETE FROM "WardrobeItem" WHERE "userId" = $1;
 -- name: CountWardrobeItemsOfUser :one
 SELECT count(*) FROM "WardrobeItem" WHERE "userId" = $1;
 
+-- name: CountWardrobeOfUser :one
+-- What the wardrobe's limit counts: the user's items and uploads (an upload
+-- holds a place until it becomes an item or is removed).
+SELECT ((SELECT count(*) FROM "WardrobeItem" item WHERE item."userId" = sqlc.arg(user_id)::text)
+      + (SELECT count(*) FROM "WardrobeUpload" up WHERE up."userId" = sqlc.arg(user_id)::text))::bigint AS count;
+
 -- name: InsertWardrobeItem :one
 -- An item as an upload creates it: the detected attributes, nothing
 -- corrected yet, who analysed the photo and the model's own confidences
@@ -103,9 +109,22 @@ SELECT img."storageKey", img."displayKey", img."thumbnailKey"
   JOIN "WardrobeImage" img ON img."wardrobeItemId" = item."id"
  WHERE item."userId" = ANY(sqlc.arg(user_ids)::text[]);
 
--- name: AnyWardrobeImage :one
--- Whether the database holds any image row at all.
-SELECT EXISTS (SELECT 1 FROM "WardrobeImage");
+-- name: StoredKeysOfUsers :many
+-- Every storage key these users' items and uploads name (the sweep keeps
+-- those files). By the owner indexes, not by reading the whole tables.
+SELECT img."storageKey", img."displayKey", img."thumbnailKey"
+  FROM "WardrobeItem" item
+  JOIN "WardrobeImage" img ON img."wardrobeItemId" = item."id"
+ WHERE item."userId" = ANY(sqlc.arg(user_ids)::text[])
+UNION ALL
+SELECT up."storageKey", up."displayKey", up."thumbnailKey"
+  FROM "WardrobeUpload" up
+ WHERE up."userId" = ANY(sqlc.arg(user_ids)::text[]);
+
+-- name: AnyStoredPicture :one
+-- Whether the database names any stored picture at all: an image row or an
+-- upload.
+SELECT (EXISTS (SELECT 1 FROM "WardrobeImage") OR EXISTS (SELECT 1 FROM "WardrobeUpload"))::boolean AS present;
 
 -- name: WardrobeForStats :many
 -- What the user's wardrobe statistics read of each item (G1). The limit is

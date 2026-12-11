@@ -419,3 +419,32 @@ func TestSweepLimits(t *testing.T) {
 		t.Fatalf("minimum age %s, at most %d removals, %d always", wardrobe.SweepMinAge, wardrobe.SweepMaxRemovals, wardrobe.SweepSmallRun)
 	}
 }
+
+// upload stores an upload of the user (B12) naming its three files.
+func (w *sweepWorld) upload(user, master, display, thumbnail string) {
+	w.t.Helper()
+	w.user(user)
+	w.items++
+	w.exec(`INSERT INTO "WardrobeUpload" (id, "userId", state, "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName")
+		VALUES ($1, $2, 'analysing', $3, $4, $5, 800, 600, 'image/jpeg', 1000, 'ab', decode(repeat('00', 3072), 'hex'), 'shirt.jpg')`, fmt.Sprintf("upload%d", w.items), user, master, display, thumbnail)
+}
+
+// An upload's files are kept as an item's are, whatever its state, and an
+// upload alone shows the database is this storage's.
+func TestSweepKeepsTheFilesOfAnUpload(t *testing.T) {
+	t.Parallel()
+	w := newSweepWorld(t)
+	files := []string{key("u_one", 1, ".jpg"), key("u_one", 1, "_display.webp"), key("u_one", 1, "_thumb.webp")}
+	w.upload("u_one", files[0], files[1], files[2])
+	orphan := key("u_one", 2, ".jpg")
+	for _, k := range append(slices.Clone(files), orphan) {
+		w.file(k, 2*time.Hour)
+	}
+	report, err := w.sweep()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := w.stored(); !slices.Equal(got, files) || report.Removed != 1 || report.Referenced != 3 {
+		t.Errorf("stored %v, report %+v", got, report)
+	}
+}

@@ -390,6 +390,38 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`index public."WardrobeItem_userId_createdAt_id_idx"`: `CREATE INDEX "WardrobeItem_userId_createdAt_id_idx" ON public."WardrobeItem" USING btree ("userId", "createdAt", id)`,
 		`index public."WardrobeItem_userId_id_idx"`:           `CREATE INDEX "WardrobeItem_userId_id_idx" ON public."WardrobeItem" USING btree ("userId", id)`,
 	})
+	// 00014_wardrobe_upload: an accepted upload until its analysis is done
+	// (B12 part 1).
+	maps.Copy(want, map[string]string{
+		`column public."WardrobeUpload"."chargedDay"`:                        `date`,
+		`column public."WardrobeUpload"."createdAt"`:                         `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."WardrobeUpload"."displayKey"`:                        `text not null`,
+		`column public."WardrobeUpload"."hintName"`:                          `text not null`,
+		`column public."WardrobeUpload"."mimeType"`:                          `text not null`,
+		`column public."WardrobeUpload"."storageKey"`:                        `text not null`,
+		`column public."WardrobeUpload"."thumbnailKey"`:                      `text not null`,
+		`column public."WardrobeUpload"."updatedAt"`:                         `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."WardrobeUpload"."userId"`:                            `text not null`,
+		`column public."WardrobeUpload".bytes`:                               `integer not null`,
+		`column public."WardrobeUpload".height`:                              `integer not null`,
+		`column public."WardrobeUpload".id`:                                  `text not null`,
+		`column public."WardrobeUpload".reason`:                              `text`,
+		`column public."WardrobeUpload".sample`:                              `bytea not null`,
+		`column public."WardrobeUpload".sha256`:                              `text not null`,
+		`column public."WardrobeUpload".state`:                               `text not null`,
+		`column public."WardrobeUpload".width`:                               `integer not null`,
+		`constraint public."WardrobeUpload"."WardrobeUpload_hintName_check"`: `CHECK ((char_length("hintName") <= 255))`,
+		`constraint public."WardrobeUpload"."WardrobeUpload_pkey"`:           `PRIMARY KEY (id)`,
+		`constraint public."WardrobeUpload"."WardrobeUpload_sample_check"`:   `CHECK ((octet_length(sample) = 3072))`,
+		`constraint public."WardrobeUpload"."WardrobeUpload_reason_check"`:   `CHECK ((((state = 'analysing'::text) AND (reason IS NULL)) OR ((state = 'failed'::text) AND (reason IS NOT NULL) AND (reason = 'ai_unavailable'::text)) OR ((state = 'rejected'::text) AND (reason IS NOT NULL) AND (reason = ANY (ARRAY['multiple_garments'::text, 'no_garment'::text, 'unclear'::text, 'image_rejected'::text])))))`,
+		`constraint public."WardrobeUpload"."WardrobeUpload_state_check"`:    `CHECK ((state = ANY (ARRAY['analysing'::text, 'failed'::text, 'rejected'::text])))`,
+		`constraint public."WardrobeUpload"."WardrobeUpload_userId_fkey"`:    `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`index public."WardrobeUpload_pkey"`:                                 `CREATE UNIQUE INDEX "WardrobeUpload_pkey" ON public."WardrobeUpload" USING btree (id)`,
+		`index public."WardrobeUpload_rejected_updatedAt_idx"`:               `CREATE INDEX "WardrobeUpload_rejected_updatedAt_idx" ON public."WardrobeUpload" USING btree ("updatedAt") WHERE (state = 'rejected'::text)`,
+		`index public."WardrobeUpload_userId_createdAt_id_idx"`:              `CREATE INDEX "WardrobeUpload_userId_createdAt_id_idx" ON public."WardrobeUpload" USING btree ("userId", "createdAt", id)`,
+		`rows public."WardrobeUpload"`:                                       `0`,
+		`table public."WardrobeUpload"`:                                      `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -918,4 +950,74 @@ func TestTheWardrobeOwnerIndexMigrationKeepsTheRowsAndRollsBack(t *testing.T) {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 	items("after the roll back")
+}
+
+// 00014 adds the upload record: a state and its reason go together, the row
+// goes with its account, and rolling back leaves the schema of 00013.
+func TestTheWardrobeUploadMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 13)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now())`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 14); err != nil {
+		t.Fatalf("migrate up to 14: %v", err)
+	}
+	sample := make([]byte, 32*32*3)
+	insertWith := func(id, state string, reason any, sample []byte, hint string) error {
+		_, err := pool.Exec(ctx, `INSERT INTO "WardrobeUpload" (id, "userId", state, reason, "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName")
+			VALUES ($1, 'u1', $2, $3, 'users/u1/a.jpg', 'users/u1/a_display.webp', 'users/u1/a_thumb.webp', 800, 600, 'image/jpeg', 1000, 'ab', $4, $5)`, id, state, reason, sample, hint)
+		return err
+	}
+	insert := func(id, state string, reason any) error { return insertWith(id, state, reason, sample, "shirt.jpg") }
+	// The mock's inputs: a sample of exactly 32x32 RGB, a name of at most
+	// 255 characters (counted in characters, not bytes).
+	if err := insertWith("s1", "analysing", nil, sample, strings.Repeat("ʻ", 255)); err != nil {
+		t.Errorf("a 255-character name: %v", err)
+	}
+	for name, bad := range map[string]func() error{
+		"a short sample":       func() error { return insertWith("s2", "analysing", nil, sample[1:], "a.jpg") },
+		"a long sample":        func() error { return insertWith("s3", "analysing", nil, append(sample, 0), "a.jpg") },
+		"a 256-character name": func() error { return insertWith("s4", "analysing", nil, sample, strings.Repeat("a", 256)) },
+		"no sample":            func() error { return insertWith("s5", "analysing", nil, nil, "a.jpg") },
+	} {
+		if bad() == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	for _, ok := range []struct {
+		id, state string
+		reason    any
+	}{{"a1", "analysing", nil}, {"f1", "failed", "ai_unavailable"}, {"r1", "rejected", "no_garment"}, {"r2", "rejected", "image_rejected"}} {
+		if err := insert(ok.id, ok.state, ok.reason); err != nil {
+			t.Errorf("%s %v: %v", ok.state, ok.reason, err)
+		}
+	}
+	for _, bad := range []struct {
+		id, state string
+		reason    any
+	}{{"x1", "done", nil}, {"x2", "analysing", "no_garment"}, {"x3", "failed", nil}, {"x4", "failed", "no_garment"}, {"x5", "rejected", "ai_unavailable"}, {"x6", "rejected", nil}} {
+		if err := insert(bad.id, bad.state, bad.reason); err == nil {
+			t.Errorf("stored %s with reason %v", bad.state, bad.reason)
+		}
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM "User" WHERE id = 'u1'`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "WardrobeUpload"`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("after deleting the account: %d uploads (%v), want 0", n, err)
+	}
+	if _, err := p.DownTo(ctx, 13); err != nil {
+		t.Fatalf("roll back to 00013: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 13))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
 }

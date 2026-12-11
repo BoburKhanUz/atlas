@@ -278,7 +278,7 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 
 	// A full wardrobe is refused before any work; the count that decides
 	// is taken again under the user's lock, with the item's creation.
-	count, err := q.CountWardrobeItemsOfUser(ctx, up.UserID)
+	count, err := q.CountWardrobeOfUser(ctx, up.UserID)
 	if err != nil {
 		return Created{}, undo, fmt.Errorf("wardrobe: count items: %w", err)
 	}
@@ -363,7 +363,7 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 			}
 			return err
 		}
-		count, err := q.CountWardrobeItemsOfUser(ctx, up.UserID)
+		count, err := q.CountWardrobeOfUser(ctx, up.UserID)
 		if err != nil {
 			return err
 		}
