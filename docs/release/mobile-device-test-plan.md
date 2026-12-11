@@ -4,6 +4,10 @@ Manual checks that automated tests can't do: they need real hardware, the real O
 
 Result values: `PASS` · `FAIL` · `NOT TESTED`
 
+The owner follows a short Uzbek version of this plan on their phone,
+[`device-checklist-uz.md`](device-checklist-uz.md) (F1.3); each of its steps names the IDs here, and the results
+they report are recorded in this file.
+
 ## Run header
 
 | Field | Value |
@@ -84,6 +88,10 @@ Run on **two devices or emulators**: API 29–33 (for example API 29 or 30) and 
 | A48 | Update screen | On staging, in the admin panel (Tizim sozlamalari → Mobil ilova), set the Android minimum above the build's version with forced update on → open the app → "Yangi versiya chiqdi" from any screen, back does not leave it; the button opens the store link set there (or Lookly in Google Play when none is set); set the minimum back → after a restart the app opens as usual and the user is still signed in | NOT TESTED | NOT TESTED | |
 | A49 | Optional update | In the admin panel set the released version above the build's (minimum below it), with notes → open the app → on Home the "Yangi versiya tayyor" sheet with the notes; "Keyinroq" closes it and it does not come back after a restart; "Yangilash" opens the store; raise the released version again → the sheet comes back at once | NOT TESTED | NOT TESTED | |
 | A50 | Maintenance | In the admin panel turn on "Texnik tanaffus" with a message and an end time → pull to refresh on Home → "Texnik tanaffus" with the message, the end in Tashkent time and the contacts; "Qayta tekshirish" says it still lasts; turn it off → within a minute (or on "Qayta tekshirish") Home opens with its data, still signed in; the website keeps working throughout | NOT TESTED | NOT TESTED | |
+| A51 | Morning reminder (G3) | Profile → "Ertalabki eslatma" on → allow notifications → set the time 2–3 minutes ahead → close the app → a notification about today's outfit arrives near that time (Android may deliver it a few minutes late); tapping it opens the app. Notifications refused in the system settings → the screen says so, no error | NOT TESTED | NOT TESTED | |
+| A52 | Calendar (G3) | Kalendar → today → choose a saved outfit → "Kiydim" → the day shows it, after a restart too; "Bugun kiydim" on an outfit's page marks today the same way | NOT TESTED | NOT TESTED | |
+| A53 | Wardrobe statistics (G1) | Profile → "Garderob statistikasi" → counts by kind and colour, the season, a balance score 0–100 with its parts and up to three tips, matching the wardrobe; an empty wardrobe → "Kiyim qo‘shing: …" | NOT TESTED | NOT TESTED | |
+| A54 | Stylist pictures and quick replies (G2) | A stylist answer that names wardrobe items shows their pictures; "Obraz sifatida saqlash" saves the outfit; "Boshqa variant", "Rasmiyroq", "Aksessuar qo‘sh" each get a new answer | NOT TESTED | NOT TESTED | |
 
 ## iOS
 
