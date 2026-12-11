@@ -844,7 +844,7 @@ The stack and its runbook: `docker-compose.yml`, `deploy/`, `docs/deploy/staging
   `connection_limit`, `pgbouncer`) pass the check, but PostgreSQL refuses them when pgx
   forwards them, and health then shows 503.
 - The runtime base image is pinned by digest. The build image
-  (`golang:1.26.11-bookworm`) is pinned by tag only: Docker Hub rate-limited the digest
+  (`golang:1.26.12-bookworm`) is pinned by tag only: Docker Hub rate-limited the digest
   lookup in the B0 session. Pin it by digest before the first production image.
 
 ## Database

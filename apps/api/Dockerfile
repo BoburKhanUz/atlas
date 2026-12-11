@@ -2,7 +2,7 @@
 # Lookly API (Go). Build context: apps/api
 #   docker build --build-arg VERSION=<version> apps/api
 
-FROM golang:1.26.11-bookworm AS build
+FROM golang:1.26.12-bookworm AS build
 WORKDIR /src
 # Dependencies first (cached while only sources change); checksums are
 # verified against go.sum.
