@@ -415,7 +415,22 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 		return code
 	}
 	sender := mail.New(cfg.Mail)
-	centre := admin.NewAICentre(pool, appsettings.New(pool, log), AdminAISettings(cfg.AI))
+	settings := appsettings.New(pool, log)
+	centre := admin.NewAICentre(pool, settings, AdminAISettings(cfg.AI))
+	// The uploads' analyses (B12): the providers the configuration names,
+	// every call told to the monitoring and kept as a call record, the admin
+	// panel's switch, a processing slot for every analysis at a time.
+	monitor := ai.NewMonitor(log, string(cfg.Env))
+	models, err := ai.NewClient(cfg.AI, ai.DefaultAddresses, ai.Recorders{monitor, aicalls.New(pool, log)})
+	if err != nil {
+		log.Error("worker setup: AI providers", "err", err.Error())
+		return exitFailure
+	}
+	policy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log})
+	analyzer := vision.NewAnalyzer(vision.AnalyzerConfig{
+		Client: models, Quotas: quota.New(pool, monitor, log), Pictures: imaging.NewProcessor(jobs.AnalysisWorkers), Monitor: monitor,
+		Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Log: log,
+	})
 	client, err := jobs.NewClient(pool, log, jobs.Workers{
 		Cleanup:     maintenance.New(pool),
 		ResetMailer: accounts.NewResetMailer(pool, sender, cfg.LinkOrigin(), log),
@@ -423,6 +438,10 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 		Storage:     images,
 		Sweeper:     wardrobe.NewSweeper(pool, images, log, nil, cfg.SweepMaxRemovals),
 		Budget:      admin.NewBudgetWarner(centre, pool, sender, log),
+		Analyses: wardrobe.NewAnalyses(wardrobe.AnalysesConfig{
+			Pool: pool, Images: images, Analyzer: analyzer, Events: monitor, Log: log,
+		}),
+		AnalysisTimeout: jobs.AnalysisTimeout(cfg.AI.Vision.Timeout),
 	})
 	if err != nil {
 		log.Error("worker setup", "err", database.Describe(err))

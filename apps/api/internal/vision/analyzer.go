@@ -207,9 +207,8 @@ type Stored struct {
 	// Sample and HintName are what the mock reads, kept with the upload.
 	Sample   []byte
 	HintName string
-	// Mock and Disabled are the admission's route.
-	Mock     bool
-	Disabled string
+	// Mock: the admission's route was the mock (the upload holds no unit).
+	Mock bool
 }
 
 // AnalyzeStored analyses an accepted upload's stored picture. The day's
@@ -222,11 +221,10 @@ type Stored struct {
 // imaging.ErrBusy when no processing slot came free in time; any other
 // error is the server's (worth trying again).
 func (a *Analyzer) AnalyzeStored(ctx context.Context, s Stored) (Analysis, error) {
-	if s.Mock {
-		return a.mock(ctx, s.Sample, s.HintName, s.Disabled), nil
-	}
+	// An upload admitted for the mock stays with it, even if the provider
+	// would take the user now: it holds no unit.
 	provider, disabled, mock := a.route(ctx, s.UserID)
-	if mock {
+	if s.Mock || mock {
 		return a.mock(ctx, s.Sample, s.HintName, disabled), nil
 	}
 	started := time.Now()

@@ -315,14 +315,25 @@ func TestTheMockAnalysesAStoredUploadFromWhatItKept(t *testing.T) {
 	sample := bytes.Repeat([]byte{40, 90, 230}, imaging.SampleSide*imaging.SampleSide)
 	want := vision.Mock(sample, "blue-jeans.jpg")
 
-	p := newParts(t, everyone)
+	p := newParts(t, config.AIRollout{Vision: true, Percent: 0})
 	got, err := p.analyzer.AnalyzeStored(context.Background(), vision.Stored{
-		UserID: "u1", Master: []byte("never read"), Sample: sample, HintName: "blue-jeans.jpg", Mock: true, Disabled: ai.RolloutNotSelected,
+		UserID: "u1", Master: []byte("never read"), Sample: sample, HintName: "blue-jeans.jpg", Mock: true,
 	})
 	if err != nil || got.Used || got.Provider != vision.MockProvider || got.Detection.Category != want.Category || !slices.Equal(got.Detection.Colors, want.Colors) {
 		t.Fatalf("mock analysis %+v, %v; want %+v", got, err, want)
 	}
 	if len(p.monitor.requests) != 1 || p.monitor.requests[0].Outcome != "disabled" || p.monitor.requests[0].Reason != ai.RolloutNotSelected {
+		t.Errorf("requests %+v", p.monitor.requests)
+	}
+
+	// Admitted for the mock, it stays with the mock when the rollout takes
+	// the user by now: it holds no unit.
+	p = newParts(t, everyone)
+	got, err = p.analyzer.AnalyzeStored(context.Background(), vision.Stored{UserID: "u1", Master: sharp(t), Sample: sample, HintName: "blue-jeans.jpg", Mock: true})
+	if err != nil || got.Used || got.Provider != vision.MockProvider || p.provider.asked != 0 {
+		t.Fatalf("admitted for the mock: %+v, %v, asked %d", got, err, p.provider.asked)
+	}
+	if len(p.monitor.requests) != 1 || p.monitor.requests[0].Outcome != "ok" {
 		t.Errorf("requests %+v", p.monitor.requests)
 	}
 

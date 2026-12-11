@@ -218,6 +218,10 @@ type Workers struct {
 	Storage     OwnerPurger
 	Sweeper     *wardrobe.Sweeper
 	Budget      *admin.BudgetWarner
+	// Analyses analyse accepted uploads; AnalysisTimeout bounds one
+	// attempt (AnalysisTimeout of the vision provider's limit).
+	Analyses        Analyser
+	AnalysisTimeout time.Duration
 }
 
 // NewClient returns the River client with every worker and periodic job.
@@ -241,10 +245,13 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 	if err := river.AddWorkerSafely(workers, &budgetCheckWorker{warner: w.Budget, log: log}); err != nil {
 		return nil, err
 	}
+	if err := river.AddWorkerSafely(workers, &analyseUploadWorker{analyses: w.Analyses, timeout: w.AnalysisTimeout}); err != nil {
+		return nil, err
+	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema:       Schema,
 		Logger:       log,
-		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}},
+		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}, AnalysisQueue: {MaxWorkers: AnalysisWorkers}},
 		Workers:      workers,
 		PeriodicJobs: periodicJobs(),
 	})

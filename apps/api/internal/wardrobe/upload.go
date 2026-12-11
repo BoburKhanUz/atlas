@@ -338,14 +338,6 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		undos = append(undos, func(ctx context.Context, _ error) { analysis.GiveBack(ctx, "upload_failed") })
 	}
 	detection := analysis.Detection
-	order := vision.ConfidenceKeys
-	if analysis.Provider == vision.MockProvider {
-		order = vision.ConfidenceOrder
-	}
-	var raw *string
-	if analysis.RawConfidences != nil {
-		raw = ptr(confidencesText(analysis.RawConfidences, vision.ConfidenceKeys))
-	}
 	var item Item
 	itemID := platform.NewID()
 	// written: every row was written; only the commit was left to do.
@@ -370,15 +362,7 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		if count >= MaxItems {
 			return ErrWardrobeFull
 		}
-		row, err := q.InsertWardrobeItem(ctx, store.InsertWardrobeItemParams{
-			ID: itemID, UserID: up.UserID,
-			Category: detection.Category, Subcategory: detection.Subcategory, Colors: jsonText(detection.Colors),
-			Pattern: detection.Pattern, Material: detection.Material, SleeveLength: detection.SleeveLength, Fit: detection.Fit,
-			Style: detection.Style, Season: jsonText(detection.Season), Gender: detection.Gender, Formality: detection.Formality,
-			Confidences:      confidencesText(detection.Confidence, order),
-			AnalysisProvider: &analysis.Provider, AnalysisModel: &analysis.Model, AnalysisVersion: &analysis.Version,
-			AnalysisRawConfidences: raw,
-		})
+		row, err := q.InsertWardrobeItem(ctx, analysedItem(itemID, up.UserID, analysis))
 		if err != nil {
 			return err
 		}
@@ -419,6 +403,28 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		item = *found
 	}
 	return Created{Item: item, Detection: detection}, undo, nil
+}
+
+// analysedItem is the row of the item an analysis describes.
+func analysedItem(itemID, userID string, analysis vision.Analysis) store.InsertWardrobeItemParams {
+	detection := analysis.Detection
+	order := vision.ConfidenceKeys
+	if analysis.Provider == vision.MockProvider {
+		order = vision.ConfidenceOrder
+	}
+	var raw *string
+	if analysis.RawConfidences != nil {
+		raw = ptr(confidencesText(analysis.RawConfidences, vision.ConfidenceKeys))
+	}
+	return store.InsertWardrobeItemParams{
+		ID: itemID, UserID: userID,
+		Category: detection.Category, Subcategory: detection.Subcategory, Colors: jsonText(detection.Colors),
+		Pattern: detection.Pattern, Material: detection.Material, SleeveLength: detection.SleeveLength, Fit: detection.Fit,
+		Style: detection.Style, Season: jsonText(detection.Season), Gender: detection.Gender, Formality: detection.Formality,
+		Confidences:      confidencesText(detection.Confidence, order),
+		AnalysisProvider: &analysis.Provider, AnalysisModel: &analysis.Model, AnalysisVersion: &analysis.Version,
+		AnalysisRawConfidences: raw,
+	}
 }
 
 // created looks an item up after its commit failed: nil when it is not

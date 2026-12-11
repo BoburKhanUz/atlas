@@ -5,6 +5,7 @@ package app_test
 import (
 	"bytes"
 	"context"
+	"log/slog"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -12,11 +13,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/app"
 	"lookly/internal/config/configtest"
 	"lookly/internal/dbtest"
+	"lookly/internal/jobs"
 	"lookly/migrations"
 )
 
@@ -423,5 +426,65 @@ func TestWorkerSendsTheBudgetWarningAtItsStart(t *testing.T) {
 	}
 	if strings.Contains(w.stdout.String(), "bosh@lookly.uz") {
 		t.Error("the log shows the address")
+	}
+}
+
+// An accepted upload's analysis runs in the worker (B12): with the mock
+// (the test configuration's vision provider), the upload becomes its item
+// under the same id, and the upload is gone.
+func TestWorkerAnalysesAnAcceptedUpload(t *testing.T) {
+	t.Parallel()
+	pool := schemaDB(t)
+	migrateRiver(t, pool)
+	uploads := t.TempDir()
+	const base = "users/u/00000001-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+	path := filepath.Join(uploads, filepath.FromSlash(base+".png"))
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte("the master"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	for _, sql := range []string{
+		`INSERT INTO "User" ("id","email","passwordHash","updatedAt") VALUES ('u','u@test.local','x',now())`,
+		`INSERT INTO "WardrobeUpload" (id, "userId", state, "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName")
+		 VALUES ('c1', 'u', 'analysing', '` + base + `.png', '` + base + `_display.webp', '` + base + `_thumb.webp', 600, 800, 'image/png', 10, 'ab',
+		         decode(repeat('2a5aeb', 1024), 'hex'), 'blue-jeans.png')`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	queue, err := jobs.NewQueue(pool, slog.New(slog.DiscardHandler))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error { return queue.AnalyseUploadTx(ctx, tx, "c1") }); err != nil {
+		t.Fatal(err)
+	}
+
+	w := startWorker(t, pool, map[string]string{"STORAGE_LOCAL_DIR": uploads})
+	count := func(sql string) int {
+		var n int
+		if err := pool.QueryRow(ctx, sql).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		return n
+	}
+	waitFor(t, "the item", func() bool { return count(`SELECT count(*) FROM "WardrobeItem" WHERE id = 'c1'`) == 1 })
+	var category, provider, key string
+	if err := pool.QueryRow(ctx, `SELECT i.category, i."analysisProvider", img."storageKey" FROM "WardrobeItem" i
+		JOIN "WardrobeImage" img ON img."wardrobeItemId" = i.id WHERE i.id = 'c1'`).Scan(&category, &provider, &key); err != nil {
+		t.Fatal(err)
+	}
+	if category != "pants" || provider != "mock" || key != base+".png" || count(`SELECT count(*) FROM "WardrobeUpload"`) != 0 {
+		t.Errorf("the item: %s by %s, %s; uploads left %d", category, provider, key, count(`SELECT count(*) FROM "WardrobeUpload"`))
+	}
+	waitFor(t, "the job completed in the analysis queue", func() bool {
+		return count(`SELECT count(*) FROM river.river_job WHERE kind = 'wardrobe_analyse_upload' AND queue = 'analysis' AND state = 'completed'`) == 1
+	})
+	if code, _ := w.stopAndWait(t); code != 0 {
+		t.Fatalf("exit %d", code)
 	}
 }
