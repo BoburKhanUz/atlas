@@ -36,3 +36,16 @@ func BenchmarkPhonePhoto(b *testing.B) {
 		}
 	}
 }
+
+// The picture a vision model is sent for the same photo, at the default
+// longest side (AI_VISION_MAX_SIDE, 1024): the upload does this too when a
+// real model analyses it.
+func BenchmarkPhonePhotoForAModel(b *testing.B) {
+	data := photo(b, 4032, 3024)
+	b.ResetTimer()
+	for range b.N {
+		if _, err := processor.PrepareVision(context.Background(), data, 1024); err != nil {
+			b.Fatal(err)
+		}
+	}
+}

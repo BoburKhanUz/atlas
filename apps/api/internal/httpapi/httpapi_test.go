@@ -240,6 +240,45 @@ func TestAPanicIsAnInternalErrorAndIsLogged(t *testing.T) {
 	}
 }
 
+// originPanic is a panic raised again away from where it happened, as the
+// image package raises a panic of the steps it runs at once.
+type originPanic struct {
+	value any
+	stack []byte
+}
+
+func (p *originPanic) Origin() (any, []byte) { return p.value, p.stack }
+
+// The log of such a panic names the type of the original value and the
+// stack where it happened, as well as where it reached the server.
+func TestAPanicRaisedAgainIsLoggedWithWhereItHappened(t *testing.T) {
+	t.Parallel()
+	h, l := newHandler(t, fakeServer{health: func(context.Context) (contract.GetHealthResponseObject, error) {
+		panic(&originPanic{value: errors.New("boom: token=abc"), stack: []byte("goroutine 9 [running]:\nlookly/internal/imaging.halve(...)\n")})
+	}})
+	w := do(h, http.MethodGet, "/api/health", nil, nil)
+	e := decodeEnvelope(t, w)
+	if w.Code != 500 || e.Code != "INTERNAL" {
+		t.Fatalf("%d %+v", w.Code, e)
+	}
+	found := false
+	for _, line := range l.lines(t) {
+		if line["msg"] == "panic" && line["requestId"] == e.RequestID {
+			found = true
+			stack, _ := line["stack"].(string)
+			if line["type"] != "*errors.errorString" || !strings.Contains(stack, "imaging.halve") || !strings.Contains(stack, "TestAPanicRaisedAgainIsLoggedWithWhereItHappened") {
+				t.Errorf("type %v, stack:\n%s", line["type"], stack)
+			}
+		}
+	}
+	if !found {
+		t.Errorf("panic not logged: %s", l.String())
+	}
+	if strings.Contains(l.String(), "token=abc") {
+		t.Error("the panic value is logged (it may hold data); only its type and the stacks are")
+	}
+}
+
 func TestAccessLog(t *testing.T) {
 	t.Parallel()
 	h, l := newHandler(t, fakeServer{health: ok})

@@ -164,7 +164,14 @@ func wrap(next http.Handler, log *slog.Logger, budgetFor func(*http.Request) bud
 			v := recover()
 			if v != nil && v != http.ErrAbortHandler { // a sentinel, compared by identity as net/http does
 				// The value may hold request data: log its type and the stack only.
-				log.Error("panic", "requestId", info.id, "type", fmt.Sprintf("%T", v), "stack", string(debug.Stack()))
+				kind, stack := fmt.Sprintf("%T", v), string(debug.Stack())
+				// A panic raised again away from where it happened (the image
+				// package's steps run at once) brings that place's stack.
+				if raised, ok := v.(interface{ Origin() (any, []byte) }); ok {
+					value, at := raised.Origin()
+					kind, stack = fmt.Sprintf("%T", value), string(at)+"\nraised again in:\n"+stack
+				}
+				log.Error("panic", "requestId", info.id, "type", kind, "stack", stack)
 				if !rec.wrote {
 					WriteError(rec, r, apierr.New(apierr.Internal))
 				}

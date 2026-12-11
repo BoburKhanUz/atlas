@@ -292,8 +292,9 @@ func TestADecodersPanicRefusesThePicture(t *testing.T) {
 	for range 2 {
 		func() {
 			defer func() {
-				if r := recover(); r != "broken pixels" {
-					t.Errorf("a panic in the package's own work: recovered %v", r)
+				r, _ := recover().(*imaging.StepPanic)
+				if r == nil || r.Value != "broken pixels" || !strings.Contains(string(r.Stack), "brokenPixels.At") {
+					t.Errorf("a panic in the package's own work: recovered %#v; want its value and where it happened", r)
 				}
 			}()
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -465,4 +466,46 @@ func FuzzProcess(f *testing.F) {
 			t.Fatalf("a decoder panicked: %s\n%s", panicked.Value, panicked.Stack)
 		}
 	})
+}
+
+// A phone-sized photo, turned by its EXIF orientation, goes through the
+// halving the scaler does before its last step: the variants have the sizes
+// and the way up the Next.js server gives (a stored 2448×3264 picture with
+// orientation 6 is shown 3264×2448, its stored top-left at the top-right).
+func TestAPhoneSizedTurnedPhotoKeepsItsSizesAndWayUp(t *testing.T) {
+	t.Parallel()
+	src := image.NewNRGBA(image.Rect(0, 0, 2448, 3264))
+	for y := 0; y < 3264; y++ {
+		for x := 0; x < 2448; x++ {
+			c := color.NRGBA{40, 90, 160, 255}
+			if x < 1224 && y < 1632 {
+				c = color.NRGBA{220, 30, 30, 255}
+			}
+			src.SetNRGBA(x, y, c)
+		}
+	}
+	var buf bytes.Buffer
+	if err := jpeg.Encode(&buf, src, &jpeg.Options{Quality: 90}); err != nil {
+		t.Fatal(err)
+	}
+	v, err := processor.Process(context.Background(), withJPEGEXIF(buf.Bytes(), tiffWithOrientation(binary.BigEndian, 6)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v.Width != 3264 || v.Height != 2448 {
+		t.Errorf("%d×%d, want 3264×2448", v.Width, v.Height)
+	}
+	for _, variant := range []struct {
+		name          string
+		bytes         []byte
+		width, height int
+	}{{"master", v.Master, 3264, 2448}, {"display", v.Display, 1600, 1200}, {"thumbnail", v.Thumbnail, 400, 300}} {
+		img := decode(t, sniff(variant.bytes), variant.bytes)
+		if img.Bounds().Dx() != variant.width || img.Bounds().Dy() != variant.height {
+			t.Errorf("%s: %d×%d, want %d×%d", variant.name, img.Bounds().Dx(), img.Bounds().Dy(), variant.width, variant.height)
+		}
+		if corner := redCorner(img); corner != "top-right" {
+			t.Errorf("%s: the red quarter is %s, want top-right", variant.name, corner)
+		}
+	}
 }

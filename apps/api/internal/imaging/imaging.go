@@ -15,6 +15,7 @@ import (
 	"image/png"
 	"math"
 	"runtime/debug"
+	"sync"
 
 	"github.com/gen2brain/webp"
 	xwebp "golang.org/x/image/webp"
@@ -226,29 +227,95 @@ func render(data []byte, hd header, d decoders) (Variants, error) {
 	}
 	upright := orient(src, orientation)
 
-	master, err := encodeMaster(format, upright)
+	// The master and the two WebP variants are independent: encoded at the
+	// same time, a picture is ready in about the time of the longest.
+	var v Variants
+	err = inParallel(
+		func() (err error) {
+			if v.Master, err = encodeMaster(format, upright); err != nil {
+				return fmt.Errorf("imaging: encode the master: %w", err)
+			}
+			return nil
+		},
+		func() error {
+			display := fitInside(upright, DisplayMaxSide)
+			// The thumbnail has the size the picture itself gives (as the
+			// Next.js server sizes it), and is made from the display variant,
+			// which is already small.
+			thumbWidth, thumbHeight := fitSize(w, h, ThumbMaxSide)
+			thumb := scaleTo(display, thumbWidth, thumbHeight)
+			v.Sample = sample(display)
+			return inParallel(
+				func() (err error) {
+					if v.Display, err = encodeWebP(display, displayWebPQuality); err != nil {
+						return fmt.Errorf("imaging: encode the display variant: %w", err)
+					}
+					return nil
+				},
+				func() (err error) {
+					if v.Thumbnail, err = encodeWebP(thumb, thumbWebPQuality); err != nil {
+						return fmt.Errorf("imaging: encode the thumbnail: %w", err)
+					}
+					return nil
+				},
+			)
+		},
+	)
 	if err != nil {
-		return Variants{}, fmt.Errorf("imaging: encode the master: %w", err)
+		return Variants{}, err
 	}
-	display := fitInside(upright, DisplayMaxSide)
-	displayBytes, err := encodeWebP(display, displayWebPQuality)
-	if err != nil {
-		return Variants{}, fmt.Errorf("imaging: encode the display variant: %w", err)
+	v.Width, v.Height, v.Ext, v.MIMEType = w, h, format.Ext, format.MIME
+	return v, nil
+}
+
+// StepPanic is a panic in one of the steps a picture's work runs at once,
+// raised again in the caller: Value is what the step panicked with, Stack
+// where it did. The server's recovery logs that stack (Origin).
+type StepPanic struct {
+	Value any
+	Stack []byte
+}
+
+// Origin is the panic's own value and the stack where it happened.
+func (p *StepPanic) Origin() (any, []byte) { return p.Value, p.Stack }
+
+// inParallel runs the steps at once, waits for all of them and returns the
+// first failure. A panic in a step (a bug in this package's own work, or an
+// encoder failing on pixels we made) is raised again here, in the caller's
+// goroutine, as a StepPanic with its value and where it happened, once every
+// step is done: there it reaches the server's recovery, as it would without
+// the goroutines; left in a goroutine of its own it would take the server
+// down.
+func inParallel(steps ...func() error) error {
+	errs := make([]error, len(steps))
+	panics := make([]*StepPanic, len(steps))
+	var wg sync.WaitGroup
+	for i, step := range steps {
+		wg.Go(func() {
+			defer func() {
+				switch r := recover().(type) {
+				case nil:
+				case *StepPanic: // from steps within this step: already where it happened
+					panics[i] = r
+				default:
+					panics[i] = &StepPanic{Value: r, Stack: debug.Stack()}
+				}
+			}()
+			errs[i] = step()
+		})
 	}
-	// The thumbnail has the size the picture itself gives (as the Next.js
-	// server sizes it), and is made from the display variant, which is
-	// already small.
-	thumbWidth, thumbHeight := fitSize(w, h, ThumbMaxSide)
-	thumb := scaleTo(display, thumbWidth, thumbHeight)
-	thumbBytes, err := encodeWebP(thumb, thumbWebPQuality)
-	if err != nil {
-		return Variants{}, fmt.Errorf("imaging: encode the thumbnail: %w", err)
+	wg.Wait()
+	for _, p := range panics {
+		if p != nil {
+			panic(p)
+		}
 	}
-	return Variants{
-		Width: w, Height: h, Ext: format.Ext, MIMEType: format.MIME,
-		Master: master, Display: displayBytes, Thumbnail: thumbBytes,
-		Sample: sample(display),
-	}, nil
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func decodeConfig(f Format, data []byte) (image.Config, error) {
@@ -291,9 +358,14 @@ func encodeMaster(f Format, img image.Image) ([]byte, error) {
 	return buf.Bytes(), err
 }
 
+// webpMethod is libwebp's effort (0 to 6; its default is 4). Measured on
+// 1600-pixel photos (F1.2): method 2 encodes 3 to 4 times faster than 4,
+// with the same quality and files of about the same size.
+const webpMethod = 2
+
 func encodeWebP(img image.Image, quality int) ([]byte, error) {
 	var buf bytes.Buffer
-	err := webp.Encode(&buf, img, webp.Options{Quality: quality, Method: webp.DefaultMethod})
+	err := webp.Encode(&buf, img, webp.Options{Quality: quality, Method: webpMethod})
 	return buf.Bytes(), err
 }
 

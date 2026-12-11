@@ -50,6 +50,38 @@ bytes from any client. Go's standard library decodes JPEG and PNG and encodes th
   frame); CMYK JPEG is converted without its colour profile; 12-bit JPEG is refused.
 - A new dependency to watch (`gen2brain/webp`, MIT; libwebp, BSD) and `x/image`.
 
+## Amendment (2026-12-11, F1): faster variants, same formats
+
+The upload's image work was the slowest part of adding an item (F1.2), so three changes
+were made inside this decision; formats, sizes, qualities and the decoders stay as above.
+
+- **Halving before Catmull-Rom.** While the picture is at least twice the target on both
+  sides, it is first halved by exact 2×2 averaging (grey, RGBA, alpha-weighted NRGBA, and
+  4:2:0 YCbCr in its own planes); Catmull-Rom then makes the last step, when one is left
+  (a 4:3 photo's thumbnail is reached by halving alone). Against direct
+  Catmull-Rom the result stays above 34 dB PSNR (test `TestScalingKeepsThePicture`).
+  The same scaling serves the picture sent to the vision model and the colour canvas.
+- **WebP effort 2 instead of 4** for the display and thumbnail variants (lossless masters
+  keep the default). At the same quality setting it is 3–4× faster; the picture's PSNR
+  and the file size stay within 0.5 dB and 10 % of effort 4 (test
+  `TestTheWebPVariantsKeepThePicture`, measured: display 31.22 dB vs 31.20, 268 KB vs
+  273 KB; thumbnail 31.53 vs 31.54 dB, 7.4 KB vs 6.8 KB).
+- **The master and the two WebP variants are encoded at once** (up to three busy
+  goroutines inside one processing slot). A panic in any of them is re-raised in the caller with its own
+  value inside a `StepPanic` that keeps the stack where it happened (the server's
+  recovery logs that stack), so a bug in this package is still never turned into a
+  refused picture.
+
+Measured on a 4-core development machine, old and new code side by side (three runs
+each): a 4032×3024 phone photo's variants 2.45–2.48 s → 0.97–0.98 s per photo; its picture
+for the vision model at the default `AI_VISION_MAX_SIDE` (1024), made only when a real
+model analyses the upload, 1.08–1.09 s → 0.49–0.51 s. The new variants take 1.40–1.42 s on
+one core and 1.00 s on two: the staging server has 2 vCPU, and two uploads at once share
+them, so there each takes between about 1.0 and 1.4 s. Not measured on the server itself.
+One picture now uses up to three cores for part of its time; at most two pictures are
+still processed at once per server. The thumbnails are slightly larger (the test's
+picture: 7.4 KB against 6.8 KB at effort 4).
+
 ## Alternatives considered
 
 - **libvips through cgo (govips)**: the same engine as sharp, fast; but cgo, a runtime
