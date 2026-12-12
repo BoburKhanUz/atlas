@@ -610,8 +610,13 @@ jobs:
           "$pg/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -c listen_addresses=127.0.0.1" -w start
           "$pg/createdb" -h 127.0.0.1 -U ci journeys
       - name: Build the Go server
+        # macOS runners have no Go: Homebrew's, which switches itself to the
+        # toolchain pinned in go.mod (checksum-verified), as on Linux.
         working-directory: apps/api
-        run: CGO_ENABLED=0 go build -trimpath -tags nodynamic -o "$RUNNER_TEMP/lookly" ./cmd/lookly
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install go
+          go version
+          CGO_ENABLED=0 go build -trimpath -tags nodynamic -o "$RUNNER_TEMP/lookly" ./cmd/lookly
       - name: Start the journey server
         working-directory: apps/mobile
         env:
