@@ -391,6 +391,20 @@ void main() {
       expect(s.uploads, hasLength(1));
     });
 
+    test('NOT_FOUND on a repeated upload (its photo was deleted) → rejected, the job and its record dropped', () async {
+      final s = Setup();
+      await s.ready();
+      s.replies([TransportFailure(DioExceptionType.receiveTimeout), JsonReply(404, errorBody('NOT_FOUND'))]);
+      await s.c.upload();
+      expect(s.state.phase, AddPhase.failed);
+      expect(await s.container.read(pendingUploadStoreProvider).read('u1'), isNotNull);
+      await s.c.upload(); // Retry: the same key, whose upload is gone
+      expect((s.state.phase, s.state.reject, s.state.job), (AddPhase.rejected, RejectReason.removed, null));
+      expect(await s.container.read(pendingUploadStoreProvider).read('u1'), isNull, reason: 'the key is never reused');
+      expect(WardrobeMessages.reject(RejectReason.removed), contains('o‘chirilgan'));
+      expect(s.uploads, hasLength(2));
+    });
+
     test('AI_UNAVAILABLE → failed with the same job (Retry sends the SAME key), never automatic', () async {
       final s = Setup();
       await s.ready();

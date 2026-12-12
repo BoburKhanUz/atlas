@@ -12,6 +12,76 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const abandonedWardrobeUploads = `-- name: AbandonedWardrobeUploads :many
+SELECT u.id, u."userId", u.state, u.reason, u."storageKey", u."displayKey", u."thumbnailKey", u.width, u.height, u."mimeType", u.bytes, u.sha256, u.sample, u."hintName", u."chargedDay", u."createdAt", u."updatedAt" FROM "WardrobeUpload" u
+ WHERE u."state" = 'analysing' AND u."updatedAt" < $1
+   AND NOT EXISTS (
+     SELECT 1 FROM river.river_job j
+      WHERE j.kind = 'wardrobe_analyse_upload' AND j.args->>'uploadId' = u."id"
+        AND j.state IN ('available', 'pending', 'retryable', 'running', 'scheduled'))
+ ORDER BY u."updatedAt"
+ LIMIT $2
+`
+
+type AbandonedWardrobeUploadsParams struct {
+	Before   time.Time
+	RowLimit int32
+}
+
+// Uploads still analysing that were sent (or retried) before the given
+// time and have no analysis job left that can still run, at most row_limit,
+// oldest first. The table holds only uploads that are not items yet, so this
+// reads few rows.
+func (q *Queries) AbandonedWardrobeUploads(ctx context.Context, arg AbandonedWardrobeUploadsParams) ([]WardrobeUpload, error) {
+	rows, err := q.db.Query(ctx, abandonedWardrobeUploads, arg.Before, arg.RowLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []WardrobeUpload
+	for rows.Next() {
+		var i WardrobeUpload
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserId,
+			&i.State,
+			&i.Reason,
+			&i.StorageKey,
+			&i.DisplayKey,
+			&i.ThumbnailKey,
+			&i.Width,
+			&i.Height,
+			&i.MimeType,
+			&i.Bytes,
+			&i.Sha256,
+			&i.Sample,
+			&i.HintName,
+			&i.ChargedDay,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const countAnalysingWardrobeUploadsOfUser = `-- name: CountAnalysingWardrobeUploadsOfUser :one
+SELECT count(*) FROM "WardrobeUpload" WHERE "userId" = $1 AND "state" = 'analysing'
+`
+
+// How many of the user's uploads are analysing now.
+func (q *Queries) CountAnalysingWardrobeUploadsOfUser(ctx context.Context, userid string) (int64, error) {
+	row := q.db.QueryRow(ctx, countAnalysingWardrobeUploadsOfUser, userid)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const deleteRejectedWardrobeUploads = `-- name: DeleteRejectedWardrobeUploads :many
 DELETE FROM "WardrobeUpload"
  WHERE "id" IN (SELECT up."id" FROM "WardrobeUpload" up
@@ -309,6 +379,30 @@ func (q *Queries) WardrobeUploadOfUser(ctx context.Context, arg WardrobeUploadOf
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const wardrobeUploadStillAbandoned = `-- name: WardrobeUploadStillAbandoned :one
+SELECT EXISTS (
+  SELECT 1 FROM "WardrobeUpload" u
+   WHERE u."id" = $1 AND u."state" = 'analysing' AND u."updatedAt" < $2
+     AND NOT EXISTS (
+       SELECT 1 FROM river.river_job j
+        WHERE j.kind = 'wardrobe_analyse_upload' AND j.args->>'uploadId' = u."id"
+          AND j.state IN ('available', 'pending', 'retryable', 'running', 'scheduled')))::boolean
+`
+
+type WardrobeUploadStillAbandonedParams struct {
+	ID     string
+	Before time.Time
+}
+
+// Whether the upload, locked by the caller, is still analysing since before
+// the given time with no analysis job that can still run.
+func (q *Queries) WardrobeUploadStillAbandoned(ctx context.Context, arg WardrobeUploadStillAbandonedParams) (bool, error) {
+	row := q.db.QueryRow(ctx, wardrobeUploadStillAbandoned, arg.ID, arg.Before)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
 }
 
 const wardrobeUploadToAnalyse = `-- name: WardrobeUploadToAnalyse :one

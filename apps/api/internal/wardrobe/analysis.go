@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -33,6 +34,14 @@ const (
 	// picture could not be read (state rejected).
 	ReasonImageRejected = vision.ImageRejected
 )
+
+// AbandonedAfter is how long after it was sent, or retried, an upload still
+// analysing is taken for abandoned: longer than its job can last (six
+// attempts of at most AnalysisTimeout each, a few minutes with the vision
+// timeout's bounds, and about sixteen minutes of waits between them) plus
+// a wait in a busy queue. Its job is gone: the worker stopped during the
+// last attempt, or that attempt could not write the end.
+const AbandonedAfter = 2 * time.Hour
 
 // The states of an upload.
 const (
@@ -103,6 +112,13 @@ func (a *Analyses) Analyse(ctx context.Context, uploadID string, last bool) erro
 		written = a.end(ctx, up, UploadRejected, failure.Subject, failure.Billable, "not_a_garment")
 	case errors.As(err, &failure) && failure.Kind == vision.ImageRejected:
 		written = a.end(ctx, up, UploadRejected, ReasonImageRejected, failure.Billable, refundOf(failure, "image_rejected"))
+	case errors.As(err, &failure) && failure.Refund == vision.InvalidOutput:
+		// The provider answered, but broke the contract: asked again on
+		// every attempt, it would bill each answer (a photo made to
+		// derail the model costs one analysis, not six). The upload ends
+		// failed now, with its unit back, as before the analysis moved to
+		// the worker; the user may try again.
+		written = a.end(ctx, up, UploadFailed, ReasonAIUnavailable, false, failure.Refund)
 	default:
 		// The AI failed, a processing slot did not come free, or the server
 		// failed: worth trying again.
@@ -116,6 +132,54 @@ func (a *Analyses) Analyse(ctx context.Context, uploadID string, last bool) erro
 	}
 	return nil
 }
+
+// EndAbandoned ends as failed up to limit uploads still analysing
+// AbandonedAfter after they were sent or retried, each with its unit given
+// back, as the job's last attempt would have; the user may try again. An
+// upload with an analysis job that can still run is not abandoned: River
+// gives a stuck job back on its own. One retried or given a job between the
+// read and the lock is left as it is. It says how many it ended (one removed
+// meanwhile counts as ended).
+func (a *Analyses) EndAbandoned(ctx context.Context, limit int) (int, error) {
+	q := store.New(a.c.Pool)
+	now, err := q.WardrobeNow(ctx)
+	if err != nil {
+		return 0, fmt.Errorf("wardrobe: clock: %w", err)
+	}
+	before := now.Add(-AbandonedAfter).UTC()
+	rows, err := q.AbandonedWardrobeUploads(ctx, store.AbandonedWardrobeUploadsParams{Before: before, RowLimit: int32(limit)})
+	if err != nil {
+		return 0, fmt.Errorf("wardrobe: find abandoned uploads: %w", err)
+	}
+	ended := 0
+	for _, up := range rows {
+		reason := ReasonAIUnavailable
+		err := a.inUpload(ctx, up, false, "analysis_abandoned", func(q *store.Queries) error {
+			// A retry or a new job may have come between the read and the lock.
+			still, err := q.WardrobeUploadStillAbandoned(ctx, store.WardrobeUploadStillAbandonedParams{ID: up.ID, Before: before})
+			if err != nil {
+				return err
+			}
+			if !still {
+				return errNotAbandoned
+			}
+			return q.EndWardrobeUpload(ctx, store.EndWardrobeUploadParams{ID: up.ID, State: UploadFailed, Reason: &reason})
+		})
+		if errors.Is(err, errNotAbandoned) {
+			continue
+		}
+		if err != nil {
+			return ended, err
+		}
+		a.c.Log.WarnContext(ctx, "wardrobe: an upload's analysis was abandoned; it ended failed", "uploadId", up.ID, "userId", up.UserId)
+		ended++
+	}
+	return ended, nil
+}
+
+// errNotAbandoned leaves an upload that is analysing again, or has a job
+// again, by the time it is locked.
+var errNotAbandoned = errors.New("wardrobe: the upload is not abandoned")
 
 // retry returns a failure worth trying again, or, on the last attempt, ends
 // the upload as failed and gives its unit back.

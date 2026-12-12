@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -76,16 +77,19 @@ func (q *Queue) AnalyseUploadTx(ctx context.Context, tx pgx.Tx, uploadID string)
 }
 
 // RejectedUploadsInterval is how often the rejected uploads kept longer
-// than a week are removed (and once at every start); rejectedUploadsPerRun
-// bounds one run, rejectedMaxAttempts River's attempts at it.
+// than a week are removed, and the abandoned analyses ended (and once at
+// every start); rejectedUploadsPerRun bounds each part of one run,
+// rejectedMaxAttempts River's attempts at it.
 const (
 	RejectedUploadsInterval = time.Hour
 	rejectedUploadsPerRun   = 500
 	rejectedMaxAttempts     = 3
 )
 
-// RejectedUploadsArgs is the removal of the rejected uploads their users
-// did not delete (wardrobe.RejectedUploadsKept).
+// RejectedUploadsArgs is the uploads' hourly tidying: the removal of the
+// rejected uploads their users did not delete (wardrobe.RejectedUploadsKept)
+// and the end of the analyses whose job is gone (wardrobe.AbandonedAfter).
+// The kind keeps its first name: the system status lists it by that name.
 type RejectedUploadsArgs struct{}
 
 // Kind names the job in River's tables.
@@ -96,22 +100,31 @@ type RejectedRemover interface {
 	RemoveRejected(ctx context.Context, limit int) (int, error)
 }
 
-type rejectedUploadsWorker struct {
-	river.WorkerDefaults[RejectedUploadsArgs]
-	remover RejectedRemover
-	log     *slog.Logger
+// AbandonedEnder ends the analyses whose job is gone (*wardrobe.Analyses).
+type AbandonedEnder interface {
+	EndAbandoned(ctx context.Context, limit int) (int, error)
 }
 
-// Work runs one removal; more than one run's worth is left to the next.
+type rejectedUploadsWorker struct {
+	river.WorkerDefaults[RejectedUploadsArgs]
+	remover   RejectedRemover
+	abandoned AbandonedEnder
+	log       *slog.Logger
+}
+
+// Work runs one removal and one round of ends; more than one run's worth
+// is left to the next.
 func (w *rejectedUploadsWorker) Work(ctx context.Context, job *river.Job[RejectedUploadsArgs]) error {
-	removed, err := w.remover.RemoveRejected(ctx, rejectedUploadsPerRun)
-	if err != nil {
-		return err
+	// Each part runs even when the other fails; the job retries on either.
+	ended, endErr := w.abandoned.EndAbandoned(ctx, rejectedUploadsPerRun)
+	if ended > 0 {
+		w.log.Warn("abandoned analyses ended", "jobId", job.ID, "ended", ended)
 	}
+	removed, removeErr := w.remover.RemoveRejected(ctx, rejectedUploadsPerRun)
 	if removed > 0 {
 		w.log.Info("rejected uploads removed", "jobId", job.ID, "removed", removed)
 	}
-	return nil
+	return errors.Join(endErr, removeErr)
 }
 
 // Timeout bounds one run (River cancels it after this).

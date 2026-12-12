@@ -35,9 +35,8 @@ class WardrobeRepository {
     return WardrobePage([for (final i in r.items) wardrobeItemOf(i)], r.nextCursor);
   }
 
-  Future<WardrobeItem> get(String id, {CancelToken? cancelToken}) async => wardrobeItemOf(
-    (await _client.call((api) => api.getWardrobeApi().getWardrobeItem(id: id, cancelToken: cancelToken))).item,
-  );
+  Future<WardrobeItem> get(String id) async =>
+      wardrobeItemOf((await _client.call((api) => api.getWardrobeApi().getWardrobeItem(id: id))).item);
 
   /// PATCH /api/v1/wardrobe/items/{id} with exactly [changes] (contract
   /// JSON, validated through the generated types). One request, never
@@ -84,14 +83,13 @@ class WardrobeRepository {
 
   /// GET /api/v1/wardrobe/uploads: the caller's uploads that are not items
   /// yet, newest first (the server lists at most 100).
-  Future<List<WardrobeUpload>> uploads({CancelToken? cancelToken}) async {
-    final r = await _client.call((api) => api.getWardrobeApi().listWardrobeUploads(cancelToken: cancelToken));
+  Future<List<WardrobeUpload>> uploads() async {
+    final r = await _client.call((api) => api.getWardrobeApi().listWardrobeUploads());
     return [for (final u in r.uploads) wardrobeUploadOf(u)];
   }
 
   /// POST /api/v1/wardrobe/uploads/{id}/retry: analyse a failed upload again
   /// (takes a unit of the day's analysis quota). Answers the upload, analysing.
-  Future<WardrobeUpload> retryUpload(String id, {CancelToken? cancelToken}) async => wardrobeUploadOf(
-    (await _client.call((api) => api.getWardrobeApi().retryWardrobeUpload(id: id, cancelToken: cancelToken))).upload,
-  );
+  Future<WardrobeUpload> retryUpload(String id) async =>
+      wardrobeUploadOf((await _client.call((api) => api.getWardrobeApi().retryWardrobeUpload(id: id))).upload);
 }

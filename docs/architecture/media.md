@@ -49,12 +49,12 @@ Optional header on the upload (8–128 chars `[A-Za-z0-9_-]`), per user, 24 h:
 | Situation | Response |
 |---|---|
 | first request | processed normally |
-| same key + same payload (file bytes, filename, form fields), completed | 201 with the original item (current state), `Idempotent-Replayed: true` |
+| same key + same payload (file bytes, filename, form fields), completed | 202 with the original upload as it is now (analysing, failed, rejected or done; B12), `Idempotent-Replayed: true` |
 | same key, different payload | 409 `IDEMPOTENCY_KEY_MISMATCH` |
 | same key, still processing | 409 `IDEMPOTENCY_IN_PROGRESS`, `Retry-After: 5` |
 | earlier attempt failed | key released — the retry is processed |
 | claim older than 5 min (crashed request) | taken over; the original request can no longer complete (its transaction rolls back) |
-| original item deleted meanwhile | 404 |
+| original upload (or the item it became) deleted meanwhile | 404 |
 
 ## Sweep
 

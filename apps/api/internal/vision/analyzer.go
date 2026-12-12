@@ -20,6 +20,11 @@ import (
 // validation of its answer and the colour check. A failure never invents
 // attributes: it is a *Failure, and the upload stores nothing.
 
+// InvalidOutput is the Refund of an AIUnavailable failure whose provider
+// answered, but with an answer that broke the contract: the provider may
+// have billed it, so asking it again is no free retry.
+const InvalidOutput = "invalid_output"
+
 // The kinds of Failure.
 const (
 	// AIUnavailable: the provider failed or broke the contract; the quota
@@ -345,9 +350,9 @@ func (a *Analyzer) ask(ctx context.Context, picture imaging.VisionInput, provide
 	// The validation: the only way a model's answer reaches the database.
 	interpretation, err := Interpret(result.Output)
 	if err != nil {
-		a.request(ctx, provider, started, AIUnavailable, "invalid_output", false)
+		a.request(ctx, provider, started, AIUnavailable, InvalidOutput, false)
 		a.c.Log.WarnContext(ctx, "ai.vision.invalid_output", "provider", provider, "model", model, "version", AnalysisVersion, "reason", err.Error())
-		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: "invalid_output"}
+		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: InvalidOutput}
 	}
 	if !interpretation.Garment {
 		a.request(ctx, provider, started, NotAGarment, interpretation.Subject, true)

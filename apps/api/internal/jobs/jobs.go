@@ -227,8 +227,10 @@ type Workers struct {
 	// attempt (AnalysisTimeout of the vision provider's limit).
 	Analyses        Analyser
 	AnalysisTimeout time.Duration
-	// Rejected removes the rejected uploads kept longer than a week.
-	Rejected RejectedRemover
+	// Rejected removes the rejected uploads kept longer than a week;
+	// Abandoned ends the analyses whose job is gone.
+	Rejected  RejectedRemover
+	Abandoned AbandonedEnder
 }
 
 // NewClient returns the River client with every worker and periodic job.
@@ -255,7 +257,7 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 	if err := river.AddWorkerSafely(workers, &analyseUploadWorker{analyses: w.Analyses, timeout: w.AnalysisTimeout}); err != nil {
 		return nil, err
 	}
-	if err := river.AddWorkerSafely(workers, &rejectedUploadsWorker{remover: w.Rejected, log: log}); err != nil {
+	if err := river.AddWorkerSafely(workers, &rejectedUploadsWorker{remover: w.Rejected, abandoned: w.Abandoned, log: log}); err != nil {
 		return nil, err
 	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{

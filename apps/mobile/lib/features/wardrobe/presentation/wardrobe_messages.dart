@@ -17,6 +17,11 @@ abstract final class WardrobeMessages {
   /// retries (when the server sent no text of its own).
   static const analysisFailed = 'Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';
 
+  /// The user already has ten photos being analysed (RATE_LIMITED is
+  /// answered to an upload or a retry only then).
+  static const tooManyAnalysing =
+      'Oldingi rasmlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana urinib ko‘ring.';
+
   /// The text for an upload that failed and can be tried again.
   static String uploadFailed(ApiFailure? failure) => switch (failure) {
     CancelledFailure() => uploadCancelled,
@@ -25,6 +30,7 @@ abstract final class WardrobeMessages {
     ApiHttpFailure(code: ApiErrorCode.aiUnavailable) => uploadBusy,
     // "Qayta urinish" on a failed analysis at the day's limit.
     ApiHttpFailure(code: ApiErrorCode.aiQuotaExceeded) => reject(RejectReason.aiQuota),
+    ApiHttpFailure(code: ApiErrorCode.rateLimited) => tooManyAnalysing,
     final f? => f.userMessage,
     null => 'Yuklab bo‘lmadi.',
   };
@@ -43,6 +49,7 @@ abstract final class WardrobeMessages {
     RejectReason.unclearPhoto => 'Rasm aniq emas. Kiyimni yorug‘ joyda, aniq qilib suratga oling.',
     RejectReason.imageRejected => 'Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang.',
     RejectReason.aiQuota => 'Bugungi limit tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.',
+    RejectReason.removed => 'Bu rasm o‘chirilgan. Uni qo‘shish uchun rasmni yana bir bor tanlang.',
     RejectReason.accessDenied =>
       source == PhotoSource.camera
           ? 'Kameraga ruxsat berilmagan. Sozlamalardan Lookly uchun kamerani yoqing.'

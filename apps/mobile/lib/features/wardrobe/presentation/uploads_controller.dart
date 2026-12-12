@@ -98,8 +98,10 @@ class UploadsController extends Notifier<UploadsState> {
     try {
       next = await ref.read(wardrobeRepositoryProvider).retryUpload(id);
     } on ApiHttpFailure catch (f) {
-      // An earlier retry whose answer was lost already started it.
-      if (f.code != ApiErrorCode.conflict) rethrow;
+      // CONFLICT: an earlier retry whose answer was lost already started
+      // it. NOT_FOUND: it became an item, or was deleted, meanwhile (on
+      // another device). Either way the list says what it is now.
+      if (f.code != ApiErrorCode.conflict && f.code != ApiErrorCode.notFound) rethrow;
       if (ref.mounted) unawaited(_read());
       return;
     }

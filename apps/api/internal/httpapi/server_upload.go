@@ -215,6 +215,8 @@ func (s *Server) RetryWardrobeUpload(ctx context.Context, request contract.Retry
 		return nil, apierr.New(apierr.NotFound)
 	case errors.Is(err, wardrobe.ErrNotFailed):
 		return nil, apierr.With(apierr.Conflict, msgNotFailed)
+	case errors.Is(err, wardrobe.ErrTooManyAnalysing):
+		return nil, tooManyAnalysingError()
 	case errors.As(err, &failure):
 		return nil, analysisError(failure)
 	}
@@ -278,10 +280,6 @@ func isDeclaredImage(contentType string) bool {
 	return false
 }
 
-// aiUnavailableRetryAfter is the wait a client is told when the provider
-// failed (the Next.js server's).
-const aiUnavailableRetryAfter = 15 * time.Second
-
 // notAGarmentMessages say what a photo shows when it is not one garment.
 var notAGarmentMessages = map[string]string{
 	vision.MultipleGarments: "Rasmda bir nechta kiyim bor. Har bir kiyimni alohida suratga oling.",
@@ -293,13 +291,23 @@ var notAGarmentMessages = map[string]string{
 // provider refused.
 const msgImageNotAnalysable = "Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang."
 
+// msgTooManyAnalysing: wardrobe.MaxAnalysingPerUser of the user's photos
+// are analysing.
+const msgTooManyAnalysing = "Oldingi rasmlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana qo‘shing."
+
+// tooManyAnalysingWait is the wait a client is told when too many of its
+// photos are analysing (about one analysis).
+const tooManyAnalysingWait = 30 * time.Second
+
+func tooManyAnalysingError() *apierr.Error {
+	e := apierr.With(apierr.RateLimited, msgTooManyAnalysing)
+	e.RetryAfter = tooManyAnalysingWait
+	return e
+}
+
 // analysisError is a failed analysis as the contract answers it.
 func analysisError(f *vision.Failure) *apierr.Error {
 	switch f.Kind {
-	case vision.AIUnavailable:
-		e := apierr.New(apierr.AiUnavailable)
-		e.RetryAfter = aiUnavailableRetryAfter
-		return e
 	case vision.QuotaExceeded:
 		e := apierr.New(apierr.AiQuotaExceeded)
 		e.RetryAfter = f.RetryAfter
@@ -329,6 +337,8 @@ func uploadError(err error) error {
 		// The contract has no code of its own for a full wardrobe; the
 		// apps show a validation error's message as it is.
 		return apierr.Validation(msgWardrobeFull)
+	case errors.Is(err, wardrobe.ErrTooManyAnalysing):
+		return tooManyAnalysingError()
 	case errors.As(err, &daily):
 		e := apierr.With(apierr.AiQuotaExceeded, msgDailyUploads)
 		e.RetryAfter = daily.RetryAfter

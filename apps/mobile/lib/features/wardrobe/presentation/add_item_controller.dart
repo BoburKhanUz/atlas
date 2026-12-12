@@ -56,6 +56,10 @@ enum RejectReason {
 
   /// AI_QUOTA_EXCEEDED: today's analysis limit is used up.
   aiQuota,
+
+  /// NOT_FOUND on a repeated upload: the photo the server accepted under
+  /// this job's key was deleted meanwhile (the key can never work again).
+  removed,
 }
 
 @immutable
@@ -388,6 +392,7 @@ class AddItemController extends Notifier<AddItemState> {
         ApiErrorCode.invalidImage => RejectReason.unreadable,
         ApiErrorCode.notAGarment => _notAGarmentReason(f),
         ApiErrorCode.aiQuotaExceeded => RejectReason.aiQuota,
+        ApiErrorCode.notFound => RejectReason.removed,
         // AI_UNAVAILABLE stays a retryable failure (same job, same key).
         _ => null,
       };

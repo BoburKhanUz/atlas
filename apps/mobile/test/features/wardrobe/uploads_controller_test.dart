@@ -273,6 +273,20 @@ void main() {
       u.end();
     });
 
+    testWidgets('refused as gone (NOT_FOUND: an item now, or deleted on another device): read again, no dead tile', (
+      tester,
+    ) async {
+      final u = await failed(tester);
+      u.h.backend.script(P.retryUpload('new-1'), [JsonReply(404, errorBody('NOT_FOUND'))]);
+      u.h.backend.script(P.uploads, [listed(const [])]);
+      final reads = u.reads;
+      expect(await u.done(u.c.retry('new-1')), isNull, reason: 'not a failure to show');
+      await u.flush();
+      expect(u.reads, reads + 1);
+      expect(u.state.uploads, isEmpty);
+      u.end();
+    });
+
     testWidgets('fails on the network: the failure to show; the upload stays failed; the next one works', (
       tester,
     ) async {
@@ -298,6 +312,21 @@ void main() {
       final f = await u.done(u.c.retry('new-1'));
       expect(f, isA<ApiHttpFailure>().having((x) => x.code, 'code', ApiErrorCode.aiQuotaExceeded));
       expect(WardrobeMessages.uploadFailed(f), WardrobeMessages.reject(RejectReason.aiQuota));
+      expect(u.state.uploads.single.state, UploadState.failed);
+      u.end();
+    });
+
+    testWidgets('with ten photos already being analysed: says so, not "too many attempts"', (tester) async {
+      final u = await failed(tester);
+      u.h.backend.script(P.retryUpload('new-1'), [
+        JsonReply(429, errorBody('RATE_LIMITED'), headers: {'Retry-After': '30'}),
+      ]);
+      final f = await u.done(u.c.retry('new-1'));
+      expect(f, isA<ApiHttpFailure>().having((x) => x.code, 'code', ApiErrorCode.rateLimited));
+      expect(
+        WardrobeMessages.uploadFailed(f),
+        'Oldingi rasmlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana urinib ko‘ring.',
+      );
       expect(u.state.uploads.single.state, UploadState.failed);
       u.end();
     });

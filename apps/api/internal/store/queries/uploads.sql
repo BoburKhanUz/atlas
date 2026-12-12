@@ -52,6 +52,35 @@ UPDATE "WardrobeUpload"
    SET "state" = 'analysing', "reason" = NULL, "chargedDay" = sqlc.narg(charged_day), "updatedAt" = atlas_now()
  WHERE "id" = sqlc.arg(id);
 
+-- name: AbandonedWardrobeUploads :many
+-- Uploads still analysing that were sent (or retried) before the given
+-- time and have no analysis job left that can still run, at most row_limit,
+-- oldest first. The table holds only uploads that are not items yet, so this
+-- reads few rows.
+SELECT u.* FROM "WardrobeUpload" u
+ WHERE u."state" = 'analysing' AND u."updatedAt" < sqlc.arg(before)
+   AND NOT EXISTS (
+     SELECT 1 FROM river.river_job j
+      WHERE j.kind = 'wardrobe_analyse_upload' AND j.args->>'uploadId' = u."id"
+        AND j.state IN ('available', 'pending', 'retryable', 'running', 'scheduled'))
+ ORDER BY u."updatedAt"
+ LIMIT sqlc.arg(row_limit);
+
+-- name: WardrobeUploadStillAbandoned :one
+-- Whether the upload, locked by the caller, is still analysing since before
+-- the given time with no analysis job that can still run.
+SELECT EXISTS (
+  SELECT 1 FROM "WardrobeUpload" u
+   WHERE u."id" = sqlc.arg(id) AND u."state" = 'analysing' AND u."updatedAt" < sqlc.arg(before)
+     AND NOT EXISTS (
+       SELECT 1 FROM river.river_job j
+        WHERE j.kind = 'wardrobe_analyse_upload' AND j.args->>'uploadId' = u."id"
+          AND j.state IN ('available', 'pending', 'retryable', 'running', 'scheduled')))::boolean;
+
+-- name: CountAnalysingWardrobeUploadsOfUser :one
+-- How many of the user's uploads are analysing now.
+SELECT count(*) FROM "WardrobeUpload" WHERE "userId" = $1 AND "state" = 'analysing';
+
 -- name: DeleteRejectedWardrobeUploads :many
 -- The rejected uploads last changed before the given time, at most
 -- row_limit of them, oldest first ("WardrobeUpload_rejected_updatedAt_idx");

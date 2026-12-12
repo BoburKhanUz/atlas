@@ -435,6 +435,35 @@ void main() {
     expect(keys.toSet(), hasLength(1));
   });
 
+  testWidgets('add: with ten photos already being analysed, says so; Retry later sends the same upload', (
+    tester,
+  ) async {
+    final app = App(tester);
+    var posts = 0;
+    await app.start(
+      wardrobe: (r) {
+        if (r.method != 'POST') return JsonReply(200, pageJson(const []));
+        posts++;
+        return posts == 1
+            ? JsonReply(429, errorBody('RATE_LIMITED'), headers: {'Retry-After': '30'})
+            : accepted('new-1');
+      },
+    );
+    await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
+    await app.tap(find.byKey(const Key('add.camera')));
+    await app.tap(find.byKey(const Key('add.upload')));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('add.failure'))).data,
+      'Oldingi rasmlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana urinib ko‘ring.',
+    );
+    await app.tap(find.byKey(const Key('add.retry')));
+    await tester.pump(const Duration(seconds: 1)); // back in the wardrobe
+    await app.analysed();
+    expect(find.byKey(const Key('wardrobe.item.new-1')), findsOneWidget);
+    final keys = app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST').map((r) => r.header('Idempotency-Key'));
+    expect(keys.toSet(), hasLength(1));
+  });
+
   testWidgets('add: a busy server is said to be busy (not "the AI is down"); Retry sends the same upload', (
     tester,
   ) async {

@@ -431,18 +431,20 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 		Client: models, Quotas: quota.New(pool, monitor, log), Pictures: imaging.NewProcessor(jobs.AnalysisWorkers), Monitor: monitor,
 		Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Log: log,
 	})
+	analyses := wardrobe.NewAnalyses(wardrobe.AnalysesConfig{
+		Pool: pool, Images: images, Analyzer: analyzer, Events: monitor, Log: log,
+	})
 	client, err := jobs.NewClient(pool, log, jobs.Workers{
-		Cleanup:     maintenance.New(pool),
-		ResetMailer: accounts.NewResetMailer(pool, sender, cfg.LinkOrigin(), log),
-		Invites:     admin.NewInviteMailer(admin.New(admin.Config{Pool: pool}), sender, cfg.LinkOrigin(), log),
-		Storage:     images,
-		Sweeper:     wardrobe.NewSweeper(pool, images, log, nil, cfg.SweepMaxRemovals),
-		Budget:      admin.NewBudgetWarner(centre, pool, sender, log),
-		Analyses: wardrobe.NewAnalyses(wardrobe.AnalysesConfig{
-			Pool: pool, Images: images, Analyzer: analyzer, Events: monitor, Log: log,
-		}),
+		Cleanup:         maintenance.New(pool),
+		ResetMailer:     accounts.NewResetMailer(pool, sender, cfg.LinkOrigin(), log),
+		Invites:         admin.NewInviteMailer(admin.New(admin.Config{Pool: pool}), sender, cfg.LinkOrigin(), log),
+		Storage:         images,
+		Sweeper:         wardrobe.NewSweeper(pool, images, log, nil, cfg.SweepMaxRemovals),
+		Budget:          admin.NewBudgetWarner(centre, pool, sender, log),
+		Analyses:        analyses,
 		AnalysisTimeout: jobs.AnalysisTimeout(cfg.AI.Vision.Timeout),
 		Rejected:        wardrobe.New(pool, images, log),
+		Abandoned:       analyses,
 	})
 	if err != nil {
 		log.Error("worker setup", "err", database.Describe(err))

@@ -3738,7 +3738,7 @@ type AdminSignInStepStep string
 type AdminStatusJob struct {
 	IntervalMinutes int `json:"intervalMinutes"`
 
-	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the removal of rejected uploads kept a week.
+	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone).
 	Kind          AdminStatusJobKind           `json:"kind"`
 	LastSuccessAt nullable.Nullable[time.Time] `json:"lastSuccessAt"`
 
@@ -3746,7 +3746,7 @@ type AdminStatusJob struct {
 	State AdminStatusState `json:"state"`
 }
 
-// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the removal of rejected uploads kept a week.
+// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone).
 type AdminStatusJobKind string
 
 // AdminStatusState A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
@@ -17367,6 +17367,20 @@ func (response RetryWardrobeUpload202JSONResponse) VisitRetryWardrobeUploadRespo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryWardrobeUpload400JSONResponse ErrorResponse
+
+func (response RetryWardrobeUpload400JSONResponse) VisitRetryWardrobeUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
 	_, err := buf.WriteTo(w)
 	return err
 }

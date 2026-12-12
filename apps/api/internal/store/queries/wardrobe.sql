@@ -101,9 +101,10 @@ VALUES (sqlc.arg(id), sqlc.arg(item_id), sqlc.arg(storage_key), sqlc.arg(display
         sqlc.arg(width), sqlc.arg(height), sqlc.arg(mime_type), sqlc.arg(bytes), sqlc.arg(sha256), atlas_now());
 
 -- name: ImageKeysOfUsers :many
--- Every storage key the image rows of these users' items name (the sweep
--- keeps those files). By the indexes on the items' owner and the images'
--- item, not by reading the whole table.
+-- Every storage key the image rows of these users' items name (the demo
+-- seed's files; the sweep keeps StoredKeysOfUsers, which adds the uploads').
+-- By the indexes on the items' owner and the images' item, not by reading
+-- the whole table.
 SELECT img."storageKey", img."displayKey", img."thumbnailKey"
   FROM "WardrobeItem" item
   JOIN "WardrobeImage" img ON img."wardrobeItemId" = item."id"

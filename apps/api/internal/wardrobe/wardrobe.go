@@ -163,6 +163,15 @@ func (s *Service) Delete(ctx context.Context, userID, id string) error {
 	var keys []string
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
+		// The user first, as the analysis's end takes it: an upload that
+		// becomes its item meanwhile is found as the item, not missed as
+		// neither.
+		if _, err := q.LockUser(ctx, userID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrNotFound
+			}
+			return err
+		}
 		if _, err := q.LockWardrobeItemOfUser(ctx, store.LockWardrobeItemOfUserParams{ID: id, UserId: userID}); err != nil {
 			if !errors.Is(err, pgx.ErrNoRows) {
 				return err

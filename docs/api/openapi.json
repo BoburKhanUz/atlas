@@ -6760,7 +6760,7 @@
               "ai_budget_check",
               "wardrobe_remove_rejected_uploads"
             ],
-            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the removal of rejected uploads kept a week."
+            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone)."
           },
           "intervalMinutes": {
             "type": "integer",
@@ -16300,7 +16300,7 @@
                 }
               }
             },
-            "description": "Error. code: AI_QUOTA_EXCEEDED",
+            "description": "Error. code: AI_QUOTA_EXCEEDED | RATE_LIMITED (RATE_LIMITED here: ten of the user's photos are analysing; another is taken when one of them ends)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -16310,7 +16310,8 @@
               }
             },
             "x-error-codes": [
-              "AI_QUOTA_EXCEEDED"
+              "AI_QUOTA_EXCEEDED",
+              "RATE_LIMITED"
             ]
           },
           "500": {
@@ -17042,6 +17043,20 @@
             },
             "description": "Accepted: the upload is analysing again"
           },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
           "401": {
             "content": {
               "application/json": {
@@ -17063,9 +17078,10 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
+              "FORBIDDEN",
               "ACCOUNT_BLOCKED"
             ]
           },
@@ -17116,7 +17132,7 @@
                 }
               }
             },
-            "description": "Error. code: AI_QUOTA_EXCEEDED (the day's analyses are used up)",
+            "description": "Error. code: AI_QUOTA_EXCEEDED | RATE_LIMITED (AI_QUOTA_EXCEEDED: the day's analyses are used up; RATE_LIMITED: ten of the user's photos are analysing)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -17126,7 +17142,8 @@
               }
             },
             "x-error-codes": [
-              "AI_QUOTA_EXCEEDED"
+              "AI_QUOTA_EXCEEDED",
+              "RATE_LIMITED"
             ]
           },
           "500": {

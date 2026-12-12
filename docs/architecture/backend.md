@@ -339,6 +339,8 @@ library only.
 | `admin_invite_mail` | adding an admin or sending the invite again, in its transaction (B8.7e) | makes the admin's invite link (24 hours, once; it replaces any earlier one) and e-mails it (`admin.InviteMailer`); nothing for an admin no longer invited or disabled; a link not sent is ended; without mail it logs and stops | 4 |
 | `account_purge_images` | an account deletion, in its transaction | removes `users/<id>` from the storage directory | River's default (25, over about three weeks) |
 | `storage_sweep` | the worker, hourly and at start | removes stored image files no image row names and older than an hour (`wardrobe.Sweeper`), each asked about once more just before it is removed; removes nothing and fails when it finds more of them than it may remove (by its own rule as many as the known files, at most 1000, always up to 50; or `STORAGE_SWEEP_MAX_REMOVALS` when that is set) or when the database holds no image row at all; names we never make are logged, never removed | 3 |
+| `wardrobe_analyse_upload` | an accepted upload or its retry, in its transaction (B12), queue `analysis` with 4 workers | analyses the upload's stored picture and makes it its item, or ends it rejected or failed (`wardrobe.Analyses`); on the last attempt a failure ends the upload failed with its unit back | 6 (waits 1, 16, 81, 256, 625 s) |
+| `wardrobe_remove_rejected_uploads` | the worker, hourly and at start | ends abandoned analyses (two hours, no live job) and removes rejected uploads older than a week, 500 of each a run; both parts run even when one fails | 3 |
 | `ai_budget_check` | the worker, every 15 minutes and at start | compares this Tashkent month's AI cost with the budget (`admin.BudgetWarner`, B8.4); at 70% or 90% e-mails each active Super Admin the warning of the highest threshold reached, once a month per threshold, each e-mail audited (`ai.budget_warning_sent`); one check at a time (an advisory lock); a warning not sent is tried at the next check; sends nothing (and logs it) without mail or while the cost is unknown | 3 |
 
 Job rows hold user and admin ids, never addresses or tokens. River keeps finished jobs for a day.
@@ -389,20 +391,27 @@ the correction body (`WardrobePatchBody`) by the Next.js schemas' golden cases.
   (1000), the day's count (100 a day of Uzbekistan time, in the rate limiter), the
   picture (`internal/imaging`), the three files, the analysis admission
   (`internal/vision`: the route, the blur check, the day's analysis unit), and one
-  transaction that locks the user, checks the item limit again (items and uploads),
-  creates the upload row (`WardrobeUpload`) and its analysis job and completes the
+  transaction that locks the user, checks the item limit again (items and uploads)
+  and that fewer than ten of the user's uploads are analysing (429 `RATE_LIMITED`
+  otherwise), creates the upload row (`WardrobeUpload`) and its analysis job and completes the
   claim. The answer is 202 with the upload, analysing (`docs/plan/B12.md`). A failure
   at any step gives back what was taken before it: the files, the day's count, the
   unit, the claim.
 - **Analysis** (`wardrobe.Analyses`, job `wardrobe_analyse_upload` in its own worker
   queue): the worker analyses the stored master and, in one transaction, turns the
   upload into the item with the same id (done), marks it rejected (not one garment, or
-  a picture the provider refused) or, after its last attempt, failed (the unit is
-  given back in the same transaction when it was not used). `GET /wardrobe/uploads`
-  lists what is not an item yet; `POST /wardrobe/uploads/{id}/retry` analyses a failed
-  upload again; `DELETE /wardrobe/items/{id}` also removes an upload (a job that finds
-  it gone writes nothing). Rejected uploads older than a week are removed hourly
-  (`wardrobe_remove_rejected_uploads`, 500 a run).
+  a picture the provider refused) or failed: after its last attempt, or at once when
+  the provider's answer broke the contract (it may have billed it, so it is not asked
+  again). The unit is given back in the same transaction when it was not used.
+  `GET /wardrobe/uploads` lists what is not an item yet; `POST
+  /wardrobe/uploads/{id}/retry` analyses a failed upload again (with the same limit of
+  ten analysing); `DELETE /wardrobe/items/{id}` also removes an upload, locking the user
+  first as the analysis's end does (a job that finds it gone writes nothing). The hourly
+  `wardrobe_remove_rejected_uploads` (500 of each a run) removes rejected uploads older
+  than a week and ends as failed, with the unit back, any upload still analysing two
+  hours after it was sent or retried whose job is gone (the worker stopped during the
+  last attempt, or that attempt could not write its end); an upload with a job that
+  can still run is left to River, checked again under the upload's lock.
 - **Answers** have the Next.js serializer's shape (`serializeWardrobeItem`): lists
   decoded, times with milliseconds, images as signed links (`url` is the display
   variant, or the master for an image from before the variants). Storage keys never
@@ -578,7 +587,7 @@ memory.
 
 ## AI
 
-Built in stage B6 (`docs/plan/B6.md`); AI calls stay in the request (ADR 0011).
+Built in stage B6 (`docs/plan/B6.md`). The stylist's answer and the outfit explanation stay in the request (ADR 0011); the upload's garment analysis runs in the worker since B12 part 1 (`docs/plan/B12.md`, ADR 0011's update).
 
 - **Providers** (`internal/ai`): `Client` gives a feature its text or vision provider
   from the settings (Gemini, OpenAI or the mock), with one retry, a deadline per call

@@ -150,3 +150,77 @@ func TestDeletingAnUploadRemovesItAndItsFiles(t *testing.T) {
 		t.Errorf("%d counted", w.analysesToday())
 	}
 }
+
+// Ten of a user's photos analysing at once are the most: the eleventh is
+// refused, as is a retry, until one of them ends. Nothing of the refused
+// photo is kept, and the refused retry takes no unit.
+func TestTenAnalysingUploadsAreTheLimit(t *testing.T) {
+	t.Parallel()
+	if wardrobe.MaxAnalysingPerUser != 10 {
+		t.Fatalf("limit %d", wardrobe.MaxAnalysingPerUser)
+	}
+	w, p := withProvider(t, nil, says(jeans()))
+	w.insertUploads("busy", 9, wardrobe.UploadAnalysing, time.Minute)
+	w.insertUploads("down", 1, wardrobe.UploadFailed, time.Minute)
+	tenth := w.accepted(garmentPhoto(t), "")
+	files, left, today := len(w.files()), w.uploadsLeft(w.t0), w.analysesToday()
+
+	const busy = "Oldingi rasmlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana qo‘shing."
+	refused := w.send(garmentPhoto(t), "")
+	w.is(refused, http.StatusTooManyRequests, "RATE_LIMITED")
+	if refused.text("error") != busy || refused.header.Get("Retry-After") != "30" {
+		t.Errorf("refused: %q, Retry-After %q", refused.text("error"), refused.header.Get("Retry-After"))
+	}
+	if w.uploads() != 11 || len(w.files()) != files || w.uploadsLeft(w.t0) != left || w.analysesToday() != today {
+		t.Errorf("after the refusal: %d uploads, %d files, %d left, %d analyses", w.uploads(), len(w.files()), w.uploadsLeft(w.t0), w.analysesToday())
+	}
+	again := w.do(retryCall(w.m, "down1"))
+	w.is(again, http.StatusTooManyRequests, "RATE_LIMITED")
+	if u := w.listedUpload("down1"); u["state"] != "failed" || w.analysesToday() != today {
+		t.Errorf("after the refused retry: %v, %d analyses", u, w.analysesToday())
+	}
+
+	// One ends: there is room again, for a photo and for a retry.
+	w.analyse(tenth)
+	w.is(w.send(garmentPhoto(t), ""), http.StatusAccepted, "")
+	w.is(w.do(itemCall(w.m, http.MethodDelete, "busy1", nil)), http.StatusOK, "")
+	w.is(w.do(retryCall(w.m, "down1")), http.StatusAccepted, "")
+	if len(p.asked()) != 1 {
+		t.Errorf("asked %d times", len(p.asked()))
+	}
+}
+
+// A photo still analysing is not in the wardrobe yet: generation, the
+// stylist and the statistics do not count it, and an outfit cannot be
+// saved with it.
+func TestAnAnalysingUploadIsNotInTheWardrobe(t *testing.T) {
+	t.Parallel()
+	w := newChatWorld(t, chatOptions{mock: true})
+	m := w.mobileRegister(nil)
+	user := w.userID(m.email)
+	w.exec(`INSERT INTO "WardrobeUpload" ("id","userId","state","storageKey","displayKey","thumbnailKey","width","height","mimeType","bytes","sha256","sample","hintName")
+		VALUES ('up1', $1, 'analysing', 'k/up1', 'k/up1d', 'k/up1t', 1200, 1600, 'image/webp', 1000, 'abc', decode(repeat('00', 3072), 'hex'), 'shirt.jpg')`, user)
+	w.insertItem(user, garment("a-jeans", "pants", "jeans", []string{"blue"}, "casual", "casual", []string{"summer"}))
+	w.insertItem(user, garment("a-sneakers", "shoes", "sneakers", []string{"white"}, "casual", "casual", []string{"summer"}))
+
+	stats := w.do(statsCall(m))
+	w.is(stats, http.StatusOK, "")
+	if got := stats.body["stats"].(map[string]any)["itemCount"]; got != 2.0 {
+		t.Errorf("statistics count %v items", got)
+	}
+	generated := w.do(generateCall(m, map[string]any{}))
+	w.is(generated, http.StatusOK, "")
+	if generated.body["wardrobeItemCount"] != 2.0 {
+		t.Errorf("generation counted %v items", generated.body["wardrobeItemCount"])
+	}
+	answer := w.chatAs(m, map[string]any{"message": "Salom"})
+	w.is(answer, http.StatusOK, "")
+	if got := answer.body["contextSummary"].(map[string]any)["wardrobeItemCount"]; got != 2.0 {
+		t.Errorf("the stylist counted %v items", got)
+	}
+	saved := w.do(outfitsCall(m, http.MethodPost, "", map[string]any{"items": pieces("up1", "top", "a-jeans", "bottom", "a-sneakers", "shoes")}))
+	w.is(saved, http.StatusForbidden, "FORBIDDEN")
+	if n := query[int](w.api, `SELECT count(*) FROM "Outfit"`); n != 0 {
+		t.Errorf("%d outfits", n)
+	}
+}

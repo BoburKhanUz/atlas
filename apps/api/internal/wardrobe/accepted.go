@@ -48,7 +48,7 @@ func (u *Uploads) List(ctx context.Context, userID string) (uploads []Accepted, 
 // of the day's analyses (none for the mock) and queues the analysis, with
 // the upload analysing, in one transaction. The refusals: ErrNotFound (no
 // such upload, or the account is gone), ErrNotFailed, and *vision.Failure
-// for the day's analyses used up.
+// for the day's analyses used up, ErrTooManyAnalysing.
 func (u *Uploads) Retry(ctx context.Context, userID, id string) (Accepted, error) {
 	q := store.New(u.pool)
 	row, err := q.WardrobeUploadOfUser(ctx, store.WardrobeUploadOfUserParams{ID: id, UserID: userID})
@@ -60,6 +60,10 @@ func (u *Uploads) Retry(ctx context.Context, userID, id string) (Accepted, error
 	}
 	if row.State != UploadFailed {
 		return Accepted{}, ErrNotFailed
+	}
+	// Refused before a unit is taken; taken again under the lock.
+	if err := tooManyAnalysing(ctx, q, userID); err != nil {
+		return Accepted{}, err
 	}
 	admission, err := u.analyzer.AdmitAgain(ctx, userID)
 	if err != nil {
@@ -88,6 +92,9 @@ func (u *Uploads) Retry(ctx context.Context, userID, id string) (Accepted, error
 		if locked.State != UploadFailed {
 			return ErrNotFailed // another retry came first
 		}
+		if err := tooManyAnalysing(ctx, q, userID); err != nil {
+			return err
+		}
 		if err := q.RestartWardrobeUpload(ctx, store.RestartWardrobeUploadParams{ID: id, ChargedDay: chargedDay}); err != nil {
 			return err
 		}
@@ -112,7 +119,7 @@ func (u *Uploads) Retry(ctx context.Context, userID, id string) (Accepted, error
 	switch {
 	case errors.Is(err, pgx.ErrNoRows):
 		return Accepted{}, ErrNotFound
-	case errors.Is(err, ErrNotFailed):
+	case errors.Is(err, ErrNotFailed), errors.Is(err, ErrTooManyAnalysing):
 		return Accepted{}, err
 	}
 	return Accepted{}, fmt.Errorf("wardrobe: retry the upload: %w", err)

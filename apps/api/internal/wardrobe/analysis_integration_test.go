@@ -9,11 +9,13 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/ai"
 	"lookly/internal/dbtest"
+	"lookly/internal/jobs"
 	"lookly/internal/storage"
 	"lookly/internal/vision"
 	"lookly/internal/wardrobe"
@@ -69,6 +71,10 @@ func newAnalysisWorld(t *testing.T, answers ...func(vision.Stored) (vision.Analy
 	t.Helper()
 	pool := dbtest.Empty(t)
 	if err := migrations.Apply(context.Background(), pool); err != nil {
+		t.Fatal(err)
+	}
+	// The end of abandoned analyses reads River's jobs.
+	if _, err := jobs.Migrate(context.Background(), pool); err != nil {
 		t.Fatal(err)
 	}
 	local, err := storage.NewLocal(t.TempDir())
@@ -365,5 +371,141 @@ func TestAnUploadWhosePictureIsMissingIsRejected(t *testing.T) {
 	}
 	if w.used() != 0 || len(w.events.events) != 1 || w.events.events[0] != "refunded/upload_missing_picture" {
 		t.Errorf("used %d, events %v", w.used(), w.events.events)
+	}
+}
+
+// An answer that breaks the contract was answered, and may have been
+// billed, by the provider: the upload ends failed at once, its unit given
+// back, without asking the provider again on the job's next attempts.
+func TestAnAnswerThatBreaksTheContractEndsTheUploadAtOnce(t *testing.T) {
+	t.Parallel()
+	w := newAnalysisWorld(t, refused(&vision.Failure{Kind: vision.AIUnavailable, Refund: vision.InvalidOutput}), jeansAnalysis(true))
+	w.upload("c1", true)
+	if err := w.analyses.Analyse(context.Background(), "c1", false); err != nil {
+		t.Fatalf("not the last attempt, yet tried again: %v", err)
+	}
+	if got := w.state("c1"); got != "failed ai_unavailable" {
+		t.Errorf("state %s", got)
+	}
+	if w.used() != 0 || len(w.events.events) != 1 || w.events.events[0] != "refunded/invalid_output" {
+		t.Errorf("used %d, events %v", w.used(), w.events.events)
+	}
+	if err := w.analyses.Analyse(context.Background(), "c1", false); err != nil || len(w.analyzer.seen) != 1 {
+		t.Errorf("the job's next attempt: %v, %d analyses", err, len(w.analyzer.seen))
+	}
+}
+
+// An upload still analysing two hours after it was sent, or retried, has
+// no job left: the hourly tidying ends it failed, with its unit back, so
+// that it neither spins for ever nor keeps the unit. Younger ones, and
+// uploads that already ended, are left as they are; limit bounds a run,
+// oldest first.
+func TestAbandonedAnalysesEndFailed(t *testing.T) {
+	t.Parallel()
+	if wardrobe.AbandonedAfter != 2*time.Hour {
+		t.Fatalf("abandoned after %s", wardrobe.AbandonedAfter)
+	}
+	w := newAnalysisWorld(t)
+	for _, id := range []string{"old", "older", "young", "mock", "ended", "queued", "gone"} {
+		w.upload(id, id != "mock")
+	}
+	w.exec(`UPDATE "WardrobeUpload" SET "updatedAt" = atlas_now() - interval '121 minutes' WHERE id IN ('old', 'mock', 'queued', 'gone')`)
+	// queued still has a job waiting for its next attempt (River gives a
+	// stuck job back itself); gone's job was discarded long ago.
+	w.exec(`INSERT INTO river.river_job (args, kind, max_attempts, queue, state) VALUES ('{"uploadId":"queued"}', 'wardrobe_analyse_upload', 6, 'analysis', 'retryable')`)
+	w.exec(`INSERT INTO river.river_job (args, kind, max_attempts, queue, state, finalized_at) VALUES ('{"uploadId":"gone"}', 'wardrobe_analyse_upload', 6, 'analysis', 'discarded', now())`)
+	w.exec(`UPDATE "WardrobeUpload" SET "updatedAt" = atlas_now() - interval '3 hours' WHERE id = 'older'`)
+	w.exec(`UPDATE "WardrobeUpload" SET "updatedAt" = atlas_now() - interval '119 minutes' WHERE id = 'young'`)
+	w.exec(`UPDATE "WardrobeUpload" SET state = 'failed', reason = 'ai_unavailable', "chargedDay" = NULL, "updatedAt" = atlas_now() - interval '3 hours' WHERE id = 'ended'`)
+	before := w.used()
+
+	if n, err := w.analyses.EndAbandoned(context.Background(), 1); err != nil || n != 1 {
+		t.Fatalf("first run: %d, %v", n, err)
+	}
+	if got := w.state("older"); got != "failed ai_unavailable" {
+		t.Errorf("the oldest after a run of one: %s", got)
+	}
+	if got := w.state("old"); got != "analysing (holds a unit)" {
+		t.Errorf("past the limit of one: %s", got)
+	}
+	if n, err := w.analyses.EndAbandoned(context.Background(), 10); err != nil || n != 3 {
+		t.Fatalf("second run: %d, %v", n, err)
+	}
+	want := map[string]string{
+		"older": "failed ai_unavailable", "old": "failed ai_unavailable", "mock": "failed ai_unavailable",
+		"young": "analysing (holds a unit)", "ended": "failed ai_unavailable",
+		"queued": "analysing (holds a unit)", "gone": "failed ai_unavailable",
+	}
+	for id, state := range want {
+		if got := w.state(id); got != state {
+			t.Errorf("%s: %s, want %s", id, got, state)
+		}
+	}
+	if got := w.used(); got != before-3 {
+		t.Errorf("used %d, want %d (the three units given back)", got, before-3)
+	}
+	if strings.Join(w.events.events, ",") != "refunded/analysis_abandoned,refunded/analysis_abandoned,refunded/analysis_abandoned" {
+		t.Errorf("events %v", w.events.events)
+	}
+	if len(w.analyzer.seen) != 0 {
+		t.Errorf("%d analyses", len(w.analyzer.seen))
+	}
+}
+
+// Deleting an upload while its analysis makes it the item deletes the
+// item: the deletion waits for the analysis's end and finds the item, never
+// answering "not found" while the item appears afterwards.
+func TestDeletingAnUploadAsItBecomesItsItemDeletesTheItem(t *testing.T) {
+	t.Parallel()
+	w := newAnalysisWorld(t, jeansAnalysis(true))
+	w.upload("c1", true)
+	// The analysis's end stops, holding the user and the upload, as it
+	// writes the item's image: it waits for a lock the test holds.
+	w.exec(`CREATE FUNCTION held_images() RETURNS trigger LANGUAGE plpgsql AS $$
+		BEGIN PERFORM pg_advisory_lock_shared(4242); PERFORM pg_advisory_unlock_shared(4242); RETURN NEW; END $$`)
+	w.exec(`CREATE TRIGGER held_images BEFORE INSERT ON "WardrobeImage" FOR EACH ROW EXECUTE FUNCTION held_images()`)
+	ctx := context.Background()
+	gate, err := w.pool.Acquire(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer gate.Release()
+	if _, err := gate.Exec(ctx, `SELECT pg_advisory_lock(4242)`); err != nil {
+		t.Fatal(err)
+	}
+	analysed := make(chan error, 1)
+	go func() { analysed <- w.analyses.Analyse(ctx, "c1", false) }()
+	w.waitFor(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event = 'advisory'`)
+
+	deleted := make(chan error, 1)
+	svc := wardrobe.New(w.pool, w.images, slog.New(slog.DiscardHandler))
+	go func() { deleted <- svc.Delete(ctx, "u1", "c1") }()
+	// The deletion waits for the analysis's transaction, not for the test.
+	w.waitFor(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND wait_event <> 'advisory'`)
+	if _, err := gate.Exec(ctx, `SELECT pg_advisory_unlock(4242)`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := <-analysed; err != nil {
+		t.Fatalf("analysis: %v", err)
+	}
+	if err := <-deleted; err != nil {
+		t.Fatalf("delete: %v (the item it became was missed)", err)
+	}
+	if n := w.number(`SELECT (SELECT count(*) FROM "WardrobeItem") + (SELECT count(*) FROM "WardrobeUpload")`); n != 0 {
+		t.Errorf("%d items and uploads left", n)
+	}
+}
+
+// waitFor waits until the count sql answers is not zero (a state of the
+// database, read again and again, never a guessed time).
+func (w *analysisWorld) waitFor(sql string) {
+	w.t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for w.number(sql) == 0 {
+		if time.Now().After(deadline) {
+			w.t.Fatalf("never: %s", sql)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

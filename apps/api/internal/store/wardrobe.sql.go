@@ -96,9 +96,10 @@ type ImageKeysOfUsersRow struct {
 	ThumbnailKey *string
 }
 
-// Every storage key the image rows of these users' items name (the sweep
-// keeps those files). By the indexes on the items' owner and the images'
-// item, not by reading the whole table.
+// Every storage key the image rows of these users' items name (the demo
+// seed's files; the sweep keeps StoredKeysOfUsers, which adds the uploads').
+// By the indexes on the items' owner and the images' item, not by reading
+// the whole table.
 func (q *Queries) ImageKeysOfUsers(ctx context.Context, userIds []string) ([]ImageKeysOfUsersRow, error) {
 	rows, err := q.db.Query(ctx, imageKeysOfUsers, userIds)
 	if err != nil {

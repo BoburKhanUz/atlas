@@ -37,9 +37,17 @@ const (
 // names it.
 const UploadRoute = "POST /api/v1/wardrobe/items"
 
+// MaxAnalysingPerUser is how many of one user's uploads may be analysing
+// at once: the analyses of every user share one queue, and one account
+// must not keep the others' photos waiting behind its own.
+const MaxAnalysingPerUser = 10
+
 var (
 	// ErrWardrobeFull: the user has MaxItems items.
 	ErrWardrobeFull = errors.New("wardrobe: the wardrobe is full")
+	// ErrTooManyAnalysing: MaxAnalysingPerUser of the user's uploads are
+	// analysing; another waits until one of them ends.
+	ErrTooManyAnalysing = errors.New("wardrobe: too many of the user's uploads are analysing")
 	// ErrReplayGone: the request was completed earlier, and the upload it
 	// created (or the item it became) has been deleted since.
 	ErrReplayGone = errors.New("wardrobe: the upload this request created was deleted")
@@ -309,6 +317,10 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 	if count >= MaxItems {
 		return Created{}, undo, ErrWardrobeFull
 	}
+	// So are too many analyses at once; taken again under the lock too.
+	if err := tooManyAnalysing(ctx, q, up.UserID); err != nil {
+		return Created{}, undo, err
+	}
 
 	now, err := q.WardrobeNow(ctx)
 	if err != nil {
@@ -388,6 +400,9 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		if count >= MaxItems {
 			return ErrWardrobeFull
 		}
+		if err := tooManyAnalysing(ctx, q, up.UserID); err != nil {
+			return err
+		}
 		if err := q.InsertWardrobeUpload(ctx, row); err != nil {
 			return err
 		}
@@ -407,7 +422,7 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		return nil
 	})
 	if err != nil {
-		for _, refusal := range []error{ErrNoUser, ErrWardrobeFull, idempotency.ErrClaimLost} {
+		for _, refusal := range []error{ErrNoUser, ErrWardrobeFull, ErrTooManyAnalysing, idempotency.ErrClaimLost} {
 			if errors.Is(err, refusal) {
 				return Created{}, undo, err
 			}
@@ -542,3 +557,16 @@ func confidencesText(confidence map[string]float64, order []string) string {
 }
 
 func ptr[T any](v T) *T { return &v }
+
+// tooManyAnalysing is ErrTooManyAnalysing when MaxAnalysingPerUser of the
+// user's uploads are analysing.
+func tooManyAnalysing(ctx context.Context, q *store.Queries, userID string) error {
+	analysing, err := q.CountAnalysingWardrobeUploadsOfUser(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("wardrobe: count the analysing uploads: %w", err)
+	}
+	if analysing >= MaxAnalysingPerUser {
+		return ErrTooManyAnalysing
+	}
+	return nil
+}
