@@ -689,6 +689,10 @@ jobs:
         run: |
           flutter test integration_test/journeys_test.dart -d "$UDID" \
             --dart-define=ATLAS_ENV=development --dart-define=ATLAS_API_BASE_URL=http://127.0.0.1:8080
-      - name: Server log on failure
+      - name: Server log and the Mac's load on failure
         if: failure()
-        run: cat "$RUNNER_TEMP/journey-server.log" || true
+        run: |
+          cat "$RUNNER_TEMP/journey-server.log" || true
+          uptime
+          memory_pressure | tail -n 1 || true
+          top -l 1 -o cpu -n 12 -stats pid,command,cpu,mem | tail -n 14 || true

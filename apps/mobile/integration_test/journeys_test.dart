@@ -6,6 +6,7 @@ import 'journeys/delete_account.dart' as delete_account;
 import 'journeys/outfit.dart' as outfit;
 import 'journeys/stylist.dart' as stylist;
 import 'journeys/wardrobe.dart' as wardrobe;
+import 'support/journey.dart';
 
 /// The device journeys of docs/plan/M6.md, in one app build: each starts the
 /// app as after a fresh install and registers its own account, so they do
@@ -15,6 +16,7 @@ void main() {
   // A tap that would land on another widget fails where it happens, not
   // as a later "not shown".
   WidgetController.hitTestWarningShouldBeFatal = true;
+  setUpAll(waitForResponsiveServer);
 
   group('1 sign up and sign in', auth.main);
   group('2 add an item', wardrobe.main);

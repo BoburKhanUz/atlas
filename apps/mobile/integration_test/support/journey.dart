@@ -1,4 +1,4 @@
-import 'dart:io' show Platform;
+import 'dart:io' show HttpClient, Platform;
 import 'dart:typed_data';
 
 import 'package:atlas_mobile/app/app.dart';
@@ -28,6 +28,36 @@ Finder keyed(RegExp pattern) => find.byWidgetPredicate(
     _ => false,
   },
 );
+
+/// Waits until the journey server answers its health check quickly five
+/// times in a row, for at most three minutes. On CI's macOS runner the Mac
+/// stays saturated for a while after the app's Xcode build and launch: the
+/// first journey's sign-up or sign-in then ran past the app's 12 s timeout
+/// although the server was healthy. Elsewhere this takes a few seconds.
+Future<void> waitForResponsiveServer() async {
+  final health = AtlasEnvironmentConfig.fromEnvironment().apiBaseUrl.resolve('/api/health');
+  final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+  final end = DateTime.now().add(const Duration(minutes: 3));
+  var quick = 0;
+  try {
+    while (quick < 5) {
+      if (DateTime.now().isAfter(end)) {
+        fail('the journey server at $health did not answer quickly within 3 minutes');
+      }
+      final watch = Stopwatch()..start();
+      try {
+        final response = await (await client.getUrl(health)).close().timeout(const Duration(seconds: 5));
+        await response.drain<void>();
+        quick = response.statusCode == 200 && watch.elapsedMilliseconds < 300 ? quick + 1 : 0;
+      } on Exception {
+        quick = 0;
+      }
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+  } finally {
+    client.close(force: true);
+  }
+}
 
 /// One journey's app: the app as shipped, pointed at the journey server
 /// (`--dart-define=ATLAS_API_BASE_URL=...`, development), with the three
