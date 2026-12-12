@@ -119,11 +119,20 @@ class JourneyApp {
     }
   }
 
-  /// Waits for [finder], scrolls it into view and taps it.
+  /// Waits for [finder], scrolls it into view and taps it once a tap at
+  /// its centre would reach it: on a phone the keyboard opening or closing
+  /// after typing moves the layout for a moment.
   Future<void> tap(Finder finder) async {
     await waitFor(finder);
-    await tester.ensureVisible(finder.first);
-    await tester.pump(const Duration(milliseconds: 300));
+    final end = DateTime.now().add(const Duration(seconds: 10));
+    while (true) {
+      await tester.ensureVisible(finder.first);
+      await tester.pump(const Duration(milliseconds: 300));
+      if (finder.first.hitTestable().evaluate().isNotEmpty) break;
+      if (DateTime.now().isAfter(end)) {
+        fail('not tappable within 10 s: ${finder.describeMatch(Plurality.one)}\n${screenText()}');
+      }
+    }
     await tester.tap(finder.first);
     await tester.pump(const Duration(milliseconds: 300));
   }

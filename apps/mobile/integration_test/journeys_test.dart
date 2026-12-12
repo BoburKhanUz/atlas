@@ -12,6 +12,9 @@ import 'journeys/wardrobe.dart' as wardrobe;
 /// not depend on each other or on their order.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  // A tap that would land on another widget fails where it happens, not
+  // as a later "not shown".
+  WidgetController.hitTestWarningShouldBeFatal = true;
 
   group('1 sign up and sign in', auth.main);
   group('2 add an item', wardrobe.main);
