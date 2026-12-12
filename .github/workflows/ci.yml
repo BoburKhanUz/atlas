@@ -618,42 +618,11 @@ jobs:
             exit 1
           fi
           sudo xcode-select -s "$xcode/Contents/Developer"
-      - name: PostgreSQL 16
-        run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install postgresql@16
-          pg="$(brew --prefix postgresql@16)/bin"
-          "$pg/initdb" -D "$RUNNER_TEMP/pg" -U ci --auth=trust > /dev/null
-          "$pg/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -c listen_addresses=127.0.0.1" -w start
-          "$pg/createdb" -h 127.0.0.1 -U ci journeys
-      - name: Build the Go server
-        # macOS runners have no Go: Homebrew's, which switches itself to the
-        # toolchain pinned in go.mod (checksum-verified), as on Linux.
-        working-directory: apps/api
-        run: |
-          HOMEBREW_NO_AUTO_UPDATE=1 brew install go
-          go version
-          CGO_ENABLED=0 go build -trimpath -tags nodynamic -o "$RUNNER_TEMP/lookly" ./cmd/lookly
-      - name: Start the journey server
-        working-directory: apps/mobile
-        env:
-          LOOKLY_BINARY: ${{ runner.temp }}/lookly
-          DATABASE_URL: postgresql://ci@127.0.0.1:5432/journeys?sslmode=disable
-        run: |
-          nohup tool/device_journeys/server.sh 8080 > "$RUNNER_TEMP/journey-server.log" 2>&1 &
-          server=$!
-          for _ in $(seq 1 90); do
-            if grep -q "journey server ready" "$RUNNER_TEMP/journey-server.log"; then exit 0; fi
-            kill -0 "$server" 2>/dev/null || break
-            sleep 1
-          done
-          cat "$RUNNER_TEMP/journey-server.log"
-          exit 1
-      - name: Install dependencies (lockfile enforced)
-        working-directory: apps/mobile
-        run: flutter pub get --enforce-lockfile
-      - name: The five journeys on an iPhone simulator (iOS 17 or later)
-        # The simulator shares the Mac's network: the server is on 127.0.0.1.
-        working-directory: apps/mobile
+      - name: Boot an iPhone simulator (iOS 17 or later)
+        # Booted first: a fresh simulator keeps the Mac busy for minutes after
+        # boot, which slowed the first journey's requests past the app's
+        # 12 s limit when it was booted just before the run.
+        id: simulator
         run: |
           udid=$(xcrun simctl list devices available --json | python3 -I -c '
           import json, re, sys
@@ -669,8 +638,56 @@ jobs:
           ')
           if [ -z "$udid" ]; then echo "no iPhone simulator with iOS 17 or later"; exit 1; fi
           xcrun simctl boot "$udid"
-          xcrun simctl bootstatus "$udid"
-          flutter test integration_test/journeys_test.dart -d "$udid" \
+          xcrun simctl bootstatus "$udid" -b
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: PostgreSQL 16
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install postgresql@16
+          pg="$(brew --prefix postgresql@16)/bin"
+          "$pg/initdb" -D "$RUNNER_TEMP/pg" -U ci --auth=trust > /dev/null
+          "$pg/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -c listen_addresses=127.0.0.1" -w start
+          "$pg/createdb" -h 127.0.0.1 -U ci journeys
+      - name: Build the Go server
+        # macOS runners have no Go: Homebrew's, which switches itself to the
+        # toolchain pinned in go.mod (checksum-verified), as on Linux.
+        working-directory: apps/api
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install go
+          go version
+          CGO_ENABLED=0 go build -trimpath -tags nodynamic -o "$RUNNER_TEMP/lookly" ./cmd/lookly
+      - name: Install dependencies (lockfile enforced)
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+      - name: Build the journeys app for the simulator
+        # Built before the server starts and before the run, so the run's own
+        # build is incremental and the Xcode build does not share the Mac
+        # with the journeys.
+        working-directory: apps/mobile
+        run: |
+          flutter build ios --simulator --debug -t integration_test/journeys_test.dart \
+            --dart-define=ATLAS_ENV=development --dart-define=ATLAS_API_BASE_URL=http://127.0.0.1:8080
+      - name: Start the journey server
+        working-directory: apps/mobile
+        env:
+          LOOKLY_BINARY: ${{ runner.temp }}/lookly
+          DATABASE_URL: postgresql://ci@127.0.0.1:5432/journeys?sslmode=disable
+        run: |
+          nohup tool/device_journeys/server.sh 8080 > "$RUNNER_TEMP/journey-server.log" 2>&1 &
+          server=$!
+          for _ in $(seq 1 90); do
+            if grep -q "journey server ready" "$RUNNER_TEMP/journey-server.log"; then exit 0; fi
+            kill -0 "$server" 2>/dev/null || break
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/journey-server.log"
+          exit 1
+      - name: The five journeys on an iPhone simulator (iOS 17 or later)
+        # The simulator shares the Mac's network: the server is on 127.0.0.1.
+        working-directory: apps/mobile
+        env:
+          UDID: ${{ steps.simulator.outputs.udid }}
+        run: |
+          flutter test integration_test/journeys_test.dart -d "$UDID" \
             --dart-define=ATLAS_ENV=development --dart-define=ATLAS_API_BASE_URL=http://127.0.0.1:8080
       - name: Server log on failure
         if: failure()
