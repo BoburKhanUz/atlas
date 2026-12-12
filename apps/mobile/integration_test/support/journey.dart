@@ -33,17 +33,20 @@ Finder keyed(RegExp pattern) => find.byWidgetPredicate(
 /// times in a row, for at most three minutes. On CI's macOS runner the Mac
 /// stays saturated for a while after the app's Xcode build and launch: the
 /// first journey's sign-up or sign-in then ran past the app's 12 s timeout
-/// although the server was healthy. Elsewhere this takes a few seconds.
+/// although the server was healthy. Prints how long it waited.
 Future<void> waitForResponsiveServer() async {
   final health = AtlasEnvironmentConfig.fromEnvironment().apiBaseUrl.resolve('/api/health');
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
   final end = DateTime.now().add(const Duration(minutes: 3));
+  final waited = Stopwatch()..start();
   var quick = 0;
+  var attempts = 0;
   try {
     while (quick < 5) {
       if (DateTime.now().isAfter(end)) {
         fail('the journey server at $health did not answer quickly within 3 minutes');
       }
+      attempts++;
       final watch = Stopwatch()..start();
       try {
         final response = await (await client.getUrl(health)).close().timeout(const Duration(seconds: 5));
@@ -54,6 +57,8 @@ Future<void> waitForResponsiveServer() async {
       }
       await Future<void>.delayed(const Duration(seconds: 1));
     }
+    // ignore: avoid_print
+    print('journey server responsive after ${waited.elapsed.inSeconds} s ($attempts health checks)');
   } finally {
     client.close(force: true);
   }

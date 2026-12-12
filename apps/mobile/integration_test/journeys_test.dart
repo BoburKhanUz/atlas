@@ -13,8 +13,8 @@ import 'support/journey.dart';
 /// not depend on each other or on their order.
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
-  // A tap that would land on another widget fails where it happens, not
-  // as a later "not shown".
+  // A tap or a drag (scrolling a list) that would land on another widget
+  // fails where it happens, not as a later "not shown".
   WidgetController.hitTestWarningShouldBeFatal = true;
   setUpAll(waitForResponsiveServer);
 

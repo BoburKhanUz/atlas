@@ -529,7 +529,6 @@ jobs:
           yes | "$sdk/sdkmanager" --licenses > /dev/null
           "$sdk/sdkmanager" --install emulator "$image" > /dev/null
           echo no | "$sdk/avdmanager" create avd --force -n journeys -k "$image" -d pixel_6
-          "$ANDROID_HOME/emulator/emulator" -list-avds
           nohup "$ANDROID_HOME/emulator/emulator" -avd journeys -no-window -no-audio -no-boot-anim \
             -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
           emulator=$!
@@ -619,9 +618,7 @@ jobs:
           fi
           sudo xcode-select -s "$xcode/Contents/Developer"
       - name: Boot an iPhone simulator (iOS 17 or later)
-        # Booted first: a fresh simulator keeps the Mac busy for minutes after
-        # boot, which slowed the first journey's requests past the app's
-        # 12 s limit when it was booted just before the run.
+        # Booted first, so its start-up work is over before the journeys run.
         id: simulator
         run: |
           udid=$(xcrun simctl list devices available --json | python3 -I -c '
@@ -658,14 +655,6 @@ jobs:
       - name: Install dependencies (lockfile enforced)
         working-directory: apps/mobile
         run: flutter pub get --enforce-lockfile
-      - name: Build the journeys app for the simulator
-        # Built before the server starts and before the run, so the run's own
-        # build is incremental and the Xcode build does not share the Mac
-        # with the journeys.
-        working-directory: apps/mobile
-        run: |
-          flutter build ios --simulator --debug -t integration_test/journeys_test.dart \
-            --dart-define=ATLAS_ENV=development --dart-define=ATLAS_API_BASE_URL=http://127.0.0.1:8080
       - name: Start the journey server
         working-directory: apps/mobile
         env:
@@ -690,6 +679,7 @@ jobs:
           flutter test integration_test/journeys_test.dart -d "$UDID" \
             --dart-define=ATLAS_ENV=development --dart-define=ATLAS_API_BASE_URL=http://127.0.0.1:8080
       - name: Server log and the Mac's load on failure
+        # The load is taken after the run has ended, not when a request failed.
         if: failure()
         run: |
           cat "$RUNNER_TEMP/journey-server.log" || true
