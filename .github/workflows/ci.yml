@@ -356,7 +356,7 @@ jobs:
       - name: Install dependencies (lockfile enforced)
         run: flutter pub get --enforce-lockfile
       - name: Format
-        run: dart format --output=none --set-exit-if-changed lib test tool
+        run: dart format --output=none --set-exit-if-changed lib test tool integration_test
       - name: Analyze
         run: flutter analyze
       - name: Test
@@ -451,3 +451,206 @@ jobs:
           if [ -z "$udid" ]; then echo "no iPhone simulator with iOS 17 or later"; exit 1; fi
           xcodebuild test -workspace ios/Runner.xcworkspace -scheme Runner -configuration Debug \
             -destination "id=$udid" -only-testing:RunnerTests CODE_SIGNING_ALLOWED=NO
+
+  journeys-android:
+    # The device journeys (apps/mobile/integration_test, docs/plan/M6.md):
+    # the debug app on an Android emulator against the real Go API and worker
+    # with the mock AI (no key, no paid call), on a fresh PostgreSQL 16.
+    name: journeys-android (emulator, five journeys against Go)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: journeys
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U ci -d journeys"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          # As in the mobile job: Maven Central rate-limits runners.
+          cache: gradle
+          cache-dependency-path: |
+            apps/mobile/android/**/*.gradle*
+            apps/mobile/android/**/gradle-wrapper.properties
+            apps/mobile/pubspec.lock
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.47.6
+          cache: true
+      - name: Build the Go server
+        # The runner's Go switches itself to the toolchain pinned in go.mod.
+        working-directory: apps/api
+        run: CGO_ENABLED=0 go build -trimpath -tags nodynamic -o "$RUNNER_TEMP/lookly" ./cmd/lookly
+      - name: Start the journey server
+        working-directory: apps/mobile
+        env:
+          LOOKLY_BINARY: ${{ runner.temp }}/lookly
+          DATABASE_URL: postgresql://ci:ci@localhost:5432/journeys?sslmode=disable
+        run: |
+          nohup tool/device_journeys/server.sh 8080 > "$RUNNER_TEMP/journey-server.log" 2>&1 &
+          server=$!
+          for _ in $(seq 1 90); do
+            if grep -q "journey server ready" "$RUNNER_TEMP/journey-server.log"; then exit 0; fi
+            kill -0 "$server" 2>/dev/null || break
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/journey-server.log"
+          exit 1
+      - name: Start an Android emulator (API 34, x86_64, KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sdk="$ANDROID_HOME/cmdline-tools/latest/bin"
+          adb="$ANDROID_HOME/platform-tools/adb"
+          image="system-images;android-34;google_apis;x86_64"
+          yes | "$sdk/sdkmanager" --licenses > /dev/null
+          "$sdk/sdkmanager" --install emulator "$image" > /dev/null
+          echo no | "$sdk/avdmanager" create avd --force -n journeys -k "$image" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd journeys -no-window -no-audio -no-boot-anim \
+            -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          if ! timeout 300 "$adb" wait-for-device; then
+            cat "$RUNNER_TEMP/emulator.log"
+            exit 1
+          fi
+          for _ in $(seq 1 180); do
+            if [ "$("$adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+              "$adb" shell settings put global window_animation_scale 0
+              "$adb" shell settings put global transition_animation_scale 0
+              "$adb" shell settings put global animator_duration_scale 0
+              exit 0
+            fi
+            sleep 2
+          done
+          cat "$RUNNER_TEMP/emulator.log"
+          exit 1
+      - name: Install dependencies (lockfile enforced)
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+      - name: The five journeys
+        # The emulator reaches the runner's port 8080 at 10.0.2.2.
+        working-directory: apps/mobile
+        # Retried, as the mobile job's APK build, only when Gradle could not
+        # download from the registries; a journey that fails fails at once.
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if flutter test integration_test/journeys_test.dart -d emulator-5554 \
+              --dart-define=ATLAS_ENV=development --dart-define=ATLAS_API_BASE_URL=http://10.0.2.2:8080 \
+              2>&1 | tee "$RUNNER_TEMP/journeys.log"; then
+              exit 0
+            fi
+            if ! grep -qE "Too Many Requests|error while downloading artifacts from the network" "$RUNNER_TEMP/journeys.log"; then
+              exit 1
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "::warning::Gradle could not download dependencies (attempt $attempt of 3); retrying in $((attempt * 45)) s"
+              sleep "$((attempt * 45))"
+            fi
+          done
+          exit 1
+      - name: Server and emulator logs on failure
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/journey-server.log" || true
+          tail -n 200 "$RUNNER_TEMP/emulator.log" || true
+
+  journeys-ios:
+    # The same journeys on an iPhone simulator (iOS 17 or later). macOS
+    # runners have no service containers: PostgreSQL 16 comes from Homebrew.
+    name: journeys-ios (simulator, five journeys against Go)
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      FLUTTER_SUPPRESS_ANALYTICS: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          channel: stable
+          flutter-version: 3.47.6
+          cache: true
+      - name: Select Xcode 26
+        # As in the ios job: connectivity_plus needs the iOS 26 SDK.
+        run: |
+          xcode=""
+          for app in /Applications/Xcode_26*.app; do
+            case "$app" in *[Bb]eta*) ;; *) [ -d "$app" ] && xcode="$app" ;; esac
+          done
+          if [ -z "$xcode" ]; then
+            echo "::error::no Xcode 26 on this runner image"
+            exit 1
+          fi
+          sudo xcode-select -s "$xcode/Contents/Developer"
+      - name: PostgreSQL 16
+        run: |
+          HOMEBREW_NO_AUTO_UPDATE=1 brew install postgresql@16
+          pg="$(brew --prefix postgresql@16)/bin"
+          "$pg/initdb" -D "$RUNNER_TEMP/pg" -U ci --auth=trust > /dev/null
+          "$pg/pg_ctl" -D "$RUNNER_TEMP/pg" -l "$RUNNER_TEMP/pg.log" -o "-p 5432 -c listen_addresses=127.0.0.1" -w start
+          "$pg/createdb" -h 127.0.0.1 -U ci journeys
+      - name: Build the Go server
+        working-directory: apps/api
+        run: CGO_ENABLED=0 go build -trimpath -tags nodynamic -o "$RUNNER_TEMP/lookly" ./cmd/lookly
+      - name: Start the journey server
+        working-directory: apps/mobile
+        env:
+          LOOKLY_BINARY: ${{ runner.temp }}/lookly
+          DATABASE_URL: postgresql://ci@127.0.0.1:5432/journeys?sslmode=disable
+        run: |
+          nohup tool/device_journeys/server.sh 8080 > "$RUNNER_TEMP/journey-server.log" 2>&1 &
+          server=$!
+          for _ in $(seq 1 90); do
+            if grep -q "journey server ready" "$RUNNER_TEMP/journey-server.log"; then exit 0; fi
+            kill -0 "$server" 2>/dev/null || break
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/journey-server.log"
+          exit 1
+      - name: Install dependencies (lockfile enforced)
+        working-directory: apps/mobile
+        run: flutter pub get --enforce-lockfile
+      - name: The five journeys on an iPhone simulator (iOS 17 or later)
+        # The simulator shares the Mac's network: the server is on 127.0.0.1.
+        working-directory: apps/mobile
+        run: |
+          udid=$(xcrun simctl list devices available --json | python3 -I -c '
+          import json, re, sys
+          found = []
+          for runtime, devices in json.load(sys.stdin)["devices"].items():
+              m = re.search(r"iOS-(\d+)-(\d+)", runtime)
+              if not m or int(m.group(1)) < 17:
+                  continue
+              for d in devices:
+                  if d["name"].startswith("iPhone"):
+                      found.append(((int(m.group(1)), int(m.group(2))), d["udid"]))
+          print(max(found)[1] if found else "")
+          ')
+          if [ -z "$udid" ]; then echo "no iPhone simulator with iOS 17 or later"; exit 1; fi
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid"
+          flutter test integration_test/journeys_test.dart -d "$udid" \
+            --dart-define=ATLAS_ENV=development --dart-define=ATLAS_API_BASE_URL=http://127.0.0.1:8080
+      - name: Server log on failure
+        if: failure()
+        run: cat "$RUNNER_TEMP/journey-server.log" || true

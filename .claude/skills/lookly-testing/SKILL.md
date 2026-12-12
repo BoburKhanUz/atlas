@@ -60,7 +60,7 @@ LOOKLY_TEST_DATABASE_URL=... go test -race -tags integration,nodynamic ./...   #
 ## Flutter (`apps/mobile`)
 
 ```bash
-dart format --set-exit-if-changed lib test && flutter analyze && flutter test
+dart format --set-exit-if-changed lib test tool integration_test && flutter analyze && flutter test
 ```
 
 - Override providers with `ProviderScope(overrides: ...)`; the fake backend harness is

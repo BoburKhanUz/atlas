@@ -77,10 +77,12 @@ security gates: `static-analysis`, `sharp-edges`, `insecure-defaults`,
 
 ```bash
 # Flutter (apps/mobile). In cloud sessions: export PATH=/opt/flutter/bin:$PATH
-dart format --output=none --set-exit-if-changed lib test tool
+dart format --output=none --set-exit-if-changed lib test tool integration_test
 flutter analyze
 env -u GEMINI_API_KEY -u OPENAI_API_KEY flutter test
 tool/openapi/generate_api.sh --check            # generated client matches the contract
+# Device journeys (emulator, simulator): tool/device_journeys/server.sh, then
+#   flutter test integration_test/journeys_test.dart -d <device>; steps in docs/plan/M6.md
 
 # Website and the suites against Go (apps/web); <lookly> = a binary built from apps/api
 bun install
@@ -107,7 +109,8 @@ Tools that may be missing in a fresh cloud session: `semgrep`, a running Docker 
 pinned through `go run`. Say when a gate ran in CI only.
 
 CI (`.github/workflows/ci.yml`) runs the web, e2e, api (Go), mobile, ios (simulator
-build and native tests, macOS), dart-client, docker, secret-scan and repo-rules jobs on
-every push; `brand:check` is local
+build and native tests, macOS), journeys-android and journeys-ios (the app's five main
+journeys on an emulator and a simulator against Go, `docs/plan/M6.md`), dart-client,
+docker, secret-scan and repo-rules jobs on every push; `brand:check` is local
 until it is added to CI. A red CI on our branch is the next task, before
 anything else.

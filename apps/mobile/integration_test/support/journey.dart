@@ -1,0 +1,262 @@
+import 'dart:io' show Platform;
+import 'dart:typed_data';
+
+import 'package:atlas_mobile/app/app.dart';
+import 'package:atlas_mobile/core/config/environment_config.dart';
+import 'package:atlas_mobile/core/media/image_preparer.dart';
+import 'package:atlas_mobile/core/media/photo_picker.dart';
+import 'package:atlas_mobile/core/media/providers.dart';
+import 'package:atlas_mobile/core/network/connectivity.dart';
+import 'package:atlas_mobile/core/network/providers.dart';
+import 'package:atlas_mobile/core/session/token_store.dart';
+import 'package:atlas_mobile/core/weather/data/device_locator.dart';
+import 'package:atlas_mobile/core/weather/data/location.dart';
+import 'package:atlas_mobile/core/weather/providers.dart';
+import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
+import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
+import 'package:atlas_mobile/features/wardrobe/providers.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'garments.dart';
+
+/// Widgets whose string key matches [pattern] (keys that carry a server id).
+Finder keyed(RegExp pattern) => find.byWidgetPredicate(
+  (w) => switch (w.key) {
+    ValueKey<String>(:final value) => pattern.hasMatch(value),
+    _ => false,
+  },
+);
+
+/// One journey's app: the app as shipped, pointed at the journey server
+/// (`--dart-define=ATLAS_API_BASE_URL=...`, development), with the three
+/// stand-ins of docs/plan/M6.md: the photo picker, the device location and
+/// background removal.
+class JourneyApp {
+  JourneyApp(this.tester);
+
+  final WidgetTester tester;
+  final picker = JourneyPicker();
+
+  /// Starts the app as after a fresh install: nothing stored on the device.
+  Future<void> start() async {
+    await PlatformSecureKeyValueStore().deleteAll();
+    if (Platform.isLinux) {
+      // The desktop window is wide; lay the app out as on a phone.
+      tester.view.physicalSize = const Size(393 * 3, 852 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+    }
+    final config = AtlasEnvironmentConfig.fromEnvironment();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          environmentConfigProvider.overrideWithValue(config),
+          photoPickerProvider.overrideWithValue(picker),
+          deviceLocatorProvider.overrideWithValue(const TashkentLocator()),
+          backgroundRemoverProvider.overrideWithValue(const PlatformBackgroundRemover(supported: false)),
+          // A desktop build (local development only) has no NetworkManager
+          // to ask and no platform JPEG encoder; phones keep the real plugins.
+          if (Platform.isLinux) ...[
+            deviceNetworkProvider.overrideWithValue(const DesktopNetwork()),
+            imagePreparerProvider.overrideWithValue(const ImagePreparer(DesktopCompressor())),
+          ],
+        ],
+        child: const AtlasApp(),
+      ),
+    );
+  }
+
+  /// Pumps frames until [finder] finds a widget, failing after [timeout]
+  /// (the app polls and animates, so it never settles).
+  Future<void> waitFor(Finder finder, {Duration timeout = const Duration(seconds: 30)}) async {
+    final end = DateTime.now().add(timeout);
+    while (finder.evaluate().isEmpty) {
+      if (DateTime.now().isAfter(end)) {
+        fail('not shown within ${timeout.inSeconds} s: ${finder.describeMatch(Plurality.zero)}\n${screenText()}');
+      }
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  /// What the screen says, for a failure message: the texts on screen and
+  /// the keys of the widgets that have one.
+  String screenText() {
+    final texts = find
+        .byWidgetPredicate((w) => w is Text || w is SelectableText)
+        .evaluate()
+        .map(
+          (e) => switch (e.widget) {
+            Text(:final data) || SelectableText(:final data) => data ?? '',
+            _ => '',
+          },
+        )
+        .where((t) => t.isNotEmpty);
+    final keys = find
+        .byWidgetPredicate((w) => w.key is ValueKey<String>)
+        .evaluate()
+        .map((e) => (e.widget.key! as ValueKey<String>).value);
+    return 'on screen: ${texts.take(40).join(' | ')}\nkeys: ${keys.take(60).join(', ')}';
+  }
+
+  Future<void> tapKey(String key) => tap(find.byKey(Key(key)));
+
+  /// Scrolls the screen's list down until [finder] is built (lists build
+  /// their rows lazily), then into view.
+  Future<void> scrollTo(Finder finder) async {
+    await waitFor(find.byType(Scrollable).hitTestable());
+    try {
+      await tester.scrollUntilVisible(
+        finder,
+        300,
+        scrollable: find.byType(Scrollable).hitTestable().first,
+        maxScrolls: 40,
+        duration: const Duration(milliseconds: 100),
+      );
+    } on StateError {
+      fail('not found by scrolling: ${finder.describeMatch(Plurality.zero)}\n${screenText()}');
+    }
+  }
+
+  /// Waits for [finder], scrolls it into view and taps it.
+  Future<void> tap(Finder finder) async {
+    await waitFor(finder);
+    await tester.ensureVisible(finder.first);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(finder.first);
+    await tester.pump(const Duration(milliseconds: 300));
+  }
+
+  Future<void> type(String key, String text) async {
+    final field = find.byKey(Key(key));
+    await waitFor(field);
+    await tester.ensureVisible(field);
+    await tester.enterText(field, text);
+    await tester.pump(const Duration(milliseconds: 200));
+  }
+
+  /// A tab of the floating tab bar, by its label.
+  Future<void> tab(String label) => tap(find.descendant(of: find.byType(LooklyTabBar), matching: find.text(label)));
+
+  /// From the first launch to Home: the intro skipped, a new account
+  /// registered with the consent, onboarding skipped. Returns its sign-in.
+  Future<Credentials> registerNewUser() async {
+    final who = Credentials.fresh();
+    await tapKey('intro.skip');
+    await tapKey('login.toRegister');
+    await type('register.email', who.email);
+    await type('register.password', who.password);
+    await tap(find.descendant(of: find.byKey(const Key('register.consent')), matching: find.byType(Checkbox)));
+    await tapKey('register.submit');
+    await tapKey('onboarding.skipAll');
+    await waitFor(find.byKey(const Key('home.addItem')));
+    return who;
+  }
+
+  /// Adds [garment] from the gallery, starting on the Wardrobe tab, and
+  /// waits until the server's analysis has turned it into an item.
+  Future<void> addGarment(Garment garment) async {
+    final before = wardrobeItems.evaluate().length;
+    picker.add(garment.photo);
+    // An empty wardrobe offers its add button inside the empty card.
+    await tapKey(before == 0 ? 'wardrobe.emptyAdd' : 'wardrobe.add');
+    await tapKey('add.gallery');
+    await tapKey('add.upload');
+    // The app goes back to the wardrobe as soon as the server took the
+    // photo and shows it there at once as analysing; the worker analyses it
+    // in the background.
+    await waitFor(keyed(RegExp(r'^wardrobe\.upload\.[^.]+$')));
+    await waitFor(find.byKey(const Key('wardrobe.add')));
+    final end = DateTime.now().add(const Duration(seconds: 60));
+    while (wardrobeItems.evaluate().length <= before) {
+      if (DateTime.now().isAfter(end)) fail('${garment.name}: no new wardrobe item within 60 s\n${screenText()}');
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+  }
+
+  /// The wardrobe's item tiles (analysed photos; not the uploads still waiting).
+  Finder get wardrobeItems => keyed(RegExp(r'^wardrobe\.item\.[^.]+$'));
+
+  Future<void> signIn(Credentials who) async {
+    await type('login.email', who.email);
+    await type('login.password', who.password);
+    await tapKey('login.submit');
+  }
+}
+
+/// A journey's account: a unique address on each run.
+class Credentials {
+  const Credentials(this.email, this.password);
+
+  factory Credentials.fresh() {
+    final stamp = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
+    return Credentials('journey-$stamp@test.lookly.uz', 'Journey-$stamp-9');
+  }
+
+  final String email;
+  final String password;
+}
+
+/// The system photo picker's stand-in: hands the app the next queued
+/// picture (see garments.dart).
+class JourneyPicker implements PhotoPicker {
+  final _queue = <PickedPhoto>[];
+
+  void add(PickedPhoto photo) => _queue.add(photo);
+
+  @override
+  Future<PickedPhoto?> pick(PhotoSource source, {bool preferFront = false}) async =>
+      _queue.isEmpty ? null : _queue.removeAt(0);
+
+  @override
+  Future<PickedPhoto?> recoverLost() async => null;
+}
+
+/// The JPEG encoder as a desktop build has it: none. The journeys' photos
+/// are already clean JPEGs within the limits, so they pass unchanged; the
+/// preparer still checks and strips them. Anything that needs re-encoding
+/// fails as unreadable.
+class DesktopCompressor implements ImageCompressor {
+  const DesktopCompressor();
+
+  @override
+  Future<Uint8List> toJpeg(Uint8List source, {required int quality, int? targetShortestSide}) async {
+    if (targetShortestSide != null) throw UnsupportedError('no JPEG encoder on the desktop');
+    return source;
+  }
+}
+
+/// The network as a desktop build sees it: always there.
+class DesktopNetwork implements DeviceNetwork {
+  const DesktopNetwork();
+
+  @override
+  Future<bool> hasNetwork() async => true;
+
+  @override
+  Stream<bool> get changes => const Stream.empty();
+}
+
+/// The device location without a system prompt: Tashkent.
+class TashkentLocator implements DeviceLocator {
+  const TashkentLocator();
+
+  @override
+  Future<bool> serviceEnabled() async => true;
+
+  @override
+  Future<LocationAccess> access() async => LocationAccess.granted;
+
+  @override
+  Future<LocationAccess> requestAccess() async => LocationAccess.granted;
+
+  @override
+  Future<LocationResult> currentLocation(Duration timeout) async => Located(RoundedLocation.round(41.31, 69.28)!);
+
+  @override
+  Future<void> openAppSettings() async {}
+
+  @override
+  Future<void> openLocationSettings() async {}
+}
