@@ -125,6 +125,7 @@ test.describe('admin system status', () => {
       'Keraksiz rasmlarni tozalashHar 6 soatdaHozircha ma’lumot yo‘qIshlamayapti',
       'AI byudjetini tekshirishHar 15 daqiqadaHozircha ma’lumot yo‘qMa’lumot yo‘q',
       'Kiyim deb tanilmagan rasmlarni o‘chirishHar 1 soatda05.12.2026 15:05Ishlayapti',
+      'Javobsiz qolgan stilist xabarlarini yakunlashHar 5 daqiqada05.12.2026 15:08Ishlayapti',
     ])
     const queue = card(page, 'Navbat')
     await expect(queue.getByRole('term')).toHaveText(['Kutmoqda', 'Qayta urinilmoqda', 'Xato (24 soat)'])

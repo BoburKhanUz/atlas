@@ -5,6 +5,7 @@ package weather_test
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -297,7 +298,7 @@ func TestRowsOfTheNextJSAPIAreReadAndBrokenRowsAreNot(t *testing.T) {
 	if got := w.current(-33.865, 151.209444); got.Cached {
 		t.Fatalf("an expired row was answered: %+v", got)
 	}
-	if strings.Contains(w.logs.String(), "41.31") || strings.Contains(w.logs.String(), "151.21") {
+	if logs := withoutClocks(t, w.logs.String()); strings.Contains(logs, "41.31") || strings.Contains(logs, "151.21") {
 		t.Errorf("the logs name a place: %s", w.logs.String())
 	}
 }
@@ -409,7 +410,7 @@ func TestTheWeatherIsAnsweredAlthoughItCouldNotBeCached(t *testing.T) {
 	if got := w.current(41.31, 69.24); got.Cached || got.Current != sunny {
 		t.Fatalf("got %+v", got)
 	}
-	logs := w.logs.String()
+	logs := withoutClocks(t, w.logs.String())
 	if !strings.Contains(logs, "could not be cached") || !strings.Contains(logs, "the disk is full") || strings.Contains(logs, "41.31") {
 		t.Errorf("the logs: %s", logs)
 	}
@@ -771,4 +772,28 @@ func TestARequestThatLeftAsksNothingOfItsOwn(t *testing.T) {
 	if asked := w.provider.questions(); len(asked) != 0 {
 		t.Fatalf("the provider was asked %d times", len(asked))
 	}
+}
+
+// withoutClocks is the JSON log text with each line's clock readings left
+// out (its time stamps and durations), so that a check that a value never
+// reaches the logs cannot match the digits of a time.
+func withoutClocks(t *testing.T, logs string) string {
+	t.Helper()
+	var out []string
+	for _, line := range strings.Split(strings.TrimSpace(logs), "\n") {
+		var fields map[string]any
+		if json.Unmarshal([]byte(line), &fields) != nil {
+			out = append(out, line)
+			continue
+		}
+		for _, clock := range []string{"time", "ts", "durationMs", "latencyMs"} {
+			delete(fields, clock)
+		}
+		b, err := json.Marshal(fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, string(b))
+	}
+	return strings.Join(out, "\n")
 }

@@ -431,7 +431,7 @@ func TestTheWeatherOfThePlaceIsUsedWhenTheClientBringsNone(t *testing.T) {
 	provider.err = errors.New("open-meteo: status 503")
 	provider.mu.Unlock()
 	a.generated(generateCall(m, map[string]any{"lat": 55.75, "lon": 37.62}), without)
-	logs := a.logs()
+	logs := withoutClocks(t, a.logs())
 	if !strings.Contains(logs, "open-meteo: status 503") || strings.Contains(logs, "55.75") || strings.Contains(logs, "37.62") {
 		t.Errorf("the failure is not logged, or the place is: %s", logs)
 	}
@@ -701,5 +701,44 @@ func TestAGenerationRecordThatCannotBeWrittenDoesNotFailTheGeneration(t *testing
 	}
 	if strings.Contains(logs, m.email) {
 		t.Error("the log names the user's e-mail")
+	}
+}
+
+// withoutClocks is the JSON log text with each line's clock readings left
+// out (its time stamps and durations), so that a check that a value never
+// reaches the logs cannot match the digits of a time.
+func withoutClocks(t *testing.T, logs string) string {
+	t.Helper()
+	var out []string
+	for _, line := range strings.Split(strings.TrimSpace(logs), "\n") {
+		var fields map[string]any
+		if json.Unmarshal([]byte(line), &fields) != nil {
+			out = append(out, line)
+			continue
+		}
+		for _, clock := range []string{"time", "ts", "durationMs", "latencyMs"} {
+			delete(fields, clock)
+		}
+		b, err := json.Marshal(fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, string(b))
+	}
+	return strings.Join(out, "\n")
+}
+
+// A time stamp or a duration whose digits read like a place is not a place
+// in the logs (CI saw "02:43:55.759" read as 55.75); a field that holds the
+// place still is.
+func TestTheClockFreeLogsKeepEverythingButTheClocks(t *testing.T) {
+	t.Parallel()
+	clocks := `{"time":"2026-12-13T02:43:55.759653046Z","level":"WARN","msg":"weather failed","durationMs":37.62,"ts":"2026-12-13T02:43:55.759Z","latencyMs":55.75}`
+	if got := withoutClocks(t, clocks); strings.Contains(got, "55.75") || strings.Contains(got, "37.62") || !strings.Contains(got, "weather failed") {
+		t.Errorf("clocks only: %s", got)
+	}
+	place := clocks + "\n" + `{"time":"2026-12-13T02:43:56Z","msg":"asked","lat":55.75}` + "\nnot json 37.62"
+	if got := withoutClocks(t, place); !strings.Contains(got, "55.75") || !strings.Contains(got, "37.62") {
+		t.Errorf("a place: %s", got)
 	}
 }
