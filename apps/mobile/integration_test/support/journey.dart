@@ -1,4 +1,5 @@
-import 'dart:io' show HttpClient, Platform;
+import 'dart:convert';
+import 'dart:io' show ContentType, HttpClient, Platform;
 import 'dart:typed_data';
 
 import 'package:atlas_mobile/app/app.dart';
@@ -30,10 +31,16 @@ Finder keyed(RegExp pattern) => find.byWidgetPredicate(
 );
 
 /// Waits until the journey server answers its health check quickly five
-/// times in a row, for at most three minutes. On CI's macOS runner the Mac
-/// stays saturated for a while after the app's Xcode build and launch: the
-/// first journey's sign-up or sign-in then ran past the app's 12 s timeout
-/// although the server was healthy. Prints how long it waited.
+/// times in a row, then signs in quickly twice in a row, for at most three
+/// minutes in all. On CI's macOS runner the Mac stays saturated for a while
+/// after the app's Xcode build and launch: the first journey's sign-up or
+/// sign-in then ran past the app's 12 s timeout although the server was
+/// healthy. A health check costs the server almost nothing, so it passes
+/// while the Mac is still busy; a sign-in checks a password as a sign-up
+/// hashes one, and is what the first journey waits on. The warm-up account
+/// is signed up once (sign-ups are limited per hour) and signed in until two
+/// sign-ins in a row take under 2 s (a successful sign-in is not counted
+/// against its limit). Prints how long it waited.
 Future<void> waitForResponsiveServer() async {
   final health = AtlasEnvironmentConfig.fromEnvironment().apiBaseUrl.resolve('/api/health');
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
@@ -59,9 +66,72 @@ Future<void> waitForResponsiveServer() async {
     }
     // ignore: avoid_print
     print('journey server responsive after ${waited.elapsed.inSeconds} s ($attempts health checks)');
+    final signIns = await _waitForQuickSignIn(client, health.resolve('/'), end);
+    // ignore: avoid_print
+    print('journey server signs in quickly after ${waited.elapsed.inSeconds} s ($signIns sign-ins)');
   } finally {
     client.close(force: true);
   }
+}
+
+/// Signs up a warm-up account and signs it in until two sign-ins in a row
+/// take under 2 s, failing at [end]. Returns how many sign-ins it took.
+Future<int> _waitForQuickSignIn(HttpClient client, Uri base, DateTime end) async {
+  Future<(int, Map<String, dynamic>?, int)> call(String method, String path, [Map<String, Object?>? body]) async {
+    final watch = Stopwatch()..start();
+    final request = await client.openUrl(method, base.resolve(path));
+    request.headers.set('X-Atlas-Client', 'mobile');
+    if (body != null) {
+      request.headers.contentType = ContentType.json;
+      request.write(jsonEncode(body));
+    }
+    final response = await request.close().timeout(const Duration(seconds: 20));
+    final text = await response.transform(utf8.decoder).join();
+    final json = text.isEmpty ? null : jsonDecode(text);
+    return (response.statusCode, json is Map<String, dynamic> ? json : null, watch.elapsedMilliseconds);
+  }
+
+  void giveUp(String what) {
+    if (DateTime.now().isAfter(end)) fail('the journey server did not $what within 3 minutes');
+  }
+
+  final warmUp = Credentials.fresh();
+  final email = 'warmup-${warmUp.email}';
+  int? signUp;
+  while (signUp != 201 && signUp != 409) {
+    giveUp('sign up the warm-up account');
+    if (signUp != null) fail('the warm-up sign-up answered $signUp');
+    try {
+      final (_, legal, _) = await call('GET', '/api/v1/legal');
+      final (status, _, _) = await call('POST', '/api/v1/auth/register', {
+        'email': email,
+        'password': warmUp.password,
+        'acceptedLegalVersion': legal?['version'],
+        'guardianConsent': true,
+      });
+      // 409: an earlier attempt that timed out here was stored after all.
+      signUp = status;
+    } on Exception {
+      await Future<void>.delayed(const Duration(seconds: 2));
+    }
+  }
+  var quick = 0;
+  var signIns = 0;
+  while (quick < 2) {
+    giveUp('sign in quickly');
+    signIns++;
+    int? status;
+    var took = 0;
+    try {
+      (status, _, took) = await call('POST', '/api/v1/auth/login', {'email': email, 'password': warmUp.password});
+    } on Exception {
+      status = null;
+    }
+    if (status != null && status != 200) fail('the warm-up sign-in answered $status');
+    quick = status == 200 && took < 2000 ? quick + 1 : 0;
+    await Future<void>.delayed(const Duration(seconds: 1));
+  }
+  return signIns;
 }
 
 /// One journey's app: the app as shipped, pointed at the journey server
