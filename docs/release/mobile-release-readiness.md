@@ -66,7 +66,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 ## Known limitations of the first release
 
 - No offline database: offline shows the last data loaded while the app runs.
-- The stylist answers in one piece (no streaming), with a 70 s limit.
+- The stylist answers in one piece (no streaming): the message is stored at once and the app reads the answer when the server's worker has prepared it.
 - Saved outfits and conversations are not paginated.
 - No push notifications from the server and no analytics; the morning reminder is a
   notification the phone schedules itself (G3, ADR 0014).

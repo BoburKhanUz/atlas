@@ -340,7 +340,7 @@
       },
       "AdminAiFigures": {
         "additionalProperties": false,
-        "description": "AI call records of a period (docs/plan/B8.md: AI call records, AI figures from the records). With no call the counts are 0 and the share and average null (the panel shows \"Hozircha ma’lumot yo‘q\").",
+        "description": "AI call records of a period (docs/plan/B8.md: AI call records, AI figures from the records). With no call the counts are 0 and the share and average null (the panel shows \"Hozircha ma\u2019lumot yo\u2018q\").",
         "properties": {
           "avgLatencyMs": {
             "anyOf": [
@@ -382,7 +382,7 @@
                 "type": "null"
               }
             ],
-            "description": "failures / (calls − cancelled); null when no call is left to count."
+            "description": "failures / (calls \u2212 cancelled); null when no call is left to count."
           },
           "failures": {
             "description": "Failed calls: outcome timeout or error, except the error code cancelled (the user left) and a colour analysis's invalid_request or error (a selfie or picture that could not be used).",
@@ -558,7 +558,7 @@
             "type": "array"
           },
           "keys": {
-            "description": "Each real provider a part may use (the approved providers), and whether its key is configured on the server (\"Kalit o‘rnatilgan\" / \"Kalit o‘rnatilmagan\").",
+            "description": "Each real provider a part may use (the approved providers), and whether its key is configured on the server (\"Kalit o\u2018rnatilgan\" / \"Kalit o\u2018rnatilmagan\").",
             "items": {
               "$ref": "#/components/schemas/AdminAiKey"
             },
@@ -929,7 +929,7 @@
       },
       "AdminDashboard": {
         "additionalProperties": false,
-        "description": "The dashboard of a period (docs/plan/B8.md: Boshqaruv paneli). Counts and shares only. A count is 0 when nothing happened; a card whose counts are all 0 shows \"Hozircha ma’lumot yo‘q\" (story 18), as does a share that cannot be measured (null).",
+        "description": "The dashboard of a period (docs/plan/B8.md: Boshqaruv paneli). Counts and shares only. A count is 0 when nothing happened; a card whose counts are all 0 shows \"Hozircha ma\u2019lumot yo\u2018q\" (story 18), as does a share that cannot be measured (null).",
         "properties": {
           "activity": {
             "$ref": "#/components/schemas/AdminDashboardActivity"
@@ -1422,7 +1422,7 @@
               "withoutOccasion"
             ],
             "type": "object",
-            "description": "Tadbirlar bo‘yicha: the period's candidates per occasion asked for; with withoutOccasion they add up to candidates.current."
+            "description": "Tadbirlar bo\u2018yicha: the period's candidates per occasion asked for; with withoutOccasion they add up to candidates.current."
           },
           "series": {
             "additionalProperties": false,
@@ -1461,7 +1461,7 @@
           "series"
         ],
         "type": "object",
-        "description": "The outfit statistics of a period (docs/plan/B8.md: Obrazlar statistikasi). Counts and shares only: no user, no outfit, no text. A count is 0 when nothing happened; a card whose counts are all 0, and a share that cannot be measured (null), shows \"Hozircha ma’lumot yo‘q\" (story 18)."
+        "description": "The outfit statistics of a period (docs/plan/B8.md: Obrazlar statistikasi). Counts and shares only: no user, no outfit, no text. A count is 0 when nothing happened; a card whose counts are all 0, and a share that cannot be measured (null), shows \"Hozircha ma\u2019lumot yo\u2018q\" (story 18)."
       },
       "AdminPasswordRequest": {
         "properties": {
@@ -2190,7 +2190,7 @@
           "other"
         ],
         "type": "object",
-        "description": "Eng ko‘p ranglar: the items' main colour (the first, the one the outfit engine treats as dominant) across all wardrobes now. Each item counts once; an item without a colour (or whose colours are not a JSON list) is left out; a colour outside the catalog counts in other."
+        "description": "Eng ko\u2018p ranglar: the items' main colour (the first, the one the outfit engine treats as dominant) across all wardrobes now. Each item counts once; an item without a colour (or whose colours are not a JSON list) is left out; a colour outside the catalog counts in other."
       },
       "AdminWardrobeCorrection": {
         "additionalProperties": false,
@@ -2254,7 +2254,7 @@
                 "type": "integer"
               },
               "owners": {
-                "description": "Users with at least one item now (Kiyim qo‘shgan foydalanuvchilar).",
+                "description": "Users with at least one item now (Kiyim qo\u2018shgan foydalanuvchilar).",
                 "minimum": 0,
                 "type": "integer"
               },
@@ -2268,11 +2268,11 @@
                     "type": "null"
                   }
                 ],
-                "description": "total / owners (O‘rtacha garderob hajmi); null when nobody has an item."
+                "description": "total / owners (O\u2018rtacha garderob hajmi); null when nobody has an item."
               },
               "added": {
                 "$ref": "#/components/schemas/AdminPeriodCount",
-                "description": "Items added in the period (Yangi qo‘shilgan kiyimlar) that still exist."
+                "description": "Items added in the period (Yangi qo\u2018shilgan kiyimlar) that still exist."
               }
             },
             "required": [
@@ -2285,7 +2285,7 @@
             "description": "The wardrobes' KPIs."
           },
           "categories": {
-            "description": "Toifalar bo‘yicha kiyimlar: all items now per category, always the catalog's 7 categories in its order.",
+            "description": "Toifalar bo\u2018yicha kiyimlar: all items now per category, always the catalog's 7 categories in its order.",
             "items": {
               "$ref": "#/components/schemas/AdminWardrobeCategory"
             },
@@ -2340,7 +2340,7 @@
           "series"
         ],
         "type": "object",
-        "description": "The wardrobe statistics of a period (docs/plan/B8.md: Garderob statistikasi). Counts and shares only: no user, no picture, no item. The period bounds the new items, the corrections and the series; the totals, the categories and the colours are all wardrobes now (owner decision of 2026-12-05). A count is 0 when nothing happened; a card whose counts are all 0, and a share that cannot be measured (null), shows \"Hozircha ma’lumot yo‘q\" (story 18)."
+        "description": "The wardrobe statistics of a period (docs/plan/B8.md: Garderob statistikasi). Counts and shares only: no user, no picture, no item. The period bounds the new items, the corrections and the series; the totals, the categories and the colours are all wardrobes now (owner decision of 2026-12-05). A count is 0 when nothing happened; a card whose counts are all 0, and a share that cannot be measured (null), shows \"Hozircha ma\u2019lumot yo\u2018q\" (story 18)."
       },
       "AppLandingResponse": {
         "additionalProperties": false,
@@ -3098,42 +3098,7 @@
               },
               "messages": {
                 "items": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "content": {
-                      "type": "string"
-                    },
-                    "createdAt": {
-                      "description": "ISO 8601, UTC",
-                      "format": "date-time",
-                      "type": "string"
-                    },
-                    "id": {
-                      "type": "string"
-                    },
-                    "items": {
-                      "description": "The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)",
-                      "items": {
-                        "$ref": "#/components/schemas/StylistItem"
-                      },
-                      "type": "array"
-                    },
-                    "outfit": {
-                      "$ref": "#/components/schemas/StylistOutfit"
-                    },
-                    "role": {
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "id",
-                    "role",
-                    "content",
-                    "createdAt",
-                    "items",
-                    "outfit"
-                  ],
-                  "type": "object"
+                  "$ref": "#/components/schemas/StylistConversationMessage"
                 },
                 "type": "array"
               },
@@ -3452,7 +3417,7 @@
             "type": "string"
           },
           "paragraphs": {
-            "description": "Plain text; a paragraph starting with \"• \" is a list item",
+            "description": "Plain text; a paragraph starting with \"\u2022 \" is a list item",
             "items": {
               "type": "string"
             },
@@ -4889,7 +4854,7 @@
             "maxLength": 200,
             "minLength": 8,
             "type": "string",
-            "description": "A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.\""
+            "description": "A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo\u2018lsin va harf hamda raqamni o\u2018z ichiga olsin.\""
           },
           "token": {
             "description": "The `token` query parameter of the e-mailed link",
@@ -5204,7 +5169,7 @@
                 "type": "null"
               }
             ],
-            "description": "The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider."
+            "description": "The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug\u2018ilgan sana noto\u2018g\u2018ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly\u2019dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider."
           }
         },
         "type": "object"
@@ -5509,7 +5474,7 @@
             "maxLength": 200,
             "minLength": 8,
             "type": "string",
-            "description": "A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.\""
+            "description": "A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo\u2018lsin va harf hamda raqamni o\u2018z ichiga olsin.\""
           },
           "guardianConsent": {
             "const": true,
@@ -5517,7 +5482,7 @@
             "type": "boolean"
           },
           "birthDate": {
-            "description": "Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: \"Tug‘ilgan sana noto‘g‘ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly’dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.",
+            "description": "Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: \"Tug\u2018ilgan sana noto\u2018g\u2018ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly\u2019dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.",
             "format": "date",
             "type": "string"
           }
@@ -5604,7 +5569,7 @@
             "description": "Occasion the user typed (free text, trimmed; an occasion id or label is also used by the outfit engine)"
           },
           "message": {
-            "description": "Trimmed; 1–2000 characters",
+            "description": "Trimmed; 1\u20132000 characters",
             "maxLength": 2000,
             "minLength": 1,
             "type": "string"
@@ -5659,62 +5624,6 @@
         },
         "required": [
           "message"
-        ],
-        "type": "object"
-      },
-      "StylistChatResponse": {
-        "additionalProperties": false,
-        "properties": {
-          "assistantMessage": {
-            "description": "The stylist answer; wardrobe items are named in plain words (no internal references or ids)",
-            "type": "string"
-          },
-          "contextSummary": {
-            "additionalProperties": false,
-            "properties": {
-              "eventProvided": {
-                "type": "boolean"
-              },
-              "wardrobeItemCount": {
-                "description": "Wardrobe items given to the stylist for this answer (at most 40)",
-                "type": "integer"
-              },
-              "weatherProvided": {
-                "type": "boolean"
-              }
-            },
-            "required": [
-              "wardrobeItemCount",
-              "weatherProvided",
-              "eventProvided"
-            ],
-            "type": "object"
-          },
-          "conversationId": {
-            "type": "string"
-          },
-          "items": {
-            "description": "The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)",
-            "items": {
-              "$ref": "#/components/schemas/StylistItem"
-            },
-            "type": "array"
-          },
-          "messageId": {
-            "description": "The answer's id (POST /api/v1/stylist/messages/{id}/outfit)",
-            "type": "string"
-          },
-          "outfit": {
-            "$ref": "#/components/schemas/StylistOutfit"
-          }
-        },
-        "required": [
-          "conversationId",
-          "assistantMessage",
-          "contextSummary",
-          "messageId",
-          "items",
-          "outfit"
         ],
         "type": "object"
       },
@@ -6740,7 +6649,7 @@
           "down",
           "unknown"
         ],
-        "description": "A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q)."
+        "description": "A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma\u2019lumot yo\u2018q)."
       },
       "AdminStatusJob": {
         "type": "object",
@@ -7112,7 +7021,7 @@
           "rolling_out",
           "released"
         ],
-        "description": "A platform's release state of latestVersion: not_released (Chiqarilmagan), in_review (Ko‘rib chiqilmoqda), rolling_out (Bosqichma-bosqich chiqarilmoqda), released (Chiqarilgan)."
+        "description": "A platform's release state of latestVersion: not_released (Chiqarilmagan), in_review (Ko\u2018rib chiqilmoqda), rolling_out (Bosqichma-bosqich chiqarilmoqda), released (Chiqarilgan)."
       },
       "AdminPlatformPolicy": {
         "additionalProperties": false,
@@ -7296,7 +7205,7 @@
               "active",
               "ended"
             ],
-            "description": "off (O‘chiq: not enabled), scheduled (Rejalashtirilgan: enabled, start ahead), active (Faol), ended (Tugagan: enabled, end passed)."
+            "description": "off (O\u2018chiq: not enabled), scheduled (Rejalashtirilgan: enabled, start ahead), active (Faol), ended (Tugagan: enabled, end passed)."
           }
         },
         "required": [
@@ -8016,7 +7925,7 @@
       },
       "AppFeatures": {
         "additionalProperties": false,
-        "description": "The sections the owner has switched on (P1.4). An app shows a switched-off section in place with the message “Bu bo‘lim vaqtincha ishlamayapti” and its action disabled.",
+        "description": "The sections the owner has switched on (P1.4). An app shows a switched-off section in place with the message \u201cBu bo\u2018lim vaqtincha ishlamayapti\u201d and its action disabled.",
         "properties": {
           "stylist": {
             "type": "boolean",
@@ -8137,7 +8046,7 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 32,
-            "description": "An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: \"Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting.\""
+            "description": "An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: \"Telefon raqami noto\u2018g\u2018ri. +998 bilan boshlanadigan O\u2018zbekiston raqamini kiriting.\""
           }
         },
         "required": [
@@ -8176,12 +8085,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 32,
-            "description": "An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: \"Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting.\""
+            "description": "An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: \"Telefon raqami noto\u2018g\u2018ri. +998 bilan boshlanadigan O\u2018zbekiston raqamini kiriting.\""
           },
           "code": {
             "type": "string",
             "pattern": "^[0-9]{6}$",
-            "description": "The six digits from the SMS. Anything else is refused on field `code`: \"Kod 6 ta raqamdan iborat bo‘lishi kerak.\""
+            "description": "The six digits from the SMS. Anything else is refused on field `code`: \"Kod 6 ta raqamdan iborat bo\u2018lishi kerak.\""
           },
           "deviceName": {
             "description": "Mobile only: a label for the device in the session list (ignored for web).",
@@ -8202,12 +8111,12 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 32,
-            "description": "An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: \"Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting.\""
+            "description": "An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: \"Telefon raqami noto\u2018g\u2018ri. +998 bilan boshlanadigan O\u2018zbekiston raqamini kiriting.\""
           },
           "code": {
             "type": "string",
             "pattern": "^[0-9]{6}$",
-            "description": "The six digits from the SMS. Anything else is refused on field `code`: \"Kod 6 ta raqamdan iborat bo‘lishi kerak.\""
+            "description": "The six digits from the SMS. Anything else is refused on field `code`: \"Kod 6 ta raqamdan iborat bo\u2018lishi kerak.\""
           }
         },
         "required": [
@@ -8228,6 +8137,112 @@
         "required": [
           "phone"
         ]
+      },
+      "StylistReplyState": {
+        "type": "string",
+        "enum": [
+          "answering",
+          "answered",
+          "failed"
+        ],
+        "description": "The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)"
+      },
+      "StylistUserMessage": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "content",
+          "createdAt",
+          "replyState"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "ISO 8601, UTC"
+          },
+          "replyState": {
+            "$ref": "#/components/schemas/StylistReplyState"
+          }
+        }
+      },
+      "StylistConversationMessage": {
+        "additionalProperties": false,
+        "properties": {
+          "content": {
+            "type": "string"
+          },
+          "createdAt": {
+            "description": "ISO 8601, UTC",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "items": {
+            "description": "The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)",
+            "items": {
+              "$ref": "#/components/schemas/StylistItem"
+            },
+            "type": "array"
+          },
+          "outfit": {
+            "$ref": "#/components/schemas/StylistOutfit"
+          },
+          "role": {
+            "type": "string"
+          },
+          "replyState": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "answering",
+                  "answered",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A user's message: the state of its answer; null for the stylist's answers"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "content",
+          "createdAt",
+          "items",
+          "outfit",
+          "replyState"
+        ],
+        "type": "object"
+      },
+      "StylistMessageResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "conversationId",
+          "message"
+        ],
+        "properties": {
+          "conversationId": {
+            "type": "string"
+          },
+          "message": {
+            "$ref": "#/components/schemas/StylistUserMessage"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -11714,7 +11729,7 @@
         "operationId": "login",
         "parameters": [
           {
-            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
+            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary \u2014 each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
             "in": "header",
             "name": "X-Atlas-Client",
             "required": false,
@@ -11891,7 +11906,7 @@
         "operationId": "logout",
         "parameters": [
           {
-            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
+            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary \u2014 each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
             "in": "header",
             "name": "X-Atlas-Client",
             "required": false,
@@ -12418,7 +12433,7 @@
         "operationId": "refreshSession",
         "parameters": [
           {
-            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
+            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary \u2014 each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
             "in": "header",
             "name": "X-Atlas-Client",
             "required": false,
@@ -12555,7 +12570,7 @@
           }
         },
         "security": [],
-        "summary": "Rotate the refresh token (web: atlas_rt cookie; mobile: body). A token rotated ≤ 60 s ago returns the same new token.",
+        "summary": "Rotate the refresh token (web: atlas_rt cookie; mobile: body). A token rotated \u2264 60 s ago returns the same new token.",
         "tags": [
           "auth"
         ]
@@ -12566,7 +12581,7 @@
         "operationId": "register",
         "parameters": [
           {
-            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
+            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary \u2014 each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
             "in": "header",
             "name": "X-Atlas-Client",
             "required": false,
@@ -13474,7 +13489,7 @@
             "cookieAuth": []
           }
         ],
-        "summary": "The current colour profile (one per user). undertone: warm, neutral_warm, neutral, neutral_cool, cool or unknown; season null when no season is supported; hair/eye colour null when not measurable; confidences 0–1 (overall ≤ 0.8), null for profiles from before Phase 4.3.",
+        "summary": "The current colour profile (one per user). undertone: warm, neutral_warm, neutral, neutral_cool, cool or unknown; season null when no season is supported; hair/eye colour null when not measurable; confidences 0\u20131 (overall \u2264 0.8), null for profiles from before Phase 4.3.",
         "tags": [
           "profile"
         ]
@@ -13490,7 +13505,7 @@
                 "properties": {
                   "file": {
                     "contentMediaType": "application/octet-stream",
-                    "description": "Selfie (JPEG, PNG, WebP), ≤ 8 MB, shortest side ≥ 256 px",
+                    "description": "Selfie (JPEG, PNG, WebP), \u2264 8 MB, shortest side \u2265 256 px",
                     "type": "string"
                   }
                 },
@@ -15335,7 +15350,7 @@
         "operationId": "stylistChat",
         "parameters": [
           {
-            "description": "Makes retries safe for 24 h: the same key and payload returns the original result (Idempotent-Replayed: true); a different payload → 409 IDEMPOTENCY_KEY_MISMATCH; still processing → 409 IDEMPOTENCY_IN_PROGRESS with Retry-After.",
+            "description": "Makes retries safe for 24 h: the same key and payload returns the message stored by the first request, in its current state (Idempotent-Replayed: true); a different payload \u2192 409 IDEMPOTENCY_KEY_MISMATCH; still processing \u2192 409 IDEMPOTENCY_IN_PROGRESS with Retry-After.",
             "in": "header",
             "name": "Idempotency-Key",
             "required": false,
@@ -15356,23 +15371,23 @@
           "required": true
         },
         "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StylistChatResponse"
-                }
-              }
-            },
-            "description": "Assistant reply (or the original reply, replayed for a repeated Idempotency-Key)",
+          "202": {
             "headers": {
               "Idempotent-Replayed": {
-                "description": "\"true\" when this is the original response of an earlier request with the same Idempotency-Key",
+                "description": "\"true\" when this is the response to an earlier request with the same Idempotency-Key: the message it stored, in its current state",
                 "schema": {
                   "type": "string"
                 }
               }
-            }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StylistMessageResponse"
+                }
+              }
+            },
+            "description": "Accepted: the message is stored and its answer is being prepared (or the message of the first request with the same Idempotency-Key, as it is now)"
           },
           "400": {
             "content": {
@@ -15437,7 +15452,7 @@
                 }
               }
             },
-            "description": "Error. code: IDEMPOTENCY_IN_PROGRESS | IDEMPOTENCY_KEY_MISMATCH",
+            "description": "Error. code: IDEMPOTENCY_IN_PROGRESS | IDEMPOTENCY_KEY_MISMATCH | CONFLICT (CONFLICT: the conversation's last message still waits for its answer)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -15448,7 +15463,8 @@
             },
             "x-error-codes": [
               "IDEMPOTENCY_IN_PROGRESS",
-              "IDEMPOTENCY_KEY_MISMATCH"
+              "IDEMPOTENCY_KEY_MISMATCH",
+              "CONFLICT"
             ]
           },
           "413": {
@@ -15485,7 +15501,7 @@
                 }
               }
             },
-            "description": "Error. code: AI_QUOTA_EXCEEDED",
+            "description": "Error. code: AI_QUOTA_EXCEEDED | RATE_LIMITED (AI_QUOTA_EXCEEDED: the day's stylist messages are used up; RATE_LIMITED: three of the user's messages wait for their answers)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -15495,7 +15511,8 @@
               }
             },
             "x-error-codes": [
-              "AI_QUOTA_EXCEEDED"
+              "AI_QUOTA_EXCEEDED",
+              "RATE_LIMITED"
             ]
           },
           "500": {
@@ -15519,7 +15536,7 @@
                 }
               }
             },
-            "description": "Error. code: AI_UNAVAILABLE | FEATURE_DISABLED | MAINTENANCE",
+            "description": "Error. code: AI_UNAVAILABLE | FEATURE_DISABLED | MAINTENANCE (AI_UNAVAILABLE: the stylist is not available to this account)",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -15543,11 +15560,11 @@
             "cookieAuth": []
           }
         ],
-        "summary": "Send a message to the AI stylist. The user message and the answer are stored together, only when the turn succeeds: any error (incl. 503 AI_UNAVAILABLE and 429 AI_QUOTA_EXCEEDED) stores nothing. An unknown or foreign conversationId is 404 (never a new conversation).",
+        "summary": "Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).",
         "tags": [
           "stylist"
         ],
-        "description": "While the owner has turned the stylist off in the admin panel (P1.4), every new message is refused with 503 FEATURE_DISABLED before anything is stored; the conversations stay readable."
+        "description": "While the owner has turned the stylist off in the admin panel (P1.4), every new message is refused with 503 FEATURE_DISABLED before anything is stored; the conversations stay readable. A message sent to a conversation whose last message still waits for its answer is 409 CONFLICT; at most three of a user's messages wait at once (across conversations), a fourth is 429 RATE_LIMITED."
       }
     },
     "/api/v1/stylist/conversations": {
@@ -15947,6 +15964,185 @@
         ]
       }
     },
+    "/api/v1/stylist/messages/{id}/retry": {
+      "post": {
+        "operationId": "retryStylistMessage",
+        "parameters": [
+          {
+            "description": "Resource id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StylistMessageResponse"
+                }
+              }
+            },
+            "description": "Accepted: the answer is being prepared again"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND (not one of the caller's messages)",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT (the message's answer did not fail, or the message is not its conversation's last)",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: AI_QUOTA_EXCEEDED | RATE_LIMITED (AI_QUOTA_EXCEEDED: the day's stylist messages are used up; RATE_LIMITED: three of the user's messages wait for their answers)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "AI_QUOTA_EXCEEDED",
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: AI_UNAVAILABLE | FEATURE_DISABLED | MAINTENANCE (AI_UNAVAILABLE: the stylist is not available to this account)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "AI_UNAVAILABLE",
+              "FEATURE_DISABLED",
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Answer a failed message again: the conversation's last message whose answer failed; takes a unit of the day's stylist messages (none for the development mock). Nothing changes on a refusal.",
+        "tags": [
+          "stylist"
+        ]
+      }
+    },
     "/api/v1/wardrobe/items": {
       "get": {
         "operationId": "listWardrobeItems",
@@ -16107,7 +16303,7 @@
         "operationId": "createWardrobeItem",
         "parameters": [
           {
-            "description": "Makes retries safe for 24 h: the same key and payload returns the original result (Idempotent-Replayed: true); a different payload → 409 IDEMPOTENCY_KEY_MISMATCH; still processing → 409 IDEMPOTENCY_IN_PROGRESS with Retry-After.",
+            "description": "Makes retries safe for 24 h: the same key and payload returns the original result (Idempotent-Replayed: true); a different payload \u2192 409 IDEMPOTENCY_KEY_MISMATCH; still processing \u2192 409 IDEMPOTENCY_IN_PROGRESS with Retry-After.",
             "in": "header",
             "name": "Idempotency-Key",
             "required": false,
@@ -16124,7 +16320,7 @@
                 "properties": {
                   "file": {
                     "contentMediaType": "application/octet-stream",
-                    "description": "JPEG, PNG or WebP, ≤ 8 MB; shortest side ≥ 256 px, sides ≤ 8000 px. HEIC must be converted by the client.",
+                    "description": "JPEG, PNG or WebP, \u2264 8 MB; shortest side \u2265 256 px, sides \u2264 8000 px. HEIC must be converted by the client.",
                     "type": "string"
                   },
                   "filename": {
@@ -17411,7 +17607,7 @@
     },
     "/api/admin/v1/settings/mobile-app": {
       "put": {
-        "description": "Saves the released version (common to Android and iOS), its build number (information only) and release notes. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5–V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
+        "description": "Saves the released version (common to Android and iOS), its build number (information only) and release notes. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5\u2013V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
         "operationId": "putAdminMobileAppSettings",
         "requestBody": {
           "content": {
@@ -17536,7 +17732,7 @@
     },
     "/api/admin/v1/settings/mobile-app/android": {
       "put": {
-        "description": "Saves Android's minimum version, force update and release status; never touches iOS's. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5–V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
+        "description": "Saves Android's minimum version, force update and release status; never touches iOS's. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5\u2013V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
         "operationId": "putAdminAndroidPolicy",
         "requestBody": {
           "content": {
@@ -17661,7 +17857,7 @@
     },
     "/api/admin/v1/settings/mobile-app/ios": {
       "put": {
-        "description": "Saves iOS's minimum version, force update and release status; never touches Android's. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5–V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
+        "description": "Saves iOS's minimum version, force update and release status; never touches Android's. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5\u2013V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
         "operationId": "putAdminIosPolicy",
         "requestBody": {
           "content": {
@@ -17786,7 +17982,7 @@
     },
     "/api/admin/v1/settings/maintenance": {
       "put": {
-        "description": "Saves the app's maintenance mode: on or off, the message, an optional start and an optional end (without an end it lasts until turned off). It applies to mobile requests only; the admin panel, the website and the exempt routes keep working. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5–V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
+        "description": "Saves the app's maintenance mode: on or off, the message, an optional start and an optional end (without an end it lasts until turned off). It applies to mobile requests only; the admin panel, the website and the exempt routes keep working. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value; a save that changes nothing writes none. The rules between values (docs/plan/P0-app-policy.md, V5\u2013V10) are checked against the saved values under the settings' lock: a save that would break one is refused with 400 VALIDATION_ERROR naming the field.",
         "operationId": "putAdminMaintenanceSettings",
         "requestBody": {
           "content": {
@@ -18325,7 +18521,7 @@
         "security": [],
         "parameters": [
           {
-            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary — each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
+            "description": "`mobile` selects mobile mode: tokens in JSON bodies, no cookies. Any other value or none: web mode. Not a security boundary \u2014 each login is bound to its mode (401 CLIENT_MISMATCH otherwise).",
             "in": "header",
             "name": "X-Atlas-Client",
             "required": false,

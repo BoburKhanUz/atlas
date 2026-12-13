@@ -4,6 +4,7 @@ package httpapi_test
 
 import (
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -213,10 +214,10 @@ func TestAnAnalysingUploadIsNotInTheWardrobe(t *testing.T) {
 	if generated.body["wardrobeItemCount"] != 2.0 {
 		t.Errorf("generation counted %v items", generated.body["wardrobeItemCount"])
 	}
-	answer := w.chatAs(m, map[string]any{"message": "Salom"})
-	w.is(answer, http.StatusOK, "")
-	if got := answer.body["contextSummary"].(map[string]any)["wardrobeItemCount"]; got != 2.0 {
-		t.Errorf("the stylist counted %v items", got)
+	w.is(w.sendAs(m, map[string]any{"message": "Salom"}), http.StatusAccepted, "")
+	w.answerAll()
+	if got := w.messages(user); len(got) != 2 || !strings.Contains(got[1].metadata, `"wardrobeItemCount":2,`) {
+		t.Errorf("the stylist's answer %+v", got)
 	}
 	saved := w.do(outfitsCall(m, http.MethodPost, "", map[string]any{"items": pieces("up1", "top", "a-jeans", "bottom", "a-sneakers", "shoes")}))
 	w.is(saved, http.StatusForbidden, "FORBIDDEN")

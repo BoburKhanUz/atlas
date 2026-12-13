@@ -17,6 +17,8 @@ Status: **implemented behind configuration, not evaluated.** Gemini and OpenAI a
 
 ## Outcomes
 
+Since B12 part 2 (`docs/plan/B12-2.md`) the Go server stores the message at once and its worker answers it; `docs/architecture/backend.md` (*AI*, *Stylist chat*) is the current description. The table and the paragraph below are the synchronous Next.js route's, kept as history.
+
 | Outcome | HTTP | Quota | Stored |
 |---|---|---|---|
 | Success | 200 | charged | user message + answer (one transaction) |

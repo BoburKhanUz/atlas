@@ -85,13 +85,14 @@ SELECT m."role", m."content", m."metadataJson" FROM "AiMessage" m
    AND m."replyState" IS DISTINCT FROM 'failed'
  ORDER BY m."createdAt" DESC, m."id" DESC LIMIT sqlc.arg(row_limit);
 
--- name: CreateAnswer :exec
+-- name: CreateAnswer :one
 -- The answer to a message, after it: at the transaction's time, and at least
--- a millisecond after the message.
+-- a millisecond after the message. It returns the answer's time.
 INSERT INTO "AiMessage" ("id", "conversationId", "role", "content", "metadataJson", "createdAt")
 SELECT sqlc.arg(id), asked."conversationId", 'assistant', sqlc.arg(content), sqlc.arg(metadata_json),
        GREATEST(atlas_now(), asked."createdAt" + interval '1 millisecond')
-  FROM "AiMessage" asked WHERE asked."id" = sqlc.arg(asked_id);
+  FROM "AiMessage" asked WHERE asked."id" = sqlc.arg(asked_id)
+RETURNING "createdAt";
 
 -- name: EndAskedMessage :exec
 -- The answer's end: answered, or failed with its reason; the unit it held is

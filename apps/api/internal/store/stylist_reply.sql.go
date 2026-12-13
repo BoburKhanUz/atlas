@@ -160,11 +160,12 @@ func (q *Queries) CountAnsweringOfUser(ctx context.Context, userID string) (int3
 	return column_1, err
 }
 
-const createAnswer = `-- name: CreateAnswer :exec
+const createAnswer = `-- name: CreateAnswer :one
 INSERT INTO "AiMessage" ("id", "conversationId", "role", "content", "metadataJson", "createdAt")
 SELECT $1, asked."conversationId", 'assistant', $2, $3,
        GREATEST(atlas_now(), asked."createdAt" + interval '1 millisecond')
   FROM "AiMessage" asked WHERE asked."id" = $4
+RETURNING "createdAt"
 `
 
 type CreateAnswerParams struct {
@@ -175,15 +176,17 @@ type CreateAnswerParams struct {
 }
 
 // The answer to a message, after it: at the transaction's time, and at least
-// a millisecond after the message.
-func (q *Queries) CreateAnswer(ctx context.Context, arg CreateAnswerParams) error {
-	_, err := q.db.Exec(ctx, createAnswer,
+// a millisecond after the message. It returns the answer's time.
+func (q *Queries) CreateAnswer(ctx context.Context, arg CreateAnswerParams) (time.Time, error) {
+	row := q.db.QueryRow(ctx, createAnswer,
 		arg.ID,
 		arg.Content,
 		arg.MetadataJson,
 		arg.AskedID,
 	)
-	return err
+	var createdAt time.Time
+	err := row.Scan(&createdAt)
+	return createdAt, err
 }
 
 const createAskedConversation = `-- name: CreateAskedConversation :exec

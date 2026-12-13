@@ -59,6 +59,7 @@ import (
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
 	"lookly/internal/storage"
+	"lookly/internal/stylist"
 	"lookly/internal/vision"
 	"lookly/internal/wardrobe"
 	"lookly/internal/weather"
@@ -189,8 +190,10 @@ type api struct {
 	analyses *wardrobe.Analyses
 	// analysisQueue queues them.
 	analysisQueue wardrobe.AnalysisQueue
-	sessions      *session.Service
-	gate          *httpapi.Gate
+	// stylist admits the chat's messages and answers them (answerAll).
+	stylist  *stylist.Service
+	sessions *session.Service
+	gate     *httpapi.Gate
 	// policy is the app's policy in force; appSettings saves the settings.
 	policy      *apppolicy.Cache
 	appSettings *admin.SettingsService
@@ -317,6 +320,11 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	a.policy = apppolicy.New(apppolicy.Config{Loader: appsettings.New(pool, log), Now: func() time.Time { return statusStarted }, Log: log})
 	a.appSettings = admin.NewSettings(a.admins, limiter, appsettings.New(pool, log))
 	a.appSettings.AfterSave(a.policy.Refresh)
+	answers, ok := queue.(stylist.Queue)
+	if !ok {
+		t.Fatalf("the queue %T does not queue answers", queue)
+	}
+	a.stylist = newStylist(t, pool, keys, log, o.ai, o.aiAt, o.stylistDeadline, answers, a.policy.StylistAllowed)
 	server := httpapi.NewServer(httpapi.Services{
 		AppPolicy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion),
 		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, Profile: profile.New(pool),
@@ -325,7 +333,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
 			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: a.analyzer, Limiter: limiter, Keys: keys, Queue: uploadQueue, Log: log,
 		}),
-		Stylist:         newStylist(t, pool, keys, log, o.ai, o.aiAt, o.stylistDeadline),
+		Stylist:         a.stylist,
 		Colors:          color.NewService(pool, a.processor, colorMonitor, aicalls.New(pool, log), quota.New(pool, colorMonitor, log), log),
 		Reports:         clienterrors.NewService(limiter, log, clienterrors.NewRecords(pool, log)),
 		Admin:           a.admin,

@@ -30,15 +30,60 @@ class StylistApp {
   /// The clock of the feature switches' recheck.
   DateTime clock = DateTime.utc(2026, 12, 7, 10);
 
+  /// The server's conversation c1. A sent message is stored there and
+  /// answered at once ([acceptAs] `answered`, the answer [answer]) or waits
+  /// until [answerAll] or [failAll]. [chatReplies] answer the next sends
+  /// instead (null: accept).
+  final c1 = [
+    messageJson('m0', 'user', 'Salom'),
+    messageJson('m1', 'assistant', 'Assalomu alaykum!', createdAt: '2026-10-05T10:01:00.000Z'),
+  ];
+  final chatReplies = <FakeReply?>[];
+  String acceptAs = 'answered';
+  String answer = 'Ko‘k shim va oq ko‘ylak mos keladi.';
+  var _accepted = 0;
+
+  FakeReply _accept(SentRequest r) {
+    if (chatReplies.isNotEmpty) {
+      if (chatReplies.removeAt(0) case final reply?) return reply;
+    }
+    final text = (jsonDecode(r.bodyText) as Map<String, Object?>)['message']! as String;
+    final n = ++_accepted;
+    final at = '2026-10-05T10:${10 + n}:00.000Z';
+    c1.add(messageJson('u$n', 'user', text, state: acceptAs, createdAt: at));
+    if (acceptAs == 'answered') c1.add(messageJson('a$n', 'assistant', answer, createdAt: at));
+    return JsonReply(202, sentJson('c1', messageId: 'u$n', content: text, replyState: acceptAs));
+  }
+
+  /// The server prepared every waiting answer.
+  void answerAll() {
+    for (final (i, m) in c1.indexed.toList().reversed) {
+      if (m['replyState'] != 'answering') continue;
+      m['replyState'] = 'answered';
+      c1.insert(i + 1, messageJson('a-${m['id']}', 'assistant', answer));
+    }
+  }
+
+  /// The server gave up on every waiting answer.
+  void failAll() {
+    for (final m in c1) {
+      if (m['replyState'] == 'answering') m['replyState'] = 'failed';
+    }
+  }
+
   Future<void> start({String at = AtlasRoutes.stylist}) async {
     h.backend.handlers.putIfAbsent(
       P.conversations,
       () =>
           (_) => JsonReply(200, conversationsJson(const ['c1', 'c2'])),
     );
-    h.backend.handlers['${P.conversations}/c1'] = (_) =>
-        JsonReply(200, conversationJson('c1', const [('user', 'Salom'), ('assistant', 'Assalomu alaykum!')]));
-    h.backend.script(P.chat, [JsonReply(200, chatJson('c1'))]);
+    h.backend.handlers['${P.conversations}/c1'] = (_) => JsonReply(
+      200,
+      conversationOf('c1', [
+        for (final m in c1) {...m},
+      ]),
+    );
+    h.backend.handlers[P.chat] = _accept;
     h.backend.handlers.putIfAbsent(
       _version,
       () =>
@@ -164,10 +209,10 @@ void main() {
     expect(find.text('Internet aloqasi yo‘q', skipOffstage: false), findsWidgets);
   });
 
-  testWidgets('chat: send → typing → answer; the draft clears only after confirmation; summary + disclosure', (
+  testWidgets('chat: send → the message at once → typing → answer; the draft clears on confirmation; disclosure', (
     tester,
   ) async {
-    final app = StylistApp(tester);
+    final app = StylistApp(tester)..acceptAs = 'answering';
     await app.start();
     await app.openNewChat();
     expect(find.byKey(const Key('chat.disclosure')), findsOneWidget);
@@ -176,15 +221,65 @@ void main() {
     await app.type('Bugun nima kiyay?');
     await app.tap(find.byKey(const Key('chat.occasion.work')));
     await app.tap(find.byKey(const Key('chat.send')));
-    expect(find.byKey(const Key('chat.typing')), findsOneWidget);
     expect(find.byKey(const Key('chat.pending')), findsOneWidget);
+    expect(find.byKey(const Key('chat.typing')), findsNothing, reason: 'nothing is answered before it is stored');
     expect(app.draft(), 'Bugun nima kiyay?', reason: 'kept until the server confirms');
     app.h.backend.gates[P.chat]!.open();
     await app.settle();
-    expect(find.text('Ko‘k shim va oq ko‘ylak mos keladi.'), findsOneWidget);
+    expect(find.byKey(const Key('chat.pending')), findsNothing);
+    expect(find.text('Bugun nima kiyay?'), findsOneWidget);
+    expect(find.byKey(const Key('chat.typing')), findsOneWidget, reason: 'the answer is being prepared');
     expect(app.draft(), isEmpty);
-    expect(find.byKey(const Key('chat.summary')), findsOneWidget);
+    await app.type('Yana');
+    expect(app.sendEnabled(), isFalse, reason: 'one answer at a time');
+    app.answerAll();
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.text('Ko‘k shim va oq ko‘ylak mos keladi.'), findsOneWidget);
+    expect(find.byKey(const Key('chat.typing')), findsNothing);
+    expect(app.sendEnabled(), isTrue);
     expect((jsonDecode(app.h.backend.to(P.chat).single.bodyText) as Map)['event'], 'work');
+  });
+
+  testWidgets('chat: an answer that failed → "Javob olinmadi" and Qayta urinish asks again', (tester) async {
+    final app = StylistApp(tester)..acceptAs = 'answering';
+    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.type('Kecha nima kiydim?');
+    await app.tap(find.byKey(const Key('chat.send')));
+    app.failAll();
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byKey(const Key('chat.typing')), findsNothing);
+    expect(find.byKey(const Key('chat.unanswered')), findsOneWidget);
+    expect(find.text('Javob olinmadi'), findsOneWidget);
+    expect(app.sendEnabled(), isFalse, reason: 'the composer is empty');
+    app.h.backend.handlers[P.retry('u1')] = (_) {
+      app.c1.last['replyState'] = 'answering';
+      return JsonReply(202, sentJson('c1', messageId: 'u1', content: 'Kecha nima kiydim?'));
+    };
+    await app.tap(find.byKey(const Key('chat.retry')));
+    expect(app.h.backend.calls(P.retry('u1')), 1);
+    expect(find.byKey(const Key('chat.unanswered')), findsNothing);
+    expect(find.byKey(const Key('chat.typing')), findsOneWidget);
+    app.answerAll();
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.text('Ko‘k shim va oq ko‘ylak mos keladi.'), findsOneWidget);
+  });
+
+  testWidgets('chat: a refused Qayta urinish shows its reason; an earlier failed message offers none', (tester) async {
+    final app = StylistApp(tester);
+    app.c1
+      ..add(messageJson('u1', 'user', 'Birinchi', state: 'failed'))
+      ..add(messageJson('u2', 'user', 'Ikkinchi', state: 'failed'));
+    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    expect(find.byKey(const Key('chat.unanswered')), findsNWidgets(2));
+    expect(find.byKey(const Key('chat.retry')), findsOneWidget, reason: 'only the last message');
+    app.h.backend.handlers[P.retry('u2')] = (_) => JsonReply(429, errorBody('AI_QUOTA_EXCEEDED'));
+    await app.tap(find.byKey(const Key('chat.retry')));
+    expect(find.byKey(const Key('chat.retryFailed')), findsOneWidget);
+    expect(find.textContaining('limiti tugadi'), findsOneWidget);
+    expect(find.byKey(const Key('chat.retry')), findsOneWidget, reason: 'still offered');
   });
 
   testWidgets('new chat: a suggestion fills the composer; nothing is sent before Send', (tester) async {
@@ -214,7 +309,7 @@ void main() {
     final app = StylistApp(tester);
     await app.start();
     await app.openNewChat();
-    app.h.backend.script(P.chat, [JsonReply(400, errorBody('VALIDATION_ERROR'))]);
+    app.chatReplies.add(JsonReply(400, errorBody('VALIDATION_ERROR')));
     await app.type('Salom');
     await app.tap(find.byKey(const Key('chat.send')));
     expect(find.byKey(const Key('chat.failed')), findsOneWidget);
@@ -224,7 +319,7 @@ void main() {
   testWidgets('chat: lost answer → unknown banner; refresh shows the server; re-send asks and warns', (tester) async {
     final app = StylistApp(tester);
     await app.start(at: AtlasRoutes.stylistChat('c1'));
-    app.h.backend.script(P.chat, [TransportFailure(DioExceptionType.receiveTimeout), JsonReply(200, chatJson('c1'))]);
+    app.chatReplies.add(TransportFailure(DioExceptionType.receiveTimeout));
     await app.type('Kecha nima kiydim?');
     await app.tap(find.byKey(const Key('chat.send')));
     expect(find.byKey(const Key('chat.unknown')), findsOneWidget);
@@ -267,7 +362,7 @@ void main() {
     final app = StylistApp(tester);
     await app.start();
     await app.openNewChat();
-    app.h.backend.script(P.chat, [TransportFailure(DioExceptionType.connectionError)]);
+    app.chatReplies.add(TransportFailure(DioExceptionType.connectionError));
     await app.type('Salom');
     await app.tap(find.byKey(const Key('chat.send')));
     expect(find.byKey(const Key('chat.openList')), findsOneWidget);
@@ -354,7 +449,7 @@ void main() {
     ) async {
       final app = StylistApp(tester);
       await app.start(at: AtlasRoutes.stylistChat('c1'));
-      app.h.backend.script(P.chat, [JsonReply(503, errorBody('FEATURE_DISABLED'))]);
+      app.chatReplies.add(JsonReply(503, errorBody('FEATURE_DISABLED')));
       await app.type('Salom');
       await app.tap(find.byKey(const Key('chat.send')));
       expect(find.byKey(const Key('chat.disabled')), findsOneWidget);
@@ -484,16 +579,32 @@ void main() {
       await app.start();
       expect(tester.takeException(), isNull);
       await app.openNewChat();
-      app.h.backend.script(P.chat, [
-        JsonReply(200, chatJson('c1', answer: 'Uzun javob. ' * 120)),
-        TransportFailure(DioExceptionType.receiveTimeout),
-      ]);
+      app
+        ..answer = 'Uzun javob. ' * 120
+        ..chatReplies.addAll([null, TransportFailure(DioExceptionType.receiveTimeout)]);
       await app.type('Salom');
       await app.tap(find.byKey(const Key('chat.send')));
       expect(tester.takeException(), isNull);
       await app.type('Yana');
       await app.tap(find.byKey(const Key('chat.send')));
       expect(find.byKey(const Key('chat.unknown')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('layouts hold ($name): an answer that failed, Qayta urinish and its refusal', (tester) async {
+      tester.view.physicalSize = size * 3;
+      tester.view.devicePixelRatio = 3;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final app = StylistApp(tester);
+      app.c1.add(messageJson('u1', 'user', 'Uzun savol. ' * 40, state: 'failed'));
+      app.h.backend.handlers[P.retry('u1')] = (_) => JsonReply(429, errorBody('RATE_LIMITED'));
+      await app.start(at: AtlasRoutes.stylistChat('c1'));
+      expect(find.byKey(const Key('chat.retry')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await app.tap(find.byKey(const Key('chat.retry')));
+      expect(find.byKey(const Key('chat.retryFailed')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 

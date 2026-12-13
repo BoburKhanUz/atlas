@@ -113,6 +113,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           if (mounted) unawaited(c.refresh());
         },
         onImageExpired: s.conversationId == null ? null : () => unawaited(c.refresh()),
+        onRetry: on ? (id) => unawaited(c.retry(id)) : null,
         onSuggest: on
             ? (q) => _draft.value = TextEditingValue(
                 text: q,
@@ -217,19 +218,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             text: '${s.failure?.userMessage ?? 'Xabar yuborilmadi.'} Matningiz saqlanib qoldi.',
                             color: AtlasColors.error,
                           ),
-                        if (s.summary case final sum?)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
-                            child: Text(
-                              [
-                                '${sum.wardrobeItemCount} ta kiyim hisobga olindi',
-                                if (sum.weatherProvided) 'ob-havo',
-                                if (sum.occasionProvided) 'tadbir',
-                              ].join(' · '),
-                              key: const Key('chat.summary'),
-                              style: text.labelSmall,
-                            ),
-                          ),
+                        if (s.retryFailure case final f?)
+                          _Notice(key: const Key('chat.retryFailed'), text: f.userMessage, color: AtlasColors.error),
                         if (on && s.status == ChatStatus.ready)
                           ValueListenableBuilder(
                             valueListenable: _draft,
@@ -269,9 +259,14 @@ class _Messages extends StatelessWidget {
     required this.onSave,
     required this.onOpenOutfit,
     required this.onImageExpired,
+    required this.onRetry,
     required this.onSuggest,
   });
   final ChatState state;
+
+  /// "Qayta urinish" on the failed last message (by its id). Null:
+  /// disabled (the stylist is switched off).
+  final ValueChanged<String>? onRetry;
 
   /// Saves the clothes an answer names as one outfit (by the answer's id).
   final ValueChanged<String> onSave;
@@ -302,6 +297,13 @@ class _Messages extends StatelessWidget {
     final items = <Widget Function()>[
       for (final m in s.messages) ...[
         () => _Bubble(message: m),
+        if (m.fromUser && m.replyState == ReplyState.failed)
+          () => _Unanswered(
+            // Only the conversation's last message can be asked again.
+            onRetry: s.retriableId == m.id && onRetry != null && !s.busy ? () => onRetry!(m.id!) : null,
+            offered: s.retriableId == m.id,
+            retrying: s.retrying && s.retriableId == m.id,
+          ),
         if (m.showsClothes)
           () => _AnswerClothes(
             message: m,
@@ -317,7 +319,7 @@ class _Messages extends StatelessWidget {
           message: ChatMessage(role: 'user', content: pending),
           pending: true,
         ),
-      if (s.send == SendStatus.sending) () => const _Typing(),
+      if (s.answering) () => const _Typing(),
     ];
     if (items.isEmpty) {
       final text = Theme.of(context).textTheme;
@@ -504,6 +506,61 @@ class _Bubble extends StatelessWidget {
           if (!mine) ...[const StylistAvatar(size: _avatar), const SizedBox(width: AtlasSpacing.xs)],
           Flexible(child: bubble),
         ],
+      ),
+    );
+  }
+}
+
+/// Under a message the stylist could not answer: "Javob olinmadi" and, on
+/// the conversation's last message, "Qayta urinish" (docs/plan/B12-2.md).
+class _Unanswered extends StatelessWidget {
+  const _Unanswered({required this.onRetry, required this.offered, required this.retrying});
+
+  /// Null: the button is shown disabled (switched off, busy) or, when not
+  /// [offered], not shown.
+  final VoidCallback? onRetry;
+  final bool offered;
+  final bool retrying;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      key: const Key('chat.unanswered'),
+      padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
+      child: Align(
+        alignment: AlignmentDirectional.centerEnd,
+        child: Wrap(
+          alignment: WrapAlignment.end,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: AtlasSpacing.xs,
+          runSpacing: AtlasSpacing.xxs,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const LucideIcon(LucideGlyph.info, size: 16, color: AtlasColors.error),
+                const SizedBox(width: AtlasSpacing.xxs),
+                Flexible(
+                  child: Text(
+                    'Javob olinmadi',
+                    style: text.bodySmall?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+            if (offered)
+              LooklyPillButton(
+                key: const Key('chat.retry'),
+                label: 'Qayta urinish',
+                glyph: LucideGlyph.refresh,
+                filled: false,
+                dense: true,
+                loading: retrying,
+                onPressed: onRetry,
+              ),
+          ],
+        ),
       ),
     );
   }
@@ -701,7 +758,8 @@ class _Composer extends ConsumerWidget {
               builder: (context, value, _) {
                 final length = value.text.trim().length;
                 final valid = StylistLimits.validMessage(value.text) != null;
-                final canSend = enabled && valid && !state.busy;
+                // One answer at a time: the next message waits for it.
+                final canSend = enabled && valid && state.canSend;
                 return Row(
                   children: [
                     Expanded(

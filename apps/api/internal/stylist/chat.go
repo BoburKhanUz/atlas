@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/ai"
@@ -23,22 +22,18 @@ import (
 	"lookly/internal/wardrobe"
 )
 
-// One stylist turn, as the Next.js route does it
-// (apps/web/src/app/api/v1/stylist/chat/route.ts and
-// src/lib/ai/stylist-service.ts): the conversation's owner → the
-// Idempotency-Key → a bounded context (the engine picks the outfits, the
-// model explains them) → the rollout and the quota → the provider → the
-// answer validated and grounded, with one correction for unknown
-// references → the user's message and the answer stored together.
-//
-// Nothing is stored unless the whole turn succeeds: an unavailable stylist,
-// a reached limit and every other failure leave the conversation as it was,
-// give back the day's call and release the key.
+// The stylist chat (B12 part 2, docs/plan/B12-2.md). A message is admitted
+// in the request (accept.go): the conversation's owner → the Idempotency-Key
+// → the waits → the rollout and the day's unit → the message and its job,
+// stored together. Its answer is prepared in the worker (reply.go): a
+// bounded context (the engine picks the outfits, the model explains them) →
+// the provider → the answer validated and grounded, with one correction for
+// unknown references → the answer stored and the message ended, together.
 
 const (
 	// Route names the chat in the idempotency keys (the Next.js route's).
 	Route = "POST /api/v1/stylist/chat"
-	// historyRows is how many stored messages a turn reads (the context
+	// historyRows is how many stored messages an answer reads (the context
 	// keeps the last twelve meaningful ones).
 	historyRows = 60
 	// wardrobeRows bounds what is read of a wardrobe: above what one may hold.
@@ -158,60 +153,6 @@ type Summary struct {
 	EventProvided     bool
 }
 
-// Reply is a turn's answer.
-type Reply struct {
-	ConversationID string
-	// Text is the answer with the references resolved to item names.
-	Text    string
-	Summary Summary
-	// MessageID is the stored answer's id.
-	MessageID string
-	// Shown is what the answer shows of the wardrobe.
-	Shown Shown
-	// Replayed: the answer of an earlier request with the same key.
-	Replayed bool
-}
-
-// Chat answers one message of the user. key is the request's
-// Idempotency-Key ("" for none). The refusals: ErrConversationNotFound,
-// ErrReplayGone, ErrNoUser, *Failure, idempotency.ErrMismatch,
-// *idempotency.InProgressError and idempotency.ErrClaimLost.
-func (s *Service) Chat(ctx context.Context, userID string, r Request, key string) (Reply, error) {
-	q := store.New(s.c.Pool)
-	// 1. Ownership: an unknown or foreign id is not found, never a new
-	// conversation.
-	if r.ConversationID != nil {
-		if _, err := q.ConversationOfUser(ctx, store.ConversationOfUserParams{ID: *r.ConversationID, UserID: userID}); err != nil {
-			if errors.Is(err, pgx.ErrNoRows) {
-				return Reply{}, ErrConversationNotFound
-			}
-			return Reply{}, fmt.Errorf("stylist: conversation: %w", err)
-		}
-	}
-
-	// 2. The key, claimed before any AI work.
-	var claim *idempotency.Claim
-	if key != "" {
-		c, replay, err := s.c.Keys.Begin(ctx, idempotency.Request{UserID: userID, Route: Route, Key: key, Hash: r.Hash()})
-		if err != nil {
-			return Reply{}, err
-		}
-		if replay != nil {
-			provider, _ := s.c.Client.TextProviderOf(ai.StylistChat)
-			s.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.StylistChat, Provider: provider, Outcome: "replay"})
-			return s.replay(ctx, q, userID, replay)
-		}
-		claim = c
-	}
-	reply, err := s.answer(ctx, userID, r, claim)
-	if err != nil && claim != nil {
-		if released := s.c.Keys.Release(context.WithoutCancel(ctx), *claim); released != nil {
-			s.c.Log.ErrorContext(ctx, "stylist: the idempotency key could not be released", "err", released.Error())
-		}
-	}
-	return reply, err
-}
-
 // assistantMetadata is what is stored with an answer, member by member as
 // the Next.js route wrote it.
 type assistantMetadata struct {
@@ -225,147 +166,7 @@ type assistantMetadata struct {
 	NeedsMoreInfo     bool     `json:"needsMoreInfo"`
 }
 
-// replay is the answer stored by the request that completed the key.
-func (s *Service) replay(ctx context.Context, q *store.Queries, userID string, r *idempotency.Replay) (Reply, error) {
-	if r.ResourceID == nil {
-		return Reply{}, ErrReplayGone
-	}
-	row, err := q.AnswerOfUser(ctx, store.AnswerOfUserParams{UserID: userID, ID: *r.ResourceID})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return Reply{}, ErrReplayGone
-	}
-	if err != nil {
-		return Reply{}, fmt.Errorf("stylist: replay: %w", err)
-	}
-	// What the answer's metadata does not say counts as nothing.
-	var meta struct {
-		WardrobeItemCount *int  `json:"wardrobeItemCount"`
-		WeatherProvided   *bool `json:"weatherProvided"`
-		EventProvided     *bool `json:"eventProvided"`
-	}
-	if err := json.Unmarshal([]byte(row.MetadataJson), &meta); err != nil {
-		s.c.Log.WarnContext(ctx, "stylist: a stored answer's metadata is not readable; the replay says nothing of its context", "message", *r.ResourceID)
-	}
-	summary := Summary{}
-	if meta.WardrobeItemCount != nil {
-		summary.WardrobeItemCount = *meta.WardrobeItemCount
-	}
-	if meta.WeatherProvided != nil {
-		summary.WeatherProvided = *meta.WeatherProvided
-	}
-	if meta.EventProvided != nil {
-		summary.EventProvided = *meta.EventProvided
-	}
-	return Reply{
-		ConversationID: row.ConversationId, Text: row.Content, Summary: summary, MessageID: *r.ResourceID,
-		Shown: s.shownOf(ctx, userID, *r.ResourceID, row.MetadataJson), Replayed: true,
-	}, nil
-}
-
-// answer runs the turn and stores it, completing the claim (when there is
-// one) in the same transaction.
-func (s *Service) answer(ctx context.Context, userID string, r Request, claim *idempotency.Claim) (Reply, error) {
-	// 3. What the context may use.
-	var data loaded
-	err := pgx.BeginTxFunc(ctx, s.c.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) (err error) {
-		data, err = s.load(ctx, store.New(tx), userID, r.ConversationID)
-		return err
-	})
-	if err != nil {
-		return Reply{}, fmt.Errorf("stylist: load: %w", err)
-	}
-	// 4. The engine's candidates and the context.
-	built, summary := prepare(data, r)
-
-	// 5. The rollout and the day's unit, then the AI turn.
-	adm, err := s.admit(ctx, userID)
-	if err != nil {
-		return Reply{}, err
-	}
-	turn, err := s.turn(ctx, userID, r.Message, r.Event, built, data.history, adm.charge == nil)
-	if err != nil {
-		s.release(ctx, adm, refundReason(err))
-		if errors.As(err, new(*unanswered)) {
-			return Reply{}, &Failure{Kind: Unavailable}
-		}
-		return Reply{}, err
-	}
-
-	// 6. The exchange, stored at once.
-	meta, err := json.Marshal(assistantMetadata{
-		WardrobeItemCount: summary.WardrobeItemCount, WeatherProvided: summary.WeatherProvided, EventProvided: summary.EventProvided,
-		Provider: turn.provider, Model: turn.model, PromptVersion: PromptVersion, ReferencedItemIDs: turn.referencedIDs, NeedsMoreInfo: turn.needsMoreInfo,
-	})
-	if err == nil {
-		var conversationID, answerID string
-		conversationID, answerID, err = s.store(ctx, userID, r, turn.text, string(meta), claim)
-		if err == nil {
-			return Reply{
-				ConversationID: conversationID, Text: turn.text, Summary: summary, MessageID: answerID,
-				Shown: s.shownOf(ctx, userID, answerID, string(meta)),
-			}, nil
-		}
-	}
-	// The provider answered but storing failed: give the call back.
-	s.release(ctx, adm, "storage_failed")
-	return Reply{}, err
-}
-
 const foreignKeyViolation = "23503"
-
-// store writes the user's message and the answer (and the conversation,
-// when the turn starts one) in one transaction. PostgreSQL refuses the NUL
-// character in text: it is left out of both texts and the title (the
-// metadata writes it escaped).
-func (s *Service) store(ctx context.Context, userID string, r Request, answer, meta string, claim *idempotency.Claim) (conversationID, answerID string, err error) {
-	err = pgx.BeginTxFunc(ctx, s.c.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		if r.ConversationID != nil {
-			conversationID = *r.ConversationID
-			// Still the user's: it may have been deleted while the turn ran.
-			touched, err := q.TouchConversation(ctx, store.TouchConversationParams{ID: conversationID, UserID: userID})
-			if err != nil {
-				return err
-			}
-			if touched != 1 {
-				return ErrConversationNotFound
-			}
-		} else {
-			conversationID = platform.NewID()
-			title := platform.StripNUL(r.Title())
-			if err := q.CreateConversation(ctx, store.CreateConversationParams{
-				ID: conversationID, UserID: userID, Title: &title, ContextJson: r.Metadata(),
-			}); err != nil {
-				return err
-			}
-		}
-		if err := q.CreateMessage(ctx, store.CreateMessageParams{
-			ID: platform.NewID(), ConversationID: conversationID, Role: "user", Content: platform.StripNUL(r.Message), MetadataJson: r.Metadata(), Later: 0,
-		}); err != nil {
-			return err
-		}
-		answerID = platform.NewID()
-		if err := q.CreateMessage(ctx, store.CreateMessageParams{
-			ID: answerID, ConversationID: conversationID, Role: "assistant", Content: answer, MetadataJson: meta, Later: 1,
-		}); err != nil {
-			return err
-		}
-		if claim != nil {
-			return idempotency.Complete(ctx, q, *claim, answerID, 200)
-		}
-		return nil
-	})
-	var pgErr *pgconn.PgError
-	switch {
-	case errors.As(err, &pgErr) && pgErr.Code == foreignKeyViolation:
-		return "", "", ErrNoUser
-	case errors.Is(err, ErrConversationNotFound), errors.Is(err, idempotency.ErrClaimLost):
-		return "", "", err
-	case err != nil:
-		return "", "", fmt.Errorf("stylist: store: %w", err)
-	}
-	return conversationID, answerID, nil
-}
 
 // ─── The turn ───────────────────────────────────────────────────────────────
 
@@ -513,7 +314,11 @@ func (s *Service) turn(ctx context.Context, userID, message string, event *strin
 		}
 		var providerErr *ai.Error
 		if errors.As(err, &providerErr) {
-			return unavailable("provider_"+string(providerErr.Kind), true)
+			// A provider that answered, with output that is not the
+			// answer's JSON or refused for its content, may have billed it:
+			// asking it again is no free retry.
+			again := providerErr.Kind != ai.MalformedResponse && providerErr.Kind != ai.ContentFiltered
+			return unavailable("provider_"+string(providerErr.Kind), again)
 		}
 		request("internal_error", "internal_error", false)
 		return turn{}, fmt.Errorf("stylist: provider: %w", err)
@@ -587,7 +392,9 @@ func (s *Service) list(ctx context.Context, raw string, what ...any) []string {
 	return values
 }
 
-func (s *Service) load(ctx context.Context, q *store.Queries, userID string, conversationID *string) (loaded, error) {
+// load reads what the context may use of the user's data (the caller adds
+// the conversation so far).
+func (s *Service) load(ctx context.Context, q *store.Queries, userID string) (loaded, error) {
 	var data loaded
 	rows, err := q.WardrobeForStylist(ctx, store.WardrobeForStylistParams{UserID: userID, RowLimit: wardrobeRows})
 	if err != nil {
@@ -644,16 +451,6 @@ func (s *Service) load(ctx context.Context, q *store.Queries, userID string, con
 		return loaded{}, fmt.Errorf("colour profile: %w", err)
 	}
 
-	if conversationID != nil {
-		messages, err := q.RecentMessages(ctx, store.RecentMessagesParams{ConversationID: *conversationID, UserID: userID, RowLimit: historyRows})
-		if err != nil {
-			return loaded{}, fmt.Errorf("history: %w", err)
-		}
-		data.history = make([]HistoryRow, len(messages))
-		for i, m := range messages {
-			data.history[len(messages)-1-i] = historyRow(m.Role, m.Content, m.MetadataJson)
-		}
-	}
 	return data, nil
 }
 
@@ -698,6 +495,9 @@ type StoredMessage struct {
 	// Shown is what an answer shows of the wardrobe (a message of the
 	// user's shows nothing).
 	Shown Shown
+	// ReplyState is a user message's answer state (ReplyAnswering,
+	// ReplyAnswered, ReplyFailed); nil for an answer.
+	ReplyState *string
 }
 
 // Conversation is a conversation with its messages, the oldest first.
@@ -730,6 +530,9 @@ func (s *Service) Conversation(ctx context.Context, userID, id string) (Conversa
 		for i, m := range rows {
 			at := len(rows) - 1 - i
 			out.Messages[at] = StoredMessage{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: m.CreatedAt}
+			if m.Role == "user" {
+				out.Messages[at].ReplyState = m.ReplyState
+			}
 			if m.Role == "assistant" {
 				refs[at] = refsOf(m.MetadataJson)
 			}

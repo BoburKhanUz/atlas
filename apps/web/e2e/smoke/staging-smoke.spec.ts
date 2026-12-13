@@ -124,10 +124,27 @@ test.describe('staging smoke', () => {
         expect(await errorCode(res)).toBe('AI_UNAVAILABLE')
         throw new Error('stylist answered AI_UNAVAILABLE: the feature is off or this user is outside the rollout (see docs/ai/staging.md)')
       }
-      expect(res.status()).toBe(200)
-      const body = (await res.json()) as { conversationId: string; assistantMessage: string }
-      expect(body.assistantMessage.trim().length).toBeGreaterThan(0)
-      forbidden.push(body.conversationId, MESSAGE)
+      // Accepted at once; the worker answers it (docs/plan/B12-2.md).
+      expect(res.status()).toBe(202)
+      const { conversationId, message } = (await res.json()) as { conversationId: string; message: { id: string; replyState: string } }
+      expect(message.replyState).toBe('answering')
+      forbidden.push(conversationId, message.id, MESSAGE)
+      type Shown = { id: string; role: string; content: string; replyState: string | null }
+      let messages: Shown[] = []
+      await expect
+        .poll(
+          async () => {
+            const one = await request.get(`/api/v1/stylist/conversations/${conversationId}`, { headers: auth })
+            expect(one.status()).toBe(200)
+            messages = ((await one.json()) as { conversation: { messages: Shown[] } }).conversation.messages
+            return messages.find((m) => m.id === message.id)?.replyState
+          },
+          { message: 'the stylist’s answer', timeout: real ? 180_000 : 30_000, intervals: [500, 1000, 2000] },
+        )
+        .not.toBe('answering')
+      expect(messages.find((m) => m.id === message.id)?.replyState, 'the answer (not failed)').toBe('answered')
+      const answer = messages.find((m) => m.role === 'assistant')
+      expect(answer?.content.trim().length).toBeGreaterThan(0)
     })
 
     await test.step('outfit generation and AI explanation', async () => {

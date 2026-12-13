@@ -1833,6 +1833,48 @@ func (e RegisterRequestGuardianConsent) Valid() bool {
 	}
 }
 
+// Defines values for StylistConversationMessageReplyState.
+const (
+	StylistConversationMessageReplyStateAnswered  StylistConversationMessageReplyState = "answered"
+	StylistConversationMessageReplyStateAnswering StylistConversationMessageReplyState = "answering"
+	StylistConversationMessageReplyStateFailed    StylistConversationMessageReplyState = "failed"
+)
+
+// Valid indicates whether the value is a known member of the StylistConversationMessageReplyState enum.
+func (e StylistConversationMessageReplyState) Valid() bool {
+	switch e {
+	case StylistConversationMessageReplyStateAnswered:
+		return true
+	case StylistConversationMessageReplyStateAnswering:
+		return true
+	case StylistConversationMessageReplyStateFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StylistReplyState.
+const (
+	StylistReplyStateAnswered  StylistReplyState = "answered"
+	StylistReplyStateAnswering StylistReplyState = "answering"
+	StylistReplyStateFailed    StylistReplyState = "failed"
+)
+
+// Valid indicates whether the value is a known member of the StylistReplyState enum.
+func (e StylistReplyState) Valid() bool {
+	switch e {
+	case StylistReplyStateAnswered:
+		return true
+	case StylistReplyStateAnswering:
+		return true
+	case StylistReplyStateFailed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for WardrobeItemPatchRequestCategory.
 const (
 	WardrobeItemPatchRequestCategoryAccessory WardrobeItemPatchRequestCategory = "accessory"
@@ -4291,23 +4333,10 @@ type ConversationListResponse struct {
 type ConversationResponse struct {
 	Conversation struct {
 		// CreatedAt ISO 8601, UTC
-		CreatedAt time.Time `json:"createdAt"`
-		Id        string    `json:"id"`
-		Messages  []struct {
-			Content string `json:"content"`
-
-			// CreatedAt ISO 8601, UTC
-			CreatedAt time.Time `json:"createdAt"`
-			Id        string    `json:"id"`
-
-			// Items The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)
-			Items []StylistItem `json:"items"`
-
-			// Outfit Whether a stylist answer's items can be saved as an outfit (G2)
-			Outfit StylistOutfit `json:"outfit"`
-			Role   string        `json:"role"`
-		} `json:"messages"`
-		Title nullable.Nullable[string] `json:"title"`
+		CreatedAt time.Time                    `json:"createdAt"`
+		Id        string                       `json:"id"`
+		Messages  []StylistConversationMessage `json:"messages"`
+		Title     nullable.Nullable[string]    `json:"title"`
 
 		// UpdatedAt ISO 8601, UTC
 		UpdatedAt time.Time `json:"updatedAt"`
@@ -4968,28 +4997,27 @@ type StylistChatRequest struct {
 	}] `json:"weather,omitempty"`
 }
 
-// StylistChatResponse defines model for StylistChatResponse.
-type StylistChatResponse struct {
-	// AssistantMessage The stylist answer; wardrobe items are named in plain words (no internal references or ids)
-	AssistantMessage string `json:"assistantMessage"`
-	ContextSummary   struct {
-		EventProvided bool `json:"eventProvided"`
+// StylistConversationMessage defines model for StylistConversationMessage.
+type StylistConversationMessage struct {
+	Content string `json:"content"`
 
-		// WardrobeItemCount Wardrobe items given to the stylist for this answer (at most 40)
-		WardrobeItemCount int  `json:"wardrobeItemCount"`
-		WeatherProvided   bool `json:"weatherProvided"`
-	} `json:"contextSummary"`
-	ConversationId string `json:"conversationId"`
+	// CreatedAt ISO 8601, UTC
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
 
 	// Items The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)
 	Items []StylistItem `json:"items"`
 
-	// MessageId The answer's id (POST /api/v1/stylist/messages/{id}/outfit)
-	MessageId string `json:"messageId"`
-
 	// Outfit Whether a stylist answer's items can be saved as an outfit (G2)
 	Outfit StylistOutfit `json:"outfit"`
+
+	// ReplyState A user's message: the state of its answer; null for the stylist's answers
+	ReplyState nullable.Nullable[StylistConversationMessageReplyState] `json:"replyState"`
+	Role       string                                                  `json:"role"`
 }
+
+// StylistConversationMessageReplyState defines model for StylistConversationMessage.ReplyState.
+type StylistConversationMessageReplyState string
 
 // StylistItem A wardrobe item a stylist answer names (G2), as an outfit item shows it
 type StylistItem struct {
@@ -5002,6 +5030,12 @@ type StylistItem struct {
 	Subcategory nullable.Nullable[string]      `json:"subcategory"`
 }
 
+// StylistMessageResponse defines model for StylistMessageResponse.
+type StylistMessageResponse struct {
+	ConversationId string             `json:"conversationId"`
+	Message        StylistUserMessage `json:"message"`
+}
+
 // StylistOutfit Whether a stylist answer's items can be saved as an outfit (G2)
 type StylistOutfit struct {
 	// CanSave The items make one outfit (the saved-outfit rules) and no saved outfit was made of this answer
@@ -5009,6 +5043,21 @@ type StylistOutfit struct {
 
 	// SavedOutfitId The outfit saved from this answer while it exists and is saved; else null
 	SavedOutfitId nullable.Nullable[string] `json:"savedOutfitId"`
+}
+
+// StylistReplyState The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)
+type StylistReplyState string
+
+// StylistUserMessage defines model for StylistUserMessage.
+type StylistUserMessage struct {
+	Content string `json:"content"`
+
+	// CreatedAt ISO 8601, UTC
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+
+	// ReplyState The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)
+	ReplyState StylistReplyState `json:"replyState"`
 }
 
 // WardrobeItem defines model for WardrobeItem.
@@ -5403,7 +5452,7 @@ type ListOutfitsParamsSaved string
 
 // StylistChatParams defines parameters for StylistChat.
 type StylistChatParams struct {
-	// IdempotencyKey Makes retries safe for 24 h: the same key and payload returns the original result (Idempotent-Replayed: true); a different payload → 409 IDEMPOTENCY_KEY_MISMATCH; still processing → 409 IDEMPOTENCY_IN_PROGRESS with Retry-After.
+	// IdempotencyKey Makes retries safe for 24 h: the same key and payload returns the message stored by the first request, in its current state (Idempotent-Replayed: true); a different payload → 409 IDEMPOTENCY_KEY_MISMATCH; still processing → 409 IDEMPOTENCY_IN_PROGRESS with Retry-After.
 	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
 }
 
@@ -5888,7 +5937,7 @@ type ServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
-	// StylistChat Send a message to the AI stylist. The user message and the answer are stored together, only when the turn succeeds: any error (incl. 503 AI_UNAVAILABLE and 429 AI_QUOTA_EXCEEDED) stores nothing. An unknown or foreign conversationId is 404 (never a new conversation).
+	// StylistChat Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(w http.ResponseWriter, r *http.Request, params StylistChatParams)
 	// ListConversations Recent stylist conversations (50)
@@ -5900,6 +5949,9 @@ type ServerInterface interface {
 	// SaveStylistOutfit Save the items of one of the caller's stylist answers as an outfit
 	// (POST /api/v1/stylist/messages/{id}/outfit)
 	SaveStylistOutfit(w http.ResponseWriter, r *http.Request, id string)
+	// RetryStylistMessage Answer a failed message again: the conversation's last message whose answer failed; takes a unit of the day's stylist messages (none for the development mock). Nothing changes on a refusal.
+	// (POST /api/v1/stylist/messages/{id}/retry)
+	RetryStylistMessage(w http.ResponseWriter, r *http.Request, id string)
 	// ListWardrobeItems Wardrobe items, newest first (cursor pagination)
 	// (GET /api/v1/wardrobe/items)
 	ListWardrobeItems(w http.ResponseWriter, r *http.Request, params ListWardrobeItemsParams)
@@ -7641,6 +7693,32 @@ func (siw *ServerInterfaceWrapper) SaveStylistOutfit(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// RetryStylistMessage operation middleware
+func (siw *ServerInterfaceWrapper) RetryStylistMessage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryStylistMessage(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWardrobeItems operation middleware
 func (siw *ServerInterfaceWrapper) ListWardrobeItems(w http.ResponseWriter, r *http.Request) {
 
@@ -8101,6 +8179,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/stylist/conversations", wrapper.ListConversations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/stylist/conversations/{id}", wrapper.GetConversation)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/stylist/messages/{id}/outfit", wrapper.SaveStylistOutfit)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/stylist/messages/{id}/retry", wrapper.RetryStylistMessage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/wardrobe/items", wrapper.ListWardrobeItems)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/wardrobe/items", wrapper.CreateWardrobeItem)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/wardrobe/items/{id}", wrapper.DeleteWardrobeItem)
@@ -15829,16 +15908,16 @@ type StylistChatResponseObject interface {
 	VisitStylistChatResponse(w http.ResponseWriter) error
 }
 
-type StylistChat200ResponseHeaders struct {
+type StylistChat202ResponseHeaders struct {
 	IdempotentReplayed *string
 }
 
-type StylistChat200JSONResponse struct {
-	Body    StylistChatResponse
-	Headers StylistChat200ResponseHeaders
+type StylistChat202JSONResponse struct {
+	Body    StylistMessageResponse
+	Headers StylistChat202ResponseHeaders
 }
 
-func (response StylistChat200JSONResponse) VisitStylistChatResponse(w http.ResponseWriter) error {
+func (response StylistChat202JSONResponse) VisitStylistChatResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -15848,7 +15927,7 @@ func (response StylistChat200JSONResponse) VisitStylistChatResponse(w http.Respo
 	if response.Headers.IdempotentReplayed != nil {
 		w.Header().Set("Idempotent-Replayed", fmt.Sprint(*response.Headers.IdempotentReplayed))
 	}
-	w.WriteHeader(200)
+	w.WriteHeader(202)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -16384,6 +16463,174 @@ type SaveStylistOutfit503JSONResponse struct {
 }
 
 func (response SaveStylistOutfit503JSONResponse) VisitSaveStylistOutfitResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryStylistMessageRequestObject struct {
+	Id string `json:"id"`
+}
+
+type RetryStylistMessageResponseObject interface {
+	VisitRetryStylistMessageResponse(w http.ResponseWriter) error
+}
+
+type RetryStylistMessage202JSONResponse StylistMessageResponse
+
+func (response RetryStylistMessage202JSONResponse) VisitRetryStylistMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryStylistMessage400JSONResponse ErrorResponse
+
+func (response RetryStylistMessage400JSONResponse) VisitRetryStylistMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryStylistMessage401JSONResponse ErrorResponse
+
+func (response RetryStylistMessage401JSONResponse) VisitRetryStylistMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryStylistMessage403JSONResponse ErrorResponse
+
+func (response RetryStylistMessage403JSONResponse) VisitRetryStylistMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryStylistMessage404JSONResponse ErrorResponse
+
+func (response RetryStylistMessage404JSONResponse) VisitRetryStylistMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryStylistMessage409JSONResponse ErrorResponse
+
+func (response RetryStylistMessage409JSONResponse) VisitRetryStylistMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryStylistMessage426JSONResponse ErrorResponse
+
+func (response RetryStylistMessage426JSONResponse) VisitRetryStylistMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryStylistMessage429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RetryStylistMessage429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RetryStylistMessage429ResponseHeaders
+}
+
+func (response RetryStylistMessage429JSONResponse) VisitRetryStylistMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryStylistMessage500JSONResponse ErrorResponse
+
+func (response RetryStylistMessage500JSONResponse) VisitRetryStylistMessageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryStylistMessage503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RetryStylistMessage503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RetryStylistMessage503ResponseHeaders
+}
+
+func (response RetryStylistMessage503JSONResponse) VisitRetryStylistMessageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -17872,7 +18119,7 @@ type StrictServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(ctx context.Context, request VerifyPhoneLinkRequestObject) (VerifyPhoneLinkResponseObject, error)
-	// StylistChat Send a message to the AI stylist. The user message and the answer are stored together, only when the turn succeeds: any error (incl. 503 AI_UNAVAILABLE and 429 AI_QUOTA_EXCEEDED) stores nothing. An unknown or foreign conversationId is 404 (never a new conversation).
+	// StylistChat Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(ctx context.Context, request StylistChatRequestObject) (StylistChatResponseObject, error)
 	// ListConversations Recent stylist conversations (50)
@@ -17884,6 +18131,9 @@ type StrictServerInterface interface {
 	// SaveStylistOutfit Save the items of one of the caller's stylist answers as an outfit
 	// (POST /api/v1/stylist/messages/{id}/outfit)
 	SaveStylistOutfit(ctx context.Context, request SaveStylistOutfitRequestObject) (SaveStylistOutfitResponseObject, error)
+	// RetryStylistMessage Answer a failed message again: the conversation's last message whose answer failed; takes a unit of the day's stylist messages (none for the development mock). Nothing changes on a refusal.
+	// (POST /api/v1/stylist/messages/{id}/retry)
+	RetryStylistMessage(ctx context.Context, request RetryStylistMessageRequestObject) (RetryStylistMessageResponseObject, error)
 	// ListWardrobeItems Wardrobe items, newest first (cursor pagination)
 	// (GET /api/v1/wardrobe/items)
 	ListWardrobeItems(ctx context.Context, request ListWardrobeItemsRequestObject) (ListWardrobeItemsResponseObject, error)
@@ -20043,6 +20293,32 @@ func (sh *strictHandler) SaveStylistOutfit(w http.ResponseWriter, r *http.Reques
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SaveStylistOutfitResponseObject); ok {
 		if err := validResponse.VisitSaveStylistOutfitResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RetryStylistMessage operation middleware
+func (sh *strictHandler) RetryStylistMessage(w http.ResponseWriter, r *http.Request, id string) {
+	var request RetryStylistMessageRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RetryStylistMessage(ctx, request.(RetryStylistMessageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RetryStylistMessage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RetryStylistMessageResponseObject); ok {
+		if err := validResponse.VisitRetryStylistMessageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

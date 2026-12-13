@@ -21,18 +21,19 @@ void main() {
   });
 
   group('send', () {
-    test('the answer, its conversation and what the stylist was given', () async {
+    test('the message as the server stored it, its conversation and the request sent', () async {
       h.backend.script(P.chat, [
-        JsonReply(200, {
+        JsonReply(202, {
           'conversationId': 'c7',
-          'assistantMessage': 'Ko‘k shim mos keladi.',
-          'contextSummary': {'wardrobeItemCount': 40, 'weatherProvided': true, 'eventProvided': true},
-          'messageId': 'a7',
-          'items': <Object>[],
-          'outfit': {'canSave': false, 'savedOutfitId': null},
+          'message': {
+            'id': 'u7',
+            'content': 'Nima kiyay?',
+            'createdAt': '2026-10-05T10:09:00.000Z',
+            'replyState': 'answering',
+          },
         }),
       ]);
-      final reply = await repo.send(
+      final sent = await repo.send(
         message: 'Nima kiyay?',
         idempotencyKey: 'key-1',
         conversationId: 'c7',
@@ -48,17 +49,21 @@ void main() {
         ),
       );
       expect(
-        reply,
-        const StylistReply(
+        sent,
+        SentMessage(
           conversationId: 'c7',
-          messageId: 'a7',
-          assistantMessage: 'Ko‘k shim mos keladi.',
-          contextSummary: StylistContextSummary(wardrobeItemCount: 40, weatherProvided: true, occasionProvided: true),
+          message: ChatMessage(
+            id: 'u7',
+            role: 'user',
+            content: 'Nima kiyay?',
+            createdAt: DateTime.utc(2026, 10, 5, 10, 9),
+            replyState: ReplyState.answering,
+          ),
         ),
       );
-      final sent = h.backend.to(P.chat).single;
-      expect(sent.header('Idempotency-Key'), 'key-1');
-      expect(jsonDecode(sent.bodyText), {
+      final request = h.backend.to(P.chat).single;
+      expect(request.header('Idempotency-Key'), 'key-1');
+      expect(jsonDecode(request.bodyText), {
         'message': 'Nima kiyay?',
         'conversationId': 'c7',
         'event': 'work',
@@ -74,28 +79,34 @@ void main() {
       });
     });
 
-    test('nothing optional sent; an empty context', () async {
-      h.backend.script(P.chat, [
-        JsonReply(200, {
-          'conversationId': 'c1',
-          'assistantMessage': 'Salom!',
-          'contextSummary': {'wardrobeItemCount': 0, 'weatherProvided': false, 'eventProvided': false},
-          'messageId': 'a1',
-          'items': <Object>[],
-          'outfit': {'canSave': false, 'savedOutfitId': null},
-        }),
-      ]);
-      expect(
-        await repo.send(message: 'Salom', idempotencyKey: 'key-2'),
-        const StylistReply(
-          conversationId: 'c1',
-          messageId: 'a1',
-          assistantMessage: 'Salom!',
-          contextSummary: StylistContextSummary(wardrobeItemCount: 0, weatherProvided: false, occasionProvided: false),
-        ),
-      );
+    test('nothing optional sent', () async {
+      h.backend.script(P.chat, [JsonReply(202, sentJson('c1', content: 'Salom'))]);
+      expect((await repo.send(message: 'Salom', idempotencyKey: 'key-2')).conversationId, 'c1');
       expect(jsonDecode(h.backend.to(P.chat).single.bodyText), {'message': 'Salom'});
     });
+
+    for (final (wire, state) in [
+      ('answering', ReplyState.answering),
+      ('answered', ReplyState.answered),
+      ('failed', ReplyState.failed),
+      ('thinking', ReplyState.answered),
+    ]) {
+      test('a replay gives the message in its current state: $wire', () async {
+        h.backend.script(P.chat, [JsonReply(202, sentJson('c1', replyState: wire))]);
+        expect((await repo.send(message: 'Nima kiyay?', idempotencyKey: 'k')).message.replyState, state);
+      });
+    }
+  });
+
+  test('retry: posts to the message\'s route and gives it back answering', () async {
+    h.backend.script(P.retry('u3'), [JsonReply(202, sentJson('c1', messageId: 'u3'))]);
+    final sent = await repo.retry('u3');
+    expect(sent.conversationId, 'c1');
+    expect(sent.message.id, 'u3');
+    expect(sent.message.replyState, ReplyState.answering);
+    final request = h.backend.to(P.retry('u3')).single;
+    expect(request.method, 'POST');
+    expect(request.bodyText, isEmpty);
   });
 
   test('conversations: every field, and nulls', () async {
@@ -140,6 +151,7 @@ void main() {
               'items': <Object>[],
               'outfit': {'canSave': false, 'savedOutfitId': null},
               'createdAt': '2026-10-05T10:00:00.000Z',
+              'replyState': 'answered',
             },
             {
               'id': 'm2',
@@ -148,6 +160,7 @@ void main() {
               'items': <Object>[],
               'outfit': {'canSave': false, 'savedOutfitId': null},
               'createdAt': '2026-10-05T10:01:00.000Z',
+              'replyState': null,
             },
             {
               'id': 'm3',
@@ -156,6 +169,7 @@ void main() {
               'items': <Object>[],
               'outfit': {'canSave': false, 'savedOutfitId': null},
               'createdAt': '2026-10-05T10:02:00.000Z',
+              'replyState': null,
             },
           ],
         },
@@ -168,7 +182,13 @@ void main() {
         id: 'c2',
         title: 'Bugun ishga',
         messages: [
-          ChatMessage(id: 'm1', role: 'user', content: 'Nima kiyay?', createdAt: DateTime.utc(2026, 10, 5, 10)),
+          ChatMessage(
+            id: 'm1',
+            role: 'user',
+            content: 'Nima kiyay?',
+            createdAt: DateTime.utc(2026, 10, 5, 10),
+            replyState: ReplyState.answered,
+          ),
           ChatMessage(id: 'm2', role: 'assistant', content: 'Oq ko‘ylak.', createdAt: DateTime.utc(2026, 10, 5, 10, 1)),
           ChatMessage(id: 'm3', role: 'system', content: 'Eslatma.', createdAt: DateTime.utc(2026, 10, 5, 10, 2)),
         ],
@@ -192,6 +212,27 @@ void main() {
     expect(await repo.conversation('c3'), const Conversation(id: 'c3', title: null, messages: []));
   });
 
+  test('each user message carries its answer\'s state; an unknown one reads as answered', () async {
+    h.backend.script('${P.conversations}/c4', [
+      JsonReply(
+        200,
+        conversationJson(
+          'c4',
+          const [('user', 'Bir'), ('assistant', 'Javob'), ('user', 'Ikki'), ('user', 'Uch'), ('user', 'To‘rt')],
+          states: const {2: 'failed', 3: 'thinking', 4: 'answering'},
+        ),
+      ),
+    ]);
+    final c = await repo.conversation('c4');
+    expect(c.messages.map((m) => m.replyState), [
+      ReplyState.answered,
+      null,
+      ReplyState.failed,
+      ReplyState.answered,
+      ReplyState.answering,
+    ]);
+  });
+
   group('G2: the clothes an answer names', () {
     final tee = StylistItem(
       id: 'w-tee',
@@ -207,35 +248,35 @@ void main() {
     );
     const shoes = StylistItem(id: 'w-shoes', category: 'shoes', subcategory: null, colors: [], image: null);
 
-    test('an answer: its id, its items in order (with or without a picture) and whether it can be saved', () async {
-      h.backend.script(P.chat, [
-        JsonReply(
-          200,
-          chatJson(
-            'c1',
-            answer: 'Shu obraz.',
-            messageId: 'a9',
-            shown: [
-              stylistItemJson('w-tee'),
-              stylistItemJson('w-shoes', category: 'shoes', subcategory: null, colors: const [], image: false),
-            ],
-            outfit: answerOutfitJson(canSave: true),
+    test(
+      'an answer in a conversation: its id, its items in order (with or without a picture) and whether it can be saved',
+      () async {
+        h.backend.script('${P.conversations}/c1', [
+          JsonReply(
+            200,
+            conversationJson(
+              'c1',
+              const [('user', 'Nima kiyay?'), ('assistant', 'Shu obraz.')],
+              ids: const {1: 'a9'},
+              shown: {
+                1: (
+                  [
+                    stylistItemJson('w-tee'),
+                    stylistItemJson('w-shoes', category: 'shoes', subcategory: null, colors: const [], image: false),
+                  ],
+                  answerOutfitJson(canSave: true),
+                ),
+              },
+            ),
           ),
-        ),
-      ]);
-      final reply = await repo.send(message: 'Nima kiyay?', idempotencyKey: 'k');
-      expect(reply.messageId, 'a9');
-      expect(reply.items, [tee, shoes]);
-      expect(reply.outfit, const AnswerOutfit(canSave: true));
-    });
-
-    test('a saved answer names its outfit', () async {
-      h.backend.script(P.chat, [JsonReply(200, chatJson('c1', outfit: answerOutfitJson(saved: 'o-5')))]);
-      final reply = await repo.send(message: 'Nima kiyay?', idempotencyKey: 'k');
-      expect(reply.outfit, const AnswerOutfit(canSave: false, savedOutfitId: 'o-5'));
-      expect(reply.outfit.saved, isTrue);
-      expect(reply.items, isEmpty);
-    });
+        ]);
+        final answer = (await repo.conversation('c1')).messages[1];
+        expect(answer.id, 'a9');
+        expect(answer.items, [tee, shoes]);
+        expect(answer.outfit, const AnswerOutfit(canSave: true));
+        expect(answer.showsClothes, isTrue);
+      },
+    );
 
     test('a conversation: each message with its clothes', () async {
       h.backend.script('${P.conversations}/c1', [

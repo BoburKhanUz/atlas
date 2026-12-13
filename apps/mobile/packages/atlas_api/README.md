@@ -102,8 +102,9 @@ Class | Method | HTTP request | Description
 [*ServiceApi*](doc/ServiceApi.md) | [**reportClientErrors**](doc/ServiceApi.md#reportclienterrors) | **POST** /api/v1/client-errors | Error reports from the apps (crash monitoring): scrubbed, written to the server log and stored without the stack for 90 days
 [*StylistApi*](doc/StylistApi.md) | [**getConversation**](doc/StylistApi.md#getconversation) | **GET** /api/v1/stylist/conversations/{id} | A conversation with its messages
 [*StylistApi*](doc/StylistApi.md) | [**listConversations**](doc/StylistApi.md#listconversations) | **GET** /api/v1/stylist/conversations | Recent stylist conversations (50)
+[*StylistApi*](doc/StylistApi.md) | [**retryStylistMessage**](doc/StylistApi.md#retrystylistmessage) | **POST** /api/v1/stylist/messages/{id}/retry | Answer a failed message again: the conversation&#39;s last message whose answer failed; takes a unit of the day&#39;s stylist messages (none for the development mock). Nothing changes on a refusal.
 [*StylistApi*](doc/StylistApi.md) | [**saveStylistOutfit**](doc/StylistApi.md#savestylistoutfit) | **POST** /api/v1/stylist/messages/{id}/outfit | Save the items of one of the caller&#39;s stylist answers as an outfit
-[*StylistApi*](doc/StylistApi.md) | [**stylistChat**](doc/StylistApi.md#stylistchat) | **POST** /api/v1/stylist/chat | Send a message to the AI stylist. The user message and the answer are stored together, only when the turn succeeds: any error (incl. 503 AI_UNAVAILABLE and 429 AI_QUOTA_EXCEEDED) stores nothing. An unknown or foreign conversationId is 404 (never a new conversation).
+[*StylistApi*](doc/StylistApi.md) | [**stylistChat**](doc/StylistApi.md#stylistchat) | **POST** /api/v1/stylist/chat | Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).
 [*WardrobeApi*](doc/WardrobeApi.md) | [**createWardrobeItem**](doc/WardrobeApi.md#createwardrobeitem) | **POST** /api/v1/wardrobe/items | Upload a garment photo; returns the upload, whose garment analysis runs in the background
 [*WardrobeApi*](doc/WardrobeApi.md) | [**deleteWardrobeItem**](doc/WardrobeApi.md#deletewardrobeitem) | **DELETE** /api/v1/wardrobe/items/{id} | Delete an item and its images, or an upload that is not an item yet
 [*WardrobeApi*](doc/WardrobeApi.md) | [**getWardrobeItem**](doc/WardrobeApi.md#getwardrobeitem) | **GET** /api/v1/wardrobe/items/{id} | One wardrobe item
@@ -141,7 +142,6 @@ Class | Method | HTTP request | Description
  - [ConversationListResponseConversationsInner](doc/ConversationListResponseConversationsInner.md)
  - [ConversationResponse](doc/ConversationResponse.md)
  - [ConversationResponseConversation](doc/ConversationResponseConversation.md)
- - [ConversationResponseConversationMessagesInner](doc/ConversationResponseConversationMessagesInner.md)
  - [CorrectionLogEntry](doc/CorrectionLogEntry.md)
  - [ErrorResponse](doc/ErrorResponse.md)
  - [ErrorResponseDetailsInner](doc/ErrorResponseDetailsInner.md)
@@ -207,10 +207,12 @@ Class | Method | HTTP request | Description
  - [SessionUser](doc/SessionUser.md)
  - [StylistChatRequest](doc/StylistChatRequest.md)
  - [StylistChatRequestWeather](doc/StylistChatRequestWeather.md)
- - [StylistChatResponse](doc/StylistChatResponse.md)
- - [StylistChatResponseContextSummary](doc/StylistChatResponseContextSummary.md)
+ - [StylistConversationMessage](doc/StylistConversationMessage.md)
  - [StylistItem](doc/StylistItem.md)
+ - [StylistMessageResponse](doc/StylistMessageResponse.md)
  - [StylistOutfit](doc/StylistOutfit.md)
+ - [StylistReplyState](doc/StylistReplyState.md)
+ - [StylistUserMessage](doc/StylistUserMessage.md)
  - [WardrobeItem](doc/WardrobeItem.md)
  - [WardrobeItemPatchRequest](doc/WardrobeItemPatchRequest.md)
  - [WardrobeItemResponse](doc/WardrobeItemResponse.md)

@@ -13,17 +13,22 @@ import (
 	"lookly/internal/wardrobe"
 )
 
-// The Next.js route's messages of the stylist chat.
+// The messages of the stylist chat's refusals.
 const (
 	msgConversationNotFound = "Suhbat topilmadi."
 	msgStylistUnavailable   = "AI stilist hozir javob bera olmadi. Xabaringiz saqlanmadi — birozdan so‘ng qayta yuboring."
-	msgStylistQuota         = "Bugungi AI stilist limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi."
+	// msgRetryUnavailable: the message stays stored and failed, so the user
+	// asks again rather than sends again.
+	msgRetryUnavailable = "AI stilist hozir javob bera olmadi. Birozdan so‘ng qayta urinib ko‘ring."
+	msgStylistQuota     = "Bugungi AI stilist limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi."
+	msgStylistAnswering = "Stilist oldingi xabaringizga javob tayyorlamoqda. Javobdan so‘ng yozing."
+	msgTooManyAnswering = "Stilist bir nechta xabaringizga javob tayyorlamoqda. Ulardan biri tugagach, yana yozing."
+	msgNotRetriable     = "Bu xabarga qayta javob so‘rab bo‘lmaydi."
 	// stylistRetryAfter is the wait an unavailable stylist asks for.
 	stylistRetryAfter = 15 * time.Second
-	// ChatTimeout bounds a chat request: the stylist's 50 s for the model,
-	// and the reading and storing around it, inside the server's 60 s write
-	// timeout.
-	ChatTimeout = 55 * time.Second
+	// answeringRetryAfter is the wait for an answer being prepared (the
+	// stylist answers in seconds).
+	answeringRetryAfter = 5 * time.Second
 )
 
 // chatRequest is the turn a judged body asks for (the gate's body rule has
@@ -45,9 +50,9 @@ func chatRequest(body *contract.StylistChatRequest) stylist.Request {
 	return r
 }
 
-// StylistChat: one turn of the stylist chat. The gate's body rule has
-// judged the body; the Idempotency-Key is judged after it, as the Next.js
-// route does.
+// StylistChat: stores a message of the user's and queues its answer (B12
+// part 2). The gate's body rule has judged the body; the Idempotency-Key is
+// judged after it.
 func (s *Server) StylistChat(ctx context.Context, request contract.StylistChatRequestObject) (contract.StylistChatResponseObject, error) {
 	id, ok := identityFrom(ctx)
 	if !ok {
@@ -65,34 +70,73 @@ func (s *Server) StylistChat(ctx context.Context, request contract.StylistChatRe
 	if refusal != nil {
 		return nil, refusal
 	}
-	reply, err := s.s.Stylist.Chat(ctx, id.UserID, chatRequest(request.Body), key)
+	accepted, err := s.s.Stylist.Accept(ctx, id.UserID, chatRequest(request.Body), key)
 	if err != nil {
 		return nil, chatError(err)
 	}
-	body := chatBody{
-		ConversationID: reply.ConversationID, AssistantMessage: reply.Text, MessageID: reply.MessageID,
-		ContextSummary: contextSummaryBody{
-			WardrobeItemCount: reply.Summary.WardrobeItemCount, WeatherProvided: reply.Summary.WeatherProvided, EventProvided: reply.Summary.EventProvided,
-		},
+	return askedResponse{body: askedBodyOf(accepted.Message), replayed: accepted.Replayed}, nil
+}
+
+// RetryStylistMessage: prepares the answer to a failed message of the
+// user's again.
+func (s *Server) RetryStylistMessage(ctx context.Context, request contract.RetryStylistMessageRequestObject) (contract.RetryStylistMessageResponseObject, error) {
+	id, ok := identityFrom(ctx)
+	if !ok {
+		return nil, apierr.New(apierr.Unauthorized)
 	}
-	body.Items, body.Outfit = s.shown(reply.Shown, s.now())
-	return chatResponse{body: body, replayed: reply.Replayed}, nil
+	if s.features(ctx).StylistOff {
+		return nil, apierr.New(apierr.FeatureDisabled)
+	}
+	m, err := s.s.Stylist.Retry(ctx, id.UserID, itemID(request.Id))
+	var failure *stylist.Failure
+	if errors.As(err, &failure) && failure.Kind == stylist.Unavailable {
+		e := apierr.With(apierr.AiUnavailable, msgRetryUnavailable)
+		e.RetryAfter = stylistRetryAfter
+		return nil, e
+	}
+	if err != nil {
+		return nil, chatError(err)
+	}
+	return askedResponse{body: askedBodyOf(m)}, nil
 }
 
-// chatBody is the contract's StylistChatResponse.
-type chatBody struct {
-	ConversationID   string             `json:"conversationId"`
-	AssistantMessage string             `json:"assistantMessage"`
-	ContextSummary   contextSummaryBody `json:"contextSummary"`
-	MessageID        string             `json:"messageId"`
-	Items            []stylistItemBody  `json:"items"`
-	Outfit           stylistOutfitBody  `json:"outfit"`
+// askedBody is the contract's StylistMessageResponse.
+type askedBody struct {
+	ConversationID string          `json:"conversationId"`
+	Message        userMessageBody `json:"message"`
 }
 
-type contextSummaryBody struct {
-	WardrobeItemCount int  `json:"wardrobeItemCount"`
-	WeatherProvided   bool `json:"weatherProvided"`
-	EventProvided     bool `json:"eventProvided"`
+// userMessageBody is the contract's StylistUserMessage.
+type userMessageBody struct {
+	ID         string `json:"id"`
+	Content    string `json:"content"`
+	CreatedAt  string `json:"createdAt"`
+	ReplyState string `json:"replyState"`
+}
+
+func askedBodyOf(m stylist.AskedMessage) askedBody {
+	return askedBody{ConversationID: m.ConversationID, Message: userMessageBody{
+		ID: m.ID, Content: m.Content, CreatedAt: isoMillis(m.CreatedAt), ReplyState: m.ReplyState,
+	}}
+}
+
+// askedResponse is a message accepted for its answer: 202.
+type askedResponse struct {
+	body     askedBody
+	replayed bool
+}
+
+func (r askedResponse) write(w http.ResponseWriter) error {
+	if r.replayed {
+		w.Header().Set("Idempotent-Replayed", "true")
+	}
+	return writeJSON(w, http.StatusAccepted, r.body)
+}
+
+func (r askedResponse) VisitStylistChatResponse(w http.ResponseWriter) error { return r.write(w) }
+
+func (r askedResponse) VisitRetryStylistMessageResponse(w http.ResponseWriter) error {
+	return r.write(w)
 }
 
 // stylistItemBody is a wardrobe item an answer names (StylistItem).
@@ -124,18 +168,8 @@ func (s *Server) shown(answer stylist.Shown, now time.Time) ([]stylistItemBody, 
 	return items, stylistOutfitBody{CanSave: answer.CanSave, SavedOutfitID: answer.SavedOutfitID}
 }
 
-type chatResponse struct {
-	body     chatBody
-	replayed bool
-}
-
-func (r chatResponse) VisitStylistChatResponse(w http.ResponseWriter) error {
-	if r.replayed {
-		w.Header().Set("Idempotent-Replayed", "true")
-	}
-	return writeJSON(w, http.StatusOK, r.body)
-}
-
+// chatError is a refusal of a message or of its retry as the contract
+// answers it.
 func chatError(err error) error {
 	var failure *stylist.Failure
 	var busy *idempotency.InProgressError
@@ -145,11 +179,25 @@ func chatError(err error) error {
 		e.RetryAfter = failure.RetryAfter
 		return e
 	case errors.As(err, &failure):
+		// Not in the rollout: the answer's own failures end the message
+		// failed in the worker, never here.
 		e := apierr.With(apierr.AiUnavailable, msgStylistUnavailable)
 		e.RetryAfter = stylistRetryAfter
 		return e
 	case errors.Is(err, stylist.ErrConversationNotFound):
 		return apierr.With(apierr.NotFound, msgConversationNotFound)
+	case errors.Is(err, stylist.ErrMessageNotFound):
+		return apierr.New(apierr.NotFound)
+	case errors.Is(err, stylist.ErrAnswering):
+		e := apierr.With(apierr.Conflict, msgStylistAnswering)
+		e.RetryAfter = answeringRetryAfter
+		return e
+	case errors.Is(err, stylist.ErrNotRetriable):
+		return apierr.With(apierr.Conflict, msgNotRetriable)
+	case errors.Is(err, stylist.ErrTooManyAnswering):
+		e := apierr.With(apierr.RateLimited, msgTooManyAnswering)
+		e.RetryAfter = answeringRetryAfter
+		return e
 	case errors.Is(err, stylist.ErrReplayGone):
 		return apierr.New(apierr.NotFound)
 	case errors.Is(err, stylist.ErrNoUser):
@@ -227,7 +275,7 @@ func (s *Server) GetConversation(ctx context.Context, request contract.GetConver
 	}
 	now := s.now()
 	for i, m := range c.Messages {
-		body.Messages[i] = messageBody{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: isoMillis(m.CreatedAt)}
+		body.Messages[i] = messageBody{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: isoMillis(m.CreatedAt), ReplyState: m.ReplyState}
 		body.Messages[i].Items, body.Messages[i].Outfit = s.shown(m.Shown, now)
 	}
 	return conversationResponse{conversationEnvelope{body}}, nil
@@ -250,6 +298,8 @@ type messageBody struct {
 	CreatedAt string            `json:"createdAt"`
 	Items     []stylistItemBody `json:"items"`
 	Outfit    stylistOutfitBody `json:"outfit"`
+	// ReplyState is a user message's answer state; nil for an answer.
+	ReplyState *string `json:"replyState"`
 }
 
 type conversationEnvelope struct {

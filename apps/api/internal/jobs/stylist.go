@@ -20,10 +20,10 @@ const (
 	StylistWorkers = 8
 )
 
-// stylistMaxAttempts: with River's waits between attempts (the attempt
+// StylistMaxAttempts: with River's waits between attempts (the attempt
 // number to the fourth power, in seconds: 1, 16), three attempts span about
 // a quarter of a minute of waits before a message is left failed.
-const stylistMaxAttempts = 3
+const StylistMaxAttempts = 3
 
 // StylistAnswerArgs is the answer to one stored message.
 type StylistAnswerArgs struct {
@@ -36,7 +36,7 @@ func (StylistAnswerArgs) Kind() string { return "stylist_answer" }
 
 // InsertOpts puts every answer in its queue, with its attempts.
 func (StylistAnswerArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: StylistQueue, MaxAttempts: stylistMaxAttempts}
+	return river.InsertOpts{Queue: StylistQueue, MaxAttempts: StylistMaxAttempts}
 }
 
 // Answerer prepares the answer to a stored message (*stylist.Service): last

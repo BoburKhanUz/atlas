@@ -44,7 +44,6 @@ lib/src/model/conversation_list_response.dart
 lib/src/model/conversation_list_response_conversations_inner.dart
 lib/src/model/conversation_response.dart
 lib/src/model/conversation_response_conversation.dart
-lib/src/model/conversation_response_conversation_messages_inner.dart
 lib/src/model/correction_log_entry.dart
 lib/src/model/date.dart
 lib/src/model/error_response.dart
@@ -111,10 +110,12 @@ lib/src/model/register_request.dart
 lib/src/model/session_user.dart
 lib/src/model/stylist_chat_request.dart
 lib/src/model/stylist_chat_request_weather.dart
-lib/src/model/stylist_chat_response.dart
-lib/src/model/stylist_chat_response_context_summary.dart
+lib/src/model/stylist_conversation_message.dart
 lib/src/model/stylist_item.dart
+lib/src/model/stylist_message_response.dart
 lib/src/model/stylist_outfit.dart
+lib/src/model/stylist_reply_state.dart
+lib/src/model/stylist_user_message.dart
 lib/src/model/wardrobe_item.dart
 lib/src/model/wardrobe_item_patch_request.dart
 lib/src/model/wardrobe_item_response.dart

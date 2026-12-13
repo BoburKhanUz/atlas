@@ -64,6 +64,7 @@ output-options:
     - listConversations
     - getConversation
     - saveStylistOutfit
+    - retryStylistMessage
     - analyzeColorProfile
     - getColorProfile
     - deleteColorProfile

@@ -26,7 +26,7 @@ describe('the smoke log check through lookly ai-monitor', () => {
       line({ msg: 'ai.request', feature: 'stylist_chat', provider: 'openai', outcome: 'ok', billable: true }),
       line({ msg: 'ai.quota', feature: 'stylist_chat', provider: 'openai', action: 'charged' }),
       'not json',
-      line({ msg: 'request', route: 'POST /api/v1/stylist/chat', status: 200 }),
+      line({ msg: 'request', route: 'POST /api/v1/stylist/chat', status: 202 }),
       line({ msg: 'ai.request', ts: '2026-10-07T09:00:00.000Z', feature: 'outfit_explanation', provider: 'mock', outcome: 'fallback' }),
     ])
     const v = checkSmokeLog('', [], goDashboard(BINARY, file, '2026-10-07T09:30:00.000Z'))

@@ -1,5 +1,19 @@
 import '../../../core/domain/same_list.dart';
 
+/// The state of the answer to a user's message (docs/plan/B12-2.md): the
+/// worker prepares it after the message is stored.
+enum ReplyState {
+  /// The stylist is preparing the answer.
+  answering,
+
+  /// The answer follows the message.
+  answered,
+
+  /// No answer after the worker's attempts: the day's unit was given back;
+  /// "Qayta urinish" asks again while it is the conversation's last message.
+  failed,
+}
+
 /// One message of a conversation.
 class ChatMessage {
   const ChatMessage({
@@ -9,6 +23,7 @@ class ChatMessage {
     this.createdAt,
     this.items = const [],
     this.outfit = AnswerOutfit.none,
+    this.replyState,
   });
 
   final String? id;
@@ -25,14 +40,27 @@ class ChatMessage {
   /// Whether an answer's [items] can be saved as an outfit.
   final AnswerOutfit outfit;
 
+  /// A user's message: the state of its answer. Null for the stylist's
+  /// answers.
+  final ReplyState? replyState;
+
   bool get fromUser => role == 'user';
+
+  bool get answering => replyState == ReplyState.answering;
 
   /// This message with [outfit] in place of its own.
   /// An answer that names the user's own items: they are shown under it.
   bool get showsClothes => role == 'assistant' && id != null && items.isNotEmpty;
 
-  ChatMessage withOutfit(AnswerOutfit outfit) =>
-      ChatMessage(role: role, content: content, id: id, createdAt: createdAt, items: items, outfit: outfit);
+  ChatMessage withOutfit(AnswerOutfit outfit) => ChatMessage(
+    role: role,
+    content: content,
+    id: id,
+    createdAt: createdAt,
+    items: items,
+    outfit: outfit,
+    replyState: replyState,
+  );
 
   @override
   bool operator ==(Object other) =>
@@ -42,14 +70,15 @@ class ChatMessage {
       other.content == content &&
       other.createdAt == createdAt &&
       sameList(other.items, items) &&
-      other.outfit == outfit;
+      other.outfit == outfit &&
+      other.replyState == replyState;
 
   @override
-  int get hashCode => Object.hash(id, role, content, createdAt, Object.hashAll(items), outfit);
+  int get hashCode => Object.hash(id, role, content, createdAt, Object.hashAll(items), outfit, replyState);
 
   /// Never prints the content.
   @override
-  String toString() => 'ChatMessage($role)';
+  String toString() => 'ChatMessage($role${replyState == null ? '' : ', ${replyState!.name}'})';
 }
 
 /// A conversation in the list (its last message, not all of them).
@@ -98,73 +127,24 @@ class Conversation {
   String toString() => 'Conversation($id)';
 }
 
-/// The stylist's answer to one message.
-class StylistReply {
-  const StylistReply({
-    required this.conversationId,
-    required this.messageId,
-    required this.assistantMessage,
-    required this.contextSummary,
-    this.items = const [],
-    this.outfit = AnswerOutfit.none,
-  });
+/// A message the server accepted (`POST /stylist/chat` or its retry, 202):
+/// the conversation it is in and the message as stored, its answer being
+/// prepared.
+class SentMessage {
+  const SentMessage({required this.conversationId, required this.message});
 
-  /// The conversation the message and the answer were stored in.
   final String conversationId;
-
-  /// The stored answer's id.
-  final String messageId;
-  final String assistantMessage;
-  final StylistContextSummary contextSummary;
-
-  /// The wardrobe items the answer names.
-  final List<StylistItem> items;
-  final AnswerOutfit outfit;
+  final ChatMessage message;
 
   @override
   bool operator ==(Object other) =>
-      other is StylistReply &&
-      other.conversationId == conversationId &&
-      other.messageId == messageId &&
-      other.assistantMessage == assistantMessage &&
-      other.contextSummary == contextSummary &&
-      sameList(other.items, items) &&
-      other.outfit == outfit;
+      other is SentMessage && other.conversationId == conversationId && other.message == message;
 
   @override
-  int get hashCode =>
-      Object.hash(conversationId, messageId, assistantMessage, contextSummary, Object.hashAll(items), outfit);
-
-  /// Never prints the answer.
-  @override
-  String toString() => 'StylistReply($conversationId)';
-}
-
-/// What the server gave the stylist for an answer.
-class StylistContextSummary {
-  const StylistContextSummary({
-    required this.wardrobeItemCount,
-    required this.weatherProvided,
-    required this.occasionProvided,
-  });
-
-  /// Wardrobe items given to the stylist (at most 40).
-  final int wardrobeItemCount;
-  final bool weatherProvided;
-  final bool occasionProvided;
+  int get hashCode => Object.hash(conversationId, message);
 
   @override
-  bool operator ==(Object other) =>
-      other is StylistContextSummary &&
-      other.wardrobeItemCount == wardrobeItemCount &&
-      other.weatherProvided == weatherProvided &&
-      other.occasionProvided == occasionProvided;
-
-  @override
-  int get hashCode => Object.hash(wardrobeItemCount, weatherProvided, occasionProvided);
-
-  @override
-  String toString() => 'StylistContextSummary($wardrobeItemCount, $weatherProvided, $occasionProvided)';
+  String toString() => 'SentMessage($conversationId, $message)';
 }
 
 /// A stored image of a wardrobe item an answer names, with signed URLs that

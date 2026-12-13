@@ -3,8 +3,7 @@
 //
 
 // ignore_for_file: unused_element
-import 'package:atlas_api/src/model/color_analysis_response_color_profile_contrast_level.dart';
-import 'package:atlas_api/src/model/conversation_response_conversation_messages_inner.dart';
+import 'package:atlas_api/src/model/stylist_conversation_message.dart';
 import 'package:built_collection/built_collection.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
@@ -30,10 +29,10 @@ abstract class ConversationResponseConversation
   String get id;
 
   @BuiltValueField(wireName: r'messages')
-  BuiltList<ConversationResponseConversationMessagesInner> get messages;
+  BuiltList<StylistConversationMessage> get messages;
 
   @BuiltValueField(wireName: r'title')
-  ColorAnalysisResponseColorProfileContrastLevel? get title;
+  String? get title;
 
   /// ISO 8601, UTC
   @BuiltValueField(wireName: r'updatedAt')
@@ -70,15 +69,12 @@ class _$ConversationResponseConversationSerializer implements PrimitiveSerialize
     yield r'messages';
     yield serializers.serialize(
       object.messages,
-      specifiedType: const FullType(BuiltList, [FullType(ConversationResponseConversationMessagesInner)]),
+      specifiedType: const FullType(BuiltList, [FullType(StylistConversationMessage)]),
     );
     yield r'title';
     yield object.title == null
         ? null
-        : serializers.serialize(
-            object.title,
-            specifiedType: const FullType.nullable(ColorAnalysisResponseColorProfileContrastLevel),
-          );
+        : serializers.serialize(object.title, specifiedType: const FullType.nullable(String));
     yield r'updatedAt';
     yield serializers.serialize(object.updatedAt, specifiedType: const FullType(DateTime));
   }
@@ -115,17 +111,14 @@ class _$ConversationResponseConversationSerializer implements PrimitiveSerialize
         case r'messages':
           final valueDes = serializers.deserialize(
             value,
-            specifiedType: const FullType(BuiltList, [FullType(ConversationResponseConversationMessagesInner)]),
-          ) as BuiltList<ConversationResponseConversationMessagesInner>;
+            specifiedType: const FullType(BuiltList, [FullType(StylistConversationMessage)]),
+          ) as BuiltList<StylistConversationMessage>;
           result.messages.replace(valueDes);
           break;
         case r'title':
-          final valueDes = serializers.deserialize(
-            value,
-            specifiedType: const FullType.nullable(ColorAnalysisResponseColorProfileContrastLevel),
-          ) as ColorAnalysisResponseColorProfileContrastLevel?;
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
           if (valueDes == null) continue;
-          result.title.replace(valueDes);
+          result.title = valueDes;
           break;
         case r'updatedAt':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(DateTime)) as DateTime;

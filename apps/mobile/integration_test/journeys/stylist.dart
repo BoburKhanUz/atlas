@@ -22,7 +22,8 @@ void main() {
     await app.tapKey('chat.send');
 
     // Both messages in the conversation itself (the question is also in the
-    // input field until it is sent).
+    // input field until it is sent). The question shows at once; the
+    // server's worker prepares the answer and the chat reads it.
     final messages = find.byKey(const Key('chat.messages'));
     await app.waitFor(find.descendant(of: messages, matching: find.text(question)));
     await app.waitFor(find.descendant(of: messages, matching: find.textContaining('Demo rejim')));

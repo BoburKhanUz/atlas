@@ -84,13 +84,17 @@ func newRanker(t *testing.T, pool *pgxpool.Pool, log *slog.Logger, settings *con
 	})
 }
 
-// newStylist is the stylist chat of a test server; deadline replaces its
-// time limit when not zero.
-func newStylist(t *testing.T, pool *pgxpool.Pool, keys *idempotency.Service, log *slog.Logger, settings *config.AI, at ai.Addresses, deadline time.Duration) *stylist.Service {
+// newStylist is the stylist chat of a test server, which both admits the
+// messages (the API's part) and answers them (the worker's: see
+// api.answerAll); deadline replaces its time limit when not zero, allowed
+// is the admin panel's switch as the worker reads it.
+func newStylist(t *testing.T, pool *pgxpool.Pool, keys *idempotency.Service, log *slog.Logger, settings *config.AI, at ai.Addresses, deadline time.Duration,
+	queue stylist.Queue, allowed func(context.Context) bool) *stylist.Service {
 	t.Helper()
 	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at)
 	return stylist.New(stylist.Config{
 		Pool: pool, Keys: keys, Client: client, Quotas: quotas, Monitor: monitor, Route: cfg.Stylist, Rollout: cfg.Rollout, Log: log, Deadline: deadline,
+		Queue: queue, Allowed: allowed, Events: monitor,
 	})
 }
 

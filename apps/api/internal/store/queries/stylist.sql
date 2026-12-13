@@ -13,39 +13,11 @@ SELECT "id", "category", "subcategory", "colors", "pattern", "material", "sleeve
        "gender", "formality", "createdAt"
   FROM "WardrobeItem" WHERE "userId" = sqlc.arg(user_id) ORDER BY "createdAt", "id" LIMIT sqlc.arg(row_limit);
 
--- name: RecentMessages :many
--- The newest messages of a conversation of the user's, the newest first.
-SELECT m."role", m."content", m."metadataJson" FROM "AiMessage" m
-  JOIN "AiConversation" c ON c."id" = m."conversationId"
- WHERE m."conversationId" = sqlc.arg(conversation_id) AND c."userId" = sqlc.arg(user_id)
- ORDER BY m."createdAt" DESC, m."id" DESC LIMIT sqlc.arg(row_limit);
-
--- name: CreateConversation :exec
--- A new conversation; its last change is its first answer, a millisecond
--- after the user's message.
-INSERT INTO "AiConversation" ("id", "userId", "title", "contextJson", "createdAt", "updatedAt")
-VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(title), sqlc.arg(context_json), atlas_now(),
-        atlas_now() + interval '1 millisecond');
-
 -- name: TouchConversation :execrows
--- The conversation, when it is still the user's, changed with this answer.
-UPDATE "AiConversation" SET "updatedAt" = atlas_now() + interval '1 millisecond'
+-- The conversation, when it is still the user's, changed with the answer
+-- stored at the time at.
+UPDATE "AiConversation" SET "updatedAt" = GREATEST("updatedAt", sqlc.arg(at)::timestamp)
  WHERE "id" = sqlc.arg(id) AND "userId" = sqlc.arg(user_id);
-
--- name: CreateMessage :exec
--- A message of the turn: the user's at the transaction's time (answered: the
--- answer is stored with it), the answer (later = 1) a millisecond after.
-INSERT INTO "AiMessage" ("id", "conversationId", "role", "content", "metadataJson", "createdAt", "replyState")
-VALUES (sqlc.arg(id), sqlc.arg(conversation_id), sqlc.arg(role)::text, sqlc.arg(content), sqlc.arg(metadata_json),
-        atlas_now() + sqlc.arg(later)::int * interval '1 millisecond',
-        CASE WHEN sqlc.arg(role)::text = 'user' THEN 'answered' END);
-
--- name: AnswerOfUser :one
--- A stored answer of one of the user's conversations (the replay of a
--- repeated request).
-SELECT m."conversationId", m."content", m."metadataJson" FROM "AiMessage" m
-  JOIN "AiConversation" c ON c."id" = m."conversationId" AND c."userId" = sqlc.arg(user_id)
- WHERE m."id" = sqlc.arg(id) AND m."role" = 'assistant';
 
 -- name: ConversationsOfUser :many
 -- The user's conversations, the latest changed first, each with its last
@@ -61,8 +33,9 @@ SELECT c."id", c."title", c."updatedAt", last."content" AS last_content, last."r
 
 -- name: MessagesOfConversation :many
 -- The newest messages of a conversation of the user's, the newest first
--- (the caller shows them oldest first).
-SELECT m."id", m."role", m."content", m."metadataJson", m."createdAt" FROM "AiMessage" m
+-- (the caller shows them oldest first), each user message with the state
+-- of its answer.
+SELECT m."id", m."role", m."content", m."metadataJson", m."createdAt", m."replyState" FROM "AiMessage" m
   JOIN "AiConversation" c ON c."id" = m."conversationId"
  WHERE m."conversationId" = sqlc.arg(conversation_id) AND c."userId" = sqlc.arg(user_id)
  ORDER BY m."createdAt" DESC, m."id" DESC LIMIT sqlc.arg(row_limit);

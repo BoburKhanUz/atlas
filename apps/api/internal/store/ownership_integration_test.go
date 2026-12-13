@@ -36,7 +36,8 @@ func TestQueriesByIdReachOnlyTheUsersOwnRows(t *testing.T) {
 	exec(`INSERT INTO "WardrobeItem" ("id","userId","category","updatedAt") VALUES ('item_1','u_owner','shirt',now())`)
 	exec(`INSERT INTO "WardrobeImage" ("id","wardrobeItemId","storageKey") VALUES ('img_1','item_1','users/u_owner/a.jpg')`)
 	exec(`INSERT INTO "AiConversation" ("id","userId","updatedAt") VALUES ('conv_1','u_owner',now())`)
-	exec(`INSERT INTO "AiMessage" ("id","conversationId","role","content") VALUES ('msg_1','conv_1','assistant','salom')`)
+	exec(`INSERT INTO "AiMessage" ("id","conversationId","role","content","replyState") VALUES ('msg_0','conv_1','user','salom','answered')`)
+	exec(`INSERT INTO "AiMessage" ("id","conversationId","role","content","createdAt") VALUES ('msg_1','conv_1','assistant','salom',now() + interval '1 second')`)
 	q := store.New(pool)
 
 	t.Run("images", func(t *testing.T) {
@@ -51,21 +52,23 @@ func TestQueriesByIdReachOnlyTheUsersOwnRows(t *testing.T) {
 	})
 
 	t.Run("messages", func(t *testing.T) {
-		recent, err := q.RecentMessages(ctx, store.RecentMessagesParams{ConversationID: "conv_1", UserID: "u_other", RowLimit: 10})
-		if err != nil || len(recent) != 0 {
-			t.Fatalf("recent messages for another user: %v, %v", recent, err)
+		if asked, err := q.AskedMessageOfUser(ctx, store.AskedMessageOfUserParams{UserID: "u_other", ID: "msg_0"}); !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("another user's message: %v, %v; want no rows", asked, err)
+		}
+		if _, err := q.LockAskedMessageOfUser(ctx, store.LockAskedMessageOfUserParams{UserID: "u_other", ID: "msg_0"}); !errors.Is(err, pgx.ErrNoRows) {
+			t.Fatalf("another user locked the message: %v; want no rows", err)
 		}
 		shown, err := q.MessagesOfConversation(ctx, store.MessagesOfConversationParams{ConversationID: "conv_1", UserID: "u_other", RowLimit: 10})
 		if err != nil || len(shown) != 0 {
 			t.Fatalf("messages for another user: %v, %v", shown, err)
 		}
 		own, err := q.MessagesOfConversation(ctx, store.MessagesOfConversationParams{ConversationID: "conv_1", UserID: "u_owner", RowLimit: 10})
-		if err != nil || len(own) != 1 {
+		if err != nil || len(own) != 2 {
 			t.Fatalf("the owner's messages: %v, %v", own, err)
 		}
-		recent, err = q.RecentMessages(ctx, store.RecentMessagesParams{ConversationID: "conv_1", UserID: "u_owner", RowLimit: 10})
-		if err != nil || len(recent) != 1 {
-			t.Fatalf("the owner's recent messages: %v, %v", recent, err)
+		asked, err := q.AskedMessageOfUser(ctx, store.AskedMessageOfUserParams{UserID: "u_owner", ID: "msg_0"})
+		if err != nil || asked.ID != "msg_0" || asked.Last == nil || *asked.Last {
+			t.Fatalf("the owner's message (not its conversation's last): %+v, %v", asked, err)
 		}
 	})
 

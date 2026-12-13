@@ -38,7 +38,6 @@ import 'package:atlas_api/src/model/conversation_list_response.dart';
 import 'package:atlas_api/src/model/conversation_list_response_conversations_inner.dart';
 import 'package:atlas_api/src/model/conversation_response.dart';
 import 'package:atlas_api/src/model/conversation_response_conversation.dart';
-import 'package:atlas_api/src/model/conversation_response_conversation_messages_inner.dart';
 import 'package:atlas_api/src/model/correction_log_entry.dart';
 import 'package:atlas_api/src/model/error_response.dart';
 import 'package:atlas_api/src/model/error_response_details_inner.dart';
@@ -104,10 +103,12 @@ import 'package:atlas_api/src/model/register_request.dart';
 import 'package:atlas_api/src/model/session_user.dart';
 import 'package:atlas_api/src/model/stylist_chat_request.dart';
 import 'package:atlas_api/src/model/stylist_chat_request_weather.dart';
-import 'package:atlas_api/src/model/stylist_chat_response.dart';
-import 'package:atlas_api/src/model/stylist_chat_response_context_summary.dart';
+import 'package:atlas_api/src/model/stylist_conversation_message.dart';
 import 'package:atlas_api/src/model/stylist_item.dart';
+import 'package:atlas_api/src/model/stylist_message_response.dart';
 import 'package:atlas_api/src/model/stylist_outfit.dart';
+import 'package:atlas_api/src/model/stylist_reply_state.dart';
+import 'package:atlas_api/src/model/stylist_user_message.dart';
 import 'package:atlas_api/src/model/wardrobe_item.dart';
 import 'package:atlas_api/src/model/wardrobe_item_patch_request.dart';
 import 'package:atlas_api/src/model/wardrobe_item_response.dart';
@@ -158,7 +159,6 @@ part 'serializers.g.dart';
   ConversationListResponseConversationsInner,
   ConversationResponse,
   ConversationResponseConversation,
-  ConversationResponseConversationMessagesInner,
   CorrectionLogEntry,
   ErrorResponse,
   ErrorResponseDetailsInner,
@@ -224,10 +224,12 @@ part 'serializers.g.dart';
   SessionUser,
   StylistChatRequest,
   StylistChatRequestWeather,
-  StylistChatResponse,
-  StylistChatResponseContextSummary,
+  StylistConversationMessage,
   StylistItem,
+  StylistMessageResponse,
   StylistOutfit,
+  StylistReplyState,
+  StylistUserMessage,
   WardrobeItem,
   WardrobeItemPatchRequest,
   WardrobeItemResponse,

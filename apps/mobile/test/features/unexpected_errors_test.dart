@@ -279,7 +279,9 @@ void main() {
       extra: [weatherClock],
       before: (h) {
         h.backend.script(P.weather, [JsonReply(200, weatherJson())]);
-        h.backend.handlers[P.chat] = (_) => broken ? bug() : JsonReply(200, chatJson('c1'));
+        h.backend.handlers[P.chat] = (_) => broken ? bug() : JsonReply(202, sentJson('c1', replyState: 'answered'));
+        h.backend.handlers['${P.conversations}/c1'] = (_) =>
+            JsonReply(200, conversationJson('c1', const [('user', 'Bugun nima kiyay?'), ('assistant', 'Oq ko‘ylak.')]));
       },
     );
     final chat = chatControllerProvider(newChatKey);
@@ -296,6 +298,8 @@ void main() {
     expect(await ctl.send('Bugun nima kiyay?'), SendResult.needsConfirmation);
     expect(await ctl.send('Bugun nima kiyay?', confirmResend: true), SendResult.sent);
     expect(c.read(chat).send, SendStatus.idle);
+    // The replayed message was answered meanwhile: the conversation is read for its answer.
+    await until(() => c.read(chat).messages.length == 2);
     expect(c.read(chat).messages.map((m) => m.role), ['user', 'assistant']);
   });
 

@@ -1,9 +1,10 @@
-// Real-backend integration for the AI stylist (Phase 3.8, Phase 4.2): new
-// and continued conversations, transcript order, list order, isolation
+// Real-backend integration for the AI stylist (Phase 3.8, Phase 4.2,
+// B12-2: the message is stored at once and the worker answers it): new and
+// continued conversations, transcript order, list order, isolation
 // (404), an unknown conversation id (404), an expired access token, an
 // over-long message, and a lost answer resolved by reading the server or by
 // a confirmed re-send with the same Idempotency-Key. Skipped unless
-// ATLAS_IT_BASE_URL is set (local, disposable backend — see
+// ATLAS_IT_BASE_URL is set (local, disposable backend with its worker — see
 // backend_session_test.dart). The local backend uses the mock AI provider,
 // so every answer is the deterministic "Demo rejim" text.
 import 'dart:io';
@@ -16,6 +17,7 @@ import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/stylist/data/stylist_repository.dart';
+import 'package:atlas_mobile/features/stylist/domain/conversation.dart';
 import 'package:atlas_mobile/features/stylist/presentation/chat_controller.dart';
 import 'package:atlas_mobile/features/stylist/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,6 +31,27 @@ import 'backend_wardrobe_test.dart' show attempt, failureWith;
 
 final _base = Platform.environment['ATLAS_IT_BASE_URL'];
 const _chatPath = '/api/v1/stylist/chat';
+
+/// The conversation [id] once no answer in it is being prepared (the
+/// worker answers in about a second with the mock provider).
+Future<Conversation> answered(StylistRepository repo, String id) async {
+  final until = DateTime.now().add(const Duration(seconds: 30));
+  while (true) {
+    final c = await repo.conversation(id);
+    if (!c.messages.any((m) => m.answering)) return c;
+    if (DateTime.now().isAfter(until)) fail('no answer within 30 s');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+  }
+}
+
+/// Waits until the chat shows no answer being prepared.
+Future<void> chatAnswered(ProviderContainer c) async {
+  final until = DateTime.now().add(const Duration(seconds: 30));
+  while (c.read(chatControllerProvider(newChatKey)).answering) {
+    if (DateTime.now().isAfter(until)) fail('no answer within 30 s');
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+  }
+}
 
 ProviderContainer appRun(Device d) {
   final c = ProviderContainer(
@@ -50,18 +73,17 @@ ProviderContainer appRun(Device d) {
 
 void main() {
   group('real backend: stylist', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
-    test('new conversation → the (mock) answer is stored as the assistant turn with the message', () async {
+    test('new conversation → the message is stored at once; the worker stores the (mock) answer after it', () async {
       final d = await registered();
-      final r = await StylistRepository(d.client)
-          .send(idempotencyKey: newIdempotencyKey(), message: 'Bugun nima kiyay?');
+      final repo = StylistRepository(d.client);
+      final r = await repo.send(idempotencyKey: newIdempotencyKey(), message: 'Bugun nima kiyay?');
       expect(r.conversationId, isNotEmpty);
-      expect(r.assistantMessage, startsWith('Demo rejim:'), reason: 'local backend: mock provider');
-      expect(r.contextSummary.wardrobeItemCount, 0);
-      final c = await StylistRepository(d.client).conversation(r.conversationId);
-      expect(c.messages.map((m) => (m.role, m.content)), [
-        ('user', 'Bugun nima kiyay?'),
-        ('assistant', r.assistantMessage),
-      ]);
+      expect(r.message.content, 'Bugun nima kiyay?');
+      expect(r.message.replyState, isNot(ReplyState.failed));
+      final c = await answered(repo, r.conversationId);
+      expect(c.messages.map((m) => (m.role, m.replyState)), [('user', ReplyState.answered), ('assistant', null)]);
+      expect(c.messages.first.id, r.message.id);
+      expect(c.messages.last.content, startsWith('Demo rejim:'), reason: 'local backend: mock provider');
       expect(c.title, 'Bugun nima kiyay?');
     });
 
@@ -69,14 +91,14 @@ void main() {
       final d = await registered();
       final repo = StylistRepository(d.client);
       final first = await repo.send(idempotencyKey: newIdempotencyKey(), message: 'Birinchi', occasion: 'work');
+      await answered(repo, first.conversationId);
       final second = await repo.send(
         idempotencyKey: newIdempotencyKey(),
         message: 'Ikkinchi',
         conversationId: first.conversationId,
       );
       expect(second.conversationId, first.conversationId);
-      expect(first.contextSummary.occasionProvided, isTrue);
-      final c = await repo.conversation(first.conversationId);
+      final c = await answered(repo, first.conversationId);
       expect(c.messages.map((m) => m.role), ['user', 'assistant', 'user', 'assistant']);
       expect(c.messages.where((m) => m.fromUser).map((m) => m.content), ['Birinchi', 'Ikkinchi']);
       final times = c.messages.map((m) => m.createdAt!).toList();
@@ -87,9 +109,12 @@ void main() {
       final d = await registered();
       final repo = StylistRepository(d.client);
       final a = (await repo.send(idempotencyKey: newIdempotencyKey(), message: 'A suhbat')).conversationId;
+      await answered(repo, a);
       final b = (await repo.send(idempotencyKey: newIdempotencyKey(), message: 'B suhbat')).conversationId;
+      await answered(repo, b);
       expect((await repo.conversations()).map((c) => c.id), [b, a]);
       await repo.send(idempotencyKey: newIdempotencyKey(), message: 'A davomi', conversationId: a);
+      await answered(repo, a);
       final list = await repo.conversations();
       expect(list.map((c) => c.id), [a, b]);
       expect(list.first.lastMessage, isNotNull);
@@ -99,6 +124,7 @@ void main() {
       final owner = await registered();
       final ownerRepo = StylistRepository(owner.client);
       final id = (await ownerRepo.send(idempotencyKey: newIdempotencyKey(), message: 'Maxfiy savol')).conversationId;
+      await answered(ownerRepo, id);
       final stranger = await registered();
       final repo = StylistRepository(stranger.client);
       expect(await attempt(() => repo.conversation(id)), failureWith(ApiErrorCode.notFound, 404));
@@ -128,12 +154,13 @@ void main() {
       c.listen(chatControllerProvider(newChatKey), (_, _) {});
       final chat = c.read(chatControllerProvider(newChatKey).notifier);
       await chat.send('Birinchi');
+      await chatAnswered(c);
       d.apiAdapter.loseResponse = (o) => o.method == 'POST' && o.uri.path == _chatPath;
       expect(await chat.send('Ikkinchi'), SendResult.unknown);
       d.apiAdapter.loseResponse = null;
       expect(await chat.send('Ikkinchi', confirmResend: true), SendResult.sent);
       final id = c.read(chatControllerProvider(newChatKey)).conversationId!;
-      final stored = (await StylistRepository(d.client).conversation(id)).messages;
+      final stored = (await answered(StylistRepository(d.client), id)).messages;
       expect(stored.where((m) => m.fromUser).map((m) => m.content), ['Birinchi', 'Ikkinchi'], reason: 'stored once');
       expect(stored, hasLength(4));
     });
@@ -158,9 +185,11 @@ void main() {
       c.listen(chatControllerProvider(newChatKey), (_, _) {});
       final chat = c.read(chatControllerProvider(newChatKey).notifier);
       await chat.send('Birinchi');
+      await chatAnswered(c);
       d.apiAdapter.loseResponse = (o) => o.method == 'POST' && o.uri.path == _chatPath;
       expect(await chat.send('Ikkinchi'), SendResult.unknown);
       d.apiAdapter.loseResponse = null;
+      await answered(StylistRepository(d.client), c.read(chatControllerProvider(newChatKey)).conversationId!);
       await chat.refresh();
       final s = c.read(chatControllerProvider(newChatKey));
       expect(s.messages.map((m) => m.role), [
@@ -196,7 +225,7 @@ void main() {
       expect(e.refreshCalls, 1);
       expect(e.apiAdapter.counts[_chatPath], 2, reason: '401, then the re-sent message');
       expect(
-        (await StylistRepository(e.client).conversation(r.conversationId)).messages,
+        (await answered(StylistRepository(e.client), r.conversationId)).messages,
         hasLength(2),
         reason: 'stored once',
       );

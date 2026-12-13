@@ -96,7 +96,7 @@ func (s *Service) Answer(ctx context.Context, messageID string, last bool) error
 	var data loaded
 	err = pgx.BeginTxFunc(ctx, s.c.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) (err error) {
 		q := store.New(tx)
-		if data, err = s.load(ctx, q, m.UserId, nil); err != nil {
+		if data, err = s.load(ctx, q, m.UserId); err != nil {
 			return err
 		}
 		rows, err := q.HistoryBefore(ctx, store.HistoryBeforeParams{ConversationID: m.ConversationId, CreatedAt: m.CreatedAt, ID: m.ID, RowLimit: historyRows})
@@ -138,10 +138,11 @@ func (s *Service) Answer(ctx context.Context, messageID string, last bool) error
 	// provider again), and on the last attempt the message ends failed
 	// rather than waiting for ever.
 	return s.retry(ctx, m, last, s.inMessage(ctx, m, "", func(q *store.Queries) error {
-		if err := q.CreateAnswer(ctx, store.CreateAnswerParams{ID: platform.NewID(), Content: t.text, MetadataJson: string(meta), AskedID: m.ID}); err != nil {
+		at, err := q.CreateAnswer(ctx, store.CreateAnswerParams{ID: platform.NewID(), Content: t.text, MetadataJson: string(meta), AskedID: m.ID})
+		if err != nil {
 			return err
 		}
-		if _, err := q.TouchConversation(ctx, store.TouchConversationParams{ID: m.ConversationId, UserID: m.UserId}); err != nil {
+		if _, err := q.TouchConversation(ctx, store.TouchConversationParams{ID: m.ConversationId, UserID: m.UserId, At: at}); err != nil {
 			return err
 		}
 		return q.EndAskedMessage(ctx, store.EndAskedMessageParams{ID: m.ID, State: ReplyAnswered})

@@ -284,6 +284,7 @@ abstract final class P {
   static const chat = '/api/v1/stylist/chat';
   static const conversations = '/api/v1/stylist/conversations';
   static String answerOutfit(String messageId) => '/api/v1/stylist/messages/$messageId/outfit';
+  static String retry(String messageId) => '/api/v1/stylist/messages/$messageId/retry';
   static const profile = '/api/v1/profile';
   static const colorProfile = '/api/v1/color-profile';
   static const analyze = '/api/v1/color-profile/analyze';

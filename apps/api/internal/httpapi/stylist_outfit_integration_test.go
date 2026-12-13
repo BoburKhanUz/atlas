@@ -331,8 +331,7 @@ func TestSavingAnAnswerNeedsASessionConsentAndTheSameOrigin(t *testing.T) {
 func TestAChatAnswerShowsTheItemsItNamed(t *testing.T) {
 	t.Parallel()
 	w := newChatWorld(t, chatOptions{}, grounded())
-	first := w.chat(map[string]any{"message": "Bugun nima kiyay?"}, key(1))
-	w.is(first, http.StatusOK, "")
+	sent, _ := w.chat(map[string]any{"message": "Bugun nima kiyay?"})
 	stored := w.messages(w.user)
 	var meta struct {
 		IDs []string `json:"referencedItemIds"`
@@ -342,11 +341,13 @@ func TestAChatAnswerShowsTheItemsItNamed(t *testing.T) {
 	}
 	answerID := query[string](w.api, `SELECT m."id" FROM "AiMessage" m JOIN "AiConversation" c ON c."id" = m."conversationId"
 		WHERE c."userId" = $1 AND m."role" = 'assistant'`, w.user)
-	if first.text("messageId") != answerID {
-		t.Errorf("messageId %q, want the stored answer %q", first.text("messageId"), answerID)
+	messages := w.shown(w.m, sent.text("conversationId"))
+	answer := messages[1]
+	if answer["id"] != answerID {
+		t.Errorf("the answer %v, want the stored %q", answer["id"], answerID)
 	}
 	var shownIDs []string
-	for _, item := range first.body["items"].([]any) {
+	for _, item := range answer["items"].([]any) {
 		it := item.(map[string]any)
 		shownIDs = append(shownIDs, it["id"].(string))
 		if want := query[string](w.api, `SELECT "category" FROM "WardrobeItem" WHERE "id" = $1`, it["id"]); it["category"] != want {
@@ -357,15 +358,12 @@ func TestAChatAnswerShowsTheItemsItNamed(t *testing.T) {
 		t.Errorf("items %v, want the answer's %v in its order", shownIDs, meta.IDs)
 	}
 	// Two items are never an outfit (the closet has no dress).
-	if got := first.body["outfit"]; !reflect.DeepEqual(got, outfitOf(false, nil)) {
+	if got := answer["outfit"]; !reflect.DeepEqual(got, outfitOf(false, nil)) {
 		t.Errorf("outfit %v", got)
 	}
-	w.is(w.do(answerOutfitCall(w.m, answerID)), http.StatusBadRequest, "VALIDATION_ERROR")
-
-	// The replay shows the same.
-	replay := w.chat(map[string]any{"message": "Bugun nima kiyay?"}, key(1))
-	w.is(replay, http.StatusOK, "")
-	if !jsonEqual(replay.body, first.body) {
-		t.Errorf("replay %s, want %s", replay.raw, first.raw)
+	// The user's message shows nothing.
+	if items := messages[0]["items"].([]any); len(items) != 0 || !reflect.DeepEqual(messages[0]["outfit"], outfitOf(false, nil)) {
+		t.Errorf("the user's message shows %v", messages[0])
 	}
+	w.is(w.do(answerOutfitCall(w.m, answerID)), http.StatusBadRequest, "VALIDATION_ERROR")
 }

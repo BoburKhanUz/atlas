@@ -15,15 +15,15 @@ import (
 	"lookly/internal/golden"
 )
 
-// Every AI provider call leaves a record (B8.4): through the stylist chat
-// against a stand-in of OpenAI, a refused call and an answered one each
-// leave one, with the part, provider, model, outcome, error code and
+// Every AI provider call leaves a record (B8.4): through the stylist's
+// answer against a stand-in of OpenAI, a refused call and an answered one
+// each leave one, with the part, provider, model, outcome, error code and
 // tokens, and nothing of the user or the text.
 func TestEachAIProviderCallLeavesARecord(t *testing.T) {
 	t.Parallel()
 	w := newChatWorld(t, chatOptions{}, failsWith(http.StatusUnauthorized), grounded())
-	w.is(w.chat(map[string]any{"message": "Ertaga nima kiyay?"}, ""), http.StatusServiceUnavailable, "AI_UNAVAILABLE")
-	w.is(w.chat(map[string]any{"message": "Ertaga nima kiyay?"}, ""), http.StatusOK, "")
+	// The job's first attempt is refused, its second answered.
+	w.chat(map[string]any{"message": "Ertaga nima kiyay?"})
 
 	records := aiCalls(t, w.api)
 	want := []string{
@@ -58,12 +58,16 @@ func aiCalls(t *testing.T, a *api) []map[string]any {
 	return records
 }
 
-// A provider slower than the stylist's turn: the turn's own time limit ends
-// the call, and its record is a timeout (not a user who left).
-func TestACallTheTurnsTimeLimitEndsIsRecordedAsATimeout(t *testing.T) {
+// A provider slower than the stylist's attempt: the attempt's own time
+// limit ends the call, and its record is a timeout (not a caller who left).
+func TestACallTheAttemptsTimeLimitEndsIsRecordedAsATimeout(t *testing.T) {
 	t.Parallel()
 	w := newChatWorld(t, chatOptions{deadline: 1500 * time.Millisecond, delay: 3 * time.Second}, grounded())
-	w.is(w.chat(map[string]any{"message": "Salom"}, ""), http.StatusServiceUnavailable, "AI_UNAVAILABLE")
+	sent := w.send(map[string]any{"message": "Salom"}, "")
+	w.is(sent, http.StatusAccepted, "")
+	if err := w.stylist.Answer(context.Background(), sentMessage(t, sent)["id"].(string), true); err != nil {
+		t.Fatal(err)
+	}
 	want := "[map[costUsd:<nil> errorCode:timeout feature:stylist_chat inputTokens:<nil> model:gpt-stylist-test outcome:timeout outputTokens:<nil> provider:openai]]"
 	if got := fmt.Sprint(aiCalls(t, w.api)); got != want {
 		t.Errorf("records %s, want %s", got, want)
@@ -74,7 +78,7 @@ func TestACallTheTurnsTimeLimitEndsIsRecordedAsATimeout(t *testing.T) {
 func TestTheMockLeavesNoRecord(t *testing.T) {
 	t.Parallel()
 	w := newChatWorld(t, chatOptions{mock: true})
-	w.is(w.chat(map[string]any{"message": "Salom"}, ""), http.StatusOK, "")
+	w.chat(map[string]any{"message": "Salom"})
 	if got := aiCalls(t, w.api); len(got) != 0 {
 		t.Errorf("the mock left records: %v", got)
 	}

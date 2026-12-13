@@ -54,32 +54,6 @@ func (q *Queries) AnswerItems(ctx context.Context, arg AnswerItemsParams) ([]Ans
 	return items, nil
 }
 
-const answerOfUser = `-- name: AnswerOfUser :one
-SELECT m."conversationId", m."content", m."metadataJson" FROM "AiMessage" m
-  JOIN "AiConversation" c ON c."id" = m."conversationId" AND c."userId" = $1
- WHERE m."id" = $2 AND m."role" = 'assistant'
-`
-
-type AnswerOfUserParams struct {
-	UserID string
-	ID     string
-}
-
-type AnswerOfUserRow struct {
-	ConversationId string
-	Content        string
-	MetadataJson   string
-}
-
-// A stored answer of one of the user's conversations (the replay of a
-// repeated request).
-func (q *Queries) AnswerOfUser(ctx context.Context, arg AnswerOfUserParams) (AnswerOfUserRow, error) {
-	row := q.db.QueryRow(ctx, answerOfUser, arg.UserID, arg.ID)
-	var i AnswerOfUserRow
-	err := row.Scan(&i.ConversationId, &i.Content, &i.MetadataJson)
-	return i, err
-}
-
 const conversationOfUser = `-- name: ConversationOfUser :one
 
 SELECT "id", "title", "createdAt", "updatedAt" FROM "AiConversation"
@@ -165,61 +139,6 @@ func (q *Queries) ConversationsOfUser(ctx context.Context, arg ConversationsOfUs
 	return items, nil
 }
 
-const createConversation = `-- name: CreateConversation :exec
-INSERT INTO "AiConversation" ("id", "userId", "title", "contextJson", "createdAt", "updatedAt")
-VALUES ($1, $2, $3, $4, atlas_now(),
-        atlas_now() + interval '1 millisecond')
-`
-
-type CreateConversationParams struct {
-	ID          string
-	UserID      string
-	Title       *string
-	ContextJson string
-}
-
-// A new conversation; its last change is its first answer, a millisecond
-// after the user's message.
-func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversationParams) error {
-	_, err := q.db.Exec(ctx, createConversation,
-		arg.ID,
-		arg.UserID,
-		arg.Title,
-		arg.ContextJson,
-	)
-	return err
-}
-
-const createMessage = `-- name: CreateMessage :exec
-INSERT INTO "AiMessage" ("id", "conversationId", "role", "content", "metadataJson", "createdAt", "replyState")
-VALUES ($1, $2, $3::text, $4, $5,
-        atlas_now() + $6::int * interval '1 millisecond',
-        CASE WHEN $3::text = 'user' THEN 'answered' END)
-`
-
-type CreateMessageParams struct {
-	ID             string
-	ConversationID string
-	Role           string
-	Content        string
-	MetadataJson   string
-	Later          int32
-}
-
-// A message of the turn: the user's at the transaction's time (answered: the
-// answer is stored with it), the answer (later = 1) a millisecond after.
-func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) error {
-	_, err := q.db.Exec(ctx, createMessage,
-		arg.ID,
-		arg.ConversationID,
-		arg.Role,
-		arg.Content,
-		arg.MetadataJson,
-		arg.Later,
-	)
-	return err
-}
-
 const lockAnswerOfUser = `-- name: LockAnswerOfUser :one
 SELECT m."id", m."content", m."metadataJson" FROM "AiMessage" m
   JOIN "AiConversation" c ON c."id" = m."conversationId" AND c."userId" = $1
@@ -248,7 +167,7 @@ func (q *Queries) LockAnswerOfUser(ctx context.Context, arg LockAnswerOfUserPara
 }
 
 const messagesOfConversation = `-- name: MessagesOfConversation :many
-SELECT m."id", m."role", m."content", m."metadataJson", m."createdAt" FROM "AiMessage" m
+SELECT m."id", m."role", m."content", m."metadataJson", m."createdAt", m."replyState" FROM "AiMessage" m
   JOIN "AiConversation" c ON c."id" = m."conversationId"
  WHERE m."conversationId" = $1 AND c."userId" = $2
  ORDER BY m."createdAt" DESC, m."id" DESC LIMIT $3
@@ -266,10 +185,12 @@ type MessagesOfConversationRow struct {
 	Content      string
 	MetadataJson string
 	CreatedAt    time.Time
+	ReplyState   *string
 }
 
 // The newest messages of a conversation of the user's, the newest first
-// (the caller shows them oldest first).
+// (the caller shows them oldest first), each user message with the state
+// of its answer.
 func (q *Queries) MessagesOfConversation(ctx context.Context, arg MessagesOfConversationParams) ([]MessagesOfConversationRow, error) {
 	rows, err := q.db.Query(ctx, messagesOfConversation, arg.ConversationID, arg.UserID, arg.RowLimit)
 	if err != nil {
@@ -285,47 +206,8 @@ func (q *Queries) MessagesOfConversation(ctx context.Context, arg MessagesOfConv
 			&i.Content,
 			&i.MetadataJson,
 			&i.CreatedAt,
+			&i.ReplyState,
 		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
-const recentMessages = `-- name: RecentMessages :many
-SELECT m."role", m."content", m."metadataJson" FROM "AiMessage" m
-  JOIN "AiConversation" c ON c."id" = m."conversationId"
- WHERE m."conversationId" = $1 AND c."userId" = $2
- ORDER BY m."createdAt" DESC, m."id" DESC LIMIT $3
-`
-
-type RecentMessagesParams struct {
-	ConversationID string
-	UserID         string
-	RowLimit       int32
-}
-
-type RecentMessagesRow struct {
-	Role         string
-	Content      string
-	MetadataJson string
-}
-
-// The newest messages of a conversation of the user's, the newest first.
-func (q *Queries) RecentMessages(ctx context.Context, arg RecentMessagesParams) ([]RecentMessagesRow, error) {
-	rows, err := q.db.Query(ctx, recentMessages, arg.ConversationID, arg.UserID, arg.RowLimit)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []RecentMessagesRow
-	for rows.Next() {
-		var i RecentMessagesRow
-		if err := rows.Scan(&i.Role, &i.Content, &i.MetadataJson); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -390,18 +272,20 @@ func (q *Queries) SetMessageMetadata(ctx context.Context, arg SetMessageMetadata
 }
 
 const touchConversation = `-- name: TouchConversation :execrows
-UPDATE "AiConversation" SET "updatedAt" = atlas_now() + interval '1 millisecond'
- WHERE "id" = $1 AND "userId" = $2
+UPDATE "AiConversation" SET "updatedAt" = GREATEST("updatedAt", $1::timestamp)
+ WHERE "id" = $2 AND "userId" = $3
 `
 
 type TouchConversationParams struct {
+	At     time.Time
 	ID     string
 	UserID string
 }
 
-// The conversation, when it is still the user's, changed with this answer.
+// The conversation, when it is still the user's, changed with the answer
+// stored at the time at.
 func (q *Queries) TouchConversation(ctx context.Context, arg TouchConversationParams) (int64, error) {
-	result, err := q.db.Exec(ctx, touchConversation, arg.ID, arg.UserID)
+	result, err := q.db.Exec(ctx, touchConversation, arg.At, arg.ID, arg.UserID)
 	if err != nil {
 		return 0, err
 	}

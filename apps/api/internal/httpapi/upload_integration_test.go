@@ -932,10 +932,9 @@ func TestUploadThatCannotBeProcessedInTimeLeavesNothing(t *testing.T) {
 }
 
 // The upload and the selfie have their own budget: a body up to 10 MB and
-// time for a slow connection; the stylist chat has time for the model
-// (50 s) inside the server's 60 s write timeout; every other route keeps
-// the defaults.
-func TestOnlyTheUploadsAndTheChatHaveALargerBudget(t *testing.T) {
+// time for a slow connection; every other route keeps the defaults (the
+// stylist chat too: the worker answers it, B12 part 2).
+func TestOnlyTheUploadsHaveALargerBudget(t *testing.T) {
 	t.Parallel()
 	// The Next.js API's sizes, and a minute and a half for a phone on a
 	// slow connection.
@@ -948,8 +947,6 @@ func TestOnlyTheUploadsAndTheChatHaveALargerBudget(t *testing.T) {
 		switch pattern {
 		case "POST /api/v1/wardrobe/items", "POST /api/v1/color-profile/analyze":
 			wantBody, wantTimeout = httpapi.UploadBodyLimit, httpapi.UploadTimeout
-		case "POST /api/v1/stylist/chat":
-			wantTimeout = 55 * time.Second
 		}
 		if body != wantBody || timeout != wantTimeout {
 			t.Errorf("%s: %d bytes in %s", pattern, body, timeout)

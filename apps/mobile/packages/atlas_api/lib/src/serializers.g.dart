@@ -36,7 +36,6 @@ Serializers _$serializers =
           ..add(ConversationListResponseConversationsInner.serializer)
           ..add(ConversationResponse.serializer)
           ..add(ConversationResponseConversation.serializer)
-          ..add(ConversationResponseConversationMessagesInner.serializer)
           ..add(CorrectionLogEntry.serializer)
           ..add(ErrorResponse.serializer)
           ..add(ErrorResponseCodeEnum.serializer)
@@ -119,10 +118,13 @@ Serializers _$serializers =
           ..add(SessionUser.serializer)
           ..add(StylistChatRequest.serializer)
           ..add(StylistChatRequestWeather.serializer)
-          ..add(StylistChatResponse.serializer)
-          ..add(StylistChatResponseContextSummary.serializer)
+          ..add(StylistConversationMessage.serializer)
+          ..add(StylistConversationMessageReplyStateEnum.serializer)
           ..add(StylistItem.serializer)
+          ..add(StylistMessageResponse.serializer)
           ..add(StylistOutfit.serializer)
+          ..add(StylistReplyState.serializer)
+          ..add(StylistUserMessage.serializer)
           ..add(WardrobeItem.serializer)
           ..add(WardrobeItemPatchRequest.serializer)
           ..add(WardrobeItemPatchRequestCategoryEnum.serializer)
@@ -174,10 +176,6 @@ Serializers _$serializers =
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(ConversationListResponseConversationsInner)]),
             () => ListBuilder<ConversationListResponseConversationsInner>(),
-          )
-          ..addBuilderFactory(
-            const FullType(BuiltList, const [const FullType(ConversationResponseConversationMessagesInner)]),
-            () => ListBuilder<ConversationResponseConversationMessagesInner>(),
           )
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(CorrectionLogEntry)]),
@@ -281,8 +279,8 @@ Serializers _$serializers =
           )
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
           ..addBuilderFactory(
-            const FullType(BuiltList, const [const FullType(StylistItem)]),
-            () => ListBuilder<StylistItem>(),
+            const FullType(BuiltList, const [const FullType(StylistConversationMessage)]),
+            () => ListBuilder<StylistConversationMessage>(),
           )
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(StylistItem)]),

@@ -22,12 +22,14 @@ abstract final class StylistLimits {
 /// Stylist operations of docs/api/openapi.json. Every method throws
 /// `ApiFailure`. [send] is ONE request and is never retried automatically;
 /// its Idempotency-Key lets an explicit re-send of the same request return
-/// the stored answer instead of storing the message twice.
+/// the stored message instead of storing it twice. The server stores the
+/// message and answers at once (202); the worker prepares the answer, which
+/// [conversation] shows once it is there (docs/plan/B12-2.md).
 class StylistRepository {
   StylistRepository(this._client);
   final AtlasApiClient _client;
 
-  Future<StylistReply> send({
+  Future<SentMessage> send({
     required String message,
     required String idempotencyKey,
     String? conversationId,
@@ -54,19 +56,14 @@ class StylistRepository {
     final r = await _client.call(
       (api) => api.getStylistApi().stylistChat(stylistChatRequest: request, idempotencyKey: idempotencyKey),
     );
-    final summary = r.contextSummary;
-    return StylistReply(
-      conversationId: r.conversationId,
-      messageId: r.messageId,
-      assistantMessage: r.assistantMessage,
-      items: _itemsOf(r.items),
-      outfit: _outfitOf(r.outfit),
-      contextSummary: StylistContextSummary(
-        wardrobeItemCount: summary.wardrobeItemCount,
-        weatherProvided: summary.weatherProvided,
-        occasionProvided: summary.eventProvided,
-      ),
-    );
+    return _sentOf(r);
+  }
+
+  /// Asks again for the answer to the failed message [messageId], the
+  /// conversation's last (202).
+  Future<SentMessage> retry(String messageId) async {
+    final r = await _client.call((api) => api.getStylistApi().retryStylistMessage(id: messageId));
+    return _sentOf(r);
   }
 
   Future<List<ConversationSummary>> conversations() async {
@@ -81,7 +78,7 @@ class StylistRepository {
     final c = (await _client.call((api) => api.getStylistApi().getConversation(id: id))).conversation;
     return Conversation(
       id: c.id,
-      title: c.title.text,
+      title: c.title,
       messages: [
         for (final m in c.messages)
           ChatMessage(
@@ -91,6 +88,14 @@ class StylistRepository {
             createdAt: m.createdAt,
             items: _itemsOf(m.items),
             outfit: _outfitOf(m.outfit),
+            replyState: switch (m.replyState) {
+              StylistConversationMessageReplyStateEnum.answering => ReplyState.answering,
+              StylistConversationMessageReplyStateEnum.answered => ReplyState.answered,
+              StylistConversationMessageReplyStateEnum.failed => ReplyState.failed,
+              // A state a newer server adds: shown as answered (no polling, no retry).
+              _ when m.replyState != null => ReplyState.answered,
+              _ => null,
+            },
           ),
       ],
     );
@@ -103,6 +108,22 @@ class StylistRepository {
     return r.outfit.id;
   }
 }
+
+SentMessage _sentOf(StylistMessageResponse r) => SentMessage(
+  conversationId: r.conversationId,
+  message: ChatMessage(
+    id: r.message.id,
+    role: 'user',
+    content: r.message.content,
+    createdAt: r.message.createdAt,
+    replyState: switch (r.message.replyState) {
+      StylistReplyState.answering => ReplyState.answering,
+      StylistReplyState.failed => ReplyState.failed,
+      // Answered, or a state a newer server adds: nothing to wait for.
+      _ => ReplyState.answered,
+    },
+  ),
+);
 
 List<StylistItem> _itemsOf(Iterable<gen.StylistItem> items) => [
   for (final i in items)

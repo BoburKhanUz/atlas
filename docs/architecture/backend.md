@@ -587,7 +587,7 @@ memory.
 
 ## AI
 
-Built in stage B6 (`docs/plan/B6.md`). The stylist's answer and the outfit explanation stay in the request (ADR 0011); the upload's garment analysis runs in the worker since B12 part 1 (`docs/plan/B12.md`, ADR 0011's update).
+Built in stage B6 (`docs/plan/B6.md`). The outfit explanation stays in the request (ADR 0011); the upload's garment analysis runs in the worker since B12 part 1 (`docs/plan/B12.md`, ADR 0011's update) and the stylist's answer since B12 part 2 (`docs/plan/B12-2.md`).
 
 - **Providers** (`internal/ai`): `Client` gives a feature its text or vision provider
   from the settings (Gemini, OpenAI or the mock), with one retry, a deadline per call
@@ -625,21 +625,44 @@ Built in stage B6 (`docs/plan/B6.md`). The stylist's answer and the outfit expla
   (no English catalog words, no Cyrillic). Any failure, the mock, the rollout or the
   day's quota (30) gives the engine's own order and explanations: generation never
   fails because of it. `fallback` in the answer says which.
-- **Stylist chat** (`stylist.Service`, `POST /api/v1/stylist/chat`): the conversation's
-  owner (else 404, never a new one), the `Idempotency-Key` (judged after the body;
-  claimed before any AI work; the hash is the Next.js `jsonRequestHash`), a bounded
-  context (at most 40 items as W1…Wn with catalog values only, never ids or stored free
-  text; the engine's top 3 candidates for the event's occasion and a complete weather;
-  the preferences; the colour profile's summary; the last 12 meaningful messages), the
-  rollout (off: `AI_UNAVAILABLE` without a call), the mock (labelled "Demo rejim:", no
-  quota) or the day's quota (50) and the provider with the prompt of version v2. The
-  answer is validated and its references checked; unknown references get one
-  correction, malformed output none; 50 s for the whole turn. References become item
-  names. The user's message and the answer are stored in one transaction that also
-  completes the key; any failure stores nothing, gives the call back and releases the
-  key (`AI_UNAVAILABLE` 503 with `Retry-After: 15`, `AI_QUOTA_EXCEEDED` 429 to the
-  next Tashkent midnight). The list shows the 50 latest changed conversations with
-  their last message; a conversation shows its newest 1000 messages, oldest first.
+- **Stylist chat** (`stylist.Service`, `POST /api/v1/stylist/chat`, B12-2,
+  `docs/plan/B12-2.md`): the request stores the message and the worker answers it.
+  - *Admission* (`Accept`): the conversation's owner (else 404, never a new one),
+    the `Idempotency-Key` (judged after the body; the hash is the Next.js
+    `jsonRequestHash`; a replay answers 202 with the message as it is now), one
+    answer at a time in a conversation (its last message still `answering`:
+    409 `CONFLICT`), at most `MaxAnsweringPerUser` (3) of the user's messages
+    waiting (429 `RATE_LIMITED`), the rollout (off: `AI_UNAVAILABLE` 503 with
+    `Retry-After: 15`, nothing stored) and the day's quota (50; the mock takes
+    none; over it `AI_QUOTA_EXCEEDED` 429 to the next Tashkent midnight). The
+    message (`replyState` `answering`, with its event and weather), the key's
+    completion and its River job (`stylist` queue) are written in one
+    transaction; any failure stores nothing and gives the unit back. The answer
+    is 202 with the conversation id and the message.
+  - *The answer* (`Answer`, the worker; `jobs.StylistMaxAttempts` 3 attempts of
+    at most the stylist's 50 s deadline plus 30 s each): a bounded context read
+    when the job runs (at most 40 items as W1…Wn with catalog values only, never
+    ids or stored free text; the engine's top 3 candidates for the event's
+    occasion and a complete weather; the preferences; the colour profile's
+    summary; the last 12 meaningful messages), the mock (labelled "Demo rejim:")
+    or the provider with the prompt of version v2. The answer is validated and
+    its references checked; unknown references get one correction. The answer
+    is stored and the message ends `answered` in one transaction. A provider
+    failure worth trying again is returned for the next attempt; a malformed or
+    filtered answer, a contract-breaking one, the last attempt, or the stylist
+    switched off meanwhile ends the message `failed` and gives its unit back,
+    once, in the same transaction.
+  - *Again* (`Retry`, `POST /api/v1/stylist/messages/{id}/retry`): only the
+    user's message whose answer failed and that is its conversation's last
+    (else 404 / 409); the same admission rules and a new unit; the message goes
+    back to `answering` with a new job. 202 with the message.
+  - *Abandoned answers* (`EndAbandoned`, the worker's periodic job
+    `stylist_end_abandoned_answers`): a message still
+    `answering` 10 minutes after it was sent or retried, with no job that can
+    still run, ends `failed` with its unit back.
+  - The list shows the 50 latest changed conversations with their last message;
+    a conversation shows its newest 1000 messages, oldest first, each user
+    message with its `replyState`.
 - **Colour profile** (`color.Service`, `/api/v1/color-profile`): a selfie (JPEG, PNG
   or WebP, at most 8 MB, shortest side at least 256) becomes a canvas in memory
   (`imaging.Processor.Canvas`: upright, within 320 pixels, on grey), is analysed by

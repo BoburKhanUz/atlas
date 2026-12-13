@@ -445,31 +445,33 @@ Three distinct situations:
   - The Stylist tab lists the 50 most recent conversations (title, last message, relative time) and has "Yangi suhbat" (new chat). It has loading, empty, error and offline states.
   - The chat (`/stylist/chat/:id`, `/stylist/new`) shows:
     - the history from the server;
-    - plain, selectable text and a typing indicator;
+    - plain, selectable text, and a typing indicator while an answer is prepared;
+    - "Javob olinmadi" under a message whose answer failed, with "Qayta urinish" on the conversation's last message (B12-2);
     - a reversed list, so new messages come into view on their own;
     - a keyboard-safe composer with a 1–2000 character limit (trimmed, counted like the server; the counter shows from 1800);
     - optional occasion chips, sent as `event`;
-    - the context line from `contextSummary`;
     - a one-line notice that the stylist may remember preferences mentioned in the chat (the backend extracts "memories").
   - Home has a "Stilistdan so‘rang" card. A new chat offers four starter questions; a tap only fills the composer, nothing is sent until Send. The character counter appears only near the 2000 limit.
 - **Context:** weather is attached only when the 3.7 weather is **fresh**; stale weather is never sent. Wardrobe and profile context are added by the server.
 - **Sending (`ChatController`):**
   - One `POST /stylist/chat` per explicit send, never retried automatically. Each send carries an Idempotency-Key; a confirmed re-send of a message whose outcome was unknown repeats it with the same key. A double tap sends one request.
+  - The server stores the message and answers `202` at once (B12-2, `docs/plan/B12-2.md`); its worker prepares the answer. The message shows at once with its state `answering`, and the draft clears.
+  - While a message waits for its answer, the open conversation is read again after 1 s, then waits doubling up to 5 s, until the answer (or "Javob olinmadi") is there; nothing more is sent meanwhile (the server allows one answer at a time in a conversation). Closing the chat stops the reads; reopening it resumes them. A 404 on such a read shows the conversation as gone.
+  - "Qayta urinish" (`POST /stylist/messages/{id}/retry`) is offered only on the conversation's last message when its answer failed, one at a time; its refusal is shown above the composer. A refusal with `CONFLICT`, or a lost answer, reads the conversation at once.
   - The draft stays in the composer until the server confirms. 401 uses the session layer.
-  - A 4xx means nothing was stored: the draft stays and sending again is safe.
+  - A 4xx means nothing was stored: the draft stays and sending again is safe. `CONFLICT` (an answer is being prepared, e.g. from another device) reads the conversation at once; `RATE_LIMITED` means three answers are already being prepared.
   - **Lost answer** (timeout, connection, 5xx): the outcome is *unknown*.
     - Nothing is re-sent and nothing is matched.
     - "Suhbatni yangilash" (refresh) replaces the local transcript with the server's, exactly. A new chat with no id yet offers the conversation list instead.
     - Sending again needs explicit confirmation, and the dialog warns it may duplicate.
-  - If the server answers with a different conversation id (an unknown or foreign id makes it start a new conversation), the app switches to that id and says so.
-- **AI receive timeout:** `POST /stylist/chat`, `POST /outfits/generate` and the upload `POST /wardrobe/items` wait up to 70 s (`NetworkTimeouts.ai`). That is longer than the server takes for a chat (55 s, `ChatTimeout`) and a generation (its 30 s request limit, `RequestTimeout`); the server allows an upload 90 s (`UploadTimeout`), so on a very slow upload the app stops waiting first, and Retry gets the stored item back with the same key. `AtlasAiTimeoutInterceptor` matches method and exact path; every other request keeps 20 s, and retry rules are unchanged (none of the three POSTs is retried automatically).
+  - The server answers 404 for an unknown or foreign conversation id. As a safeguard, if it ever answered with a different conversation id, the app would switch to that id and say so.
+- **AI receive timeout:** `POST /outfits/generate` and the upload `POST /wardrobe/items` wait up to 70 s (`NetworkTimeouts.ai`). That is longer than a generation takes (its 30 s request limit, `RequestTimeout`); the server allows an upload 90 s (`UploadTimeout`), so on a very slow upload the app stops waiting first, and Retry gets the stored item back with the same key. The stylist chat keeps the normal 20 s: the server answers it at once (B12-2). `AtlasAiTimeoutInterceptor` matches method and exact path; every other request keeps 20 s, and retry rules are unchanged (neither POST is retried automatically).
 - **Privacy:**
   - Message text, answers, weather values and tokens are never logged.
   - Conversation ids are redacted in logged paths (`/stylist/conversations/[id]`).
   - Messages live in memory only, per screen, never on the device. There is no analytics.
 - **Contract follow-ups (backend, not done here):**
   - A flag on the stored AI fallback answer.
-  - A 404 for an unknown or foreign `conversationId` instead of silently starting a new conversation.
   - Delete/rename and pagination for conversations.
   - Streaming.
 

@@ -39,10 +39,10 @@ Data rules:
 | auth | anonymous `401`; register (or log in to the dedicated account); `me` |
 | wardrobe upload and vision | 3 synthetic garments (rendered by `synthetic-vision.ts`), each accepted (202) and analysed by the worker (B12); the smoke waits until each is an item. Mock: exact categories. Real: an upload the provider rejects (`rejected`, not a garment) is accepted and annotated. |
 | colour profile | synthetic selfie, deterministic (no provider): `spring` / `warm` |
-| stylist | `200` with a non-empty answer. `503 AI_UNAVAILABLE` fails with the hint "feature off or user outside the rollout". |
+| stylist | accepted (`202`, the message `answering`) and answered by the worker (B12 part 2); the smoke waits until the message is `answered` and the answer is non-empty (`failed` fails the step). `503 AI_UNAVAILABLE` fails with the hint "feature off or user outside the rollout". |
 | outfit generation and AI explanation | `200`; every outfit has an explanation. Mock: `fallback: true` (deterministic). Real: `fallback: false` expected (soft assertion, reported). |
 | failure behaviour | empty message → `400 VALIDATION_ERROR`; a non-image → controlled 4xx. No public error contains a provider name, key, stack or database detail. |
-| monitoring, quota and privacy | with `STAGING_SMOKE_LOG_FILE`: `ai.request` events for all three features in the run window; providers match the mode; an AI provider's quota charged 0 for mock and > 0 for real, and the colour analysis counted once (its daily limit applies in either mode, B6); the user's email, password, ids, conversation id and message text appear nowhere in the log. Without a log file, the step is skipped and annotated. |
+| monitoring, quota and privacy | with `STAGING_SMOKE_LOG_FILE` (the server's and the worker's lines: the analysis and the stylist's answer are the worker's): `ai.request` events for all three features in the run window; providers match the mode; an AI provider's quota charged 0 for mock and > 0 for real, and the colour analysis counted once (its daily limit applies in either mode, B6); the user's email, password, ids, conversation and message ids and message text appear nowhere in the log. Without a log file, the step is skipped and annotated. |
 | cleanup | deletes the fresh account, or the dedicated account's items and colour profile |
 
 ### Mock vs real

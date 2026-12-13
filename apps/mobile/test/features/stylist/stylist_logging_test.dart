@@ -14,6 +14,16 @@ import '../../support/fake_session.dart';
 import '../outfits/outfit_fixtures.dart' show weatherJson;
 import 'stylist_fixtures.dart';
 
+/// Waits until the read of an answered message's conversation has brought
+/// its answer in.
+Future<void> answerRead(ProviderContainer c) async {
+  bool answered() => c.read(chatControllerProvider(newChatKey)).messages.lastOrNull?.fromUser == false;
+  for (var i = 0; i < 50 && !answered(); i++) {
+    await pumpEventQueue();
+  }
+  expect(answered(), isTrue, reason: 'the answer was read');
+}
+
 void main() {
   final lines = <String>[];
   late void Function(String) sink;
@@ -34,13 +44,34 @@ void main() {
     final h = SessionHarness(stored: pair(1));
     h.backend.script(P.weather, [JsonReply(200, weatherJson(temperature: 31.7, fetchedAt: DateTime.now().toUtc()))]);
     h.backend.script(P.chat, [
-      JsonReply(200, chatJson('conv-secret-1', answer: 'Javob-matni-XYZ')),
+      JsonReply(
+        202,
+        sentJson('conv-secret-1', messageId: 'msg-secret-1', content: 'Maxfiy-savol-ABC', replyState: 'answered'),
+      ),
       TransportFailure(DioExceptionType.receiveTimeout),
       JsonReply(400, errorBody('VALIDATION_ERROR')),
-      JsonReply(200, chatJson('conv-secret-2', answer: 'Ikkinchi-javob-QRS')),
+      JsonReply(
+        202,
+        sentJson('conv-secret-2', messageId: 'msg-secret-2', content: 'Tortinchi-savol-JKL', replyState: 'answered'),
+      ),
     ]);
-    h.backend.handlers['${P.conversations}/conv-secret-1'] = (_) =>
-        JsonReply(200, conversationJson('conv-secret-1', const [('user', 'Maxfiy-savol-ABC')]));
+    // An answered message: the conversation is read for its answer.
+    h.backend.handlers['${P.conversations}/conv-secret-1'] = (_) => JsonReply(
+      200,
+      conversationJson(
+        'conv-secret-1',
+        const [('user', 'Maxfiy-savol-ABC'), ('assistant', 'Javob-matni-XYZ')],
+        ids: const {0: 'msg-secret-1'},
+      ),
+    );
+    h.backend.handlers['${P.conversations}/conv-secret-2'] = (_) => JsonReply(
+      200,
+      conversationJson(
+        'conv-secret-2',
+        const [('user', 'Tortinchi-savol-JKL'), ('assistant', 'Ikkinchi-javob-QRS')],
+        ids: const {0: 'msg-secret-2'},
+      ),
+    );
     final c = ProviderContainer(overrides: appOverrides(h));
     addTearDown(c.dispose);
     await h.session.restore();
@@ -48,10 +79,12 @@ void main() {
     c.listen(chatControllerProvider(newChatKey), (_, _) {});
     final chat = c.read(chatControllerProvider(newChatKey).notifier);
     await chat.send('Maxfiy-savol-ABC', occasion: 'wedding');
+    await answerRead(c);
     await chat.send('Ikkinchi-savol-DEF');
     await chat.refresh();
     await chat.send('Uchinchi-savol-GHI', confirmResend: true);
     await chat.send('Tortinchi-savol-JKL');
+    await answerRead(c);
 
     final text = lines.join('\n');
     expect(lines, isNotEmpty);
@@ -65,6 +98,8 @@ void main() {
       'Ikkinchi-javob-QRS',
       'conv-secret-1',
       'conv-secret-2',
+      'msg-secret-1',
+      'msg-secret-2',
       '31.7',
       '41.31',
       '69.28',

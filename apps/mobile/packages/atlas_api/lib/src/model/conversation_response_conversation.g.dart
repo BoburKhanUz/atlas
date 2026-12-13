@@ -12,9 +12,9 @@ class _$ConversationResponseConversation extends ConversationResponseConversatio
   @override
   final String id;
   @override
-  final BuiltList<ConversationResponseConversationMessagesInner> messages;
+  final BuiltList<StylistConversationMessage> messages;
   @override
-  final ColorAnalysisResponseColorProfileContrastLevel? title;
+  final String? title;
   @override
   final DateTime updatedAt;
 
@@ -82,15 +82,14 @@ class ConversationResponseConversationBuilder
   String? get id => _$this._id;
   set id(String? id) => _$this._id = id;
 
-  ListBuilder<ConversationResponseConversationMessagesInner>? _messages;
-  ListBuilder<ConversationResponseConversationMessagesInner> get messages =>
-      _$this._messages ??= ListBuilder<ConversationResponseConversationMessagesInner>();
-  set messages(ListBuilder<ConversationResponseConversationMessagesInner>? messages) => _$this._messages = messages;
+  ListBuilder<StylistConversationMessage>? _messages;
+  ListBuilder<StylistConversationMessage> get messages =>
+      _$this._messages ??= ListBuilder<StylistConversationMessage>();
+  set messages(ListBuilder<StylistConversationMessage>? messages) => _$this._messages = messages;
 
-  ColorAnalysisResponseColorProfileContrastLevelBuilder? _title;
-  ColorAnalysisResponseColorProfileContrastLevelBuilder get title =>
-      _$this._title ??= ColorAnalysisResponseColorProfileContrastLevelBuilder();
-  set title(ColorAnalysisResponseColorProfileContrastLevelBuilder? title) => _$this._title = title;
+  String? _title;
+  String? get title => _$this._title;
+  set title(String? title) => _$this._title = title;
 
   DateTime? _updatedAt;
   DateTime? get updatedAt => _$this._updatedAt;
@@ -106,7 +105,7 @@ class ConversationResponseConversationBuilder
       _createdAt = $v.createdAt;
       _id = $v.id;
       _messages = $v.messages.toBuilder();
-      _title = $v.title?.toBuilder();
+      _title = $v.title;
       _updatedAt = $v.updatedAt;
       _$v = null;
     }
@@ -139,7 +138,7 @@ class ConversationResponseConversationBuilder
             ),
             id: BuiltValueNullFieldError.checkNotNull(id, r'ConversationResponseConversation', 'id'),
             messages: messages.build(),
-            title: _title?.build(),
+            title: title,
             updatedAt: BuiltValueNullFieldError.checkNotNull(
               updatedAt,
               r'ConversationResponseConversation',
@@ -151,8 +150,6 @@ class ConversationResponseConversationBuilder
       try {
         _$failedField = 'messages';
         messages.build();
-        _$failedField = 'title';
-        _title?.build();
       } catch (e) {
         throw BuiltValueNestedFieldError(r'ConversationResponseConversation', _$failedField, e.toString());
       }

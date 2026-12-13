@@ -9,9 +9,9 @@ import 'package:atlas_api/src/model/stylist_item.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
 
-part 'conversation_response_conversation_messages_inner.g.dart';
+part 'stylist_conversation_message.g.dart';
 
-/// ConversationResponseConversationMessagesInner
+/// StylistConversationMessage
 ///
 /// Properties:
 /// * [content]
@@ -20,10 +20,10 @@ part 'conversation_response_conversation_messages_inner.g.dart';
 /// * [items] - The wardrobe items the answer names, in the order it first names them; items deleted since are left out (empty for the user's messages)
 /// * [outfit]
 /// * [role]
+/// * [replyState]
 @BuiltValue()
-abstract class ConversationResponseConversationMessagesInner
-    implements
-        Built<ConversationResponseConversationMessagesInner, ConversationResponseConversationMessagesInnerBuilder> {
+abstract class StylistConversationMessage
+    implements Built<StylistConversationMessage, StylistConversationMessageBuilder> {
   @BuiltValueField(wireName: r'content')
   String get content;
 
@@ -44,34 +44,32 @@ abstract class ConversationResponseConversationMessagesInner
   @BuiltValueField(wireName: r'role')
   String get role;
 
-  ConversationResponseConversationMessagesInner._();
+  @BuiltValueField(wireName: r'replyState')
+  StylistConversationMessageReplyStateEnum? get replyState;
+  // enum replyStateEnum {  answering,  answered,  failed,  };
 
-  factory ConversationResponseConversationMessagesInner([
-    void updates(ConversationResponseConversationMessagesInnerBuilder b),
-  ]) = _$ConversationResponseConversationMessagesInner;
+  StylistConversationMessage._();
+
+  factory StylistConversationMessage([void updates(StylistConversationMessageBuilder b)]) =
+      _$StylistConversationMessage;
 
   @BuiltValueHook(initializeBuilder: true)
-  static void _defaults(ConversationResponseConversationMessagesInnerBuilder b) => b;
+  static void _defaults(StylistConversationMessageBuilder b) => b;
 
   @BuiltValueSerializer(custom: true)
-  static Serializer<ConversationResponseConversationMessagesInner> get serializer =>
-      _$ConversationResponseConversationMessagesInnerSerializer();
+  static Serializer<StylistConversationMessage> get serializer => _$StylistConversationMessageSerializer();
 }
 
-class _$ConversationResponseConversationMessagesInnerSerializer
-    implements PrimitiveSerializer<ConversationResponseConversationMessagesInner> {
+class _$StylistConversationMessageSerializer implements PrimitiveSerializer<StylistConversationMessage> {
   @override
-  final Iterable<Type> types = const [
-    ConversationResponseConversationMessagesInner,
-    _$ConversationResponseConversationMessagesInner,
-  ];
+  final Iterable<Type> types = const [StylistConversationMessage, _$StylistConversationMessage];
 
   @override
-  final String wireName = r'ConversationResponseConversationMessagesInner';
+  final String wireName = r'StylistConversationMessage';
 
   Iterable<Object?> _serializeProperties(
     Serializers serializers,
-    ConversationResponseConversationMessagesInner object, {
+    StylistConversationMessage object, {
     FullType specifiedType = FullType.unspecified,
   }) sync* {
     yield r'content';
@@ -86,12 +84,19 @@ class _$ConversationResponseConversationMessagesInnerSerializer
     yield serializers.serialize(object.outfit, specifiedType: const FullType(StylistOutfit));
     yield r'role';
     yield serializers.serialize(object.role, specifiedType: const FullType(String));
+    yield r'replyState';
+    yield object.replyState == null
+        ? null
+        : serializers.serialize(
+            object.replyState,
+            specifiedType: const FullType.nullable(StylistConversationMessageReplyStateEnum),
+          );
   }
 
   @override
   Object serialize(
     Serializers serializers,
-    ConversationResponseConversationMessagesInner object, {
+    StylistConversationMessage object, {
     FullType specifiedType = FullType.unspecified,
   }) {
     return _serializeProperties(serializers, object, specifiedType: specifiedType).toList();
@@ -102,7 +107,7 @@ class _$ConversationResponseConversationMessagesInnerSerializer
     Object serialized, {
     FullType specifiedType = FullType.unspecified,
     required List<Object?> serializedList,
-    required ConversationResponseConversationMessagesInnerBuilder result,
+    required StylistConversationMessageBuilder result,
     required List<Object?> unhandled,
   }) {
     for (var i = 0; i < serializedList.length; i += 2) {
@@ -137,6 +142,14 @@ class _$ConversationResponseConversationMessagesInnerSerializer
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
           result.role = valueDes;
           break;
+        case r'replyState':
+          final valueDes = serializers.deserialize(
+            value,
+            specifiedType: const FullType.nullable(StylistConversationMessageReplyStateEnum),
+          ) as StylistConversationMessageReplyStateEnum?;
+          if (valueDes == null) continue;
+          result.replyState = valueDes;
+          break;
         default:
           unhandled.add(key);
           unhandled.add(value);
@@ -146,12 +159,12 @@ class _$ConversationResponseConversationMessagesInnerSerializer
   }
 
   @override
-  ConversationResponseConversationMessagesInner deserialize(
+  StylistConversationMessage deserialize(
     Serializers serializers,
     Object serialized, {
     FullType specifiedType = FullType.unspecified,
   }) {
-    final result = ConversationResponseConversationMessagesInnerBuilder();
+    final result = StylistConversationMessageBuilder();
     final serializedList = (serialized as Iterable<Object?>).toList();
     final unhandled = <Object?>[];
     _deserializeProperties(
@@ -164,4 +177,27 @@ class _$ConversationResponseConversationMessagesInnerSerializer
     );
     return result.build();
   }
+}
+
+class StylistConversationMessageReplyStateEnum extends EnumClass {
+  @BuiltValueEnumConst(wireName: r'answering')
+  static const StylistConversationMessageReplyStateEnum answering =
+      _$stylistConversationMessageReplyStateEnum_answering;
+  @BuiltValueEnumConst(wireName: r'answered')
+  static const StylistConversationMessageReplyStateEnum answered = _$stylistConversationMessageReplyStateEnum_answered;
+  @BuiltValueEnumConst(wireName: r'failed')
+  static const StylistConversationMessageReplyStateEnum failed = _$stylistConversationMessageReplyStateEnum_failed;
+  @BuiltValueEnumConst(wireName: r'unknown_default_open_api', fallback: true)
+  static const StylistConversationMessageReplyStateEnum unknownDefaultOpenApi =
+      _$stylistConversationMessageReplyStateEnum_unknownDefaultOpenApi;
+
+  static Serializer<StylistConversationMessageReplyStateEnum> get serializer =>
+      _$stylistConversationMessageReplyStateEnumSerializer;
+
+  const StylistConversationMessageReplyStateEnum._(String name) : super(name);
+
+  static BuiltSet<StylistConversationMessageReplyStateEnum> get values =>
+      _$stylistConversationMessageReplyStateEnumValues;
+  static StylistConversationMessageReplyStateEnum valueOf(String name) =>
+      _$stylistConversationMessageReplyStateEnumValueOf(name);
 }

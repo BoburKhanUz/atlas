@@ -283,19 +283,3 @@ func withSavedOutfit(raw, outfitID string) (string, error) {
 	}
 	return string(bytes.TrimSuffix(b.Bytes(), []byte("\n"))), nil
 }
-
-// shownOf is what a stored answer shows, read on its own. The answer
-// is stored and answered either way: a failure to read its items is logged
-// and shows none.
-func (s *Service) shownOf(ctx context.Context, userID, messageID, meta string) Shown {
-	var shown []Shown
-	err := pgx.BeginTxFunc(ctx, s.c.Pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) (err error) {
-		shown, err = s.shownFor(ctx, store.New(tx), userID, []answerRefs{refsOf(meta)})
-		return err
-	})
-	if err != nil {
-		s.c.Log.ErrorContext(ctx, "stylist: the items of a stored answer could not be read; it shows none", "message", messageID, "err", err.Error())
-		return Shown{Items: []ShownItem{}}
-	}
-	return shown[0]
-}
