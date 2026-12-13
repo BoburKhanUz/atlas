@@ -24,7 +24,7 @@ const JOB: Record<Status['jobs'][number]['kind'], string> = {
   storage_sweep: 'Keraksiz rasmlarni tozalash',
   ai_budget_check: 'AI byudjetini tekshirish',
   wardrobe_remove_rejected_uploads: 'Kiyim deb tanilmagan rasmlarni o‘chirish',
-  stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlarini yakunlash',
+  stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlash',
 }
 const isStatus = (url: string) => new URL(url).pathname === '/api/admin/v1/status'
 
@@ -125,7 +125,7 @@ test.describe('admin system status', () => {
       'Keraksiz rasmlarni tozalashHar 6 soatdaHozircha ma’lumot yo‘qIshlamayapti',
       'AI byudjetini tekshirishHar 15 daqiqadaHozircha ma’lumot yo‘qMa’lumot yo‘q',
       'Kiyim deb tanilmagan rasmlarni o‘chirishHar 1 soatda05.12.2026 15:05Ishlayapti',
-      'Javobsiz qolgan stilist xabarlarini yakunlashHar 5 daqiqada05.12.2026 15:08Ishlayapti',
+      'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlashHar 5 daqiqada05.12.2026 15:08Ishlayapti',
     ])
     const queue = card(page, 'Navbat')
     await expect(queue.getByRole('term')).toHaveText(['Kutmoqda', 'Qayta urinilmoqda', 'Xato (24 soat)'])

@@ -157,7 +157,7 @@ type apiOptions struct {
 	// open); aiAt is where its providers are asked.
 	ai   *config.AI
 	aiAt ai.Addresses
-	// rankingBudget and rankingAttempt replace the outfit ranking's time
+	// rankingBudget and rankingAttempt replace the outfit choice's time
 	// limits when not zero.
 	rankingBudget, rankingAttempt time.Duration
 	// stylistDeadline replaces the stylist's time limit when not zero.
@@ -191,7 +191,9 @@ type api struct {
 	// analysisQueue queues them.
 	analysisQueue wardrobe.AnalysisQueue
 	// stylist admits the chat's messages and answers them (answerAll).
-	stylist  *stylist.Service
+	stylist *stylist.Service
+	// picker asks for the stylist's outfit choices and makes them (pickAll).
+	picker   *outfits.Picker
 	sessions *session.Service
 	gate     *httpapi.Gate
 	// policy is the app's policy in force; appSettings saves the settings.
@@ -325,10 +327,15 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		t.Fatalf("the queue %T does not queue answers", queue)
 	}
 	a.stylist = newStylist(t, pool, keys, log, o.ai, o.aiAt, o.stylistDeadline, answers, a.policy.StylistAllowed)
+	picks, ok := queue.(outfits.PickQueue)
+	if !ok {
+		t.Fatalf("the queue %T does not queue outfit choices", queue)
+	}
+	a.picker = newPicker(t, pool, log, o.ai, o.aiAt, o.rankingBudget, o.rankingAttempt, picks, a.policy.OutfitAIAllowed)
 	server := httpapi.NewServer(httpapi.Services{
 		AppPolicy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion),
 		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, Profile: profile.New(pool),
-		Weather: weatherService, Outfits: outfits.New(pool, weatherService, limiter, newRanker(t, pool, log, o.ai, o.aiAt, o.rankingBudget, o.rankingAttempt), log),
+		Weather: weatherService, Outfits: outfits.New(pool, weatherService, limiter, a.picker, log),
 		Wardrobe: wardrobe.New(pool, a.images, log), Media: a.media, Images: a.images, Now: o.now,
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
 			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: a.analyzer, Limiter: limiter, Keys: keys, Queue: uploadQueue, Log: log,

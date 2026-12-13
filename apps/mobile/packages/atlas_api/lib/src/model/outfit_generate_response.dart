@@ -13,18 +13,19 @@ import 'package:built_value/serializer.dart';
 
 part 'outfit_generate_response.g.dart';
 
-/// OutfitGenerateResponse
+/// The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the AI not used for this account or switched off, the development mock, the day's limit reached, or the choice could not be counted against it or stored
 ///
 /// Properties:
-/// * [fallback] - true when the optional AI ranking/explanation was not used (deterministic order and explanations)
+/// * [fallback] - Always true: the order and the explanations are the engine's own; the stylist's choice comes by pickId (removed with the app's move to pickId, B12 part 2)
 /// * [message] - Why no outfits were generated
 /// * [occasion]
 /// * [outfits]
 /// * [wardrobeItemCount]
 /// * [weatherUsed]
+/// * [pickId]
 @BuiltValue()
 abstract class OutfitGenerateResponse implements Built<OutfitGenerateResponse, OutfitGenerateResponseBuilder> {
-  /// true when the optional AI ranking/explanation was not used (deterministic order and explanations)
+  /// Always true: the order and the explanations are the engine's own; the stylist's choice comes by pickId (removed with the app's move to pickId, B12 part 2)
   @BuiltValueField(wireName: r'fallback')
   bool get fallback;
 
@@ -43,6 +44,9 @@ abstract class OutfitGenerateResponse implements Built<OutfitGenerateResponse, O
 
   @BuiltValueField(wireName: r'weatherUsed')
   OutfitGenerateResponseWeatherUsed get weatherUsed;
+
+  @BuiltValueField(wireName: r'pickId')
+  ColorAnalysisResponseColorProfileContrastLevel? get pickId;
 
   OutfitGenerateResponse._();
 
@@ -89,6 +93,13 @@ class _$OutfitGenerateResponseSerializer implements PrimitiveSerializer<OutfitGe
     yield serializers.serialize(object.wardrobeItemCount, specifiedType: const FullType(int));
     yield r'weatherUsed';
     yield serializers.serialize(object.weatherUsed, specifiedType: const FullType(OutfitGenerateResponseWeatherUsed));
+    yield r'pickId';
+    yield object.pickId == null
+        ? null
+        : serializers.serialize(
+            object.pickId,
+            specifiedType: const FullType.nullable(ColorAnalysisResponseColorProfileContrastLevel),
+          );
   }
 
   @override
@@ -145,6 +156,14 @@ class _$OutfitGenerateResponseSerializer implements PrimitiveSerializer<OutfitGe
             specifiedType: const FullType(OutfitGenerateResponseWeatherUsed),
           ) as OutfitGenerateResponseWeatherUsed;
           result.weatherUsed.replace(valueDes);
+          break;
+        case r'pickId':
+          final valueDes = serializers.deserialize(
+            value,
+            specifiedType: const FullType.nullable(ColorAnalysisResponseColorProfileContrastLevel),
+          ) as ColorAnalysisResponseColorProfileContrastLevel?;
+          if (valueDes == null) continue;
+          result.pickId.replace(valueDes);
           break;
         default:
           unhandled.add(key);

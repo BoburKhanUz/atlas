@@ -81,6 +81,8 @@ export 'package:atlas_api/src/model/outfit_list_query.dart';
 export 'package:atlas_api/src/model/outfit_list_response.dart';
 export 'package:atlas_api/src/model/outfit_patch_request.dart';
 export 'package:atlas_api/src/model/outfit_patch_response.dart';
+export 'package:atlas_api/src/model/outfit_pick.dart';
+export 'package:atlas_api/src/model/outfit_pick_response.dart';
 export 'package:atlas_api/src/model/outfit_row.dart';
 export 'package:atlas_api/src/model/outfit_save_request.dart';
 export 'package:atlas_api/src/model/outfit_save_request_items_inner.dart';

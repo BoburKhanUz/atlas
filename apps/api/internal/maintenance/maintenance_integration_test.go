@@ -700,3 +700,37 @@ func (d db) inZone(zone string) *pgxpool.Pool {
 	d.t.Cleanup(pool.Close)
 	return pool
 }
+
+// The stylist's choice among a generation's outfits (B12 part 2) is read for
+// a day: an ended choice (done or none) is cleared from a record generated
+// more than a day ago, so the record again holds no text
+// (docs/ai/privacy.md). The record itself stays; a choice generated exactly
+// a day ago, a fresh one and a choice still pending (the guard's) are left.
+func TestOldOutfitChoicesAreCleared(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	dayAgo := now.Add(-day)
+	d.exec(`INSERT INTO "OutfitGeneration" ("at", "userId", "outfits", "pickId", "pickState", "pickReason", "pickTempId", "pickExplanation", "pickAsk", "chargedDay") VALUES
+		($1, 'mu', 3, 'p_old_done', 'done', NULL, 't1', 'Oq futbolka mos.', NULL, NULL),
+		($2, 'mu', 3, 'p_old_none', 'none', 'ai_unavailable', NULL, NULL, NULL, NULL),
+		($3, 'mu', 3, 'p_day_done', 'done', NULL, 't2', 'Bej shim mos.', NULL, NULL),
+		($4, 'mu', 3, 'p_fresh', 'done', NULL, 't3', NULL, NULL, NULL),
+		($2, 'mu', 3, 'p_pending', 'pending', NULL, NULL, NULL, '{"context":"c","tempIds":["t4"]}', '2026-12-09'),
+		($2, 'mu', 2, NULL, NULL, NULL, NULL, NULL, NULL, NULL)`,
+		dayAgo.Add(-time.Second), now.Add(-25*time.Hour), dayAgo, now.Add(-time.Hour))
+	dbtest.SetClock(t, d.pool, now)
+	report, err := maintenance.New(d.inZone("America/Los_Angeles")).Cleanup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.OldOutfitPicksCleared != 2 {
+		t.Errorf("report %+v", report)
+	}
+	got := d.ids(`SELECT string_agg(concat_ws(':', coalesce("pickId", '-'), coalesce("pickState", '-'), coalesce("pickTempId", '-'),
+		coalesce("pickExplanation", '-')), ',' ORDER BY "at", "pickId" NULLS FIRST) FROM "OutfitGeneration"`)
+	want := "-:-:-:-,-:-:-:-,p_pending:pending:-:-,-:-:-:-,p_day_done:done:t2:Bej shim mos.,p_fresh:done:t3:-"
+	if got != want {
+		t.Errorf("records:\n got %s\nwant %s", got, want)
+	}
+}

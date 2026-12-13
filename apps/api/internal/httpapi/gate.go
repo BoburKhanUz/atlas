@@ -216,6 +216,7 @@ var routes = map[string]routeRule{
 	"POST /api/v1/outfits/generate":             {body: OutfitGenerateBody},
 	"GET /api/v1/outfits":                       {query: OutfitListQuery},
 	"POST /api/v1/outfits":                      {body: OutfitSaveBody},
+	"GET /api/v1/outfits/picks/{id}":            {itemID: true},
 	"GET /api/v1/outfits/{id}":                  {itemID: true},
 	"PATCH /api/v1/outfits/{id}":                {itemID: true, body: OutfitPatchBody},
 	"DELETE /api/v1/outfits/{id}":               {itemID: true},

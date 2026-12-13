@@ -76,11 +76,27 @@ func TestTheAbandonedAnswersJobEndsARunsWorth(t *testing.T) {
 		ended int
 		err   error
 	}{{0, nil}, {2, nil}, {1, failed}} {
-		ender := &fakeAnswers{ended: tc.ended, err: tc.err}
-		w := &abandonedAnswersWorker{ender: ender, log: slog.New(slog.DiscardHandler)}
+		ender, picks := &fakeAnswers{ended: tc.ended, err: tc.err}, &fakePicks{}
+		w := &abandonedAnswersWorker{ender: ender, picks: picks, log: slog.New(slog.DiscardHandler)}
 		err := w.Work(context.Background(), &river.Job[AbandonedAnswersArgs]{JobRow: &rivertype.JobRow{ID: 1}})
 		if ender.limit != abandonedAnswersPerRun || !errors.Is(err, tc.err) {
 			t.Errorf("ended %d: limit %d, error %v", tc.ended, ender.limit, err)
 		}
+		// The choices are ended even when the answers' end failed.
+		if picks.limit != abandonedAnswersPerRun {
+			t.Errorf("ended %d: the choices' limit %d", tc.ended, picks.limit)
+		}
+	}
+}
+
+// The guard ends the abandoned outfit choices too, and passes their failure
+// on even when the answers' end succeeded.
+func TestTheGuardEndsAbandonedChoices(t *testing.T) {
+	t.Parallel()
+	failed := errors.New("database down")
+	picks := &fakePicks{ended: 2, err: failed}
+	w := &abandonedAnswersWorker{ender: &fakeAnswers{}, picks: picks, log: slog.New(slog.DiscardHandler)}
+	if err := w.Work(context.Background(), &river.Job[AbandonedAnswersArgs]{JobRow: &rivertype.JobRow{ID: 1}}); !errors.Is(err, failed) {
+		t.Errorf("error %v", err)
 	}
 }

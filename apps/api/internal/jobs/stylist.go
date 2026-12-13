@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"time"
 
@@ -87,7 +88,8 @@ const (
 )
 
 // AbandonedAnswersArgs ends the answers whose job is gone
-// (stylist.AbandonedAfter).
+// (stylist.AbandonedAfter), and the outfit choices whose job is gone
+// (outfits.AbandonedPickAfter): a person waits for both.
 type AbandonedAnswersArgs struct{}
 
 // Kind names the job in River's tables.
@@ -99,20 +101,31 @@ type AbandonedAnswersEnder interface {
 	EndAbandoned(ctx context.Context, limit int) (int, error)
 }
 
+// AbandonedPicksEnder ends the outfit choices whose job is gone
+// (*outfits.Picker).
+type AbandonedPicksEnder interface {
+	EndAbandonedPicks(ctx context.Context, limit int) (int, error)
+}
+
 type abandonedAnswersWorker struct {
 	river.WorkerDefaults[AbandonedAnswersArgs]
 	ender AbandonedAnswersEnder
+	picks AbandonedPicksEnder
 	log   *slog.Logger
 }
 
-// Work runs one round of ends; more than one run's worth is left to the
-// next.
+// Work runs one round of ends of each; more than one run's worth is left to
+// the next. A failure of one does not stop the other.
 func (w *abandonedAnswersWorker) Work(ctx context.Context, job *river.Job[AbandonedAnswersArgs]) error {
 	ended, err := w.ender.EndAbandoned(ctx, abandonedAnswersPerRun)
 	if ended > 0 {
 		w.log.Warn("abandoned stylist answers ended", "jobId", job.ID, "ended", ended)
 	}
-	return err
+	picks, pickErr := w.picks.EndAbandonedPicks(ctx, abandonedAnswersPerRun)
+	if picks > 0 {
+		w.log.Warn("abandoned outfit choices ended", "jobId", job.ID, "ended", picks)
+	}
+	return errors.Join(err, pickErr)
 }
 
 // Timeout bounds one run (River cancels it after this).

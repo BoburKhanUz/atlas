@@ -4,6 +4,7 @@ package migrations_test
 
 import (
 	"context"
+	"fmt"
 	"maps"
 	"os"
 	"path/filepath"
@@ -431,6 +432,21 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`column public."AiMessage"."replyState"`:                     `text`,
 		`constraint public."AiMessage"."AiMessage_replyState_check"`: `CHECK ((((role = 'user'::text) AND ("replyState" IS NOT NULL) AND ((("replyState" = 'answering'::text) AND ("replyReason" IS NULL) AND ("askedAt" IS NOT NULL)) OR (("replyState" = 'answered'::text) AND ("replyReason" IS NULL) AND ("chargedDay" IS NULL)) OR (("replyState" = 'failed'::text) AND ("replyReason" IS NOT NULL) AND ("replyReason" = ANY (ARRAY['ai_unavailable'::text, 'stylist_disabled'::text])) AND ("chargedDay" IS NULL)))) OR ((role <> 'user'::text) AND ("replyState" IS NULL) AND ("replyReason" IS NULL) AND ("chargedDay" IS NULL) AND ("askedAt" IS NULL))))`,
 		`index public."AiMessage_answering_askedAt_idx"`:             `CREATE INDEX "AiMessage_answering_askedAt_idx" ON public."AiMessage" USING btree ("askedAt") WHERE ("replyState" = 'answering'::text)`,
+	})
+	// 00016_outfit_pick: the stylist's choice among a generation's outfits,
+	// asked by a job (B12 part 2).
+	maps.Copy(want, map[string]string{
+		`column public."OutfitGeneration"."chargedDay"`:                      `date`,
+		`column public."OutfitGeneration"."pickAsk"`:                         `jsonb`,
+		`column public."OutfitGeneration"."pickExplanation"`:                 `text`,
+		`column public."OutfitGeneration"."pickId"`:                          `text`,
+		`column public."OutfitGeneration"."pickReason"`:                      `text`,
+		`column public."OutfitGeneration"."pickState"`:                       `text`,
+		`column public."OutfitGeneration"."pickTempId"`:                      `text`,
+		`constraint public."OutfitGeneration"."OutfitGeneration_pick_check"`: pickCheck,
+		`index public."OutfitGeneration_pending_at_idx"`:                     `CREATE INDEX "OutfitGeneration_pending_at_idx" ON public."OutfitGeneration" USING btree (at) WHERE ("pickState" = 'pending'::text)`,
+		`index public."OutfitGeneration_pickId_key"`:                         `CREATE UNIQUE INDEX "OutfitGeneration_pickId_key" ON public."OutfitGeneration" USING btree ("pickId")`,
+		`index public."OutfitGeneration_pick_ended_at_idx"`:                  `CREATE INDEX "OutfitGeneration_pick_ended_at_idx" ON public."OutfitGeneration" USING btree (at) WHERE ("pickState" = ANY (ARRAY['done'::text, 'none'::text]))`,
 	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
@@ -1112,6 +1128,100 @@ func TestTheStylistReplyMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 		return catalog
 	}
 	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 14))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+}
+
+// pickCheck is OutfitGeneration_pick_check as PostgreSQL prints it; the
+// first run of the schema test shows it when it differs.
+const pickCheck = `CHECK (((("pickId" IS NULL) AND ("pickState" IS NULL) AND ("pickReason" IS NULL) AND ("pickTempId" IS NULL) AND ("pickExplanation" IS NULL) AND ("pickAsk" IS NULL) AND ("chargedDay" IS NULL)) OR (("pickId" IS NOT NULL) AND ("pickState" IS NOT NULL) AND ((("pickState" = 'pending'::text) AND ("pickReason" IS NULL) AND ("pickTempId" IS NULL) AND ("pickExplanation" IS NULL) AND ("pickAsk" IS NOT NULL) AND ("chargedDay" IS NOT NULL)) OR (("pickState" = 'done'::text) AND ("pickReason" IS NULL) AND ("pickTempId" IS NOT NULL) AND ("pickAsk" IS NULL) AND ("chargedDay" IS NULL)) OR (("pickState" = 'none'::text) AND ("pickReason" IS NOT NULL) AND ("pickReason" = ANY (ARRAY['ai_unavailable'::text, 'outfit_disabled'::text])) AND ("pickTempId" IS NULL) AND ("pickExplanation" IS NULL) AND ("pickAsk" IS NULL) AND ("chargedDay" IS NULL))))))`
+
+// 00016 adds the stylist's choice to a generation's record: the records
+// already there asked for none; a choice holds a unit only while pending.
+func TestTheOutfitPickMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 15)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now());
+		INSERT INTO "OutfitGeneration" ("userId", occasion, outfits) VALUES ('u1', 'work', 3)`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 16); err != nil {
+		t.Fatalf("migrate up to 16: %v", err)
+	}
+	var older int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "OutfitGeneration" WHERE "pickId" IS NULL AND "pickState" IS NULL AND outfits = 3`).Scan(&older); err != nil || older != 1 {
+		t.Errorf("the older record: %d, %v", older, err)
+	}
+	type row struct {
+		id, state, reason, tempID, explanation, ask, day any
+	}
+	n := 0
+	insert := func(r row) error {
+		n++
+		_, err := pool.Exec(ctx, `INSERT INTO "OutfitGeneration" ("userId", outfits, "pickId", "pickState", "pickReason", "pickTempId", "pickExplanation", "pickAsk", "chargedDay")
+			VALUES ('u1', 3, $1, $2, $3, $4, $5, $6::jsonb, $7::date)`, r.id, r.state, r.reason, r.tempID, r.explanation, r.ask, r.day)
+		return err
+	}
+	id := func() string { return fmt.Sprintf("pick-%d", n) }
+	day, ask := "2026-12-13", `{"context":"x","tempIds":["a"]}`
+	for name, ok := range map[string]row{
+		"no choice":                   {nil, nil, nil, nil, nil, nil, nil},
+		"pending with its unit":       {"", "pending", nil, nil, nil, ask, day},
+		"done with an explanation":    {"", "done", nil, "a", "Shu obraz.", nil, nil},
+		"done without an explanation": {"", "done", nil, "a", nil, nil, nil},
+		"none, the AI unavailable":    {"", "none", "ai_unavailable", nil, nil, nil, nil},
+		"none, the AI switched off":   {"", "none", "outfit_disabled", nil, nil, nil, nil},
+	} {
+		if ok.id == "" {
+			ok.id = id()
+		}
+		if err := insert(ok); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, bad := range map[string]row{
+		"a state without an id":         {nil, "pending", nil, nil, nil, ask, day},
+		"an id without a state":         {"", nil, nil, nil, nil, nil, nil},
+		"an unknown state":              {"", "answered", nil, nil, nil, nil, nil},
+		"pending without what to ask":   {"", "pending", nil, nil, nil, nil, day},
+		"pending without a unit":        {"", "pending", nil, nil, nil, ask, nil},
+		"pending with a choice":         {"", "pending", nil, "a", nil, ask, day},
+		"done without the outfit":       {"", "done", nil, nil, "Shu obraz.", nil, nil},
+		"done holding a unit":           {"", "done", nil, "a", nil, nil, day},
+		"done keeping what was asked":   {"", "done", nil, "a", nil, ask, nil},
+		"done with a reason":            {"", "done", "ai_unavailable", "a", nil, nil, nil},
+		"none without a reason":         {"", "none", nil, nil, nil, nil, nil},
+		"none with an unknown reason":   {"", "none", "stylist_disabled", nil, nil, nil, nil},
+		"none with an outfit":           {"", "none", "ai_unavailable", "a", nil, nil, nil},
+		"none holding a unit":           {"", "none", "ai_unavailable", nil, nil, nil, day},
+		"no choice holding a unit":      {nil, nil, nil, nil, nil, nil, day},
+		"no choice with what to ask":    {nil, nil, nil, nil, nil, ask, nil},
+		"no choice with an explanation": {nil, nil, nil, nil, "Shu obraz.", nil, nil},
+	} {
+		if bad.id == "" {
+			bad.id = id()
+		}
+		if insert(bad) == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	twice := `INSERT INTO "OutfitGeneration" ("userId", outfits, "pickId", "pickState", "pickTempId") VALUES ('u1', 3, 'pick-twice', 'done', 'b')`
+	if _, err := pool.Exec(ctx, twice); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, twice); err == nil {
+		t.Error("stored a second record with the same pick id")
+	}
+	if _, err := p.DownTo(ctx, 15); err != nil {
+		t.Fatalf("roll back to 00015: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 15))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 }

@@ -54,6 +54,7 @@ output-options:
     - retryWardrobeUpload
     - getCurrentWeather
     - generateOutfits
+    - getOutfitPick
     - listOutfits
     - saveOutfit
     - getOutfit

@@ -963,8 +963,9 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
   active users), the admin panel's old records (B8.7: audit entries after 2 years, AI
   call records after 13 months, client error reports after 90 days (P1.3), admin
   sessions 30 days after they were revoked or
-  expired, the sessions with `SKIP LOCKED`, every cutoff on the UTC clock), expired
-  idempotency keys, weather cache rows and ended rate-limit windows (last, and with
+  expired, the sessions with `SKIP LOCKED`, every cutoff on the UTC clock), clears the
+  stylist's ended outfit choice from generation records older than a day (B12 part 2,
+  `docs/ai/privacy.md`), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
   `SKIP LOCKED`, so a sign-in never waits long for a bucket and the two cannot
   deadlock; tested). Consent records and quota history are never deleted. Each run
   logs its counts (`cleanup done`). A busy table makes the run give up and retry,

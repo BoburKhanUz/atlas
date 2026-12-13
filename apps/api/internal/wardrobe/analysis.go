@@ -153,8 +153,13 @@ func (a *Analyses) EndAbandoned(ctx context.Context, limit int) (int, error) {
 	}
 	ended := 0
 	for _, up := range rows {
+		// Each end runs on its own context (a unit is held); a stopped run
+		// leaves the rest to the next.
+		if err := ctx.Err(); err != nil {
+			return ended, err
+		}
 		reason := ReasonAIUnavailable
-		err := a.inUpload(ctx, up, false, "analysis_abandoned", func(q *store.Queries) error {
+		err := a.inUpload(ctx, up, false, "analysis_abandoned", func(ctx context.Context, q *store.Queries) error {
 			// A retry or a new job may have come between the read and the lock.
 			still, err := q.WardrobeUploadStillAbandoned(ctx, store.WardrobeUploadStillAbandonedParams{ID: up.ID, Before: before})
 			if err != nil {
@@ -205,7 +210,7 @@ func refundOf(failure *vision.Failure, otherwise string) string {
 // end ends the upload without an item; used says whether the analysis used
 // the unit it holds (when not, it is given back, with refund as the reason).
 func (a *Analyses) end(ctx context.Context, up store.WardrobeUpload, state, reason string, used bool, refund string) error {
-	return a.inUpload(ctx, up, used, refund, func(q *store.Queries) error {
+	return a.inUpload(ctx, up, used, refund, func(ctx context.Context, q *store.Queries) error {
 		return q.EndWardrobeUpload(ctx, store.EndWardrobeUploadParams{ID: up.ID, State: state, Reason: &reason})
 	})
 }
@@ -213,7 +218,7 @@ func (a *Analyses) end(ctx context.Context, up store.WardrobeUpload, state, reas
 // done makes the upload the item the analysis describes, under the same id,
 // and removes the upload.
 func (a *Analyses) done(ctx context.Context, up store.WardrobeUpload, analysis vision.Analysis) error {
-	return a.inUpload(ctx, up, analysis.Used, "mock_analysis", func(q *store.Queries) error {
+	return a.inUpload(ctx, up, analysis.Used, "mock_analysis", func(ctx context.Context, q *store.Queries) error {
 		if _, err := q.InsertWardrobeItem(ctx, analysedItem(up.ID, up.UserId, analysis)); err != nil {
 			return err
 		}
@@ -228,7 +233,7 @@ func (a *Analyses) done(ctx context.Context, up store.WardrobeUpload, analysis v
 // still analysing, in that order (the order of an account's deletion), and
 // gives the upload's unit back in it when it was not used. An account or an
 // upload removed meanwhile ends it without writing.
-func (a *Analyses) inUpload(ctx context.Context, up store.WardrobeUpload, used bool, refund string, write func(q *store.Queries) error) error {
+func (a *Analyses) inUpload(ctx context.Context, up store.WardrobeUpload, used bool, refund string, write func(ctx context.Context, q *store.Queries) error) error {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), createTimeout)
 	defer cancel()
 	refunded := false
@@ -241,7 +246,7 @@ func (a *Analyses) inUpload(ctx context.Context, up store.WardrobeUpload, used b
 		if err != nil {
 			return err
 		}
-		if err := write(q); err != nil {
+		if err := write(ctx, q); err != nil {
 			return err
 		}
 		if used || !locked.ChargedDay.Valid {

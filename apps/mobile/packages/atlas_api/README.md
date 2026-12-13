@@ -82,6 +82,7 @@ Class | Method | HTTP request | Description
 [*OutfitsApi*](doc/OutfitsApi.md) | [**generateOutfits**](doc/OutfitsApi.md#generateoutfits) | **POST** /api/v1/outfits/generate | Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) plus optional AI reranking/explanation that never fails the request (fallback: true). The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.
 [*OutfitsApi*](doc/OutfitsApi.md) | [**getCalendar**](doc/OutfitsApi.md#getcalendar) | **GET** /api/v1/calendar | The caller&#39;s outfit calendar: the days with an outfit, planned or worn (docs/plan/G3.md)
 [*OutfitsApi*](doc/OutfitsApi.md) | [**getOutfit**](doc/OutfitsApi.md#getoutfit) | **GET** /api/v1/outfits/{id} | One outfit with its items
+[*OutfitsApi*](doc/OutfitsApi.md) | [**getOutfitPick**](doc/OutfitsApi.md#getoutfitpick) | **GET** /api/v1/outfits/picks/{id} | The stylist&#39;s choice among the outfits of a generation (poll while pending)
 [*OutfitsApi*](doc/OutfitsApi.md) | [**listOutfits**](doc/OutfitsApi.md#listoutfits) | **GET** /api/v1/outfits | Recent outfits (50), optionally saved only
 [*OutfitsApi*](doc/OutfitsApi.md) | [**saveOutfit**](doc/OutfitsApi.md#saveoutfit) | **POST** /api/v1/outfits | Save an outfit made of own wardrobe items
 [*OutfitsApi*](doc/OutfitsApi.md) | [**sendOutfitFeedback**](doc/OutfitsApi.md#sendoutfitfeedback) | **POST** /api/v1/outfits/{id}/feedback | Like, dislike, save or reject an outfit
@@ -178,6 +179,8 @@ Class | Method | HTTP request | Description
  - [OutfitListResponse](doc/OutfitListResponse.md)
  - [OutfitPatchRequest](doc/OutfitPatchRequest.md)
  - [OutfitPatchResponse](doc/OutfitPatchResponse.md)
+ - [OutfitPick](doc/OutfitPick.md)
+ - [OutfitPickResponse](doc/OutfitPickResponse.md)
  - [OutfitRow](doc/OutfitRow.md)
  - [OutfitSaveRequest](doc/OutfitSaveRequest.md)
  - [OutfitSaveRequestItemsInner](doc/OutfitSaveRequestItemsInner.md)

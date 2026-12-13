@@ -74,13 +74,17 @@ func newAnalyzer(t *testing.T, pool *pgxpool.Pool, pictures *imaging.Processor, 
 	})
 }
 
-// newRanker is the outfit ranking of a test server; budget and attempt
-// replace the time limits when not zero.
-func newRanker(t *testing.T, pool *pgxpool.Pool, log *slog.Logger, settings *config.AI, at ai.Addresses, budget, attempt time.Duration) *outfits.Ranker {
+// newPicker is the stylist's outfit choice of a test server, which both
+// asks for the choices (the API's part) and makes them (the worker's: see
+// api.pickAll); budget and attempt replace the time limits when not zero,
+// allowed is the admin panel's switch.
+func newPicker(t *testing.T, pool *pgxpool.Pool, log *slog.Logger, settings *config.AI, at ai.Addresses, budget, attempt time.Duration,
+	queue outfits.PickQueue, allowed func(context.Context) bool) *outfits.Picker {
 	t.Helper()
 	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at)
-	return outfits.NewRanker(outfits.RankerConfig{
-		Client: client, Quotas: quotas, Monitor: monitor, Route: cfg.Outfit, Rollout: cfg.Rollout, Log: log, Budget: budget, Attempt: attempt,
+	return outfits.NewPicker(outfits.PickerConfig{
+		Pool: pool, Client: client, Quotas: quotas, Monitor: monitor, Route: cfg.Outfit, Rollout: cfg.Rollout, Log: log, Budget: budget, Attempt: attempt,
+		Queue: queue, Allowed: allowed, Events: monitor,
 	})
 }
 
@@ -614,5 +618,26 @@ func TestAColourThePixelsContradictIsShownAsOneToCheck(t *testing.T) {
 	w.analyse(id)
 	if c := w.item(id)["confidences"].(map[string]any); c["color"] != 0.35 || c["category"] != 0.69 {
 		t.Errorf("confidences %v", c)
+	}
+}
+
+// The worker stops during the last attempt's call (a deploy: River cancels
+// the job's context): the upload still fails with its unit back, since the
+// end does not stop with the attempt, instead of analysing until the guard.
+func TestALastAttemptStoppedDuringItsCallStillEndsTheAnalysis(t *testing.T) {
+	t.Parallel()
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	w, _ := withProvider(t, nil, func(rw http.ResponseWriter) {
+		stop()
+		time.Sleep(50 * time.Millisecond)
+		rw.WriteHeader(http.StatusInternalServerError)
+	})
+	id := w.accepted(garmentPhoto(t), "vision-key-0003")
+	if err := w.analyses.Analyse(ctx, id, true); err != nil {
+		t.Fatalf("the last attempt: %v", err)
+	}
+	if failed := w.listedUpload(id); failed["state"] != "failed" || failed["reason"] != "ai_unavailable" || w.analysesToday() != 0 {
+		t.Errorf("upload %v, %d counted", failed, w.analysesToday())
 	}
 }

@@ -241,6 +241,18 @@ type Workers struct {
 	// stylist's deadline).
 	Answers       StylistAnswers
 	AnswerTimeout time.Duration
+	// Picks make the stylist's choices among generated outfits and end
+	// those whose job is gone; PickTimeout bounds one attempt (PickTimeout
+	// of the choice's budget).
+	Picks       OutfitPicks
+	PickTimeout time.Duration
+}
+
+// OutfitPicks make the stylist's choices among generated outfits
+// (*outfits.Picker).
+type OutfitPicks interface {
+	Picker
+	AbandonedPicksEnder
 }
 
 // StylistAnswers prepare the stylist's answers (*stylist.Service).
@@ -279,13 +291,16 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 	if err := river.AddWorkerSafely(workers, &stylistAnswerWorker{answers: w.Answers, timeout: w.AnswerTimeout}); err != nil {
 		return nil, err
 	}
-	if err := river.AddWorkerSafely(workers, &abandonedAnswersWorker{ender: w.Answers, log: log}); err != nil {
+	if err := river.AddWorkerSafely(workers, &abandonedAnswersWorker{ender: w.Answers, picks: w.Picks, log: log}); err != nil {
+		return nil, err
+	}
+	if err := river.AddWorkerSafely(workers, &outfitPickWorker{picks: w.Picks, timeout: w.PickTimeout}); err != nil {
 		return nil, err
 	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema:       Schema,
 		Logger:       log,
-		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}, AnalysisQueue: {MaxWorkers: AnalysisWorkers}, StylistQueue: {MaxWorkers: StylistWorkers}},
+		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}, AnalysisQueue: {MaxWorkers: AnalysisWorkers}, StylistQueue: {MaxWorkers: StylistWorkers}, PickQueue: {MaxWorkers: PickWorkers}},
 		Workers:      workers,
 		PeriodicJobs: periodicJobs(),
 	})

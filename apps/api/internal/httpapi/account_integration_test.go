@@ -1609,6 +1609,9 @@ func (brokenQueue) AnalyseUploadTx(context.Context, pgx.Tx, string) error {
 func (brokenQueue) AnswerStylistTx(context.Context, pgx.Tx, string) error {
 	return errors.New("the queue is closed")
 }
+func (brokenQueue) PickOutfitTx(context.Context, pgx.Tx, string) error {
+	return errors.New("the queue is closed")
+}
 
 func TestADeletionWhileTheSessionsAreLockedAnswersBusy(t *testing.T) {
 	t.Parallel()

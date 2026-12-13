@@ -50,7 +50,7 @@ export const JOB_LABELS = {
   storage_sweep: 'Keraksiz rasmlarni tozalash',
   ai_budget_check: 'AI byudjetini tekshirish',
   wardrobe_remove_rejected_uploads: 'Kiyim deb tanilmagan rasmlarni o‘chirish',
-  stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlarini yakunlash',
+  stylist_end_abandoned_answers: 'Javobsiz qolgan stilist xabarlari va kiyim tanlovlarini yakunlash',
 } as const
 export type JobKind = keyof typeof JOB_LABELS
 

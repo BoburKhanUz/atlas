@@ -1165,3 +1165,26 @@ func TestATextWithNULIsStoredWithoutIt(t *testing.T) {
 		t.Errorf("title %q", title)
 	}
 }
+
+// The worker stops during the last attempt's call (a deploy: River cancels
+// the job's context): the message still fails with its unit back, since the
+// end does not stop with the attempt, instead of answering until the guard.
+func TestALastAttemptStoppedDuringItsCallStillEndsTheMessage(t *testing.T) {
+	t.Parallel()
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	w := newChatWorld(t, chatOptions{}, func(rw http.ResponseWriter) {
+		stop()
+		time.Sleep(50 * time.Millisecond)
+		rw.WriteHeader(http.StatusInternalServerError)
+	})
+	sent := w.send(map[string]any{"message": "Salom"}, key(2))
+	w.is(sent, http.StatusAccepted, "")
+	if err := w.stylist.Answer(ctx, sentMessage(t, sent)["id"].(string), true); err != nil {
+		t.Fatalf("the last attempt: %v", err)
+	}
+	messages := w.shown(w.m, sent.text("conversationId"))
+	if len(messages) != 1 || messages[0]["replyState"] != "failed" || w.turnsToday(w.user) != 0 {
+		t.Fatalf("%v, %d turns", messages, w.turnsToday(w.user))
+	}
+}

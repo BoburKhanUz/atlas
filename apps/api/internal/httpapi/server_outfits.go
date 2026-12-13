@@ -56,7 +56,7 @@ func (s *Server) GenerateOutfits(ctx context.Context, request contract.GenerateO
 
 	body := generatedBody{
 		Outfits: make([]generatedOutfitBody, 0, len(generated.Outfits)), Occasion: in.Occasion,
-		WardrobeItemCount: generated.WardrobeItemCount, Fallback: generated.Fallback,
+		WardrobeItemCount: generated.WardrobeItemCount, Fallback: true, PickID: generated.PickID,
 	}
 	if w := generated.WeatherUsed; w != nil {
 		body.WeatherUsed = &weatherUsedBody{
@@ -106,7 +106,10 @@ type generatedBody struct {
 	WeatherUsed       *weatherUsedBody      `json:"weatherUsed"`
 	Occasion          *string               `json:"occasion"`
 	WardrobeItemCount int                   `json:"wardrobeItemCount"`
-	Fallback          bool                  `json:"fallback"`
+	// Fallback is always true: the order and the explanations are the
+	// engine's own; the stylist's choice comes by PickID.
+	Fallback bool    `json:"fallback"`
+	PickID   *string `json:"pickId"`
 	// Message is there when there are no outfits: why.
 	Message *string `json:"message,omitempty"`
 }
@@ -159,6 +162,39 @@ type generatedItemBody struct {
 type generatedResponse struct{ body generatedBody }
 
 func (r generatedResponse) VisitGenerateOutfitsResponse(w http.ResponseWriter) error {
+	return writeJSON(w, http.StatusOK, r.body)
+}
+
+// GetOutfitPick: the stylist's choice among the outfits of one of the
+// caller's generations of the last day.
+func (s *Server) GetOutfitPick(ctx context.Context, request contract.GetOutfitPickRequestObject) (contract.GetOutfitPickResponseObject, error) {
+	id, ok := identityFrom(ctx)
+	if !ok {
+		return nil, apierr.New(apierr.Unauthorized)
+	}
+	pick, err := s.s.Outfits.Pick(ctx, id.UserID, itemID(request.Id))
+	if errors.Is(err, outfits.ErrPickNotFound) {
+		return nil, apierr.New(apierr.NotFound)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return pickResponse{pickEnvelope{pickBody{State: pick.State, TempID: pick.TempID, Explanation: pick.Explanation}}}, nil
+}
+
+type pickBody struct {
+	State       string  `json:"state"`
+	TempID      *string `json:"tempId"`
+	Explanation *string `json:"explanation"`
+}
+
+type pickEnvelope struct {
+	Pick pickBody `json:"pick"`
+}
+
+type pickResponse struct{ body pickEnvelope }
+
+func (r pickResponse) VisitGetOutfitPickResponse(w http.ResponseWriter) error {
 	return writeJSON(w, http.StatusOK, r.body)
 }
 

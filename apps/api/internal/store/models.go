@@ -208,11 +208,18 @@ type OutfitFeedback struct {
 }
 
 type OutfitGeneration struct {
-	ID       int64
-	At       time.Time
-	UserId   string
-	Occasion *string
-	Outfits  int32
+	ID              int64
+	At              time.Time
+	UserId          string
+	Occasion        *string
+	Outfits         int32
+	PickId          *string
+	PickState       *string
+	PickReason      *string
+	PickTempId      *string
+	PickExplanation *string
+	PickAsk         []byte
+	ChargedDay      pgtype.Date
 }
 
 type OutfitItem struct {

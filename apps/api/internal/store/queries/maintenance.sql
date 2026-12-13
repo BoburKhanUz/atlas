@@ -114,3 +114,13 @@ DELETE FROM "RateLimitBucket"
     WHERE "resetAt" <= atlas_now()
     ORDER BY "key"
       FOR UPDATE SKIP LOCKED);
+
+-- name: ClearOldOutfitPicks :execrows
+-- The stylist's choice among a generation's outfits (B12 part 2) is read for
+-- a day: from records older than that, the ended choice is cleared (its id,
+-- state, reason, the chosen outfit and the stylist's explanation), so the
+-- record again holds no text (docs/ai/privacy.md). A choice still pending is
+-- the guard's to end (internal/outfits EndAbandonedPicks), not cleared here.
+UPDATE "OutfitGeneration"
+   SET "pickId" = NULL, "pickState" = NULL, "pickReason" = NULL, "pickTempId" = NULL, "pickExplanation" = NULL
+ WHERE "pickState" IN ('done', 'none') AND "at" < (atlas_now() - interval '1 day') AT TIME ZONE 'UTC';

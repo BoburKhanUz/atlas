@@ -4005,7 +4005,7 @@
         "additionalProperties": false,
         "properties": {
           "fallback": {
-            "description": "true when the optional AI ranking/explanation was not used (deterministic order and explanations)",
+            "description": "Always true: the order and the explanations are the engine's own; the stylist's choice comes by pickId (removed with the app's move to pickId, B12 part 2)",
             "type": "boolean"
           },
           "message": {
@@ -4258,6 +4258,16 @@
                 "type": "null"
               }
             ]
+          },
+          "pickId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -4265,9 +4275,11 @@
           "weatherUsed",
           "occasion",
           "wardrobeItemCount",
-          "fallback"
+          "fallback",
+          "pickId"
         ],
-        "type": "object"
+        "type": "object",
+        "description": "The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the AI not used for this account or switched off, the development mock, the day's limit reached, or the choice could not be counted against it or stored"
       },
       "OutfitListQuery": {
         "properties": {
@@ -6670,7 +6682,7 @@
               "wardrobe_remove_rejected_uploads",
               "stylist_end_abandoned_answers"
             ],
-            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers whose job is gone (stylist_end_abandoned_answers)."
+            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers)."
           },
           "intervalMinutes": {
             "type": "integer",
@@ -8243,6 +8255,60 @@
             "$ref": "#/components/schemas/StylistUserMessage"
           }
         }
+      },
+      "OutfitPick": {
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "description": "pending: the stylist is choosing; done: tempId is its choice; none: no choice will come (the AI failed or was switched off)",
+            "enum": [
+              "pending",
+              "done",
+              "none"
+            ],
+            "type": "string"
+          },
+          "tempId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The chosen outfit's tempId (done only)"
+          },
+          "explanation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The stylist's explanation of its choice, to show in place of the engine's (done only); null when its wording may not be shown: then only the label is shown"
+          }
+        },
+        "required": [
+          "state",
+          "tempId",
+          "explanation"
+        ],
+        "type": "object"
+      },
+      "OutfitPickResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "pick": {
+            "$ref": "#/components/schemas/OutfitPick"
+          }
+        },
+        "required": [
+          "pick"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -14479,6 +14545,147 @@
         "tags": [
           "outfits"
         ]
+      }
+    },
+    "/api/v1/outfits/picks/{id}": {
+      "get": {
+        "operationId": "getOutfitPick",
+        "parameters": [
+          {
+            "description": "Resource id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "The stylist's choice among the outfits of a generation (poll while pending)",
+        "tags": [
+          "outfits"
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutfitPickResponse"
+                }
+              }
+            },
+            "description": "The stylist's choice among a generation's outfits"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND (not the caller's, or older than a day)",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        }
       }
     },
     "/api/v1/outfits/{id}": {

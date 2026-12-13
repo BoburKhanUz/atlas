@@ -19,6 +19,8 @@ class _$OutfitGenerateResponse extends OutfitGenerateResponse {
   final int wardrobeItemCount;
   @override
   final OutfitGenerateResponseWeatherUsed weatherUsed;
+  @override
+  final ColorAnalysisResponseColorProfileContrastLevel? pickId;
 
   factory _$OutfitGenerateResponse([void Function(OutfitGenerateResponseBuilder)? updates]) =>
       (OutfitGenerateResponseBuilder()..update(updates))._build();
@@ -30,6 +32,7 @@ class _$OutfitGenerateResponse extends OutfitGenerateResponse {
     required this.outfits,
     required this.wardrobeItemCount,
     required this.weatherUsed,
+    this.pickId,
   }) : super._();
   @override
   OutfitGenerateResponse rebuild(void Function(OutfitGenerateResponseBuilder) updates) =>
@@ -47,7 +50,8 @@ class _$OutfitGenerateResponse extends OutfitGenerateResponse {
         occasion == other.occasion &&
         outfits == other.outfits &&
         wardrobeItemCount == other.wardrobeItemCount &&
-        weatherUsed == other.weatherUsed;
+        weatherUsed == other.weatherUsed &&
+        pickId == other.pickId;
   }
 
   @override
@@ -59,6 +63,7 @@ class _$OutfitGenerateResponse extends OutfitGenerateResponse {
     _$hash = $jc(_$hash, outfits.hashCode);
     _$hash = $jc(_$hash, wardrobeItemCount.hashCode);
     _$hash = $jc(_$hash, weatherUsed.hashCode);
+    _$hash = $jc(_$hash, pickId.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -71,7 +76,8 @@ class _$OutfitGenerateResponse extends OutfitGenerateResponse {
           ..add('occasion', occasion)
           ..add('outfits', outfits)
           ..add('wardrobeItemCount', wardrobeItemCount)
-          ..add('weatherUsed', weatherUsed))
+          ..add('weatherUsed', weatherUsed)
+          ..add('pickId', pickId))
         .toString();
   }
 }
@@ -106,6 +112,11 @@ class OutfitGenerateResponseBuilder implements Builder<OutfitGenerateResponse, O
       _$this._weatherUsed ??= OutfitGenerateResponseWeatherUsedBuilder();
   set weatherUsed(OutfitGenerateResponseWeatherUsedBuilder? weatherUsed) => _$this._weatherUsed = weatherUsed;
 
+  ColorAnalysisResponseColorProfileContrastLevelBuilder? _pickId;
+  ColorAnalysisResponseColorProfileContrastLevelBuilder get pickId =>
+      _$this._pickId ??= ColorAnalysisResponseColorProfileContrastLevelBuilder();
+  set pickId(ColorAnalysisResponseColorProfileContrastLevelBuilder? pickId) => _$this._pickId = pickId;
+
   OutfitGenerateResponseBuilder() {
     OutfitGenerateResponse._defaults(this);
   }
@@ -119,6 +130,7 @@ class OutfitGenerateResponseBuilder implements Builder<OutfitGenerateResponse, O
       _outfits = $v.outfits.toBuilder();
       _wardrobeItemCount = $v.wardrobeItemCount;
       _weatherUsed = $v.weatherUsed.toBuilder();
+      _pickId = $v.pickId?.toBuilder();
       _$v = null;
     }
     return this;
@@ -153,6 +165,7 @@ class OutfitGenerateResponseBuilder implements Builder<OutfitGenerateResponse, O
               'wardrobeItemCount',
             ),
             weatherUsed: weatherUsed.build(),
+            pickId: _pickId?.build(),
           );
     } catch (_) {
       late String _$failedField;
@@ -164,6 +177,8 @@ class OutfitGenerateResponseBuilder implements Builder<OutfitGenerateResponse, O
 
         _$failedField = 'weatherUsed';
         weatherUsed.build();
+        _$failedField = 'pickId';
+        _pickId?.build();
       } catch (e) {
         throw BuiltValueNestedFieldError(r'OutfitGenerateResponse', _$failedField, e.toString());
       }

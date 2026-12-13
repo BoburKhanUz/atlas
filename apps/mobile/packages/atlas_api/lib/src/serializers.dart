@@ -74,6 +74,8 @@ import 'package:atlas_api/src/model/outfit_list_query.dart';
 import 'package:atlas_api/src/model/outfit_list_response.dart';
 import 'package:atlas_api/src/model/outfit_patch_request.dart';
 import 'package:atlas_api/src/model/outfit_patch_response.dart';
+import 'package:atlas_api/src/model/outfit_pick.dart';
+import 'package:atlas_api/src/model/outfit_pick_response.dart';
 import 'package:atlas_api/src/model/outfit_row.dart';
 import 'package:atlas_api/src/model/outfit_save_request.dart';
 import 'package:atlas_api/src/model/outfit_save_request_items_inner.dart';
@@ -195,6 +197,8 @@ part 'serializers.g.dart';
   OutfitListResponse,
   OutfitPatchRequest,
   OutfitPatchResponse,
+  OutfitPick,
+  OutfitPickResponse,
   OutfitRow,
   OutfitSaveRequest,
   OutfitSaveRequestItemsInner,

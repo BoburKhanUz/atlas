@@ -9,6 +9,25 @@ import (
 	"context"
 )
 
+const clearOldOutfitPicks = `-- name: ClearOldOutfitPicks :execrows
+UPDATE "OutfitGeneration"
+   SET "pickId" = NULL, "pickState" = NULL, "pickReason" = NULL, "pickTempId" = NULL, "pickExplanation" = NULL
+ WHERE "pickState" IN ('done', 'none') AND "at" < (atlas_now() - interval '1 day') AT TIME ZONE 'UTC'
+`
+
+// The stylist's choice among a generation's outfits (B12 part 2) is read for
+// a day: from records older than that, the ended choice is cleared (its id,
+// state, reason, the chosen outfit and the stylist's explanation), so the
+// record again holds no text (docs/ai/privacy.md). A choice still pending is
+// the guard's to end (internal/outfits EndAbandonedPicks), not cleared here.
+func (q *Queries) ClearOldOutfitPicks(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, clearOldOutfitPicks)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const clearStaleSuccessorCiphertexts = `-- name: ClearStaleSuccessorCiphertexts :execrows
 UPDATE "Session" SET "successorTokenEnc" = NULL
  WHERE "id" IN (

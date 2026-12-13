@@ -44,16 +44,16 @@ func (e AdminAccountStatus) Valid() bool {
 
 // Defines values for AdminAccountTwoFactor.
 const (
-	Enabled AdminAccountTwoFactor = "enabled"
-	Pending AdminAccountTwoFactor = "pending"
+	AdminAccountTwoFactorEnabled AdminAccountTwoFactor = "enabled"
+	AdminAccountTwoFactorPending AdminAccountTwoFactor = "pending"
 )
 
 // Valid indicates whether the value is a known member of the AdminAccountTwoFactor enum.
 func (e AdminAccountTwoFactor) Valid() bool {
 	switch e {
-	case Enabled:
+	case AdminAccountTwoFactorEnabled:
 		return true
-	case Pending:
+	case AdminAccountTwoFactorPending:
 		return true
 	default:
 		return false
@@ -1473,6 +1473,27 @@ func (e OutfitGenerateResponseOutfitsItemsLayeringRole) Valid() bool {
 	case OutfitGenerateResponseOutfitsItemsLayeringRoleOuterwear:
 		return true
 	case OutfitGenerateResponseOutfitsItemsLayeringRoleTop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for OutfitPickState.
+const (
+	OutfitPickStateDone    OutfitPickState = "done"
+	OutfitPickStateNone    OutfitPickState = "none"
+	OutfitPickStatePending OutfitPickState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the OutfitPickState enum.
+func (e OutfitPickState) Valid() bool {
+	switch e {
+	case OutfitPickStateDone:
+		return true
+	case OutfitPickStateNone:
+		return true
+	case OutfitPickStatePending:
 		return true
 	default:
 		return false
@@ -3783,7 +3804,7 @@ type AdminSignInStepStep string
 type AdminStatusJob struct {
 	IntervalMinutes int `json:"intervalMinutes"`
 
-	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers whose job is gone (stylist_end_abandoned_answers).
+	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers).
 	Kind          AdminStatusJobKind           `json:"kind"`
 	LastSuccessAt nullable.Nullable[time.Time] `json:"lastSuccessAt"`
 
@@ -3791,7 +3812,7 @@ type AdminStatusJob struct {
 	State AdminStatusState `json:"state"`
 }
 
-// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers whose job is gone (stylist_end_abandoned_answers).
+// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers and outfit choices whose job is gone (stylist_end_abandoned_answers).
 type AdminStatusJobKind string
 
 // AdminStatusState A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).
@@ -4595,9 +4616,9 @@ type OutfitGenerateRequest struct {
 // OutfitGenerateRequestOccasion defines model for OutfitGenerateRequest.Occasion.
 type OutfitGenerateRequestOccasion string
 
-// OutfitGenerateResponse defines model for OutfitGenerateResponse.
+// OutfitGenerateResponse The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the AI not used for this account or switched off, the development mock, the day's limit reached, or the choice could not be counted against it or stored
 type OutfitGenerateResponse struct {
-	// Fallback true when the optional AI ranking/explanation was not used (deterministic order and explanations)
+	// Fallback Always true: the order and the explanations are the engine's own; the stylist's choice comes by pickId (removed with the app's move to pickId, B12 part 2)
 	Fallback bool `json:"fallback"`
 
 	// Message Why no outfits were generated
@@ -4639,7 +4660,8 @@ type OutfitGenerateResponse struct {
 		Score   float64  `json:"score"`
 		TempId  string   `json:"tempId"`
 	} `json:"outfits"`
-	WardrobeItemCount int `json:"wardrobeItemCount"`
+	PickId            nullable.Nullable[string] `json:"pickId"`
+	WardrobeItemCount int                       `json:"wardrobeItemCount"`
 	WeatherUsed       nullable.Nullable[struct {
 		Condition                string  `json:"condition"`
 		FeelsLike                float64 `json:"feelsLike"`
@@ -4671,6 +4693,26 @@ type OutfitPatchRequest struct {
 // OutfitPatchResponse defines model for OutfitPatchResponse.
 type OutfitPatchResponse struct {
 	Outfit OutfitRow `json:"outfit"`
+}
+
+// OutfitPick defines model for OutfitPick.
+type OutfitPick struct {
+	// Explanation The stylist's explanation of its choice, to show in place of the engine's (done only); null when its wording may not be shown: then only the label is shown
+	Explanation nullable.Nullable[string] `json:"explanation"`
+
+	// State pending: the stylist is choosing; done: tempId is its choice; none: no choice will come (the AI failed or was switched off)
+	State OutfitPickState `json:"state"`
+
+	// TempId The chosen outfit's tempId (done only)
+	TempId nullable.Nullable[string] `json:"tempId"`
+}
+
+// OutfitPickState pending: the stylist is choosing; done: tempId is its choice; none: no choice will come (the AI failed or was switched off)
+type OutfitPickState string
+
+// OutfitPickResponse defines model for OutfitPickResponse.
+type OutfitPickResponse struct {
+	Pick OutfitPick `json:"pick"`
 }
 
 // OutfitRow defines model for OutfitRow.
@@ -5913,6 +5955,9 @@ type ServerInterface interface {
 	// GenerateOutfits Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) plus optional AI reranking/explanation that never fails the request (fallback: true). The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.
 	// (POST /api/v1/outfits/generate)
 	GenerateOutfits(w http.ResponseWriter, r *http.Request)
+	// GetOutfitPick The stylist's choice among the outfits of a generation (poll while pending)
+	// (GET /api/v1/outfits/picks/{id})
+	GetOutfitPick(w http.ResponseWriter, r *http.Request, id string)
 	// DeleteOutfit Delete an outfit
 	// (DELETE /api/v1/outfits/{id})
 	DeleteOutfit(w http.ResponseWriter, r *http.Request, id string)
@@ -7426,6 +7471,32 @@ func (siw *ServerInterfaceWrapper) GenerateOutfits(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// GetOutfitPick operation middleware
+func (siw *ServerInterfaceWrapper) GetOutfitPick(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetOutfitPick(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteOutfit operation middleware
 func (siw *ServerInterfaceWrapper) DeleteOutfit(w http.ResponseWriter, r *http.Request) {
 
@@ -8169,6 +8240,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/outfits", wrapper.ListOutfits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/outfits", wrapper.SaveOutfit)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/outfits/generate", wrapper.GenerateOutfits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/outfits/picks/{id}", wrapper.GetOutfitPick)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/outfits/{id}", wrapper.DeleteOutfit)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/outfits/{id}", wrapper.GetOutfit)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/outfits/{id}", wrapper.UpdateOutfit)
@@ -14782,6 +14854,136 @@ func (response GenerateOutfits503JSONResponse) VisitGenerateOutfitsResponse(w ht
 	return err
 }
 
+type GetOutfitPickRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetOutfitPickResponseObject interface {
+	VisitGetOutfitPickResponse(w http.ResponseWriter) error
+}
+
+type GetOutfitPick200JSONResponse OutfitPickResponse
+
+func (response GetOutfitPick200JSONResponse) VisitGetOutfitPickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOutfitPick400JSONResponse ErrorResponse
+
+func (response GetOutfitPick400JSONResponse) VisitGetOutfitPickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOutfitPick401JSONResponse ErrorResponse
+
+func (response GetOutfitPick401JSONResponse) VisitGetOutfitPickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOutfitPick403JSONResponse ErrorResponse
+
+func (response GetOutfitPick403JSONResponse) VisitGetOutfitPickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOutfitPick404JSONResponse ErrorResponse
+
+func (response GetOutfitPick404JSONResponse) VisitGetOutfitPickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOutfitPick426JSONResponse ErrorResponse
+
+func (response GetOutfitPick426JSONResponse) VisitGetOutfitPickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOutfitPick500JSONResponse ErrorResponse
+
+func (response GetOutfitPick500JSONResponse) VisitGetOutfitPickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetOutfitPick503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetOutfitPick503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetOutfitPick503ResponseHeaders
+}
+
+func (response GetOutfitPick503JSONResponse) VisitGetOutfitPickResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type DeleteOutfitRequestObject struct {
 	Id string `json:"id"`
 }
@@ -18095,6 +18297,9 @@ type StrictServerInterface interface {
 	// GenerateOutfits Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) plus optional AI reranking/explanation that never fails the request (fallback: true). The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.
 	// (POST /api/v1/outfits/generate)
 	GenerateOutfits(ctx context.Context, request GenerateOutfitsRequestObject) (GenerateOutfitsResponseObject, error)
+	// GetOutfitPick The stylist's choice among the outfits of a generation (poll while pending)
+	// (GET /api/v1/outfits/picks/{id})
+	GetOutfitPick(ctx context.Context, request GetOutfitPickRequestObject) (GetOutfitPickResponseObject, error)
 	// DeleteOutfit Delete an outfit
 	// (DELETE /api/v1/outfits/{id})
 	DeleteOutfit(ctx context.Context, request DeleteOutfitRequestObject) (DeleteOutfitResponseObject, error)
@@ -19949,6 +20154,32 @@ func (sh *strictHandler) GenerateOutfits(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GenerateOutfitsResponseObject); ok {
 		if err := validResponse.VisitGenerateOutfitsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetOutfitPick operation middleware
+func (sh *strictHandler) GetOutfitPick(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetOutfitPickRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetOutfitPick(ctx, request.(GetOutfitPickRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetOutfitPick")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetOutfitPickResponseObject); ok {
+		if err := validResponse.VisitGetOutfitPickResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

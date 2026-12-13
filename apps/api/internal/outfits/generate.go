@@ -59,15 +59,16 @@ type Service struct {
 	pool      *pgxpool.Pool
 	forecasts Forecasts
 	limiter   Limiter
-	ranker    *Ranker
+	picker    *Picker
 	log       *slog.Logger
 }
 
 // New returns the service over the pool; forecasts answers the weather of a
 // place for a generation that brings coordinates and no weather, limiter
-// counts the generations, ranker orders and explains them.
-func New(pool *pgxpool.Pool, forecasts Forecasts, limiter Limiter, ranker *Ranker, log *slog.Logger) *Service {
-	return &Service{pool: pool, forecasts: forecasts, limiter: limiter, ranker: ranker, log: log}
+// counts the generations, picker asks for the stylist's choice among them
+// and reads it.
+func New(pool *pgxpool.Pool, forecasts Forecasts, limiter Limiter, picker *Picker, log *slog.Logger) *Service {
+	return &Service{pool: pool, forecasts: forecasts, limiter: limiter, picker: picker, log: log}
 }
 
 // GenerateRequest is a request for outfits. Everything is optional.
@@ -88,9 +89,9 @@ type Generated struct {
 	// WeatherUsed is the weather the outfits were made for; nil: none.
 	WeatherUsed       *engine.Weather
 	WardrobeItemCount int
-	// Fallback: the order and the explanations are the engine's own (the
-	// model was not used).
-	Fallback bool
+	// PickID is the id to read the stylist's choice among the outfits by;
+	// nil when no choice will come.
+	PickID *string
 	// Message says why there are no outfits.
 	Message string
 }
@@ -125,8 +126,10 @@ type read struct {
 }
 
 // Generate makes outfits from the user's wardrobe for the request's
-// occasion and weather. The outfits are not stored; a record says that the
-// generation answered and with how many (record).
+// occasion and weather, in the engine's order with its explanations. The
+// outfits are not stored; a record says that the generation answered and
+// with how many (record), and keeps the stylist's choice when one is asked
+// for (Picker).
 func (s *Service) Generate(ctx context.Context, userID string, request GenerateRequest) (Generated, error) {
 	allowed, err := s.limiter.Take(ctx, GeneratePerUser.For(userID))
 	if err != nil {
@@ -180,7 +183,7 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 	}
 	result := engine.Generate(in)
 
-	generated := Generated{WeatherUsed: conditions, WardrobeItemCount: len(data.wardrobe), Fallback: true, Outfits: []Outfit{}}
+	generated := Generated{WeatherUsed: conditions, WardrobeItemCount: len(data.wardrobe), Outfits: []Outfit{}}
 	if len(result.Outfits) == 0 {
 		problem := result.Problem
 		if problem == "" {
@@ -195,16 +198,18 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 	if err != nil {
 		return Generated{}, fmt.Errorf("outfits: generate: %w", err)
 	}
-	ranked, fallback := s.ranker.Rank(ctx, userID, result.Outfits, in.Occasion, result.Weather, data.colors)
-	generated.Fallback = fallback
-	for _, r := range ranked {
-		outfit := Outfit{Candidate: r.Candidate, Explanation: r.Explanation}
-		for _, piece := range r.Candidate.Items {
+	for _, c := range result.Outfits {
+		outfit := Outfit{Candidate: c, Explanation: engine.Explanation(c, in.Occasion, result.Weather)}
+		for _, piece := range c.Items {
 			outfit.Images = append(outfit.Images, images[piece.Item.ID])
 		}
 		generated.Outfits = append(generated.Outfits, outfit)
 	}
-	s.record(ctx, userID, request.Occasion, len(generated.Outfits))
+	pickID, recorded := s.picker.ask(ctx, userID, request.Occasion, result.Outfits, in.Occasion, result.Weather, data.colors)
+	generated.PickID = pickID
+	if !recorded {
+		s.record(ctx, userID, request.Occasion, len(generated.Outfits))
+	}
 	return generated, nil
 }
 

@@ -120,7 +120,7 @@ func expectation(t *testing.T, in engine.Input, occasion any, weatherUsed any, l
 		})
 	}
 	want := map[string]any{
-		"outfits": outfits, "weatherUsed": weatherUsed, "occasion": occasion, "wardrobeItemCount": len(in.Wardrobe), "fallback": true,
+		"outfits": outfits, "weatherUsed": weatherUsed, "occasion": occasion, "wardrobeItemCount": len(in.Wardrobe), "fallback": true, "pickId": nil,
 	}
 	if len(outfits) == 0 {
 		want["message"] = result.Problem.Message()
@@ -272,7 +272,7 @@ func TestAWardrobeThatIsNotEnoughIsToldWhy(t *testing.T) {
 		t.Helper()
 		got := a.do(generateCall(m, body))
 		want := map[string]any{
-			"outfits": []any{}, "weatherUsed": weatherUsed, "occasion": occasion, "wardrobeItemCount": float64(count), "fallback": true, "message": message,
+			"outfits": []any{}, "weatherUsed": weatherUsed, "occasion": occasion, "wardrobeItemCount": float64(count), "fallback": true, "pickId": nil, "message": message,
 		}
 		if got.status != http.StatusOK || !reflect.DeepEqual(got.body, want) {
 			t.Fatalf("%d items: %d %s", count, got.status, got.raw)

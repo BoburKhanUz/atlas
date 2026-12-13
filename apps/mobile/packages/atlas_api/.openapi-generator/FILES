@@ -81,6 +81,8 @@ lib/src/model/outfit_list_query.dart
 lib/src/model/outfit_list_response.dart
 lib/src/model/outfit_patch_request.dart
 lib/src/model/outfit_patch_response.dart
+lib/src/model/outfit_pick.dart
+lib/src/model/outfit_pick_response.dart
 lib/src/model/outfit_row.dart
 lib/src/model/outfit_save_request.dart
 lib/src/model/outfit_save_request_items_inner.dart

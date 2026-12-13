@@ -137,7 +137,7 @@ func (s *Service) Answer(ctx context.Context, messageID string, last bool) error
 	// The outcome could not be stored: worth trying again (it asks the
 	// provider again), and on the last attempt the message ends failed
 	// rather than waiting for ever.
-	return s.retry(ctx, m, last, s.inMessage(ctx, m, "", func(q *store.Queries) error {
+	return s.retry(ctx, m, last, s.inMessage(ctx, m, "", func(ctx context.Context, q *store.Queries) error {
 		at, err := q.CreateAnswer(ctx, store.CreateAnswerParams{ID: platform.NewID(), Content: t.text, MetadataJson: string(meta), AskedID: m.ID})
 		if err != nil {
 			return err
@@ -162,7 +162,7 @@ func (s *Service) retry(ctx context.Context, m store.MessageToAnswerRow, last bo
 // fail ends the message failed for reason, giving its unit back (refund is
 // the monitoring's reason).
 func (s *Service) fail(ctx context.Context, m store.MessageToAnswerRow, reason, refund string) error {
-	return s.inMessage(ctx, m, refund, func(q *store.Queries) error {
+	return s.inMessage(ctx, m, refund, func(ctx context.Context, q *store.Queries) error {
 		return q.EndAskedMessage(ctx, store.EndAskedMessageParams{ID: m.ID, State: ReplyFailed, Reason: &reason})
 	})
 }
@@ -172,7 +172,7 @@ func (s *Service) fail(ctx context.Context, m store.MessageToAnswerRow, reason, 
 // deletion); refund, when not "", gives the unit the message holds back in
 // it. An account or a message gone, or answered, meanwhile ends it without
 // writing.
-func (s *Service) inMessage(ctx context.Context, m store.MessageToAnswerRow, refund string, write func(q *store.Queries) error) error {
+func (s *Service) inMessage(ctx context.Context, m store.MessageToAnswerRow, refund string, write func(ctx context.Context, q *store.Queries) error) error {
 	_, err := s.endIn(ctx, m, refund, write)
 	return err
 }
@@ -180,7 +180,7 @@ func (s *Service) inMessage(ctx context.Context, m store.MessageToAnswerRow, ref
 // endIn is inMessage that also says whether write ran: false when the
 // account or the message was gone, or the message answered or ended, by the
 // time it was locked.
-func (s *Service) endIn(ctx context.Context, m store.MessageToAnswerRow, refund string, write func(q *store.Queries) error) (bool, error) {
+func (s *Service) endIn(ctx context.Context, m store.MessageToAnswerRow, refund string, write func(ctx context.Context, q *store.Queries) error) (bool, error) {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), endTimeout)
 	defer cancel()
 	refunded := false
@@ -193,7 +193,7 @@ func (s *Service) endIn(ctx context.Context, m store.MessageToAnswerRow, refund 
 		if err != nil {
 			return err
 		}
-		if err := write(q); err != nil {
+		if err := write(ctx, q); err != nil {
 			return err
 		}
 		if refund == "" || !locked.ChargedDay.Valid {
@@ -236,9 +236,14 @@ func (s *Service) EndAbandoned(ctx context.Context, limit int) (int, error) {
 	}
 	ended := 0
 	for _, row := range rows {
+		// Each end runs on its own context (a unit is held); a stopped run
+		// leaves the rest to the next.
+		if err := ctx.Err(); err != nil {
+			return ended, err
+		}
 		m := store.MessageToAnswerRow{ID: row.ID, UserId: row.UserId}
 		reason := ReasonAIUnavailable
-		wrote, err := s.endIn(ctx, m, "answer_abandoned", func(q *store.Queries) error {
+		wrote, err := s.endIn(ctx, m, "answer_abandoned", func(ctx context.Context, q *store.Queries) error {
 			// A retry or a new job may have come between the read and the lock.
 			still, err := q.AskedMessageStillAbandoned(ctx, store.AskedMessageStillAbandonedParams{ID: m.ID, Before: before, StuckSeconds: AbandonedAfter.Seconds()})
 			if err != nil {
