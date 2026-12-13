@@ -233,7 +233,7 @@ func (a *api) seedPrivateLife(userID string) {
 	a.exec(`INSERT INTO "OutfitItem" (id, "outfitId", "wardrobeItemId", role) VALUES ($1, $2, $3, 'maxfiy-rol')`, platform.NewID(), outfit, item)
 	a.exec(`INSERT INTO "OutfitFeedback" (id, "userId", "outfitId", feedback, note) VALUES ($1, $2, $3, 'like', 'maxfiy-fikr')`, platform.NewID(), userID, outfit)
 	a.exec(`INSERT INTO "AiConversation" (id, "userId", title, "contextJson", "updatedAt") VALUES ($1, $2, 'maxfiy-suhbat-nomi', '{"x":"maxfiy-suhbat-konteksti"}', now())`, conv, userID)
-	a.exec(`INSERT INTO "AiMessage" (id, "conversationId", role, content, "metadataJson") VALUES ($1, $2, 'user', 'maxfiy-xabar-matni', '{"x":"maxfiy-xabar-metama"}')`, platform.NewID(), conv)
+	a.exec(`INSERT INTO "AiMessage" (id, "conversationId", role, content, "metadataJson", "replyState") VALUES ($1, $2, 'user', 'maxfiy-xabar-matni', '{"x":"maxfiy-xabar-metama"}', 'answered')`, platform.NewID(), conv)
 	a.exec(`INSERT INTO "AiMemory" (id, "userId", kind, key, value) VALUES ($1, $2, 'note', 'k', 'maxfiy-xotira')`, platform.NewID(), userID)
 	a.exec(`INSERT INTO "ColorProfile" (id, "userId", season, undertone, "recommendedColors", "neutralColors", "cautionColors", "secondarySeason", "analysisJson", "updatedAt")
 	        VALUES ($1, $2, 'maxfiy-fasl', 'maxfiy-ohang', '["maxfiy-tavsiya"]', '["maxfiy-neytral"]', '["maxfiy-ehtiyot"]', 'maxfiy-ikkinchi-fasl', '{"x":"maxfiy-rang-tahlili"}', now())`, platform.NewID(), userID)

@@ -6758,9 +6758,10 @@
               "maintenance_cleanup",
               "storage_sweep",
               "ai_budget_check",
-              "wardrobe_remove_rejected_uploads"
+              "wardrobe_remove_rejected_uploads",
+              "stylist_end_abandoned_answers"
             ],
-            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone)."
+            "description": "The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers whose job is gone (stylist_end_abandoned_answers)."
           },
           "intervalMinutes": {
             "type": "integer",

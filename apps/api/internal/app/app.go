@@ -200,6 +200,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		}),
 		Stylist: stylist.New(stylist.Config{
 			Pool: pool, Keys: keys, Client: models, Quotas: quotas, Monitor: monitor, Route: cfg.AI.Stylist, Rollout: cfg.AI.Rollout, Log: log,
+			Queue: queue,
 		}),
 		Colors:          color.NewService(pool, pictures, monitor, records, quotas, log),
 		Reports:         clienterrors.NewService(limiter, log, clienterrors.NewRecords(pool, log)),
@@ -434,6 +435,13 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 	analyses := wardrobe.NewAnalyses(wardrobe.AnalysesConfig{
 		Pool: pool, Images: images, Analyzer: analyzer, Events: monitor, Log: log,
 	})
+	// The stylist's answers (B12 part 2): the same providers, the admin
+	// panel's switch read before each answer. The unit an answer holds was
+	// taken by the API; the worker only gives it back.
+	answers := stylist.New(stylist.Config{
+		Pool: pool, Client: models, Monitor: monitor, Route: cfg.AI.Stylist,
+		Log: log, Allowed: policy.StylistAllowed, Events: monitor,
+	})
 	client, err := jobs.NewClient(pool, log, jobs.Workers{
 		Cleanup:         maintenance.New(pool),
 		ResetMailer:     accounts.NewResetMailer(pool, sender, cfg.LinkOrigin(), log),
@@ -445,6 +453,8 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 		AnalysisTimeout: jobs.AnalysisTimeout(cfg.AI.Vision.Timeout),
 		Rejected:        wardrobe.New(pool, images, log),
 		Abandoned:       analyses,
+		Answers:         answers,
+		AnswerTimeout:   jobs.AnswerTimeout(stylist.DeadlineMs * time.Millisecond),
 	})
 	if err != nil {
 		log.Error("worker setup", "err", database.Describe(err))

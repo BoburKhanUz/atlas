@@ -67,7 +67,8 @@ func (a *api) insertMessage(userID, role string, created time.Time) {
 	a.t.Helper()
 	conversation := platform.NewID()
 	a.exec(`INSERT INTO "AiConversation" (id, "userId", "createdAt", "updatedAt") VALUES ($1, $2, $3, $3)`, conversation, userID, created.UTC())
-	a.exec(`INSERT INTO "AiMessage" (id, "conversationId", role, content, "createdAt") VALUES ($1, $2, $3, 'matn', $4)`,
+	a.exec(`INSERT INTO "AiMessage" (id, "conversationId", role, content, "createdAt", "replyState")
+		VALUES ($1, $2, $3::text, 'matn', $4, CASE WHEN $3::text = 'user' THEN 'answered' END)`,
 		platform.NewID(), conversation, role, created.UTC())
 }
 

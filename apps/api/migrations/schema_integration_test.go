@@ -422,6 +422,16 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."WardrobeUpload"`:                                       `0`,
 		`table public."WardrobeUpload"`:                                      `r`,
 	})
+	// 00015_stylist_reply: the state of the stylist's answer to a user's
+	// message, prepared by a job (B12 part 2).
+	maps.Copy(want, map[string]string{
+		`column public."AiMessage"."askedAt"`:                        `timestamp(3) without time zone`,
+		`column public."AiMessage"."chargedDay"`:                     `date`,
+		`column public."AiMessage"."replyReason"`:                    `text`,
+		`column public."AiMessage"."replyState"`:                     `text`,
+		`constraint public."AiMessage"."AiMessage_replyState_check"`: `CHECK ((((role = 'user'::text) AND ("replyState" IS NOT NULL) AND ((("replyState" = 'answering'::text) AND ("replyReason" IS NULL) AND ("askedAt" IS NOT NULL)) OR (("replyState" = 'answered'::text) AND ("replyReason" IS NULL) AND ("chargedDay" IS NULL)) OR (("replyState" = 'failed'::text) AND ("replyReason" IS NOT NULL) AND ("replyReason" = ANY (ARRAY['ai_unavailable'::text, 'stylist_disabled'::text])) AND ("chargedDay" IS NULL)))) OR ((role <> 'user'::text) AND ("replyState" IS NULL) AND ("replyReason" IS NULL) AND ("chargedDay" IS NULL) AND ("askedAt" IS NULL))))`,
+		`index public."AiMessage_answering_askedAt_idx"`:             `CREATE INDEX "AiMessage_answering_askedAt_idx" ON public."AiMessage" USING btree ("askedAt") WHERE ("replyState" = 'answering'::text)`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -1018,6 +1028,90 @@ func TestTheWardrobeUploadMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 		return catalog
 	}
 	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 13))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+}
+
+// 00015 adds the state of the stylist's answer: the messages already stored
+// read as answered, a state goes with its reason, its unit and its time, an
+// assistant's message has none, and rolling back leaves the schema of 00014.
+func TestTheStylistReplyMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 14)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now());
+		INSERT INTO "AiConversation" (id, "userId", "updatedAt") VALUES ('c1', 'u1', now());
+		INSERT INTO "AiMessage" (id, "conversationId", role, content) VALUES ('old-user', 'c1', 'user', 'Salom'), ('old-assistant', 'c1', 'assistant', 'Assalomu alaykum')`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 15); err != nil {
+		t.Fatalf("migrate up to 15: %v", err)
+	}
+	stateOf := func(id string) string {
+		var state *string
+		if err := pool.QueryRow(ctx, `SELECT "replyState" FROM "AiMessage" WHERE id = $1`, id).Scan(&state); err != nil {
+			t.Fatal(err)
+		}
+		if state == nil {
+			return "null"
+		}
+		return *state
+	}
+	if got := stateOf("old-user"); got != "answered" {
+		t.Errorf("an older user's message reads %s, want answered", got)
+	}
+	if got := stateOf("old-assistant"); got != "null" {
+		t.Errorf("an older answer reads %s, want null", got)
+	}
+	type row struct {
+		role, state, reason, day, asked any
+	}
+	insert := func(id string, r row) error {
+		_, err := pool.Exec(ctx, `INSERT INTO "AiMessage" (id, "conversationId", role, content, "replyState", "replyReason", "chargedDay", "askedAt")
+			VALUES ($1, 'c1', $2, 'x', $3, $4, $5::date, $6::timestamp(3))`, id, r.role, r.state, r.reason, r.day, r.asked)
+		return err
+	}
+	day, asked := "2026-12-13", "2026-12-13 10:00:00"
+	for name, ok := range map[string]row{
+		"answering with a unit":          {"user", "answering", nil, day, asked},
+		"answering by the mock":          {"user", "answering", nil, nil, asked},
+		"answered":                       {"user", "answered", nil, nil, asked},
+		"failed, the AI unavailable":     {"user", "failed", "ai_unavailable", nil, asked},
+		"failed, the stylist turned off": {"user", "failed", "stylist_disabled", nil, nil},
+		"an answer":                      {"assistant", nil, nil, nil, nil},
+	} {
+		if err := insert("ok-"+strings.ReplaceAll(name, " ", "-"), ok); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, bad := range map[string]row{
+		"a user's message without a state": {"user", nil, nil, nil, nil},
+		"an unknown state":                 {"user", "done", nil, nil, asked},
+		"answering without a time":         {"user", "answering", nil, day, nil},
+		"answering with a reason":          {"user", "answering", "ai_unavailable", day, asked},
+		"answered holding a unit":          {"user", "answered", nil, day, asked},
+		"answered with a reason":           {"user", "answered", "ai_unavailable", nil, asked},
+		"failed without a reason":          {"user", "failed", nil, nil, asked},
+		"failed with an unknown reason":    {"user", "failed", "no_garment", nil, asked},
+		"failed holding a unit":            {"user", "failed", "ai_unavailable", day, asked},
+		"an answer with a state":           {"assistant", "answered", nil, nil, nil},
+		"an answer with a unit":            {"assistant", nil, nil, day, nil},
+		"an answer with a time":            {"assistant", nil, nil, nil, asked},
+		"an answer with a reason":          {"assistant", nil, "ai_unavailable", nil, nil},
+	} {
+		if insert("bad-"+strings.ReplaceAll(name, " ", "-"), bad) == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	if _, err := p.DownTo(ctx, 14); err != nil {
+		t.Fatalf("roll back to 00014: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 14))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 }

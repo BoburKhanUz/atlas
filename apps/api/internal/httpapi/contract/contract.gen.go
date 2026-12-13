@@ -767,6 +767,7 @@ const (
 	AiBudgetCheck                 AdminStatusJobKind = "ai_budget_check"
 	MaintenanceCleanup            AdminStatusJobKind = "maintenance_cleanup"
 	StorageSweep                  AdminStatusJobKind = "storage_sweep"
+	StylistEndAbandonedAnswers    AdminStatusJobKind = "stylist_end_abandoned_answers"
 	WardrobeRemoveRejectedUploads AdminStatusJobKind = "wardrobe_remove_rejected_uploads"
 )
 
@@ -778,6 +779,8 @@ func (e AdminStatusJobKind) Valid() bool {
 	case MaintenanceCleanup:
 		return true
 	case StorageSweep:
+		return true
+	case StylistEndAbandonedAnswers:
 		return true
 	case WardrobeRemoveRejectedUploads:
 		return true
@@ -3738,7 +3741,7 @@ type AdminSignInStepStep string
 type AdminStatusJob struct {
 	IntervalMinutes int `json:"intervalMinutes"`
 
-	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone).
+	// Kind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers whose job is gone (stylist_end_abandoned_answers).
 	Kind          AdminStatusJobKind           `json:"kind"`
 	LastSuccessAt nullable.Nullable[time.Time] `json:"lastSuccessAt"`
 
@@ -3746,7 +3749,7 @@ type AdminStatusJob struct {
 	State AdminStatusState `json:"state"`
 }
 
-// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone).
+// AdminStatusJobKind The scheduled job: the cleanup, the storage sweep, the AI budget check, the uploads' tidying (wardrobe_remove_rejected_uploads: the removal of rejected uploads kept a week, and the end of analyses whose job is gone), the end of the stylist's answers whose job is gone (stylist_end_abandoned_answers).
 type AdminStatusJobKind string
 
 // AdminStatusState A card's state: ok (Ishlayapti), slow (Sekin), down (Ishlamayapti), unknown (Ma’lumot yo‘q).

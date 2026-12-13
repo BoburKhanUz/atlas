@@ -191,9 +191,10 @@ func (q *Queries) CreateConversation(ctx context.Context, arg CreateConversation
 }
 
 const createMessage = `-- name: CreateMessage :exec
-INSERT INTO "AiMessage" ("id", "conversationId", "role", "content", "metadataJson", "createdAt")
-VALUES ($1, $2, $3, $4, $5,
-        atlas_now() + $6::int * interval '1 millisecond')
+INSERT INTO "AiMessage" ("id", "conversationId", "role", "content", "metadataJson", "createdAt", "replyState")
+VALUES ($1, $2, $3::text, $4, $5,
+        atlas_now() + $6::int * interval '1 millisecond',
+        CASE WHEN $3::text = 'user' THEN 'answered' END)
 `
 
 type CreateMessageParams struct {
@@ -205,8 +206,8 @@ type CreateMessageParams struct {
 	Later          int32
 }
 
-// A message of the turn: the user's at the transaction's time, the answer
-// (later = 1) a millisecond after.
+// A message of the turn: the user's at the transaction's time (answered: the
+// answer is stored with it), the answer (later = 1) a millisecond after.
 func (q *Queries) CreateMessage(ctx context.Context, arg CreateMessageParams) error {
 	_, err := q.db.Exec(ctx, createMessage,
 		arg.ID,

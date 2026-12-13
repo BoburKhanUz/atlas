@@ -39,7 +39,7 @@ func (a *api) talk(user string, answers ...[]string) (string, []string) {
 	var ids []string
 	at := time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC)
 	for i, items := range answers {
-		a.exec(`INSERT INTO "AiMessage" ("id","conversationId","role","content","metadataJson","createdAt") VALUES ($1,$2,'user','Nima kiyay?','{}',$3)`,
+		a.exec(`INSERT INTO "AiMessage" ("id","conversationId","role","content","metadataJson","createdAt","replyState") VALUES ($1,$2,'user','Nima kiyay?','{}',$3,'answered')`,
 			platform.NewID(), conversation, at.Add(time.Duration(2*i)*time.Second))
 		meta := `{"provider":"openai","model":"gpt-test","promptVersion":"stylist-test"}`
 		if items != nil {

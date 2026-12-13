@@ -202,6 +202,11 @@ var periodic = []periodicJob{
 		// rows.
 		return RejectedUploadsArgs{}, &river.InsertOpts{MaxAttempts: rejectedMaxAttempts}
 	}},
+	{AbandonedAnswersInterval, func() (river.JobArgs, *river.InsertOpts) {
+		// Not unique, as the cleanup: of two runs at once, the second waits
+		// for the first's lock on a message and then leaves it, ended.
+		return AbandonedAnswersArgs{}, &river.InsertOpts{MaxAttempts: abandonedAnswersMaxAttempts}
+	}},
 }
 
 // Scheduled are the jobs NewClient runs on a schedule, with their
@@ -231,6 +236,17 @@ type Workers struct {
 	// Abandoned ends the analyses whose job is gone.
 	Rejected  RejectedRemover
 	Abandoned AbandonedEnder
+	// Answers prepare the stylist's answers and end those whose job is
+	// gone; AnswerTimeout bounds one attempt (AnswerTimeout of the
+	// stylist's deadline).
+	Answers       StylistAnswers
+	AnswerTimeout time.Duration
+}
+
+// StylistAnswers prepare the stylist's answers (*stylist.Service).
+type StylistAnswers interface {
+	Answerer
+	AbandonedAnswersEnder
 }
 
 // NewClient returns the River client with every worker and periodic job.
@@ -260,10 +276,16 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 	if err := river.AddWorkerSafely(workers, &rejectedUploadsWorker{remover: w.Rejected, abandoned: w.Abandoned, log: log}); err != nil {
 		return nil, err
 	}
+	if err := river.AddWorkerSafely(workers, &stylistAnswerWorker{answers: w.Answers, timeout: w.AnswerTimeout}); err != nil {
+		return nil, err
+	}
+	if err := river.AddWorkerSafely(workers, &abandonedAnswersWorker{ender: w.Answers, log: log}); err != nil {
+		return nil, err
+	}
 	return river.NewClient(riverpgxv5.New(pool), &river.Config{
 		Schema:       Schema,
 		Logger:       log,
-		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}, AnalysisQueue: {MaxWorkers: AnalysisWorkers}},
+		Queues:       map[string]river.QueueConfig{river.QueueDefault: {MaxWorkers: 2}, AnalysisQueue: {MaxWorkers: AnalysisWorkers}, StylistQueue: {MaxWorkers: StylistWorkers}},
 		Workers:      workers,
 		PeriodicJobs: periodicJobs(),
 	})

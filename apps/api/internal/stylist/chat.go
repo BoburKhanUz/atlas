@@ -121,6 +121,20 @@ type Config struct {
 	Deadline time.Duration
 	// Now is the clock of the deadline and the latencies (nil: the real one).
 	Now func() time.Time
+	// Queue queues the answer to a message (B12 part 2).
+	Queue Queue
+	// Allowed says whether the owner left the stylist on (the admin panel's
+	// switch); nil: always. The worker reads it before preparing an answer.
+	Allowed func(ctx context.Context) bool
+	// Events are told every unit given back by the worker (the monitoring's
+	// "ai.quota").
+	Events quota.Recorder
+}
+
+// Queue queues, inside tx, the job that prepares the answer to a message:
+// the job exists if and only if tx commits (*jobs.Queue).
+type Queue interface {
+	AnswerStylistTx(ctx context.Context, tx pgx.Tx, messageID string) error
 }
 
 // Service is the stylist chat and its conversations.
@@ -260,30 +274,20 @@ func (s *Service) answer(ctx context.Context, userID string, r Request, claim *i
 	if err != nil {
 		return Reply{}, fmt.Errorf("stylist: load: %w", err)
 	}
-	weather := r.Weather.Complete()
-	occasion := r.Occasion()
+	// 4. The engine's candidates and the context.
+	built, summary := prepare(data, r)
 
-	// 4. The engine's candidates: the engine picks, the model explains.
-	var candidates []engine.Candidate
-	if len(data.items) > 0 {
-		wardrobeItems := make([]engine.Item, len(data.items))
-		for i, row := range data.items {
-			wardrobeItems[i] = row.Item
-		}
-		top := float64(OutfitCandidates)
-		candidates = engine.Generate(engine.Input{
-			Wardrobe: wardrobeItems, Weather: engineWeather(weather), Occasion: occasion, Profile: &data.profile, TopN: &top,
-		}).Outfits
-	}
-	built := Build(BuildInput{
-		Items: data.items, Candidates: candidates, Occasion: occasion, Weather: weather,
-		Preferences: &data.preferences, ColorProfile: data.colors,
-	})
-	summary := Summary{WardrobeItemCount: len(built.Refs), WeatherProvided: weather != nil, EventProvided: r.Event != nil}
-
-	// 5. The AI turn.
-	turn, err := s.turn(ctx, userID, r, built, data.history)
+	// 5. The rollout and the day's unit, then the AI turn.
+	adm, err := s.admit(ctx, userID)
 	if err != nil {
+		return Reply{}, err
+	}
+	turn, err := s.turn(ctx, userID, r.Message, r.Event, built, data.history, adm.charge == nil)
+	if err != nil {
+		s.release(ctx, adm, refundReason(err))
+		if errors.As(err, new(*unanswered)) {
+			return Reply{}, &Failure{Kind: Unavailable}
+		}
 		return Reply{}, err
 	}
 
@@ -303,9 +307,7 @@ func (s *Service) answer(ctx context.Context, userID string, r Request, claim *i
 		}
 	}
 	// The provider answered but storing failed: give the call back.
-	if turn.charge != nil {
-		s.c.Quotas.Refund(context.WithoutCancel(ctx), *turn.charge, "storage_failed")
-	}
+	s.release(ctx, adm, "storage_failed")
 	return Reply{}, err
 }
 
@@ -376,8 +378,6 @@ type turn struct {
 	referencedIDs   []string
 	needsMoreInfo   bool
 	provider, model string
-	// charge is the day's call that was counted; nil for the mock.
-	charge *quota.Charge
 }
 
 // ground resolves an answer's references.
@@ -393,7 +393,67 @@ func ground(answer Answer, built Built) (text string, ids []string, err error) {
 	return text, ids, nil
 }
 
-func (s *Service) turn(ctx context.Context, userID string, r Request, built Built, history []HistoryRow) (turn, error) {
+// unanswered is a turn the model did not answer usably: reason is the
+// monitoring's code; again says whether asking again may answer (the
+// provider failed or the time ran out), not when the model's answer broke
+// the contract (it answered and may have billed it).
+type unanswered struct {
+	reason string
+	again  bool
+}
+
+func (u *unanswered) Error() string { return "stylist: no answer: " + u.reason }
+
+// refundReason is the reason a unit goes back after the turn's failure.
+func refundReason(err error) string {
+	var u *unanswered
+	if errors.As(err, &u) {
+		return u.reason
+	}
+	return "internal_error"
+}
+
+// admission is a turn allowed to ask the model: charge is the day's unit
+// taken for it, nil when the development mock answers (no unit).
+type admission struct {
+	provider, model string
+	charge          *quota.Charge
+}
+
+// admit applies the rollout and takes the day's unit (none for the mock).
+// The refusals: *Failure (Unavailable: not in the rollout; QuotaExceeded).
+func (s *Service) admit(ctx context.Context, userID string) (admission, error) {
+	provider, model := s.c.Client.TextProviderOf(ai.StylistChat)
+	// The rollout: no provider, and no mock in its place, unless eligible.
+	if eligible, reason := ai.Eligible(ai.StylistChat, userID, s.c.Rollout); !eligible {
+		s.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.StylistChat, Provider: provider, Model: model, Outcome: "disabled", Reason: reason})
+		return admission{}, &Failure{Kind: Unavailable}
+	}
+	if provider == config.AIMock {
+		return admission{provider: provider, model: model}, nil
+	}
+	charge, err := s.c.Quotas.Charge(ctx, userID, ai.StylistChat, provider)
+	if err != nil {
+		return admission{}, fmt.Errorf("stylist: quota: %w", err)
+	}
+	if !charge.Allowed {
+		s.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.StylistChat, Provider: provider, Model: model, Outcome: QuotaExceeded, Billable: false})
+		return admission{}, &Failure{Kind: QuotaExceeded, RetryAfter: charge.RetryAfter}
+	}
+	return admission{provider: provider, model: model, charge: &charge}, nil
+}
+
+// release gives an admission's unit back (none for the mock).
+func (s *Service) release(ctx context.Context, a admission, reason string) {
+	if a.charge != nil {
+		s.c.Quotas.Refund(context.WithoutCancel(ctx), *a.charge, reason)
+	}
+}
+
+// turn asks the model (or, when mock, the development mock) for the answer
+// to message. A failure is *unanswered, or another error (a fault of the
+// server's, worth asking again); the caller gives the unit back.
+func (s *Service) turn(ctx context.Context, userID, message string, event *string, built Built, history []HistoryRow, mock bool) (turn, error) {
 	provider, model := s.c.Client.TextProviderOf(ai.StylistChat)
 	started := s.c.Now()
 	corrected := false
@@ -405,12 +465,7 @@ func (s *Service) turn(ctx context.Context, userID string, r Request, built Buil
 		})
 	}
 
-	// The rollout: no provider, and no mock in its place, unless eligible.
-	if eligible, reason := ai.Eligible(ai.StylistChat, userID, s.c.Rollout); !eligible {
-		s.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.StylistChat, Provider: provider, Model: model, Outcome: "disabled", Reason: reason})
-		return turn{}, &Failure{Kind: Unavailable}
-	}
-	if provider == config.AIMock {
+	if mock {
 		answer := Mock(built.Refs, built.FirstCandidate)
 		text, ids, err := ground(answer, built)
 		if err != nil {
@@ -422,20 +477,12 @@ func (s *Service) turn(ctx context.Context, userID string, r Request, built Buil
 		return turn{text: text, referencedIDs: ids, needsMoreInfo: answer.NeedsMoreInfo, provider: provider, model: model}, nil
 	}
 
-	// The quota, just before the provider; a refund goes to the day charged.
-	charge, err := s.c.Quotas.Charge(ctx, userID, ai.StylistChat, provider)
-	if err != nil {
-		return turn{}, fmt.Errorf("stylist: quota: %w", err)
-	}
-	if !charge.Allowed {
-		request(QuotaExceeded, "", false)
-		return turn{}, &Failure{Kind: QuotaExceeded, RetryAfter: charge.RetryAfter}
-	}
-	unavailable := func(reason string) (turn, error) {
-		s.c.Quotas.Refund(context.WithoutCancel(ctx), charge, reason)
+	// unavailable: no usable answer; again says whether asking again may
+	// give one.
+	unavailable := func(reason string, again bool) (turn, error) {
 		s.c.Log.WarnContext(ctx, "ai.stylist.failed", "provider", provider, "model", model, "version", PromptVersion, "reason", reason)
 		request(Unavailable, reason, false)
-		return turn{}, &Failure{Kind: Unavailable}
+		return turn{}, &unanswered{reason: reason, again: again}
 	}
 
 	deadline := started.Add(s.c.Deadline)
@@ -444,7 +491,7 @@ func (s *Service) turn(ctx context.Context, userID string, r Request, built Buil
 	tokens, temp := MaxOutputTokens, temperature
 	schema := &ai.Schema{Name: "stylist_answer", Schema: Schema(built.Refs)}
 	var messages []ai.Message
-	for _, m := range Messages(built.Data, History(history), r.Message, r.Event) {
+	for _, m := range Messages(built.Data, History(history), message, event) {
 		messages = append(messages, ai.Message{Role: m.Role, Content: m.Content})
 	}
 	// call asks the model (each attempt within the route's time limit, all
@@ -462,13 +509,12 @@ func (s *Service) turn(ctx context.Context, userID string, r Request, built Buil
 	failed := func(err error) (turn, error) {
 		// The turn's own time ran out (not the caller's).
 		if ctx.Err() == nil && budget.Err() != nil {
-			return unavailable("deadline")
+			return unavailable("deadline", true)
 		}
 		var providerErr *ai.Error
 		if errors.As(err, &providerErr) {
-			return unavailable("provider_" + string(providerErr.Kind))
+			return unavailable("provider_"+string(providerErr.Kind), true)
 		}
-		s.c.Quotas.Refund(context.WithoutCancel(ctx), charge, "internal_error")
 		request("internal_error", "internal_error", false)
 		return turn{}, fmt.Errorf("stylist: provider: %w", err)
 	}
@@ -486,7 +532,7 @@ func (s *Service) turn(ctx context.Context, userID string, r Request, built Buil
 	case err != nil:
 		return failed(err)
 	case !ok:
-		return unavailable("deadline")
+		return unavailable("deadline", true)
 	}
 	answer, text, ids, err := interpret(first)
 	if err != nil {
@@ -494,7 +540,7 @@ func (s *Service) turn(ctx context.Context, userID string, r Request, built Buil
 		// correction.
 		var invalid *InvalidOutputError
 		if !errors.As(err, &invalid) || invalid.Reason != InvalidReference {
-			return unavailable("malformed_output")
+			return unavailable("malformed_output", false)
 		}
 		corrected = true
 		correction := append(slices.Clone(messages),
@@ -505,18 +551,18 @@ func (s *Service) turn(ctx context.Context, userID string, r Request, built Buil
 		case err != nil:
 			return failed(err)
 		case !ok:
-			return unavailable("deadline")
+			return unavailable("deadline", true)
 		}
 		answer, text, ids, err = interpret(second)
 		if err != nil {
 			if errors.As(err, &invalid) && invalid.Reason == InvalidReference {
-				return unavailable("ungrounded_after_correction")
+				return unavailable("ungrounded_after_correction", false)
 			}
-			return unavailable("malformed_output")
+			return unavailable("malformed_output", false)
 		}
 	}
 	request("ok", "", true)
-	return turn{text: platform.StripNUL(text), referencedIDs: ids, needsMoreInfo: answer.NeedsMoreInfo, provider: provider, model: model, charge: &charge}, nil
+	return turn{text: platform.StripNUL(text), referencedIDs: ids, needsMoreInfo: answer.NeedsMoreInfo, provider: provider, model: model}, nil
 }
 
 // ─── Loading ────────────────────────────────────────────────────────────────
@@ -605,15 +651,20 @@ func (s *Service) load(ctx context.Context, q *store.Queries, userID string, con
 		}
 		data.history = make([]HistoryRow, len(messages))
 		for i, m := range messages {
-			// Unreadable metadata is no metadata, as in the Next.js route.
-			var meta any = map[string]any{}
-			if err := json.Unmarshal([]byte(m.MetadataJson), &meta); err != nil {
-				meta = map[string]any{}
-			}
-			data.history[len(messages)-1-i] = HistoryRow{Role: m.Role, Content: m.Content, Metadata: meta}
+			data.history[len(messages)-1-i] = historyRow(m.Role, m.Content, m.MetadataJson)
 		}
 	}
 	return data, nil
+}
+
+// historyRow is a stored message as the context reads it: unreadable
+// metadata is no metadata, as in the Next.js route.
+func historyRow(role, content, metadataJSON string) HistoryRow {
+	var meta any = map[string]any{}
+	if err := json.Unmarshal([]byte(metadataJSON), &meta); err != nil {
+		meta = map[string]any{}
+	}
+	return HistoryRow{Role: role, Content: content, Metadata: meta}
 }
 
 // ─── Conversations ──────────────────────────────────────────────────────────
@@ -699,4 +750,28 @@ func (s *Service) Conversation(ctx context.Context, userID, id string) (Conversa
 		return Conversation{}, fmt.Errorf("stylist: conversation: %w", err)
 	}
 	return out, nil
+}
+
+// prepare is what the stylist is given for the request r: the engine's
+// candidates from the wardrobe (the engine picks, the model explains) and the
+// context built from what was loaded, with the summary of what it holds.
+func prepare(data loaded, r Request) (Built, Summary) {
+	weather := r.Weather.Complete()
+	occasion := r.Occasion()
+	var candidates []engine.Candidate
+	if len(data.items) > 0 {
+		wardrobeItems := make([]engine.Item, len(data.items))
+		for i, row := range data.items {
+			wardrobeItems[i] = row.Item
+		}
+		top := float64(OutfitCandidates)
+		candidates = engine.Generate(engine.Input{
+			Wardrobe: wardrobeItems, Weather: engineWeather(weather), Occasion: occasion, Profile: &data.profile, TopN: &top,
+		}).Outfits
+	}
+	built := Build(BuildInput{
+		Items: data.items, Candidates: candidates, Occasion: occasion, Weather: weather,
+		Preferences: &data.preferences, ColorProfile: data.colors,
+	})
+	return built, Summary{WardrobeItemCount: len(built.Refs), WeatherProvided: weather != nil, EventProvided: r.Event != nil}
 }

@@ -92,6 +92,10 @@ type AiMessage struct {
 	Content        string
 	MetadataJson   string
 	CreatedAt      time.Time
+	ReplyState     *string
+	ReplyReason    *string
+	ChargedDay     pgtype.Date
+	AskedAt        *time.Time
 }
 
 type AiUsage struct {

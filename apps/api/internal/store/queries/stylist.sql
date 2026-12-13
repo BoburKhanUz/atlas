@@ -33,11 +33,12 @@ UPDATE "AiConversation" SET "updatedAt" = atlas_now() + interval '1 millisecond'
  WHERE "id" = sqlc.arg(id) AND "userId" = sqlc.arg(user_id);
 
 -- name: CreateMessage :exec
--- A message of the turn: the user's at the transaction's time, the answer
--- (later = 1) a millisecond after.
-INSERT INTO "AiMessage" ("id", "conversationId", "role", "content", "metadataJson", "createdAt")
-VALUES (sqlc.arg(id), sqlc.arg(conversation_id), sqlc.arg(role), sqlc.arg(content), sqlc.arg(metadata_json),
-        atlas_now() + sqlc.arg(later)::int * interval '1 millisecond');
+-- A message of the turn: the user's at the transaction's time (answered: the
+-- answer is stored with it), the answer (later = 1) a millisecond after.
+INSERT INTO "AiMessage" ("id", "conversationId", "role", "content", "metadataJson", "createdAt", "replyState")
+VALUES (sqlc.arg(id), sqlc.arg(conversation_id), sqlc.arg(role)::text, sqlc.arg(content), sqlc.arg(metadata_json),
+        atlas_now() + sqlc.arg(later)::int * interval '1 millisecond',
+        CASE WHEN sqlc.arg(role)::text = 'user' THEN 'answered' END);
 
 -- name: AnswerOfUser :one
 -- A stored answer of one of the user's conversations (the replay of a

@@ -142,6 +142,12 @@ func (c *Cache) OutfitAIAllowed(ctx context.Context) bool {
 	return !c.Current(ctx).Policy.Features.OutfitAIOff
 }
 
+// StylistAllowed says whether the owner left the stylist on (P1.4): the
+// worker reads it before preparing an answer (B12 part 2).
+func (c *Cache) StylistAllowed(ctx context.Context) bool {
+	return !c.Current(ctx).Policy.Features.StylistOff
+}
+
 // Refresh reads the settings now and returns when the read has ended (after
 // a Super Admin's save). A read already in progress is waited for and a new
 // one made after it, so a save is never followed by what was read before
