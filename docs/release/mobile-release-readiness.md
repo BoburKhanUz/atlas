@@ -50,6 +50,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | AI-generated content labelled in the app | Decide in M6 | The stylist and the outfit explanations come from AI; check what Google Play asks for at submission |
 | Legal texts final | Owner: company name and a lawyer | The privacy policy and terms carry draft placeholders; changing them bumps the legal version |
 | Privacy policy matches M8 | Done 2026-12-08 | Version `2026-12-08.1-draft`, wording approved by the owner: the phone number, the SMS codes and the gateway, the birth date in the profile (`docs/plan/M8.md`). Still a draft for counsel, with the existing placeholders |
+| Privacy policy matches B12 part 2 | Done 2026-12-13 | Version `2026-12-13.1-draft`, wording approved by the owner: the stylist's choice and explanation are kept for a day, then deleted (`docs/ai/privacy.md`, outfit generation records). Not a new use of data, so the minimum consent version stays |
 | support@lookly.uz exists | Owner | Named on the deletion page and in the store listing |
 | Personal data hosting in Uzbekistan | Owner, legal review | `docs/deploy/staging.md`, "Before production" |
 | Security release gate | Claude, at release | Run for the whole system in F1.1 (`security-audit.md`; the owner's open decisions L1–L3 are listed there). Run again on the release commit: insecure defaults, dependency audit (govulncheck in CI), static analysis |
