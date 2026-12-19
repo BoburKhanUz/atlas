@@ -22,13 +22,15 @@ import (
 	"lookly/internal/store"
 )
 
-// limits are a user's calls per day. The numbers are the owner's decision.
+// limits are a user's calls per day. The numbers are the owner's decision:
+// lowered for the free app on 2026-12-19 (the stylist and the outfit choice
+// from 50 and 30 to 10, the garment analysis from 50 to 30).
 var limits = map[ai.Feature]int32{
-	ai.StylistChat:      50,
-	ai.ClothingAnalysis: 50,
+	ai.StylistChat:      10,
+	ai.ClothingAnalysis: 30,
 	ai.ColorAnalysis:    10,
 	// One call per generation of outfits.
-	ai.OutfitExplanation: 30,
+	ai.OutfitExplanation: 10,
 }
 
 // Limited are the features with a daily limit, in the order the admin

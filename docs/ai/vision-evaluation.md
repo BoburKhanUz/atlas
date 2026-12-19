@@ -9,7 +9,7 @@ Status: **implemented behind configuration, not evaluated.** Gemini and OpenAI a
 1. Auth, upload validation (type, size, dimensions), idempotency claim.
 2. The image is stored privately (master, display, thumbnail), as before.
 3. **Real provider only:** `prepareVisionImage(bytes, AI_VISION_MAX_SIDE)` rotates upright, strips all metadata (EXIF, GPS), flattens transparency onto white, re-encodes as JPEG, never enlarges, and refuses a result over 4 MB. A failure here is `INVALID_IMAGE` 422 and is not charged.
-4. **Real provider only:** one `clothing_analysis` quota unit is consumed (50 per user per Uzbekistan day, atomic). At the limit: `AI_QUOTA_EXCEEDED` 429.
+4. **Real provider only:** one `clothing_analysis` quota unit is consumed (30 per user per Uzbekistan day, atomic). At the limit: `AI_QUOTA_EXCEEDED` 429.
 5. `analyzeImage` sends the prepared JPEG plus the versioned prompt and strict JSON Schema from `garment-analysis.ts` (`VISION_ANALYSIS_VERSION = "v1"`). One retry at most, for transient errors only.
 6. The output is validated with Zod and against the catalog, including that the subcategory belongs to the category. Any violation rejects the whole output; nothing is salvaged.
 7. The model's primary colour is cross-checked against the pixels (`color-check.ts`).

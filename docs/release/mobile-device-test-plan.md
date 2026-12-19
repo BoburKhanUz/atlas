@@ -29,7 +29,7 @@ they report are recorded in this file.
   - Make the rest from a photo with readable text (the automated tests generate them in memory): eight copies with EXIF `Orientation` 1–8 (for example `exiftool -Orientation=6 -n img6.jpg`), one ~8000 px photo, and one with GPS tags (`exiftool -GPSLatitude=41.3 -GPSLatitudeRef=N -GPSLongitude=69.2 -GPSLongitudeRef=E gps.jpg`).
 - To read logs, use `adb logcat` (Android) or Console.app (iOS). A **release** build must print nothing from the app.
 - A37–A38 need password reset e-mail on the staging server (`MAIL_TRANSPORT=smtp` and a working SMTP account, [`docs/deploy/staging.md`](../deploy/staging.md) section 2); A39 needs `MAIL_TRANSPORT=disabled`.
-- A41–A42 call the real AI providers: every photo analysis, stylist question and outfit explanation is a billed request. Set the spending limits at the providers before the run.
+- A41–A42 call the real AI providers: every photo analysis, stylist question and outfit explanation is a billed request. Set the spending limit at the provider before the run: the owner's cap for the whole run is $5 (2026-12-19).
 - A45 needs `adb`. Its native-crash and ANR steps need a debug build (`run-as` works only for a debuggable app) on Android 11+.
 
 ## Android

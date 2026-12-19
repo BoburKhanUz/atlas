@@ -117,7 +117,7 @@ A composition the user rejected in the last 30 days goes below every other candi
 ## The stylist's choice (B12-2)
 
 - **Calls:** only for a real provider (the mock is never called and never charged), from a worker job after the answer (`pickId` in the answer; null when no choice will come).
-- **Quota:** one `outfit_explanation` unit per request (daily limit 30, Uzbekistan day, `AiUsage`).
+- **Quota:** one `outfit_explanation` unit per request (daily limit 10, Uzbekistan day, `AiUsage`).
   - Limit reached or quota store error → no choice (`pickId` null), never 429.
   - Two of the user's choices already waiting (`outfits.MaxPendingPicksPerUser`) → no choice (`pickId` null); the unit is given back (`too_many_pending`).
   - Provider error, timeout or invalid output → the unit is refunded.

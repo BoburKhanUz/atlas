@@ -40,8 +40,8 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | Item | Who | Notes |
 |---|---|---|
 | Production server on a domain with HTTPS | Owner (go-ahead for production, rule 8), Claude's steps | Staging on `lookly.uz` is done (D1). Production config for the app (`config/production.json`) is made by the release pipeline, never committed |
-| Device test plan on two Android phones (API 29–33 and 34+) | Owner (`device-checklist-uz.md`), Claude for the items that need tools | Every item PASS, or FAIL with an accepted exception. Includes real AI (paid, owner approval with a cap) |
-| Google Play developer account | Owner | One-time fee |
+| Device test plan on two Android phones (API 29–33 and 34+) | Owner (`device-checklist-uz.md`), Claude for the items that need tools | Every item PASS, or FAIL with an accepted exception. Includes real AI (paid; the owner set a cap of $5 on 2026-12-19, set at the provider before the run) |
+| Google Play developer account | Owner | One-time fee. In the company's name: an organisation account, not a personal one (owner decision 2026-12-19) |
 | Upload key and Play App Signing | Owner, with Claude's steps | The key stays outside the repository (a GitHub secret and a password manager) |
 | Version for the store | Claude, at release | `pubspec.yaml` `version` and `build_info.dart` together (a test keeps them equal); the server's release commit recorded |
 | Release App Bundle on the internal testing track | Claude builds, owner uploads | Internal → closed → production; staged rollout 1% → 5% → 20% → 100% |
@@ -54,6 +54,7 @@ is **done** (with the evidence and where it is checked), **open** (who does it),
 | Backup retention period | Owner and counsel, before production | `deploy/backup.sh` keeps every backup until someone deletes it, and the policy's "[zaxira nusxalar saqlanish muddati]" is a placeholder. A backup holds a day's stylist choices, deleted accounts and everything else until it goes, so the period must be chosen, written into the policy and enforced (the script or the off-server copy deletes older backups) |
 | support@lookly.uz exists | Owner | Named on the deletion page and in the store listing |
 | Personal data hosting in Uzbekistan | Owner, legal review | `docs/deploy/staging.md`, "Before production" |
+| Before the release: R1–R3 (owner decision 2026-12-19) | Claude builds, owner approves | Several photos from the gallery at once, sharing an outfit as a picture, phone sign-in first (`docs/plan/README.md`). Phone sign-in shows only once the owner turns SMS on: a real SMS key in the server settings, checked on staging |
 | Security release gate | Claude, at release | Run for the whole system in F1.1 (`security-audit.md`; the owner's open decisions L1–L3 are listed there). Run again on the release commit: insecure defaults, dependency audit (govulncheck in CI), static analysis |
 
 ## Later (iOS, after the Android release)

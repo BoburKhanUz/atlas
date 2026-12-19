@@ -447,7 +447,7 @@ func TestSTY04TheDailyLimitHoldsUnderConcurrentMessages(t *testing.T) {
 	t.Parallel()
 	w := newChatWorld(t, chatOptions{}, grounded())
 	w.exec(`INSERT INTO "AiUsage" ("id", "userId", "feature", "day", "count", "updatedAt")
-		VALUES ('usage-48', $1, 'stylist_chat', (now() AT TIME ZONE 'Asia/Tashkent')::date, 48, now())`, w.user)
+		VALUES ('usage-8', $1, 'stylist_chat', (now() AT TIME ZONE 'Asia/Tashkent')::date, 8, now())`, w.user)
 	results := make([]answer, 5)
 	var wg sync.WaitGroup
 	for i := range results {
@@ -475,7 +475,7 @@ func TestSTY04TheDailyLimitHoldsUnderConcurrentMessages(t *testing.T) {
 		}
 	}
 	w.answerAll()
-	if accepted != 2 || limited != 3 || w.calls() != 2 || w.turnsToday(w.user) != 50 || len(w.messages(w.user)) != 4 || w.conversations(w.user) != 2 {
+	if accepted != 2 || limited != 3 || w.calls() != 2 || w.turnsToday(w.user) != 10 || len(w.messages(w.user)) != 4 || w.conversations(w.user) != 2 {
 		t.Errorf("%d accepted, %d limited, %d calls, %d turns, %d messages", accepted, limited, w.calls(), w.turnsToday(w.user), len(w.messages(w.user)))
 	}
 	// The limit refuses a retry too, and changes nothing.
@@ -483,7 +483,7 @@ func TestSTY04TheDailyLimitHoldsUnderConcurrentMessages(t *testing.T) {
 	w.exec(`DELETE FROM "AiMessage" WHERE "role" = 'assistant' AND "conversationId" IN (SELECT "conversationId" FROM "AiMessage" WHERE "replyState" = 'failed')`)
 	failed := query[string](w.api, `SELECT "id" FROM "AiMessage" WHERE "replyState" = 'failed'`)
 	w.is(w.retry(w.m, failed), http.StatusTooManyRequests, "AI_QUOTA_EXCEEDED")
-	if got := query[string](w.api, `SELECT "replyState" FROM "AiMessage" WHERE "id" = $1`, failed); got != "failed" || w.turnsToday(w.user) != 50 {
+	if got := query[string](w.api, `SELECT "replyState" FROM "AiMessage" WHERE "id" = $1`, failed); got != "failed" || w.turnsToday(w.user) != 10 {
 		t.Errorf("after the refused retry: %s, %d turns", got, w.turnsToday(w.user))
 	}
 }

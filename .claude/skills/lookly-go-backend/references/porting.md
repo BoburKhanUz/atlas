@@ -41,7 +41,9 @@ from git history: `git show e57764f:apps/web/<path>`.
   200 for stylist chat) with `Idempotent-Replayed: true`. The same key with a different
   body → 409 `IDEMPOTENCY_KEY_MISMATCH`; a request still running → 409
   `IDEMPOTENCY_IN_PROGRESS`.
-- AI quotas per user per Tashkent day: stylist 50, vision 50, outfit explanation 30.
+- AI quotas per user per Tashkent day: the Next.js server had stylist 50, vision 50,
+  outfit explanation 30; the Go server's numbers are the owner's (stylist 10, vision 30,
+  outfit explanation 10 since 2026-12-19, `internal/quota`).
   Charge before the provider call; refund on provider error or invalid output; a
   content-filtered or not-a-garment result stays charged. Quotas apply only when a real
   provider is used; when the outfit-explanation quota is spent the endpoint falls back to

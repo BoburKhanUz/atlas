@@ -23,8 +23,8 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
 - Rasmlar: 3–4 ta kiyim rasmi (bittasi oddiy fonda, bittasi aralash fonda), bitta
   xira (ataylab qimirlatib olingan) rasm va bitta tik (portret) olingan rasm.
 - **Pul haqida:** staging serverda haqiqiy AI yoqilgan bo‘lsa, har bir rasm tahlili,
-  stilist savoli va obraz izohi pullik. Haqiqiy AI ni yoqishdan oldin menga ayting:
-  nechta so‘rov va qancha xarajat bo‘lishini oldindan kelishib olamiz.
+  stilist savoli va obraz izohi pullik. Kelishilgan chegara: butun sinov uchun
+  ko‘pi bilan $5 (2026-12-19). Sinovdan oldin OpenAI hisobida shu chegarani qo‘ying.
 
 ## A. O‘zingiz bajarasiz (taxminan 45 daqiqa)
 

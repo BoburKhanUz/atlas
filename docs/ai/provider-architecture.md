@@ -121,10 +121,12 @@ The line never contains prompts, user messages, wardrobe data, images, provider 
 
 | Feature | Daily limit |
 |---|---|
-| `stylist_chat` | 50 |
-| `clothing_analysis` | 50 |
+| `stylist_chat` | 10 |
+| `clothing_analysis` | 30 |
 | `color_analysis` | 10 |
-| `outfit_explanation` | 30 |
+| `outfit_explanation` | 10 |
+
+The owner lowered the stylist, the garment analysis and the outfit choice for the free app on 2026-12-19 (from 50, 50 and 30).
 
 - `Service.Charge` increments with a single `INSERT … ON CONFLICT … WHERE count < limit`, so concurrent requests cannot exceed the limit. `Refund` gives one call back to the day it was taken from, never below zero.
 - The rows cascade with the account.

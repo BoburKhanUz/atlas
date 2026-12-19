@@ -595,10 +595,11 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   `Kind`); a key never appears in an error or a log line. What the adapters send is
   held to the Next.js adapters by golden request bodies
   (`testdata/golden/ai-providers.json`).
-- **Quotas** (`internal/quota`): a user's calls per feature and day (stylist 50,
-  garment analysis 50, outfit explanation 30, colour analysis 10), counted in
+- **Quotas** (`internal/quota`): a user's calls per feature and day (stylist 10,
+  garment analysis 30, outfit explanation 10, colour analysis 10; owner decision of
+  2026-12-19), counted in
   `AiUsage` by one statement that cannot pass the limit however many requests arrive
-  at once (tested with 80 against 50). The day is the calendar day in Tashkent
+  at once (tested with 80 against 30). The day is the calendar day in Tashkent
   (UTC+5) on the database clock. `Charge` answers with the time until the next day
   for `Retry-After`; `Refund` gives a unit back to the day it was taken from, never
   below zero, and is made even when the request has ended.
@@ -637,7 +638,7 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
     answer at a time in a conversation (its last message still `answering`:
     409 `CONFLICT`), at most `MaxAnsweringPerUser` (3) of the user's messages
     waiting (429 `RATE_LIMITED`), the rollout (off: `AI_UNAVAILABLE` 503 with
-    `Retry-After: 15`, nothing stored) and the day's quota (50; the mock takes
+    `Retry-After: 15`, nothing stored) and the day's quota (10; the mock takes
     none; over it `AI_QUOTA_EXCEEDED` 429 to the next Tashkent midnight). The
     message (`replyState` `answering`, with its event and weather), the key's
     completion and its River job (`stylist` queue) are written in one

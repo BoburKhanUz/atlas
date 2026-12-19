@@ -269,7 +269,7 @@ Only verified information:
 
   Token counts depend on each provider's tokenizer: **NOT TESTED.**
 - **Output caps:** stylist 600 tokens, outfit 400, vision 1,024.
-- **Daily upper bound per user** (the quotas): stylist 50, vision 50, outfit 30.
+- **Daily upper bound per user** (the quotas): stylist 10, vision 30, outfit 10 (lowered from 50, 50 and 30 on 2026-12-19).
 - **Pricing: REQUIRES CURRENT PROVIDER PRICING CHECK** for the configured model. No price is recorded here or hardcoded. `AI_*_PRICE_*_USD_PER_MTOK` turns measured usage into a cost in telemetry once prices are confirmed.
 - **Expensive paths:**
   - vision (image tokens, largest output cap, heavy during wardrobe set-up);

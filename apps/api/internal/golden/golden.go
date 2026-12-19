@@ -883,6 +883,8 @@ func LoadAIProviders(t testing.TB) AIProviders {
 // AIMonitoring is testdata/golden/ai-monitoring.json
 // (apps/web/scripts/golden-ai-monitoring.ts): what the Next.js AI code makes
 // of a monitoring event, a user id in the rollout, a moment of the quota day.
+// Its limits are the Next.js numbers, history only: the Go limits are the
+// owner's (internal/quota).
 type AIMonitoring struct {
 	GeneratedBy   string         `json:"generatedBy"`
 	SourceCommit  string         `json:"sourceCommit"`

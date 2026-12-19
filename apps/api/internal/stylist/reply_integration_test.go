@@ -416,7 +416,7 @@ func TestRefusalsBeforeTheMessageStoreNothing(t *testing.T) {
 	}
 
 	w := newWorld(t, options{})
-	w.exec(`INSERT INTO "AiUsage" ("id","userId","feature","day","count","updatedAt") VALUES ('q1','u1','stylist_chat',(atlas_now() + interval '5 hours')::date, 50, now())`)
+	w.exec(`INSERT INTO "AiUsage" ("id","userId","feature","day","count","updatedAt") VALUES ('q1','u1','stylist_chat',(atlas_now() + interval '5 hours')::date, 10, now())`)
 	if _, err := w.stylist.Accept(ctx, "u1", stylist.Request{Message: "Salom"}, ""); !errors.As(err, &failure) || failure.Kind != stylist.QuotaExceeded || failure.RetryAfter <= 0 {
 		t.Fatalf("the day's limit: %v", err)
 	}
@@ -643,12 +643,12 @@ func TestARetryIsRefusedAsANewMessageWouldBe(t *testing.T) {
 
 	spent := newWorld(t, options{}, malformed())
 	id = failedIn(spent)
-	spent.exec(`UPDATE "AiUsage" SET "count" = 50 WHERE "userId" = 'u1'`)
+	spent.exec(`UPDATE "AiUsage" SET "count" = 10 WHERE "userId" = 'u1'`)
 	var failure *stylist.Failure
 	if _, err := spent.stylist.Retry(ctx, "u1", id); !errors.As(err, &failure) || failure.Kind != stylist.QuotaExceeded {
 		t.Fatalf("the day's limit: %v", err)
 	}
-	unchanged(spent, id, 50)
+	unchanged(spent, id, 10)
 
 	// Out of the rollout (taken out after the message failed).
 	out := newWorld(t, options{rollout: &config.AIRollout{}})

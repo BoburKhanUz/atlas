@@ -130,21 +130,24 @@ func equal[T comparable](t *testing.T, what string, got, want []T) {
 
 func TestTheLimitsAreTheApprovedOnes(t *testing.T) {
 	t.Parallel()
-	approved := golden.LoadAIMonitoring(t).Limits
-	features := []ai.Feature{ai.StylistChat, ai.ClothingAnalysis, ai.ColorAnalysis, ai.OutfitExplanation}
-	if len(approved) != len(features) {
-		t.Fatalf("the Next.js server limits %d features: %v", len(approved), approved)
+	// The Next.js server limited the same four features; its numbers stay in
+	// the golden vectors as history.
+	nextjs := golden.LoadAIMonitoring(t).Limits
+	limited := quota.Limited()
+	if len(limited) != len(nextjs) {
+		t.Fatalf("limited features %v, the Next.js server limited %v", limited, nextjs)
 	}
-	for _, feature := range features {
-		limit, ok := quota.Limit(feature)
-		if !ok || limit != approved[string(feature)] {
-			t.Errorf("%s: %d (%t), approved %d", feature, limit, ok, approved[string(feature)])
+	for _, feature := range limited {
+		if _, ok := nextjs[string(feature)]; !ok {
+			t.Errorf("%s: limited here, not by the Next.js server", feature)
 		}
 	}
-	// By hand as well: a changed limit is the owner's decision.
-	for feature, want := range map[ai.Feature]int{ai.StylistChat: 50, ai.ClothingAnalysis: 50, ai.ColorAnalysis: 10, ai.OutfitExplanation: 30} {
-		if limit, _ := quota.Limit(feature); limit != want {
-			t.Errorf("%s: %d, want %d", feature, limit, want)
+	// By hand: a changed limit is the owner's decision. The owner lowered the
+	// stylist, the garment analysis and the outfit choice for the free app on
+	// 2026-12-19 (from 50, 50 and 30).
+	for feature, want := range map[ai.Feature]int{ai.StylistChat: 10, ai.ClothingAnalysis: 30, ai.ColorAnalysis: 10, ai.OutfitExplanation: 10} {
+		if limit, ok := quota.Limit(feature); !ok || limit != want {
+			t.Errorf("%s: %d (%t), want %d", feature, limit, ok, want)
 		}
 	}
 }
@@ -176,7 +179,7 @@ func TestAChargeCountsUpToTheLimitThenRefusesWithoutCounting(t *testing.T) {
 	equal(t, "rows", w.rows(u), []row{{"color_analysis", "2026-10-07", 10}})
 }
 
-func TestEightyChargesAtOnceAgainstALimitOfFiftyAllowExactlyFifty(t *testing.T) {
+func TestEightyChargesAtOnceAgainstALimitOfThirtyAllowExactlyThirty(t *testing.T) {
 	t.Parallel()
 	w := newWorld(t)
 	u := w.user("u1")
@@ -184,7 +187,9 @@ func TestEightyChargesAtOnceAgainstALimitOfFiftyAllowExactlyFifty(t *testing.T) 
 	failures := make([]error, 80)
 	var wg sync.WaitGroup
 	for i := range charges {
-		wg.Go(func() { charges[i], failures[i] = w.quotas.Charge(context.Background(), u, ai.StylistChat, "gemini") })
+		wg.Go(func() {
+			charges[i], failures[i] = w.quotas.Charge(context.Background(), u, ai.ClothingAnalysis, "gemini")
+		})
 	}
 	wg.Wait()
 	used := map[int]bool{}
@@ -199,11 +204,11 @@ func TestEightyChargesAtOnceAgainstALimitOfFiftyAllowExactlyFifty(t *testing.T) 
 			refused++
 		}
 	}
-	// 1 to 50, each once.
-	if len(used) != 50 || refused != 30 {
+	// 1 to 30, each once.
+	if len(used) != 30 || refused != 50 {
 		t.Fatalf("allowed %d different counts, refused %d", len(used), refused)
 	}
-	equal(t, "rows", w.rows(u), []row{{"stylist_chat", "2026-10-07", 50}})
+	equal(t, "rows", w.rows(u), []row{{"clothing_analysis", "2026-10-07", 30}})
 }
 
 func TestCountsAreSeparatePerUserFeatureAndTashkentDay(t *testing.T) {

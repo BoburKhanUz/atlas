@@ -10,7 +10,7 @@ Status: **implemented behind configuration, not evaluated.** Gemini and OpenAI a
 2. **Ownership:** a `conversationId` must belong to the caller. Unknown and foreign ids both answer 404 `NOT_FOUND` (indistinguishable) and never create a replacement conversation. No id = a new conversation, created only when the turn succeeds.
 3. **Idempotency (optional `Idempotency-Key`, 24 h):** the same key and payload replays the stored answer (`Idempotent-Replayed: true`) without calling the provider or charging quota; another payload → 409 `IDEMPOTENCY_KEY_MISMATCH`; still running → 409 `IDEMPOTENCY_IN_PROGRESS` + `Retry-After`. The mobile app sends a new key with every explicit send and re-uses it only when the user confirms re-sending the same text after a lost answer.
 4. Bounded context (`stylist-context.ts`, below) and the deterministic outfit engine's top 3 candidates.
-5. **Quota** (real providers only): one `stylist_chat` unit, 50 per user per Uzbekistan day, atomic (`AiUsage`). At the limit → 429 `AI_QUOTA_EXCEEDED`, `Retry-After` = seconds to Tashkent midnight.
+5. **Quota** (real providers only): one `stylist_chat` unit, 10 per user per Uzbekistan day, atomic (`AiUsage`). At the limit → 429 `AI_QUOTA_EXCEEDED`, `Retry-After` = seconds to Tashkent midnight.
 6. Provider call (`stylist-service.ts`): structured JSON, at most one transport retry (client.ts), per-call timeout `min(AI_LLM_TIMEOUT_MS, time left)`, whole turn ≤ 50 s (route limit 60 s, app receive timeout 70 s).
 7. Validation and grounding (`stylist.ts`), with at most one correction call for invalid references.
 8. References resolved to item names; the user message and the answer are stored **together in one transaction** (which also completes the idempotency key) → 200.
