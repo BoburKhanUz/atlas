@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
@@ -144,10 +145,36 @@ class GenerateState {
   );
 }
 
+/// Reading one stylist's choice: its timer, stopped when the outfits it is
+/// for are no longer shown, and the time it gives up at.
+class _PickPoll {
+  _PickPoll(this.deadline);
+  final DateTime deadline;
+  Timer? timer;
+  bool stopped = false;
+
+  void stop() {
+    stopped = true;
+    timer?.cancel();
+  }
+}
+
 /// Generation and the actions on its candidates. The backend makes the
 /// candidates; nothing is scored here. Generation, save and feedback are
 /// never retried automatically, and each tap is one request at most.
+///
+/// After a generation the stylist's choice among its outfits is read
+/// (`pickId`): from a second after the answer, each wait twice the last up
+/// to 8 s, until a minute has passed (by [outfitPickClockProvider], reads
+/// included). It stops when the choice is here, when none will come, when
+/// those outfits are no longer shown (another generation replaced them, the
+/// user changed) and when the app leaves the screen; an ended choice is not
+/// read again.
 class GenerateController extends Notifier<GenerateState> {
+  static const _pickFirstWait = Duration(seconds: 1);
+  static const _pickLongestWait = Duration(seconds: 8);
+  static const _pickGiveUpAfter = Duration(minutes: 1);
+
   OutfitsRepository get _repo => ref.read(outfitsRepositoryProvider);
 
   /// The latest request; an older one's answer is dropped (a user's request
@@ -158,9 +185,21 @@ class GenerateController extends Notifier<GenerateState> {
   /// (null: not yet in this run of the app).
   int? _todayAskedAt;
 
+  /// The choices being read, by pick id.
+  final _polls = <String, _PickPoll>{};
+
+  /// The choices whose reading ended (chosen, none, gone, given up, the app
+  /// left the screen): never read again.
+  final _ended = <String>{};
+
+  /// Ends the reads when the app leaves the screen; only while one runs.
+  AppLifecycleListener? _lifecycle;
+
   @override
   GenerateState build() {
     ref.watch(authStateProvider.select((s) => s.user?.id));
+    // Also before every rebuild (the user changed).
+    ref.onDispose(_stopPolls);
     // After the maintenance mode nothing here is thrown away: what the user
     // has (today's outfit, candidates, their marks) cost AI calls. Only an
     // automatic request for today's outfit that met the mode may run again.
@@ -209,12 +248,14 @@ class GenerateController extends Notifier<GenerateState> {
         today: occasion == null ? () => result : null,
         candidates: const {},
       );
+      _followPicks();
     } catch (error, stack) {
       final f = failureOf(error, stack);
       if (!ref.mounted || request != _request) return;
       AppLog.info('outfits not generated: ${f.describe()}');
       if (f is SessionEndedFailure) {
         state = const GenerateState(); // sign-in follows
+        _stopPolls();
         return;
       }
       // An automatic request's failure is told on Home's card only: the
@@ -245,6 +286,96 @@ class GenerateController extends Notifier<GenerateState> {
     // The user asked meanwhile, or signed out.
     if (!ref.mounted || request != _request || state.phase == GeneratePhase.generating) return;
     await generate(interactive: false);
+  }
+
+  void _stopPolls() {
+    for (final poll in _polls.values) {
+      poll.stop();
+    }
+    _polls.clear();
+    _ended.clear();
+    _lifecycle?.dispose();
+    _lifecycle = null;
+  }
+
+  DateTime _now() => ref.read(outfitPickClockProvider)();
+
+  /// Ends reading the choice [id] for good ([why] is logged: reason words
+  /// and the state only, never the text).
+  void _endPick(String id, [String? why]) {
+    _polls.remove(id)?.stop();
+    _ended.add(id);
+    if (why != null) AppLog.info('outfit pick $id: $why');
+    if (_polls.isEmpty) {
+      _lifecycle?.dispose();
+      _lifecycle = null;
+    }
+  }
+
+  /// Reads the choices of the outfits shown (the Outfits screen's and
+  /// Home's), and stops reading those no longer shown.
+  void _followPicks() {
+    final shown = {?state.result?.pickId, ?state.today?.pickId};
+    for (final id in [..._polls.keys]) {
+      if (!shown.contains(id)) _endPick(id);
+    }
+    for (final id in shown) {
+      if (_polls.containsKey(id) || _ended.contains(id)) continue;
+      final poll = _polls[id] = _PickPoll(_now().add(_pickGiveUpAfter));
+      _lifecycle ??= AppLifecycleListener(onStateChange: _lifecycleChanged);
+      _readPick(id, poll, _pickFirstWait);
+    }
+  }
+
+  void _lifecycleChanged(AppLifecycleState s) {
+    if (s == AppLifecycleState.resumed || s == AppLifecycleState.inactive) return;
+    // A choice that arrives after the user left is not shown (B12-2).
+    for (final id in [..._polls.keys]) {
+      _endPick(id, 'not read further: the app left the screen');
+    }
+  }
+
+  /// Reads the choice [id] after [wait], unless that would pass the poll's
+  /// deadline.
+  void _readPick(String id, _PickPoll poll, Duration wait) {
+    if (_now().add(wait).isAfter(poll.deadline)) {
+      _endPick(id, 'still pending after a minute; not read further');
+      return;
+    }
+    poll.timer = Timer(wait, () async {
+      final next = wait * 2 > _pickLongestWait ? _pickLongestWait : wait * 2;
+      OutfitPick pick;
+      try {
+        pick = await _repo.pick(id);
+      } catch (error, stack) {
+        final f = failureOf(error, stack);
+        if (!ref.mounted || poll.stopped) return;
+        // Gone (404: a day old, or not this user's), signed out, refused for
+        // good, or a fault of this app: nothing more will come. A failure
+        // worth trying again is read again while time is left.
+        if (f is SessionEndedFailure || f is UnexpectedErrorFailure || !f.retryable) {
+          _endPick(id, 'not read: ${f.describe()}');
+          return;
+        }
+        AppLog.info('outfit pick $id not read, reading again: ${f.describe()}');
+        _readPick(id, poll, next);
+        return;
+      }
+      if (!ref.mounted || poll.stopped) return;
+      switch (pick) {
+        case OutfitPick(state: OutfitPickState.pending):
+          _readPick(id, poll, next);
+        case OutfitPick(state: OutfitPickState.done, :final tempId?):
+          _endPick(id);
+          GeneratedOutfits? chosen(GeneratedOutfits? g) =>
+              g != null && g.pickId == id ? g.withChoice(tempId, pick.explanation) : g;
+          state = state.copyWith(result: () => chosen(state.result), today: () => chosen(state.today));
+        case OutfitPick(state: OutfitPickState.done):
+          _endPick(id, 'done without an outfit; nothing shown');
+        case OutfitPick(state: OutfitPickState.none):
+          _endPick(id);
+      }
+    });
   }
 
   OutfitCandidate? _find(String tempId) => state.result?.outfits.where((o) => o.tempId == tempId).firstOrNull;

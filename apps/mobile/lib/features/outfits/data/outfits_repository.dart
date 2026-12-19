@@ -4,6 +4,7 @@ import 'package:built_value/json_object.dart';
 import 'package:dio/dio.dart';
 
 import '../../../core/catalog/outfit_labels.dart' show outfitOccasions;
+import '../../../core/logging/app_log.dart';
 import '../../../core/media/item_thumbnail.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/nullable_text.dart';
@@ -89,6 +90,28 @@ class OutfitsRepository {
         return _wrap(e.response!, recovered);
       }
     });
+  }
+
+  /// The stylist's choice among a generation's outfits
+  /// (GET /api/v1/outfits/picks/{id}). Throws `ApiFailure` (404: the choice
+  /// expired or is not this user's). A state this client does not know
+  /// reads as none: nothing more will be read.
+  Future<OutfitPick> pick(String id) async {
+    final p = (await _client.call((api) => api.getOutfitsApi().getOutfitPick(id: id))).pick;
+    return OutfitPick(
+      state: switch (p.state) {
+        gen.OutfitPickStateEnum.pending => OutfitPickState.pending,
+        gen.OutfitPickStateEnum.done => OutfitPickState.done,
+        final unknown => _unknownPickState(unknown),
+      },
+      tempId: p.tempId,
+      explanation: p.explanation,
+    );
+  }
+
+  static OutfitPickState _unknownPickState(gen.OutfitPickStateEnum state) {
+    AppLog.info('outfit pick: state ${state.name} not known here; read as none');
+    return OutfitPickState.none;
   }
 
   static Response<GeneratedOutfits> _wrap(Response<Object?> r, GeneratedOutfits? data) =>

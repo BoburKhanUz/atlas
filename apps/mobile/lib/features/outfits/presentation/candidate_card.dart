@@ -21,13 +21,17 @@ import 'outfit_images.dart';
 
 /// One generated candidate (the Outfits mockup): the score, the clothes on
 /// cut-out tiles, the reasons, the explanation with "Nega aynan shu?", then
-/// like / dislike / save, with the honest save status (D4).
+/// like / dislike / save, with the honest save status (D4). The outfit the
+/// stylist chose carries a "Stilist tanlovi" label.
 class CandidateCard extends ConsumerStatefulWidget {
-  const CandidateCard({super.key, required this.candidate, this.index, this.cold = false});
+  const CandidateCard({super.key, required this.candidate, this.index, this.chosen = false, this.cold = false});
   final OutfitCandidate candidate;
 
   /// Position among the candidates (1-based), read out as "1-variant".
   final int? index;
+
+  /// The stylist chose this outfit among the candidates.
+  final bool chosen;
 
   /// The weather it was made for is cold (a snowflake on "Ob-havoga mos").
   final bool cold;
@@ -98,8 +102,23 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [_ScoreBadge(score: o.score.round(), index: widget.index)],
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  // Fades in when the choice arrives on a card in view (a card
+                  // built later shows it at once).
+                  child: AnimatedSwitcher(
+                    duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : AtlasMotion.normal,
+                    switchInCurve: AtlasMotion.curve,
+                    child: widget.chosen ? _ChosenLabel(key: Key('candidate.$id.chosen')) : const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+              const SizedBox(width: AtlasSpacing.xs),
+              _ScoreBadge(score: o.score.round(), index: widget.index, chosen: widget.chosen),
+            ],
           ),
           const SizedBox(height: AtlasSpacing.sm),
           _Tiles(candidate: o),
@@ -262,16 +281,21 @@ class _Tiles extends StatelessWidget {
 }
 
 class _ScoreBadge extends StatelessWidget {
-  const _ScoreBadge({required this.score, required this.index});
+  const _ScoreBadge({required this.score, required this.index, required this.chosen});
   final int score;
 
   /// Read first ("1-variant, moslik 86 foiz"): the card has no visible title.
   final int? index;
 
+  /// The stylist's choice: read with the title ("2-variant, stilist tanlovi,
+  /// moslik 80 foiz"); the label itself is not read again.
+  final bool chosen;
+
   @override
   Widget build(BuildContext context) {
+    final title = [if (index != null) '$index-variant', if (chosen) _chosenLabel.toLowerCase()];
     return Semantics(
-      label: index == null ? 'Moslik $score foiz' : '$index-variant, moslik $score foiz',
+      label: [...title, if (title.isEmpty) 'Moslik $score foiz' else 'moslik $score foiz'].join(', '),
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 3),
@@ -284,6 +308,43 @@ class _ScoreBadge extends StatelessWidget {
           '$score% mos',
           style: Theme.of(context).textTheme.titleSmall
               ?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700, fontSize: 14),
+        ),
+      ),
+    );
+  }
+}
+
+const _chosenLabel = 'Stilist tanlovi';
+
+/// "Stilist tanlovi": the outfit the stylist chose. Screen readers hear it
+/// with the card's title (the score badge) and once when it arrives (the
+/// Outfits screen announces it).
+class _ChosenLabel extends StatelessWidget {
+  const _ChosenLabel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 3),
+        decoration: BoxDecoration(
+          color: AtlasColors.accentSoft,
+          borderRadius: BorderRadius.circular(AtlasRadii.pill),
+          border: Border.all(color: AtlasColors.accentBright),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const LucideIcon(LucideGlyph.sparkles, size: 16, color: AtlasColors.accent),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                _chosenLabel,
+                style: Theme.of(context).textTheme.titleSmall
+                    ?.copyWith(color: AtlasColors.accentStrong, fontWeight: FontWeight.w700, fontSize: 14),
+              ),
+            ),
+          ],
         ),
       ),
     );

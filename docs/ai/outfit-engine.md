@@ -3,7 +3,7 @@
 `POST /api/v1/outfits/generate` builds outfits from the user's own wardrobe in two steps:
 
 1. **The engine** (`apps/api/internal/engine`) is deterministic and pure (no I/O, no randomness, no clock). It is the only source of outfits.
-2. **The ranking** (`outfits.Ranker`, `apps/api/internal/outfits/ranking.go`; its context, schema and checks in `internal/engine/ranking.go`) is optional. A real LLM may reorder the engine's candidates and explain the one it selects. Any problem gives the deterministic order and explanations (`fallback: true`), and the request never fails because of it.
+2. **The stylist's choice** (`outfits.Picker`, `apps/api/internal/outfits/pick.go`; its context, schema and checks in `internal/engine/ranking.go`; B12-2) is optional and comes later. The answer is always the engine's order and explanations, with a `pickId` when a real LLM will be asked (else null). A worker job asks it to choose one of the engine's candidates and explain it; the app reads `GET /api/v1/outfits/picks/{id}` (`pending`, `done` with the chosen `tempId` and the explanation, or `none`) and labels that outfit "Stilist tanlovi" without reordering. Any problem ends the choice `none`, and the request never fails because of it.
 
 Every constant (bands, thresholds, weights, limits) is in **`apps/api/internal/engine/tables.json`**. `engine.Version = "outfit-engine-v2"`.
 
@@ -25,7 +25,7 @@ wardrobe (ordered by id, de-duplicated by id)
   → variety pool              POOL_SIZE, an item in at most MAX_ITEM_REPEAT varied candidates
   → seed selection            no seed: best N; seed: a deterministic window of the pool
   → accessories               ranked separately; at most one accessory and one bag, each ≥ ACCESSORY_MIN_SCORE
-  → optional AI rerank/explanation (validated) → deterministic fallback
+  → the answer (engine order and explanations) with a pickId; the stylist's choice comes later (validated) or none
 ```
 
 ## Compositions
@@ -114,11 +114,11 @@ A composition the user rejected in the last 30 days goes below every other candi
 
 `SLOT_LIMITS` finalists per slot: top 12, bottom 10, dress 8, outerwear 4, footwear 6. That allows at most 12·10·6·5 + 8·6·5 = 3840 compositions, and generation also stops at `MAX_CANDIDATES = 5000`. The test wardrobe (100 tops, 100 bottoms, 30 shoes, 25 outerwear, 20 dresses, 25 accessories/bags) evaluates 3840 compositions in about 0.1 s.
 
-## AI rerank and explanation
+## The stylist's choice (B12-2)
 
-- **Calls:** only for a real provider (the mock is never called and never charged).
+- **Calls:** only for a real provider (the mock is never called and never charged), from a worker job after the answer (`pickId` in the answer; null when no choice will come).
 - **Quota:** one `outfit_explanation` unit per request (daily limit 30, Uzbekistan day, `AiUsage`).
-  - Limit reached or quota store error → deterministic fallback, never 429.
+  - Limit reached or quota store error → no choice (`pickId` null), never 429.
   - Provider error, timeout or invalid output → the unit is refunded.
 - **What the model sees:** candidates as `O1…On`, with attributes only (slot, category, subcategory, colours, pattern, material, style, formality, sleeves); the weather band; the occasion; and season + undertone of a confident profile. It never sees ids, images, notes, brands or location.
 - **Output (strict JSON schema):** `{selectedCandidate, ranking, explanation, needsMoreInfo}`. The validator requires:
@@ -127,10 +127,10 @@ A composition the user rejected in the last 30 days goes below every other candi
   - `selectedCandidate` first in the ranking;
   - an explanation of 1–600 characters with no references or ids;
   - no extra fields.
-- **Correction:** one attempt with the reason. Then the deterministic fallback.
-- **Budget:** 25 s total, 15 s per call.
+- **Correction:** one attempt with the reason. Then the choice ends `none`.
+- **Budget:** each job attempt is bounded (`Picker.Budget`); the job tries again once, and a choice still pending after 10 minutes is ended `none` by the guard.
 - **Result:**
-  - On success: the AI order. The selected outfit gets the AI explanation; the others get deterministic explanations.
+  - On success: the choice is `done`: the chosen outfit's `tempId` and its explanation (null when the wording breaks the Uzbek output policy; the app then shows the label only). The order never changes; the others keep their deterministic explanations. The choice is readable by its user for a day, then cleared (`docs/ai/privacy.md`).
   - **Deterministic explanation:** built from the outfit's own item names and the known context (band, rain/snow/wind, occasion, colour profile, harmony). It never mentions a store, product or anything not in the outfit.
 - **Logs:** `ai.call` telemetry and `ai.outfit.fallback` with a reason code only. They never contain prompts, explanations, ids or wardrobe data.
 
@@ -138,11 +138,11 @@ A composition the user rejected in the last 30 days goes below every other candi
 
 | Field | Meaning |
 |---|---|
-| `fallback` | true when the AI step was not used (mock, quota, failure) or nothing could be generated |
+| `pickId` | the id to read the stylist's choice by (`GET /api/v1/outfits/picks/{id}`); null when no choice will come (mock, rollout, switch, quota, nothing generated). Replaced `fallback` in B12-2. |
 | `outfits[].reasons` | stable internal codes (`weather`, `warm_layers`, `rain_ready`, `snow_ready`, `wind_ready`, `occasion`, `color_harmony`, `neutral_balance`, `color_profile`, `style_match`, `preference`) |
 | `outfits[].reasonLabels` | Uzbek labels for `reasons`, same order. The web and mobile apps show these and save them as the outfit's reasons. |
 | `outfits[].items[].layeringRole` | top, bottom, dress, outerwear, footwear or accessory |
-| `outfits[].explanation` | always set (AI or deterministic) |
+| `outfits[].explanation` | always set (deterministic; the stylist's text comes with the choice) |
 | `message` | why there are no outfits: empty wardrobe, no footwear, no main pieces, nothing suitable |
 
 `factors`, `role`, `score`, `contrastLevel` and the routes are unchanged. There is no database migration.

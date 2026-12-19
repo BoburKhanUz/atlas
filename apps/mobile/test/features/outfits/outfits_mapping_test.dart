@@ -94,7 +94,7 @@ void main() {
           },
           'occasion': 'work',
           'wardrobeItemCount': 12,
-          'fallback': false,
+          'pickId': 'p1',
           'message': 'Uchta variant.',
         }),
       ]);
@@ -139,7 +139,7 @@ void main() {
           ),
           occasion: 'work',
           wardrobeItemCount: 12,
-          fallback: false,
+          pickId: 'p1',
           message: 'Uchta variant.',
         ),
       );
@@ -163,7 +163,7 @@ void main() {
           'weatherUsed': null,
           'occasion': null,
           'wardrobeItemCount': 1,
-          'fallback': true,
+          'pickId': null,
         }),
       ]);
       final r = await repo.generate(seed: 1);
@@ -194,7 +194,7 @@ void main() {
           wardrobeItemCount: 1,
         ),
       );
-      expect(r.fallback, isTrue);
+      expect(r.pickId, isNull);
       expect(r.message, isNull);
     });
 
@@ -217,7 +217,7 @@ void main() {
           'weatherUsed': null,
           'occasion': 'festival',
           'wardrobeItemCount': 3,
-          'fallback': true,
+          'pickId': null,
         }),
       ]);
       final r = await repo.generate(seed: 1);

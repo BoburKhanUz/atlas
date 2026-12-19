@@ -193,6 +193,28 @@ void main() {
       expect([for (final i in images) i.itemId], ['top1', 'bottom1', 'shoes1']);
     });
 
+    testWidgets('today\'s outfit switches to the stylist\'s choice when it arrives', (tester) async {
+      final (h, c) = await pumpHome(
+        tester,
+        generate: JsonReply(200, generateJson(pickId: 'p1')),
+        before: (h) => h.backend.script(P.pick('p1'), [
+          JsonReply(200, pickJson('pending')),
+          JsonReply(200, pickJson('done', tempId: 't2', explanation: 'Ikkinchisi mosroq.')),
+        ]),
+      );
+      List<String> shown() => [
+        for (final i in tester.widgetList<GeneratedItemImage>(
+          find.descendant(of: find.byKey(const Key('home.today')), matching: find.byType(GeneratedItemImage)),
+        ))
+          i.itemId,
+      ];
+      await tester.pump(const Duration(seconds: 3));
+      await settle(tester);
+      expect(h.backend.calls(P.pick('p1')), 2);
+      expect(shown(), ['top2', 'bottom1', 'shoes1'], reason: 'the chosen (second) outfit, not the first');
+      expect(c.read(generateControllerProvider).today!.outfits.first.tempId, 't1', reason: 'no reordering');
+    });
+
     testWidgets('an occasion chosen earlier is not sent with today\'s outfit', (tester) async {
       final (h, c) = await pumpHome(tester, items: 0);
       c.read(generateControllerProvider.notifier).chooseOccasion('wedding');

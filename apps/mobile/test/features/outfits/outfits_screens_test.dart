@@ -15,6 +15,7 @@ import 'package:atlas_mobile/core/widgets/signed_image.dart';
 import 'package:atlas_mobile/features/outfits/presentation/outfit_detail_screen.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -245,6 +246,86 @@ void main() {
     expect(app.h.backend.to('${P.outfits}/o1').where((r) => r.method == 'PATCH'), hasLength(1));
     expect(find.byKey(const Key('candidate.t1.open')), findsOneWidget);
     expect(glyphIn('candidate.t1.open', LucideGlyph.bookmarkFilled), findsOneWidget);
+  });
+
+  testWidgets('Outfits: the stylist\'s choice gets the label and its text in place; the order stays', (tester) async {
+    final announced = <Object?>[];
+    tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(SystemChannels.accessibility, (
+      m,
+    ) async {
+      if (m case {'type': 'announce', 'data': {'message': final message}}) announced.add(message);
+      return null;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockDecodedMessageHandler<Object?>(
+        SystemChannels.accessibility,
+        null,
+      ),
+    );
+    final app = OutfitsApp(tester);
+    app.h.locator.current = LocationAccess.granted;
+    await app.start(at: AtlasRoutes.outfits);
+    app.h.backend.script(P.generate, [JsonReply(200, generateJson(weatherUsed: weatherUsedJson(), pickId: 'p1'))]);
+    app.h.backend.script(P.pick('p1'), [
+      JsonReply(200, pickJson('done', tempId: 't2', explanation: 'Ikkinchi obraz kechki uchrashuvga mosroq.')),
+    ]);
+    await app.reveal(find.byKey(const Key('outfits.generate')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(app.h.backend.calls(P.pick('p1')), 1);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('candidate.t2.explanation')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.byKey(const Key('candidate.t2.chosen')), findsOneWidget);
+    expect(find.byKey(const Key('candidate.t1.chosen')), findsNothing);
+    expect(
+      tester.widget<Text>(find.byKey(const Key('candidate.t2.explanation'))).data,
+      'Ikkinchi obraz kechki uchrashuvga mosroq.',
+    );
+    expect(tester.widget<Text>(find.byKey(const Key('candidate.t1.explanation'))).data, 'Bugun salqin, shuning uchun…');
+    // The order did not change: t1 is still above t2.
+    expect(
+      tester.getTopLeft(find.byKey(const Key('candidate.t1'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('candidate.t2'))).dy),
+    );
+    // A screen reader hears the label with the card's title, first, and
+    // the arrival once.
+    expect(find.bySemanticsLabel(RegExp(r'^2-variant, stilist tanlovi, moslik 82 foiz(\n|$)')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp(r'^1-variant, moslik 82 foiz(\n|$)')), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Stilist tanlovi')), findsNothing, reason: 'not read again on its own');
+    expect(announced, ['Stilist 2-variantni tanladi']);
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('outfits.generate')),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await app.settle();
+    expect(announced, hasLength(1), reason: 'scrolling the card back into view does not say it again');
+  });
+
+  testWidgets('Outfits: the label fits a small phone at the largest text', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final app = OutfitsApp(tester);
+    app.h.locator.current = LocationAccess.granted;
+    await app.start(at: AtlasRoutes.outfits);
+    app.h.backend.script(P.generate, [JsonReply(200, generateJson(weatherUsed: weatherUsedJson(), pickId: 'p1'))]);
+    app.h.backend.script(P.pick('p1'), [JsonReply(200, pickJson('done', tempId: 't1'))]);
+    await app.reveal(find.byKey(const Key('outfits.generate')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    await tester.scrollUntilVisible(
+      find.byKey(const Key('candidate.t1.chosen')),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.byKey(const Key('candidate.t1.chosen')), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Outfits: unknown save outcome is shown honestly, with check / saved list / save again', (tester) async {

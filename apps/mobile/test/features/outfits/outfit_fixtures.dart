@@ -80,7 +80,7 @@ Map<String, Object?> generateJson({
   String? occasion,
   int wardrobeItemCount = 6,
   String? message,
-  bool fallback = true,
+  String? pickId,
 }) => {
   'outfits':
       outfits ??
@@ -91,7 +91,7 @@ Map<String, Object?> generateJson({
   'weatherUsed': weatherUsed,
   'occasion': occasion,
   'wardrobeItemCount': wardrobeItemCount,
-  'fallback': fallback,
+  'pickId': pickId,
   'message': ?message,
 };
 
@@ -241,3 +241,8 @@ String httpDate(DateTime t) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${days[u.weekday - 1]}, ${two(u.day)} ${months[u.month - 1]} ${u.year} ${two(u.hour)}:${two(u.minute)}:${two(u.second)} GMT';
 }
+
+/// GET /api/v1/outfits/picks/{id} body.
+Map<String, Object?> pickJson(String state, {String? tempId, String? explanation}) => {
+  'pick': {'state': state, 'tempId': tempId, 'explanation': explanation},
+};

@@ -150,11 +150,11 @@ test.describe('staging smoke', () => {
     await test.step('outfit generation and AI explanation', async () => {
       const res = await request.post('/api/v1/outfits/generate', { headers: auth, data: { occasion: 'work', weather: WEATHER } })
       expect(res.status()).toBe(200)
-      const body = (await res.json()) as { outfits: Array<{ explanation: string; items: unknown[] }>; fallback: boolean; pickId: string | null }
+      const body = (await res.json()) as { outfits: Array<{ explanation: string; items: unknown[] }>; pickId: string | null }
       if (items.length === GARMENTS.length) expect(body.outfits.length).toBeGreaterThan(0)
       for (const o of body.outfits) expect(o.explanation.trim().length).toBeGreaterThan(0)
       // The outfits are always the engine's, at once; the stylist's choice comes by pickId (B12 part 2).
-      expect(body.fallback).toBe(true)
+      expect(Object.keys(body)).not.toContain('fallback')
       // Mock: no choice. Real: a choice is asked for, unless the day's limit was reached.
       if (!real) expect(body.pickId).toBeNull()
       else if (body.outfits.length > 0) expect.soft(typeof body.pickId, 'real provider: the stylist is asked for its choice').toBe('string')

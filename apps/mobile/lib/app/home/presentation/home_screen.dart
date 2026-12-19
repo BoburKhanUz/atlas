@@ -234,9 +234,9 @@ class _Header extends ConsumerWidget {
   }
 }
 
-/// The violet card of today's outfit: the first candidate's clothes on a
-/// light platform and the way to all of them; with no clothes yet, the way
-/// to add some.
+/// The violet card of today's outfit: the stylist's choice (the first
+/// candidate until it arrives) on a light platform and the way to all of
+/// them; with no clothes yet, the way to add some.
 class _TodayCard extends ConsumerWidget {
   const _TodayCard({required this.onOpen});
   final void Function({String? occasion, bool generate}) onOpen;
@@ -247,30 +247,31 @@ class _TodayCard extends ConsumerWidget {
     final count = ref.watch(wardrobeListProvider.select((s) => s.overview?.count));
     final empty = count == 0;
     final generate = ref.watch(generateControllerProvider);
-    final first = generate.today?.outfits.firstOrNull;
+    // The stylist's choice once it is here, else the first outfit.
+    final shown = generate.today?.featured;
     // Making today's outfit: the automatic request, or the user's own
     // without an occasion, before any outfit is here.
     final busy =
         !empty &&
-        first == null &&
+        shown == null &&
         generate.phase == GeneratePhase.generating &&
         (generate.automatic || generate.occasion == null);
     // Home's own request failed (it leaves the Outfits screen untouched).
-    final failed = !empty && first == null && generate.automatic && generate.failure != null && !busy;
+    final failed = !empty && shown == null && generate.automatic && generate.failure != null && !busy;
     final String line;
     if (empty) {
       line = 'Kiyimlaringizni qo‘shing — obrazlar shulardan tuziladi.';
     } else if (failed) {
       line = 'Bugungi obraz tayyorlanmadi. Obrazlar bo‘limida qayta urinib ko‘ring.';
-    } else if (first == null && !busy) {
+    } else if (shown == null && !busy) {
       line = 'Garderobingizdagi kiyimlardan ob-havo va vaziyatga mos obrazlar.';
     } else {
       line = '';
     }
-    final Widget? stage = first != null
+    final Widget? stage = shown != null
         ? _Platform(
             children: [
-              for (final item in first.items.take(4))
+              for (final item in shown.items.take(4))
                 GeneratedItemImage(
                   itemId: item.id,
                   imageUrl: item.imageUrl,

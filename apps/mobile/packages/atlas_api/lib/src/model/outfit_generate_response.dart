@@ -16,7 +16,6 @@ part 'outfit_generate_response.g.dart';
 /// The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the AI not used for this account or switched off, the development mock, the day's limit reached, or the choice could not be counted against it or stored
 ///
 /// Properties:
-/// * [fallback] - Always true: the order and the explanations are the engine's own; the stylist's choice comes by pickId (removed with the app's move to pickId, B12 part 2)
 /// * [message] - Why no outfits were generated
 /// * [occasion]
 /// * [outfits]
@@ -25,10 +24,6 @@ part 'outfit_generate_response.g.dart';
 /// * [pickId]
 @BuiltValue()
 abstract class OutfitGenerateResponse implements Built<OutfitGenerateResponse, OutfitGenerateResponseBuilder> {
-  /// Always true: the order and the explanations are the engine's own; the stylist's choice comes by pickId (removed with the app's move to pickId, B12 part 2)
-  @BuiltValueField(wireName: r'fallback')
-  bool get fallback;
-
   /// Why no outfits were generated
   @BuiltValueField(wireName: r'message')
   String? get message;
@@ -71,8 +66,6 @@ class _$OutfitGenerateResponseSerializer implements PrimitiveSerializer<OutfitGe
     OutfitGenerateResponse object, {
     FullType specifiedType = FullType.unspecified,
   }) sync* {
-    yield r'fallback';
-    yield serializers.serialize(object.fallback, specifiedType: const FullType(bool));
     if (object.message != null) {
       yield r'message';
       yield serializers.serialize(object.message, specifiedType: const FullType(String));
@@ -123,10 +116,6 @@ class _$OutfitGenerateResponseSerializer implements PrimitiveSerializer<OutfitGe
       final key = serializedList[i] as String;
       final value = serializedList[i + 1];
       switch (key) {
-        case r'fallback':
-          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
-          result.fallback = valueDes;
-          break;
         case r'message':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
           result.message = valueDes;

@@ -4618,9 +4618,6 @@ type OutfitGenerateRequestOccasion string
 
 // OutfitGenerateResponse The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the AI not used for this account or switched off, the development mock, the day's limit reached, or the choice could not be counted against it or stored
 type OutfitGenerateResponse struct {
-	// Fallback Always true: the order and the explanations are the engine's own; the stylist's choice comes by pickId (removed with the app's move to pickId, B12 part 2)
-	Fallback bool `json:"fallback"`
-
 	// Message Why no outfits were generated
 	Message  *string                   `json:"message,omitempty"`
 	Occasion nullable.Nullable[string] `json:"occasion"`
@@ -5952,7 +5949,7 @@ type ServerInterface interface {
 	// SaveOutfit Save an outfit made of own wardrobe items
 	// (POST /api/v1/outfits)
 	SaveOutfit(w http.ResponseWriter, r *http.Request)
-	// GenerateOutfits Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) plus optional AI reranking/explanation that never fails the request (fallback: true). The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.
+	// GenerateOutfits Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) answered at once in the engine's order with its explanations. When the stylist will choose among the outfits, pickId names that choice, read later with GET /api/v1/outfits/picks/{id}; the stylist never reorders them and never fails the request. The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.
 	// (POST /api/v1/outfits/generate)
 	GenerateOutfits(w http.ResponseWriter, r *http.Request)
 	// GetOutfitPick The stylist's choice among the outfits of a generation (poll while pending)
@@ -18294,7 +18291,7 @@ type StrictServerInterface interface {
 	// SaveOutfit Save an outfit made of own wardrobe items
 	// (POST /api/v1/outfits)
 	SaveOutfit(ctx context.Context, request SaveOutfitRequestObject) (SaveOutfitResponseObject, error)
-	// GenerateOutfits Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) plus optional AI reranking/explanation that never fails the request (fallback: true). The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.
+	// GenerateOutfits Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) answered at once in the engine's order with its explanations. When the stylist will choose among the outfits, pickId names that choice, read later with GET /api/v1/outfits/picks/{id}; the stylist never reorders them and never fails the request. The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.
 	// (POST /api/v1/outfits/generate)
 	GenerateOutfits(ctx context.Context, request GenerateOutfitsRequestObject) (GenerateOutfitsResponseObject, error)
 	// GetOutfitPick The stylist's choice among the outfits of a generation (poll while pending)

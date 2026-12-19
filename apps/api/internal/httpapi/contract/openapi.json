@@ -4004,10 +4004,6 @@
       "OutfitGenerateResponse": {
         "additionalProperties": false,
         "properties": {
-          "fallback": {
-            "description": "Always true: the order and the explanations are the engine's own; the stylist's choice comes by pickId (removed with the app's move to pickId, B12 part 2)",
-            "type": "boolean"
-          },
           "message": {
             "description": "Why no outfits were generated",
             "type": "string"
@@ -4275,7 +4271,6 @@
           "weatherUsed",
           "occasion",
           "wardrobeItemCount",
-          "fallback",
           "pickId"
         ],
         "type": "object",
@@ -14541,7 +14536,7 @@
             "cookieAuth": []
           }
         ],
-        "summary": "Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) plus optional AI reranking/explanation that never fails the request (fallback: true). The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.",
+        "summary": "Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) answered at once in the engine's order with its explanations. When the stylist will choose among the outfits, pickId names that choice, read later with GET /api/v1/outfits/picks/{id}; the stylist never reorders them and never fails the request. The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.",
         "tags": [
           "outfits"
         ]

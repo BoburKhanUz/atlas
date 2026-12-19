@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'dart:math' as math;
+
+import 'package:flutter/semantics.dart' show SemanticsService;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -206,6 +209,17 @@ class _Suggestions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(generateControllerProvider);
     final c = ref.read(generateControllerProvider.notifier);
+    // The stylist's choice arriving on the outfits shown is said once, while
+    // this tab is in view (the card's label is read with its title).
+    ref.listen(generateControllerProvider.select((s) => s.result), (before, after) {
+      final chosen = after?.chosenTempId;
+      if (after == null || chosen == null || before?.pickId != after.pickId || before?.chosenTempId != null) return;
+      if (!TickerMode.valuesOf(context).enabled) return;
+      final index = after.outfits.indexWhere((o) => o.tempId == chosen) + 1;
+      unawaited(
+        SemanticsService.sendAnnouncement(View.of(context), 'Stilist $index-variantni tanladi', TextDirection.ltr),
+      );
+    });
     final text = Theme.of(context).textTheme;
     final generating = s.phase == GeneratePhase.generating;
     final result = s.result;
@@ -307,6 +321,7 @@ class _Suggestions extends ConsumerWidget {
                   key: ValueKey(o.tempId),
                   candidate: o,
                   index: i + 1,
+                  chosen: o.tempId == result.chosenTempId,
                   cold: used != null && used.temperature < 12,
                 ),
               ),

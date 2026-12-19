@@ -35,16 +35,18 @@ void _removeHeaders(Map<String, dynamic> headers, Set<String> lowerCaseNames) {
   doomed.forEach(headers.remove);
 }
 
-/// The operations that wait for the AI model: they get the longer
-/// [NetworkTimeouts.ai] receive timeout. Matched by method + exact path; the
-/// retry policy is not touched (these POSTs are never retried automatically).
+/// The operations that get the longer [NetworkTimeouts.ai] receive timeout:
+/// only the upload, which no longer waits for the AI model but can still be
+/// slow on a weak connection. Matched by method + exact path; the retry policy
+/// is not touched (the upload is never retried automatically).
 class AtlasAiTimeoutInterceptor extends Interceptor {
   AtlasAiTimeoutInterceptor(this.timeout);
   final Duration timeout;
 
-  /// The stylist's message is answered at once and its answer prepared in
-  /// the background (docs/plan/B12-2.md), so it is not here.
-  static const aiOperations = {'/api/v1/outfits/generate', '/api/v1/wardrobe/items'};
+  /// The stylist's message and the outfits are answered at once, the
+  /// stylist's answer and choice prepared in the background
+  /// (docs/plan/B12-2.md), so they are not here.
+  static const aiOperations = {'/api/v1/wardrobe/items'};
 
   static bool isAiOperation(RequestOptions o) => o.method.toUpperCase() == 'POST' && aiOperations.contains(o.uri.path);
 

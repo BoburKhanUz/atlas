@@ -192,7 +192,7 @@ class OutfitsApi {
     );
   }
 
-  /// Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) plus optional AI reranking/explanation that never fails the request (fallback: true). The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.
+  /// Generate outfit suggestions from the wardrobe: a deterministic engine (hard filters, bounded candidates, scoring, stable order) answered at once in the engine&#39;s order with its explanations. When the stylist will choose among the outfits, pickId names that choice, read later with GET /api/v1/outfits/picks/{id}; the stylist never reorders them and never fails the request. The same wardrobe, context and seed always give the same result; omit seed for the best outfits, send a new seed for another deterministic option.
   ///
   ///
   /// Parameters:

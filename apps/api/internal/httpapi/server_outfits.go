@@ -56,7 +56,7 @@ func (s *Server) GenerateOutfits(ctx context.Context, request contract.GenerateO
 
 	body := generatedBody{
 		Outfits: make([]generatedOutfitBody, 0, len(generated.Outfits)), Occasion: in.Occasion,
-		WardrobeItemCount: generated.WardrobeItemCount, Fallback: true, PickID: generated.PickID,
+		WardrobeItemCount: generated.WardrobeItemCount, PickID: generated.PickID,
 	}
 	if w := generated.WeatherUsed; w != nil {
 		body.WeatherUsed = &weatherUsedBody{
@@ -106,10 +106,9 @@ type generatedBody struct {
 	WeatherUsed       *weatherUsedBody      `json:"weatherUsed"`
 	Occasion          *string               `json:"occasion"`
 	WardrobeItemCount int                   `json:"wardrobeItemCount"`
-	// Fallback is always true: the order and the explanations are the
-	// engine's own; the stylist's choice comes by PickID.
-	Fallback bool    `json:"fallback"`
-	PickID   *string `json:"pickId"`
+	// PickID reads the stylist's choice among the outfits (which keep the
+	// engine's order and texts); nil when no choice will come.
+	PickID *string `json:"pickId"`
 	// Message is there when there are no outfits: why.
 	Message *string `json:"message,omitempty"`
 }

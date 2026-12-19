@@ -9,7 +9,8 @@ class GeneratedOutfits {
     required this.weatherUsed,
     required this.occasion,
     required this.wardrobeItemCount,
-    this.fallback = true,
+    this.pickId,
+    this.chosenTempId,
     this.message,
   });
 
@@ -24,9 +25,14 @@ class GeneratedOutfits {
   final String? occasion;
   final int wardrobeItemCount;
 
-  /// True when the order and explanations are the app's deterministic ones
-  /// (the AI step was not used or failed).
-  final bool fallback;
+  /// The id to read the stylist's choice among [outfits] by; null when no
+  /// choice will come (the AI is not used). The outfits always keep the
+  /// engine's order.
+  final String? pickId;
+
+  /// The outfit the stylist chose (it carries the "Stilist tanlovi" label);
+  /// null until the choice arrives, and when none comes.
+  final String? chosenTempId;
 
   /// Why there are no candidates (e.g. the wardrobe is empty).
   final String? message;
@@ -38,11 +44,72 @@ class GeneratedOutfits {
       other.weatherUsed == weatherUsed &&
       other.occasion == occasion &&
       other.wardrobeItemCount == wardrobeItemCount &&
-      other.fallback == fallback &&
+      other.pickId == pickId &&
+      other.chosenTempId == chosenTempId &&
       other.message == message;
 
   @override
-  int get hashCode => Object.hash(Object.hashAll(outfits), weatherUsed, occasion, wardrobeItemCount, fallback, message);
+  int get hashCode =>
+      Object.hash(Object.hashAll(outfits), weatherUsed, occasion, wardrobeItemCount, pickId, chosenTempId, message);
+
+  /// The outfit to show when only one is shown (Home): the stylist's choice
+  /// once it is here, else the first.
+  OutfitCandidate? get featured => outfits.where((o) => o.tempId == chosenTempId).firstOrNull ?? outfits.firstOrNull;
+
+  /// With the stylist's choice: [tempId] gets the label and, when
+  /// [explanation] is not null, that text in place of the engine's. The
+  /// order does not change. Unchanged when [tempId] is not one of these
+  /// outfits.
+  GeneratedOutfits withChoice(String tempId, String? explanation) {
+    if (!outfits.any((o) => o.tempId == tempId)) return this;
+    return GeneratedOutfits(
+      outfits: List.unmodifiable(
+        outfits.map((o) => o.tempId == tempId && explanation != null ? o.withExplanation(explanation) : o),
+      ),
+      weatherUsed: weatherUsed,
+      occasion: occasion,
+      wardrobeItemCount: wardrobeItemCount,
+      pickId: pickId,
+      chosenTempId: tempId,
+      message: message,
+    );
+  }
+}
+
+/// The state of the stylist's choice among a generation's outfits
+/// (GET /api/v1/outfits/picks/{id}).
+enum OutfitPickState {
+  /// Not decided yet: read again later.
+  pending,
+
+  /// Chosen ([OutfitPick.tempId] is set).
+  done,
+
+  /// No choice will come; the outfits stay as they are.
+  none,
+}
+
+/// The stylist's choice among a generation's outfits.
+class OutfitPick {
+  const OutfitPick({required this.state, this.tempId, this.explanation});
+  final OutfitPickState state;
+
+  /// The chosen outfit (when [state] is done).
+  final String? tempId;
+
+  /// The stylist's text for it; null when the engine's text stays.
+  final String? explanation;
+
+  @override
+  bool operator ==(Object other) =>
+      other is OutfitPick && other.state == state && other.tempId == tempId && other.explanation == explanation;
+
+  @override
+  int get hashCode => Object.hash(state, tempId, explanation);
+
+  /// Never prints the explanation.
+  @override
+  String toString() => 'OutfitPick(${state.name}, $tempId)';
 }
 
 /// One candidate of a generate answer.
@@ -70,6 +137,16 @@ class OutfitCandidate {
   final List<String> reasonLabels;
   final String? explanation;
   final List<CandidateItem> items;
+
+  /// The same candidate with another explanation.
+  OutfitCandidate withExplanation(String text) => OutfitCandidate(
+    tempId: tempId,
+    score: score,
+    reasons: reasons,
+    reasonLabels: reasonLabels,
+    explanation: text,
+    items: items,
+  );
 
   @override
   bool operator ==(Object other) =>

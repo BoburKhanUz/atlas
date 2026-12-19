@@ -19,6 +19,10 @@ final outfitSeedProvider = Provider<int Function()>(
       () => DateTime.now().millisecondsSinceEpoch,
 );
 
+/// The clock that bounds reading the stylist's choice after a generation
+/// (a minute).
+final outfitPickClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 /// The candidates, the chosen occasion and per-candidate save/feedback state
 /// (rebuilt per user).
 final generateControllerProvider = NotifierProvider<GenerateController, GenerateState>(GenerateController.new);

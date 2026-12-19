@@ -31,7 +31,7 @@ GeneratedOutfits generatedOutfitsOf(OutfitGenerateResponse r, {required bool wea
   },
   occasion: r.occasion.text,
   wardrobeItemCount: r.wardrobeItemCount,
-  fallback: r.fallback,
+  pickId: r.pickId.text,
   message: r.message,
 );
 

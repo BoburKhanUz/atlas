@@ -31,15 +31,18 @@ void main() {
     return h.backend.to(path).last.options.receiveTimeout;
   }
 
-  test('only POST /outfits/generate and /wardrobe/items (upload + analysis) get the AI timeout', () async {
+  test('only the upload POST /wardrobe/items gets the AI timeout', () async {
     final h = await harness();
-    expect(await receiveTimeoutOf(h, 'POST', P.generate), ai);
+    expect(
+      await receiveTimeoutOf(h, 'POST', P.generate),
+      normal,
+      reason: 'the outfits answer at once; the stylist\'s choice comes later (B12-2)',
+    );
     expect(await receiveTimeoutOf(h, 'POST', P.wardrobe), ai);
     expect(await receiveTimeoutOf(h, 'PATCH', '${P.wardrobe}/i1'), normal, reason: 'only the upload');
     expect(await receiveTimeoutOf(h, 'GET', P.conversations), normal);
     expect(await receiveTimeoutOf(h, 'GET', '${P.conversations}/c1'), normal);
     expect(await receiveTimeoutOf(h, 'POST', P.outfits), normal);
-    expect(await receiveTimeoutOf(h, 'GET', P.wardrobe), normal);
     expect(await receiveTimeoutOf(h, 'GET', P.weather), normal);
     expect(
       await receiveTimeoutOf(h, 'POST', P.chat),
@@ -47,8 +50,9 @@ void main() {
       reason: 'the stylist stores the message and answers later (B12-2)',
     );
     expect(await receiveTimeoutOf(h, 'POST', P.retry('m1')), normal);
-    expect(await receiveTimeoutOf(h, 'GET', P.generate), normal, reason: 'method matters');
-    expect(await receiveTimeoutOf(h, 'POST', '${P.generate}x'), normal, reason: 'exact path');
+    expect(await receiveTimeoutOf(h, 'GET', P.pick('p1')), normal);
+    expect(await receiveTimeoutOf(h, 'GET', P.wardrobe), normal, reason: 'method matters');
+    expect(await receiveTimeoutOf(h, 'POST', '${P.wardrobe}x'), normal, reason: 'exact path');
   });
 
   for (final path in [P.chat, P.generate]) {
@@ -70,8 +74,8 @@ void main() {
     });
   }
 
-  test('${P.generate}: the 401 re-send keeps the AI timeout', () async {
-    const path = P.generate;
+  test('${P.wardrobe}: the 401 re-send keeps the AI timeout', () async {
+    const path = P.wardrobe;
     final h = await harness();
     h.backend.script(P.refresh, [JsonReply(200, pairJson(2))]);
     h.backend.script(path, [

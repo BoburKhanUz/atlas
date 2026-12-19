@@ -187,15 +187,15 @@ void main() {
   });
 
   group('Phase 4.4 fields', () {
-    test('readable reason labels, layering roles and the fallback flag are decoded', () {
-      final r = decodeWithNullWeatherUsed(generateJson(weatherUsed: null, fallback: false))!;
-      expect(r.fallback, isFalse);
+    test('readable reason labels, layering roles and the choice\'s id are decoded', () {
+      final r = decodeWithNullWeatherUsed(generateJson(weatherUsed: null, pickId: 'p1'))!;
+      expect(r.pickId, 'p1');
       final c = r.outfits.first;
       expect(c.reasons, ['weather', 'color_harmony']);
       expect(readableReasons(c), ['Ob-havoga mos', 'Ranglar uyg‘un']);
       expect(c.items.map((i) => i.layeringRole), ['top', 'bottom', 'footwear']);
       expect(c.items.map((i) => i.role), ['top', 'bottom', 'shoes']); // legacy role kept
-      expect(decodeWithNullWeatherUsed(generateJson(weatherUsed: null))!.fallback, isTrue);
+      expect(decodeWithNullWeatherUsed(generateJson(weatherUsed: null))!.pickId, isNull);
     });
 
     test('without labels (older server) the reasons themselves are shown', () {

@@ -24,7 +24,7 @@ When a feature is off, or the user is outside the rollout:
 |---|---|---|---|---|
 | Stylist | `503 AI_UNAVAILABLE` (the existing contract), **no mock substitute** | none | not charged | nothing |
 | Vision | the existing deterministic analysis, marked `mock: true`; the user confirms or edits as before | none | not charged | the item, as with the mock |
-| Outfit AI | the deterministic engine's order and explanations (`fallback: true`) | none | not charged | as before |
+| Outfit AI | the deterministic engine's order and explanations, no choice (`pickId` null) | none | not charged | as before |
 
 ## Percentage rollout
 
@@ -75,7 +75,7 @@ lookly ai-digest <userId> [<userId> …]      # or: deploy/compose.sh run --rm -
 The module decides eligibility only. It calls no provider, database or quota, and it reads no prompt. Every service checks eligibility **before** any provider work, mock included:
 - the stylist turn (`internal/stylist/chat.go`);
 - the garment analysis (`vision.Analyzer`, `internal/vision/analyzer.go`);
-- the outfit ranking (`outfits.Ranker`, `internal/outfits/ranking.go`).
+- the stylist's choice among the outfits (`outfits.Picker`, `internal/outfits/pick.go`), in the generation request before a choice is asked for.
 
 An eligible request then follows the unchanged Phase 4 path: quota, provider, validation, correction, monitoring.
 

@@ -483,8 +483,8 @@ is reproduced where it differs from Go's (`internal/engine/jsnum.go`,
   wardrobe, the preferences, the stored colour profile and the feedback of the last 30
   days; the weather is the client's snapshot, else the weather of the place (through
   the cache), else none; the engine; the deterministic explanation
-  (`engine.Explanation`). Nothing is stored. The AI ranking (*AI*, below) may then
-  reorder the candidates; `fallback` says whether it did. Stored lists that are not lists count as empty
+  (`engine.Explanation`). Nothing is stored. The answer keeps the engine's order and
+  texts; `pickId` names the stylist's choice that comes later (*AI*, below), or is null. Stored lists that are not lists count as empty
   here and are logged: one bad row does not stop the outfits.
 - **Save** (`POST /api/v1/outfits`) judges in the order of the Next.js route it replaced: roles nobody
   has, an item twice, items that are not the user's (`FORBIDDEN`), a role its item's
@@ -618,13 +618,17 @@ Built in stage B6 (`docs/plan/B6.md`). The outfit explanation stays in the reque
   model's own are stored beside them. The answers: `AI_UNAVAILABLE` (503, refunded),
   `AI_QUOTA_EXCEEDED` (429 to the next Tashkent midnight), `NOT_A_GARMENT` (422,
   charged when the model looked), `INVALID_IMAGE` (422).
-- **Outfit ranking** (`outfits.Ranker`, after the engine): the model may only reorder
-  the engine's candidates (O1…On in its context: catalog values only, never ids) and
-  explain the one it selects; one correction after an invalid answer; at most 25 s for
-  both attempts. Its explanation is shown only when it follows the Uzbek output policy
-  (no English catalog words, no Cyrillic). Any failure, the mock, the rollout or the
-  day's quota (30) gives the engine's own order and explanations: generation never
-  fails because of it. `fallback` in the answer says which.
+- **The stylist's choice among the outfits** (`outfits.Picker`, B12-2): the answer is
+  always the engine's order and texts. When the model may be asked (switch, rollout,
+  real provider, the day's unit of 30 taken), the generation's record keeps what it is
+  asked with the choice pending, in one transaction with its job, and the answer
+  carries `pickId`. The job asks the model to choose one of the engine's candidates
+  (O1…On: catalog values only, never ids) and explain it; one correction after an
+  invalid answer. The choice ends `done` (the `tempId`, and the explanation when it
+  follows the Uzbek output policy) or `none` with the unit given back once.
+  `GET /api/v1/outfits/picks/{id}` reads it for its user for a day (404 otherwise); the
+  hourly cleanup clears it after a day. The mock, the rollout, the switch or the quota
+  give no choice (`pickId` null): generation never fails because of it.
 - **Stylist chat** (`stylist.Service`, `POST /api/v1/stylist/chat`, B12-2,
   `docs/plan/B12-2.md`): the request stores the message and the worker answers it.
   - *Admission* (`Accept`): the conversation's owner (else 404, never a new one),
