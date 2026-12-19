@@ -488,3 +488,52 @@ func TestWorkerAnalysesAnAcceptedUpload(t *testing.T) {
 		t.Fatalf("exit %d", code)
 	}
 }
+
+// The stylist's choice and its explanation are kept for a day (the privacy
+// policy from 2026-12-13.1-draft): the real worker's cleanup clears a choice
+// older than that and keeps a younger one, and its log carries a count, never
+// the explanation.
+func TestTheWorkerClearsAStylistChoiceOlderThanADay(t *testing.T) {
+	t.Parallel()
+	pool := schemaDB(t)
+	migrateRiver(t, pool)
+	ctx := context.Background()
+	const oldWords, youngWords = "Oq futbolka kechki uchrashuvga mos.", "Bej shim mos."
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" ("id","email","passwordHash","updatedAt") VALUES ('u','u@test.local','x',now())`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "OutfitGeneration" ("at", "userId", "outfits", "pickId", "pickState", "pickTempId", "pickExplanation") VALUES
+		(now() - interval '1 day 1 minute', 'u', 3, 'p_old', 'done', 't_old', $1),
+		(now() - interval '23 hours', 'u', 3, 'p_young', 'done', 't_young', $2)`, oldWords, youngWords); err != nil {
+		t.Fatal(err)
+	}
+	stored := func(id string) string {
+		var s string
+		if err := pool.QueryRow(ctx, `SELECT concat_ws('|', count(*), max("pickState"), max("pickTempId"), max("pickExplanation")) FROM "OutfitGeneration" WHERE "pickId" = $1`, id).Scan(&s); err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+
+	w := startWorker(t, pool, nil)
+	waitFor(t, "the cleanup at start", func() bool { return strings.Contains(w.stdout.String(), `"msg":"cleanup done"`) })
+	if code, _ := w.stopAndWait(t); code != 0 {
+		t.Fatalf("exit %d:\n%s", code, w.stdout.String())
+	}
+	if got := stored("p_old"); got != "0" {
+		t.Errorf("the day-old choice is still stored: %s", got)
+	}
+	if got := count(t, pool, `SELECT count(*) FROM "OutfitGeneration" WHERE "pickId" IS NULL AND "pickState" IS NULL AND "pickTempId" IS NULL AND "pickExplanation" IS NULL AND outfits = 3`); got != 1 {
+		t.Errorf("the generation's record went with its choice (or kept part of it): %d cleared records", got)
+	}
+	if got, want := stored("p_young"), "1|done|t_young|"+youngWords; got != want {
+		t.Errorf("the younger choice: got %s, want %s", got, want)
+	}
+	log := w.stdout.String()
+	if !strings.Contains(log, `"oldOutfitPicksCleared":1`) {
+		t.Errorf("the count is not logged: %s", log)
+	}
+	if strings.Contains(log, oldWords) || strings.Contains(log, youngWords) {
+		t.Errorf("the log shows an explanation: %s", log)
+	}
+}
