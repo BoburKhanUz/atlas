@@ -142,6 +142,9 @@ class BatchAddController extends Notifier<BatchAddState> {
   CancelToken? _cancel;
   var _stop = false;
 
+  /// The flow was closed ([closed]): nothing is sent any more.
+  var _closed = false;
+
   @override
   BatchAddState build() {
     ref.onDispose(_discardUnread);
@@ -159,6 +162,7 @@ class BatchAddController extends Notifier<BatchAddState> {
     _discardUnread();
     _kept.clear();
     _stop = false;
+    _closed = false;
     final photos = choice.photos.take(maxPhotos).toList();
     var dropped = choice.dropped;
     for (final extra in choice.photos.skip(maxPhotos)) {
@@ -178,6 +182,7 @@ class BatchAddController extends Notifier<BatchAddState> {
       _recovery = await UploadSteps.of(ref).pending();
       if (!ref.mounted) return;
       await _run(0);
+      await _keepRecovery();
     } finally {
       if (ref.mounted) keep.close();
     }
@@ -185,13 +190,14 @@ class BatchAddController extends Notifier<BatchAddState> {
 
   /// Sends the failed photo again under its key, then the ones still queued.
   Future<void> retry() async {
-    if (!state.canRetry) return;
+    if (!state.canRetry || _closed) return;
     _stop = false;
     final from = state.items.indexWhere((i) => i.status == BatchItemStatus.failed);
     state = state.copyWith(phase: BatchPhase.running);
     final keep = ref.keepAlive();
     try {
       await _run(from);
+      await _keepRecovery();
     } finally {
       if (ref.mounted) keep.close();
     }
@@ -212,12 +218,22 @@ class BatchAddController extends Notifier<BatchAddState> {
   /// while the navigator builds.
   void closed() {
     if (state.busy) return;
+    _closed = true;
     _discardUnread();
     _kept.clear();
     if (_maybeStored.isEmpty) return;
     _maybeStored.clear();
     unawaited(ref.read(wardrobeListProvider.notifier).refresh());
     unawaited(ref.read(uploadsProvider.notifier).refresh());
+  }
+
+  /// A run that ended before the interrupted upload's photo was sent puts
+  /// its record back (photos sent meanwhile replaced it), so choosing that
+  /// photo again still replays it. Not after the session ended.
+  Future<void> _keepRecovery() async {
+    final recovery = _recovery;
+    if (recovery == null || !ref.mounted || state.phase != BatchPhase.done) return;
+    await UploadSteps.of(ref).restore(recovery);
   }
 
   void _discardUnread() {
@@ -287,17 +303,24 @@ class BatchAddController extends Notifier<BatchAddState> {
     final steps = UploadSteps.of(ref);
     final UploadJob job;
     final String hash;
+    // Whether the server may already have this key: a kept job (its send
+    // failed without an answer) or the key of an interrupted upload.
+    final bool earlier;
     if (_kept.remove(i) case (final keptJob, final keptHash)) {
-      (job, hash) = (keptJob, keptHash);
+      (job, hash, earlier) = (keptJob, keptHash, true);
     } else {
-      // Always there: queued photos stay unread until their turn.
-      final photo = _unread.remove(i)!;
+      // Queued photos stay unread until their turn.
+      final photo = _unread.remove(i);
+      if (photo == null) {
+        _mark(i, BatchItemStatus.notSent);
+        return _Next.stopAfter;
+      }
       try {
         final picked = await photo.read();
         final prepared = await steps.prepare(picked);
         final (made, recovered, madeHash) = await steps.jobAgainst(prepared.preferred, _recovery);
         if (recovered) AppLog.info('batch photo matches an interrupted upload: its key is reused');
-        (job, hash) = (made, madeHash);
+        (job, hash, earlier) = (made, madeHash, recovered);
       } on ImagePreparationException catch (e) {
         AppLog.info('batch photo rejected before upload: ${e.error.name}');
         if (ref.mounted) _mark(i, BatchItemStatus.refused, reject: UploadSteps.fromPreparation(e.error));
@@ -316,13 +339,13 @@ class BatchAddController extends Notifier<BatchAddState> {
     }
     state = state.copyWith(current: job.image.bytes);
     try {
-      return await _upload(i, job, hash, steps);
+      return await _upload(i, job, hash, steps, earlier: earlier);
     } finally {
       if (ref.mounted) state = state.withoutCurrent();
     }
   }
 
-  Future<_Next> _upload(int i, UploadJob job, String hash, UploadSteps steps) async {
+  Future<_Next> _upload(int i, UploadJob job, String hash, UploadSteps steps, {required bool earlier}) async {
     final recovery = _recovery;
     if (recovery != null && recovery.idempotencyKey == job.idempotencyKey) _recovery = null;
     await steps.remember(job, hash, recovered: recovery);
@@ -333,8 +356,8 @@ class BatchAddController extends Notifier<BatchAddState> {
     var rateWaits = 0;
     var progressWaits = 0;
     // Whether a request under this key may have been stored by the server:
-    // one went out and was not refused for sure.
-    var maybeSent = false;
+    // one went out (now or [earlier]) and was not refused for sure.
+    var maybeSent = earlier;
     try {
       while (true) {
         if (_stop) return await _stopped(i, job, steps, maybeSent: maybeSent);
@@ -348,7 +371,6 @@ class BatchAddController extends Notifier<BatchAddState> {
           // to the account that left.
           if (cancel.cancelError?.error is SessionEndedFailure) return _Next.sessionEnded;
           if (answer.replayed) AppLog.info('batch upload replayed: the server already had this photo');
-          _maybeStored.remove(job.idempotencyKey);
           ref.read(uploadsProvider.notifier).accepted(answer.upload);
           _mark(i, BatchItemStatus.added);
           return _Next.goOn;
@@ -363,7 +385,9 @@ class BatchAddController extends Notifier<BatchAddState> {
           final Duration wait;
           if (_rateWait(f, rateWaits) case final w?) {
             // Refused before anything was stored: the photos analysing are
-            // too many. The same photo is sent again after the wait.
+            // too many (the server checks the key first, so an earlier
+            // attempt it stored would have been replayed instead). The same
+            // photo is sent again after the wait.
             maybeSent = false;
             rateWaits++;
             wait = w;

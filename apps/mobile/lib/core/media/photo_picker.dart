@@ -64,8 +64,13 @@ abstract interface class PhotoPicker {
 /// options: preparation happens in our own pipeline. `requestFullMetadata:
 /// false` avoids the iOS photo-library permission and the metadata copy.
 class PlatformPhotoPicker implements PhotoPicker {
-  PlatformPhotoPicker([ImagePicker? picker]) : _picker = picker ?? ImagePicker();
+  /// [android]: whether lost photos can be retrieved (tests; default: the
+  /// platform's).
+  PlatformPhotoPicker([ImagePicker? picker, bool? android])
+    : _picker = picker ?? ImagePicker(),
+      _android = android ?? Platform.isAndroid;
   final ImagePicker _picker;
+  final bool _android;
 
   @override
   Future<PickedPhoto?> pick(PhotoSource source, {bool preferFront = false}) async {
@@ -103,7 +108,7 @@ class PlatformPhotoPicker implements PhotoPicker {
 
   @override
   Future<PickedPhoto?> recoverLost() async {
-    if (!Platform.isAndroid) return null;
+    if (!_android) return null;
     try {
       final lost = await _picker.retrieveLostData();
       if (lost.isEmpty) return null;

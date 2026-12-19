@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 
 import 'package:atlas_mobile/core/media/image_preparer.dart';
@@ -22,15 +24,17 @@ import '../../support/fake_session.dart';
 import '../../support/jpeg_fixtures.dart';
 import 'wardrobe_fixtures.dart';
 
-/// Background removal on the phone: answers [result].
+/// Background removal on the phone: answers [result], after [hold] when set.
 class _Remover implements BackgroundRemover {
-  _Remover(this.result);
+  _Remover(this.result, {this.hold});
   final Uint8List? result;
+  final Future<void>? hold;
   var calls = 0;
 
   @override
   Future<Uint8List?> cutout(Uint8List photo) async {
     calls++;
+    await hold;
     return result;
   }
 }
@@ -133,19 +137,42 @@ class Setup {
   /// with a batch still running.
   Future<void> settled() async {
     await pumpEventQueue();
-    await _until(() => !state.busy, 'the batch to end');
+    await until(() => !state.busy, 'the batch to end');
     await pumpEventQueue();
   }
 
   /// Until [n] uploads have reached the (fake) server.
-  Future<void> untilSent(int n) => _until(() => uploads.length >= n, '$n uploads');
+  Future<void> untilSent(int n) => until(() => uploads.length >= n, '$n uploads');
 
-  Future<void> _until(bool Function() done, String what) async {
+  Future<void> until(bool Function() done, String what) async {
     for (var i = 0; i < 2000 && !done(); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 5));
     }
     if (!done()) fail('timed out waiting for $what');
   }
+}
+
+/// Stores the recovery record of an interrupted upload of [p] (the bytes and
+/// file name the batch makes of it) under [key]; returns the record.
+Future<PendingUpload> interrupted(Setup s, PickedPhoto p, String key) async {
+  final steps = UploadSteps(
+    preparer: s.container.read(imagePreparerProvider),
+    remover: s.container.read(backgroundRemoverProvider),
+    hasher: s.container.read(contentHasherProvider),
+    store: s.store,
+    userId: 'u1',
+  );
+  final prepared = await steps.prepare(p);
+  final (_, _, hash) = await steps.jobAgainst(prepared.preferred, null);
+  final record = PendingUpload(
+    userId: 'u1',
+    idempotencyKey: key,
+    sha256: hash,
+    filename: prepared.preferred.filename,
+    createdAt: DateTime.now().toUtc().subtract(const Duration(hours: 2)),
+  );
+  await s.store.save(record);
+  return record;
 }
 
 List<PickedPhoto> photos(int n) => [for (var i = 1; i <= n; i++) photo('IMG_$i.HEIC')];
@@ -317,6 +344,55 @@ void main() {
     });
   });
 
+  group('the interrupted upload\'s record outlives a batch that stops before it', () {
+    test('the day\'s limit on an earlier photo: the record is put back unchanged', () async {
+      final s = Setup(gallery: photos(3));
+      await s.ready();
+      final record = await interrupted(s, photo('IMG_3.HEIC'), 'recovered-key-0003');
+      s.replies([
+        JsonReply(429, errorBody('AI_QUOTA_EXCEEDED'), headers: {'Retry-After': '3600'}),
+      ]);
+      await s.pick();
+      expect(s.statuses, [BatchItemStatus.refused, BatchItemStatus.notSent, BatchItemStatus.notSent]);
+      final kept = await s.store.read('u1');
+      expect(
+        (kept?.idempotencyKey, kept?.createdAt, kept?.sha256),
+        (record.idempotencyKey, record.createdAt, record.sha256),
+      );
+    });
+
+    test(
+      'a photo failed before it: its own record stays (it may be on the server), retry still uses the key',
+      () async {
+        final s = Setup(gallery: photos(3));
+        await s.ready();
+        await interrupted(s, photo('IMG_3.HEIC'), 'recovered-key-0003');
+        s.replies([TransportFailure(DioExceptionType.connectionError), accepted('a'), accepted('b')]);
+        await s.pick();
+        expect(s.statuses, [BatchItemStatus.failed, BatchItemStatus.queued, BatchItemStatus.queued]);
+        expect((await s.store.read('u1'))?.idempotencyKey, s.keys.single);
+        await s.c.retry();
+        expect(s.statuses, everyElement(BatchItemStatus.added));
+        expect(s.keys.last, 'recovered-key-0003');
+      },
+    );
+
+    test('the session ended: nothing is written back for the account that left', () async {
+      final s = Setup(gallery: photos(3));
+      await s.ready();
+      await interrupted(s, photo('IMG_3.HEIC'), 'recovered-key-0003');
+      s.replies([rateLimited('5')]);
+      s.onSleep = (_) => s.h.session.endAfterAccountDeletion();
+      await s.pick();
+      expect(s.state.active, isFalse);
+      expect(
+        (await s.store.read('u1'))?.idempotencyKey,
+        isNot('recovered-key-0003'),
+        reason: 'the batch is dropped as it stands',
+      );
+    });
+  });
+
   group('a photo that cannot be added', () {
     test('refused before the upload (too small): the others are still sent', () async {
       final s = Setup(
@@ -474,15 +550,54 @@ void main() {
       expect(s.h.backend.to(P.wardrobe).where((r) => r.method == 'GET').length, reads);
     });
 
-    test('Cancel while the first photo is prepared: nothing is sent', () async {
-      final s = Setup();
+    test('Cancel while the first photo is prepared: nothing is sent, the rest are dropped', () async {
+      final hold = Completer<void>();
+      final remover = _Remover(null, hold: hold.future);
+      final s = Setup(gallery: photos(3), remover: remover);
       await s.ready();
-      final running = s.c.start(GalleryChoice([for (final p in photos(3)) FakeGalleryPhoto(p)]));
+      final picking = s.pick();
+      await s.until(() => remover.calls == 1, 'the first photo in preparation');
       s.c.cancel();
-      await running;
+      hold.complete();
+      await picking;
       expect(s.uploads, isEmpty);
       expect(s.statuses, everyElement(BatchItemStatus.notSent));
+      expect(s.picker.chosen.map((p) => (p.reads, p.discarded)), [(1, false), (0, true), (0, true)]);
       expect(await s.store.read('u1'), isNull);
+    });
+
+    test('Cancel as a failed photo is retried: it may be on the server already, so its record stays', () async {
+      final s = Setup(gallery: photos(3));
+      await s.ready();
+      s.container.listen(wardrobeListProvider, (_, _) {});
+      s.replies([accepted('a'), TransportFailure(DioExceptionType.connectionError), accepted('b')]);
+      await s.pick();
+      expect(s.statuses[1], BatchItemStatus.failed);
+      final key = s.keys[1];
+      // The retry pauses at its first await (writing the record), before any
+      // request: the cancel lands there.
+      final retrying = s.c.retry();
+      s.c.cancel();
+      await retrying;
+      expect(s.uploads, hasLength(2), reason: 'not sent again');
+      expect(s.statuses, [BatchItemStatus.added, BatchItemStatus.cancelled, BatchItemStatus.notSent]);
+      expect((await s.store.read('u1'))?.idempotencyKey, key);
+      final reads = s.h.backend.to(P.wardrobe).where((r) => r.method == 'GET').length;
+      s.c.closed();
+      await pumpEventQueue();
+      expect(s.h.backend.to(P.wardrobe).where((r) => r.method == 'GET').length, greaterThan(reads));
+    });
+
+    test('"Qayta urinish" after the flow was closed does nothing', () async {
+      final s = Setup(gallery: photos(3));
+      await s.ready();
+      s.replies([accepted('a'), TransportFailure(DioExceptionType.connectionError)]);
+      await s.pick();
+      s.c.closed();
+      await s.c.retry();
+      expect(s.statuses, [BatchItemStatus.added, BatchItemStatus.failed, BatchItemStatus.queued]);
+      expect(s.state.busy, isFalse);
+      expect(s.uploads, hasLength(2));
     });
 
     test('closing after a batch drops the photos not read', () async {

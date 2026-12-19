@@ -152,6 +152,17 @@ class UploadSteps {
     );
   }
 
+  /// Puts back [record] (read earlier with [pending]) when the slot is free:
+  /// a batch that ended before the interrupted photo's turn must not lose
+  /// its key. A record in the slot belongs to a photo sent since, which may
+  /// be on the server too, and is kept.
+  Future<void> restore(PendingUpload record) async {
+    final id = userId;
+    if (id == null || record.userId != id) return;
+    if (await store.read(id) != null) return;
+    await store.save(record);
+  }
+
   /// The server has the photo, or refused it for good: no record needed.
   Future<void> forget() async {
     final id = userId;
