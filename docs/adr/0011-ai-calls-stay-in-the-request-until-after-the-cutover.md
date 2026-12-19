@@ -1,6 +1,6 @@
 # 0011. AI calls stay in the request until after the cutover
 
-- Status: accepted; partly superseded on 2026-12-12: the upload's garment analysis runs in the worker since B12 part 1 (see Update); the stylist's answer and the outfit explanation still follow this decision
+- Status: superseded by 0016 (2026-12-19): no AI call is left in a request since B12 part 2; the upload's analysis moved first, on 2026-12-12 (see Update)
 - Date: 2026-11-27
 - Decided by: the engineer (within the owner-approved plan, stage B6)
 
@@ -69,3 +69,11 @@ the three calls, the garment analysis of an upload, as this decision planned:
   `POST /stylist/chat` and `POST /outfits/generate`, which still wait in the request
   until the later parts of B12.
 
+## Update (2026-12-19): superseded by ADR 0016
+
+Stage B12 part 2 (`docs/plan/B12-2.md`, owner decisions of 2026-12-13) moved the other
+two calls: the stylist's answer (`POST /stylist/chat` answers 202) and the stylist's
+choice among generated outfits, which replaced the in-request ranking (`pickId`,
+`GET /outfits/picks/{id}`). No request waits for an AI provider, and the reverse
+proxy's long timeout is no longer needed for any route. ADR 0016 records the decision
+as it now stands.

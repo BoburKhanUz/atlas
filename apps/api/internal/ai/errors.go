@@ -50,6 +50,13 @@ func (e *Error) Error() string {
 	return strings.Join(parts, " — ")
 }
 
+// Billed says whether the provider answered and may have charged for the
+// call: its output was not the expected JSON, or it refused the content.
+// Asking again is then no free retry, so a job does not repeat it.
+func (e *Error) Billed() bool {
+	return e.Kind == MalformedResponse || e.Kind == ContentFiltered
+}
+
 // Retryable says whether the failure is safe and likely to pass a second
 // time.
 func (e *Error) Retryable() bool {

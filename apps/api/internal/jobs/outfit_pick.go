@@ -20,8 +20,9 @@ const (
 )
 
 // PickMaxAttempts: with River's wait of a second between them, two attempts
-// end within about a minute and a half at the very most; after that the user
-// has moved on.
+// of at most PickTimeout each (35 s with the default 25 s budget) end within
+// about 71 s of the job starting; after that the user has moved on (the app
+// reads the choice for a minute).
 const PickMaxAttempts = 2
 
 // OutfitPickArgs is the choice of one generation.

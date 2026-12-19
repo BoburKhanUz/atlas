@@ -587,7 +587,7 @@ memory.
 
 ## AI
 
-Built in stage B6 (`docs/plan/B6.md`). The outfit explanation stays in the request (ADR 0011); the upload's garment analysis runs in the worker since B12 part 1 (`docs/plan/B12.md`, ADR 0011's update) and the stylist's answer since B12 part 2 (`docs/plan/B12-2.md`).
+Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request since B12 (ADR 0016, which supersedes ADR 0011): the upload's garment analysis runs in the worker since part 1 (`docs/plan/B12.md`), the stylist's answer and the stylist's choice among the outfits since part 2 (`docs/plan/B12-2.md`).
 
 - **Providers** (`internal/ai`): `Client` gives a feature its text or vision provider
   from the settings (Gemini, OpenAI or the mock), with one retry, a deadline per call
@@ -627,8 +627,8 @@ Built in stage B6 (`docs/plan/B6.md`). The outfit explanation stays in the reque
   invalid answer. The choice ends `done` (the `tempId`, and the explanation when it
   follows the Uzbek output policy) or `none` with the unit given back once.
   `GET /api/v1/outfits/picks/{id}` reads it for its user for a day (404 otherwise); the
-  hourly cleanup clears it after a day. The mock, the rollout, the switch or the quota
-  give no choice (`pickId` null): generation never fails because of it.
+  hourly cleanup clears it after a day. The mock, the rollout, the switch, the quota or
+  two of the user's choices already waiting give no choice (`pickId` null): generation never fails because of it.
 - **Stylist chat** (`stylist.Service`, `POST /api/v1/stylist/chat`, B12-2,
   `docs/plan/B12-2.md`): the request stores the message and the worker answers it.
   - *Admission* (`Accept`): the conversation's owner (else 404, never a new one),
@@ -655,7 +655,11 @@ Built in stage B6 (`docs/plan/B6.md`). The outfit explanation stays in the reque
     failure worth trying again is returned for the next attempt; a malformed or
     filtered answer, a contract-breaking one, the last attempt, or the stylist
     switched off meanwhile ends the message `failed` and gives its unit back,
-    once, in the same transaction.
+    once, in the same transaction. The worker reads the switch from its own
+    cache (`apppolicy`, 15 s), so a job that starts within 15 s of the switch
+    going off may still be answered; the same holds for the stylist's choice.
+    The rollout is judged at admission only: a job already queued when a user
+    leaves the rollout is still answered.
   - *Again* (`Retry`, `POST /api/v1/stylist/messages/{id}/retry`): only the
     user's message whose answer failed and that is its conversation's last
     (else 404 / 409); the same admission rules and a new unit; the message goes

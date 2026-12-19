@@ -10,6 +10,7 @@ import 'package:atlas_mobile/features/stylist/domain/conversation.dart';
 import 'package:atlas_mobile/features/stylist/presentation/chat_controller.dart';
 import 'package:atlas_mobile/features/stylist/providers.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -914,6 +915,70 @@ void main() {
         ..convReply = null
         ..answerAll();
       await ch.wait(const Duration(seconds: 2));
+      expect(ch.state.answering, isFalse);
+      ch.end();
+    });
+
+    for (final (name, reply) in [
+      ('refused for good (403)', JsonReply(403, errorBody('FORBIDDEN'))),
+      ('a fault of this app (an answer it cannot read)', JsonReply(200, {'conversation': 'not a conversation'})),
+    ]) {
+      testWidgets('a read $name stops the reads; refreshing shows the conversation and resumes them', (tester) async {
+        final ch = await waiting(tester);
+        await ch.send('Salom');
+        ch.convReply = reply;
+        await ch.wait(ChatController.firstWait);
+        expect(ch.state.followFailure, isNotNull);
+        expect(ch.state.status, ChatStatus.ready);
+        await ch.wait(const Duration(seconds: 30));
+        expect(ch.reads(), 1, reason: 'not read again by itself');
+        ch.convReply = null;
+        await ch.run(ch.ctl.refresh());
+        expect(ch.state.followFailure, isNull);
+        ch.answerAll();
+        await ch.wait(ChatController.firstWait);
+        expect(ch.state.answering, isFalse, reason: 'the reads went on after the refresh');
+        expect(ch.reads(), 3);
+        ch.end();
+      });
+    }
+
+    testWidgets('no reads while the app is not in front; back in front, one at once', (tester) async {
+      final ch = await waiting(tester);
+      await ch.send('Salom');
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await ch.wait(const Duration(minutes: 2));
+      expect(ch.reads(), 0);
+      ch.answerAll();
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await ch.settle();
+      expect(ch.reads(), 1);
+      expect(ch.state.answering, isFalse);
+      ch.end();
+    });
+
+    testWidgets('an answer awaited while the app is already not in front is read only once back in front', (
+      tester,
+    ) async {
+      final ch = await waiting(tester);
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+      await ch.send('Salom');
+      expect(ch.state.answering, isTrue);
+      await ch.wait(const Duration(minutes: 2));
+      expect(ch.reads(), 0);
+      ch.answerAll();
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+      await ch.settle();
+      expect(ch.reads(), 1);
       expect(ch.state.answering, isFalse);
       ch.end();
     });

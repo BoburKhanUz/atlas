@@ -7,12 +7,12 @@ import '../../support/fake_session.dart';
 
 void main() {
   const normal = Duration(seconds: 20);
-  const ai = Duration(seconds: 70);
+  const upload = Duration(seconds: 70);
 
-  test('defaults: 20 s for requests, 70 s for the AI operations', () {
+  test('defaults: 20 s for requests, 70 s for the upload', () {
     const t = NetworkTimeouts();
     expect(t.receive, normal);
-    expect(t.ai, ai);
+    expect(t.upload, upload);
   });
 
   Future<SessionHarness> harness() async {
@@ -31,14 +31,14 @@ void main() {
     return h.backend.to(path).last.options.receiveTimeout;
   }
 
-  test('only the upload POST /wardrobe/items gets the AI timeout', () async {
+  test('only the upload POST /wardrobe/items gets the long timeout', () async {
     final h = await harness();
     expect(
       await receiveTimeoutOf(h, 'POST', P.generate),
       normal,
       reason: 'the outfits answer at once; the stylist\'s choice comes later (B12-2)',
     );
-    expect(await receiveTimeoutOf(h, 'POST', P.wardrobe), ai);
+    expect(await receiveTimeoutOf(h, 'POST', P.wardrobe), upload);
     expect(await receiveTimeoutOf(h, 'PATCH', '${P.wardrobe}/i1'), normal, reason: 'only the upload');
     expect(await receiveTimeoutOf(h, 'GET', P.conversations), normal);
     expect(await receiveTimeoutOf(h, 'GET', '${P.conversations}/c1'), normal);
@@ -74,7 +74,7 @@ void main() {
     });
   }
 
-  test('${P.wardrobe}: the 401 re-send keeps the AI timeout', () async {
+  test('${P.wardrobe}: the 401 re-send keeps the long timeout', () async {
     const path = P.wardrobe;
     final h = await harness();
     h.backend.script(P.refresh, [JsonReply(200, pairJson(2))]);
@@ -95,7 +95,7 @@ void main() {
         },
       ),
     );
-    expect(h.backend.to(path).map((r) => r.options.receiveTimeout), [ai, ai]);
+    expect(h.backend.to(path).map((r) => r.options.receiveTimeout), [upload, upload]);
     expect(h.bearers(path), ['Bearer ${access(1)}', 'Bearer ${access(2)}']);
   });
 }

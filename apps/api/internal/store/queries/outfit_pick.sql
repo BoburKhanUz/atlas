@@ -10,6 +10,12 @@ INSERT INTO "OutfitGeneration" ("at", "userId", "occasion", "outfits", "pickId",
 VALUES (atlas_now() AT TIME ZONE 'UTC', sqlc.arg(user_id), sqlc.narg(occasion), sqlc.arg(outfits),
         sqlc.arg(pick_id), 'pending', sqlc.arg(pick_ask)::jsonb, sqlc.arg(charged_day));
 
+-- name: CountPendingPicksOfUser :one
+-- How many of the user's choices wait for the stylist (the caller holds the
+-- user's lock).
+SELECT count(*)::int FROM "OutfitGeneration"
+ WHERE "userId" = sqlc.arg(user_id) AND "pickState" = 'pending';
+
 -- name: PickToMake :one
 -- A choice still pending, with whose it is and what the stylist is asked.
 SELECT g."pickId", g."userId", g."pickAsk" FROM "OutfitGeneration" g

@@ -55,14 +55,16 @@ var (
 	// ErrReplayGone: the request's key was completed earlier, and its
 	// answer is gone since (the conversation was deleted).
 	ErrReplayGone = errors.New("stylist: the earlier answer is gone")
-	// ErrNoUser: the account was deleted while the turn ran.
+	// ErrNoUser: the account was deleted while the request ran.
 	ErrNoUser = errors.New("stylist: the user is gone")
 )
 
 // The kinds of a Failure.
 const (
-	// Unavailable: no answer now (the rollout, the provider, an invalid
-	// answer); nothing was stored or counted.
+	// Unavailable: the user is not in the stylist's rollout; the message
+	// is refused before anything is stored or counted. It is also the
+	// monitoring outcome of a turn the worker could not answer (whose
+	// message then fails with ReasonAIUnavailable).
 	Unavailable = "ai_unavailable"
 	// QuotaExceeded: the day's limit is reached.
 	QuotaExceeded = "quota_exceeded"
@@ -314,10 +316,7 @@ func (s *Service) turn(ctx context.Context, userID, message string, event *strin
 		}
 		var providerErr *ai.Error
 		if errors.As(err, &providerErr) {
-			// A provider that answered, with output that is not the
-			// answer's JSON or refused for its content, may have billed it:
-			// asking it again is no free retry.
-			again := providerErr.Kind != ai.MalformedResponse && providerErr.Kind != ai.ContentFiltered
+			again := !providerErr.Billed()
 			return unavailable("provider_"+string(providerErr.Kind), again)
 		}
 		request("internal_error", "internal_error", false)

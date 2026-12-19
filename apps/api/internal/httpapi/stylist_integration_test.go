@@ -550,6 +550,45 @@ func TestARetryIsForTheLastFailedMessageWithinTheAnsweringLimit(t *testing.T) {
 	}
 }
 
+// Retries of one failed message sent at once: one is accepted with one
+// unit and one job; the others find it answering.
+func TestConcurrentRetriesOfOneMessageAskOnce(t *testing.T) {
+	t.Parallel()
+	w := newChatWorld(t, chatOptions{}, grounded())
+	w.exec(`INSERT INTO "AiConversation" ("id", "userId", "updatedAt") VALUES ('conv-1', $1, now())`, w.user)
+	w.exec(`INSERT INTO "AiMessage" ("id", "conversationId", "role", "content", "metadataJson", "replyState", "replyReason", "askedAt", "createdAt")
+		VALUES ('msg-1', 'conv-1', 'user', 'Salom', '{}', 'failed', 'ai_unavailable', now(), now() - interval '1 minute')`)
+	results := make([]answer, 4)
+	var wg sync.WaitGroup
+	for i := range results {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			results[i] = w.retry(w.m, "msg-1")
+		}()
+	}
+	wg.Wait()
+	accepted, conflicts := 0, 0
+	for _, r := range results {
+		switch {
+		case r.status == http.StatusAccepted:
+			accepted++
+		case r.status == http.StatusConflict && r.text("code") == "CONFLICT":
+			conflicts++
+		default:
+			t.Errorf("unexpected %d %s", r.status, r.raw)
+		}
+	}
+	jobsQueued := query[int](w.api, `SELECT count(*)::int FROM river.river_job WHERE kind = 'stylist_answer' AND args->>'messageId' = 'msg-1'`)
+	if accepted != 1 || conflicts != 3 || w.turnsToday(w.user) != 1 || jobsQueued != 1 {
+		t.Errorf("%d accepted, %d conflicts, %d turns, %d jobs", accepted, conflicts, w.turnsToday(w.user), jobsQueued)
+	}
+	w.answerAll()
+	if text := query[string](w.api, `SELECT "replyState" FROM "AiMessage" WHERE "id" = 'msg-1'`); text != "answered" || w.calls() != 1 {
+		t.Errorf("after the job: %s, %d calls", text, w.calls())
+	}
+}
+
 func TestSTY05AClaimTakenOverWhileTheMessageIsStoredStoresNothing(t *testing.T) {
 	t.Parallel()
 	w := newChatWorld(t, chatOptions{}, grounded())

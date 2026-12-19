@@ -255,9 +255,42 @@ void main() {
     final saved = jsonDecode(p.h.backend.to(P.outfits).single.bodyText) as Map<String, Object?>;
     expect(saved['explanation'], _engineText);
     await p.wait(const Duration(seconds: 1));
-    expect(p.state.result!.outfits[0].explanation, _stylistText, reason: 'the card shows the new text');
+    expect(p.state.result!.outfits[0].explanation, _engineText, reason: 'the card shows the text it was saved with');
+    expect(p.state.result!.chosenTempId, 't1', reason: 'the label still shows');
     expect(p.h.backend.to(P.outfits), hasLength(1), reason: 'the saved outfit is not written again');
     expect(p.state.candidate('t1').save, SaveStatus.saved);
+  });
+
+  testWidgets('a like before the choice, a save after it: the text the like stored stays', (tester) async {
+    final p = Picks(tester);
+    p.p1 = () => JsonReply(200, pickJson('done', tempId: 't1', explanation: _stylistText));
+    await p.start();
+    await p.run(p.ctl.feedback('t1', OutfitFeedback.liked));
+    final liked = jsonDecode(p.h.backend.to(P.outfits).single.bodyText) as Map<String, Object?>;
+    expect(liked['explanation'], _engineText);
+    await p.wait(const Duration(seconds: 1));
+    expect(p.state.result!.outfits[0].explanation, _engineText);
+    p.h.backend.handlers['${P.outfits}/o1'] = (_) => JsonReply(200, rowJson('o1'));
+    await p.run(p.ctl.save('t1'));
+    expect(p.h.backend.to(P.outfits), hasLength(1), reason: 'saved by a PATCH of the stored outfit');
+    expect(p.state.candidate('t1').save, SaveStatus.saved);
+    expect(p.state.result!.outfits[0].explanation, _engineText);
+  });
+
+  testWidgets('a save running when the choice arrives keeps the text it sends', (tester) async {
+    final p = Picks(tester);
+    p.p1 = () => JsonReply(200, pickJson('done', tempId: 't1', explanation: _stylistText));
+    await p.start();
+    final gate = p.h.backend.gates[P.outfits] = Gate();
+    unawaited(p.ctl.save('t1'));
+    await p.settle();
+    await p.wait(const Duration(seconds: 1));
+    expect(p.state.result!.chosenTempId, 't1');
+    expect(p.state.result!.outfits[0].explanation, _engineText);
+    gate.open();
+    await p.settle();
+    expect(p.state.candidate('t1').save, SaveStatus.saved);
+    expect(p.state.result!.outfits[0].explanation, _engineText);
   });
 
   testWidgets('a like after the choice stores the stylist text', (tester) async {

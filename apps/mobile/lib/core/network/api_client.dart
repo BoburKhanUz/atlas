@@ -44,7 +44,7 @@ Dio buildAtlasDio({
   if (adapter != null) dio.httpClientAdapter = adapter;
   dio.interceptors.addAll([
     AtlasClientHeadersInterceptor(),
-    AtlasAiTimeoutInterceptor(config.timeouts.ai),
+    AtlasUploadTimeoutInterceptor(config.timeouts.upload),
     ?session?.call(dio),
     AtlasBearerInterceptor(tokens),
     AtlasLoggingInterceptor(),

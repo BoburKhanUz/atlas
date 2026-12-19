@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_policy/app_policy.dart';
@@ -60,6 +61,7 @@ class ChatState {
     this.startedNewConversation = false,
     this.sent = 0,
     this.answerSave,
+    this.followFailure,
   });
 
   final ChatStatus status;
@@ -98,6 +100,10 @@ class ChatState {
 
   /// Saving an answer's clothes as an outfit: running, or its refusal.
   final AnswerSave? answerSave;
+
+  /// Why the reads while an answer is prepared stopped for good (signed
+  /// out, refused, a fault of this app): the user refreshes to see it.
+  final ApiFailure? followFailure;
 
   bool get busy => send == SendStatus.sending || refreshing || retrying;
 
@@ -145,6 +151,7 @@ class ChatState {
     bool? startedNewConversation,
     int? sent,
     AnswerSave? Function()? answerSave,
+    ApiFailure? Function()? followFailure,
   }) => ChatState(
     status: status ?? this.status,
     conversationId: conversationId ?? this.conversationId,
@@ -160,6 +167,7 @@ class ChatState {
     startedNewConversation: startedNewConversation ?? this.startedNewConversation,
     sent: sent ?? this.sent,
     answerSave: answerSave == null ? this.answerSave : answerSave(),
+    followFailure: followFailure == null ? this.followFailure : followFailure(),
   );
 }
 
@@ -197,6 +205,15 @@ class ChatController extends Notifier<ChatState> {
   Timer? _timer;
   Duration _wait = firstWait;
 
+  /// Pauses the reads while the app is not in front; only while they run.
+  AppLifecycleListener? _lifecycle;
+
+  /// The app is not in front (hidden, paused): no reads.
+  var _background = false;
+
+  /// A read was due while the app was not in front: read on return.
+  var _paused = false;
+
   /// Counts the changes made here (a message accepted, a retry, a saved
   /// outfit, a refresh): a read that started before the latest one is not
   /// applied.
@@ -204,7 +221,10 @@ class ChatController extends Notifier<ChatState> {
 
   @override
   ChatState build() {
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(() {
+      _timer?.cancel();
+      _lifecycle?.dispose();
+    });
     if (key == newChatKey) return const ChatState(status: ChatStatus.ready);
     Future.microtask(() => _load(key));
     return ChatState(conversationId: key);
@@ -294,6 +314,7 @@ class ChatController extends Notifier<ChatState> {
         startedNewConversation: switched || state.startedNewConversation,
         sent: state.sent + 1,
         answerSave: state._settledSave,
+        followFailure: () => null,
       );
       // A replay may give back a message already answered (or failed): the
       // conversation is read for its answer; otherwise the reads begin.
@@ -371,6 +392,7 @@ class ChatController extends Notifier<ChatState> {
           pending: () => null,
           failure: () => null,
           answerSave: state._settledSave,
+          followFailure: () => null,
         ),
       );
       _schedule();
@@ -398,6 +420,7 @@ class ChatController extends Notifier<ChatState> {
       state = state.copyWith(
         retrying: false,
         messages: [for (final m in state.messages) m.id == messageId ? r.message : m],
+        followFailure: () => null,
       );
       _wait = firstWait;
       _schedule();
@@ -422,13 +445,57 @@ class ChatController extends Notifier<ChatState> {
   void _schedule() {
     _timer?.cancel();
     _timer = null;
-    if (!ref.mounted || state.conversationId == null || !state.answering) {
+    if (!ref.mounted ||
+        state.status != ChatStatus.ready ||
+        state.conversationId == null ||
+        !state.answering ||
+        state.followFailure != null) {
       _wait = firstWait;
+      _paused = false;
+      _background = false;
+      _lifecycle?.dispose();
+      _lifecycle = null;
       return;
     }
-    _timer = Timer(_wait, () => unawaited(_read()));
+    if (_lifecycle == null) {
+      _lifecycle = AppLifecycleListener(onStateChange: _lifecycleChanged);
+      // The listener hears changes only from now on: start from where the app is.
+      _background = switch (WidgetsBinding.instance.lifecycleState) {
+        AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => true,
+        _ => false,
+      };
+    }
+    if (_background) {
+      _paused = true;
+      return;
+    }
+    _timer = Timer(_wait, () {
+      _timer = null;
+      unawaited(_read());
+    });
     final doubled = _wait * 2;
     _wait = doubled > lastWait ? lastWait : doubled;
+  }
+
+  /// Not in front (hidden, paused): no reads; back in front: one at once,
+  /// then the waits start again from the first.
+  void _lifecycleChanged(AppLifecycleState s) {
+    switch (s) {
+      case AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached:
+        _background = true;
+        if (_timer == null) return;
+        _timer!.cancel();
+        _timer = null;
+        _paused = true;
+      case AppLifecycleState.resumed:
+        _background = false;
+        if (!_paused) return;
+        _paused = false;
+        _wait = firstWait;
+        unawaited(_read());
+      case AppLifecycleState.inactive:
+        break;
+    }
   }
 
   /// Reads the conversation as the server has it and shows it, unless a
@@ -456,10 +523,15 @@ class ChatController extends Notifier<ChatState> {
       AppLog.info('conversation not read while the stylist answers: ${f.describe()}');
       if (f is ApiHttpFailure && f.code == ApiErrorCode.notFound) {
         // Deleted meanwhile (another device): nothing more to wait for.
-        _timer?.cancel();
-        _timer = null;
         state = state.copyWith(status: ChatStatus.notFound, failure: () => f);
+        _schedule();
         return;
+      }
+      // Signed out, refused for good, or a fault of this app: reading again
+      // would not help. The user refreshes; a failure worth trying again is
+      // read again after the next wait.
+      if (f is SessionEndedFailure || f is UnexpectedErrorFailure || !f.retryable) {
+        state = state.copyWith(followFailure: () => f);
       }
     }
     _schedule();

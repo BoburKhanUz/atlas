@@ -119,6 +119,7 @@ A composition the user rejected in the last 30 days goes below every other candi
 - **Calls:** only for a real provider (the mock is never called and never charged), from a worker job after the answer (`pickId` in the answer; null when no choice will come).
 - **Quota:** one `outfit_explanation` unit per request (daily limit 30, Uzbekistan day, `AiUsage`).
   - Limit reached or quota store error → no choice (`pickId` null), never 429.
+  - Two of the user's choices already waiting (`outfits.MaxPendingPicksPerUser`) → no choice (`pickId` null); the unit is given back (`too_many_pending`).
   - Provider error, timeout or invalid output → the unit is refunded.
 - **What the model sees:** candidates as `O1…On`, with attributes only (slot, category, subcategory, colours, pattern, material, style, formality, sleeves); the weather band; the occasion; and season + undertone of a confident profile. It never sees ids, images, notes, brands or location.
 - **Output (strict JSON schema):** `{selectedCandidate, ranking, explanation, needsMoreInfo}`. The validator requires:
@@ -138,7 +139,7 @@ A composition the user rejected in the last 30 days goes below every other candi
 
 | Field | Meaning |
 |---|---|
-| `pickId` | the id to read the stylist's choice by (`GET /api/v1/outfits/picks/{id}`); null when no choice will come (mock, rollout, switch, quota, nothing generated). Replaced `fallback` in B12-2. |
+| `pickId` | the id to read the stylist's choice by (`GET /api/v1/outfits/picks/{id}`); null when no choice will come (mock, rollout, switch, quota, two choices already waiting, nothing generated). Replaced `fallback` in B12-2. |
 | `outfits[].reasons` | stable internal codes (`weather`, `warm_layers`, `rain_ready`, `snow_ready`, `wind_ready`, `occasion`, `color_harmony`, `neutral_balance`, `color_profile`, `style_match`, `preference`) |
 | `outfits[].reasonLabels` | Uzbek labels for `reasons`, same order. The web and mobile apps show these and save them as the outfit's reasons. |
 | `outfits[].items[].layeringRole` | top, bottom, dress, outerwear, footwear or accessory |

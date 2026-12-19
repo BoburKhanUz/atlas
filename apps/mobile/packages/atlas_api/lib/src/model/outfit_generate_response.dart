@@ -13,7 +13,7 @@ import 'package:built_value/serializer.dart';
 
 part 'outfit_generate_response.g.dart';
 
-/// The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the AI not used for this account or switched off, the development mock, the day's limit reached, or the choice could not be counted against it or stored
+/// The outfits, in the engine's order with its explanations. pickId is the id to read the stylist's choice among them by (GET /api/v1/outfits/picks/{id}), for a day; null when no choice will come: no outfits, the AI not used for this account or switched off, the development mock, the day's limit reached, two of the user's choices already waiting, or the choice could not be counted against it or stored
 ///
 /// Properties:
 /// * [message] - Why no outfits were generated

@@ -193,6 +193,16 @@ func (p *Picker) admit(ctx context.Context, userID string) *quota.Charge {
 	return &charge
 }
 
+// MaxPendingPicksPerUser is how many of one user's choices may wait for the
+// stylist at once: every user's choices share the queue's few workers, so a
+// burst of generations from one account must not hold everyone else's back.
+// Two cover Home's automatic generation and the user's own; a generation
+// past them answers with no choice (pickId null) and costs no unit.
+const MaxPendingPicksPerUser = 2
+
+// errTooManyPicks: MaxPendingPicksPerUser of the user's choices wait.
+var errTooManyPicks = errors.New("outfits: too many choices waiting")
+
 // ask asks for the stylist's choice among the candidates (at least one) of
 // a generation that answered, and writes the generation's record with it.
 // pickID is nil when no choice will come; recorded says the record was
@@ -219,7 +229,19 @@ func (p *Picker) ask(ctx context.Context, userID string, occasion *string, candi
 	defer cancel()
 	err = pgx.BeginTxFunc(storeCtx, p.c.Pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) (err error) {
 		defer func() { written = err == nil }()
-		if err := store.New(tx).InsertOutfitPick(storeCtx, store.InsertOutfitPickParams{
+		q := store.New(tx)
+		// One generation of the user's at a time counts and stores.
+		if _, err := q.LockUser(storeCtx, userID); err != nil {
+			return err
+		}
+		waiting, err := q.CountPendingPicksOfUser(storeCtx, userID)
+		if err != nil {
+			return err
+		}
+		if waiting >= MaxPendingPicksPerUser {
+			return errTooManyPicks
+		}
+		if err := q.InsertOutfitPick(storeCtx, store.InsertOutfitPickParams{
 			UserID: userID, Occasion: occasion, Outfits: int32(len(candidates)), PickID: &id, PickAsk: raw, ChargedDay: charge.Day(),
 		}); err != nil {
 			return err
@@ -229,6 +251,12 @@ func (p *Picker) ask(ctx context.Context, userID string, occasion *string, candi
 	switch {
 	case err == nil:
 		return &id, true
+	case errors.Is(err, errTooManyPicks):
+		p.c.Quotas.Refund(ctx, *charge, "too_many_pending")
+		provider, model := p.c.Client.TextProviderOf(ai.OutfitExplanation)
+		p.c.Monitor.RecordRequest(ctx, ai.RequestRecord{Feature: ai.OutfitExplanation, Provider: provider, Model: model, Outcome: "fallback", Reason: "too_many_pending"})
+		p.c.Log.InfoContext(ctx, "ai.outfit.fallback", "reason", "too_many_pending")
+		return nil, false
 	case written:
 		// If the commit landed, the choice holds the unit and its job gives
 		// it back if unused; if not, the unit is lost to the user's day.
@@ -451,7 +479,7 @@ func (p *Picker) choose(ctx context.Context, ask pickAsk, provider, model string
 		}
 		var providerErr *ai.Error
 		if errors.As(err, &providerErr) {
-			again := providerErr.Kind != ai.MalformedResponse && providerErr.Kind != ai.ContentFiltered
+			again := !providerErr.Billed()
 			return fail("provider_"+string(providerErr.Kind), again)
 		}
 		return fail("error", true)

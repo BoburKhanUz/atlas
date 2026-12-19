@@ -11,7 +11,7 @@ Flutter ─▶ Lookly API (apps/api/internal/httpapi)
         AI application layer            apps/api/internal/
         ├─ stylist/                     stylist turn: context, prompt, answer validation, W-reference resolution
         ├─ engine/                      deterministic outfit engine (outfit-engine-v2; tables.json holds every constant)
-        ├─ outfits/ (Ranker)            optional AI rerank + explanation of engine candidates
+        ├─ outfits/ (Picker)            the stylist's choice among the engine's candidates, made in the worker (B12-2)
         ├─ vision/                      garment analysis (real provider or mock): prompt, schema, check of the colour
         ├─ color/                       selfie colour profile (deterministic, in-process; color-analysis-v2)
         ├─ quota/                       daily limits per user and feature (AiUsage)
@@ -90,7 +90,7 @@ Configuration is read and validated at startup by `internal/config/ai.go` (`look
 | `AI_LLM_PRICE_INPUT_USD_PER_MTOK`, `AI_LLM_PRICE_OUTPUT_USD_PER_MTOK` | Optional; set both or neither. Enables `costUsd` in telemetry. |
 | `AI_VISION_PROVIDER` | `mock`, `gemini` or `openai` (`gemini` refused on a deployed server). Development defaults to `mock`. Production must set it. |
 | `AI_VISION_MODEL` | Required for `gemini` and `openai` (the key is the same `GEMINI_API_KEY` / `OPENAI_API_KEY`) |
-| `AI_VISION_TIMEOUT_MS` | 1000–55000 ms, default 15000 (two attempts fit the 60 s route and the app's 70 s upload timeout) |
+| `AI_VISION_TIMEOUT_MS` | 1000–55000 ms, default 15000 (per provider call; since B12 the analysis runs in the worker, so no request waits for it) |
 | `AI_VISION_MAX_SIDE` | 256–2048 px, default 1024 |
 | `AI_VISION_RESOLUTION` | Gemini `mediaResolution`: `low`, `medium`, `high` (default), `ultra_high` |
 | `AI_VISION_GEMINI_THINKING_LEVEL` | `none`, `minimal`, `low` (default), `medium`, `high`; `none` sends no thinking config |

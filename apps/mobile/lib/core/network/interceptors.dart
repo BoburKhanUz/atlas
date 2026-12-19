@@ -35,24 +35,24 @@ void _removeHeaders(Map<String, dynamic> headers, Set<String> lowerCaseNames) {
   doomed.forEach(headers.remove);
 }
 
-/// The operations that get the longer [NetworkTimeouts.ai] receive timeout:
-/// only the upload, which no longer waits for the AI model but can still be
-/// slow on a weak connection. Matched by method + exact path; the retry policy
-/// is not touched (the upload is never retried automatically).
-class AtlasAiTimeoutInterceptor extends Interceptor {
-  AtlasAiTimeoutInterceptor(this.timeout);
+/// The operations that get the longer [NetworkTimeouts.upload] receive
+/// timeout: only the upload, which no longer waits for the AI model but can
+/// still be slow on a weak connection. Matched by method + exact path; the
+/// retry policy is not touched (the upload is never retried automatically).
+class AtlasUploadTimeoutInterceptor extends Interceptor {
+  AtlasUploadTimeoutInterceptor(this.timeout);
   final Duration timeout;
 
   /// The stylist's message and the outfits are answered at once, the
   /// stylist's answer and choice prepared in the background
   /// (docs/plan/B12-2.md), so they are not here.
-  static const aiOperations = {'/api/v1/wardrobe/items'};
+  static const slowUploads = {'/api/v1/wardrobe/items'};
 
-  static bool isAiOperation(RequestOptions o) => o.method.toUpperCase() == 'POST' && aiOperations.contains(o.uri.path);
+  static bool isSlowUpload(RequestOptions o) => o.method.toUpperCase() == 'POST' && slowUploads.contains(o.uri.path);
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    if (isAiOperation(options)) options.receiveTimeout = timeout;
+    if (isSlowUpload(options)) options.receiveTimeout = timeout;
     handler.next(options);
   }
 }

@@ -46,7 +46,7 @@ class NetworkTimeouts {
     this.receive = const Duration(seconds: 20),
     this.send = const Duration(seconds: 60),
     this.refresh = const Duration(seconds: 12),
-    this.ai = const Duration(seconds: 70),
+    this.upload = const Duration(seconds: 70),
   });
 
   final Duration connect;
@@ -59,10 +59,11 @@ class NetworkTimeouts {
   final Duration refresh;
 
   /// Receive timeout of the upload POST /wardrobe/items only
-  /// (`AtlasAiTimeoutInterceptor`). Every other request keeps [receive], the
-  /// stylist's message and the outfit generation included: they are
-  /// answered at once (docs/plan/B12-2.md).
-  final Duration ai;
+  /// (`AtlasUploadTimeoutInterceptor`): a large photo on a weak connection
+  /// (the server allows an upload 90 s). Every other request keeps
+  /// [receive], the stylist's message and the outfit generation included:
+  /// no request waits for an AI model (docs/plan/B12-2.md).
+  final Duration upload;
 }
 
 /// Bounded automatic retries (docs/architecture/mobile-app.md, "Retry").

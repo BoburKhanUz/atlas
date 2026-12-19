@@ -525,16 +525,24 @@ func TestTheSwitchTurnedOffEndsTheChoiceWithoutACall(t *testing.T) {
 func TestTheGuardEndsAChoiceWhoseJobIsGone(t *testing.T) {
 	t.Parallel()
 	w := newPickWorld(t, pickOptions{}, ranks([]string{"O1", "O2", "O3"}, modelExplanation))
+	// At most two of a user's choices wait at once (MaxPendingPicksPerUser):
+	// the one whose job is gone is ended before the queued one is asked.
 	young := w.generated(true)
-	queued := w.generated(true)
 	gone := w.generated(true)
-	w.exec(`UPDATE "OutfitGeneration" SET "at" = "at" - interval '11 minutes' WHERE "pickId" IN ($1, $2)`, queued, gone)
+	w.exec(`UPDATE "OutfitGeneration" SET "at" = "at" - interval '11 minutes' WHERE "pickId" = $1`, gone)
 	w.exec(`DELETE FROM river.river_job WHERE kind = 'outfit_pick' AND args->>'pickId' IN ($1, $2)`, young, gone)
 	ended, err := w.picker.EndAbandonedPicks(context.Background(), 10)
 	if err != nil || ended != 1 {
 		t.Fatalf("ended %d: %v", ended, err)
 	}
 	w.chose(gone, "none", nil, nil)
+	w.chose(young, "pending", nil, nil)
+	// An old choice whose job still waits in the queue is left to it.
+	queued := w.generated(true)
+	w.exec(`UPDATE "OutfitGeneration" SET "at" = "at" - interval '11 minutes' WHERE "pickId" = $1`, queued)
+	if ended, err := w.picker.EndAbandonedPicks(context.Background(), 10); err != nil || ended != 0 {
+		t.Fatalf("ended %d: %v", ended, err)
+	}
 	w.chose(queued, "pending", nil, nil)
 	w.chose(young, "pending", nil, nil)
 	if w.choicesToday() != 2 {
@@ -575,4 +583,85 @@ func TestALastAttemptStoppedDuringItsCallStillEndsTheChoice(t *testing.T) {
 	if quotas := w.events(ai.EventQuota); len(quotas) != 2 || quotas[1]["action"] != "refunded" {
 		t.Errorf("quota events: %v", quotas)
 	}
+}
+
+// Two of the user's choices waiting: the next generation answers with no
+// choice, its unit back and a plain record; once they end, a generation
+// asks for one again.
+func TestAUserWithTwoChoicesWaitingGetsNoThird(t *testing.T) {
+	t.Parallel()
+	w := newPickWorld(t, pickOptions{}, ranks([]string{"O1", "O2", "O3"}, modelExplanation))
+	first, second := w.generated(true), w.generated(true)
+	w.generated(false)
+	if w.choicesToday() != 2 || len(w.provider.asked()) != 0 {
+		t.Errorf("%d counted, asked %d times", w.choicesToday(), len(w.provider.asked()))
+	}
+	if quotas := w.events(ai.EventQuota); len(quotas) != 4 || quotas[3]["action"] != "refunded" || quotas[3]["reason"] != "too_many_pending" {
+		t.Errorf("quota events: %v", quotas)
+	}
+	if requests := w.events(ai.EventRequest); len(requests) != 1 || requests[0]["outcome"] != "fallback" || requests[0]["reason"] != "too_many_pending" {
+		t.Errorf("requests: %v", requests)
+	}
+	if n := query[int](w.api, `SELECT count(*)::int FROM "OutfitGeneration" WHERE "userId" = $1 AND "pickId" IS NULL AND "outfits" = 3`, w.user); n != 1 {
+		t.Errorf("%d plain records", n)
+	}
+	// Another user is not held back by this one's choices.
+	other := w.mobileRegister(nil)
+	for _, row := range closet() {
+		row.ID = "other-" + row.ID
+		w.insertItem(w.userID(other.email), row)
+	}
+	if got := w.do(generateCall(other, map[string]any{"occasion": "date"})); got.status != http.StatusOK || got.body["pickId"] == nil {
+		t.Errorf("another user's generation: %d %s", got.status, got.raw)
+	}
+	w.pickAll()
+	w.chose(first, "done", w.tempID(0), modelExplanation)
+	w.chose(second, "done", w.tempID(0), modelExplanation)
+	w.generated(true)
+}
+
+// An account deleted while its choice waits, before the job runs or while
+// the model answers: nothing of it is kept or written back, and the job
+// ends without trying again.
+func TestAnAccountDeletedWhileItsChoiceWaits(t *testing.T) {
+	t.Parallel()
+	gone := func(w *pickWorld) {
+		t.Helper()
+		if n := query[int](w.api, `SELECT count(*)::int FROM "OutfitGeneration" WHERE "userId" = $1`, w.user); n != 0 {
+			t.Errorf("%d generation records kept", n)
+		}
+		if n := query[int](w.api, `SELECT count(*)::int FROM "User" WHERE "id" = $1`, w.user); n != 0 {
+			t.Errorf("the account is still there")
+		}
+	}
+	t.Run("before the job runs", func(t *testing.T) {
+		t.Parallel()
+		w := newPickWorld(t, pickOptions{}, ranks([]string{"O1", "O2", "O3"}, modelExplanation))
+		id := w.generated(true)
+		w.exec(`DELETE FROM "User" WHERE "id" = $1`, w.user)
+		if err := w.picker.Pick(context.Background(), id, false); err != nil {
+			t.Fatalf("the job's attempt: %v", err)
+		}
+		gone(w)
+		if len(w.provider.asked()) != 0 || len(w.events("outfits: a choice to make is gone or ended")) != 1 {
+			t.Errorf("asked %d times; log %s", len(w.provider.asked()), w.logs())
+		}
+	})
+	t.Run("while the model answers", func(t *testing.T) {
+		t.Parallel()
+		var w *pickWorld
+		answer := ranks([]string{"O1", "O2", "O3"}, modelExplanation)
+		w = newPickWorld(t, pickOptions{}, func(rw http.ResponseWriter) {
+			w.exec(`DELETE FROM "User" WHERE "id" = $1`, w.user)
+			answer(rw)
+		})
+		id := w.generated(true)
+		if err := w.picker.Pick(context.Background(), id, false); err != nil {
+			t.Fatalf("the job's attempt: %v", err)
+		}
+		gone(w)
+		if len(w.provider.asked()) != 1 {
+			t.Errorf("asked %d times", len(w.provider.asked()))
+		}
+	})
 }

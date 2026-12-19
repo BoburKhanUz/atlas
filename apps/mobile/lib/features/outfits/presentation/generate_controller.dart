@@ -367,8 +367,12 @@ class GenerateController extends Notifier<GenerateState> {
           _readPick(id, poll, next);
         case OutfitPick(state: OutfitPickState.done, :final tempId?):
           _endPick(id);
+          // An outfit stored, being stored, or perhaps stored keeps the text
+          // it was stored with; the label still shows.
+          final c = state.candidate(tempId);
+          final keepText = c.outfitId != null || c.busy || c.pending != null || c.save == SaveStatus.unknown;
           GeneratedOutfits? chosen(GeneratedOutfits? g) =>
-              g != null && g.pickId == id ? g.withChoice(tempId, pick.explanation) : g;
+              g != null && g.pickId == id ? g.withChoice(tempId, pick.explanation, keepText: keepText) : g;
           state = state.copyWith(result: () => chosen(state.result), today: () => chosen(state.today));
         case OutfitPick(state: OutfitPickState.done):
           _endPick(id, 'done without an outfit; nothing shown');

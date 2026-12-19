@@ -10,7 +10,7 @@ Related: [`provider-architecture.md`](provider-architecture.md) (configuration),
 |---|---|---|---|
 | `AI_STYLIST_ENABLED` | stylist chat (`stylist_chat`) | **off** | on |
 | `AI_VISION_ENABLED` | clothing analysis (`clothing_analysis`) | **off** | on |
-| `AI_OUTFIT_AI_ENABLED` | outfit AI ranking and explanation (`outfit_explanation`) | **off** | on |
+| `AI_OUTFIT_AI_ENABLED` | the stylist's choice among the generated outfits and its explanation (`outfit_explanation`) | **off** | on |
 
 - Values: `true`, `false`, `1` or `0` (any case). A blank value counts as missing.
 - **Malformed values refuse to start** in every environment (`AI_STYLIST_ENABLED must be true, false, 1 or 0`), so a typo can never turn AI on.
@@ -108,7 +108,7 @@ Go (`apps/api`):
 |---|---|
 | `internal/config/ai_test.go` and `ai_owner_test.go` (golden vectors `testdata/golden/ai-config.json`, with the owner's decisions since restated) | the switches, percentage and allowlist as the configuration reads them, refusals included |
 | `internal/ai/monitoring_test.go` (`TestRolloutBucketsAndDigestsAreThoseOfTheNextJSServer`, golden `testdata/golden/ai-monitoring.json`) | buckets and digests equal to the TypeScript ones |
-| `internal/httpapi/stylist_integration_test.go`, `analysis_integration_test.go`, `ranking_integration_test.go` | each feature through its route with the rollout leaving the user out: no provider call, nothing counted, the `disabled` event |
+| `internal/httpapi/stylist_integration_test.go`, `analysis_integration_test.go`, `outfit_pick_integration_test.go` | each feature through its route with the rollout leaving the user out: no provider call, nothing counted, the `disabled` event |
 
 The TypeScript suites, removed in B7.6 (git history at e57764f):
 

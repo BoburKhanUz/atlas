@@ -58,6 +58,20 @@ func (q *Queries) AbandonedPicks(ctx context.Context, arg AbandonedPicksParams) 
 	return items, nil
 }
 
+const countPendingPicksOfUser = `-- name: CountPendingPicksOfUser :one
+SELECT count(*)::int FROM "OutfitGeneration"
+ WHERE "userId" = $1 AND "pickState" = 'pending'
+`
+
+// How many of the user's choices wait for the stylist (the caller holds the
+// user's lock).
+func (q *Queries) CountPendingPicksOfUser(ctx context.Context, userID string) (int32, error) {
+	row := q.db.QueryRow(ctx, countPendingPicksOfUser, userID)
+	var column_1 int32
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const endPick = `-- name: EndPick :exec
 UPDATE "OutfitGeneration"
    SET "pickState" = $1::text, "pickReason" = $2, "pickTempId" = $3,

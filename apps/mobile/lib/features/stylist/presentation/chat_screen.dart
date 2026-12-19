@@ -219,7 +219,36 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             color: AtlasColors.error,
                           ),
                         if (s.retryFailure case final f?)
-                          _Notice(key: const Key('chat.retryFailed'), text: f.userMessage, color: AtlasColors.error),
+                          _Notice(
+                            key: const Key('chat.retryFailed'),
+                            text: f.userMessage,
+                            color: AtlasColors.error,
+                            liveRegion: true,
+                          ),
+                        if (s.followFailure != null && s.answering)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AtlasSpacing.screen,
+                              AtlasSpacing.xs,
+                              AtlasSpacing.screen,
+                              0,
+                            ),
+                            child: LooklyNotice(
+                              key: const Key('chat.followStopped'),
+                              glyph: LucideGlyph.info,
+                              liveRegion: true,
+                              compact: true,
+                              message: 'Javob holatini bilib bo‘lmadi. Suhbatni yangilang.',
+                              actions: [
+                                LooklyNoticeAction(
+                                  key: const Key('chat.followRefresh'),
+                                  label: 'Suhbatni yangilash',
+                                  glyph: LucideGlyph.refresh,
+                                  onPressed: s.busy ? null : c.refresh,
+                                ),
+                              ],
+                            ),
+                          ),
                         if (on && s.status == ChatStatus.ready)
                           ValueListenableBuilder(
                             valueListenable: _draft,
@@ -536,18 +565,25 @@ class _Unanswered extends StatelessWidget {
           spacing: AtlasSpacing.xs,
           runSpacing: AtlasSpacing.xxs,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const LucideIcon(LucideGlyph.info, size: 16, color: AtlasColors.error),
-                const SizedBox(width: AtlasSpacing.xxs),
-                Flexible(
-                  child: Text(
-                    'Javob olinmadi',
-                    style: text.bodySmall?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
+            // Announced when the answer to the last message fails while the
+            // conversation is open; earlier failed messages are not re-read.
+            Semantics(
+              key: const Key('chat.unansweredText'),
+              liveRegion: offered,
+              container: true,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const LucideIcon(LucideGlyph.info, size: 16, color: AtlasColors.error),
+                  const SizedBox(width: AtlasSpacing.xxs),
+                  Flexible(
+                    child: Text(
+                      'Javob olinmadi',
+                      style: text.bodySmall?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             if (offered)
               LooklyPillButton(
@@ -630,28 +666,35 @@ class _Typing extends StatelessWidget {
 }
 
 class _Notice extends StatelessWidget {
-  const _Notice({super.key, required this.text, required this.color});
+  const _Notice({super.key, required this.text, required this.color, this.liveRegion = false});
   final String text;
   final Color color;
+
+  /// Announced by screen readers when it appears.
+  final bool liveRegion;
 
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.only(top: 1),
-          child: LucideIcon(LucideGlyph.info, size: 16, color: color),
-        ),
-        const SizedBox(width: AtlasSpacing.xs),
-        Expanded(
-          child: Text(
-            text,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color, fontWeight: FontWeight.w600),
+    child: Semantics(
+      liveRegion: liveRegion,
+      container: liveRegion,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: LucideIcon(LucideGlyph.info, size: 16, color: color),
           ),
-        ),
-      ],
+          const SizedBox(width: AtlasSpacing.xs),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: color, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ],
+      ),
     ),
   );
 }

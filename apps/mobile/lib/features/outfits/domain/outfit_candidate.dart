@@ -57,15 +57,15 @@ class GeneratedOutfits {
   OutfitCandidate? get featured => outfits.where((o) => o.tempId == chosenTempId).firstOrNull ?? outfits.firstOrNull;
 
   /// With the stylist's choice: [tempId] gets the label and, when
-  /// [explanation] is not null, that text in place of the engine's. The
-  /// order does not change. Unchanged when [tempId] is not one of these
-  /// outfits.
-  GeneratedOutfits withChoice(String tempId, String? explanation) {
+  /// [explanation] is not null and [keepText] is false, that text in place
+  /// of the engine's ([keepText]: the outfit was stored with the text shown,
+  /// or may have been, so the card keeps it). The order does not change.
+  /// Unchanged when [tempId] is not one of these outfits.
+  GeneratedOutfits withChoice(String tempId, String? explanation, {bool keepText = false}) {
     if (!outfits.any((o) => o.tempId == tempId)) return this;
+    final text = keepText ? null : explanation;
     return GeneratedOutfits(
-      outfits: List.unmodifiable(
-        outfits.map((o) => o.tempId == tempId && explanation != null ? o.withExplanation(explanation) : o),
-      ),
+      outfits: List.unmodifiable(outfits.map((o) => o.tempId == tempId && text != null ? o.withExplanation(text) : o)),
       weatherUsed: weatherUsed,
       occasion: occasion,
       wardrobeItemCount: wardrobeItemCount,

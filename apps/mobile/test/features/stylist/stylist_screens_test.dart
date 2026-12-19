@@ -252,6 +252,13 @@ void main() {
     expect(find.byKey(const Key('chat.typing')), findsNothing);
     expect(find.byKey(const Key('chat.unanswered')), findsOneWidget);
     expect(find.text('Javob olinmadi'), findsOneWidget);
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.byKey(const Key('chat.unansweredText'))),
+      isSemantics(isLiveRegion: true, label: 'Javob olinmadi'),
+      reason: 'announced: the answer failed while the conversation is open',
+    );
+    semantics.dispose();
     expect(app.sendEnabled(), isFalse, reason: 'the composer is empty');
     app.h.backend.handlers[P.retry('u1')] = (_) {
       app.c1.last['replyState'] = 'answering';
@@ -267,6 +274,24 @@ void main() {
     expect(find.text('Ko‘k shim va oq ko‘ylak mos keladi.'), findsOneWidget);
   });
 
+  testWidgets('chat: the reads refused for good → a notice; refreshing shows the answer', (tester) async {
+    final app = StylistApp(tester)..acceptAs = 'answering';
+    await app.start(at: AtlasRoutes.stylistChat('c1'));
+    await app.type('Kecha nima kiydim?');
+    await app.tap(find.byKey(const Key('chat.send')));
+    final read = app.h.backend.handlers['${P.conversations}/c1']!;
+    app.h.backend.handlers['${P.conversations}/c1'] = (_) => JsonReply(403, errorBody('FORBIDDEN'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byKey(const Key('chat.followStopped')), findsOneWidget);
+    expect(find.text('Javob holatini bilib bo‘lmadi. Suhbatni yangilang.'), findsOneWidget);
+    app.h.backend.handlers['${P.conversations}/c1'] = read;
+    app.answerAll();
+    await app.tap(find.byKey(const Key('chat.followRefresh')));
+    expect(find.byKey(const Key('chat.followStopped')), findsNothing);
+    expect(find.text('Ko‘k shim va oq ko‘ylak mos keladi.'), findsOneWidget);
+  });
+
   testWidgets('chat: a refused Qayta urinish shows its reason; an earlier failed message offers none', (tester) async {
     final app = StylistApp(tester);
     app.c1
@@ -275,10 +300,32 @@ void main() {
     await app.start(at: AtlasRoutes.stylistChat('c1'));
     expect(find.byKey(const Key('chat.unanswered')), findsNWidgets(2));
     expect(find.byKey(const Key('chat.retry')), findsOneWidget, reason: 'only the last message');
+    final semantics = tester.ensureSemantics();
+    // The list is built newest first: order the two by their place on screen.
+    final [earlier, last] = [
+      for (final e in find.byKey(const Key('chat.unansweredText')).evaluate())
+        find.byWidgetPredicate((w) => identical(w, e.widget)),
+    ]..sort((a, b) => tester.getTopLeft(a).dy.compareTo(tester.getTopLeft(b).dy));
+    expect(
+      tester.getSemantics(earlier),
+      isSemantics(isLiveRegion: false, label: 'Javob olinmadi'),
+      reason: 'an earlier failed message is not announced again',
+    );
+    expect(tester.getSemantics(last), isSemantics(isLiveRegion: true, label: 'Javob olinmadi'));
+    semantics.dispose();
     app.h.backend.handlers[P.retry('u2')] = (_) => JsonReply(429, errorBody('AI_QUOTA_EXCEEDED'));
     await app.tap(find.byKey(const Key('chat.retry')));
     expect(find.byKey(const Key('chat.retryFailed')), findsOneWidget);
     expect(find.textContaining('limiti tugadi'), findsOneWidget);
+    expect(
+      tester
+          .widgetList<Semantics>(
+            find.descendant(of: find.byKey(const Key('chat.retryFailed')), matching: find.byType(Semantics)),
+          )
+          .any((w) => w.properties.liveRegion ?? false),
+      isTrue,
+      reason: 'announced: the result of Qayta urinish',
+    );
     expect(find.byKey(const Key('chat.retry')), findsOneWidget, reason: 'still offered');
   });
 
