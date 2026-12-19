@@ -9,6 +9,7 @@ import 'data/wardrobe_repository.dart';
 import 'domain/wardrobe_item.dart';
 import 'domain/wardrobe_stats.dart';
 import 'presentation/add_item_controller.dart';
+import 'presentation/batch_add_controller.dart';
 import 'presentation/edit_item_controller.dart';
 import 'presentation/item_delete_controller.dart';
 import 'presentation/item_image_refresh_controller.dart';
@@ -32,6 +33,9 @@ final uploadsProvider = NotifierProvider<UploadsController, UploadsState>(Upload
 
 /// One add-item flow; disposed when its screen closes (bytes are dropped).
 final addItemControllerProvider = NotifierProvider.autoDispose<AddItemController, AddItemState>(AddItemController.new);
+
+/// Several gallery photos sent one after another (docs/plan/R1.md).
+final batchAddProvider = NotifierProvider.autoDispose<BatchAddController, BatchAddState>(BatchAddController.new);
 
 /// Interrupted-upload records (secure storage, per user, no image data).
 final pendingUploadStoreProvider = Provider<PendingUploadStore>(

@@ -32,7 +32,12 @@ class App {
   /// or the item an accepted upload became).
   FakeReply? Function(String id, SentRequest r)? item;
 
-  Future<void> start({FakeReply Function(SentRequest)? wardrobe, List<Override> overrides = const []}) async {
+  /// [uploadSleep] stands in for the wait before a resend (default: none).
+  Future<void> start({
+    FakeReply Function(SentRequest)? wardrobe,
+    List<Override> overrides = const [],
+    Future<void> Function(Duration)? uploadSleep,
+  }) async {
     h.backend.handlers[P.wardrobe] = wardrobe ?? (r) => JsonReply(200, pageJson(['a', 'b']));
     for (final id in ['a', 'b', 'new-1']) {
       h.backend.handlers['${P.wardrobe}/$id'] = (r) =>
@@ -45,7 +50,7 @@ class App {
         BytesReply(200, fixtureBytes('plain_landscape.jpg'));
     container = ProviderContainer(
       overrides: [
-        ...appOverrides(h),
+        ...appOverrides(h, uploadSleep: uploadSleep),
         photoPickerProvider.overrideWithValue(picker),
         imagePreparerProvider.overrideWithValue(ImagePreparer(StubCompressor(), run: inPlace)),
         contentHasherProvider.overrideWithValue((bytes) async => sha256Hex(bytes)), // in place, as above

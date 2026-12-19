@@ -2,9 +2,46 @@ import '../../../core/media/photo_picker.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 import 'add_item_controller.dart';
+import 'batch_add_controller.dart';
 
 /// Uzbek texts of the add-item flow and of the wardrobe's uploads.
 abstract final class WardrobeMessages {
+  /// Several gallery photos (docs/plan/R1.md): the title while they are sent.
+  static String batchTitle(int total) => '$total ta rasm qo‘shilmoqda';
+
+  /// The photo being sent ([position] of [total]).
+  static String batchSending(int position, int total) => 'Rasm $position / $total yuborilmoqda…';
+
+  /// RATE_LIMITED with a short wait: the server is still analysing earlier photos.
+  static const batchWaiting = 'Oldingi rasmlar tahlil qilinmoqda. Navbat kutilmoqda…';
+
+  /// The summary's title once the batch has ended.
+  static String batchSummary(int added, int total) => '$total tadan $added tasi qo‘shildi';
+
+  /// After "Bekor qilish", until the step under way ends.
+  static const batchStopping = 'To‘xtatilmoqda…';
+
+  /// Under the summary when some photos were added.
+  static const batchAddedNote = 'Qo‘shilganlari garderobda tahlil qilinmoqda.';
+
+  /// How a photo is named in the summary (its place in the choice).
+  static String batchPhoto(int index) => '${index + 1}-rasm';
+
+  /// Why a photo of the batch is not in the wardrobe.
+  static String batchItem(BatchItem item) => switch (item.status) {
+    BatchItemStatus.refused => reject(item.reject ?? RejectReason.unreadable),
+    BatchItemStatus.failed => uploadFailed(item.failure),
+    BatchItemStatus.cancelled => 'To‘xtatildi. Rasm serverga yetib borgan bo‘lsa, garderobda ko‘rinadi.',
+    BatchItemStatus.notSent when item.reject == RejectReason.aiQuota => 'Yuborilmadi: bugungi limit tugadi.',
+    BatchItemStatus.notSent => 'Yuborilmadi: bekor qildingiz.',
+    BatchItemStatus.queued => 'Yuborilmadi: “Qayta urinish” bosilsa yuboriladi.',
+    BatchItemStatus.sending || BatchItemStatus.added => '',
+  };
+
+  /// Photos chosen past the limit.
+  static String batchDropped(int count) =>
+      'Yana $count ta rasm tanlangan edi: bir martada ko‘pi bilan ${BatchAddController.maxPhotos} ta qo‘shiladi.';
+
   /// A cancelled upload: the photo may already have reached the server.
   static const uploadCancelled =
       'Yuklash to‘xtatildi. Rasm serverga yetib borgan bo‘lishi mumkin — “Qayta urinish” kiyimni ikki marta qo‘shmaydi.';

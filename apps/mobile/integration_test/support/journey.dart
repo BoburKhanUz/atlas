@@ -325,6 +325,25 @@ class JourneyPicker implements PhotoPicker {
 
   @override
   Future<PickedPhoto?> recoverLost() async => null;
+
+  /// The journeys add one photo at a time: the gallery returns the next one.
+  @override
+  Future<GalleryChoice> pickGallery({required int limit}) async =>
+      GalleryChoice([if (_queue.isNotEmpty) _QueuedPhoto(_queue.removeAt(0))]);
+}
+
+class _QueuedPhoto implements GalleryPhoto {
+  _QueuedPhoto(this._photo);
+  final PickedPhoto _photo;
+
+  @override
+  String get name => _photo.name;
+
+  @override
+  Future<PickedPhoto> read() async => _photo;
+
+  @override
+  Future<void> discard() async {}
 }
 
 /// The JPEG encoder as a desktop build has it: none. The journeys' photos

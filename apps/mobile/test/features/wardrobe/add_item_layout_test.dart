@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/features/wardrobe/data/background_remover.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/add_item_screen.dart';
@@ -72,6 +74,7 @@ void main() {
         WidgetTester tester, {
         FakeReply? Function(SentRequest)? upload,
         List<Override> overrides = const [],
+        Future<void> Function(Duration)? uploadSleep,
       }) async {
         setView(tester);
         final app = App(tester);
@@ -79,6 +82,7 @@ void main() {
           wardrobe: (r) =>
               r.method == 'POST' ? (upload?.call(r) ?? accepted('new-1')) : JsonReply(200, pageJson(const ['a'])),
           overrides: overrides,
+          uploadSleep: uploadSleep,
         );
         await app.tap(find.byKey(const Key('wardrobe.add')));
         await tester.pump(const Duration(seconds: 1)); // route transition done
@@ -226,6 +230,71 @@ void main() {
         await expectReachable(tester, 'add.another', h - bottom, 'failed');
       });
 
+      testWidgets('several photos: the progress and "Bekor qilish"', (tester) async {
+        final app = await open(tester);
+        app.picker.gallery = [photo('IMG_1.HEIC'), photo('IMG_2.HEIC'), photo('IMG_3.HEIC')];
+        app.h.backend.gates[P.wardrobe] = Gate();
+        await app.tap(find.byKey(const Key('add.gallery')));
+        expect(find.byKey(const Key('batch.progress')), findsOneWidget);
+        expect(find.text('3 ta rasm qo‘shilmoqda'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        expectWhole(tester, 'batch progress');
+        await expectReachable(tester, 'batch.cancel', h - bottom, 'batch progress');
+        app.h.backend.gates.remove(P.wardrobe)?.open();
+        await app.settle();
+        await app.analysed();
+      });
+
+      testWidgets('several photos waiting for the analyses: the notice and "Bekor qilish", then stopping', (
+        tester,
+      ) async {
+        final wait = Completer<void>();
+        final app = await open(
+          tester,
+          upload: (_) => JsonReply(429, errorBody('RATE_LIMITED'), headers: {'Retry-After': '20'}),
+          uploadSleep: (_) => wait.future,
+        );
+        app.picker.gallery = [photo('IMG_1.HEIC'), photo('IMG_2.HEIC')];
+        await app.tap(find.byKey(const Key('add.gallery')));
+        expect(find.text('Oldingi rasmlar tahlil qilinmoqda. Navbat kutilmoqda…'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        expectWhole(tester, 'batch waiting');
+        await expectReachable(tester, 'batch.cancel', h - bottom, 'batch waiting');
+        await app.tap(find.byKey(const Key('batch.cancel')));
+        await app.settle();
+        expect(find.byKey(const Key('batch.summary')), findsOneWidget);
+        expect(find.text('2 tadan 0 tasi qo‘shildi'), findsOneWidget);
+        expect(find.text('Yuborilmadi: bekor qildingiz.'), findsNWidgets(2));
+        expect(tester.takeException(), isNull);
+        expectWhole(tester, 'batch cancelled while waiting');
+      });
+
+      testWidgets('several photos, some not added: each reason, "Qayta urinish", "Garderobga qaytish"', (tester) async {
+        var n = 0;
+        final app = await open(
+          tester,
+          upload: (_) => switch (n++) {
+            0 => accepted('new-1'),
+            1 => JsonReply(422, errorBody('NOT_A_GARMENT', details: {'subject': 'none'})),
+            _ => TransportFailure(DioExceptionType.connectionError),
+          },
+        );
+        app.picker
+          ..gallery = [for (var i = 1; i <= 4; i++) photo('IMG_$i.HEIC')]
+          ..galleryDropped = 2;
+        await app.tap(find.byKey(const Key('add.gallery')));
+        expect(find.text('4 tadan 1 tasi qo‘shildi'), findsOneWidget);
+        for (final label in ['2-rasm', '3-rasm', '4-rasm']) {
+          expect(find.text(label), findsOneWidget, reason: label);
+        }
+        expect(find.text('1-rasm'), findsNothing, reason: 'added: not listed');
+        expect(tester.takeException(), isNull);
+        expectWhole(tester, 'batch summary');
+        await expectReachable(tester, 'batch.retry', h - bottom, 'batch summary');
+        await expectReachable(tester, 'batch.toWardrobe', h - bottom, 'batch summary');
+        await app.analysed();
+      });
+
       testWidgets('a refused photo: the reason and another photo', (tester) async {
         final app = await open(tester);
         app.picker.denied = true;
@@ -237,6 +306,47 @@ void main() {
       });
     });
   }
+
+  testWidgets('several photos all accepted: straight back to the wardrobe, no summary', (tester) async {
+    final app = App(tester);
+    var n = 0;
+    await app.start(
+      wardrobe: (r) =>
+          r.method == 'POST' ? accepted(n++ == 0 ? 'new-1' : 'new-$n') : JsonReply(200, pageJson(const ['a'])),
+    );
+    app.picker.gallery = [photo('IMG_1.HEIC'), photo('IMG_2.HEIC')];
+    await app.tap(find.byKey(const Key('wardrobe.add')));
+    await app.tap(find.byKey(const Key('add.gallery')));
+    await tester.pump(const Duration(seconds: 1)); // route transition done
+    await app.settle();
+    expect(app.location, AtlasRoutes.wardrobe);
+    expect(find.byType(AddItemScreen), findsNothing);
+    expect(app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST'), hasLength(2));
+    await app.analysed();
+  });
+
+  testWidgets('back during several photos cancels them and shows what was added; back again leaves', (tester) async {
+    final app = App(tester);
+    await app.start(wardrobe: (r) => r.method == 'POST' ? accepted('new-1') : JsonReply(200, pageJson(const ['a'])));
+    app.picker.gallery = [photo('IMG_1.HEIC'), photo('IMG_2.HEIC'), photo('IMG_3.HEIC')];
+    await app.tap(find.byKey(const Key('wardrobe.add')));
+    app.h.backend.gates[P.wardrobe] = Gate();
+    await app.tap(find.byKey(const Key('add.gallery')));
+    expect(find.byKey(const Key('batch.cancel')), findsOneWidget);
+    await app.tap(find.byKey(const Key('add.back')));
+    expect(find.byType(AddItemScreen), findsOneWidget, reason: 'back cancels the batch, it does not leave');
+    app.h.backend.gates.remove(P.wardrobe)?.open();
+    await app.settle();
+    expect(find.byKey(const Key('batch.summary')), findsOneWidget);
+    expect(find.text('3 tadan 0 tasi qo‘shildi'), findsOneWidget);
+    expect(find.textContaining('To‘xtatildi.'), findsOneWidget, reason: 'the first photo may have reached the server');
+    expect(find.text('Yuborilmadi: bekor qildingiz.'), findsNWidgets(2));
+    expect(app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST'), hasLength(1), reason: 'the rest not sent');
+    await app.tap(find.byKey(const Key('add.back')));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(AddItemScreen), findsNothing);
+  });
 
   testWidgets('the back button goes through the route: a running upload is cancelled, then the screen closes', (
     tester,

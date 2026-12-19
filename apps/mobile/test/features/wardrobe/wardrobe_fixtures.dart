@@ -125,6 +125,50 @@ class FakePicker implements PhotoPicker {
     if (e != null) throw e;
     return result;
   }
+
+  /// Several photos from the gallery; without it the gallery returns
+  /// [result] alone (or nothing).
+  List<PickedPhoto>? gallery;
+
+  /// How many more the user chose than the limit.
+  int galleryDropped = 0;
+
+  /// The photos the last gallery choice returned.
+  var chosen = <FakeGalleryPhoto>[];
+  final limits = <int>[];
+
+  @override
+  Future<GalleryChoice> pickGallery({required int limit}) async {
+    calls.add(PhotoSource.gallery);
+    front.add(false);
+    limits.add(limit);
+    if (denied) throw const PhotoAccessDenied(PhotoSource.gallery);
+    final e = error;
+    if (e != null) throw e;
+    final photos = gallery ?? [?result];
+    chosen = [for (final p in photos) FakeGalleryPhoto(p)];
+    return GalleryChoice(chosen, dropped: galleryDropped);
+  }
+}
+
+/// One photo of a gallery choice: records whether it was read or discarded.
+class FakeGalleryPhoto implements GalleryPhoto {
+  FakeGalleryPhoto(this.photo);
+  final PickedPhoto photo;
+  var reads = 0;
+  var discarded = false;
+
+  @override
+  String get name => photo.name;
+
+  @override
+  Future<PickedPhoto> read() async {
+    reads++;
+    return photo;
+  }
+
+  @override
+  Future<void> discard() async => discarded = true;
 }
 
 /// The platform encoder stand-in: returns [output] (default: the landscape

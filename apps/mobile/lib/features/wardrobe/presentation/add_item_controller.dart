@@ -8,12 +8,13 @@ import '../../../core/logging/app_log.dart';
 import '../../../core/media/image_preparer.dart';
 import '../../../core/media/photo_picker.dart';
 import '../../../core/media/providers.dart';
-import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
-import '../../../core/session/providers.dart';
-import '../data/pending_upload_store.dart';
 import '../data/upload_job.dart';
 import '../providers.dart';
+import 'batch_add_controller.dart';
+import 'upload_steps.dart';
+
+export 'upload_steps.dart' show RejectReason;
 
 /// The add-item lifecycle. The server accepts the photo and analyses it in
 /// the background (docs/plan/B12.md); the wardrobe follows the analysis
@@ -29,38 +30,6 @@ import '../providers.dart';
 /// of the session, or an app restart (the recovery record then explains what
 /// happened).
 enum AddPhase { choose, preparing, preview, uploading, saving, sent, failed, rejected }
-
-/// Why a photo cannot be uploaded at all (a new photo is needed).
-enum RejectReason {
-  tooSmall,
-  tooLarge,
-  unreadable,
-  orientation,
-  unsupported,
-  dimensions,
-  keyMismatch,
-  accessDenied,
-
-  /// No clothing item in the photo (the analysis' outcome, or NOT_A_GARMENT).
-  notAGarment,
-
-  /// Several garments in the photo.
-  multipleGarments,
-
-  /// The photo is not clear (also NOT_A_GARMENT with subject `unclear`:
-  /// a blurred photo is refused before the analysis).
-  unclearPhoto,
-
-  /// The photo could not be analysed (the AI refused it).
-  imageRejected,
-
-  /// AI_QUOTA_EXCEEDED: today's analysis limit is used up.
-  aiQuota,
-
-  /// NOT_FOUND on a repeated upload: the photo the server accepted under
-  /// this job's key was deleted meanwhile (the key can never work again).
-  removed,
-}
 
 @immutable
 class AddItemState {
@@ -106,10 +75,6 @@ class AddItemState {
 }
 
 class AddItemController extends Notifier<AddItemState> {
-  /// IDEMPOTENCY_IN_PROGRESS: automatic waits (Retry-After, ≤ 30 s), at most 3.
-  static const maxInProgressWaits = 3;
-  static const maxInProgressWait = Duration(seconds: 30);
-
   /// SHA-256 of the current job's bytes (for the recovery record).
   String? _hash;
 
@@ -130,9 +95,6 @@ class AddItemController extends Notifier<AddItemState> {
     return const AddItemState();
   }
 
-  String? get _userId => ref.read(authStateProvider).user?.id;
-  PendingUploadStore get _store => ref.read(pendingUploadStoreProvider);
-
   /// Android: the camera photo of a run the system killed.
   Future<void> _recoverLostPhoto() async {
     if (!ref.mounted || state.phase != AddPhase.choose) return;
@@ -142,10 +104,34 @@ class AddItemController extends Notifier<AddItemState> {
     await _prepare(() async => lost);
   }
 
-  /// Pick and prepare a photo.
+  /// Pick and prepare a photo. From the gallery the user may choose up to
+  /// [BatchAddController.maxPhotos]: one photo takes this flow (with its
+  /// preview), several are sent one after another ([batchAddProvider]).
   Future<void> pick(PhotoSource source) async {
     if (state.busy) return;
-    await _prepare(() => ref.read(photoPickerProvider).pick(source), source: source);
+    if (source == PhotoSource.camera) {
+      await _prepare(() => ref.read(photoPickerProvider).pick(source), source: source);
+      return;
+    }
+    await _prepare(() async {
+      final choice = await ref.read(photoPickerProvider).pickGallery(limit: BatchAddController.maxPhotos);
+      if (!ref.mounted) {
+        for (final p in choice.photos) {
+          unawaited(p.discard());
+        }
+        return null;
+      }
+      switch (choice.photos) {
+        case []:
+          return null;
+        case [final only]:
+          return only.read();
+        default:
+          // The batch runs on its own; this flow goes back to choosing.
+          unawaited(ref.read(batchAddProvider.notifier).start(choice));
+          return null;
+      }
+    }, source: source);
   }
 
   Future<void> _prepare(Future<PickedPhoto?> Function() obtain, {PhotoSource? source}) async {
@@ -158,24 +144,13 @@ class AddItemController extends Notifier<AddItemState> {
         state = const AddItemState();
         return;
       }
-      final preparer = ref.read(imagePreparerProvider);
-      final prepared = await preparer.prepare(picked.bytes, originalName: picked.name);
+      final steps = UploadSteps.of(ref);
+      final photo = await steps.prepare(picked);
       if (!ref.mounted) return;
-      // The background is removed on the phone when possible; otherwise the
-      // photo stays as it is.
-      PreparedImage? cutout;
-      final cut = await ref.read(backgroundRemoverProvider).cutout(prepared.bytes);
-      if (!ref.mounted) return;
-      if (cut != null) {
-        try {
-          cutout = await preparer.prepare(cut, originalName: prepared.filename);
-        } on ImagePreparationException catch (e) {
-          AppLog.info('cut-out photo not usable: ${e.error.name}');
-        }
-        if (!ref.mounted) return;
-      }
-      final chosen = cutout ?? prepared;
-      final (job, recovered, hash) = await _jobFor(chosen);
+      final prepared = photo.original;
+      final cutout = photo.cutout;
+      final chosen = photo.preferred;
+      final (job, recovered, hash) = await steps.jobFor(chosen);
       if (!ref.mounted) return;
       _hash = hash;
       state = AddItemState(phase: AddPhase.preview, job: job, recovered: recovered, original: prepared, cutout: cutout);
@@ -185,27 +160,11 @@ class AddItemController extends Notifier<AddItemState> {
       }
     } on ImagePreparationException catch (e) {
       AppLog.info('photo rejected before upload: ${e.error.name}');
-      if (ref.mounted) state = AddItemState(phase: AddPhase.rejected, reject: _fromPreparation(e.error));
+      if (ref.mounted) state = AddItemState(phase: AddPhase.rejected, reject: UploadSteps.fromPreparation(e.error));
     } catch (error, stack) {
       logDeviceFailure('add item: picking or preparing the photo', error, stack);
       if (ref.mounted) state = const AddItemState(phase: AddPhase.rejected, reject: RejectReason.unreadable);
     }
-  }
-
-  /// A job for [image]: the key of an interrupted upload of exactly this
-  /// payload (same bytes AND file name: duplicate-safe), otherwise a new one.
-  /// Returns the payload's hash too; the caller keeps it ([_hash]) only when
-  /// it commits the job, after checking that this notifier is still alive.
-  /// Everything read through `ref` is read before the first await: the flow
-  /// can be closed while the hash runs.
-  Future<(UploadJob, bool, String)> _jobFor(PreparedImage image) async {
-    final userId = _userId;
-    final store = _store;
-    final hasher = ref.read(contentHasherProvider);
-    final hash = await hasher(image.bytes);
-    final pending = userId == null ? null : await store.read(userId);
-    final reuse = pending != null && pending.matches(hash, image.filename);
-    return (reuse ? UploadJob.recovered(image, pending.idempotencyKey) : UploadJob.create(image), reuse, hash);
   }
 
   /// In the preview: upload the photo with ([withoutBackground]) or without
@@ -218,7 +177,7 @@ class AddItemController extends Notifier<AddItemState> {
     final s = state;
     final target = withoutBackground ? s.cutout : s.original;
     if (s.phase != AddPhase.preview || target == null || identical(s.job?.image, target)) return;
-    final (job, recovered, hash) = await _jobFor(target);
+    final (job, recovered, hash) = await UploadSteps.of(ref).jobFor(target);
     if (!ref.mounted || choice != _choice) return;
     final now = state;
     if (now.phase != AddPhase.preview || !identical(now.original, s.original) || !identical(now.cutout, s.cutout)) {
@@ -242,13 +201,7 @@ class AddItemController extends Notifier<AddItemState> {
     final recovered = state.recovered;
     state = AddItemState(phase: AddPhase.uploading, job: job, recovered: recovered);
     final cancel = _cancel = CancelToken();
-    // The upload has its own cancel token, so the session's end does not
-    // reach it on its own: tie the two (with the session's reason, so the
-    // flow resets as for any ended session), or a stored item could be shown
-    // after sign-out. The tie is dropped when the upload ends: the session's
-    // token lives until sign-out and must not keep this upload's photo.
-    CancelToken? tied = cancel;
-    unawaited(ref.read(sessionControllerProvider).requestCancelToken.whenCancel.then((e) => tied?.cancel(e.error)));
+    final untie = UploadSteps.tieToSession(ref, cancel);
     // The screen can close while the upload runs (a maintenance or update
     // screen replaces it): the server's answer must still clear the
     // recovery record and put the upload in the wardrobe.
@@ -256,7 +209,7 @@ class AddItemController extends Notifier<AddItemState> {
     try {
       await _upload(job, recovered, cancel);
     } finally {
-      tied = null;
+      untie();
       if (identical(_cancel, cancel)) _cancel = null;
       if (ref.mounted) keep.close();
     }
@@ -324,10 +277,8 @@ class AddItemController extends Notifier<AddItemState> {
         final f = failureOf(error, stack);
         if (!ref.mounted) return;
         AppLog.info('upload failed: ${f.describe()}');
-        if (f is ApiHttpFailure && f.code == ApiErrorCode.idempotencyInProgress && waits < maxInProgressWaits) {
+        if (UploadSteps.inProgressWait(f, waits) case final wait?) {
           waits++;
-          var wait = f.retryAfter ?? const Duration(seconds: 2);
-          if (wait > maxInProgressWait) wait = maxInProgressWait;
           state = AddItemState(phase: AddPhase.saving, job: job, progress: 1, recovered: recovered);
           // A cancel ends the wait at once.
           await Future.any([ref.read(uploadSleepProvider)(wait), cancel.whenCancel]);
@@ -355,62 +306,17 @@ class AddItemController extends Notifier<AddItemState> {
     }
   }
 
-  /// The recovery record for this job, written before the first attempt
-  /// (kept on failure; an earlier record of the same payload is kept as is
-  /// so its 24 h window still matches the server's).
-  Future<void> _remember(UploadJob job) async {
-    final userId = _userId;
-    final hash = _hash;
-    if (userId == null || hash == null) return;
-    final existing = await _store.read(userId);
-    if (existing != null && existing.idempotencyKey == job.idempotencyKey) return;
-    await _store.save(
-      PendingUpload(
-        userId: userId,
-        idempotencyKey: job.idempotencyKey,
-        sha256: hash,
-        filename: job.image.filename,
-        createdAt: DateTime.now().toUtc(),
-      ),
-    );
-  }
+  Future<void> _remember(UploadJob job) => UploadSteps.of(ref).remember(job, _hash);
 
-  Future<void> _forget() async {
-    final userId = _userId;
-    if (userId != null) await _store.clear(userId);
-  }
+  Future<void> _forget() => UploadSteps.of(ref).forget();
 
   AddItemState _afterFailure(UploadJob job, ApiFailure f, bool recovered) {
     if (f is SessionEndedFailure) return const AddItemState(); // the router leaves for sign-in
-    if (f is ApiHttpFailure) {
-      final reject = switch (f.code) {
-        // The key was used for different bytes: never reuse it — new photo.
-        ApiErrorCode.idempotencyKeyMismatch => RejectReason.keyMismatch,
-        ApiErrorCode.payloadTooLarge => RejectReason.tooLarge,
-        ApiErrorCode.unsupportedImageFormat || ApiErrorCode.unsupportedMediaType => RejectReason.unsupported,
-        ApiErrorCode.imageDimensions => RejectReason.dimensions,
-        ApiErrorCode.invalidImage => RejectReason.unreadable,
-        ApiErrorCode.notAGarment => _notAGarmentReason(f),
-        ApiErrorCode.aiQuotaExceeded => RejectReason.aiQuota,
-        ApiErrorCode.notFound => RejectReason.removed,
-        // AI_UNAVAILABLE stays a retryable failure (same job, same key).
-        _ => null,
-      };
-      if (reject != null) return AddItemState(phase: AddPhase.rejected, reject: reject);
-    }
+    final reject = UploadSteps.rejectFor(f);
+    if (reject != null) return AddItemState(phase: AddPhase.rejected, reject: reject);
     // Network, timeout, 5xx, busy, rate limit, still in progress: keep the
     // job; the user retries it (never automatically).
     return AddItemState(phase: AddPhase.failed, job: job, failure: f, recovered: recovered);
-  }
-
-  /// The server names what it saw in the `subject` detail.
-  static RejectReason _notAGarmentReason(ApiHttpFailure f) {
-    final subject = f.fieldErrors.where((e) => e.path == 'subject').firstOrNull?.message;
-    return switch (subject) {
-      'multiple_garments' => RejectReason.multipleGarments,
-      'unclear' => RejectReason.unclearPhoto,
-      _ => RejectReason.notAGarment,
-    };
   }
 
   /// Start over with another photo (the job is dropped; a recovery record
@@ -420,11 +326,4 @@ class AddItemController extends Notifier<AddItemState> {
     _hash = null;
     state = const AddItemState();
   }
-
-  static RejectReason _fromPreparation(PreparationError e) => switch (e) {
-    PreparationError.tooSmall => RejectReason.tooSmall,
-    PreparationError.tooLarge => RejectReason.tooLarge,
-    PreparationError.unreadable => RejectReason.unreadable,
-    PreparationError.orientation => RejectReason.orientation,
-  };
 }

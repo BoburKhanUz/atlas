@@ -12,6 +12,7 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
 import '../providers.dart';
 import 'add_item_controller.dart';
+import 'batch_add_controller.dart';
 import 'wardrobe_messages.dart';
 
 /// Add a garment (the owner's mockup `design/m5-add-item.png`): camera or
@@ -26,17 +27,35 @@ class AddItemScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final s = ref.watch(addItemControllerProvider);
     final c = ref.read(addItemControllerProvider.notifier);
+    final batch = ref.watch(batchAddProvider);
+    final b = ref.read(batchAddProvider.notifier);
     // Accepted: the wardrobe shows the photo while it is analysed.
     ref.listen(addItemControllerProvider.select((s) => s.phase), (_, phase) {
       if (phase == AddPhase.sent) context.go(AtlasRoutes.wardrobe);
+    });
+    // Every photo of a batch accepted: nothing to explain.
+    ref.listen(batchAddProvider.select((s) => s.allAdded), (_, all) {
+      if (!all) return;
+      b.closed();
+      c.closed();
+      context.go(AtlasRoutes.wardrobe);
     });
     return PopScope(
       // Back while preparing just leaves (nothing was sent). Back while
       // uploading or saving cancels first; the server may already have
       // accepted the photo, so the wardrobe reloads when this screen closes.
-      canPop: !s.busy || s.phase == AddPhase.preparing,
+      // A batch is cancelled the same way (after the photo being sent).
+      canPop: (!s.busy || s.phase == AddPhase.preparing) && !batch.busy,
       onPopInvokedWithResult: (didPop, _) {
-        if (didPop) return c.closed();
+        if (didPop) {
+          b.closed();
+          return c.closed();
+        }
+        if (batch.busy) {
+          // The summary says what was added; back again leaves.
+          b.cancel();
+          return;
+        }
         if (!s.busy) return;
         c.cancel();
         // Leave once the cancel has settled the state; never retried per
@@ -65,6 +84,7 @@ class AddItemScreen extends ConsumerWidget {
                       stops: [0, rect.height == 0 ? 0 : (AtlasSpacing.md / rect.height).clamp(0, 1)],
                     ).createShader(rect),
                     child: switch (s.phase) {
+                      _ when batch.active => _Batch(state: batch),
                       AddPhase.choose => _Choose(onPick: c.pick),
                       AddPhase.preparing => const Center(
                         child: _Padded(
@@ -111,9 +131,16 @@ class _Header extends StatelessWidget {
                 Navigator.of(context).maybePop();
                 return;
               }
-              final c = ProviderScope.containerOf(context).read(addItemControllerProvider.notifier);
+              final container = ProviderScope.containerOf(context);
+              final c = container.read(addItemControllerProvider.notifier);
               c.cancel();
               c.closed();
+              final b = container.read(batchAddProvider.notifier);
+              if (container.read(batchAddProvider).busy) {
+                b.cancel();
+                return; // the summary says what was added; back again leaves
+              }
+              b.closed();
               context.go(AtlasRoutes.wardrobe);
             },
           ),
@@ -315,13 +342,16 @@ class _SourceRow extends StatelessWidget {
 /// A progress card: the sparkle, the step, the share done (when known) and
 /// a violet bar; read aloud as it changes.
 class _ProgressCard extends StatelessWidget {
-  const _ProgressCard({super.key, required this.label, this.value});
+  const _ProgressCard({super.key, required this.label, this.value, this.showPercent = true});
   final String label;
   final double? value;
 
+  /// False when [label] already counts the steps ("Rasm 2 / 5").
+  final bool showPercent;
+
   @override
   Widget build(BuildContext context) {
-    final percent = value == null ? null : '${(value! * 100).round()}%';
+    final percent = value == null || !showPercent ? null : '${(value! * 100).round()}%';
     final style = Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700);
     return Semantics(
       liveRegion: true,
@@ -500,6 +530,168 @@ class _Upload extends ConsumerWidget {
               ),
             ],
           },
+        ],
+      ),
+    );
+  }
+}
+
+/// Several gallery photos (docs/plan/R1.md): the progress while they are
+/// sent, then what was added and why the others were not.
+class _Batch extends ConsumerWidget {
+  const _Batch({required this.state});
+  final BatchAddState state;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final b = ref.read(batchAddProvider.notifier);
+    final text = Theme.of(context).textTheme;
+    final total = state.items.length;
+    final title = text.headlineSmall?.copyWith(fontWeight: FontWeight.w800);
+    if (state.busy) {
+      final current = state.current;
+      return _Scroll(
+        children: [
+          Text(WardrobeMessages.batchTitle(total), textAlign: TextAlign.center, style: title),
+          const SizedBox(height: AtlasSpacing.lg),
+          // The photo being sent, small: which one "3 / 7" is.
+          if (current != null) ...[
+            Center(
+              child: DecoratedBox(
+                decoration: const BoxDecoration(
+                  color: AtlasColors.surface,
+                  borderRadius: AtlasCards.shape,
+                  boxShadow: AtlasShadows.tile,
+                ),
+                child: ClipRRect(
+                  borderRadius: AtlasCards.shape,
+                  child: ColoredBox(
+                    color: AtlasColors.cutout,
+                    child: Image.memory(
+                      current,
+                      key: const Key('batch.current'),
+                      height: _batchPhoto,
+                      width: _batchPhoto,
+                      cacheHeight: (_batchPhoto * MediaQuery.devicePixelRatioOf(context)).round(),
+                      fit: BoxFit.contain,
+                      gaplessPlayback: true,
+                      excludeFromSemantics: true,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: AtlasCards.gap),
+          ],
+          _ProgressCard(
+            key: const Key('batch.progress'),
+            label: state.stopping
+                ? WardrobeMessages.batchStopping
+                : state.phase == BatchPhase.waiting
+                ? WardrobeMessages.batchWaiting
+                : WardrobeMessages.batchSending(state.position, total),
+            value: total == 0 ? null : state.handled / total,
+            showPercent: false,
+          ),
+          if (!state.stopping) ...[
+            const SizedBox(height: AtlasSpacing.xs),
+            _TextAction(key: const Key('batch.cancel'), label: 'Bekor qilish', onPressed: b.cancel),
+          ],
+        ],
+      );
+    }
+    final problems = [
+      for (final (i, item) in state.items.indexed)
+        if (item.status != BatchItemStatus.added) (i, item),
+    ];
+    return _Scroll(
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            WardrobeMessages.batchSummary(state.added, total),
+            key: const Key('batch.summary'),
+            textAlign: TextAlign.center,
+            style: title,
+          ),
+        ),
+        if (state.added > 0) ...[
+          const SizedBox(height: AtlasSpacing.xs),
+          Text(
+            WardrobeMessages.batchAddedNote,
+            textAlign: TextAlign.center,
+            style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+          ),
+        ],
+        const SizedBox(height: AtlasSpacing.lg),
+        if (problems.isNotEmpty || state.dropped > 0)
+          LooklyCard(
+            key: const Key('batch.problems'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (n, (i, item)) in problems.indexed) ...[
+                  if (n > 0) const SizedBox(height: AtlasSpacing.md),
+                  _Problem(label: WardrobeMessages.batchPhoto(i), message: WardrobeMessages.batchItem(item)),
+                ],
+                if (state.dropped > 0) ...[
+                  if (problems.isNotEmpty) const SizedBox(height: AtlasSpacing.md),
+                  _Problem(message: WardrobeMessages.batchDropped(state.dropped)),
+                ],
+              ],
+            ),
+          ),
+        const SizedBox(height: AtlasSpacing.lg),
+        if (state.canRetry) ...[
+          LooklyPillButton(key: const Key('batch.retry'), label: 'Qayta urinish', expand: true, onPressed: b.retry),
+          const SizedBox(height: AtlasSpacing.sm),
+        ],
+        LooklyPillButton(
+          key: const Key('batch.toWardrobe'),
+          label: 'Garderobga qaytish',
+          filled: !state.canRetry,
+          expand: true,
+          onPressed: () {
+            b.closed();
+            ref.read(addItemControllerProvider.notifier).closed();
+            context.go(AtlasRoutes.wardrobe);
+          },
+        ),
+      ],
+    );
+  }
+
+  /// The side of the photo being sent.
+  static const _batchPhoto = 144.0;
+}
+
+/// One photo of the batch that is not in the wardrobe, and why.
+class _Problem extends StatelessWidget {
+  const _Problem({this.label, required this.message});
+  final String? label;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return MergeSemantics(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(top: 2),
+            child: LucideIcon(LucideGlyph.circleAlert, size: 20, color: AtlasColors.textSecondary),
+          ),
+          const SizedBox(width: AtlasSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (label case final label?) Text(label, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                Text(message, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+              ],
+            ),
+          ),
         ],
       ),
     );
