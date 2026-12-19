@@ -234,9 +234,10 @@ class _Header extends ConsumerWidget {
   }
 }
 
-/// The violet card of today's outfit: the stylist's choice (the first
-/// candidate until it arrives) on a light platform and the way to all of
-/// them; with no clothes yet, the way to add some.
+/// The violet card of today's outfit: the stylist's choice when the result
+/// has one (a user's request without an occasion), else the first
+/// candidate, on a light platform and the way to all of them; with no
+/// clothes yet, the way to add some.
 class _TodayCard extends ConsumerWidget {
   const _TodayCard({required this.onOpen});
   final void Function({String? occasion, bool generate}) onOpen;

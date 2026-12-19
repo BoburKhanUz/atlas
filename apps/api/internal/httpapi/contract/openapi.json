@@ -3891,6 +3891,10 @@
       },
       "OutfitGenerateRequest": {
         "properties": {
+          "automatic": {
+            "description": "Home's own request for today's outfit, which no user asked for (owner decision 2026-12-19): the outfits are the engine's, the stylist is not asked for a choice (pickId null) and no unit of the day's outfit limit is taken. Omitted or false: a user's request",
+            "type": "boolean"
+          },
           "lat": {
             "anyOf": [
               {

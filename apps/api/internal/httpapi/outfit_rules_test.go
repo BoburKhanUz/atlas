@@ -91,6 +91,33 @@ func FuzzOutfitBodies(f *testing.F) {
 	})
 }
 
+// Home's own request carries automatic (owner decision 2026-12-19): true
+// or false is kept as it is, anything else is refused as isSaved is, and a
+// body without it is a user's request as before.
+func TestTheAutomaticMarkOfAGenerationIsABoolean(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ name, body, want, message string }{
+		{"true", `{"automatic":true}`, `{"automatic":true}`, ""},
+		{"false with an occasion", `{"occasion":"date","automatic":false}`, `{"automatic":false,"occasion":"date"}`, ""},
+		{"absent", `{"seed":3}`, `{"seed":3}`, ""},
+		{"null", `{"automatic":null}`, "", "Noto‘g‘ri kirish: kutilgan boolean, qabul qilingan null"},
+		{"a string", `{"automatic":"yes"}`, "", "Noto‘g‘ri kirish: kutilgan boolean, qabul qilingan string"},
+		{"a number", `{"automatic":1}`, "", "Noto‘g‘ri kirish: kutilgan boolean, qabul qilingan raqam"},
+	} {
+		got, err := httpapi.OutfitGenerateBody([]byte(c.body))
+		if c.message == "" {
+			if err != nil || string(got) != c.want {
+				t.Errorf("%s: %s %v, want %s", c.name, got, err, c.want)
+			}
+			continue
+		}
+		if err == nil || err.Code != "VALIDATION_ERROR" || err.Status() != 400 || err.Message != c.message ||
+			len(err.Details) != 1 || err.Details[0].Path != "automatic" || err.Details[0].Message != c.message {
+			t.Errorf("%s: %s %+v, want the refusal %q", c.name, got, err, c.message)
+		}
+	}
+}
+
 // The canonical coordinates are what the cache key is made from: a
 // coordinate written in another way is the same coordinate.
 func TestCoordinatesAreWrittenOneWay(t *testing.T) {

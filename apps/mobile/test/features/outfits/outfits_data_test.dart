@@ -184,6 +184,11 @@ void main() {
     test('an unknown occasion is never sent', () async {
       expect(await body((r) => r.generate(occasion: 'party', seed: 1)), {'seed': 1, 'topN': 3});
     });
+
+    test('Home\'s own request is marked automatic; a user\'s request carries no mark', () async {
+      expect(await body((r) => r.generate(seed: 1, automatic: true)), {'automatic': true, 'seed': 1, 'topN': 3});
+      expect(await body((r) => r.generate(seed: 1, automatic: false)), {'seed': 1, 'topN': 3});
+    });
   });
 
   group('Phase 4.4 fields', () {

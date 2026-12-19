@@ -60,16 +60,19 @@ class OutfitsRepository {
 
   /// Candidates from the backend. Weather: [weather] when the app already
   /// has it, else [location] (rounded) for the server to look it up, else
-  /// none.
+  /// none. [automatic]: Home's own request, which asks the stylist for no
+  /// choice and costs nothing of the day's limit (sent only when true).
   Future<GeneratedOutfits> generate({
     String? occasion,
     RoundedLocation? location,
     WeatherFields? weather,
     required int seed,
     int topN = 3,
+    bool automatic = false,
   }) {
     final request = gen.OutfitGenerateRequest(
       (b) => b
+        ..automatic = automatic ? true : null
         ..occasion = outfitOccasions.contains(occasion)
             ? gen.OutfitGenerateRequestOccasionEnum.valueOf(occasion!)
             : null

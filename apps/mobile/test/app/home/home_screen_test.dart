@@ -164,7 +164,12 @@ void main() {
         expect(h.backend.calls(homeGenerate), 1);
         await tap(tester, find.byKey(const Key('home.occasion.work')));
         expect(h.backend.calls(homeGenerate), 2, reason: 'the tap is not swallowed by the automatic request');
-        expect((jsonDecode(h.backend.to(homeGenerate).last.bodyText) as Map)['occasion'], 'work');
+        final bodies = [for (final r in h.backend.to(homeGenerate)) jsonDecode(r.bodyText) as Map];
+        expect(bodies.last['occasion'], 'work');
+        // Home's own request asks the stylist for no choice and costs nothing
+        // (owner decision 2026-12-19); the user's tap is an ordinary request.
+        expect(bodies.first['automatic'], isTrue);
+        expect(bodies.last.containsKey('automatic'), isFalse);
         gate.open(); // the automatic answer arrives last
         await settle(tester);
         final s = c.read(generateControllerProvider);
@@ -193,14 +198,21 @@ void main() {
       expect([for (final i in images) i.itemId], ['top1', 'bottom1', 'shoes1']);
     });
 
-    testWidgets('today\'s outfit switches to the stylist\'s choice when it arrives', (tester) async {
+    // Home's own request never has a choice (the server asks the stylist
+    // only for a user's request); a user's request without an occasion
+    // ("Boshqa variant") becomes today's outfit, and its choice is shown.
+    testWidgets('today\'s outfit switches to the stylist\'s choice of a user\'s request when it arrives', (
+      tester,
+    ) async {
       final (h, c) = await pumpHome(
         tester,
-        generate: JsonReply(200, generateJson(pickId: 'p1')),
-        before: (h) => h.backend.script(P.pick('p1'), [
-          JsonReply(200, pickJson('pending')),
-          JsonReply(200, pickJson('done', tempId: 't2', explanation: 'Ikkinchisi mosroq.')),
-        ]),
+        before: (h) {
+          h.backend.script(homeGenerate, [JsonReply(200, generateJson()), JsonReply(200, generateJson(pickId: 'p1'))]);
+          h.backend.script(P.pick('p1'), [
+            JsonReply(200, pickJson('pending')),
+            JsonReply(200, pickJson('done', tempId: 't2', explanation: 'Ikkinchisi mosroq.')),
+          ]);
+        },
       );
       List<String> shown() => [
         for (final i in tester.widgetList<GeneratedItemImage>(
@@ -208,6 +220,11 @@ void main() {
         ))
           i.itemId,
       ];
+      expect(shown(), ['top1', 'bottom1', 'shoes1'], reason: 'Home\'s own answer: the first outfit');
+      expect(h.backend.calls(P.pick('p1')), 0);
+      unawaited(c.read(generateControllerProvider.notifier).generate());
+      await settle(tester);
+      expect((jsonDecode(h.backend.to(homeGenerate).last.bodyText) as Map).containsKey('automatic'), isFalse);
       await tester.pump(const Duration(seconds: 3));
       await settle(tester);
       expect(h.backend.calls(P.pick('p1')), 2);
@@ -222,7 +239,9 @@ void main() {
       unawaited(c.read(wardrobeListProvider.notifier).refresh());
       await settle(tester);
       expect(h.backend.calls(homeGenerate), 1);
-      expect((jsonDecode(h.backend.to(homeGenerate).single.bodyText) as Map)['occasion'], isNull);
+      final body = jsonDecode(h.backend.to(homeGenerate).single.bodyText) as Map;
+      expect(body['occasion'], isNull);
+      expect(body['automatic'], isTrue);
       expect(c.read(generateControllerProvider).occasion, 'wedding', reason: 'the user\'s choice stays');
     });
 
@@ -263,6 +282,7 @@ void main() {
       c.read(wardrobeListProvider.notifier).insert(itemFrom(itemJson('new')));
       await settle(tester);
       expect(h.backend.calls(homeGenerate), 2);
+      expect((jsonDecode(h.backend.to(homeGenerate).last.bodyText) as Map)['automatic'], isTrue);
     });
 
     testWidgets('while today\'s outfit is being made the card says so to screen readers', (tester) async {

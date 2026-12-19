@@ -28,7 +28,7 @@ func (s *Server) GenerateOutfits(ctx context.Context, request contract.GenerateO
 	if request.Body == nil {
 		return nil, errors.New("outfit generation: the gate's body rule left no body")
 	}
-	in := outfits.GenerateRequest{Seed: request.Body.Seed}
+	in := outfits.GenerateRequest{Seed: request.Body.Seed, Automatic: request.Body.Automatic != nil && *request.Body.Automatic}
 	if n := request.Body.TopN; n != nil {
 		wanted := float64(*n)
 		in.TopN = &wanted

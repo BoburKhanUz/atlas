@@ -201,8 +201,9 @@ class GenerateController extends Notifier<GenerateState> {
     // Also before every rebuild (the user changed).
     ref.onDispose(_stopPolls);
     // After the maintenance mode nothing here is thrown away: what the user
-    // has (today's outfit, candidates, their marks) cost AI calls. Only an
-    // automatic request for today's outfit that met the mode may run again.
+    // has (today's outfit, candidates, their marks) may have cost AI calls
+    // (a user's request asks for the stylist's choice). Only an automatic
+    // request for today's outfit that met the mode may run again.
     ref.listen(userDataReloadsProvider, (_, _) => _afterMaintenance());
     _request++;
     _todayAskedAt = null;
@@ -223,8 +224,11 @@ class GenerateController extends Notifier<GenerateState> {
   /// Generate (also "Boshqa variant": always a new seed). A user's request
   /// may ask for the location (the system prompt at most once per session)
   /// and replaces an automatic one still running; an automatic one
-  /// ([interactive] false: today's outfit on Home) has no occasion and uses
-  /// only what is already known about the weather.
+  /// ([interactive] false: today's outfit on Home) has no occasion, uses
+  /// only what is already known about the weather, and is sent as
+  /// automatic: the server answers with the engine's outfits, asks the
+  /// stylist for no choice and takes nothing of the day's limit (owner
+  /// decision 2026-12-19).
   Future<void> generate({bool interactive = true}) async {
     if (_userRequestRunning || (!interactive && state.phase == GeneratePhase.generating)) return;
     final request = ++_request;
@@ -240,6 +244,7 @@ class GenerateController extends Notifier<GenerateState> {
         weather: current == null ? null : weatherFieldsOf(current),
         location: weather.location, // sent only when there is no weather object
         seed: ref.read(outfitSeedProvider)(),
+        automatic: !interactive,
       );
       if (!ref.mounted || request != _request) return;
       state = state.copyWith(
@@ -267,7 +272,7 @@ class GenerateController extends Notifier<GenerateState> {
   /// Today's outfit on Home, asked for without the user: once per run of
   /// the app, when the wardrobe has [wardrobeCount] clothes. Asked again
   /// only when no outfit could be made from fewer clothes than there are
-  /// now (such an answer costs no AI call). It waits for the weather Home
+  /// now (an automatic request never costs an AI call). It waits for the weather Home
   /// is loading, never asks for the location, and gives way to the user's
   /// own requests.
   Future<void> requestTodaysOutfit({required int wardrobeCount}) async {

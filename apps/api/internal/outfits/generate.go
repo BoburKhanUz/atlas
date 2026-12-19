@@ -81,6 +81,10 @@ type GenerateRequest struct {
 	// Seed picks a window of the best outfits ("another option"); TopN is
 	// how many are wanted (DefaultTopN when nil).
 	Seed, TopN *float64
+	// Automatic: Home asked for today's outfit, no user did. The stylist is
+	// not asked for a choice and no unit of the day's limit is taken (owner
+	// decision 2026-12-19): the outfits are the engine's.
+	Automatic bool
 }
 
 // Generated is the answer: the outfits, or why there are none.
@@ -205,7 +209,11 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 		}
 		generated.Outfits = append(generated.Outfits, outfit)
 	}
-	pickID, recorded := s.picker.ask(ctx, userID, request.Occasion, result.Outfits, in.Occasion, result.Weather, data.colors)
+	var pickID *string
+	recorded := false
+	if !request.Automatic {
+		pickID, recorded = s.picker.ask(ctx, userID, request.Occasion, result.Outfits, in.Occasion, result.Weather, data.colors)
+	}
 	generated.PickID = pickID
 	if !recorded {
 		s.record(ctx, userID, request.Occasion, len(generated.Outfits))

@@ -621,7 +621,7 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   charged when the model looked), `INVALID_IMAGE` (422).
 - **The stylist's choice among the outfits** (`outfits.Picker`, B12-2): the answer is
   always the engine's order and texts. When the model may be asked (switch, rollout,
-  real provider, the day's unit of 30 taken), the generation's record keeps what it is
+  real provider, the day's unit of 10 taken), the generation's record keeps what it is
   asked with the choice pending, in one transaction with its job, and the answer
   carries `pickId`. The job asks the model to choose one of the engine's candidates
   (O1…On: catalog values only, never ids) and explain it; one correction after an
@@ -630,6 +630,9 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   `GET /api/v1/outfits/picks/{id}` reads it for its user for a day (404 otherwise); the
   hourly cleanup clears it after a day. The mock, the rollout, the switch, the quota or
   two of the user's choices already waiting give no choice (`pickId` null): generation never fails because of it.
+  Home's own request for today's outfit (`automatic: true`, owner decision 2026-12-19)
+  never asks: no unit is taken, nothing is told to the monitoring, and the generation
+  is recorded as a plain one.
 - **Stylist chat** (`stylist.Service`, `POST /api/v1/stylist/chat`, B12-2,
   `docs/plan/B12-2.md`): the request stores the message and the worker answers it.
   - *Admission* (`Accept`): the conversation's owner (else 404, never a new one),

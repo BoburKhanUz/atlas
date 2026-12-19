@@ -38,6 +38,11 @@ owner accepted every recommendation ("Ha hammasiga"):
 4. Google Play is opened in the company's name (an organisation account), not a personal one.
 5. The live AI check on the owner's phone (device checks A41–A42) has a cost cap of $5,
    set at the provider before the run.
+6. Home's automatic outfit is free and made without AI ("Avtomatik bepul", "AIsiz
+   bepul"): the request Home sends by itself for today's outfit is marked `automatic`,
+   and the server answers it with the engine's outfits, asks the stylist for no choice
+   and takes nothing of the day's outfit limit. The stylist chooses only for a request
+   the user made (an occasion, "Boshqa variant").
 
 | Stage | Goal | Exit criteria |
 |---|---|---|

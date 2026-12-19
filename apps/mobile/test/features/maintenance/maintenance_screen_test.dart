@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
@@ -149,7 +150,7 @@ void main() {
     for (final p in _reloaded) {
       expect(h.backend.calls(p), 2, reason: '$p is read again');
     }
-    // ...but no second AI call for an outfit the user already has.
+    // ...but no second request for an outfit the user already has.
     expect(h.backend.calls(homeGenerate), 1);
   });
 
@@ -167,6 +168,11 @@ void main() {
     await tapCheck(tester);
     expect(path(c), AtlasRoutes.home);
     expect(h.backend.calls(homeGenerate), 2);
+    expect(
+      (jsonDecode(h.backend.to(homeGenerate).last.bodyText) as Map)['automatic'],
+      isTrue,
+      reason: 'still Home\'s own request: no AI choice, nothing of the day\'s limit',
+    );
     await settle(tester);
     expect(h.backend.calls(homeGenerate), 2, reason: 'once, not again and again');
   });

@@ -196,8 +196,9 @@ func (p *Picker) admit(ctx context.Context, userID string) *quota.Charge {
 // MaxPendingPicksPerUser is how many of one user's choices may wait for the
 // stylist at once: every user's choices share the queue's few workers, so a
 // burst of generations from one account must not hold everyone else's back.
-// Two cover Home's automatic generation and the user's own; a generation
-// past them answers with no choice (pickId null) and costs no unit.
+// Two cover a user's request and a "Boshqa variant" right after it (Home's
+// automatic request asks for no choice); a generation past them answers
+// with no choice (pickId null) and costs no unit.
 const MaxPendingPicksPerUser = 2
 
 // errTooManyPicks: MaxPendingPicksPerUser of the user's choices wait.

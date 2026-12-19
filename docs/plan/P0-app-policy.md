@@ -535,7 +535,7 @@ unknown error code as `unknown`.
   `ApiErrorCode.maintenance`, `MaintenanceGate` (on at the first MAINTENANCE, from any
   request or from sign-in and registration) and `/maintenance` (message, end in Tashkent
   time, contacts, "Qayta tekshirish", a check every 60 s; the user's data is read again
-  when it ends, but today's outfit and its candidates are kept: no new AI call); priority
+  when it ends, but today's outfit and its candidates are kept: no new request); priority
   update > maintenance > the rest, and the optional sheet never covers either (closed by
   the router, it puts nothing off). Review notes left as they are: the onboarding check
   treats a MAINTENANCE answer like being offline (only that run, only for a user without

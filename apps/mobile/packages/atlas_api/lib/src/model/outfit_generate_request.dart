@@ -13,6 +13,7 @@ part 'outfit_generate_request.g.dart';
 /// OutfitGenerateRequest
 ///
 /// Properties:
+/// * [automatic] - Home's own request for today's outfit, which no user asked for (owner decision 2026-12-19): the outfits are the engine's, the stylist is not asked for a choice (pickId null) and no unit of the day's outfit limit is taken. Omitted or false: a user's request
 /// * [lat]
 /// * [lon]
 /// * [occasion]
@@ -21,6 +22,10 @@ part 'outfit_generate_request.g.dart';
 /// * [weather]
 @BuiltValue()
 abstract class OutfitGenerateRequest implements Built<OutfitGenerateRequest, OutfitGenerateRequestBuilder> {
+  /// Home's own request for today's outfit, which no user asked for (owner decision 2026-12-19): the outfits are the engine's, the stylist is not asked for a choice (pickId null) and no unit of the day's outfit limit is taken. Omitted or false: a user's request
+  @BuiltValueField(wireName: r'automatic')
+  bool? get automatic;
+
   @BuiltValueField(wireName: r'lat')
   num? get lat;
 
@@ -64,6 +69,10 @@ class _$OutfitGenerateRequestSerializer implements PrimitiveSerializer<OutfitGen
     OutfitGenerateRequest object, {
     FullType specifiedType = FullType.unspecified,
   }) sync* {
+    if (object.automatic != null) {
+      yield r'automatic';
+      yield serializers.serialize(object.automatic, specifiedType: const FullType(bool));
+    }
     if (object.lat != null) {
       yield r'lat';
       yield serializers.serialize(object.lat, specifiedType: const FullType.nullable(num));
@@ -114,6 +123,10 @@ class _$OutfitGenerateRequestSerializer implements PrimitiveSerializer<OutfitGen
       final key = serializedList[i] as String;
       final value = serializedList[i + 1];
       switch (key) {
+        case r'automatic':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.automatic = valueDes;
+          break;
         case r'lat':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(num)) as num?;
           if (valueDes == null) continue;

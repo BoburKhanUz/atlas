@@ -381,6 +381,54 @@ func TestTheDaysChoicesAreLimitedWithoutARefusal(t *testing.T) {
 	}
 }
 
+// Home's own request for today's outfit (automatic, owner decision
+// 2026-12-19) gets the engine's outfits with no choice: the stylist is not
+// asked, no unit of the day is taken and nothing is told to the monitoring;
+// the generation is recorded as a plain one. With one unit left, the user's
+// own request after it still gets its choice.
+func TestHomesAutomaticRequestAsksForNoChoiceAndTakesNoUnit(t *testing.T) {
+	t.Parallel()
+	w := newPickWorld(t, pickOptions{}, ranks([]string{"O3", "O1", "O2"}, modelExplanation))
+	limit, _ := quota.Limit(ai.OutfitExplanation)
+	w.exec(`INSERT INTO "AiUsage" ("id","userId","feature","day","count","updatedAt") VALUES ('u1', $1, 'outfit_explanation', (atlas_now() + interval '5 hours')::date, $2, now())`, w.user, limit-1)
+
+	got := w.do(generateCall(w.m, map[string]any{"occasion": "date", "automatic": true}))
+	if got.status != http.StatusOK {
+		t.Fatalf("generate: %d %s", got.status, got.raw)
+	}
+	w.answered(got, w.engineAnswer(nil))
+	w.pickAll()
+	if len(w.provider.asked()) != 0 || w.choicesToday() != limit-1 {
+		t.Errorf("automatic: asked %d times, %d counted", len(w.provider.asked()), w.choicesToday())
+	}
+	// As Home sends it: no occasion.
+	got = w.do(generateCall(w.m, map[string]any{"automatic": true}))
+	if got.status != http.StatusOK || got.body["pickId"] != nil || len(got.body["outfits"].([]any)) == 0 {
+		t.Fatalf("automatic without an occasion: %d %s", got.status, got.raw)
+	}
+	w.pickAll()
+	if len(w.provider.asked()) != 0 || w.choicesToday() != limit-1 {
+		t.Errorf("automatic without an occasion: asked %d times, %d counted", len(w.provider.asked()), w.choicesToday())
+	}
+	if requests := w.events(ai.EventRequest); len(requests) != 0 {
+		t.Errorf("automatic told the monitoring: %v", requests)
+	}
+	if n := query[int](w.api, `SELECT count(*)::int FROM "OutfitGeneration" WHERE "userId" = $1 AND "pickId" IS NULL AND "outfits" > 0`, w.user); n != 2 {
+		t.Errorf("%d plain records", n)
+	}
+
+	got = w.do(generateCall(w.m, map[string]any{"occasion": "date", "automatic": false}))
+	id, _ := got.body["pickId"].(string)
+	if got.status != http.StatusOK || id == "" {
+		t.Fatalf("the user's request: %d %s", got.status, got.raw)
+	}
+	w.pickAll()
+	w.chose(id, "done", w.tempID(2), modelExplanation)
+	if len(w.provider.asked()) != 1 || w.choicesToday() != limit {
+		t.Errorf("the user's request: asked %d times, %d counted", len(w.provider.asked()), w.choicesToday())
+	}
+}
+
 func TestTheRolloutAndTheMockAskForNoChoice(t *testing.T) {
 	t.Parallel()
 	w := newPickWorld(t, pickOptions{rollout: &config.AIRollout{Stylist: true, Vision: true, Outfit: false, Percent: 100}}, ranks([]string{"O1", "O2", "O3"}, modelExplanation))

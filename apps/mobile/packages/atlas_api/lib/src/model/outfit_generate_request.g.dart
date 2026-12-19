@@ -98,6 +98,8 @@ class _$OutfitGenerateRequestOccasionEnumSerializer implements PrimitiveSerializ
 
 class _$OutfitGenerateRequest extends OutfitGenerateRequest {
   @override
+  final bool? automatic;
+  @override
   final num? lat;
   @override
   final num? lon;
@@ -113,7 +115,8 @@ class _$OutfitGenerateRequest extends OutfitGenerateRequest {
   factory _$OutfitGenerateRequest([void Function(OutfitGenerateRequestBuilder)? updates]) =>
       (OutfitGenerateRequestBuilder()..update(updates))._build();
 
-  _$OutfitGenerateRequest._({this.lat, this.lon, this.occasion, this.seed, this.topN, this.weather}) : super._();
+  _$OutfitGenerateRequest._({this.automatic, this.lat, this.lon, this.occasion, this.seed, this.topN, this.weather})
+    : super._();
   @override
   OutfitGenerateRequest rebuild(void Function(OutfitGenerateRequestBuilder) updates) =>
       (toBuilder()..update(updates)).build();
@@ -125,6 +128,7 @@ class _$OutfitGenerateRequest extends OutfitGenerateRequest {
   bool operator ==(Object other) {
     if (identical(other, this)) return true;
     return other is OutfitGenerateRequest &&
+        automatic == other.automatic &&
         lat == other.lat &&
         lon == other.lon &&
         occasion == other.occasion &&
@@ -136,6 +140,7 @@ class _$OutfitGenerateRequest extends OutfitGenerateRequest {
   @override
   int get hashCode {
     var _$hash = 0;
+    _$hash = $jc(_$hash, automatic.hashCode);
     _$hash = $jc(_$hash, lat.hashCode);
     _$hash = $jc(_$hash, lon.hashCode);
     _$hash = $jc(_$hash, occasion.hashCode);
@@ -149,6 +154,7 @@ class _$OutfitGenerateRequest extends OutfitGenerateRequest {
   @override
   String toString() {
     return (newBuiltValueToStringHelper(r'OutfitGenerateRequest')
+          ..add('automatic', automatic)
           ..add('lat', lat)
           ..add('lon', lon)
           ..add('occasion', occasion)
@@ -161,6 +167,10 @@ class _$OutfitGenerateRequest extends OutfitGenerateRequest {
 
 class OutfitGenerateRequestBuilder implements Builder<OutfitGenerateRequest, OutfitGenerateRequestBuilder> {
   _$OutfitGenerateRequest? _$v;
+
+  bool? _automatic;
+  bool? get automatic => _$this._automatic;
+  set automatic(bool? automatic) => _$this._automatic = automatic;
 
   num? _lat;
   num? get lat => _$this._lat;
@@ -193,6 +203,7 @@ class OutfitGenerateRequestBuilder implements Builder<OutfitGenerateRequest, Out
   OutfitGenerateRequestBuilder get _$this {
     final $v = _$v;
     if ($v != null) {
+      _automatic = $v.automatic;
       _lat = $v.lat;
       _lon = $v.lon;
       _occasion = $v.occasion;
@@ -223,6 +234,7 @@ class OutfitGenerateRequestBuilder implements Builder<OutfitGenerateRequest, Out
       _$result =
           _$v ??
           _$OutfitGenerateRequest._(
+            automatic: automatic,
             lat: lat,
             lon: lon,
             occasion: occasion,

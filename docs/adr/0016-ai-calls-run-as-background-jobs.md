@@ -26,6 +26,9 @@ and done by the worker (`lookly worker`) as a River job on its own queue:
 | Stylist's answer | `POST /stylist/chat` → 202 with the stored message (`answering`) | `stylist`, 8, 3 | the conversation; `POST /stylist/messages/{id}/retry` on the last failed message |
 | Stylist's choice among the outfits | `POST /outfits/generate` → 200 with the engine's outfits and a `pickId` | `outfit_pick`, 4, 2 | `GET /outfits/picks/{id}` (`pending`, `done`, `none`) |
 
+Home's own request for today's outfit (`automatic: true`, owner decision 2026-12-19)
+asks for no choice: it gets the engine's outfits with `pickId` null and takes no unit.
+
 - **Admission does every immediate refusal** (ownership, the switch, the rollout, the
   day's limit, the per-user count at once) and takes the day's unit in the request,
   before the one transaction that stores the work and inserts its job; a failed

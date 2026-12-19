@@ -194,7 +194,8 @@ func (v *validation) snapshot(out map[string]any, complete bool) {
 }
 
 // OutfitGenerateBody is the body of POST /api/v1/outfits/generate: every
-// member optional; the occasion, the weather and the coordinates may be null.
+// member optional; the occasion, the weather and the coordinates may be null;
+// automatic is a boolean.
 func OutfitGenerateBody(raw []byte) ([]byte, *apierr.Error) {
 	v, err := readObject(raw)
 	if err != nil {
@@ -207,6 +208,7 @@ func OutfitGenerateBody(raw []byte) ([]byte, *apierr.Error) {
 	v.put(out, "lon", numRule{nullable: true, bounded: true, min: -180, max: 180})
 	v.put(out, "seed", numRule{})
 	v.put(out, "topN", numRule{whole: true, bounded: true, min: 1, max: 5})
+	v.boolean(out, "automatic")
 	return v.result(out)
 }
 
