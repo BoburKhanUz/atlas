@@ -16,6 +16,7 @@ import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/phone_code_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/phone_sign_in_screen.dart';
+import 'package:atlas_mobile/features/auth/presentation/register_screen.dart';
 import 'package:atlas_mobile/features/auth/providers.dart';
 import 'package:atlas_mobile/features/legal/presentation/legal_document_screen.dart';
 import 'package:dio/dio.dart' show DioExceptionType;
@@ -175,6 +176,44 @@ void main() {
       await tester.tapOnText(find.textRange.ofSubstring('Maxfiylik siyosatiga'));
       await app.transition();
       expect(shown(), LegalDocumentKind.privacy);
+    });
+  });
+
+  group('the registration screen (design/m8-register-short.jpg)', () {
+    Future<void> openRegister(PhoneSignInApp app) async {
+      await app.tap(_key('login.toRegister'));
+      expect(find.byType(RegisterScreen), findsOneWidget);
+    }
+
+    testWidgets('SMS sign-in off: no "yoki" and no phone button', (tester) async {
+      final app = PhoneSignInApp(tester);
+      await app.start(smsOn: false);
+      await openRegister(app);
+      expect(_key('register.phone'), findsNothing);
+      expect(find.text('Telefon raqam bilan'), findsNothing);
+      expect(find.text('yoki'), findsNothing);
+    });
+
+    testWidgets('SMS sign-in on: "yoki" and "Telefon raqam bilan" under "Davom etish" open the phone screen', (
+      tester,
+    ) async {
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      await openRegister(app);
+      final button = _key('register.phone');
+      expect(button, findsOneWidget);
+      expect(find.descendant(of: button, matching: find.text('Telefon raqam bilan')), findsOneWidget);
+      expect(tester.widget<LooklyPillButton>(button).glyph, LucideGlyph.smartphone);
+      expect(find.text('yoki'), findsOneWidget);
+      expect(tester.getTopLeft(button).dy, greaterThan(tester.getBottomLeft(_key('register.submit')).dy));
+      expect(
+        tester.getTopLeft(_key('register.toLogin')).dy,
+        greaterThan(tester.getBottomLeft(button).dy),
+        reason: '"Hisobingiz bormi? Kirish" last',
+      );
+      await app.tap(button);
+      expect(find.byType(PhoneSignInScreen), findsOneWidget);
+      expect(app.path, AtlasRoutes.phoneSignIn);
     });
   });
 

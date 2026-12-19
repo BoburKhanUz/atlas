@@ -93,31 +93,67 @@ void main() {
     expect(find.byTooltip('Parolni yashirish'), findsOneWidget);
   });
 
-  testWidgets('registration: the fields and the birth date on the card, one consent box below, back to sign-in', (
-    tester,
-  ) async {
+  testWidgets('registration (design/m8-register-short.jpg): the logo row and the rack, labelled fields with no card '
+      'and no name, one consent box, "Davom etish", back to sign-in', (tester) async {
     await pumpSignedOut(tester);
     await openRegister(tester);
+    final screen = find.byType(RegisterScreen);
+    // The top: a plain back chevron and the Lookly logo on one row, the rack under them.
+    final logo = find.byKey(const Key('register.logo'));
+    expect(logo, findsOneWidget);
+    expect(find.descendant(of: logo, matching: find.text('Lookly')), findsOneWidget);
+    expect(find.descendant(of: screen, matching: find.byType(RoundIconButton)), findsNothing);
+    final back = find.byKey(const Key('auth.back'));
+    expect(tester.getCenter(back).dy, moreOrLessEquals(tester.getCenter(logo).dy, epsilon: 2));
+    expect(tester.getSize(back).height, greaterThanOrEqualTo(48));
+    final rack = find.byKey(const Key('register.illustration'));
+    expect(rack, findsOneWidget);
+    expect(tester.getTopLeft(rack).dy, greaterThan(tester.getBottomLeft(logo).dy));
+    expect(tester.getTopLeft(find.text('Hisob yaratish')).dy, greaterThan(tester.getBottomLeft(rack).dy));
+    expect(find.text('Bir daqiqada tayyor — birinchi obrazingiz sizni kutmoqda.'), findsOneWidget);
+    // The fields on the page itself, each under its name; no name field.
+    expect(find.descendant(of: screen, matching: find.byType(LooklyCard)), findsNothing);
+    expect(find.byKey(const Key('register.name')), findsNothing);
+    expect(find.text('Ism (ixtiyoriy)'), findsNothing);
+    for (final (label, key) in [
+      ('Email', 'register.email'),
+      ('Parol', 'register.password'),
+      ('Tug‘ilgan sana (ixtiyoriy)', 'register.birthDate'),
+    ]) {
+      final title = find.descendant(of: screen, matching: find.text(label));
+      expect(title, findsOneWidget, reason: label);
+      final field = find.byKey(Key(key));
+      expect(tester.getBottomLeft(title).dy, lessThanOrEqualTo(tester.getTopLeft(field).dy), reason: '$label above');
+      expect(tester.getTopLeft(field).dy - tester.getBottomLeft(title).dy, lessThan(16), reason: '$label close');
+    }
+    expect(find.text('Tug‘ilgan sanani tanlang'), findsOneWidget);
+    // A screen reader reads each name as its field's own, once.
+    final semantics = tester.ensureSemantics();
+    for (final (label, key) in [('Email', 'register.email'), ('Parol', 'register.password')]) {
+      expect(find.bySemanticsLabel(label), findsOneWidget, reason: label);
+      final node = tester.getSemantics(find.descendant(of: find.byKey(Key(key)), matching: find.byType(EditableText)));
+      expect(node.label, label, reason: '$label names the field itself');
+      expect(node.getSemanticsData().flagsCollection.isTextField, isTrue, reason: '$label on the text field');
+    }
+    expect(find.bySemanticsLabel('Tug‘ilgan sana (ixtiyoriy)'), findsOneWidget);
+    semantics.dispose();
     expect(
       glyphsIn(tester, RegisterScreen),
-      containsAll({LucideGlyph.userRound, LucideGlyph.mail, LucideGlyph.lock, LucideGlyph.calendar}),
+      containsAll({LucideGlyph.chevronLeft, LucideGlyph.mail, LucideGlyph.lock, LucideGlyph.calendar}),
     );
-    final card = find.descendant(of: find.byType(RegisterScreen), matching: find.byType(LooklyCard));
-    for (final key in ['register.name', 'register.email', 'register.password', 'register.birthDate']) {
-      expect(
-        find.descendant(of: card, matching: find.byKey(Key(key))),
-        findsOneWidget,
-        reason: key,
-      );
-    }
-    expect(find.descendant(of: card, matching: find.byKey(const Key('password.rule.length'))), findsOneWidget);
-    expect(find.descendant(of: card, matching: find.byKey(const Key('register.consent'))), findsNothing);
-    expect(find.byType(Checkbox), findsOneWidget, reason: 'the 18+ box is gone');
+    expect(glyphsIn(tester, RegisterScreen), isNot(contains(LucideGlyph.userRound)));
+    expect(find.byKey(const Key('password.rule.length')), findsOneWidget);
+    expect(find.byType(Checkbox), findsOneWidget, reason: 'one consent box');
     // The box beside the sentence's first line, not halfway down it.
     final sentence = find.descendant(of: find.byKey(const Key('register.consent')), matching: find.byType(RichText));
     expect(tester.getCenter(find.byType(Checkbox)).dy, lessThan(tester.getTopLeft(sentence.first).dy + 30));
-    expect(tester.getTopLeft(find.byKey(const Key('register.consent'))).dy, greaterThan(tester.getBottomLeft(card).dy));
-    await tap(tester, find.byKey(const Key('auth.back')));
+    final submit = find.byKey(const Key('register.submit'));
+    expect(find.descendant(of: submit, matching: find.text('Davom etish')), findsOneWidget);
+    expect(
+      tester.getTopLeft(submit).dy,
+      greaterThan(tester.getBottomLeft(find.byKey(const Key('register.consent'))).dy),
+    );
+    await tap(tester, back);
     await tester.pump(const Duration(seconds: 1));
     await settle(tester);
     expect(find.byType(LoginScreen), findsOneWidget);

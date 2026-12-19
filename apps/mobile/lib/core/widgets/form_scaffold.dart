@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import 'atlas_brand.dart';
 import 'fitted_title.dart';
 import 'lookly_card.dart';
 import 'lucide_icon.dart';
@@ -9,10 +10,11 @@ import 'round_icon_button.dart';
 
 /// Shared layout of the sign-in, registration, password reset and re-consent
 /// screens (the owner's mockup `design/m5-sign-in.png`): the approved screens'
-/// violet backdrop, an optional round back button, [leading] (the Lookly mark
-/// or an icon tile), the title and the line under it centred, then [fields]
-/// on a white card and [children] below it. With [formKey] the card and the
-/// children are one form (fields on the card, checkboxes below it).
+/// violet backdrop, an optional round back button (or a [header] in its
+/// place), [leading] (the Lookly mark, an icon tile or a picture), the title
+/// and the line under it centred, then [fields] on a white card (or on the
+/// page itself, [fieldsOnCard] false) and [children] below them. With
+/// [formKey] the fields and the children are one form.
 class AuthFormScaffold extends StatelessWidget {
   const AuthFormScaffold({
     super.key,
@@ -24,7 +26,9 @@ class AuthFormScaffold extends StatelessWidget {
     this.notice,
     this.fields = const [],
     this.formKey,
-  });
+    this.header,
+    this.fieldsOnCard = true,
+  }) : assert(header == null || onBack == null, 'the header carries its own back button');
 
   final String title;
   final String subtitle;
@@ -41,6 +45,13 @@ class AuthFormScaffold extends StatelessWidget {
   final List<Widget> children;
   final GlobalKey<FormState>? formKey;
 
+  /// In place of the round back button (registration's [AuthLogoHeader]).
+  final Widget? header;
+
+  /// The fields on a white card (sign-in, reset), or each on the page under
+  /// its name (registration, `design/m8-register-short.jpg`).
+  final bool fieldsOnCard;
+
   /// A short screen or large text: the mark and the icon tile shrink so the
   /// form starts within the first screen.
   static bool compact(BuildContext context) =>
@@ -50,19 +61,20 @@ class AuthFormScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final bottom = MediaQuery.paddingOf(context).bottom;
+    final fieldColumn = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final (i, field) in fields.indexed) ...[
+          if (i > 0) SizedBox(height: fieldsOnCard ? AtlasSpacing.sm : AtlasSpacing.md),
+          field,
+        ],
+      ],
+    );
     Widget body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (fields.isNotEmpty)
-          LooklyCard(
-            padding: const EdgeInsets.all(AtlasSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (i, field) in fields.indexed) ...[if (i > 0) const SizedBox(height: AtlasSpacing.sm), field],
-              ],
-            ),
-          ),
+          fieldsOnCard ? LooklyCard(padding: const EdgeInsets.all(AtlasSpacing.sm), child: fieldColumn) : fieldColumn,
         ...children,
       ],
     );
@@ -93,7 +105,9 @@ class AuthFormScaffold extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (onBack case final back?)
+                      if (header case final h?)
+                        h
+                      else if (onBack case final back?)
                         Align(
                           alignment: Alignment.centerLeft,
                           child: RoundIconButton(
@@ -106,7 +120,7 @@ class AuthFormScaffold extends StatelessWidget {
                       else
                         const SizedBox(height: AtlasSpacing.lg),
                       if (leading case final l?) ...[const SizedBox(height: AtlasSpacing.sm), Center(child: l)],
-                      const SizedBox(height: AtlasSpacing.lg),
+                      SizedBox(height: header == null ? AtlasSpacing.lg : AtlasSpacing.sm),
                       FittedTitle(
                         title,
                         textAlign: TextAlign.center,
@@ -144,19 +158,24 @@ class AuthFormScaffold extends StatelessWidget {
   }
 }
 
-/// A field of the sign-in forms: the label inside, a Lucide icon in front,
-/// on the page's light lavender (the card around it is white).
+/// A field of the sign-in forms with a Lucide icon in front: on a white card
+/// the [label] is inside and the field light lavender; on the page itself
+/// ([label] null, its name above it: [AuthLabelledField]) the field is white
+/// with [hintText] inside.
 InputDecoration authFieldDecoration({
-  required String label,
+  String? label,
   required LucideGlyph glyph,
+  String? hintText,
   String? helperText,
   Widget? suffixIcon,
 }) => InputDecoration(
   labelText: label,
+  hintText: hintText,
   helperText: helperText,
   // A helper line wraps at a large text size instead of being cut.
   helperMaxLines: 3,
-  fillColor: AtlasColors.background,
+  // On the page: the theme's white.
+  fillColor: label == null ? null : AtlasColors.background,
   // Align: the 48 pt box the field gives the icon would otherwise stretch
   // the drawing's canvas and put the icon at its top.
   prefixIcon: Align(
@@ -170,6 +189,71 @@ InputDecoration authFieldDecoration({
   prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
   suffixIcon: suffixIcon,
 );
+
+/// Registration's top row (`design/m8-register-short.jpg`): a plain back
+/// chevron ("Orqaga", key `auth.back`) at the left and the Lookly logo
+/// ([AtlasLogo]) centred. The back button comes first for a screen reader.
+class AuthLogoHeader extends StatelessWidget {
+  const AuthLogoHeader({super.key, required this.onBack, this.logoKey});
+
+  final VoidCallback? onBack;
+  final Key? logoKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: AtlasSpacing.xxl + AtlasSpacing.xs,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Align(
+            alignment: Alignment.centerLeft,
+            child: IconButton(
+              key: const Key('auth.back'),
+              tooltip: 'Orqaga',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const LucideIcon(LucideGlyph.chevronLeft, size: 30, color: AtlasColors.ink),
+              onPressed: onBack,
+            ),
+          ),
+          AtlasLogo(key: logoKey, size: AuthFormScaffold.compact(context) ? 32 : 40),
+        ],
+      ),
+    );
+  }
+}
+
+/// The name of a field on the page, above it ("Email", "Parol").
+class AuthFieldLabel extends StatelessWidget {
+  const AuthFieldLabel(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    text,
+    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+  );
+}
+
+/// A field on the page under its name ([AuthFieldLabel]). The name is
+/// read out as the field's own: the visible line is left out of the
+/// screen reader's order.
+class AuthLabelledField extends StatelessWidget {
+  const AuthLabelledField({super.key, required this.label, required this.child});
+
+  final String label;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ExcludeSemantics(child: AuthFieldLabel(label)),
+      const SizedBox(height: AtlasSpacing.xs),
+      Semantics(label: label, child: child),
+    ],
+  );
+}
 
 /// A rounded lavender tile with a violet Lucide icon, above a title
 /// (the password reset's key).
@@ -206,8 +290,11 @@ class PasswordFormField extends StatefulWidget {
     this.helperText,
     this.onFieldSubmitted,
     this.textInputAction = TextInputAction.done,
+    this.onPage = false,
   });
 
+  /// On the page under its name ([AuthLabelledField]): no label inside.
+  final bool onPage;
   final TextEditingController controller;
   final FormFieldValidator<String> validator;
   final Iterable<String> autofillHints;
@@ -242,15 +329,24 @@ class _PasswordFormFieldState extends State<PasswordFormField> {
       autofillHints: widget.autofillHints,
       textInputAction: widget.textInputAction,
       onFieldSubmitted: widget.onFieldSubmitted,
-      decoration: authFieldDecoration(label: 'Parol', glyph: LucideGlyph.lock, helperText: widget.helperText).copyWith(
-        suffixIcon: IconButton(
-          key: const Key('password.visibility'),
-          focusNode: _eyeFocus,
-          tooltip: _visible ? 'Parolni yashirish' : 'Parolni ko‘rsatish',
-          icon: LucideIcon(_visible ? LucideGlyph.eyeOff : LucideGlyph.eye, size: 22, color: AtlasColors.textSecondary),
-          onPressed: () => setState(() => _visible = !_visible),
-        ),
-      ),
+      decoration:
+          authFieldDecoration(
+            label: widget.onPage ? null : 'Parol',
+            glyph: LucideGlyph.lock,
+            helperText: widget.helperText,
+          ).copyWith(
+            suffixIcon: IconButton(
+              key: const Key('password.visibility'),
+              focusNode: _eyeFocus,
+              tooltip: _visible ? 'Parolni yashirish' : 'Parolni ko‘rsatish',
+              icon: LucideIcon(
+                _visible ? LucideGlyph.eyeOff : LucideGlyph.eye,
+                size: 22,
+                color: AtlasColors.textSecondary,
+              ),
+              onPressed: () => setState(() => _visible = !_visible),
+            ),
+          ),
       validator: widget.validator,
     );
   }

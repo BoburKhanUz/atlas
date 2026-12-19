@@ -142,7 +142,7 @@ void main() {
       a.c.invalidate(legalDocumentsProvider);
       final running = a.c
           .read(registerControllerProvider.notifier)
-          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+          .submit(email: 'n@test.local', password: 'long-enough-pw1');
       await pumpEventQueue();
       await a.leave();
       documents.complete(JsonReply(200, legalJson()));
@@ -158,7 +158,7 @@ void main() {
       a.c.invalidate(legalDocumentsProvider);
       final running = a.c
           .read(registerControllerProvider.notifier)
-          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+          .submit(email: 'n@test.local', password: 'long-enough-pw1');
       await pumpEventQueue();
       await a.leave();
       documents.complete(JsonReply(200, legalJson()));
@@ -186,23 +186,23 @@ void main() {
       final legalLoads = a.h.backend.calls(P.legal);
       final outcome = await a.c
           .read(registerControllerProvider.notifier)
-          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1', birthDate: DateTime(2013, 12, 4));
+          .submit(email: 'n@test.local', password: 'long-enough-pw1', birthDate: DateTime(2013, 12, 4));
       expect(outcome, RegisterSubmit.tooYoung);
       expect(a.h.backend.calls(P.register), 0);
       expect(a.h.backend.calls(P.legal), legalLoads);
     });
 
-    test('13 today: registers with the loaded version, the trimmed name and the date', () async {
+    test('13 today: registers with the loaded version and the date, no name (the form asks none)', () async {
       final a = _Auth(extra: [birthDateClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 3, 4))]);
       await a.start();
       a.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
       final outcome = await a.c
           .read(registerControllerProvider.notifier)
-          .submit(name: ' Ali ', email: ' n@test.local', password: 'long-enough-pw1', birthDate: DateTime(2013, 12, 3));
+          .submit(email: ' n@test.local', password: 'long-enough-pw1', birthDate: DateTime(2013, 12, 3));
       expect(outcome, RegisterSubmit.sent);
       final body = jsonDecode(a.h.backend.to(P.register).single.bodyText) as Map<String, Object?>;
       expect(body['email'], 'n@test.local');
-      expect(body['name'], 'Ali');
+      expect(body.containsKey('name'), isFalse);
       expect(body['birthDate'], '2013-12-03');
       expect(body['acceptedLegalVersion'], '2026-10-17-draft');
       expect(a.h.session.state, isA<Authenticated>());
@@ -225,9 +225,7 @@ void main() {
           ),
         ),
       ]);
-      await a.c
-          .read(registerControllerProvider.notifier)
-          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      await a.c.read(registerControllerProvider.notifier).submit(email: 'n@test.local', password: 'long-enough-pw1');
       final legalLoads = a.h.backend.calls(P.legal);
       final s = a.c.read(registerControllerProvider);
       expect(s.error, _legalChanged);
@@ -241,9 +239,7 @@ void main() {
       final a = _Auth();
       await a.start();
       a.h.backend.script(P.register, [JsonReply(409, errorBody('CONFLICT'))]);
-      await a.c
-          .read(registerControllerProvider.notifier)
-          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      await a.c.read(registerControllerProvider.notifier).submit(email: 'n@test.local', password: 'long-enough-pw1');
       final s = a.c.read(registerControllerProvider);
       expect(s.error, 'Bu email allaqachon ro‘yxatdan o‘tgan. Kirish sahifasidan foydalaning.');
       expect(s.consentResets, 0);
@@ -255,9 +251,7 @@ void main() {
       final a = _Auth();
       await a.start();
       a.h.backend.handlers[P.register] = (_) => throw StateError('a bug');
-      await a.c
-          .read(registerControllerProvider.notifier)
-          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      await a.c.read(registerControllerProvider.notifier).submit(email: 'n@test.local', password: 'long-enough-pw1');
       final s = a.c.read(registerControllerProvider);
       expect(s.error, isNotNull);
       expect(s.loadingLegal, isFalse);
@@ -267,9 +261,7 @@ void main() {
       final a = _Auth();
       await a.start();
       a.h.backend.handlers[P.legal] = (_) => throw StateError('a bug');
-      await a.c
-          .read(registerControllerProvider.notifier)
-          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      await a.c.read(registerControllerProvider.notifier).submit(email: 'n@test.local', password: 'long-enough-pw1');
       final s = a.c.read(registerControllerProvider);
       expect(s.error, isNotNull);
       expect(s.loadingLegal, isFalse);
@@ -284,7 +276,7 @@ void main() {
       a.h.backend.script(P.register, [JsonReply(409, errorBody('CONFLICT'))]);
       final outcome = await a.c
           .read(registerControllerProvider.notifier)
-          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+          .submit(email: 'n@test.local', password: 'long-enough-pw1');
       expect(outcome, RegisterSubmit.sent);
       expect(a.h.backend.calls(P.register), 1);
     });
@@ -295,9 +287,9 @@ void main() {
       final gate = a.h.backend.gates[P.register] = Gate();
       a.h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
       final ctl = a.c.read(registerControllerProvider.notifier);
-      final first = ctl.submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+      final first = ctl.submit(email: 'n@test.local', password: 'long-enough-pw1');
       await pumpEventQueue();
-      expect(await ctl.submit(name: '', email: 'n@test.local', password: 'long-enough-pw1'), RegisterSubmit.notSent);
+      expect(await ctl.submit(email: 'n@test.local', password: 'long-enough-pw1'), RegisterSubmit.notSent);
       gate.open();
       expect(await first, RegisterSubmit.sent);
       expect(a.h.backend.calls(P.register), 1);
@@ -309,7 +301,7 @@ void main() {
       a.h.backend.handlers[P.legal] = (_) => throw StateError('a bug');
       final outcome = await a.c
           .read(registerControllerProvider.notifier)
-          .submit(name: '', email: 'n@test.local', password: 'long-enough-pw1');
+          .submit(email: 'n@test.local', password: 'long-enough-pw1');
       expect(outcome, RegisterSubmit.notSent);
       expect(a.c.read(registerControllerProvider).error, isNotNull);
       expect(a.h.backend.calls(P.register), 0);

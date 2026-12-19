@@ -24,12 +24,6 @@ abstract final class AuthValidators {
     if (!NewPasswordRules.longEnough(v) || !NewPasswordRules.lettersAndDigits(v)) return NewPasswordRules.message;
     return null;
   }
-
-  static String? name(String? value) {
-    final v = value?.trim() ?? '';
-    if (v.length > 60) return 'Ism 60 belgidan oshmasin';
-    return null;
-  }
 }
 
 /// The rules of a new password, as the server applies them (owner decision,

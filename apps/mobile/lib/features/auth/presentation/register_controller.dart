@@ -57,7 +57,6 @@ class RegisterController extends Notifier<RegisterState> {
   /// leaves the screen when the session becomes authenticated; a failure of
   /// any kind becomes [RegisterState.error].
   Future<RegisterSubmit> submit({
-    required String name,
     required String email,
     required String password,
     DateTime? birthDate,
@@ -66,7 +65,6 @@ class RegisterController extends Notifier<RegisterState> {
     if (_tooYoung(birthDate)) return RegisterSubmit.tooYoung;
     onGoingAhead?.call();
     state = RegisterState(consentResets: state.consentResets);
-    final trimmedName = name.trim();
     var sent = false;
     try {
       state = state.copyWith(loadingLegal: true);
@@ -80,13 +78,7 @@ class RegisterController extends Notifier<RegisterState> {
       sent = true;
       await ref
           .read(sessionControllerProvider)
-          .register(
-            email: email.trim(),
-            password: password,
-            name: trimmedName.isEmpty ? null : trimmedName,
-            acceptedLegalVersion: legalVersion,
-            birthDate: birthDate,
-          );
+          .register(email: email.trim(), password: password, acceptedLegalVersion: legalVersion, birthDate: birthDate);
     } on SignInRefused {
       // A sign-in is already running: nothing was sent.
       return RegisterSubmit.notSent;

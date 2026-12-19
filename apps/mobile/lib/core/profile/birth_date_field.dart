@@ -23,9 +23,11 @@ const tooYoungMessage = 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
 /// holds it ([value], [onChanged]). A date of someone under 13 is said
 /// under the field ([tooYoungMessage]) unless it is the one already
 /// [accepted]; the form checks it with [tooYoungToSend] before sending. Its keys start with [keyPrefix] (`<prefix>.birthDate`,
-/// `<prefix>.birthDate.clear`). With [titled] (the profile editor's cards)
-/// the name stands above a lilac field, as "Ism" does there, so it wraps
-/// instead of being cut in a narrow card at a large text size.
+/// `<prefix>.birthDate.clear`). The name stands above the field, so it wraps
+/// instead of being cut at a large text size: on registration's page
+/// (`design/m8-register-short.jpg`) a white field with a hint, as the
+/// e-mail and password above it; with [titled] (the profile editor's cards)
+/// a lilac field, as "Ism" there.
 class BirthDateField extends ConsumerWidget {
   const BirthDateField({
     super.key,
@@ -77,16 +79,17 @@ class BirthDateField extends ConsumerWidget {
       customSemanticsActions: value == null || !enabled
           ? null
           : {const CustomSemanticsAction(label: 'Sanani olib tashlash'): () => onChanged(null)},
-      child: titled
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Tug‘ilgan sana', style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
-                const SizedBox(height: AtlasSpacing.xs),
-                _field(context, ref, value, tooYoung, text),
-              ],
-            )
-          : _field(context, ref, value, tooYoung, text),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (titled)
+            Text('Tug‘ilgan sana', style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary))
+          else
+            const AuthFieldLabel(_label),
+          const SizedBox(height: AtlasSpacing.xs),
+          _field(context, ref, value, tooYoung, text),
+        ],
+      ),
     );
   }
 
@@ -99,14 +102,14 @@ class BirthDateField extends ConsumerWidget {
             icon: const LucideIcon(LucideGlyph.x, size: 22, color: AtlasColors.textSecondary),
             onPressed: () => onChanged(null),
           );
-    // "(ixtiyoriy)" in the line under it: the label is one line and the whole
-    // phrase does not fit a narrow field at a large text size.
     final decoration = titled
         ? _titledDecoration(clear, empty: value == null)
         : authFieldDecoration(
-            label: 'Tug‘ilgan sana',
             glyph: LucideGlyph.calendar,
-            helperText: _helper,
+            // Only while empty: hidden behind a date it would still be laid
+            // out (and split) beside the clear button at a large text size.
+            hintText: value == null ? 'Tug‘ilgan sanani tanlang' : null,
+            helperText: 'Boshqalarga ko‘rinmaydi.',
             suffixIcon: clear,
           );
     return InkWell(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/legal/consent_checkbox_field.dart';
 import '../../../core/legal/providers.dart';
@@ -17,7 +18,13 @@ import '../domain/auth_validators.dart';
 import '../providers.dart';
 import 'password_rules.dart';
 import 'register_controller.dart';
+import 'sign_in_options.dart';
 
+/// Registration (the owner's mockup `design/m8-register-short.jpg`): the
+/// logo row and the clothes rack, the e-mail, the password with its rules
+/// and the optional birth date each under its name, one consent box,
+/// "Davom etish"; with the SMS sign-in on, "yoki" and the phone option
+/// (the phone sign-in also creates new accounts).
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -27,7 +34,6 @@ class RegisterScreen extends ConsumerStatefulWidget {
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _form = GlobalKey<FormState>();
-  final _name = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _consent = GlobalKey<FormFieldState<bool>>();
@@ -36,7 +42,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   void dispose() {
-    _name.dispose();
     _email.dispose();
     _password.dispose();
     super.dispose();
@@ -47,7 +52,6 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final outcome = await ref
         .read(registerControllerProvider.notifier)
         .submit(
-          name: _name.text,
           email: _email.text,
           password: _password.text,
           birthDate: _birthDate,
@@ -73,46 +77,58 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
     // Loaded with the screen, so the links open at once and submit has the version.
     ref.watch(legalDocumentsProvider);
+    final phoneOn = ref.watch(featureSwitchesProvider.select((f) => f.smsSignIn));
+    final compact = AuthFormScaffold.compact(context);
     return AuthFormScaffold(
-      onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.login),
+      header: AuthLogoHeader(
+        logoKey: const Key('register.logo'),
+        onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.login),
+      ),
+      // Smaller on a short phone or at large text, so the form starts
+      // higher up.
+      leading: Image.asset(
+        'assets/illustrations/register_rack.webp',
+        key: const Key('register.illustration'),
+        width: compact ? 180 : 254,
+        excludeFromSemantics: true,
+        filterQuality: FilterQuality.medium,
+      ),
       title: 'Hisob yaratish',
-      subtitle: 'Bir daqiqada tayyor: kiyimlaringizni qo‘shing va birinchi obrazni oling.',
+      subtitle: 'Bir daqiqada tayyor — birinchi obrazingiz sizni kutmoqda.',
       notice: form.error == null ? null : AuthNotice(message: form.error!),
       formKey: _form,
+      fieldsOnCard: false,
       fields: [
-        TextFormField(
-          key: const Key('register.name'),
-          controller: _name,
-          enabled: !busy,
-          autofillHints: const [AutofillHints.name],
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          decoration: authFieldDecoration(label: 'Ism (ixtiyoriy)', glyph: LucideGlyph.userRound),
-          validator: AuthValidators.name,
+        AuthLabelledField(
+          label: 'Email',
+          child: TextFormField(
+            key: const Key('register.email'),
+            controller: _email,
+            enabled: !busy,
+            keyboardType: TextInputType.emailAddress,
+            autofillHints: const [AutofillHints.email],
+            autocorrect: false,
+            textInputAction: TextInputAction.next,
+            decoration: authFieldDecoration(glyph: LucideGlyph.mail),
+            validator: AuthValidators.email,
+          ),
         ),
-        TextFormField(
-          key: const Key('register.email'),
-          controller: _email,
-          enabled: !busy,
-          keyboardType: TextInputType.emailAddress,
-          autofillHints: const [AutofillHints.email],
-          autocorrect: false,
-          textInputAction: TextInputAction.next,
-          decoration: authFieldDecoration(label: 'Email', glyph: LucideGlyph.mail),
-          validator: AuthValidators.email,
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PasswordFormField(
-              key: const Key('register.password'),
-              controller: _password,
-              enabled: !busy,
-              autofillHints: const [AutofillHints.newPassword],
-              validator: AuthValidators.newPassword,
-            ),
-            PasswordRules(controller: _password),
-          ],
+        AuthLabelledField(
+          label: 'Parol',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PasswordFormField(
+                key: const Key('register.password'),
+                controller: _password,
+                enabled: !busy,
+                onPage: true,
+                autofillHints: const [AutofillHints.newPassword],
+                validator: AuthValidators.newPassword,
+              ),
+              PasswordRules(controller: _password),
+            ],
+          ),
         ),
         BirthDateField(
           key: _birthDateKey,
@@ -137,11 +153,22 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         const SizedBox(height: AtlasSpacing.md),
         LooklyPillButton(
           key: const Key('register.submit'),
-          label: 'Ro‘yxatdan o‘tish',
+          label: 'Davom etish',
           expand: true,
           loading: busy,
           onPressed: _submit,
         ),
+        if (phoneOn) ...[
+          const SignInOrDivider(),
+          LooklyPillButton(
+            key: const Key('register.phone'),
+            label: 'Telefon raqam bilan',
+            glyph: LucideGlyph.smartphone,
+            filled: false,
+            expand: true,
+            onPressed: busy ? null : () => context.go(AtlasRoutes.phoneSignIn),
+          ),
+        ],
         const SizedBox(height: AtlasSpacing.sm),
         AuthSwitchLink(
           actionKey: const Key('register.toLogin'),

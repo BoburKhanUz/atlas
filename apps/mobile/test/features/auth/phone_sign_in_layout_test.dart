@@ -2,6 +2,7 @@ import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/phone_code_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/phone_sign_in_screen.dart';
+import 'package:atlas_mobile/features/auth/presentation/register_screen.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -85,6 +86,17 @@ void main() {
       final app = PhoneSignInApp(tester);
       await app.start();
       await check(LoginScreen, ['login.submit', 'login.phone', 'login.toRegister'], 'login.toRegister');
+
+      // Registration with the switch on: "yoki" and the phone option fit too.
+      await app.tap(find.byKey(const Key('login.toRegister')));
+      await check(RegisterScreen, [
+        'auth.back',
+        'register.submit',
+        'register.phone',
+        'register.toLogin',
+      ], 'register.toLogin');
+      await app.tap(find.byKey(const Key('auth.back')));
+      expect(find.byType(LoginScreen), findsOneWidget);
 
       await app.openCode();
       await check(PhoneCodeScreen, [

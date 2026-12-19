@@ -21,7 +21,6 @@ class _UnderThirteen extends RegisterController {
 
   @override
   Future<RegisterSubmit> submit({
-    required String name,
     required String email,
     required String password,
     DateTime? birthDate,
@@ -227,8 +226,15 @@ void main() {
     await turn(tester, 'day', 3); // 4: 13 tomorrow
     await app.tap(find.byKey(const Key('birthDate.done')));
     expect(find.text('2013-yil 4-dekabr'), findsOneWidget);
+    // The hint is gone with a date, not just hidden (its space would sit
+    // beside the clear button).
+    expect(find.text('Tug‘ilgan sanani tanlang'), findsNothing);
     expect(find.text(_tooYoung), findsOneWidget);
-    expect(find.text('Ixtiyoriy. Boshqalarga ko‘rinmaydi.'), findsNothing);
+    expect(
+      find.text('Boshqalarga ko‘rinmaydi.'),
+      findsNothing,
+      reason: 'the message replaces the line under the field',
+    );
 
     await app.tickConsent();
     await app.tap(find.byKey(const Key('register.submit')));
