@@ -15,6 +15,7 @@ import 'package:atlas_mobile/core/session/account_maybe_deleted.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/core/widgets/atlas_brand.dart';
 import 'package:atlas_mobile/core/widgets/form_scaffold.dart';
+import 'package:atlas_mobile/core/widgets/lookly_block_button.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
@@ -195,13 +196,88 @@ void main() {
         // Without a visible label the field still says what it is to a screen reader.
         final semantics = tester.ensureSemantics();
         await tester.pump();
-        expect(tester.getSemantics(_key('phone.number')).label, contains('Telefon raqami'));
+        // The field and the country button are two things to a screen reader,
+        // their labels not run together.
+        final field = tester.getSemantics(_key('phone.number')).label;
+        expect(field, contains('Telefon raqami'));
+        expect(field, isNot(contains('Davlat kodi')));
+        expect(find.bySemanticsLabel('Davlat kodi: +998, O‘zbekiston'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('Telefon raqami.*Davlat kodi|Davlat kodi.*Telefon raqami')), findsNothing);
         semantics.dispose();
         expect(_key('auth.back'), findsNothing);
         expect(find.textContaining('Ro‘yxatdan', findRichText: true), findsNothing);
         expect(find.textContaining('Hisobingiz yo‘qmi', findRichText: true), findsNothing);
       },
     );
+
+    testWidgets(
+      'the mockup\'s order: logo, picture, title, field, "Kod olish", "yoki", "Email bilan kirish", legal line',
+      (tester) async {
+        final app = PhoneSignInApp(tester);
+        await app.start();
+        final screen = find.byType(PhoneSignInScreen);
+        final order = [
+          find.descendant(of: screen, matching: find.byType(AtlasLogo)),
+          find.byType(PhoneSignInArt),
+          find.text('Telefon raqam bilan kirish'),
+          _key('phone.number'),
+          _key('phone.submit'),
+          find.text('yoki'),
+          _key('phone.toEmail'),
+          _key('phone.legal'),
+        ];
+        for (var i = 1; i < order.length; i++) {
+          expect(
+            tester.getTopLeft(order[i]).dy,
+            greaterThanOrEqualTo(tester.getBottomLeft(order[i - 1]).dy),
+            reason: '${order[i]} below ${order[i - 1]}',
+          );
+        }
+        expect(find.text('Kod olish'), findsOneWidget);
+        expect(find.text('Email bilan kirish'), findsOneWidget);
+        // The number starts a clear gap after the line, as in the mockup.
+        await tester.enterText(_key('phone.number'), '93 555 12 34');
+        await tester.pump();
+        final line = find.descendant(of: _key('phone.number'), matching: find.byType(VerticalDivider));
+        expect(
+          tester.getTopLeft(find.byType(EditableText)).dx - tester.getTopRight(line).dx,
+          greaterThanOrEqualTo(AtlasSpacing.md),
+        );
+      },
+    );
+
+    testWidgets('on a tall phone the backdrop still fills the screen below the page', (tester) async {
+      tester.view.physicalSize = const Size(390 * 3, 1100 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      expect(tester.getSize(_key('phone.backdrop')), const Size(390, 1100));
+    });
+
+    testWidgets('the +998 chevron opens the country sheet: Uzbekistan only, chosen; a tap closes it', (tester) async {
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      final semantics = tester.ensureSemantics();
+      await tester.pump();
+      expect(tester.getSemantics(_key('phone.countryCode')).label, 'Davlat kodi: +998, O‘zbekiston');
+      semantics.dispose();
+      await app.tap(_key('phone.countryCode'));
+      final sheet = _key('phone.countrySheet');
+      expect(sheet, findsOneWidget);
+      expect(find.descendant(of: sheet, matching: find.text('Davlat kodi')), findsOneWidget);
+      final row = _key('phone.country.uz');
+      expect(find.descendant(of: row, matching: find.text('O‘zbekiston')), findsOneWidget);
+      expect(find.descendant(of: row, matching: find.text('+998')), findsOneWidget);
+      expect(
+        find.descendant(of: sheet, matching: find.text('Hozircha faqat O‘zbekiston raqamlari qabul qilinadi.')),
+        findsOneWidget,
+      );
+      await app.tap(row);
+      expect(sheet, findsNothing);
+      expect(find.byType(PhoneSignInScreen), findsOneWidget);
+      expect(app.path, AtlasRoutes.phoneSignIn);
+    });
 
     testWidgets('a version answer without the switch: the e-mail sign-in first', (tester) async {
       final app = PhoneSignInApp(tester);
@@ -230,7 +306,9 @@ void main() {
     ) async {
       final app = PhoneSignInApp(tester);
       await app.start();
-      expect(tester.widget<LooklyPillButton>(_key('phone.toEmail')).glyph, LucideGlyph.mail);
+      final toEmail = tester.widget<LooklyBlockButton>(_key('phone.toEmail'));
+      expect(toEmail.glyph, LucideGlyph.mail);
+      expect(toEmail.outlined, isTrue, reason: 'the mockup\'s white button with a lavender border');
       await app.openEmail();
       expect(_key('auth.back'), findsOneWidget);
       await app.tap(_key('auth.back'));
@@ -386,7 +464,7 @@ void main() {
       await app.openCode(reply: TransportFailure(DioExceptionType.connectionError));
       expect(find.byType(PhoneCodeScreen), findsNothing);
       expect(find.text(UserMessages.noNetwork), findsOneWidget);
-      final button = tester.widget<LooklyPillButton>(_key('phone.submit'));
+      final button = tester.widget<LooklyBlockButton>(_key('phone.submit'));
       expect(button.onPressed, isNotNull);
       expect(button.loading, isFalse);
     });
@@ -556,6 +634,10 @@ void main() {
       // "+998" turn grey.
       expect(tester.widget<EditableText>(typed).style.color, AtlasColors.textSecondary);
       expect(tester.widget<Text>(code).style?.color, AtlasColors.textSecondary);
+      // "+998 ⌄" is off too: no country sheet over a running request.
+      await tester.tap(_key('phone.countryCode'), warnIfMissed: false);
+      await tester.pump();
+      expect(_key('phone.countrySheet'), findsNothing);
       await tester.binding.handlePopRoute();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(PhoneSignInScreen), findsOneWidget);

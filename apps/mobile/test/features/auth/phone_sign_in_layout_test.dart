@@ -1,3 +1,4 @@
+import 'package:atlas_mobile/core/phone/phone_code_flow.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/phone_code_screen.dart';
@@ -25,14 +26,15 @@ void main() {
   };
 
   testWidgets(
-    'Lucide icons only: the handset and the mail pill on the phone screen; the e-mail screen\'s; the message tile',
+    'Lucide icons only: the handset, the country chevron and the mail button on the phone screen; the e-mail screen\'s; the message tile',
     (tester) async {
       final app = PhoneSignInApp(tester);
       await app.start();
       expect(glyphsIn(tester, PhoneSignInScreen), {
         LucideGlyph.phone,
+        LucideGlyph.chevronDown,
         LucideGlyph.mail,
-      }, reason: 'the picture\'s handset, no tile');
+      }, reason: 'the picture\'s handset, the country chevron, no tile');
       await app.openEmail();
       expect(glyphsIn(tester, LoginScreen), {
         LucideGlyph.chevronLeft,
@@ -94,6 +96,19 @@ void main() {
       await tester.enterText(find.byKey(const Key('phone.number')), '90 123 45 67');
       await tester.pump();
       expectNumberWhole(tester);
+      final typed = find.descendant(of: find.byKey(const Key('phone.number')), matching: find.byType(EditableText));
+      final numberSize = tester.widget<EditableText>(typed).style.fontSize!;
+      if (w == 390 && scale == 1.0) {
+        expect(numberSize, 20, reason: 'room enough: the mockup\'s size, not shrunk');
+      }
+      if (w == 320 && scale == 1.6) expect(numberSize, lessThan(20), reason: 'shrunk to stay whole');
+      // Only the number shrinks: an error under the field keeps the phone's text size.
+      await tester.enterText(find.byKey(const Key('phone.number')), '90 12');
+      await app.tap(find.byKey(const Key('phone.submit')));
+      final error = tester.renderObject<RenderParagraph>(find.text(PhoneCodeFlow.incompletePhone));
+      expect(error.textScaler.scale(10), closeTo(10 * scale, 0.01));
+      await tester.enterText(find.byKey(const Key('phone.number')), '90 123 45 67');
+      await tester.pump();
 
       await app.openEmail();
       await check(LoginScreen, ['auth.back', 'login.submit', 'login.phone', 'login.toRegister'], 'login.toRegister');

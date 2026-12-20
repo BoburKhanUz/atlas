@@ -7,11 +7,14 @@ import '../../../core/legal/legal_document_kind.dart';
 /// "—— yoki ——" between the two ways to sign in (the owner's mockup
 /// `design/m8-phone-sign-in.jpg`).
 class SignInOrDivider extends StatelessWidget {
-  const SignInOrDivider({super.key});
+  const SignInOrDivider({super.key, this.inset = 0});
+
+  /// How far each line stops short of the edge (the phone sign-in's mockup).
+  final double inset;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.sm),
+    padding: EdgeInsets.symmetric(vertical: AtlasSpacing.sm, horizontal: inset),
     child: Row(
       children: [
         const Expanded(child: Divider()),
@@ -57,15 +60,15 @@ class _PhoneSignInLegalLineState extends State<PhoneSignInLegalLine> {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary);
+    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary, fontSize: 13.5);
     TextSpan link(LegalDocumentKind kind, [String ending = '']) => TextSpan(
       text: '${kind.label}$ending',
       recognizer: _taps[kind],
       style: style?.copyWith(
         color: AtlasColors.accent,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w500,
         decoration: TextDecoration.underline,
-        decorationColor: AtlasColors.accent.withValues(alpha: 0.4),
+        decorationColor: AtlasColors.accent,
       ),
     );
     return Text.rich(

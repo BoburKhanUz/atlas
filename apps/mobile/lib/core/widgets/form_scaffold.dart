@@ -60,7 +60,8 @@ class AuthFormScaffold extends StatelessWidget {
   /// The Lookly mark's size above the title on the e-mail sign-in.
   static double markSize(BuildContext context) => compact(context) ? 56 : 88;
 
-  /// The Lookly logo's size at the top of registration and the phone sign-in.
+  /// The Lookly logo's size at the top of registration (the phone sign-in
+  /// sizes its own to its mockup).
   static double logoSize(BuildContext context) => compact(context) ? 32 : 40;
 
   @override
