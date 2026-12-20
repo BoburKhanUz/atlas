@@ -57,6 +57,10 @@ class AuthFormScaffold extends StatelessWidget {
   static bool compact(BuildContext context) =>
       MediaQuery.sizeOf(context).height < 700 || MediaQuery.textScalerOf(context).scale(10) > 13;
 
+  /// The Lookly mark's size above the title on the sign-in screens (the
+  /// e-mail and the phone sign-in).
+  static double markSize(BuildContext context) => compact(context) ? 56 : 88;
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;

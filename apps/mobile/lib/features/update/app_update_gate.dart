@@ -40,6 +40,11 @@ class AppUpdateGate extends ChangeNotifier {
   Uri? _storeLink;
   bool _asking = false;
   bool _disposed = false;
+  final _firstCheck = Completer<void>();
+
+  /// Completes when the first check has ended, answered or not (the first
+  /// sign-in screen waits for it, R3).
+  Future<void> get firstCheck => _firstCheck.future;
 
   /// Show the update screen: the server serves this app no longer.
   bool get updateRequired => _required;
@@ -85,6 +90,7 @@ class AppUpdateGate extends ChangeNotifier {
       AppLog.info('app version check did not complete (${error.runtimeType})');
     } finally {
       _asking = false;
+      if (!_firstCheck.isCompleted) _firstCheck.complete();
     }
   }
 

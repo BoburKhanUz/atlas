@@ -11,7 +11,9 @@ import 'phone_code_flow.dart';
 /// The phone number step (the owner's mockup `design/m8-phone-sign-in.jpg`):
 /// the number after a fixed `+998`, then "Kod olish". When the server sent
 /// a code (or may have), [onCodeStep] opens the code step. [children] go
-/// under the button (the sign-in's e-mail option and legal line).
+/// under the button (the sign-in's e-mail option and legal line). [leading]
+/// replaces the phone tile above the title; [notice] shows while the flow has
+/// no message of its own (why the user is signed out, R3).
 class PhoneEntryView extends ConsumerStatefulWidget {
   const PhoneEntryView({
     super.key,
@@ -20,6 +22,8 @@ class PhoneEntryView extends ConsumerStatefulWidget {
     required this.subtitle,
     required this.onCodeStep,
     this.onBack,
+    this.leading,
+    this.notice,
     this.children = const [],
   });
 
@@ -28,6 +32,8 @@ class PhoneEntryView extends ConsumerStatefulWidget {
   final String subtitle;
   final VoidCallback onCodeStep;
   final VoidCallback? onBack;
+  final Widget? leading;
+  final Widget? notice;
   final List<Widget> children;
 
   @override
@@ -69,13 +75,14 @@ class _PhoneEntryViewState extends ConsumerState<PhoneEntryView> {
       canPop: !busy,
       child: AuthFormScaffold(
         onBack: busy ? null : widget.onBack,
-        leading: const AuthIconTile(LucideGlyph.smartphone),
+        leading: widget.leading ?? const AuthIconTile(LucideGlyph.smartphone),
         title: widget.title,
         subtitle: widget.subtitle,
-        // On this step only a refusal is shown (the "may still arrive" note
-        // belongs to the code step, which opens with it).
+        // On this step a refusal replaces the screen's own notice (on the
+        // sign-in, why the user is signed out); the "may still arrive" note
+        // belongs to the code step, which opens with it.
         notice: error == null
-            ? null
+            ? widget.notice
             : AuthNotice(
                 key: const Key('phone.error'),
                 message: error,

@@ -11,8 +11,9 @@ import '../../support/app_fonts.dart';
 import 'phone_sign_in_test.dart' show PhoneSignInApp;
 
 /// The phone sign-in's two screens (the owner's mockups
-/// `design/m8-phone-sign-in.jpg`, `design/m8-sms-code-error.jpg`) and the
-/// sign-in screen with the phone option, with the app's real font.
+/// `design/m8-phone-sign-in.jpg`, `design/m8-sms-code-error.jpg`; the phone
+/// screen first with the Lookly mark, docs/plan/R3.md) and the e-mail sign-in
+/// with the phone option, with the app's real font.
 void main() {
   setUpAll(loadAppFonts);
 
@@ -23,22 +24,21 @@ void main() {
       i.glyph,
   };
 
-  testWidgets('Lucide icons only: the phone pill; the phone tile and the mail pill; the message tile', (tester) async {
+  testWidgets('Lucide icons only: the mail pill on the phone screen; the e-mail screen\'s icons; the message tile', (
+    tester,
+  ) async {
     final app = PhoneSignInApp(tester);
     await app.start();
+    expect(glyphsIn(tester, PhoneSignInScreen), {LucideGlyph.mail}, reason: 'the Lookly mark, not a phone tile');
+    await app.openEmail();
     expect(glyphsIn(tester, LoginScreen), {
+      LucideGlyph.chevronLeft,
       LucideGlyph.mail,
       LucideGlyph.lock,
       LucideGlyph.eye,
       LucideGlyph.smartphone,
     });
-    await app.openCode(
-      onPhoneScreen: () => expect(glyphsIn(tester, PhoneSignInScreen), {
-        LucideGlyph.chevronLeft,
-        LucideGlyph.smartphone,
-        LucideGlyph.mail,
-      }),
-    );
+    await app.openCode();
     expect(glyphsIn(tester, PhoneCodeScreen), {LucideGlyph.chevronLeft, LucideGlyph.messageCircle});
   });
 
@@ -85,7 +85,10 @@ void main() {
 
       final app = PhoneSignInApp(tester);
       await app.start();
-      await check(LoginScreen, ['login.submit', 'login.phone', 'login.toRegister'], 'login.toRegister');
+      await check(PhoneSignInScreen, ['phone.number', 'phone.submit', 'phone.toEmail'], 'phone.legal');
+
+      await app.openEmail();
+      await check(LoginScreen, ['auth.back', 'login.submit', 'login.phone', 'login.toRegister'], 'login.toRegister');
 
       // Registration with the switch on: "yoki" and the phone option fit too.
       await app.tap(find.byKey(const Key('login.toRegister')));
@@ -108,7 +111,7 @@ void main() {
       ], 'code.changeNumber');
 
       await app.tap(find.byKey(const Key('code.changeNumber')));
-      await check(PhoneSignInScreen, ['auth.back', 'phone.number', 'phone.submit', 'phone.toEmail'], 'phone.legal');
+      await check(PhoneSignInScreen, ['phone.number', 'phone.submit', 'phone.toEmail'], 'phone.legal');
     });
   }
 }

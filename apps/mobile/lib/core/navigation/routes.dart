@@ -14,9 +14,9 @@ abstract final class AtlasRoutes {
   static const forgotPassword = '/forgot-password';
 
   /// Sign-in with a phone number and an SMS code (M8): the number, then the
-  /// code. Under [login], so back from either leads there.
-  static const phoneSignIn = '/login/phone';
-  static const phoneSignInCode = '/login/phone/code';
+  /// code above it. The first screen while SMS sign-in is on (R3).
+  static const phoneSignIn = '/phone';
+  static const phoneSignInCode = '/phone/code';
   static const home = '/home';
   static const wardrobe = '/wardrobe';
   static const outfits = '/outfits';

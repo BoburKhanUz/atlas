@@ -54,13 +54,24 @@ import 'not_found_screen.dart';
 import 'profile_stats.dart';
 import 'reminder/presentation/reminder_widgets.dart';
 import 'shell.dart';
+import 'sign_in_entry_gate.dart';
 
 /// The only place that decides where the user may be, from the auth state,
 /// the consent decision and the onboarding decision. Pure, so it is tested for every
 /// state × status × location; applying it twice never moves again (no
 /// Login → refresh → Login loops: refreshing keeps the user where they are,
 /// only a session that ended leads to sign-in).
-String? authRedirect(AuthState state, ConsentStatus consent, OnboardingStatus onboarding, String location) {
+///
+/// A signed-out user who is not on a sign-in page or a document goes to
+/// [signedOutHome]: the e-mail sign-in, or the phone screen while SMS sign-in
+/// is on (R3).
+String? authRedirect(
+  AuthState state,
+  ConsentStatus consent,
+  OnboardingStatus onboarding,
+  String location, {
+  String signedOutHome = AtlasRoutes.login,
+}) {
   final onAuthPage = const {
     AtlasRoutes.login,
     AtlasRoutes.register,
@@ -72,7 +83,7 @@ String? authRedirect(AuthState state, ConsentStatus consent, OnboardingStatus on
   String? stay(String target) => location == target ? null : target;
   return switch (state) {
     AuthRestoring() => stay(AtlasRoutes.splash),
-    Unauthenticated() || SessionExpired() || Authenticating() => onAuthPage || onLegalPage ? null : AtlasRoutes.login,
+    Unauthenticated() || SessionExpired() || Authenticating() => onAuthPage || onLegalPage ? null : signedOutHome,
     Authenticated() || Refreshing() || LoggingOut() => switch (consent) {
       // Signed in, decisions pending (a moment at most): keep the splash.
       ConsentStatus.none || ConsentStatus.checking => stay(AtlasRoutes.splash),
@@ -98,7 +109,9 @@ String? authRedirect(AuthState state, ConsentStatus consent, OnboardingStatus on
 /// left); then the maintenance screen while the owner's maintenance mode is
 /// on ([maintenance]; nothing else can be used, signed in or not); for a
 /// signed-out user on an install that has not shown them, the intro slides
-/// ([intro]; the splash while that is read); otherwise [authRedirect]. The
+/// ([intro]; the splash while that is read); otherwise [authRedirect], with
+/// the first sign-in screen [signIn] names (the splash while it is pending,
+/// for a signed-out user who is not on a sign-in page or a document). The
 /// update and maintenance screens and the slides, when not due, are left as
 /// the splash is.
 String? appRedirect(
@@ -109,6 +122,7 @@ String? appRedirect(
   OnboardingStatus onboarding,
   String location, {
   bool maintenance = false,
+  SignInEntry signIn = SignInEntry.email,
 }) {
   String? stay(String target) => location == target ? null : target;
   if (updateRequired) return stay(AtlasRoutes.update);
@@ -123,10 +137,23 @@ String? appRedirect(
         break;
     }
   }
-  if (location == AtlasRoutes.update || location == AtlasRoutes.maintenance || location == AtlasRoutes.intro) {
-    return authRedirect(state, consent, onboarding, AtlasRoutes.splash) ?? AtlasRoutes.splash;
+  final from = location == AtlasRoutes.update || location == AtlasRoutes.maintenance || location == AtlasRoutes.intro
+      ? AtlasRoutes.splash
+      : location;
+  final String home;
+  switch (signIn) {
+    case SignInEntry.pending:
+      final signedOut = state is Unauthenticated || state is SessionExpired;
+      // Not yet known which sign-in screen comes first: wait on the splash.
+      if (signedOut && authRedirect(state, consent, onboarding, from) != null) return stay(AtlasRoutes.splash);
+      home = AtlasRoutes.login;
+    case SignInEntry.email:
+      home = AtlasRoutes.login;
+    case SignInEntry.phone:
+      home = AtlasRoutes.phoneSignIn;
   }
-  return authRedirect(state, consent, onboarding, location);
+  final target = authRedirect(state, consent, onboarding, from, signedOutHome: home);
+  return from == location ? target : target ?? from;
 }
 
 /// The pattern for full-screen flows above the tab shell (add item, item
@@ -151,11 +178,12 @@ GoRouter buildRouter({
   required AppUpdateGate update,
   required MaintenanceGate maintenance,
   required IntroGate intro,
+  required SignInEntryGate signIn,
   String initialLocation = AtlasRoutes.home,
   @visibleForTesting List<RouteBase> fullScreenRoutes = const [],
 }) => GoRouter(
   initialLocation: initialLocation,
-  refreshListenable: Listenable.merge([session, consent, onboarding, update, maintenance, intro]),
+  refreshListenable: Listenable.merge([session, consent, onboarding, update, maintenance, intro, signIn]),
   errorBuilder: (context, state) => const NotFoundScreen(),
   redirect: (context, state) => appRedirect(
     update.updateRequired,
@@ -165,21 +193,18 @@ GoRouter buildRouter({
     onboarding.status,
     state.matchedLocation,
     maintenance: maintenance.active,
+    signIn: signIn.entry,
   ),
   routes: [
     GoRoute(path: AtlasRoutes.splash, builder: (_, _) => const SplashScreen()),
+    GoRoute(path: AtlasRoutes.login, builder: (_, _) => const LoginScreen()),
+    // The phone sign-in stands on its own: while SMS sign-in is on it is the
+    // first screen (R3), so back there leaves the app. The code screen is
+    // above it, so back (and "Raqamni o‘zgartirish") pops to the number.
     GoRoute(
-      path: AtlasRoutes.login,
-      builder: (_, _) => const LoginScreen(),
-      routes: [
-        // Nested: the phone screen above the sign-in, the code screen above
-        // it, so back (and "Raqamni o‘zgartirish") pops to the one below.
-        GoRoute(
-          path: 'phone',
-          builder: (_, _) => const PhoneSignInScreen(),
-          routes: [GoRoute(path: 'code', builder: (_, _) => const PhoneCodeScreen())],
-        ),
-      ],
+      path: AtlasRoutes.phoneSignIn,
+      builder: (_, _) => const PhoneSignInScreen(),
+      routes: [GoRoute(path: 'code', builder: (_, _) => const PhoneCodeScreen())],
     ),
     GoRoute(path: AtlasRoutes.register, builder: (_, _) => const RegisterScreen()),
     GoRoute(path: AtlasRoutes.forgotPassword, builder: (_, _) => const ForgotPasswordScreen()),
@@ -283,6 +308,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     update: ref.watch(appUpdateGateProvider),
     maintenance: ref.watch(maintenanceGateProvider),
     intro: ref.watch(introGateProvider),
+    signIn: ref.watch(signInEntryGateProvider),
   );
   ref.read(crashReporterProvider)?.currentRoute = () => router.routerDelegate.currentConfiguration.uri.path;
   ref.onDispose(router.dispose);

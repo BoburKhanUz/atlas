@@ -1,4 +1,5 @@
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/app/sign_in_entry_gate.dart';
 import 'package:atlas_mobile/core/legal/consent_gate.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
@@ -277,5 +278,109 @@ void main() {
         }
       }
     });
+  });
+
+  group('the first sign-in screen (R3: the phone screen while SMS sign-in is on)', () {
+    test('signed out, the phone first → the phone screen from everywhere but the sign-in pages and documents', () {
+      for (final s in _signedOut) {
+        for (final c in ConsentStatus.values) {
+          for (final o in OnboardingStatus.values) {
+            for (final loc in _allLocations) {
+              final stays = [..._authPages, ..._legal].contains(loc);
+              final target = authRedirect(s, c, o, loc, signedOutHome: AtlasRoutes.phoneSignIn) ?? loc;
+              expect(target, stays ? loc : AtlasRoutes.phoneSignIn, reason: '$s/$c/$o @ $loc');
+              expect(authRedirect(s, c, o, target, signedOutHome: AtlasRoutes.phoneSignIn), isNull);
+            }
+          }
+        }
+      }
+    });
+
+    test('signed in: the sign-in home changes nothing', () {
+      for (final s in [const AuthRestoring(), ..._signedIn]) {
+        for (final c in ConsentStatus.values) {
+          for (final o in OnboardingStatus.values) {
+            for (final loc in _allLocations) {
+              expect(
+                authRedirect(s, c, o, loc, signedOutHome: AtlasRoutes.phoneSignIn),
+                authRedirect(s, c, o, loc),
+                reason: '$s/$c/$o @ $loc',
+              );
+            }
+          }
+        }
+      }
+    });
+
+    test('appRedirect: the phone entry leads a signed-out user (the intro seen) to the phone screen', () {
+      for (final s in const <AuthState>[Unauthenticated(), SessionExpired(SignedOutReason.reused)]) {
+        for (final loc in [AtlasRoutes.splash, AtlasRoutes.intro, AtlasRoutes.home, AtlasRoutes.onboarding]) {
+          expect(
+            appRedirect(false, IntroStatus.seen, s, _ok, OnboardingStatus.notRequired, loc, signIn: SignInEntry.phone),
+            AtlasRoutes.phoneSignIn,
+            reason: '$s @ $loc',
+          );
+          expect(
+            appRedirect(false, IntroStatus.seen, s, _ok, OnboardingStatus.notRequired, loc, signIn: SignInEntry.email),
+            AtlasRoutes.login,
+            reason: '$s @ $loc',
+          );
+        }
+      }
+    });
+
+    test('appRedirect: while the choice is pending a signed-out user waits on the splash, but nobody on a '
+        'sign-in page or a document is moved', () {
+      for (final s in const <AuthState>[Unauthenticated(), SessionExpired(SignedOutReason.reused)]) {
+        for (final c in ConsentStatus.values) {
+          for (final o in OnboardingStatus.values) {
+            for (final loc in _allLocations) {
+              final stays = [..._authPages, ..._legal].contains(loc);
+              final target = appRedirect(false, IntroStatus.seen, s, c, o, loc, signIn: SignInEntry.pending) ?? loc;
+              expect(target, stays ? loc : AtlasRoutes.splash, reason: '$s/$c/$o @ $loc');
+              expect(appRedirect(false, IntroStatus.seen, s, c, o, target, signIn: SignInEntry.pending), isNull);
+            }
+          }
+        }
+      }
+    });
+
+    test(
+      'appRedirect: a pending choice changes nothing for a signed-in user, the intro, the update or maintenance',
+      () {
+        for (final s in _allStates) {
+          for (final c in ConsentStatus.values) {
+            for (final o in OnboardingStatus.values) {
+              for (final loc in _allLocations) {
+                final signedOut = s is Unauthenticated || s is SessionExpired;
+                if (!signedOut) {
+                  expect(
+                    appRedirect(false, IntroStatus.seen, s, c, o, loc, signIn: SignInEntry.pending),
+                    appRedirect(false, IntroStatus.seen, s, c, o, loc),
+                    reason: '$s/$c/$o @ $loc',
+                  );
+                }
+                // The slides are for a signed-out user before any session (a
+                // session that ended later waits like any signed-out user).
+                if (s is! SessionExpired) {
+                  expect(
+                    appRedirect(false, IntroStatus.required, s, c, o, loc, signIn: SignInEntry.pending),
+                    appRedirect(false, IntroStatus.required, s, c, o, loc),
+                  );
+                }
+                expect(
+                  appRedirect(true, IntroStatus.seen, s, c, o, loc, signIn: SignInEntry.pending),
+                  appRedirect(true, IntroStatus.seen, s, c, o, loc),
+                );
+                expect(
+                  appRedirect(false, IntroStatus.seen, s, c, o, loc, maintenance: true, signIn: SignInEntry.pending),
+                  appRedirect(false, IntroStatus.seen, s, c, o, loc, maintenance: true),
+                );
+              }
+            }
+          }
+        }
+      },
+    );
   });
 }

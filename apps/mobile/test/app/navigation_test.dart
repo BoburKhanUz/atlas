@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
+import 'package:atlas_mobile/app/sign_in_entry_gate.dart';
 import 'package:atlas_mobile/core/legal/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
@@ -44,6 +45,7 @@ Future<(GoRouter, SessionHarness)> pumpSignedIn(WidgetTester tester) async {
           update: ref.watch(appUpdateGateProvider),
           maintenance: ref.watch(maintenanceGateProvider),
           intro: ref.watch(introGateProvider),
+          signIn: ref.watch(signInEntryGateProvider),
           fullScreenRoutes: [_itemRoute],
         );
         ref.onDispose(router.dispose);

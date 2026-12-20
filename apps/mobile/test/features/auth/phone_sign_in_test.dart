@@ -11,15 +11,21 @@ import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/network/user_messages.dart';
 import 'package:atlas_mobile/core/phone/code_boxes.dart';
 import 'package:atlas_mobile/core/phone/phone_code_flow.dart';
+import 'package:atlas_mobile/core/session/account_maybe_deleted.dart';
+import 'package:atlas_mobile/core/session/session_tokens.dart';
+import 'package:atlas_mobile/core/widgets/form_scaffold.dart';
+import 'package:atlas_mobile/core/widgets/lookly_mark.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/phone_code_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/phone_sign_in_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/register_screen.dart';
+import 'package:atlas_mobile/features/auth/presentation/splash_screen.dart';
 import 'package:atlas_mobile/features/auth/providers.dart';
 import 'package:atlas_mobile/features/legal/presentation/legal_document_screen.dart';
 import 'package:dio/dio.dart' show DioExceptionType;
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,21 +47,30 @@ Map<String, Object?> _codeSent({int resendAfterSeconds = 60}) => {
 };
 
 /// The real app on a fake backend, signed out, with the real start check
-/// (GET /api/v1/app/version) answering `features.smsSignIn: [smsOn]`.
+/// (GET /api/v1/app/version) answering `features.smsSignIn: [smsOn]`. While
+/// SMS sign-in is on, the app opens on the phone screen (docs/plan/R3.md).
 class PhoneSignInApp {
-  PhoneSignInApp(this.tester);
+  PhoneSignInApp(this.tester, {SessionTokens? stored}) : h = SessionHarness(stored: stored);
 
   final WidgetTester tester;
-  final h = SessionHarness();
+  final SessionHarness h;
   late final ProviderContainer container;
   DateTime clock = DateTime.utc(2026, 12, 8, 10);
   final opened = <Uri>[];
 
-  Future<void> start({bool smsOn = true, bool? consentRequired = false}) async {
+  /// Starts the app. [features] replaces the version answer's switches;
+  /// [expectAt] is where the app should land (by default the phone screen
+  /// with SMS sign-in on, the e-mail sign-in with it off).
+  Future<void> start({
+    bool smsOn = true,
+    bool? consentRequired = false,
+    Map<String, Object?>? features,
+    String? expectAt,
+  }) async {
     h.backend.script(_version, [
       JsonReply(200, {
         'minimumVersion': null,
-        'features': {'stylist': true, 'colorProfile': true, 'smsSignIn': smsOn},
+        'features': features ?? {'stylist': true, 'colorProfile': true, 'smsSignIn': smsOn},
       }),
     ]);
     container = ProviderContainer(
@@ -72,7 +87,7 @@ class PhoneSignInApp {
     unawaited(h.session.restore());
     await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AtlasApp()));
     await settle(tester);
-    expect(path, AtlasRoutes.login);
+    expect(path, expectAt ?? (smsOn ? AtlasRoutes.phoneSignIn : AtlasRoutes.login));
   }
 
   String get path => container.read(routerProvider).routerDelegate.currentConfiguration.uri.path;
@@ -92,9 +107,31 @@ class PhoneSignInApp {
     await settle(tester);
   }
 
+  /// The phone screen: where the app opens with SMS sign-in on; from the
+  /// e-mail sign-in, its phone pill.
   Future<void> openPhone() async {
-    await tap(_key('login.phone'));
+    if (path == AtlasRoutes.login) await tap(_key('login.phone'));
     expect(find.byType(PhoneSignInScreen), findsOneWidget);
+    expect(path, AtlasRoutes.phoneSignIn);
+  }
+
+  /// From the phone screen to the e-mail sign-in ("Email bilan kirish").
+  Future<void> openEmail() async {
+    await tap(_key('phone.toEmail'));
+    expect(find.byType(LoginScreen), findsOneWidget);
+    expect(path, AtlasRoutes.login);
+  }
+
+  /// Records the app asking the system to close it (system back on the
+  /// first screen).
+  List<String> recordSystemCalls() {
+    final calls = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+      calls.add(call.method);
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
+    return calls;
   }
 
   /// From the sign-in screen to the code screen for +998 90 123 45 67.
@@ -125,34 +162,83 @@ void main() {
       expect(find.text('yoki'), findsNothing);
     });
 
-    testWidgets('SMS sign-in on: "yoki" and the phone pill under "Kirish" open the phone screen', (tester) async {
+    testWidgets('SMS sign-in on: the phone screen first, with the Lookly mark, no tile, no back, no sign-up link', (
+      tester,
+    ) async {
       final app = PhoneSignInApp(tester);
       await app.start();
+      expect(find.byType(PhoneSignInScreen), findsOneWidget);
+      expect(find.byType(LoginScreen), findsNothing);
+      expect(find.text('Telefon raqam bilan kirish'), findsOneWidget);
+      expect(find.text('Raqamingizga SMS kod yuboramiz.'), findsOneWidget);
+      final screen = find.byType(PhoneSignInScreen);
+      expect(find.descendant(of: screen, matching: find.byType(LooklyMark)), findsOneWidget);
+      expect(find.descendant(of: screen, matching: find.byType(AuthIconTile)), findsNothing);
+      expect(_key('auth.back'), findsNothing);
+      expect(find.textContaining('Ro‘yxatdan', findRichText: true), findsNothing);
+      expect(find.textContaining('Hisobingiz yo‘qmi', findRichText: true), findsNothing);
+    });
+
+    testWidgets('a version answer without the switch: the e-mail sign-in first', (tester) async {
+      final app = PhoneSignInApp(tester);
+      await app.start(features: {'stylist': true, 'colorProfile': true}, expectAt: AtlasRoutes.login);
+      expect(find.byType(LoginScreen), findsOneWidget);
+      expect(_key('login.phone'), findsNothing);
+    });
+
+    testWidgets('on the e-mail sign-in: "yoki" and the phone pill under "Kirish" open the phone screen', (
+      tester,
+    ) async {
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      await app.openEmail();
       final pill = _key('login.phone');
       expect(pill, findsOneWidget);
       expect(find.text('yoki'), findsOneWidget);
       expect(tester.widget<LooklyPillButton>(pill).glyph, LucideGlyph.smartphone);
       expect(tester.getTopLeft(pill).dy, greaterThan(tester.getBottomLeft(_key('login.submit')).dy));
       await app.openPhone();
-      expect(app.path, AtlasRoutes.phoneSignIn);
       expect(find.text('Telefon raqam bilan kirish'), findsOneWidget);
-      expect(find.text('Raqamingizga SMS kod yuboramiz.'), findsOneWidget);
     });
 
-    testWidgets('the phone screen leads back to the e-mail sign-in: the back button and "Email bilan kirish"', (
+    testWidgets('"Email bilan kirish" opens the e-mail sign-in; its back arrow and system back return to the phone', (
       tester,
     ) async {
       final app = PhoneSignInApp(tester);
       await app.start();
-      await app.openPhone();
-      await app.tap(_key('auth.back'));
-      expect(find.byType(PhoneSignInScreen), findsNothing);
-      expect(app.path, AtlasRoutes.login);
-      await app.openPhone();
       expect(tester.widget<LooklyPillButton>(_key('phone.toEmail')).glyph, LucideGlyph.mail);
-      await app.tap(_key('phone.toEmail'));
-      expect(find.byType(PhoneSignInScreen), findsNothing);
-      expect(find.byType(LoginScreen), findsOneWidget);
+      await app.openEmail();
+      expect(_key('auth.back'), findsOneWidget);
+      await app.tap(_key('auth.back'));
+      expect(find.byType(LoginScreen), findsNothing);
+      expect(app.path, AtlasRoutes.phoneSignIn);
+
+      final system = app.recordSystemCalls();
+      await app.openEmail();
+      await tester.binding.handlePopRoute();
+      await app.transition();
+      expect(app.path, AtlasRoutes.phoneSignIn);
+      expect(find.byType(PhoneSignInScreen), findsOneWidget);
+      expect(system, isNot(contains('SystemNavigator.pop')), reason: 'back went to the phone screen, not out');
+    });
+
+    testWidgets('system back on the phone screen leaves the app', (tester) async {
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      final system = app.recordSystemCalls();
+      await tester.binding.handlePopRoute();
+      await app.transition();
+      expect(system, contains('SystemNavigator.pop'));
+    });
+
+    testWidgets('SMS sign-in off: the e-mail sign-in has no back arrow; system back leaves the app', (tester) async {
+      final app = PhoneSignInApp(tester);
+      await app.start(smsOn: false);
+      expect(_key('auth.back'), findsNothing);
+      final system = app.recordSystemCalls();
+      await tester.binding.handlePopRoute();
+      await app.transition();
+      expect(system, contains('SystemNavigator.pop'));
       expect(app.path, AtlasRoutes.login);
     });
 
@@ -181,6 +267,7 @@ void main() {
 
   group('the registration screen (design/m8-register-short.jpg)', () {
     Future<void> openRegister(PhoneSignInApp app) async {
+      if (app.path == AtlasRoutes.phoneSignIn) await app.openEmail();
       await app.tap(_key('login.toRegister'));
       expect(find.byType(RegisterScreen), findsOneWidget);
     }
@@ -426,10 +513,11 @@ void main() {
   });
 
   group('the phone screen while a code is asked for', () {
-    testWidgets('back does nothing until the answer comes; then the code screen', (tester) async {
+    testWidgets('back does nothing until the answer comes (the app stays open); then the code screen', (tester) async {
       final app = PhoneSignInApp(tester);
       await app.start();
       await app.openPhone();
+      final system = app.recordSystemCalls();
       final gate = app.h.backend.gates[P.phoneCode] = Gate();
       app.h.backend.script(P.phoneCode, [JsonReply(200, _codeSent())]);
       await tester.enterText(_key('phone.number'), '90 123 45 67');
@@ -439,6 +527,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.byType(PhoneSignInScreen), findsOneWidget);
       expect(app.path, AtlasRoutes.phoneSignIn);
+      expect(system, isNot(contains('SystemNavigator.pop')));
       gate.open();
       await app.transition();
       expect(find.byType(PhoneCodeScreen), findsOneWidget);
@@ -505,6 +594,94 @@ void main() {
       expect(find.byType(PhoneCodeScreen), findsNothing);
       expect(find.byType(PhoneSignInScreen), findsNothing);
       expect(find.text(PhoneCodeFlow.switchedOffMessage), findsOneWidget);
+    });
+  });
+
+  group('why the user is signed out, on the phone screen (R3)', () {
+    testWidgets('a block found at startup: the text and the support contacts', (tester) async {
+      final app = PhoneSignInApp(tester, stored: pair(1, accessTtl: Duration.zero));
+      app.h.backend.script(P.refresh, [JsonReply(403, errorBody('ACCOUNT_BLOCKED'))]);
+      app.h.backend.handlers[_support] = (_) =>
+          JsonReply(200, {'email': 'support@lookly.uz', 'telegram': 'lookly_uz', 'faqUrl': null});
+      await app.start();
+      expect(find.text(UserMessages.accountBlocked), findsOneWidget);
+      expect(_key('phone.support.telegram'), findsOneWidget);
+      expect(_key('phone.support.email'), findsOneWidget);
+      expect(_key('phone.support.faq'), findsNothing, reason: 'a way not set is not shown');
+      await app.tap(_key('phone.support.telegram'));
+      expect(app.opened.single.host, 't.me');
+      await tester.pump(app.h.startupWait);
+    });
+
+    testWidgets('an expired session: the text, no contacts; a failed request replaces it', (tester) async {
+      final app = PhoneSignInApp(tester, stored: pair(1, accessTtl: Duration.zero));
+      app.h.backend.script(P.refresh, [JsonReply(401, errorBody('SESSION_EXPIRED'))]);
+      await app.start();
+      const expired = 'Sessiya muddati tugadi. Iltimos, qayta kiring.';
+      expect(find.text(expired), findsOneWidget);
+      expect(_key('phone.support.telegram'), findsNothing);
+      expect(app.h.backend.calls(_support), 0);
+      await app.openCode(reply: JsonReply(429, errorBody('RATE_LIMITED'), headers: {'Retry-After': '45'}));
+      expect(find.text('Juda ko‘p urinish. 45 soniyadan so‘ng qayta urinib ko‘ring.'), findsOneWidget);
+      expect(find.text(expired), findsNothing);
+      await tester.pump(app.h.startupWait);
+    });
+
+    testWidgets('a block found while signed in: from Home to the phone screen with the text and the contacts', (
+      tester,
+    ) async {
+      final app = PhoneSignInApp(tester, stored: pair(1));
+      app.h.backend.script(P.me, [JsonReply(403, errorBody('ACCOUNT_BLOCKED'))]);
+      app.h.backend.handlers[_support] = (_) =>
+          JsonReply(200, {'email': null, 'telegram': 'lookly_uz', 'faqUrl': null});
+      await app.start(expectAt: AtlasRoutes.home);
+      await tester.runAsync(app.h.tryMe);
+      await app.transition();
+      expect(app.path, AtlasRoutes.phoneSignIn);
+      expect(find.text(UserMessages.accountBlocked), findsOneWidget);
+      expect(_key('phone.support.telegram'), findsOneWidget);
+      expect(app.h.session.state.hasSession, isFalse);
+    });
+
+    testWidgets('an account that may have been deleted: told so', (tester) async {
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      app.container.read(accountMaybeDeletedProvider.notifier).mark();
+      await tester.pump();
+      expect(find.text('Hisobingiz o‘chirilgan bo‘lishi mumkin. Kira olmasangiz, u o‘chirilgan.'), findsOneWidget);
+    });
+  });
+
+  group('the first screen waits for the version check (R3)', () {
+    testWidgets('an answer within 3 s: the splash, then the phone screen', (tester) async {
+      final app = PhoneSignInApp(tester);
+      final gate = app.h.backend.gates[_version] = Gate();
+      await app.start(expectAt: AtlasRoutes.splash);
+      await tester.pump(const Duration(seconds: 2));
+      expect(app.path, AtlasRoutes.splash);
+      expect(find.byType(SplashScreen), findsOneWidget);
+      gate.open();
+      await app.transition();
+      expect(app.path, AtlasRoutes.phoneSignIn);
+    });
+
+    testWidgets('no answer in 3 s: the e-mail sign-in; a late "on" adds the phone pill but does not move the user', (
+      tester,
+    ) async {
+      final app = PhoneSignInApp(tester);
+      final gate = app.h.backend.gates[_version] = Gate();
+      await app.start(expectAt: AtlasRoutes.splash);
+      await tester.pump(const Duration(milliseconds: 2500));
+      expect(app.path, AtlasRoutes.splash);
+      await tester.pump(const Duration(milliseconds: 600));
+      await app.transition();
+      expect(app.path, AtlasRoutes.login);
+      expect(_key('login.phone'), findsNothing);
+      gate.open();
+      await app.transition();
+      expect(app.path, AtlasRoutes.login);
+      expect(_key('login.phone'), findsOneWidget);
+      expect(_key('auth.back'), findsOneWidget, reason: 'from now on the phone screen is the first screen');
     });
   });
 }
