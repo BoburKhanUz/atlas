@@ -7,20 +7,18 @@ import 'package:atlas_api/src/model/size_shoes.dart';
 import 'package:atlas_api/src/model/size_bottoms.dart';
 import 'package:atlas_api/src/model/size_tops.dart';
 import 'package:atlas_api/src/model/size_jeans.dart';
-import 'package:atlas_api/src/model/size_kids.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
 
 part 'size_set.g.dart';
 
-/// Sizes worked out from the measurements (docs/plan/BA1.md, Size rules); each is null when its measurement is missing or the body does not use it. Approximate: shops differ by up to one size.
+/// Sizes worked out from the measurements (docs/plan/BA1.md, Size rules); each is null when its measurement is missing. Approximate: shops differ by up to one size.
 ///
 /// Properties:
 /// * [tops]
 /// * [bottoms]
 /// * [jeans]
 /// * [shoes]
-/// * [kids]
 @BuiltValue()
 abstract class SizeSet implements Built<SizeSet, SizeSetBuilder> {
   @BuiltValueField(wireName: r'tops')
@@ -34,9 +32,6 @@ abstract class SizeSet implements Built<SizeSet, SizeSetBuilder> {
 
   @BuiltValueField(wireName: r'shoes')
   SizeShoes? get shoes;
-
-  @BuiltValueField(wireName: r'kids')
-  SizeKids? get kids;
 
   SizeSet._();
 
@@ -77,10 +72,6 @@ class _$SizeSetSerializer implements PrimitiveSerializer<SizeSet> {
     yield object.shoes == null
         ? null
         : serializers.serialize(object.shoes, specifiedType: const FullType.nullable(SizeShoes));
-    yield r'kids';
-    yield object.kids == null
-        ? null
-        : serializers.serialize(object.kids, specifiedType: const FullType.nullable(SizeKids));
   }
 
   @override
@@ -123,12 +114,6 @@ class _$SizeSetSerializer implements PrimitiveSerializer<SizeSet> {
               serializers.deserialize(value, specifiedType: const FullType.nullable(SizeShoes)) as SizeShoes?;
           if (valueDes == null) continue;
           result.shoes.replace(valueDes);
-          break;
-        case r'kids':
-          final valueDes =
-              serializers.deserialize(value, specifiedType: const FullType.nullable(SizeKids)) as SizeKids?;
-          if (valueDes == null) continue;
-          result.kids.replace(valueDes);
           break;
         default:
           unhandled.add(key);

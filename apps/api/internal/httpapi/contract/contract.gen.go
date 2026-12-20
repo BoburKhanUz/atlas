@@ -1854,153 +1854,36 @@ func (e RegisterRequestGuardianConsent) Valid() bool {
 	}
 }
 
-// Defines values for SizePersonBody.
+// Defines values for SizePassportBody.
 const (
-	SizePersonBodyBoy   SizePersonBody = "boy"
-	SizePersonBodyGirl  SizePersonBody = "girl"
-	SizePersonBodyMan   SizePersonBody = "man"
-	SizePersonBodyWoman SizePersonBody = "woman"
+	SizePassportBodyMan   SizePassportBody = "man"
+	SizePassportBodyWoman SizePassportBody = "woman"
 )
 
-// Valid indicates whether the value is a known member of the SizePersonBody enum.
-func (e SizePersonBody) Valid() bool {
+// Valid indicates whether the value is a known member of the SizePassportBody enum.
+func (e SizePassportBody) Valid() bool {
 	switch e {
-	case SizePersonBodyBoy:
+	case SizePassportBodyMan:
 		return true
-	case SizePersonBodyGirl:
-		return true
-	case SizePersonBodyMan:
-		return true
-	case SizePersonBodyWoman:
+	case SizePassportBodyWoman:
 		return true
 	default:
 		return false
 	}
 }
 
-// Defines values for SizePersonRelation.
+// Defines values for SizePassportPutBody.
 const (
-	SizePersonRelationChild  SizePersonRelation = "child"
-	SizePersonRelationOther  SizePersonRelation = "other"
-	SizePersonRelationParent SizePersonRelation = "parent"
-	SizePersonRelationSelf   SizePersonRelation = "self"
-	SizePersonRelationSpouse SizePersonRelation = "spouse"
+	SizePassportPutBodyMan   SizePassportPutBody = "man"
+	SizePassportPutBodyWoman SizePassportPutBody = "woman"
 )
 
-// Valid indicates whether the value is a known member of the SizePersonRelation enum.
-func (e SizePersonRelation) Valid() bool {
+// Valid indicates whether the value is a known member of the SizePassportPutBody enum.
+func (e SizePassportPutBody) Valid() bool {
 	switch e {
-	case SizePersonRelationChild:
+	case SizePassportPutBodyMan:
 		return true
-	case SizePersonRelationOther:
-		return true
-	case SizePersonRelationParent:
-		return true
-	case SizePersonRelationSelf:
-		return true
-	case SizePersonRelationSpouse:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SizePersonCreateBody.
-const (
-	SizePersonCreateBodyBoy   SizePersonCreateBody = "boy"
-	SizePersonCreateBodyGirl  SizePersonCreateBody = "girl"
-	SizePersonCreateBodyMan   SizePersonCreateBody = "man"
-	SizePersonCreateBodyWoman SizePersonCreateBody = "woman"
-)
-
-// Valid indicates whether the value is a known member of the SizePersonCreateBody enum.
-func (e SizePersonCreateBody) Valid() bool {
-	switch e {
-	case SizePersonCreateBodyBoy:
-		return true
-	case SizePersonCreateBodyGirl:
-		return true
-	case SizePersonCreateBodyMan:
-		return true
-	case SizePersonCreateBodyWoman:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SizePersonCreateRelation.
-const (
-	SizePersonCreateRelationChild  SizePersonCreateRelation = "child"
-	SizePersonCreateRelationOther  SizePersonCreateRelation = "other"
-	SizePersonCreateRelationParent SizePersonCreateRelation = "parent"
-	SizePersonCreateRelationSelf   SizePersonCreateRelation = "self"
-	SizePersonCreateRelationSpouse SizePersonCreateRelation = "spouse"
-)
-
-// Valid indicates whether the value is a known member of the SizePersonCreateRelation enum.
-func (e SizePersonCreateRelation) Valid() bool {
-	switch e {
-	case SizePersonCreateRelationChild:
-		return true
-	case SizePersonCreateRelationOther:
-		return true
-	case SizePersonCreateRelationParent:
-		return true
-	case SizePersonCreateRelationSelf:
-		return true
-	case SizePersonCreateRelationSpouse:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SizePersonPatchBody.
-const (
-	SizePersonPatchBodyBoy   SizePersonPatchBody = "boy"
-	SizePersonPatchBodyGirl  SizePersonPatchBody = "girl"
-	SizePersonPatchBodyMan   SizePersonPatchBody = "man"
-	SizePersonPatchBodyWoman SizePersonPatchBody = "woman"
-)
-
-// Valid indicates whether the value is a known member of the SizePersonPatchBody enum.
-func (e SizePersonPatchBody) Valid() bool {
-	switch e {
-	case SizePersonPatchBodyBoy:
-		return true
-	case SizePersonPatchBodyGirl:
-		return true
-	case SizePersonPatchBodyMan:
-		return true
-	case SizePersonPatchBodyWoman:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for SizePersonPatchRelation.
-const (
-	SizePersonPatchRelationChild  SizePersonPatchRelation = "child"
-	SizePersonPatchRelationOther  SizePersonPatchRelation = "other"
-	SizePersonPatchRelationParent SizePersonPatchRelation = "parent"
-	SizePersonPatchRelationSelf   SizePersonPatchRelation = "self"
-	SizePersonPatchRelationSpouse SizePersonPatchRelation = "spouse"
-)
-
-// Valid indicates whether the value is a known member of the SizePersonPatchRelation enum.
-func (e SizePersonPatchRelation) Valid() bool {
-	switch e {
-	case SizePersonPatchRelationChild:
-		return true
-	case SizePersonPatchRelationOther:
-		return true
-	case SizePersonPatchRelationParent:
-		return true
-	case SizePersonPatchRelationSelf:
-		return true
-	case SizePersonPatchRelationSpouse:
+	case SizePassportPutBodyWoman:
 		return true
 	default:
 		return false
@@ -5187,24 +5070,10 @@ type SizeJeans struct {
 	W int `json:"w"`
 }
 
-// SizeKids Children's clothes, by the height
-type SizeKids struct {
-	// Between The measurement is within reach of the next size: buy the larger one
-	Between bool `json:"between"`
-
-	// Height Children's clothing size: the height it fits, cm
-	Height int `json:"height"`
-}
-
-// SizePeopleResponse defines model for SizePeopleResponse.
-type SizePeopleResponse struct {
-	People []SizePerson `json:"people"`
-}
-
-// SizePerson defines model for SizePerson.
-type SizePerson struct {
-	// Body Picks the size system: adult women's or men's sizes, children's height sizes
-	Body SizePersonBody `json:"body"`
+// SizePassport The user's own measurements with the sizes they give
+type SizePassport struct {
+	// Body Picks the size system: women's or men's sizes
+	Body SizePassportBody `json:"body"`
 
 	// ChestCm Chest (bust) girth, cm
 	ChestCm nullable.Nullable[int] `json:"chestCm"`
@@ -5217,32 +5086,24 @@ type SizePerson struct {
 
 	// HipsCm Hip girth, cm
 	HipsCm nullable.Nullable[int] `json:"hipsCm"`
-	Id     string                 `json:"id"`
 
 	// InsideLegCm Inside leg, cm
 	InsideLegCm nullable.Nullable[int] `json:"insideLegCm"`
-	Name        string                 `json:"name"`
 
-	// Relation Who the person is to the user; at most one self
-	Relation SizePersonRelation `json:"relation"`
-
-	// Sizes Sizes worked out from the measurements (docs/plan/BA1.md, Size rules); each is null when its measurement is missing or the body does not use it. Approximate: shops differ by up to one size.
+	// Sizes Sizes worked out from the measurements (docs/plan/BA1.md, Size rules); each is null when its measurement is missing. Approximate: shops differ by up to one size.
 	Sizes SizeSet `json:"sizes"`
 
 	// WaistCm Waist girth, cm
 	WaistCm nullable.Nullable[int] `json:"waistCm"`
 }
 
-// SizePersonBody Picks the size system: adult women's or men's sizes, children's height sizes
-type SizePersonBody string
+// SizePassportBody Picks the size system: women's or men's sizes
+type SizePassportBody string
 
-// SizePersonRelation Who the person is to the user; at most one self
-type SizePersonRelation string
-
-// SizePersonCreate defines model for SizePersonCreate.
-type SizePersonCreate struct {
-	// Body Picks the size system: adult women's or men's sizes, children's height sizes
-	Body SizePersonCreateBody `json:"body"`
+// SizePassportPut The whole passport: an absent or null measurement is unknown
+type SizePassportPut struct {
+	// Body Picks the size system: women's or men's sizes
+	Body SizePassportPutBody `json:"body"`
 
 	// ChestCm Chest (bust) girth, cm
 	ChestCm nullable.Nullable[int] `json:"chestCm,omitempty"`
@@ -5258,65 +5119,24 @@ type SizePersonCreate struct {
 
 	// InsideLegCm Inside leg, cm
 	InsideLegCm nullable.Nullable[int] `json:"insideLegCm,omitempty"`
-	Name        string                 `json:"name"`
-
-	// Relation Who the person is to the user; at most one self
-	Relation SizePersonCreateRelation `json:"relation"`
 
 	// WaistCm Waist girth, cm
 	WaistCm nullable.Nullable[int] `json:"waistCm,omitempty"`
 }
 
-// SizePersonCreateBody Picks the size system: adult women's or men's sizes, children's height sizes
-type SizePersonCreateBody string
+// SizePassportPutBody Picks the size system: women's or men's sizes
+type SizePassportPutBody string
 
-// SizePersonCreateRelation Who the person is to the user; at most one self
-type SizePersonCreateRelation string
-
-// SizePersonPatch defines model for SizePersonPatch.
-type SizePersonPatch struct {
-	// Body Picks the size system: adult women's or men's sizes, children's height sizes
-	Body *SizePersonPatchBody `json:"body,omitempty"`
-
-	// ChestCm Chest (bust) girth, cm
-	ChestCm nullable.Nullable[int] `json:"chestCm,omitempty"`
-
-	// FootCm Foot length, cm, at most one decimal
-	FootCm nullable.Nullable[float64] `json:"footCm,omitempty"`
-
-	// HeightCm Height, cm
-	HeightCm nullable.Nullable[int] `json:"heightCm,omitempty"`
-
-	// HipsCm Hip girth, cm
-	HipsCm nullable.Nullable[int] `json:"hipsCm,omitempty"`
-
-	// InsideLegCm Inside leg, cm
-	InsideLegCm nullable.Nullable[int] `json:"insideLegCm,omitempty"`
-	Name        *string                `json:"name,omitempty"`
-
-	// Relation Who the person is to the user; at most one self
-	Relation *SizePersonPatchRelation `json:"relation,omitempty"`
-
-	// WaistCm Waist girth, cm
-	WaistCm nullable.Nullable[int] `json:"waistCm,omitempty"`
+// SizePassportResponse defines model for SizePassportResponse.
+type SizePassportResponse struct {
+	// Passport Null when the user has no passport
+	Passport nullable.Nullable[SizePassport] `json:"passport"`
 }
 
-// SizePersonPatchBody Picks the size system: adult women's or men's sizes, children's height sizes
-type SizePersonPatchBody string
-
-// SizePersonPatchRelation Who the person is to the user; at most one self
-type SizePersonPatchRelation string
-
-// SizePersonResponse defines model for SizePersonResponse.
-type SizePersonResponse struct {
-	Person SizePerson `json:"person"`
-}
-
-// SizeSet Sizes worked out from the measurements (docs/plan/BA1.md, Size rules); each is null when its measurement is missing or the body does not use it. Approximate: shops differ by up to one size.
+// SizeSet Sizes worked out from the measurements (docs/plan/BA1.md, Size rules); each is null when its measurement is missing. Approximate: shops differ by up to one size.
 type SizeSet struct {
 	Bottoms nullable.Nullable[SizeBottoms] `json:"bottoms"`
 	Jeans   nullable.Nullable[SizeJeans]   `json:"jeans"`
-	Kids    nullable.Nullable[SizeKids]    `json:"kids"`
 	Shoes   nullable.Nullable[SizeShoes]   `json:"shoes"`
 	Tops    nullable.Nullable[SizeTops]    `json:"tops"`
 }
@@ -5957,11 +5777,8 @@ type RequestPhoneLinkCodeJSONRequestBody = PhoneCodeRequest
 // VerifyPhoneLinkJSONRequestBody defines body for VerifyPhoneLink for application/json ContentType.
 type VerifyPhoneLinkJSONRequestBody = PhoneLinkVerifyRequest
 
-// AddSizePersonJSONRequestBody defines body for AddSizePerson for application/json ContentType.
-type AddSizePersonJSONRequestBody = SizePersonCreate
-
-// UpdateSizePersonJSONRequestBody defines body for UpdateSizePerson for application/json ContentType.
-type UpdateSizePersonJSONRequestBody = SizePersonPatch
+// PutSizePassportJSONRequestBody defines body for PutSizePassport for application/json ContentType.
+type PutSizePassportJSONRequestBody = SizePassportPut
 
 // StylistChatJSONRequestBody defines body for StylistChat for application/json ContentType.
 type StylistChatJSONRequestBody = StylistChatRequest
@@ -6311,18 +6128,15 @@ type ServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
-	// ListSizePeople The caller's size passport (docs/plan/BA1.md): self first, then oldest first
+	// DeleteSizePassport Clears the caller's size passport
+	// (DELETE /api/v1/sizes)
+	DeleteSizePassport(w http.ResponseWriter, r *http.Request)
+	// GetSizePassport The caller's own size passport (docs/plan/BA1.md); one per account
 	// (GET /api/v1/sizes)
-	ListSizePeople(w http.ResponseWriter, r *http.Request)
-	// AddSizePerson Adds a person to the caller's size passport
-	// (POST /api/v1/sizes)
-	AddSizePerson(w http.ResponseWriter, r *http.Request)
-	// DeleteSizePerson Removes a person from the caller's size passport
-	// (DELETE /api/v1/sizes/{id})
-	DeleteSizePerson(w http.ResponseWriter, r *http.Request, id string)
-	// UpdateSizePerson Changes a person of the caller's size passport; a null measurement clears it
-	// (PATCH /api/v1/sizes/{id})
-	UpdateSizePerson(w http.ResponseWriter, r *http.Request, id string)
+	GetSizePassport(w http.ResponseWriter, r *http.Request)
+	// PutSizePassport Replaces the caller's whole size passport, creating it when there is none
+	// (PUT /api/v1/sizes)
+	PutSizePassport(w http.ResponseWriter, r *http.Request)
 	// StylistChat Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(w http.ResponseWriter, r *http.Request, params StylistChatParams)
@@ -7998,11 +7812,11 @@ func (siw *ServerInterfaceWrapper) VerifyPhoneLink(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
-// ListSizePeople operation middleware
-func (siw *ServerInterfaceWrapper) ListSizePeople(w http.ResponseWriter, r *http.Request) {
+// DeleteSizePassport operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSizePassport(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListSizePeople(w, r)
+		siw.Handler.DeleteSizePassport(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8012,11 +7826,11 @@ func (siw *ServerInterfaceWrapper) ListSizePeople(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
-// AddSizePerson operation middleware
-func (siw *ServerInterfaceWrapper) AddSizePerson(w http.ResponseWriter, r *http.Request) {
+// GetSizePassport operation middleware
+func (siw *ServerInterfaceWrapper) GetSizePassport(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.AddSizePerson(w, r)
+		siw.Handler.GetSizePassport(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8026,49 +7840,11 @@ func (siw *ServerInterfaceWrapper) AddSizePerson(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
-// DeleteSizePerson operation middleware
-func (siw *ServerInterfaceWrapper) DeleteSizePerson(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
+// PutSizePassport operation middleware
+func (siw *ServerInterfaceWrapper) PutSizePassport(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteSizePerson(w, r, id)
-	}))
-
-	for _, middleware := range siw.HandlerMiddlewares {
-		handler = middleware(handler)
-	}
-
-	handler.ServeHTTP(w, r)
-}
-
-// UpdateSizePerson operation middleware
-func (siw *ServerInterfaceWrapper) UpdateSizePerson(w http.ResponseWriter, r *http.Request) {
-
-	var err error
-	_ = err
-
-	// ------------- Path parameter "id" -------------
-	var id string
-
-	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
-	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
-		return
-	}
-
-	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateSizePerson(w, r, id)
+		siw.Handler.PutSizePassport(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8694,10 +8470,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/phone/verify", wrapper.VerifyPhoneCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/code", wrapper.RequestPhoneLinkCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/verify", wrapper.VerifyPhoneLink)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/sizes", wrapper.ListSizePeople)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/sizes", wrapper.AddSizePerson)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/sizes/{id}", wrapper.DeleteSizePerson)
-	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/sizes/{id}", wrapper.UpdateSizePerson)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/sizes", wrapper.DeleteSizePassport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/sizes", wrapper.GetSizePassport)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/sizes", wrapper.PutSizePassport)
 
 	return m
 }
@@ -16526,16 +16301,16 @@ func (response VerifyPhoneLink503JSONResponse) VisitVerifyPhoneLinkResponse(w ht
 	return err
 }
 
-type ListSizePeopleRequestObject struct {
+type DeleteSizePassportRequestObject struct {
 }
 
-type ListSizePeopleResponseObject interface {
-	VisitListSizePeopleResponse(w http.ResponseWriter) error
+type DeleteSizePassportResponseObject interface {
+	VisitDeleteSizePassportResponse(w http.ResponseWriter) error
 }
 
-type ListSizePeople200JSONResponse SizePeopleResponse
+type DeleteSizePassport200JSONResponse OkResponse
 
-func (response ListSizePeople200JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+func (response DeleteSizePassport200JSONResponse) VisitDeleteSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16547,9 +16322,9 @@ func (response ListSizePeople200JSONResponse) VisitListSizePeopleResponse(w http
 	return err
 }
 
-type ListSizePeople401JSONResponse ErrorResponse
+type DeleteSizePassport401JSONResponse ErrorResponse
 
-func (response ListSizePeople401JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+func (response DeleteSizePassport401JSONResponse) VisitDeleteSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16561,9 +16336,9 @@ func (response ListSizePeople401JSONResponse) VisitListSizePeopleResponse(w http
 	return err
 }
 
-type ListSizePeople403JSONResponse ErrorResponse
+type DeleteSizePassport403JSONResponse ErrorResponse
 
-func (response ListSizePeople403JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+func (response DeleteSizePassport403JSONResponse) VisitDeleteSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16575,9 +16350,9 @@ func (response ListSizePeople403JSONResponse) VisitListSizePeopleResponse(w http
 	return err
 }
 
-type ListSizePeople426JSONResponse ErrorResponse
+type DeleteSizePassport426JSONResponse ErrorResponse
 
-func (response ListSizePeople426JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+func (response DeleteSizePassport426JSONResponse) VisitDeleteSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16589,9 +16364,9 @@ func (response ListSizePeople426JSONResponse) VisitListSizePeopleResponse(w http
 	return err
 }
 
-type ListSizePeople500JSONResponse ErrorResponse
+type DeleteSizePassport500JSONResponse ErrorResponse
 
-func (response ListSizePeople500JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+func (response DeleteSizePassport500JSONResponse) VisitDeleteSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16603,16 +16378,16 @@ func (response ListSizePeople500JSONResponse) VisitListSizePeopleResponse(w http
 	return err
 }
 
-type ListSizePeople503ResponseHeaders struct {
+type DeleteSizePassport503ResponseHeaders struct {
 	RetryAfter *string
 }
 
-type ListSizePeople503JSONResponse struct {
+type DeleteSizePassport503JSONResponse struct {
 	Body    ErrorResponse
-	Headers ListSizePeople503ResponseHeaders
+	Headers DeleteSizePassport503ResponseHeaders
 }
 
-func (response ListSizePeople503JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+func (response DeleteSizePassport503JSONResponse) VisitDeleteSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -16627,45 +16402,30 @@ func (response ListSizePeople503JSONResponse) VisitListSizePeopleResponse(w http
 	return err
 }
 
-type AddSizePersonRequestObject struct {
-	Body *AddSizePersonJSONRequestBody
+type GetSizePassportRequestObject struct {
 }
 
-type AddSizePersonResponseObject interface {
-	VisitAddSizePersonResponse(w http.ResponseWriter) error
+type GetSizePassportResponseObject interface {
+	VisitGetSizePassportResponse(w http.ResponseWriter) error
 }
 
-type AddSizePerson201JSONResponse SizePersonResponse
+type GetSizePassport200JSONResponse SizePassportResponse
 
-func (response AddSizePerson201JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+func (response GetSizePassport200JSONResponse) VisitGetSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(201)
+	w.WriteHeader(200)
 	_, err := buf.WriteTo(w)
 	return err
 }
 
-type AddSizePerson400JSONResponse ErrorResponse
+type GetSizePassport401JSONResponse ErrorResponse
 
-func (response AddSizePerson400JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddSizePerson401JSONResponse ErrorResponse
-
-func (response AddSizePerson401JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+func (response GetSizePassport401JSONResponse) VisitGetSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16677,9 +16437,9 @@ func (response AddSizePerson401JSONResponse) VisitAddSizePersonResponse(w http.R
 	return err
 }
 
-type AddSizePerson403JSONResponse ErrorResponse
+type GetSizePassport403JSONResponse ErrorResponse
 
-func (response AddSizePerson403JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+func (response GetSizePassport403JSONResponse) VisitGetSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16691,23 +16451,9 @@ func (response AddSizePerson403JSONResponse) VisitAddSizePersonResponse(w http.R
 	return err
 }
 
-type AddSizePerson409JSONResponse ErrorResponse
+type GetSizePassport426JSONResponse ErrorResponse
 
-func (response AddSizePerson409JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type AddSizePerson426JSONResponse ErrorResponse
-
-func (response AddSizePerson426JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+func (response GetSizePassport426JSONResponse) VisitGetSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16719,9 +16465,9 @@ func (response AddSizePerson426JSONResponse) VisitAddSizePersonResponse(w http.R
 	return err
 }
 
-type AddSizePerson500JSONResponse ErrorResponse
+type GetSizePassport500JSONResponse ErrorResponse
 
-func (response AddSizePerson500JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+func (response GetSizePassport500JSONResponse) VisitGetSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16733,16 +16479,16 @@ func (response AddSizePerson500JSONResponse) VisitAddSizePersonResponse(w http.R
 	return err
 }
 
-type AddSizePerson503ResponseHeaders struct {
+type GetSizePassport503ResponseHeaders struct {
 	RetryAfter *string
 }
 
-type AddSizePerson503JSONResponse struct {
+type GetSizePassport503JSONResponse struct {
 	Body    ErrorResponse
-	Headers AddSizePerson503ResponseHeaders
+	Headers GetSizePassport503ResponseHeaders
 }
 
-func (response AddSizePerson503JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+func (response GetSizePassport503JSONResponse) VisitGetSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -16757,17 +16503,17 @@ func (response AddSizePerson503JSONResponse) VisitAddSizePersonResponse(w http.R
 	return err
 }
 
-type DeleteSizePersonRequestObject struct {
-	Id string `json:"id"`
+type PutSizePassportRequestObject struct {
+	Body *PutSizePassportJSONRequestBody
 }
 
-type DeleteSizePersonResponseObject interface {
-	VisitDeleteSizePersonResponse(w http.ResponseWriter) error
+type PutSizePassportResponseObject interface {
+	VisitPutSizePassportResponse(w http.ResponseWriter) error
 }
 
-type DeleteSizePerson200JSONResponse OkResponse
+type PutSizePassport200JSONResponse SizePassportResponse
 
-func (response DeleteSizePerson200JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
+func (response PutSizePassport200JSONResponse) VisitPutSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16779,140 +16525,9 @@ func (response DeleteSizePerson200JSONResponse) VisitDeleteSizePersonResponse(w 
 	return err
 }
 
-type DeleteSizePerson400JSONResponse ErrorResponse
+type PutSizePassport400JSONResponse ErrorResponse
 
-func (response DeleteSizePerson400JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(400)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteSizePerson401JSONResponse ErrorResponse
-
-func (response DeleteSizePerson401JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(401)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteSizePerson403JSONResponse ErrorResponse
-
-func (response DeleteSizePerson403JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(403)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteSizePerson404JSONResponse ErrorResponse
-
-func (response DeleteSizePerson404JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteSizePerson426JSONResponse ErrorResponse
-
-func (response DeleteSizePerson426JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(426)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteSizePerson500JSONResponse ErrorResponse
-
-func (response DeleteSizePerson500JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(500)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type DeleteSizePerson503ResponseHeaders struct {
-	RetryAfter *string
-}
-
-type DeleteSizePerson503JSONResponse struct {
-	Body    ErrorResponse
-	Headers DeleteSizePerson503ResponseHeaders
-}
-
-func (response DeleteSizePerson503JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	if response.Headers.RetryAfter != nil {
-		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
-	}
-	w.WriteHeader(503)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateSizePersonRequestObject struct {
-	Id   string `json:"id"`
-	Body *UpdateSizePersonJSONRequestBody
-}
-
-type UpdateSizePersonResponseObject interface {
-	VisitUpdateSizePersonResponse(w http.ResponseWriter) error
-}
-
-type UpdateSizePerson200JSONResponse SizePersonResponse
-
-func (response UpdateSizePerson200JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(200)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateSizePerson400JSONResponse ErrorResponse
-
-func (response UpdateSizePerson400JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+func (response PutSizePassport400JSONResponse) VisitPutSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16924,9 +16539,9 @@ func (response UpdateSizePerson400JSONResponse) VisitUpdateSizePersonResponse(w 
 	return err
 }
 
-type UpdateSizePerson401JSONResponse ErrorResponse
+type PutSizePassport401JSONResponse ErrorResponse
 
-func (response UpdateSizePerson401JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+func (response PutSizePassport401JSONResponse) VisitPutSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16938,9 +16553,9 @@ func (response UpdateSizePerson401JSONResponse) VisitUpdateSizePersonResponse(w 
 	return err
 }
 
-type UpdateSizePerson403JSONResponse ErrorResponse
+type PutSizePassport403JSONResponse ErrorResponse
 
-func (response UpdateSizePerson403JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+func (response PutSizePassport403JSONResponse) VisitPutSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16952,37 +16567,9 @@ func (response UpdateSizePerson403JSONResponse) VisitUpdateSizePersonResponse(w 
 	return err
 }
 
-type UpdateSizePerson404JSONResponse ErrorResponse
+type PutSizePassport426JSONResponse ErrorResponse
 
-func (response UpdateSizePerson404JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(404)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateSizePerson409JSONResponse ErrorResponse
-
-func (response UpdateSizePerson409JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
-
-	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
-		return err
-	}
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(409)
-	_, err := buf.WriteTo(w)
-	return err
-}
-
-type UpdateSizePerson426JSONResponse ErrorResponse
-
-func (response UpdateSizePerson426JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+func (response PutSizePassport426JSONResponse) VisitPutSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -16994,9 +16581,9 @@ func (response UpdateSizePerson426JSONResponse) VisitUpdateSizePersonResponse(w 
 	return err
 }
 
-type UpdateSizePerson500JSONResponse ErrorResponse
+type PutSizePassport500JSONResponse ErrorResponse
 
-func (response UpdateSizePerson500JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+func (response PutSizePassport500JSONResponse) VisitPutSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -17008,16 +16595,16 @@ func (response UpdateSizePerson500JSONResponse) VisitUpdateSizePersonResponse(w 
 	return err
 }
 
-type UpdateSizePerson503ResponseHeaders struct {
+type PutSizePassport503ResponseHeaders struct {
 	RetryAfter *string
 }
 
-type UpdateSizePerson503JSONResponse struct {
+type PutSizePassport503JSONResponse struct {
 	Body    ErrorResponse
-	Headers UpdateSizePerson503ResponseHeaders
+	Headers PutSizePassport503ResponseHeaders
 }
 
-func (response UpdateSizePerson503JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+func (response PutSizePassport503JSONResponse) VisitPutSizePassportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -19255,18 +18842,15 @@ type StrictServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(ctx context.Context, request VerifyPhoneLinkRequestObject) (VerifyPhoneLinkResponseObject, error)
-	// ListSizePeople The caller's size passport (docs/plan/BA1.md): self first, then oldest first
+	// DeleteSizePassport Clears the caller's size passport
+	// (DELETE /api/v1/sizes)
+	DeleteSizePassport(ctx context.Context, request DeleteSizePassportRequestObject) (DeleteSizePassportResponseObject, error)
+	// GetSizePassport The caller's own size passport (docs/plan/BA1.md); one per account
 	// (GET /api/v1/sizes)
-	ListSizePeople(ctx context.Context, request ListSizePeopleRequestObject) (ListSizePeopleResponseObject, error)
-	// AddSizePerson Adds a person to the caller's size passport
-	// (POST /api/v1/sizes)
-	AddSizePerson(ctx context.Context, request AddSizePersonRequestObject) (AddSizePersonResponseObject, error)
-	// DeleteSizePerson Removes a person from the caller's size passport
-	// (DELETE /api/v1/sizes/{id})
-	DeleteSizePerson(ctx context.Context, request DeleteSizePersonRequestObject) (DeleteSizePersonResponseObject, error)
-	// UpdateSizePerson Changes a person of the caller's size passport; a null measurement clears it
-	// (PATCH /api/v1/sizes/{id})
-	UpdateSizePerson(ctx context.Context, request UpdateSizePersonRequestObject) (UpdateSizePersonResponseObject, error)
+	GetSizePassport(ctx context.Context, request GetSizePassportRequestObject) (GetSizePassportResponseObject, error)
+	// PutSizePassport Replaces the caller's whole size passport, creating it when there is none
+	// (PUT /api/v1/sizes)
+	PutSizePassport(ctx context.Context, request PutSizePassportRequestObject) (PutSizePassportResponseObject, error)
 	// StylistChat Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(ctx context.Context, request StylistChatRequestObject) (StylistChatResponseObject, error)
@@ -21365,23 +20949,23 @@ func (sh *strictHandler) VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
 	}
 }
 
-// ListSizePeople operation middleware
-func (sh *strictHandler) ListSizePeople(w http.ResponseWriter, r *http.Request) {
-	var request ListSizePeopleRequestObject
+// DeleteSizePassport operation middleware
+func (sh *strictHandler) DeleteSizePassport(w http.ResponseWriter, r *http.Request) {
+	var request DeleteSizePassportRequestObject
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.ListSizePeople(ctx, request.(ListSizePeopleRequestObject))
+		return sh.ssi.DeleteSizePassport(ctx, request.(DeleteSizePassportRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "ListSizePeople")
+		handler = middleware(handler, "DeleteSizePassport")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(ListSizePeopleResponseObject); ok {
-		if err := validResponse.VisitListSizePeopleResponse(w); err != nil {
+	} else if validResponse, ok := response.(DeleteSizePassportResponseObject); ok {
+		if err := validResponse.VisitDeleteSizePassportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21389,11 +20973,35 @@ func (sh *strictHandler) ListSizePeople(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
-// AddSizePerson operation middleware
-func (sh *strictHandler) AddSizePerson(w http.ResponseWriter, r *http.Request) {
-	var request AddSizePersonRequestObject
+// GetSizePassport operation middleware
+func (sh *strictHandler) GetSizePassport(w http.ResponseWriter, r *http.Request) {
+	var request GetSizePassportRequestObject
 
-	var body AddSizePersonJSONRequestBody
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSizePassport(ctx, request.(GetSizePassportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSizePassport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSizePassportResponseObject); ok {
+		if err := validResponse.VisitGetSizePassportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutSizePassport operation middleware
+func (sh *strictHandler) PutSizePassport(w http.ResponseWriter, r *http.Request) {
+	var request PutSizePassportRequestObject
+
+	var body PutSizePassportJSONRequestBody
 	if err := runtime.BindJSONBody(r, &body); err != nil {
 		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
 		return
@@ -21401,77 +21009,18 @@ func (sh *strictHandler) AddSizePerson(w http.ResponseWriter, r *http.Request) {
 	request.Body = &body
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.AddSizePerson(ctx, request.(AddSizePersonRequestObject))
+		return sh.ssi.PutSizePassport(ctx, request.(PutSizePassportRequestObject))
 	}
 	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "AddSizePerson")
+		handler = middleware(handler, "PutSizePassport")
 	}
 
 	response, err := handler(r.Context(), w, r, request)
 
 	if err != nil {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(AddSizePersonResponseObject); ok {
-		if err := validResponse.VisitAddSizePersonResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// DeleteSizePerson operation middleware
-func (sh *strictHandler) DeleteSizePerson(w http.ResponseWriter, r *http.Request, id string) {
-	var request DeleteSizePersonRequestObject
-
-	request.Id = id
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.DeleteSizePerson(ctx, request.(DeleteSizePersonRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "DeleteSizePerson")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(DeleteSizePersonResponseObject); ok {
-		if err := validResponse.VisitDeleteSizePersonResponse(w); err != nil {
-			sh.options.ResponseErrorHandlerFunc(w, r, err)
-		}
-	} else if response != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
-	}
-}
-
-// UpdateSizePerson operation middleware
-func (sh *strictHandler) UpdateSizePerson(w http.ResponseWriter, r *http.Request, id string) {
-	var request UpdateSizePersonRequestObject
-
-	request.Id = id
-
-	var body UpdateSizePersonJSONRequestBody
-	if err := runtime.BindJSONBody(r, &body); err != nil {
-		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
-		return
-	}
-	request.Body = &body
-
-	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
-		return sh.ssi.UpdateSizePerson(ctx, request.(UpdateSizePersonRequestObject))
-	}
-	for _, middleware := range sh.middlewares {
-		handler = middleware(handler, "UpdateSizePerson")
-	}
-
-	response, err := handler(r.Context(), w, r, request)
-
-	if err != nil {
-		sh.options.ResponseErrorHandlerFunc(w, r, err)
-	} else if validResponse, ok := response.(UpdateSizePersonResponseObject); ok {
-		if err := validResponse.VisitUpdateSizePersonResponse(w); err != nil {
+	} else if validResponse, ok := response.(PutSizePassportResponseObject); ok {
+		if err := validResponse.VisitPutSizePassportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

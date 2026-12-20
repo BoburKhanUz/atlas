@@ -105,12 +105,9 @@ import 'package:atlas_api/src/model/register_request.dart';
 import 'package:atlas_api/src/model/session_user.dart';
 import 'package:atlas_api/src/model/size_bottoms.dart';
 import 'package:atlas_api/src/model/size_jeans.dart';
-import 'package:atlas_api/src/model/size_kids.dart';
-import 'package:atlas_api/src/model/size_people_response.dart';
-import 'package:atlas_api/src/model/size_person.dart';
-import 'package:atlas_api/src/model/size_person_create.dart';
-import 'package:atlas_api/src/model/size_person_patch.dart';
-import 'package:atlas_api/src/model/size_person_response.dart';
+import 'package:atlas_api/src/model/size_passport.dart';
+import 'package:atlas_api/src/model/size_passport_put.dart';
+import 'package:atlas_api/src/model/size_passport_response.dart';
 import 'package:atlas_api/src/model/size_set.dart';
 import 'package:atlas_api/src/model/size_shoes.dart';
 import 'package:atlas_api/src/model/size_tops.dart';
@@ -239,12 +236,9 @@ part 'serializers.g.dart';
   SessionUser,
   SizeBottoms,
   SizeJeans,
-  SizeKids,
-  SizePeopleResponse,
-  SizePerson,
-  SizePersonCreate,
-  SizePersonPatch,
-  SizePersonResponse,
+  SizePassport,
+  SizePassportPut,
+  SizePassportResponse,
   SizeSet,
   SizeShoes,
   SizeTops,

@@ -140,7 +140,7 @@ func TestShoes(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			for _, body := range []sizes.Body{sizes.Woman, sizes.Man, sizes.Girl, sizes.Boy} {
+			for _, body := range []sizes.Body{sizes.Woman, sizes.Man} {
 				got := sizes.Of(body, sizes.Measurements{FootMm: cm(c.footMm)}).Shoes
 				if got == nil || *got != c.want {
 					t.Fatalf("%s shoes = %+v, want %+v", body, got, c.want)
@@ -150,54 +150,26 @@ func TestShoes(t *testing.T) {
 	}
 }
 
-func TestKids(t *testing.T) {
-	t.Parallel()
-	cases := []struct {
-		name   string
-		height int
-		want   sizes.Kids
-	}{
-		{"45 cm is 50", 45, sizes.Kids{Height: 50}},
-		{"50 cm is 50, near 56", 50, sizes.Kids{Height: 50, Between: true}},
-		{"110 cm is 110, near 116", 110, sizes.Kids{Height: 110, Between: true}},
-		{"111 cm opens 116", 111, sizes.Kids{Height: 116}},
-		{"112 cm is 116", 112, sizes.Kids{Height: 116}},
-		{"128 cm is 128, near 134", 128, sizes.Kids{Height: 128, Between: true}},
-		{"150 cm is 152", 150, sizes.Kids{Height: 152}},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			t.Parallel()
-			for _, body := range []sizes.Body{sizes.Girl, sizes.Boy} {
-				got := sizes.Of(body, sizes.Measurements{HeightCm: cm(c.height)}).Kids
-				if got == nil || *got != c.want {
-					t.Fatalf("%s kids = %+v, want %+v", body, got, c.want)
-				}
-			}
-		})
-	}
-}
-
-// Children get only the height size and shoes; adults never the height size.
+// Adults get every size their measurements allow; height alone gives none,
+// and a body that is not woman or man gets nothing.
 func TestWhichSizesEachBodyGets(t *testing.T) {
 	t.Parallel()
-	all := sizes.Measurements{HeightCm: cm(120), ChestCm: cm(62), WaistCm: cm(56), HipsCm: cm(64), InsideLegCm: cm(50), FootMm: cm(190)}
-	for _, body := range []sizes.Body{sizes.Girl, sizes.Boy} {
-		got := sizes.Of(body, all)
-		if got.Kids == nil || got.Shoes == nil || got.Tops != nil || got.Bottoms != nil || got.Jeans != nil {
-			t.Fatalf("%s got %+v, want only kids and shoes", body, got)
-		}
-	}
+	all := sizes.Measurements{HeightCm: cm(170), ChestCm: cm(92), WaistCm: cm(76), HipsCm: cm(98), InsideLegCm: cm(80), FootMm: cm(245)}
 	for _, body := range []sizes.Body{sizes.Woman, sizes.Man} {
 		got := sizes.Of(body, all)
-		if got.Kids != nil || got.Tops == nil || got.Bottoms == nil || got.Jeans == nil || got.Shoes == nil {
-			t.Fatalf("%s got %+v, want every adult size and no kids", body, got)
+		if got.Tops == nil || got.Bottoms == nil || got.Jeans == nil || got.Shoes == nil {
+			t.Fatalf("%s got %+v, want every size", body, got)
+		}
+		if got := sizes.Of(body, sizes.Measurements{HeightCm: cm(170)}); got != (sizes.Sizes{}) {
+			t.Fatalf("%s height alone gave %+v, want nothing", body, got)
 		}
 	}
 	if got := sizes.Of(sizes.Woman, sizes.Measurements{}); got != (sizes.Sizes{}) {
 		t.Fatalf("no measurements gave %+v, want nothing", got)
 	}
-	if got := sizes.Of(sizes.Body("robot"), all); got != (sizes.Sizes{}) {
-		t.Fatalf("an unknown body gave %+v, want nothing", got)
+	for _, body := range []sizes.Body{"girl", "boy", "robot", ""} {
+		if got := sizes.Of(body, all); got != (sizes.Sizes{}) {
+			t.Fatalf("body %q gave %+v, want nothing", body, got)
+		}
 	}
 }

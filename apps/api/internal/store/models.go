@@ -296,11 +296,8 @@ type SessionFamily struct {
 	RevokeReason      *string
 }
 
-type SizePerson struct {
-	ID          string
+type SizePassport struct {
 	UserId      string
-	Name        string
-	Relation    string
 	Body        string
 	HeightCm    *int32
 	ChestCm     *int32

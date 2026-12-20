@@ -16,17 +16,16 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/round_icon_button.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../domain/size_person.dart';
+import '../domain/size_passport.dart';
 import '../domain/size_text.dart';
 import '../providers.dart';
 import 'size_form_controller.dart';
 
-/// Adding a person to the size passport ([personId] null) or changing one:
-/// the name, who they are, the size system and the measurements. Opened
-/// from the passport, which it reads again after a save or a deletion.
+/// Filling in the size passport, or changing it: the size system and the
+/// measurements. Opened from the passport, which it reads again after a
+/// save or a deletion.
 class SizeFormScreen extends ConsumerStatefulWidget {
-  const SizeFormScreen({super.key, this.personId});
-  final String? personId;
+  const SizeFormScreen({super.key});
 
   @override
   ConsumerState<SizeFormScreen> createState() => _SizeFormScreenState();
@@ -34,33 +33,24 @@ class SizeFormScreen extends ConsumerStatefulWidget {
 
 class _SizeFormScreenState extends ConsumerState<SizeFormScreen> {
   /// The form was shown: it stays while the page leaves, even when the
-  /// passport read again after a deletion no longer holds the person.
+  /// passport is read again after its own save or deletion.
   bool _shown = false;
 
   @override
   Widget build(BuildContext context) {
-    final personId = widget.personId;
-    final people = ref.watch(sizePeopleProvider);
+    final passport = ref.watch(sizePassportProvider);
     void back() => context.canPop() ? context.pop() : context.go(AtlasRoutes.profileSizes);
-    // The form starts from the people as read; a later reload (after its
+    // The form starts from the passport as read; a later reload (after its
     // own save) does not reset what is being typed.
-    final found = personId == null || (people.value?.any((p) => p.id == personId) ?? false);
-    if (_shown || (people.hasValue && found)) {
+    if (_shown || passport.hasValue) {
       _shown = true;
-      return _Form(personId: personId, onDone: back);
+      return _Form(onDone: back);
     }
-    final body = switch (people) {
-      AsyncValue(hasValue: true) => EmptyStateView(
-        glyph: LucideGlyph.ruler,
-        title: 'Topilmadi',
-        message: 'Bu kishi pasportda yo‘q: o‘chirilgan bo‘lishi mumkin.',
-        actionLabel: 'Pasportga qaytish',
-        onAction: back,
-      ),
-      AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: () => ref.invalidate(sizePeopleProvider)),
+    final body = switch (passport) {
+      AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: () => ref.invalidate(sizePassportProvider)),
       AsyncError(:final error) => ErrorStateView(
         message: error is ApiFailure ? error.userMessage : 'Yuklab bo‘lmadi. Qayta urinib ko‘ring.',
-        onRetry: () => ref.invalidate(sizePeopleProvider),
+        onRetry: () => ref.invalidate(sizePassportProvider),
       ),
       _ => const LoadingView(items: 2),
     };
@@ -72,7 +62,7 @@ class _SizeFormScreenState extends ConsumerState<SizeFormScreen> {
           bottom: false,
           child: Column(
             children: [
-              LooklyTopBar(title: _title(personId), backKey: const Key('sizeForm.back'), onBack: back),
+              LooklyTopBar(title: 'O‘lchamlarim', backKey: const Key('sizeForm.back'), onBack: back),
               Expanded(child: body),
             ],
           ),
@@ -82,11 +72,8 @@ class _SizeFormScreenState extends ConsumerState<SizeFormScreen> {
   }
 }
 
-String _title(String? personId) => personId == null ? 'Kishi qo‘shish' : 'O‘lchamlarni o‘zgartirish';
-
 class _Form extends ConsumerStatefulWidget {
-  const _Form({required this.personId, required this.onDone});
-  final String? personId;
+  const _Form({required this.onDone});
   final VoidCallback onDone;
 
   @override
@@ -94,21 +81,18 @@ class _Form extends ConsumerStatefulWidget {
 }
 
 class _FormState extends ConsumerState<_Form> {
-  late final TextEditingController _name;
   late final Map<Measure, TextEditingController> _measures;
   ApiFailure? _failure;
 
   @override
   void initState() {
     super.initState();
-    final draft = ref.read(sizeFormProvider(widget.personId)).draft;
-    _name = TextEditingController(text: draft.name);
+    final draft = ref.read(sizeFormProvider).draft;
     _measures = {for (final m in Measure.values) m: TextEditingController(text: draft.texts[m] ?? '')};
   }
 
   @override
   void dispose() {
-    _name.dispose();
     for (final c in _measures.values) {
       c.dispose();
     }
@@ -117,7 +101,7 @@ class _FormState extends ConsumerState<_Form> {
 
   Future<void> _save() async {
     setState(() => _failure = null);
-    final outcome = await ref.read(sizeFormProvider(widget.personId).notifier).save();
+    final outcome = await ref.read(sizeFormProvider.notifier).save();
     if (!mounted) return;
     switch (outcome) {
       case SizeFormDone():
@@ -130,20 +114,20 @@ class _FormState extends ConsumerState<_Form> {
     }
   }
 
-  Future<void> _delete(String name) async {
+  Future<void> _delete() async {
     final sure = await showDialog<bool>(
       context: context,
-      builder: (_) => LooklyConfirmDialog(
-        title: 'O‘chirilsinmi?',
-        message: '$name va uning o‘lchamlari pasportdan o‘chadi.',
+      builder: (_) => const LooklyConfirmDialog(
+        title: 'O‘lchamlar o‘chirilsinmi?',
+        message: 'Barcha o‘lchamlaringiz pasportdan o‘chadi. Keyin qaytadan kiritishingiz mumkin.',
         confirmLabel: 'O‘chirish',
-        confirmKey: const Key('sizeForm.deleteConfirm'),
+        confirmKey: Key('sizeForm.deleteConfirm'),
         destructive: true,
       ),
     );
     if (sure != true || !mounted) return;
     setState(() => _failure = null);
-    final outcome = await ref.read(sizeFormProvider(widget.personId).notifier).delete();
+    final outcome = await ref.read(sizeFormProvider.notifier).delete();
     if (!mounted) return;
     switch (outcome) {
       case SizeFormDone():
@@ -158,11 +142,11 @@ class _FormState extends ConsumerState<_Form> {
 
   @override
   Widget build(BuildContext context) {
-    final s = ref.watch(sizeFormProvider(widget.personId));
-    final c = ref.read(sizeFormProvider(widget.personId).notifier);
+    final s = ref.watch(sizeFormProvider);
+    final c = ref.read(sizeFormProvider.notifier);
     final draft = s.draft;
     final text = Theme.of(context).textTheme;
-    final person = s.person;
+    final saved = s.passport != null;
     const gap = SizedBox(height: AtlasCards.gap);
 
     String? measureError(Measure m) => switch (draft.problemOf(m)) {
@@ -170,12 +154,6 @@ class _FormState extends ConsumerState<_Form> {
       DraftProblem.notANumber => 'Raqam yozing',
       DraftProblem.outOfRange => '${uzNumber(m.min)} dan ${uzNumber(m.max)} sm gacha bo‘lsin',
       DraftProblem.tooManyDecimals => m.tenths ? 'Ko‘pi bilan bir xona kasr (masalan, 24,5)' : 'Butun son yozing',
-      DraftProblem.nameEmpty || DraftProblem.nameTooLong => null,
-    };
-    final nameError = switch (draft.nameProblem) {
-      DraftProblem.nameEmpty when s.showProblems => 'Ismni yozing',
-      DraftProblem.nameTooLong => 'Ko‘pi bilan $sizeNameMax ta belgi',
-      _ => null,
     };
 
     return PopScope(
@@ -189,17 +167,17 @@ class _FormState extends ConsumerState<_Form> {
             child: Column(
               children: [
                 LooklyTopBar(
-                  title: _title(widget.personId),
+                  title: saved ? 'O‘lchamlarni o‘zgartirish' : 'O‘lchamlarni kiritish',
                   backKey: const Key('sizeForm.back'),
                   onBack: s.busy ? null : widget.onDone,
                   actions: [
-                    if (person != null)
+                    if (saved)
                       RoundIconButton(
                         key: const Key('sizeForm.delete'),
                         glyph: LucideGlyph.trash,
                         label: 'O‘chirish',
                         color: AtlasColors.error,
-                        onPressed: s.busy ? null : () => _delete(person.name),
+                        onPressed: s.busy ? null : _delete,
                       ),
                   ],
                 ),
@@ -218,39 +196,6 @@ class _FormState extends ConsumerState<_Form> {
                               ),
                               children: [
                                 _Section(
-                                  title: 'Ism',
-                                  child: _Field(
-                                    fieldKey: const Key('sizeForm.name'),
-                                    controller: _name,
-                                    enabled: !s.busy,
-                                    maxLength: sizeNameMax,
-                                    capitalization: TextCapitalization.words,
-                                    hint: 'Masalan, Dilnoza',
-                                    errorText: nameError,
-                                    onChanged: c.setName,
-                                  ),
-                                ),
-                                gap,
-                                _Section(
-                                  title: 'Kim',
-                                  errorText: s.showProblems && draft.relation == null ? 'Kimligini tanlang' : null,
-                                  child: Wrap(
-                                    spacing: AtlasSpacing.xs,
-                                    children: [
-                                      for (final r in SizeRelation.values)
-                                        LooklyChoicePill(
-                                          key: Key('sizeForm.relation.${r.wire}'),
-                                          label: r.label,
-                                          selected: draft.relation == r,
-                                          onTap: s.busy || (r == SizeRelation.self && s.selfTaken)
-                                              ? null
-                                              : () => c.setRelation(r),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                gap,
-                                _Section(
                                   title: 'O‘lcham turi',
                                   errorText: s.showProblems && draft.body == null ? 'O‘lcham turini tanlang' : null,
                                   child: Wrap(
@@ -266,45 +211,41 @@ class _FormState extends ConsumerState<_Form> {
                                     ],
                                   ),
                                 ),
-                                if (draft.body != null) ...[
-                                  gap,
-                                  _Section(
-                                    title: 'O‘lchamlar',
-                                    subtitle: 'Bilganingizni yozing, qolganini keyin qo‘shasiz.',
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                                      children: [
-                                        for (final m in draft.shown) ...[
-                                          const SizedBox(height: AtlasSpacing.xs),
-                                          _Field(
-                                            fieldKey: Key('sizeForm.measure.${m.wire}'),
-                                            controller: _measures[m]!,
-                                            enabled: !s.busy,
-                                            label: m.label,
-                                            suffix: 'sm',
-                                            numeric: true,
-                                            decimal: m.tenths,
-                                            errorText: measureError(m),
-                                            onChanged: (v) => c.setMeasure(m, v),
-                                          ),
-                                        ],
-                                        Align(
-                                          alignment: AlignmentDirectional.centerStart,
-                                          child: TextButton.icon(
-                                            key: const Key('sizeForm.howTo'),
-                                            onPressed: () => _showHowTo(context, draft.shown),
-                                            icon: const LucideIcon(
-                                              LucideGlyph.circleHelp,
-                                              size: 20,
-                                              color: AtlasColors.accent,
-                                            ),
-                                            label: const Text('Qanday o‘lchanadi?'),
-                                          ),
+                                gap,
+                                _Section(
+                                  title: 'O‘lchamlar',
+                                  subtitle: 'Bilganingizni yozing, qolganini keyin qo‘shasiz.',
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                                    children: [
+                                      for (final m in Measure.values) ...[
+                                        const SizedBox(height: AtlasSpacing.xs),
+                                        _Field(
+                                          fieldKey: Key('sizeForm.measure.${m.wire}'),
+                                          controller: _measures[m]!,
+                                          enabled: !s.busy,
+                                          label: m.label,
+                                          decimal: m.tenths,
+                                          errorText: measureError(m),
+                                          onChanged: (v) => c.setMeasure(m, v),
                                         ),
                                       ],
-                                    ),
+                                      Align(
+                                        alignment: AlignmentDirectional.centerStart,
+                                        child: TextButton.icon(
+                                          key: const Key('sizeForm.howTo'),
+                                          onPressed: () => _showHowTo(context),
+                                          icon: const LucideIcon(
+                                            LucideGlyph.circleHelp,
+                                            size: 20,
+                                            color: AtlasColors.accent,
+                                          ),
+                                          label: const Text('Qanday o‘lchanadi?'),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
+                                ),
                                 const SizedBox(height: AtlasSpacing.sm),
                                 Text(
                                   sizeApproximateNote,
@@ -372,7 +313,7 @@ class _FormState extends ConsumerState<_Form> {
 }
 
 /// How to take each measurement the form asks for.
-void _showHowTo(BuildContext context, List<Measure> shown) {
+void _showHowTo(BuildContext context) {
   final text = Theme.of(context).textTheme;
   showModalBottomSheet<void>(
     context: context,
@@ -405,7 +346,7 @@ void _showHowTo(BuildContext context, List<Measure> shown) {
               'yupqa kiyimda yoki kiyimsiz o‘lchang.',
               style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
             ),
-            for (final m in shown) ...[
+            for (final m in Measure.values) ...[
               const SizedBox(height: AtlasSpacing.sm),
               Text(
                 m.label,
@@ -463,34 +404,25 @@ class _Section extends StatelessWidget {
   }
 }
 
+/// A measurement field: digits only (the foot also a decimal mark), in sm.
 class _Field extends StatelessWidget {
   const _Field({
     required this.fieldKey,
     required this.controller,
     required this.enabled,
     required this.onChanged,
-    this.label,
-    this.hint,
-    this.suffix,
+    required this.label,
+    required this.decimal,
     this.errorText,
-    this.maxLength,
-    this.numeric = false,
-    this.decimal = false,
-    this.capitalization = TextCapitalization.none,
   });
 
   final Key fieldKey;
   final TextEditingController controller;
   final bool enabled;
   final ValueChanged<String> onChanged;
-  final String? label;
-  final String? hint;
-  final String? suffix;
-  final String? errorText;
-  final int? maxLength;
-  final bool numeric;
+  final String label;
   final bool decimal;
-  final TextCapitalization capitalization;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -500,24 +432,12 @@ class _Field extends StatelessWidget {
       key: fieldKey,
       controller: controller,
       enabled: enabled,
-      maxLength: maxLength,
-      textCapitalization: capitalization,
-      keyboardType: numeric ? TextInputType.numberWithOptions(decimal: decimal) : TextInputType.name,
-      inputFormatters: numeric ? [FilteringTextInputFormatter.allow(RegExp(decimal ? r'[0-9.,]' : r'[0-9]'))] : null,
+      keyboardType: TextInputType.numberWithOptions(decimal: decimal),
+      inputFormatters: [FilteringTextInputFormatter.allow(RegExp(decimal ? r'[0-9.,]' : r'[0-9]'))],
       style: text.bodyLarge?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w600),
-      // The limit is told by the field itself, not read on every keystroke.
-      buildCounter: maxLength == null
-          ? null
-          : (context, {required currentLength, required isFocused, maxLength}) => ExcludeSemantics(
-              child: Text(
-                '$currentLength / $maxLength',
-                style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
-              ),
-            ),
       decoration: InputDecoration(
         labelText: label,
-        hintText: hint,
-        suffixText: suffix,
+        suffixText: 'sm',
         filled: true,
         fillColor: AtlasColors.lilac,
         border: none,

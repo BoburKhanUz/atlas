@@ -13,22 +13,22 @@ import '../../../core/widgets/lookly_top_bar.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
-import '../domain/size_person.dart';
+import '../domain/size_passport.dart';
 import '../domain/size_text.dart';
 import '../providers.dart';
 
 /// "O‘lcham pasporti" (docs/plan/BA1.md), opened from the profile: the
-/// people whose sizes the user keeps, each with the sizes the measurements
-/// give and a copy of them as text. Read afresh on every opening.
+/// user's own sizes as their measurements give them, and a copy of them as
+/// text. Read afresh on every opening.
 class SizesScreen extends ConsumerWidget {
   const SizesScreen({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final people = ref.watch(sizePeopleProvider);
-    void retry() => ref.invalidate(sizePeopleProvider);
+    final passport = ref.watch(sizePassportProvider);
+    void retry() => ref.invalidate(sizePassportProvider);
     // The form reads the passport again when it saves or deletes.
-    void add() => context.push(AtlasRoutes.profileSizesNew);
+    void edit() => context.push(AtlasRoutes.profileSizesEdit);
 
     return Scaffold(
       backgroundColor: AtlasColors.background,
@@ -44,18 +44,18 @@ class SizesScreen extends ConsumerWidget {
                 onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
               ),
               Expanded(
-                child: switch (people) {
-                  AsyncValue(:final value?, hasError: false) when value.isEmpty => EmptyStateView(
+                child: switch (passport) {
+                  AsyncValue(:final value?, hasError: false) => _Passport(passport: value, onEdit: edit),
+                  AsyncValue(hasValue: true, hasError: false) => EmptyStateView(
                     glyph: LucideGlyph.ruler,
                     title: 'O‘lchamlaringizni bir marta kiriting',
                     message:
-                        'Kiyim, shim, jinsi va oyoq kiyim o‘lchamlari tayyor bo‘ladi: do‘konda yoki '
-                        'internetdan olishda adashmaysiz. Oilangizni ham qo‘shishingiz mumkin.',
-                    actionLabel: 'O‘zimni qo‘shish',
+                        'Kiyim, shim, jinsi va oyoq kiyim o‘lchamlaringiz tayyor bo‘ladi: do‘konda yoki '
+                        'internetdan olishda adashmaysiz.',
+                    actionLabel: 'O‘lchamlarni kiritish',
                     actionGlyph: LucideGlyph.plus,
-                    onAction: add,
+                    onAction: edit,
                   ),
-                  AsyncValue(:final value?, hasError: false) => _People(people: value, onAdd: add),
                   AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
                   AsyncError(:final error) => ErrorStateView(
                     message: error is ApiFailure
@@ -74,15 +74,14 @@ class SizesScreen extends ConsumerWidget {
   }
 }
 
-class _People extends StatelessWidget {
-  const _People({required this.people, required this.onAdd});
-  final List<SizePerson> people;
-  final VoidCallback onAdd;
+class _Passport extends StatelessWidget {
+  const _Passport({required this.passport, required this.onEdit});
+  final SizePassport passport;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final full = people.length >= sizePassportMax;
     return FadedEdges(
       child: ListView(
         padding: EdgeInsets.fromLTRB(
@@ -92,25 +91,16 @@ class _People extends StatelessWidget {
           AtlasSpacing.xl + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
-          for (final p in people) ...[_PersonCard(person: p), const SizedBox(height: AtlasCards.gap)],
+          _PassportCard(passport: passport, onEdit: onEdit),
+          const SizedBox(height: AtlasCards.gap),
           LooklyPillButton(
-            tapKey: const Key('sizes.add'),
-            label: 'Kishi qo‘shish',
-            glyph: LucideGlyph.plus,
+            tapKey: const Key('sizes.edit'),
+            label: 'O‘zgartirish',
+            glyph: LucideGlyph.pencil,
             filled: false,
             expand: true,
-            onPressed: full ? null : onAdd,
+            onPressed: onEdit,
           ),
-          if (full)
-            Padding(
-              padding: const EdgeInsets.only(top: AtlasSpacing.xs),
-              child: Text(
-                'O‘lcham pasportiga ko‘pi bilan $sizePassportMax kishi qo‘shiladi.',
-                key: const Key('sizes.full'),
-                textAlign: TextAlign.center,
-                style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
-              ),
-            ),
           const SizedBox(height: AtlasSpacing.md),
           Row(
             key: const Key('sizes.note'),
@@ -129,49 +119,51 @@ class _People extends StatelessWidget {
   }
 }
 
-/// One person: who, the sizes (each "between two" says so), and the copy.
-class _PersonCard extends StatelessWidget {
-  const _PersonCard({required this.person});
-  final SizePerson person;
+/// The sizes (each "between two" says so), what would add more, and the
+/// copy.
+class _PassportCard extends StatelessWidget {
+  const _PassportCard({required this.passport, required this.onEdit});
+  final SizePassport passport;
+  final VoidCallback onEdit;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final lines = sizeLines(person.sizes);
-    final missing = missingFor(person);
+    final lines = sizeLines(passport.sizes);
+    final missing = missingFor(passport);
     Future<void> copy() async {
-      await Clipboard.setData(ClipboardData(text: passportText(person)));
+      await Clipboard.setData(ClipboardData(text: passportText(passport)));
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('O‘lchamlar nusxalandi')));
     }
 
     return LooklyCard(
-      key: Key('sizes.person.${person.id}'),
-      onTap: () => context.push(AtlasRoutes.profileSizesEdit(person.id)),
+      key: const Key('sizes.card'),
+      onTap: onEdit,
       padding: const EdgeInsets.fromLTRB(AtlasCards.padding, AtlasSpacing.sm, AtlasSpacing.xs, AtlasSpacing.sm),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // The title has the whole width so a large text never breaks it
+          // inside a word; the actions sit on the body type's line.
+          Padding(
+            padding: const EdgeInsets.only(top: AtlasSpacing.xs, right: AtlasSpacing.sm),
+            child: Semantics(
+              header: true,
+              child: Text(
+                'Mening o‘lchamlarim',
+                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+              ),
+            ),
+          ),
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        person.name,
-                        style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
-                      ),
-                    ),
-                    Text(personSubtitle(person), style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
-                  ],
-                ),
+                child: Text(passport.body.label, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
               ),
               if (lines.isNotEmpty)
                 IconButton(
-                  key: Key('sizes.copy.${person.id}'),
+                  key: const Key('sizes.copy'),
                   tooltip: 'Nusxalash',
                   onPressed: copy,
                   icon: const LucideIcon(LucideGlyph.copy, size: 22, color: AtlasColors.accent),
@@ -193,7 +185,7 @@ class _PersonCard extends StatelessWidget {
                 lines.isEmpty
                     ? 'O‘lchamlarni kiriting: ${missing.map((m) => m.label.toLowerCase()).join(', ')}.'
                     : 'Yana: ${missing.map((m) => m.label.toLowerCase()).join(', ')}.',
-                key: Key('sizes.missing.${person.id}'),
+                key: const Key('sizes.missing'),
                 style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
               ),
             ),

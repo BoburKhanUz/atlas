@@ -36,10 +36,10 @@ abstract final class AtlasRoutes {
   static const profileAbout = '/profile/about';
   static const profileStats = '/profile/stats';
 
-  /// The size passport (BA1): the people, adding one, changing one.
+  /// The size passport (BA1): the user's own sizes, and the form that fills
+  /// them in or changes them.
   static const profileSizes = '/profile/sizes';
-  static const profileSizesNew = '/profile/sizes/new';
-  static String profileSizesEdit(String id) => '/profile/sizes/person/$id';
+  static const profileSizesEdit = '/profile/sizes/edit';
 
   /// Linking a phone number to the account (M8): the number, then the code.
   static const profilePhone = '/profile/phone';

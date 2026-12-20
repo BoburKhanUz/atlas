@@ -3,52 +3,54 @@
 //
 
 // ignore_for_file: unused_element
-import 'package:atlas_api/src/model/size_person.dart';
+import 'package:atlas_api/src/model/size_passport.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
 
-part 'size_person_response.g.dart';
+part 'size_passport_response.g.dart';
 
-/// SizePersonResponse
+/// SizePassportResponse
 ///
 /// Properties:
-/// * [person]
+/// * [passport]
 @BuiltValue()
-abstract class SizePersonResponse implements Built<SizePersonResponse, SizePersonResponseBuilder> {
-  @BuiltValueField(wireName: r'person')
-  SizePerson get person;
+abstract class SizePassportResponse implements Built<SizePassportResponse, SizePassportResponseBuilder> {
+  @BuiltValueField(wireName: r'passport')
+  SizePassport? get passport;
 
-  SizePersonResponse._();
+  SizePassportResponse._();
 
-  factory SizePersonResponse([void updates(SizePersonResponseBuilder b)]) = _$SizePersonResponse;
+  factory SizePassportResponse([void updates(SizePassportResponseBuilder b)]) = _$SizePassportResponse;
 
   @BuiltValueHook(initializeBuilder: true)
-  static void _defaults(SizePersonResponseBuilder b) => b;
+  static void _defaults(SizePassportResponseBuilder b) => b;
 
   @BuiltValueSerializer(custom: true)
-  static Serializer<SizePersonResponse> get serializer => _$SizePersonResponseSerializer();
+  static Serializer<SizePassportResponse> get serializer => _$SizePassportResponseSerializer();
 }
 
-class _$SizePersonResponseSerializer implements PrimitiveSerializer<SizePersonResponse> {
+class _$SizePassportResponseSerializer implements PrimitiveSerializer<SizePassportResponse> {
   @override
-  final Iterable<Type> types = const [SizePersonResponse, _$SizePersonResponse];
+  final Iterable<Type> types = const [SizePassportResponse, _$SizePassportResponse];
 
   @override
-  final String wireName = r'SizePersonResponse';
+  final String wireName = r'SizePassportResponse';
 
   Iterable<Object?> _serializeProperties(
     Serializers serializers,
-    SizePersonResponse object, {
+    SizePassportResponse object, {
     FullType specifiedType = FullType.unspecified,
   }) sync* {
-    yield r'person';
-    yield serializers.serialize(object.person, specifiedType: const FullType(SizePerson));
+    yield r'passport';
+    yield object.passport == null
+        ? null
+        : serializers.serialize(object.passport, specifiedType: const FullType.nullable(SizePassport));
   }
 
   @override
   Object serialize(
     Serializers serializers,
-    SizePersonResponse object, {
+    SizePassportResponse object, {
     FullType specifiedType = FullType.unspecified,
   }) {
     return _serializeProperties(serializers, object, specifiedType: specifiedType).toList();
@@ -59,16 +61,18 @@ class _$SizePersonResponseSerializer implements PrimitiveSerializer<SizePersonRe
     Object serialized, {
     FullType specifiedType = FullType.unspecified,
     required List<Object?> serializedList,
-    required SizePersonResponseBuilder result,
+    required SizePassportResponseBuilder result,
     required List<Object?> unhandled,
   }) {
     for (var i = 0; i < serializedList.length; i += 2) {
       final key = serializedList[i] as String;
       final value = serializedList[i + 1];
       switch (key) {
-        case r'person':
-          final valueDes = serializers.deserialize(value, specifiedType: const FullType(SizePerson)) as SizePerson;
-          result.person.replace(valueDes);
+        case r'passport':
+          final valueDes =
+              serializers.deserialize(value, specifiedType: const FullType.nullable(SizePassport)) as SizePassport?;
+          if (valueDes == null) continue;
+          result.passport.replace(valueDes);
           break;
         default:
           unhandled.add(key);
@@ -79,12 +83,12 @@ class _$SizePersonResponseSerializer implements PrimitiveSerializer<SizePersonRe
   }
 
   @override
-  SizePersonResponse deserialize(
+  SizePassportResponse deserialize(
     Serializers serializers,
     Object serialized, {
     FullType specifiedType = FullType.unspecified,
   }) {
-    final result = SizePersonResponseBuilder();
+    final result = SizePassportResponseBuilder();
     final serializedList = (serialized as Iterable<Object?>).toList();
     final unhandled = <Object?>[];
     _deserializeProperties(

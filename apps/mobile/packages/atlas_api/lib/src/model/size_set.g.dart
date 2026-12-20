@@ -15,12 +15,10 @@ class _$SizeSet extends SizeSet {
   final SizeJeans? jeans;
   @override
   final SizeShoes? shoes;
-  @override
-  final SizeKids? kids;
 
   factory _$SizeSet([void Function(SizeSetBuilder)? updates]) => (SizeSetBuilder()..update(updates))._build();
 
-  _$SizeSet._({this.tops, this.bottoms, this.jeans, this.shoes, this.kids}) : super._();
+  _$SizeSet._({this.tops, this.bottoms, this.jeans, this.shoes}) : super._();
   @override
   SizeSet rebuild(void Function(SizeSetBuilder) updates) => (toBuilder()..update(updates)).build();
 
@@ -34,8 +32,7 @@ class _$SizeSet extends SizeSet {
         tops == other.tops &&
         bottoms == other.bottoms &&
         jeans == other.jeans &&
-        shoes == other.shoes &&
-        kids == other.kids;
+        shoes == other.shoes;
   }
 
   @override
@@ -45,7 +42,6 @@ class _$SizeSet extends SizeSet {
     _$hash = $jc(_$hash, bottoms.hashCode);
     _$hash = $jc(_$hash, jeans.hashCode);
     _$hash = $jc(_$hash, shoes.hashCode);
-    _$hash = $jc(_$hash, kids.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -56,8 +52,7 @@ class _$SizeSet extends SizeSet {
           ..add('tops', tops)
           ..add('bottoms', bottoms)
           ..add('jeans', jeans)
-          ..add('shoes', shoes)
-          ..add('kids', kids))
+          ..add('shoes', shoes))
         .toString();
   }
 }
@@ -81,10 +76,6 @@ class SizeSetBuilder implements Builder<SizeSet, SizeSetBuilder> {
   SizeShoesBuilder get shoes => _$this._shoes ??= SizeShoesBuilder();
   set shoes(SizeShoesBuilder? shoes) => _$this._shoes = shoes;
 
-  SizeKidsBuilder? _kids;
-  SizeKidsBuilder get kids => _$this._kids ??= SizeKidsBuilder();
-  set kids(SizeKidsBuilder? kids) => _$this._kids = kids;
-
   SizeSetBuilder() {
     SizeSet._defaults(this);
   }
@@ -96,7 +87,6 @@ class SizeSetBuilder implements Builder<SizeSet, SizeSetBuilder> {
       _bottoms = $v.bottoms?.toBuilder();
       _jeans = $v.jeans?.toBuilder();
       _shoes = $v.shoes?.toBuilder();
-      _kids = $v.kids?.toBuilder();
       _$v = null;
     }
     return this;
@@ -120,13 +110,7 @@ class SizeSetBuilder implements Builder<SizeSet, SizeSetBuilder> {
     try {
       _$result =
           _$v ??
-          _$SizeSet._(
-            tops: _tops?.build(),
-            bottoms: _bottoms?.build(),
-            jeans: _jeans?.build(),
-            shoes: _shoes?.build(),
-            kids: _kids?.build(),
-          );
+          _$SizeSet._(tops: _tops?.build(), bottoms: _bottoms?.build(), jeans: _jeans?.build(), shoes: _shoes?.build());
     } catch (_) {
       late String _$failedField;
       try {
@@ -138,8 +122,6 @@ class SizeSetBuilder implements Builder<SizeSet, SizeSetBuilder> {
         _jeans?.build();
         _$failedField = 'shoes';
         _shoes?.build();
-        _$failedField = 'kids';
-        _kids?.build();
       } catch (e) {
         throw BuiltValueNestedFieldError(r'SizeSet', _$failedField, e.toString());
       }

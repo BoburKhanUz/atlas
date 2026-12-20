@@ -204,11 +204,7 @@ GoRouter buildRouter({
     atlasFullScreenRoute(path: AtlasRoutes.profileAbout, builder: (_, _) => const AboutScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileStats, builder: (_, _) => const WardrobeStatsScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileSizes, builder: (_, _) => const SizesScreen()),
-    atlasFullScreenRoute(path: AtlasRoutes.profileSizesNew, builder: (_, _) => const SizeFormScreen()),
-    atlasFullScreenRoute(
-      path: '/profile/sizes/person/:id',
-      builder: (_, state) => SizeFormScreen(personId: state.pathParameters['id']),
-    ),
+    atlasFullScreenRoute(path: AtlasRoutes.profileSizesEdit, builder: (_, _) => const SizeFormScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profilePhone, builder: (_, _) => const PhoneLinkScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profilePhoneCode, builder: (_, _) => const PhoneLinkCodeScreen()),
     for (final kind in LegalDocumentKind.values)

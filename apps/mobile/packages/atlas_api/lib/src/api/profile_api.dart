@@ -20,10 +20,8 @@ import 'package:atlas_api/src/model/phone_link_verify_request.dart';
 import 'package:atlas_api/src/model/profile_patch_request.dart';
 import 'package:atlas_api/src/model/profile_patch_response.dart';
 import 'package:atlas_api/src/model/profile_response.dart';
-import 'package:atlas_api/src/model/size_people_response.dart';
-import 'package:atlas_api/src/model/size_person_create.dart';
-import 'package:atlas_api/src/model/size_person_patch.dart';
-import 'package:atlas_api/src/model/size_person_response.dart';
+import 'package:atlas_api/src/model/size_passport_put.dart';
+import 'package:atlas_api/src/model/size_passport_response.dart';
 
 class ProfileApi {
   final Dio _dio;
@@ -31,97 +29,6 @@ class ProfileApi {
   final Serializers _serializers;
 
   const ProfileApi(this._dio, this._serializers);
-
-  /// Adds a person to the caller&#39;s size passport
-  ///
-  ///
-  /// Parameters:
-  /// * [sizePersonCreate]
-  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
-  /// * [headers] - Can be used to add additional headers to the request
-  /// * [extras] - Can be used to add flags to the request
-  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
-  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
-  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
-  ///
-  /// Returns a [Future] containing a [Response] with a [SizePersonResponse] as data
-  /// Throws [DioException] if API call or serialization fails
-  Future<Response<SizePersonResponse>> addSizePerson({
-    required SizePersonCreate sizePersonCreate,
-    CancelToken? cancelToken,
-    Map<String, dynamic>? headers,
-    Map<String, dynamic>? extra,
-    ValidateStatus? validateStatus,
-    ProgressCallback? onSendProgress,
-    ProgressCallback? onReceiveProgress,
-  }) async {
-    final _path = r'/api/v1/sizes';
-    final _options = Options(
-      method: r'POST',
-      headers: <String, dynamic>{...?headers},
-      extra: <String, dynamic>{
-        'secure': <Map<String, String>>[
-          {'type': 'apiKey', 'name': 'cookieAuth', 'keyName': 'atlas_at', 'where': ''},
-          {'type': 'http', 'scheme': 'bearer', 'name': 'bearerAuth'},
-        ],
-        ...?extra,
-      },
-      contentType: 'application/json',
-      validateStatus: validateStatus,
-    );
-
-    dynamic _bodyData;
-
-    try {
-      const _type = FullType(SizePersonCreate);
-      _bodyData = _serializers.serialize(sizePersonCreate, specifiedType: _type);
-    } catch (error, stackTrace) {
-      throw DioException(
-        requestOptions: _options.compose(_dio.options, _path),
-        type: DioExceptionType.unknown,
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-
-    final _response = await _dio.request<Object>(
-      _path,
-      data: _bodyData,
-      options: _options,
-      cancelToken: cancelToken,
-      onSendProgress: onSendProgress,
-      onReceiveProgress: onReceiveProgress,
-    );
-
-    SizePersonResponse? _responseData;
-
-    try {
-      final rawResponse = _response.data;
-      _responseData = rawResponse == null
-          ? null
-          : _serializers.deserialize(rawResponse, specifiedType: const FullType(SizePersonResponse))
-                as SizePersonResponse;
-    } catch (error, stackTrace) {
-      throw DioException(
-        requestOptions: _response.requestOptions,
-        response: _response,
-        type: DioExceptionType.unknown,
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-
-    return Response<SizePersonResponse>(
-      data: _responseData,
-      headers: _response.headers,
-      isRedirect: _response.isRedirect,
-      requestOptions: _response.requestOptions,
-      redirects: _response.redirects,
-      statusCode: _response.statusCode,
-      statusMessage: _response.statusMessage,
-      extra: _response.extra,
-    );
-  }
 
   /// Analyse a selfie into a colour profile, replacing the current one. Deterministic and on the server only: the selfie is not stored, logged or sent to any AI provider. Nothing is stored for any error.
   /// While the owner has turned the colour profile off in the admin panel (P1.4), a new analysis is refused with 503 FEATURE_DISABLED; the saved profile stays readable and can be deleted.
@@ -285,11 +192,10 @@ class ProfileApi {
     );
   }
 
-  /// Removes a person from the caller&#39;s size passport
+  /// Clears the caller&#39;s size passport
   ///
   ///
   /// Parameters:
-  /// * [id] - Resource id
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
   /// * [headers] - Can be used to add additional headers to the request
   /// * [extras] - Can be used to add flags to the request
@@ -299,8 +205,7 @@ class ProfileApi {
   ///
   /// Returns a [Future] containing a [Response] with a [OkResponse] as data
   /// Throws [DioException] if API call or serialization fails
-  Future<Response<OkResponse>> deleteSizePerson({
-    required String id,
+  Future<Response<OkResponse>> deleteSizePassport({
     CancelToken? cancelToken,
     Map<String, dynamic>? headers,
     Map<String, dynamic>? extra,
@@ -308,12 +213,7 @@ class ProfileApi {
     ProgressCallback? onSendProgress,
     ProgressCallback? onReceiveProgress,
   }) async {
-    final _path = r'/api/v1/sizes/{id}'.replaceAll(
-      '{'
-      r'id'
-      '}',
-      encodeQueryParameter(_serializers, id, const FullType(String)).toString(),
-    );
+    final _path = r'/api/v1/sizes';
     final _options = Options(
       method: r'DELETE',
       headers: <String, dynamic>{...?headers},
@@ -509,7 +409,7 @@ class ProfileApi {
     );
   }
 
-  /// The caller&#39;s size passport (docs/plan/BA1.md): self first, then oldest first
+  /// The caller&#39;s own size passport (docs/plan/BA1.md); one per account
   ///
   ///
   /// Parameters:
@@ -520,9 +420,9 @@ class ProfileApi {
   /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
   /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
   ///
-  /// Returns a [Future] containing a [Response] with a [SizePeopleResponse] as data
+  /// Returns a [Future] containing a [Response] with a [SizePassportResponse] as data
   /// Throws [DioException] if API call or serialization fails
-  Future<Response<SizePeopleResponse>> listSizePeople({
+  Future<Response<SizePassportResponse>> getSizePassport({
     CancelToken? cancelToken,
     Map<String, dynamic>? headers,
     Map<String, dynamic>? extra,
@@ -552,14 +452,14 @@ class ProfileApi {
       onReceiveProgress: onReceiveProgress,
     );
 
-    SizePeopleResponse? _responseData;
+    SizePassportResponse? _responseData;
 
     try {
       final rawResponse = _response.data;
       _responseData = rawResponse == null
           ? null
-          : _serializers.deserialize(rawResponse, specifiedType: const FullType(SizePeopleResponse))
-                as SizePeopleResponse;
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(SizePassportResponse))
+                as SizePassportResponse;
     } catch (error, stackTrace) {
       throw DioException(
         requestOptions: _response.requestOptions,
@@ -570,7 +470,98 @@ class ProfileApi {
       );
     }
 
-    return Response<SizePeopleResponse>(
+    return Response<SizePassportResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// Replaces the caller&#39;s whole size passport, creating it when there is none
+  ///
+  ///
+  /// Parameters:
+  /// * [sizePassportPut]
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [SizePassportResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<SizePassportResponse>> putSizePassport({
+    required SizePassportPut sizePassportPut,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/sizes';
+    final _options = Options(
+      method: r'PUT',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{
+        'secure': <Map<String, String>>[
+          {'type': 'apiKey', 'name': 'cookieAuth', 'keyName': 'atlas_at', 'where': ''},
+          {'type': 'http', 'scheme': 'bearer', 'name': 'bearerAuth'},
+        ],
+        ...?extra,
+      },
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(SizePassportPut);
+      _bodyData = _serializers.serialize(sizePassportPut, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    SizePassportResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(SizePassportResponse))
+                as SizePassportResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<SizePassportResponse>(
       data: _responseData,
       headers: _response.headers,
       isRedirect: _response.isRedirect,
@@ -753,104 +744,6 @@ class ProfileApi {
     }
 
     return Response<ProfilePatchResponse>(
-      data: _responseData,
-      headers: _response.headers,
-      isRedirect: _response.isRedirect,
-      requestOptions: _response.requestOptions,
-      redirects: _response.redirects,
-      statusCode: _response.statusCode,
-      statusMessage: _response.statusMessage,
-      extra: _response.extra,
-    );
-  }
-
-  /// Changes a person of the caller&#39;s size passport; a null measurement clears it
-  ///
-  ///
-  /// Parameters:
-  /// * [id] - Resource id
-  /// * [sizePersonPatch]
-  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
-  /// * [headers] - Can be used to add additional headers to the request
-  /// * [extras] - Can be used to add flags to the request
-  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
-  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
-  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
-  ///
-  /// Returns a [Future] containing a [Response] with a [SizePersonResponse] as data
-  /// Throws [DioException] if API call or serialization fails
-  Future<Response<SizePersonResponse>> updateSizePerson({
-    required String id,
-    required SizePersonPatch sizePersonPatch,
-    CancelToken? cancelToken,
-    Map<String, dynamic>? headers,
-    Map<String, dynamic>? extra,
-    ValidateStatus? validateStatus,
-    ProgressCallback? onSendProgress,
-    ProgressCallback? onReceiveProgress,
-  }) async {
-    final _path = r'/api/v1/sizes/{id}'.replaceAll(
-      '{'
-      r'id'
-      '}',
-      encodeQueryParameter(_serializers, id, const FullType(String)).toString(),
-    );
-    final _options = Options(
-      method: r'PATCH',
-      headers: <String, dynamic>{...?headers},
-      extra: <String, dynamic>{
-        'secure': <Map<String, String>>[
-          {'type': 'apiKey', 'name': 'cookieAuth', 'keyName': 'atlas_at', 'where': ''},
-          {'type': 'http', 'scheme': 'bearer', 'name': 'bearerAuth'},
-        ],
-        ...?extra,
-      },
-      contentType: 'application/json',
-      validateStatus: validateStatus,
-    );
-
-    dynamic _bodyData;
-
-    try {
-      const _type = FullType(SizePersonPatch);
-      _bodyData = _serializers.serialize(sizePersonPatch, specifiedType: _type);
-    } catch (error, stackTrace) {
-      throw DioException(
-        requestOptions: _options.compose(_dio.options, _path),
-        type: DioExceptionType.unknown,
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-
-    final _response = await _dio.request<Object>(
-      _path,
-      data: _bodyData,
-      options: _options,
-      cancelToken: cancelToken,
-      onSendProgress: onSendProgress,
-      onReceiveProgress: onReceiveProgress,
-    );
-
-    SizePersonResponse? _responseData;
-
-    try {
-      final rawResponse = _response.data;
-      _responseData = rawResponse == null
-          ? null
-          : _serializers.deserialize(rawResponse, specifiedType: const FullType(SizePersonResponse))
-                as SizePersonResponse;
-    } catch (error, stackTrace) {
-      throw DioException(
-        requestOptions: _response.requestOptions,
-        response: _response,
-        type: DioExceptionType.unknown,
-        error: error,
-        stackTrace: stackTrace,
-      );
-    }
-
-    return Response<SizePersonResponse>(
       data: _responseData,
       headers: _response.headers,
       isRedirect: _response.isRedirect,

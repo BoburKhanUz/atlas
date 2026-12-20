@@ -5,15 +5,12 @@
 // approximate. Pure: no I/O, no clock.
 package sizes
 
-// Body picks the size system: adult women's or men's sizes, or children's
-// height sizes.
+// Body picks the size system: women's or men's sizes.
 type Body string
 
 const (
 	Woman Body = "woman"
 	Man   Body = "man"
-	Girl  Body = "girl"
-	Boy   Body = "boy"
 )
 
 // Measurements in whole centimetres, except the foot in millimetres. A nil
@@ -51,25 +48,18 @@ type Shoes struct {
 	Between bool
 }
 
-// Kids is a child's clothing size by height (RU and EU shops alike).
-type Kids struct {
-	Height  int
-	Between bool
-}
-
 // Sizes holds every size the measurements give; a size whose measurement
-// is missing, or that the body does not use, is nil. Between means the
+// is missing is nil. Between means the
 // measurement is within reach of the next size: buy the larger one.
 type Sizes struct {
 	Tops    *Top
 	Bottoms *Bottom
 	Jeans   *Jeans
 	Shoes   *Shoes
-	Kids    *Kids
 }
 
 // Within this much of the next size a measurement counts as between two:
-// 1 cm for girths and height, 2 mm for the foot (1 cm of foot is a size and
+// 1 cm for girths, 2 mm for the foot (1 cm of foot is a size and
 // a half).
 const (
 	nearCm = 1
@@ -85,7 +75,8 @@ var manLetters = map[int]string{
 	44: "XS", 46: "S", 48: "M", 50: "L", 52: "XL", 54: "XXL", 56: "3XL",
 }
 
-// Of returns the sizes of a person with this body and these measurements.
+// Of returns the sizes for this body and these measurements; an unknown
+// body has none. Height gives no size.
 func Of(body Body, m Measurements) Sizes {
 	var s Sizes
 	switch body {
@@ -101,11 +92,6 @@ func Of(body Body, m Measurements) Sizes {
 				j.L = &l
 			}
 			s.Jeans = &j
-		}
-	case Girl, Boy:
-		if m.HeightCm != nil {
-			h := kidsSize(*m.HeightCm)
-			s.Kids = &Kids{Height: h, Between: kidsSize(*m.HeightCm+nearCm) > h}
 		}
 	default:
 		return Sizes{}
@@ -158,14 +144,6 @@ func inches(cm int) int { return (cm*200 + 254) / 508 }
 // rounded to the nearest half, a quarter up. In halves that is
 // 3 × (foot mm + 15) / 10.
 func shoeHalves(footMm int) int { return (3*(footMm+15) + 5) / 10 }
-
-// kidsSize is the smallest of 50, 56, 62, ... not below the height.
-func kidsSize(height int) int {
-	if height <= 50 {
-		return 50
-	}
-	return 50 + 6*((height-50+5)/6)
-}
 
 func floorDiv(a, b int) int {
 	q := a / b

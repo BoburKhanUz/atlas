@@ -3,26 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
-import '../domain/size_person.dart';
+import '../data/sizes_repository.dart';
+import '../domain/size_passport.dart';
 import '../providers.dart';
 
 @immutable
 class SizeFormState {
-  const SizeFormState({
-    required this.draft,
-    this.person,
-    this.selfTaken = false,
-    this.busy = false,
-    this.showProblems = false,
-  });
+  const SizeFormState({required this.draft, this.passport, this.busy = false, this.showProblems = false});
 
   final SizeDraft draft;
 
-  /// The person being changed; null while adding.
-  final SizePerson? person;
-
-  /// Another person of the passport is already the user ("Men").
-  final bool selfTaken;
+  /// The saved passport; null while filling it in for the first time.
+  final SizePassport? passport;
 
   /// A save or a deletion is being sent.
   final bool busy;
@@ -32,8 +24,7 @@ class SizeFormState {
 
   SizeFormState copyWith({SizeDraft? draft, bool? busy, bool? showProblems}) => SizeFormState(
     draft: draft ?? this.draft,
-    person: person,
-    selfTaken: selfTaken,
+    passport: passport,
     busy: busy ?? this.busy,
     showProblems: showProblems ?? this.showProblems,
   );
@@ -60,34 +51,16 @@ final class SizeFormFailed extends SizeFormOutcome {
   final ApiFailure failure;
 }
 
-/// The form of one person of the size passport. Opened from the passport,
-/// so the people are already read: the person being changed and whether
-/// "Men" is taken come from them. A save or a deletion is ONE request,
-/// never retried automatically.
+/// The form of the user's size passport. It starts from the passport as
+/// read. A save or a deletion is ONE request, never retried automatically.
 class SizeFormController extends Notifier<SizeFormState> {
-  SizeFormController(this.personId);
-  final String? personId;
-
   @override
   SizeFormState build() {
-    final people = ref.read(sizePeopleProvider).value ?? const <SizePerson>[];
-    final person = personId == null ? null : people.where((p) => p.id == personId).firstOrNull;
-    final selfTaken = people.any((p) => p.relation == SizeRelation.self && p.id != personId);
-    return SizeFormState(
-      draft: person == null ? SizeDraft(relation: selfTaken ? null : SizeRelation.self) : SizeDraft.of(person),
-      person: person,
-      selfTaken: selfTaken,
-    );
+    final passport = ref.read(sizePassportProvider).value;
+    return SizeFormState(draft: SizeDraft.of(passport), passport: passport);
   }
 
-  void setName(String name) => state = state.copyWith(draft: state.draft.copyWith(name: name));
-
-  void setRelation(SizeRelation relation) {
-    if (relation == SizeRelation.self && state.selfTaken) return;
-    state = state.copyWith(draft: state.draft.copyWith(relation: relation));
-  }
-
-  void setBody(SizeBody body) => state = state.copyWith(draft: state.draft.copyWith(body: body));
+  void setBody(SizeBody body) => state = state.copyWith(draft: state.draft.withBody(body));
 
   void setMeasure(Measure m, String text) => state = state.copyWith(draft: state.draft.withText(m, text));
 
@@ -97,43 +70,28 @@ class SizeFormController extends Notifier<SizeFormState> {
       state = state.copyWith(showProblems: true);
       return const SizeFormInvalid();
     }
+    return _send('saved', (repository) => repository.put(state.draft));
+  }
+
+  Future<SizeFormOutcome> delete() async {
+    if (state.passport == null || state.busy) return const SizeFormInvalid();
+    return _send('deleted', (repository) => repository.delete());
+  }
+
+  Future<SizeFormOutcome> _send(String what, Future<void> Function(SizesRepository repository) request) async {
     state = state.copyWith(busy: true);
-    final repository = ref.read(sizesRepositoryProvider);
     try {
-      final person = state.person;
-      if (person == null) {
-        await repository.add(state.draft);
-      } else {
-        await repository.update(person.id, state.draft);
-      }
+      await request(ref.read(sizesRepositoryProvider));
     } catch (error, stack) {
       final f = failureOf(error, stack);
-      AppLog.info('size passport person not saved: ${f.describe()}');
+      AppLog.info('size passport not $what: ${f.describe()}');
       if (ref.mounted) state = state.copyWith(busy: false);
       return SizeFormFailed(f);
     }
     // The form may be gone (a redirect after the request); the passport
     // is then read again when it is next opened.
     if (!ref.mounted) return const SizeFormDone();
-    ref.invalidate(sizePeopleProvider);
-    state = state.copyWith(busy: false);
-    return const SizeFormDone();
-  }
-
-  Future<SizeFormOutcome> delete() async {
-    final person = state.person;
-    if (person == null || state.busy) return const SizeFormInvalid();
-    state = state.copyWith(busy: true);
-    try {
-      await ref.read(sizesRepositoryProvider).delete(person.id);
-    } catch (error, stack) {
-      final f = failureOf(error, stack);
-      AppLog.info('size passport person not deleted: ${f.describe()}');
-      if (ref.mounted) state = state.copyWith(busy: false);
-      return SizeFormFailed(f);
-    }
-    if (!ref.mounted) return const SizeFormDone();
-    ref.invalidate(sizePeopleProvider);
+    ref.invalidate(sizePassportProvider);
     state = state.copyWith(busy: false);
     return const SizeFormDone();
   }

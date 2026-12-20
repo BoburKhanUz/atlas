@@ -130,7 +130,7 @@ money on wrong sizes (owner: "Ha yoqdi, boshla").
 
 | Stage | Goal | Exit criteria | Started at | Status |
 |---|---|---|---|---|
-| BA1 | Size passport in Profile: the user and up to seven family members, their measurements, and their sizes for tops, trousers, jeans, shoes and children worked out on the server, copied as text for a seller (spec `BA1.md`) | Go unit, integration, schema and contract tests; the app's widget and layout tests; review on both axes and the security gate; owner approves the screens | `a973725` | Built and tested through `ee3a9b4` (CI 11/11 green); both review axes' findings fixed; waits for the owner's approval of the screens and the lawyer's privacy-policy line before release |
+| BA1 | Size passport in Profile: the user's own measurements (one passport per account) and their sizes for tops, trousers, jeans and shoes worked out on the server, copied as text for a seller (spec `BA1.md`) | Go unit, integration, schema and contract tests; the app's widget and layout tests; review on both axes and the security gate; owner approves the screens | `a973725` | First build (family members, `ee3a9b4`) rejected by the owner on 2026-12-20; reworked as one passport per user; waits for the owner's approval of the screens and the lawyer's privacy-policy line before release |
 | BA2 | The check before buying: a screenshot of a garment in a shop compared with the user's wardrobe and sizes ("oling" or "shart emas"); a new AI prompt the owner approves, with a cost cap for its paid test calls | Prompt approved and evaluated; tests green; owner approves | — | Not started |
 
 ## Final
