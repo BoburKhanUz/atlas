@@ -1,12 +1,16 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/network/providers.dart';
+import '../../core/widgets/signed_image.dart' show mediaFetcherProvider;
+import 'data/outfit_share_picture.dart';
 import 'data/outfits_repository.dart';
 import 'presentation/calendar_controller.dart';
 import 'presentation/generate_controller.dart';
 import 'presentation/generated_item_image_controller.dart';
 import 'presentation/outfit_detail_controller.dart';
 import 'presentation/outfit_list_controller.dart';
+import 'presentation/outfit_share_controller.dart';
 import 'presentation/today_worn_controller.dart';
 
 final outfitsRepositoryProvider = Provider<OutfitsRepository>(
@@ -39,6 +43,19 @@ final generatedItemImageProvider = NotifierProvider.autoDispose
 
 final outfitDetailControllerProvider = NotifierProvider.autoDispose
     .family<OutfitDetailController, OutfitDetailState, String>(OutfitDetailController.new);
+
+/// Makes an outfit's shared picture (R2) from its photos and the Lookly mark.
+final outfitSharePictureProvider = Provider<OutfitSharePicture>(
+  (ref) => OutfitSharePicture(
+    fetch: ref.watch(mediaFetcherProvider),
+    loadAsset: rootBundle.load,
+    hasNetwork: ref.watch(deviceNetworkProvider).hasNetwork,
+  ),
+);
+
+/// "Ulashish" on an outfit's page, per outfit id.
+final outfitShareControllerProvider = NotifierProvider.autoDispose
+    .family<OutfitShareController, OutfitShareState, String>(OutfitShareController.new);
 
 /// The clock the calendar reads "today" from (the Tashkent date of it).
 final calendarClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);

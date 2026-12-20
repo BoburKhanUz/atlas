@@ -1,20 +1,29 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/catalog/outfit_labels.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/network/api_failure.dart';
+import 'package:atlas_mobile/core/share/share_sheet.dart';
 import 'package:atlas_mobile/core/widgets/lookly_confirm_dialog.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
+import 'package:atlas_mobile/core/widgets/signed_image.dart' show MediaFetcher;
+import 'package:atlas_mobile/features/outfits/data/outfit_share_picture.dart';
+import 'package:atlas_mobile/features/outfits/domain/outfit_share.dart';
 import 'package:atlas_mobile/features/outfits/presentation/outfit_detail_screen.dart';
+import 'package:atlas_mobile/features/outfits/presentation/outfit_share_controller.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:atlas_mobile/features/wardrobe/presentation/item_detail_screen.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,6 +55,7 @@ Map<String, Object?> outfitJson({
   List<String> reasons = const ['Ob-havoga mos', 'Ranglar uyg‘un', 'Ish uchun mos'],
   String? explanation = 'Bugun salqin — palto va trikotaj issiq tutadi, to‘q ko‘k shim bilan uyg‘un.',
   Map<String, Object?>? weather,
+  bool photos = true,
 }) => {
   'outfit': {
     'id': 'o1',
@@ -72,7 +82,7 @@ Map<String, Object?> outfitJson({
             'style': 'casual',
             'material': null,
             'season': ['autumn', 'winter'],
-            'images': [imageObject(id)],
+            'images': [if (photos) imageObject(id)],
           },
         },
     ],
@@ -88,6 +98,9 @@ class DetailApp {
   GoRouter get router => container.read(routerProvider);
 
   Map<String, Object?> Function() detail = outfitJson;
+
+  /// More provider overrides (the share picture and sheet fakes).
+  List<Override> overrides = [];
 
   /// The outfit cannot be read (a server error).
   bool failGet = false;
@@ -137,7 +150,11 @@ class DetailApp {
       }
     }
     container = ProviderContainer(
-      overrides: [...appOverrides(h), calendarClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 10, 5))],
+      overrides: [
+        ...appOverrides(h),
+        calendarClockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 10, 5)),
+        ...overrides,
+      ],
     );
     addTearDown(container.dispose);
     unawaited(h.session.restore());
@@ -165,6 +182,51 @@ class DetailApp {
 }
 
 Finder _key(String k) => find.byKey(Key(k));
+
+/// The picture maker: records what it was asked to draw; [failures] are
+/// thrown one per call, first to last; [hold] keeps a call waiting.
+class _Picture implements OutfitSharePicture {
+  final drawn = <OutfitShare>[];
+  final failures = <Object>[];
+  Completer<void>? hold;
+  static final png = Uint8List.fromList([137, 80, 78, 71]);
+
+  @override
+  Future<Uint8List> draw(OutfitShare share) async {
+    drawn.add(share);
+    if (hold case final h?) await h.future;
+    if (failures.isNotEmpty) throw failures.removeAt(0);
+    return png;
+  }
+
+  @override
+  MediaFetcher get fetch => throw UnimplementedError();
+  @override
+  Future<ByteData> Function(String key) get loadAsset => throw UnimplementedError();
+  @override
+  Future<bool> Function() get hasNetwork => throw UnimplementedError();
+}
+
+/// The phone's share sheet: records each share; [error] is thrown after it.
+class _Sheet implements ShareSheet {
+  final shared = <(Uint8List, String, String)>[];
+  Object? error;
+
+  @override
+  Future<void> sharePng(Uint8List png, {required String fileName, required String text}) async {
+    shared.add((png, fileName, text));
+    if (error case final e?) throw e;
+  }
+}
+
+extension on DetailApp {
+  (_Picture, _Sheet) fakeShare() {
+    final picture = _Picture();
+    final sheet = _Sheet();
+    overrides = [outfitSharePictureProvider.overrideWithValue(picture), shareSheetProvider.overrideWithValue(sheet)];
+    return (picture, sheet);
+  }
+}
 
 void main() {
   setUpAll(loadAppFonts);
@@ -344,7 +406,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 100));
     expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).loading, isTrue);
-    for (final k in ['outfitDetail.back', 'outfitDetail.rename', 'outfitDetail.delete']) {
+    for (final k in ['outfitDetail.back', 'outfitDetail.rename', 'outfitDetail.delete', 'outfitDetail.share']) {
       expect(tester.widget<RoundIconButton>(_key(k)).onPressed, isNull, reason: k);
     }
     expect(
@@ -471,6 +533,210 @@ void main() {
     semantics.dispose();
   });
 
+  group('Ulashish', () {
+    testWidgets('beside the save pill; a tap shares the picture and the caption', (tester) async {
+      final app = DetailApp(tester);
+      final (picture, sheet) = app.fakeShare();
+      await app.open();
+      final share = tester.widget<RoundIconButton>(_key('outfitDetail.share'));
+      expect(share.glyph, LucideGlyph.share);
+      expect(share.label, 'Ulashish');
+      final pill = tester.getRect(_key('outfitDetail.toggleSave'));
+      final button = tester.getRect(_key('outfitDetail.share'));
+      expect(button.center.dy, moreOrLessEquals(pill.center.dy, epsilon: 0.5), reason: 'one row');
+      expect(button.left, greaterThan(pill.right));
+
+      await app.tap(_key('outfitDetail.share'));
+      expect(picture.drawn, hasLength(1));
+      expect(picture.drawn.single.title, 'Juma kuni ofis');
+      expect(picture.drawn.single.tiles.map((t) => t.name), [
+        'Kulrang palto',
+        'Bej trikotaj',
+        'To‘q ko‘k klassik shim',
+        'Qora botinka',
+      ]);
+      expect(sheet.shared, hasLength(1));
+      final (png, fileName, text) = sheet.shared.single;
+      expect(png, _Picture.png);
+      expect(fileName, 'lookly-obraz.png');
+      expect(
+        text,
+        'Bugungi obrazim: kulrang palto, bej trikotaj, to‘q ko‘k klassik shim, qora botinka.\n'
+        'Lookly — kiyimlaringizdan obraz yig‘ib beradigan ilova: lookly.uz',
+      );
+      expect(find.byType(SnackBar), findsNothing, reason: 'a closed or finished sheet says nothing');
+      expect(tester.widget<RoundIconButton>(_key('outfitDetail.share')).loading, isFalse);
+      expect(app.patches, isEmpty, reason: 'nothing is sent to the server');
+    });
+
+    testWidgets('no item has a photo: no share button', (tester) async {
+      final app = DetailApp(tester);
+      app.fakeShare();
+      app.detail = () => outfitJson(photos: false);
+      await app.open();
+      expect(_key('outfitDetail.toggleSave'), findsOneWidget);
+      expect(_key('outfitDetail.share'), findsNothing);
+    });
+
+    testWidgets('while the picture is made: it spins, the other changes wait, back still works', (tester) async {
+      final app = DetailApp(tester);
+      final (picture, sheet) = app.fakeShare();
+      app.today = ('o1', false);
+      await app.open();
+      picture.hold = Completer<void>();
+      await tester.tap(_key('outfitDetail.share'));
+      await tester.pump();
+      expect(tester.widget<RoundIconButton>(_key('outfitDetail.share')).loading, isTrue);
+      expect(tester.widget<RoundIconButton>(_key('outfitDetail.share')).onPressed, isNull, reason: 'one at a time');
+      for (final k in ['outfitDetail.rename', 'outfitDetail.delete']) {
+        expect(tester.widget<RoundIconButton>(_key(k)).onPressed, isNull, reason: k);
+      }
+      expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).onPressed, isNull);
+      expect(tester.widget<LooklyPillButton>(_key('outfitDetail.wornToday')).onPressed, isNull);
+      expect(tester.widget<RoundIconButton>(_key('outfitDetail.back')).onPressed, isNotNull);
+      picture.hold!.complete();
+      await app.settle();
+      expect(sheet.shared, hasLength(1));
+      expect(tester.widget<RoundIconButton>(_key('outfitDetail.share')).loading, isFalse);
+      expect(tester.widget<RoundIconButton>(_key('outfitDetail.rename')).onPressed, isNotNull);
+      expect(tester.widget<LooklyPillButton>(_key('outfitDetail.toggleSave')).onPressed, isNotNull);
+
+      // Leaving while it is made shares nothing and breaks nothing.
+      picture.hold = Completer<void>();
+      await tester.tap(_key('outfitDetail.share'));
+      await tester.pump();
+      await app.tap(_key('outfitDetail.back'));
+      expect(find.byType(OutfitDetailScreen), findsNothing);
+      picture.hold!.complete();
+      await app.settle();
+      expect(sheet.shared, hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a photo link expired: the outfit is read again and the picture made once more', (tester) async {
+      final app = DetailApp(tester);
+      final (picture, sheet) = app.fakeShare();
+      await app.open();
+      final before = app.gets;
+      // The outfit read again carries fresh links.
+      app.detail = () => jsonDecode(jsonEncode(outfitJson()).replaceAll('sig=', 'sig=fresh')) as Map<String, Object?>;
+      picture.failures.add(const SharePictureException(SharePictureProblem.linkRefused));
+      await app.tap(_key('outfitDetail.share'));
+      expect(picture.drawn, hasLength(2));
+      expect(app.gets, before + 1, reason: 'fresh links, read once');
+      expect(picture.drawn[0].tiles.first.image.url, isNot(contains('sig=fresh')));
+      expect(picture.drawn[1].tiles.map((t) => t.image.url), everyElement(contains('sig=fresh')));
+      expect(sheet.shared, hasLength(1));
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('leaving while fresh links are fetched: nothing is shared, no error is reported', (tester) async {
+      final reported = <Object>[];
+      final previous = UnexpectedErrors.report;
+      UnexpectedErrors.report = (e, _) => reported.add(e);
+      addTearDown(() => UnexpectedErrors.report = previous);
+      final app = DetailApp(tester);
+      final (picture, sheet) = app.fakeShare();
+      await app.open();
+      picture
+        ..hold = Completer<void>()
+        ..failures.add(const SharePictureException(SharePictureProblem.linkRefused));
+      await tester.tap(_key('outfitDetail.share'));
+      await tester.pump();
+      await app.tap(_key('outfitDetail.back'));
+      expect(find.byType(OutfitDetailScreen), findsNothing);
+      final gets = app.gets;
+      picture.hold!.complete();
+      await app.settle();
+      expect(sheet.shared, isEmpty);
+      expect(app.gets, gets, reason: 'the outfit is not read for a page that is gone');
+      expect(reported, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final (name, failures, message) in [
+      (
+        'expired twice',
+        const <Object>[
+          SharePictureException(SharePictureProblem.linkRefused),
+          SharePictureException(SharePictureProblem.linkRefused),
+        ],
+        OutfitShareController.failedMessage,
+      ),
+      (
+        'a photo that is not a picture',
+        const <Object>[SharePictureException(SharePictureProblem.other)],
+        OutfitShareController.failedMessage,
+      ),
+      (
+        'no network',
+        const <Object>[NoNetworkFailure()],
+        'Internet aloqasi yo‘q. Ulanishni tekshirib, qayta urinib ko‘ring.',
+      ),
+      (
+        'the server cannot be reached',
+        const <Object>[ApiUnreachableFailure()],
+        'Lookly serveriga ulanib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.',
+      ),
+      (
+        'the server too slow',
+        const <Object>[TimeoutFailure('receive')],
+        'Server javobi kechikdi. Qayta urinib ko‘ring.',
+      ),
+    ]) {
+      testWidgets('$name: nothing is shared, the page says so, and a second tap tries again', (tester) async {
+        final app = DetailApp(tester);
+        final (picture, sheet) = app.fakeShare();
+        await app.open();
+        picture.failures.addAll(failures);
+        await app.tap(_key('outfitDetail.share'));
+        expect(sheet.shared, isEmpty);
+        expect(find.text(message), findsOneWidget);
+        expect(picture.drawn, hasLength(failures.length));
+        // The message goes (it covers the bottom of the page meanwhile).
+        tester.state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger)).removeCurrentSnackBar();
+        await app.settle();
+        await app.tap(_key('outfitDetail.share'));
+        expect(sheet.shared, hasLength(1), reason: 'the next tap works');
+      });
+    }
+
+    testWidgets('the outfit is gone when read again for fresh links: the page says why', (tester) async {
+      final app = DetailApp(tester);
+      final (picture, sheet) = app.fakeShare();
+      await app.open();
+      app.h.backend.handlers[_path] = (r) => JsonReply(404, errorBody('NOT_FOUND'));
+      picture.failures.add(const SharePictureException(SharePictureProblem.linkRefused));
+      await app.tap(_key('outfitDetail.share'));
+      expect(sheet.shared, isEmpty);
+      expect(picture.drawn, hasLength(1));
+      expect(find.text('Ma’lumot topilmadi. U o‘chirilgan bo‘lishi mumkin.'), findsOneWidget);
+    });
+
+    testWidgets('an unsaved outfit shares too (no "Bugun kiydim" above the row)', (tester) async {
+      final app = DetailApp(tester);
+      final (_, sheet) = app.fakeShare();
+      app.detail = () => outfitJson(isSaved: false);
+      await app.open();
+      expect(_key('outfitDetail.wornToday'), findsNothing);
+      final pill = tester.getRect(_key('outfitDetail.toggleSave'));
+      final button = tester.getRect(_key('outfitDetail.share'));
+      expect(button.center.dy, moreOrLessEquals(pill.center.dy, epsilon: 0.5));
+      await app.tap(_key('outfitDetail.share'));
+      expect(sheet.shared, hasLength(1));
+    });
+
+    testWidgets('the share sheet fails to open: the page says so', (tester) async {
+      final app = DetailApp(tester);
+      final (_, sheet) = app.fakeShare();
+      await app.open();
+      sheet.error = PlatformException(code: 'share-failed');
+      await app.tap(_key('outfitDetail.share'));
+      expect(find.text(OutfitShareController.failedMessage), findsOneWidget);
+      expect(tester.widget<RoundIconButton>(_key('outfitDetail.share')).loading, isFalse);
+    });
+  });
+
   testWidgets('screen readers: the buttons, the chips and each garment as one button', (tester) async {
     final semantics = tester.ensureSemantics();
     final app = DetailApp(tester);
@@ -486,6 +752,10 @@ void main() {
     expect(
       tester.getSemantics(_key('outfitDetail.delete')),
       matchesSemantics(label: 'O‘chirish', isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
+    );
+    expect(
+      tester.getSemantics(_key('outfitDetail.share')),
+      matchesSemantics(label: 'Ulashish', isButton: true, hasEnabledState: true, isEnabled: true, hasTapAction: true),
     );
     expect(tester.getSemantics(_key('outfitDetail.chip.occasion')), matchesSemantics(label: 'Ish'));
     expect(
@@ -556,6 +826,11 @@ void main() {
       expect(save.bottom, lessThanOrEqualTo(h - bottom + 0.5));
       expect(save.left, greaterThanOrEqualTo(AtlasSpacing.screen - 0.5));
       expect(save.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5));
+      final share = tester.getRect(_key('outfitDetail.share'));
+      expect(share.size, const Size(48, 48));
+      expect(share.left, greaterThanOrEqualTo(save.right));
+      expect(share.right, lessThanOrEqualTo(w - AtlasSpacing.screen + 0.5));
+      expect(share.bottom, lessThanOrEqualTo(h - bottom + 0.5));
 
       // Every chip and garment row inside the margins; each row a 48 pt
       // target, scrolled into view above the save pill.

@@ -54,7 +54,7 @@ size) at the moment it is needed, never centimetres.
 | Stage | Goal | Exit criteria |
 |---|---|---|
 | R1 | Add up to ten garment photos from the gallery in one go; each becomes an upload tile analysed in the background as today (B12). When the day's analysis limit (30) is reached partway, the rest are not sent and the summary says so (spec `R1.md`; started at `7658098`) | Widget and controller tests green; device check on Android; owner approves |
-| R2 | Share a saved outfit as one picture (the items on the studio backdrop with the Lookly mark) through the phone's share sheet | Tests green; owner approves the picture |
+| R2 | Share an outfit (saved or not) as one picture (the items on the studio backdrop with the Lookly mark) through the phone's share sheet (spec `R2.md`; started at `aa32e66`; picture and caption approved by the owner 2026-12-20; built, the real share sheet on a phone still to be checked: A55, I18) | Tests green; owner approves the picture |
 | R3 | Phone sign-in first on the sign-in and registration screens while "SMS orqali kirish" is on; e-mail stays a choice. It ships before the release either way; users see it only once the owner turns SMS on (a real SMS key on the server, checked on staging; the privacy policy already names the number and the gateway, M8) | Tests green at the four sizes; owner approves the screens |
 
 B8/W2 (the admin panel) moves before the first release (owner decision, 2026-12-04):

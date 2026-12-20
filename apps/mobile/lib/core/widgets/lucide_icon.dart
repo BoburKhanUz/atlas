@@ -302,6 +302,13 @@ class LucideGlyph {
     'M20.7 3.3 9.34 14.66',
   ]);
 
+  /// Lucide `share-2`: the outfit picture's share button (R2).
+  static const share = LucideGlyph._(
+    'share-2',
+    ['M8.59 13.51 15.42 17.49', 'M15.41 6.51 8.59 10.49'],
+    [(18, 5, 3), (6, 12, 3), (18, 19, 3)],
+  );
+
   static const mail = LucideGlyph._('mail', ['m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7'], [], [(2, 4, 20, 16, 2)]);
 
   static const circleHelp = LucideGlyph._(

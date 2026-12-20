@@ -21,6 +21,7 @@ import '../../../core/widgets/skeleton.dart' show LoadingView;
 import '../../../core/widgets/state_views.dart';
 import '../../../core/widgets/stylist_avatar.dart';
 import '../domain/outfit.dart';
+import '../domain/outfit_share.dart';
 import '../providers.dart';
 import 'outfit_detail_controller.dart';
 import 'outfit_images.dart';
@@ -50,9 +51,20 @@ class OutfitDetailScreen extends ConsumerWidget {
         messenger.showSnackBar(SnackBar(content: Text(next.$2!.userMessage)));
       }
     });
+    final share = outfitShareControllerProvider(id);
+    ref.listen(share.select((x) => x.messageId), (prev, next) {
+      final message = ref.read(share).message;
+      if (next != prev && message != null) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+      }
+    });
     final outfit = s.outfit;
     final running = s.running;
     final busy = running != null;
+    // While the picture is made, the outfit's other actions wait (a rename
+    // or a delete would change what is being shared); back still works.
+    final sharing = ref.watch(share.select((x) => x.busy));
+    final locked = busy || sharing;
 
     final Widget body;
     if (s.status == OutfitDetailStatus.loading) {
@@ -98,7 +110,7 @@ class OutfitDetailScreen extends ConsumerWidget {
                         glyph: LucideGlyph.pencil,
                         label: 'Nomlash',
                         loading: running == OutfitAction.rename,
-                        onPressed: busy ? null : () => _rename(context, c, outfit.name),
+                        onPressed: locked ? null : () => _rename(context, c, outfit.name),
                       ),
                       RoundIconButton(
                         key: const Key('outfitDetail.delete'),
@@ -106,7 +118,7 @@ class OutfitDetailScreen extends ConsumerWidget {
                         label: 'O‘chirish',
                         color: AtlasColors.error,
                         loading: running == OutfitAction.delete,
-                        onPressed: busy ? null : () => _delete(context, c),
+                        onPressed: locked ? null : () => _delete(context, c),
                       ),
                     ],
                   ],
@@ -137,13 +149,31 @@ class OutfitDetailScreen extends ConsumerWidget {
                       children: [
                         // Only a saved outfit goes on the calendar.
                         if (outfit.isSaved) ...[
-                          _TodayWornButton(outfitId: outfit.id, disabled: busy),
+                          _TodayWornButton(outfitId: outfit.id, disabled: locked),
                           const SizedBox(height: AtlasSpacing.xs),
                         ],
-                        _SaveButton(
-                          saved: outfit.isSaved,
-                          loading: running == OutfitAction.save || running == OutfitAction.unsave,
-                          onPressed: busy ? null : () => c.setSaved(saved: !outfit.isSaved),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _SaveButton(
+                                saved: outfit.isSaved,
+                                loading: running == OutfitAction.save || running == OutfitAction.unsave,
+                                onPressed: locked ? null : () => c.setSaved(saved: !outfit.isSaved),
+                              ),
+                            ),
+                            // Only an outfit with a photo of at least one item
+                            // has a picture to share.
+                            if (OutfitShare.of(outfit) != null) ...[
+                              const SizedBox(width: AtlasSpacing.xs),
+                              RoundIconButton(
+                                key: const Key('outfitDetail.share'),
+                                glyph: LucideGlyph.share,
+                                label: 'Ulashish',
+                                loading: sharing,
+                                onPressed: locked ? null : () => ref.read(share.notifier).share(outfit),
+                              ),
+                            ],
+                          ],
                         ),
                       ],
                     ),

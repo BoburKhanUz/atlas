@@ -61,6 +61,8 @@
 	<string>Lookly kiyimingizni garderobga qo‘shish uchun kamerani faqat siz suratga olishni tanlaganingizda ishlatadi.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Lookly obrazlarni ob-havoga moslash uchun taxminiy joylashuvingizni faqat siz so‘raganingizda bir marta oladi. Joylashuv saqlanmaydi.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Lookly obraz rasmini Rasmlar (Photos) ilovasiga faqat siz ulashish oynasida rasmni saqlashni tanlaganingizda saqlaydi.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Lookly garderobga qo‘shish uchun faqat siz tanlagan rasmni oladi. Joylashuv ma’lumotlari rasmdan olib tashlanadi.</string>
 </dict>

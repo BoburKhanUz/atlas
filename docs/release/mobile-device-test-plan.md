@@ -92,6 +92,7 @@ Run on **two devices or emulators**: API 29–33 (for example API 29 or 30) and 
 | A52 | Calendar (G3) | Kalendar → today → choose a saved outfit → "Kiydim" → the day shows it, after a restart too; "Bugun kiydim" on an outfit's page marks today the same way | NOT TESTED | NOT TESTED | |
 | A53 | Wardrobe statistics (G1) | Profile → "Garderob statistikasi" → counts by kind and colour, the season, a balance score 0–100 with its parts and up to three tips, matching the wardrobe; an empty wardrobe → "Kiyim qo‘shing: …" | NOT TESTED | NOT TESTED | |
 | A54 | Stylist pictures and quick replies (G2) | A stylist answer that names wardrobe items shows their pictures; "Obraz sifatida saqlash" saves the outfit; "Boshqa variant", "Rasmiyroq", "Aksessuar qo‘sh" each get a new answer | NOT TESTED | NOT TESTED | |
+| A55 | Share an outfit (R2) | An outfit with photos → the round share button beside the save pill → it spins briefly, then the phone's share sheet opens with the picture (title, the items with their names, the Lookly mark and lookly.uz) and the caption "Bugungi obrazim: …"; send it to Telegram (picture and caption arrive) and to Instagram Stories; close the sheet without choosing → nothing is said; flight mode → "Internet aloqasi yo‘q…"; an outfit whose items have no photo → no share button | NOT TESTED | NOT TESTED | |
 
 ## iOS
 
@@ -116,6 +117,7 @@ Run on **two devices or emulators**: API 29–33 (for example API 29 or 30) and 
 | I15 | Release logs | Release build: Console.app shows no app logs | NOT TESTED | |
 | I16 | Consent, reset, crash reports | A35–A40 and A44 on the iPhone; the reset link opens in Safari | NOT TESTED | |
 | I17 | Background removal (G4) | iOS 17+: add a garment on a plain and on a busy background → the preview shows it on a light background with a soft shadow, "Fonni olib tashlash" switched on; switching it off shows the original; upload either one → the wardrobe tile shows that version; it takes no more than a few seconds. A photo of a wall or a dark photo → the original, no switch, no error. iOS 16 or older (if a device is available) → the original, no switch, no message | NOT TESTED | |
+| I18 | Share an outfit (R2) | A55 on the iPhone; in the share sheet "Save Image" asks once with the photo-library text ("Lookly obraz rasmini Rasmlar (Photos) ilovasiga…") and the picture lands in Photos; deny → the sheet closes, no error | NOT TESTED | |
 
 ## Sign-off
 

@@ -344,7 +344,8 @@ Three distinct situations:
   - Errors never carry the URL, and logs show the path only.
 - **Permissions:**
   - Android: none added. image_picker's camera intent and picker need no `CAMERA` or storage permission; this is checked in the merged release manifest.
-  - iOS: `NSCameraUsageDescription` and `NSPhotoLibraryUsageDescription` in Uzbek. `requestFullMetadata: false`.
+  - iOS: `NSCameraUsageDescription` and `NSPhotoLibraryUsageDescription` in Uzbek. `requestFullMetadata: false`. `NSPhotoLibraryAddUsageDescription` (R2): asked only when the user picks "save image" in the share sheet of an outfit's picture.
+  - Sharing an outfit's picture (R2, `share_plus`) adds no Android permission: the plugin's file provider is not exported and grants the receiving app read access to that one file only.
   - Permission is asked only when the user taps Camera or Gallery.
 - **Phase 3.6 (implemented, see below):** analysis-state UX beyond the upload response, low-confidence/needs-correction UX, attribute editing (`PATCH`), and resuming a pending upload after an app restart.
 
