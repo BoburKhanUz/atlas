@@ -8308,6 +8308,556 @@
           "pick"
         ],
         "type": "object"
+      },
+      "SizePerson": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "relation",
+          "body",
+          "heightCm",
+          "chestCm",
+          "waistCm",
+          "hipsCm",
+          "insideLegCm",
+          "footCm",
+          "sizes"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "self",
+              "spouse",
+              "child",
+              "parent",
+              "other"
+            ],
+            "description": "Who the person is to the user; at most one self"
+          },
+          "body": {
+            "type": "string",
+            "enum": [
+              "woman",
+              "man",
+              "girl",
+              "boy"
+            ],
+            "description": "Picks the size system: adult women's or men's sizes, children's height sizes"
+          },
+          "heightCm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Height, cm"
+          },
+          "chestCm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chest (bust) girth, cm"
+          },
+          "waistCm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Waist girth, cm"
+          },
+          "hipsCm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hip girth, cm"
+          },
+          "insideLegCm": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inside leg, cm"
+          },
+          "footCm": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Foot length, cm, at most one decimal"
+          },
+          "sizes": {
+            "$ref": "#/components/schemas/SizeSet"
+          }
+        }
+      },
+      "SizePersonCreate": {
+        "type": "object",
+        "required": [
+          "name",
+          "relation",
+          "body"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "self",
+              "spouse",
+              "child",
+              "parent",
+              "other"
+            ],
+            "description": "Who the person is to the user; at most one self"
+          },
+          "body": {
+            "type": "string",
+            "enum": [
+              "woman",
+              "man",
+              "girl",
+              "boy"
+            ],
+            "description": "Picks the size system: adult women's or men's sizes, children's height sizes"
+          },
+          "heightCm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 45,
+                "maximum": 230
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Height, cm"
+          },
+          "chestCm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 40,
+                "maximum": 180
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chest (bust) girth, cm"
+          },
+          "waistCm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 35,
+                "maximum": 180
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Waist girth, cm"
+          },
+          "hipsCm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 40,
+                "maximum": 190
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hip girth, cm"
+          },
+          "insideLegCm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 20,
+                "maximum": 110
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inside leg, cm"
+          },
+          "footCm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 8,
+                "maximum": 35
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Foot length, cm, at most one decimal"
+          }
+        }
+      },
+      "SizePersonPatch": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "relation": {
+            "type": "string",
+            "enum": [
+              "self",
+              "spouse",
+              "child",
+              "parent",
+              "other"
+            ],
+            "description": "Who the person is to the user; at most one self"
+          },
+          "body": {
+            "type": "string",
+            "enum": [
+              "woman",
+              "man",
+              "girl",
+              "boy"
+            ],
+            "description": "Picks the size system: adult women's or men's sizes, children's height sizes"
+          },
+          "heightCm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 45,
+                "maximum": 230
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Height, cm"
+          },
+          "chestCm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 40,
+                "maximum": 180
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Chest (bust) girth, cm"
+          },
+          "waistCm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 35,
+                "maximum": 180
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Waist girth, cm"
+          },
+          "hipsCm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 40,
+                "maximum": 190
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Hip girth, cm"
+          },
+          "insideLegCm": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 20,
+                "maximum": 110
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inside leg, cm"
+          },
+          "footCm": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 8,
+                "maximum": 35
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Foot length, cm, at most one decimal"
+          }
+        }
+      },
+      "SizePersonResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "person"
+        ],
+        "properties": {
+          "person": {
+            "$ref": "#/components/schemas/SizePerson"
+          }
+        }
+      },
+      "SizePeopleResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "people"
+        ],
+        "properties": {
+          "people": {
+            "type": "array",
+            "maxItems": 8,
+            "items": {
+              "$ref": "#/components/schemas/SizePerson"
+            }
+          }
+        }
+      },
+      "SizeSet": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Sizes worked out from the measurements (docs/plan/BA1.md, Size rules); each is null when its measurement is missing or the body does not use it. Approximate: shops differ by up to one size.",
+        "required": [
+          "tops",
+          "bottoms",
+          "jeans",
+          "shoes",
+          "kids"
+        ],
+        "properties": {
+          "tops": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SizeTops"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "bottoms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SizeBottoms"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "jeans": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SizeJeans"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "shoes": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SizeShoes"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kids": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SizeKids"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        }
+      },
+      "SizeTops": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Tops and dresses, by the chest",
+        "required": [
+          "letter",
+          "ru",
+          "eu",
+          "between"
+        ],
+        "properties": {
+          "letter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "XS, S, M, L, XL, XXL or 3XL; null when the RU size has no letter"
+          },
+          "ru": {
+            "type": "integer"
+          },
+          "eu": {
+            "type": "integer"
+          },
+          "between": {
+            "type": "boolean",
+            "description": "The measurement is within reach of the next size: buy the larger one"
+          }
+        }
+      },
+      "SizeBottoms": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Trousers and skirts: women's by the hips, men's by the waist",
+        "required": [
+          "ru",
+          "between"
+        ],
+        "properties": {
+          "ru": {
+            "type": "integer"
+          },
+          "between": {
+            "type": "boolean",
+            "description": "The measurement is within reach of the next size: buy the larger one"
+          }
+        }
+      },
+      "SizeJeans": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Jeans, in inches",
+        "required": [
+          "w",
+          "l"
+        ],
+        "properties": {
+          "w": {
+            "type": "integer",
+            "description": "Waist, inches"
+          },
+          "l": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Inside leg, inches; null when the inside leg is not known"
+          }
+        }
+      },
+      "SizeShoes": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Shoes, by the foot length",
+        "required": [
+          "eu",
+          "footCm",
+          "between"
+        ],
+        "properties": {
+          "eu": {
+            "type": "number",
+            "description": "EU size in half sizes"
+          },
+          "footCm": {
+            "type": "number"
+          },
+          "between": {
+            "type": "boolean",
+            "description": "The measurement is within reach of the next size: buy the larger one"
+          }
+        }
+      },
+      "SizeKids": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Children's clothes, by the height",
+        "required": [
+          "height",
+          "between"
+        ],
+        "properties": {
+          "height": {
+            "type": "integer",
+            "description": "Children's clothing size: the height it fits, cm"
+          },
+          "between": {
+            "type": "boolean",
+            "description": "The measurement is within reach of the next size: buy the larger one"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -19245,6 +19795,554 @@
             }
           }
         }
+      }
+    },
+    "/api/v1/sizes": {
+      "get": {
+        "operationId": "listSizePeople",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SizePeopleResponse"
+                }
+              }
+            },
+            "description": "The people with their sizes"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "The caller's size passport (docs/plan/BA1.md): self first, then oldest first",
+        "tags": [
+          "profile"
+        ]
+      },
+      "post": {
+        "operationId": "addSizePerson",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SizePersonCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SizePersonResponse"
+                }
+              }
+            },
+            "description": "The person with their sizes"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR (a measurement outside its range, a foot length with more than one decimal, a name of 0 or over 40 characters, an unknown relation or body)",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT (the passport already holds 8 people, or already has its self)",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Adds a person to the caller's size passport",
+        "tags": [
+          "profile"
+        ]
+      }
+    },
+    "/api/v1/sizes/{id}": {
+      "delete": {
+        "operationId": "deleteSizePerson",
+        "parameters": [
+          {
+            "description": "Resource id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "The person is removed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Removes a person from the caller's size passport",
+        "tags": [
+          "profile"
+        ]
+      },
+      "patch": {
+        "operationId": "updateSizePerson",
+        "parameters": [
+          {
+            "description": "Resource id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SizePersonPatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SizePersonResponse"
+                }
+              }
+            },
+            "description": "The person with their sizes"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR (a measurement outside its range, a foot length with more than one decimal, a name of 0 or over 40 characters, an unknown relation or body)",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT (the passport already has its self)",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Changes a person of the caller's size passport; a null measurement clears it",
+        "tags": [
+          "profile"
+        ]
       }
     }
   },

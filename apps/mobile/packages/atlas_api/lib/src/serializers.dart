@@ -103,6 +103,17 @@ import 'package:atlas_api/src/model/profile_row.dart';
 import 'package:atlas_api/src/model/profile_user.dart';
 import 'package:atlas_api/src/model/register_request.dart';
 import 'package:atlas_api/src/model/session_user.dart';
+import 'package:atlas_api/src/model/size_bottoms.dart';
+import 'package:atlas_api/src/model/size_jeans.dart';
+import 'package:atlas_api/src/model/size_kids.dart';
+import 'package:atlas_api/src/model/size_people_response.dart';
+import 'package:atlas_api/src/model/size_person.dart';
+import 'package:atlas_api/src/model/size_person_create.dart';
+import 'package:atlas_api/src/model/size_person_patch.dart';
+import 'package:atlas_api/src/model/size_person_response.dart';
+import 'package:atlas_api/src/model/size_set.dart';
+import 'package:atlas_api/src/model/size_shoes.dart';
+import 'package:atlas_api/src/model/size_tops.dart';
 import 'package:atlas_api/src/model/stylist_chat_request.dart';
 import 'package:atlas_api/src/model/stylist_chat_request_weather.dart';
 import 'package:atlas_api/src/model/stylist_conversation_message.dart';
@@ -226,6 +237,17 @@ part 'serializers.g.dart';
   ProfileUser,
   RegisterRequest,
   SessionUser,
+  SizeBottoms,
+  SizeJeans,
+  SizeKids,
+  SizePeopleResponse,
+  SizePerson,
+  SizePersonCreate,
+  SizePersonPatch,
+  SizePersonResponse,
+  SizeSet,
+  SizeShoes,
+  SizeTops,
   StylistChatRequest,
   StylistChatRequestWeather,
   StylistConversationMessage,

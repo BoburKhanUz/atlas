@@ -337,6 +337,27 @@ void main() {
     }
   });
 
+  group('the size passport icons', () {
+    // Worked out by hand from the Lucide data.
+    final expected = {
+      // The ruler's four corners are arcs of radius 2.4 about (4.4, 7),
+      // (7, 4.4), (19.6, 17) and (17, 19.6): they reach 2 and 22 both ways.
+      LucideGlyph.ruler: const Rect.fromLTRB(2, 2, 22, 22),
+      // The front sheet is the 14 box at (8, 8); the back one's corner arc
+      // of radius 2 about (4, 4) reaches x = 2 and y = 2.
+      LucideGlyph.copy: const Rect.fromLTRB(2, 2, 22, 22),
+    };
+    for (final MapEntry(key: glyph, value: rect) in expected.entries) {
+      test('${glyph.name} sits where the SVG puts it', () {
+        final bounds = tight(glyph.outline);
+        expect(bounds.left, moreOrLessEquals(rect.left, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.top, moreOrLessEquals(rect.top, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.right, moreOrLessEquals(rect.right, epsilon: 0.3), reason: '$bounds');
+        expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
+      });
+    }
+  });
+
   group('the onboarding icons', () {
     // Worked out by hand from the Lucide data: thumbs-up's palm box runs from
     // x = 2 to the rounded corner at x ≈ 21.85 (the curve from (19.83, 10) to

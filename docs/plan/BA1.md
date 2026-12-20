@@ -87,11 +87,14 @@ centimetres for the rest).
 ## API
 
 - `GET /api/v1/sizes` → `{people: [SizePerson]}`: self first, then oldest first.
-- `POST /api/v1/sizes` (SizePersonCreate) → 201 SizePerson. A ninth person: 409
+- `POST /api/v1/sizes` (SizePersonCreate) → 201 `{person: SizePerson}`. A ninth person: 409
   `CONFLICT` "O‘lcham pasportiga ko‘pi bilan 8 kishi qo‘shiladi"; a second "self": 409
   `CONFLICT` "Pasportda siz allaqachon borsiz".
-- `PATCH /api/v1/sizes/{id}` (SizePersonPatch; a null measurement clears it) → 200.
-- `DELETE /api/v1/sizes/{id}` → 204. Another user's id: 404 `NOT_FOUND`.
+- `PATCH /api/v1/sizes/{id}` (SizePersonPatch; a null measurement clears it) → 200
+  `{person: SizePerson}`. The app sends every measurement the form shows and `null` for
+  the ones it hides, so turning an adult into a child clears the adult measurements (a
+  child's form has only height and foot).
+- `DELETE /api/v1/sizes/{id}` → 200 `{ok: true}` (as other deletions). Another user's id: 404 `NOT_FOUND`.
 - SizePerson: `id`, `name`, `relation` (self, spouse, child, parent, other), `body`
   (woman, man, girl, boy), the six measurements (nullable numbers), and `sizes`:
   `tops {letter, ru, eu, between}`, `bottoms {ru, between}`, `jeans {w, l}`,
@@ -124,7 +127,8 @@ everyone at once.
 - HTTP handlers over `httptest` on PostgreSQL 16 with contract validation: create,
   list order, patch and clear, delete, the 8-person and one-self limits, ownership,
   account cascade, malformed bodies.
-- App: repository mapping, the controller's states, the list, detail and form screens at
+- App: repository mapping, the controller's states, the list (each person's card shows
+  their sizes, so there is no separate detail screen) and the form screens at
   320×568 and the 1.6 text cap, the Profile row, copying the text.
 
 ## Slices

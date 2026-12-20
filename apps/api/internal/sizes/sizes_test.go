@@ -31,6 +31,10 @@ func TestTops(t *testing.T) {
 		{"woman 120 is 3XL", sizes.Woman, 120, sizes.Top{Letter: "3XL", RU: 60, EU: 54}},
 		{"woman 128 has no letter", sizes.Woman, 128, sizes.Top{RU: 64, EU: 58}},
 		{"woman 76 has no letter", sizes.Woman, 76, sizes.Top{RU: 38, EU: 32}},
+		{"woman 80 is RU 40, XS", sizes.Woman, 80, sizes.Top{Letter: "XS", RU: 40, EU: 34}},
+		{"woman 108 is RU 54, XL", sizes.Woman, 108, sizes.Top{Letter: "XL", RU: 54, EU: 48}},
+		{"woman 116 is RU 58, XXL", sizes.Woman, 116, sizes.Top{Letter: "XXL", RU: 58, EU: 52}},
+		{"woman 124 is RU 62, 3XL", sizes.Woman, 124, sizes.Top{Letter: "3XL", RU: 62, EU: 56}},
 		{"man 86 is XS", sizes.Man, 86, sizes.Top{Letter: "XS", RU: 44, EU: 44}},
 		{"man 92 is S", sizes.Man, 92, sizes.Top{Letter: "S", RU: 46, EU: 46}},
 		{"man 96 is M", sizes.Man, 96, sizes.Top{Letter: "M", RU: 48, EU: 48}},
@@ -60,12 +64,14 @@ func TestBottoms(t *testing.T) {
 		want sizes.Bottom
 	}{
 		{"woman hips 92 opens 44", sizes.Woman, sizes.Measurements{HipsCm: cm(92)}, sizes.Bottom{RU: 44}},
+		{"woman hips 91 is 42, near 44", sizes.Woman, sizes.Measurements{HipsCm: cm(91)}, sizes.Bottom{RU: 42, Between: true}},
 		{"woman hips 94 is 44", sizes.Woman, sizes.Measurements{HipsCm: cm(94)}, sizes.Bottom{RU: 44}},
 		{"woman hips 95 is 44, near 46", sizes.Woman, sizes.Measurements{HipsCm: cm(95)}, sizes.Bottom{RU: 44, Between: true}},
 		{"woman hips 100 is 48", sizes.Woman, sizes.Measurements{HipsCm: cm(100)}, sizes.Bottom{RU: 48}},
 		{"woman's waist alone gives no trousers size", sizes.Woman, sizes.Measurements{WaistCm: cm(70)}, sizes.Bottom{}},
 		{"man waist 80 is 46", sizes.Man, sizes.Measurements{WaistCm: cm(80)}, sizes.Bottom{RU: 46}},
 		{"man waist 84 opens 48", sizes.Man, sizes.Measurements{WaistCm: cm(84)}, sizes.Bottom{RU: 48}},
+		{"man waist 83 is 46, near 48", sizes.Man, sizes.Measurements{WaistCm: cm(83)}, sizes.Bottom{RU: 46, Between: true}},
 		{"man waist 86 is 48", sizes.Man, sizes.Measurements{WaistCm: cm(86)}, sizes.Bottom{RU: 48}},
 		{"man waist 87 is 48, near 50", sizes.Man, sizes.Measurements{WaistCm: cm(87)}, sizes.Bottom{RU: 48, Between: true}},
 		{"man's hips alone give no trousers size", sizes.Man, sizes.Measurements{HipsCm: cm(100)}, sizes.Bottom{}},
@@ -96,6 +102,8 @@ func TestJeans(t *testing.T) {
 		wantL *int
 	}{
 		{"waist 71 is W28", sizes.Measurements{WaistCm: cm(71)}, 28, nil},
+		{"waist 72 (28.35 in) is W28", sizes.Measurements{WaistCm: cm(72)}, 28, nil},
+		{"waist 73 (28.74 in) is W29", sizes.Measurements{WaistCm: cm(73)}, 29, nil},
 		{"waist 76 is W30", sizes.Measurements{WaistCm: cm(76)}, 30, nil},
 		{"waist 80 is W31", sizes.Measurements{WaistCm: cm(80)}, 31, nil},
 		{"inside leg 81 is L32", sizes.Measurements{WaistCm: cm(76), InsideLegCm: cm(81)}, 30, cm(32)},
@@ -152,6 +160,7 @@ func TestKids(t *testing.T) {
 		{"45 cm is 50", 45, sizes.Kids{Height: 50}},
 		{"50 cm is 50, near 56", 50, sizes.Kids{Height: 50, Between: true}},
 		{"110 cm is 110, near 116", 110, sizes.Kids{Height: 110, Between: true}},
+		{"111 cm opens 116", 111, sizes.Kids{Height: 116}},
 		{"112 cm is 116", 112, sizes.Kids{Height: 116}},
 		{"128 cm is 128, near 134", 128, sizes.Kids{Height: 128, Between: true}},
 		{"150 cm is 152", 150, sizes.Kids{Height: 152}},

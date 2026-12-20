@@ -58,6 +58,7 @@ import (
 	"lookly/internal/quota"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
+	"lookly/internal/sizepassport"
 	"lookly/internal/storage"
 	"lookly/internal/stylist"
 	"lookly/internal/vision"
@@ -343,6 +344,7 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Stylist:         a.stylist,
 		Colors:          color.NewService(pool, a.processor, colorMonitor, aicalls.New(pool, log), quota.New(pool, colorMonitor, log), log),
 		Reports:         clienterrors.NewService(limiter, log, clienterrors.NewRecords(pool, log)),
+		Sizes:           sizepassport.NewService(pool),
 		Admin:           a.admin,
 		AdminAccounts:   a.accounts,
 		AdminUsers:      admin.NewUserActions(admin.UserActionsConfig{Service: a.admins, Limiter: limiter, Sessions: a.sessions, Accounts: users, Codes: a.admin}),

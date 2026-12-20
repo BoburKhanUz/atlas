@@ -123,6 +123,16 @@ boshla", 2026-12-09). Subscriptions come in a later version.
 | G3 | A morning reminder on the phone (08:00 phone time by default, changeable or off) and a calendar: plan a saved outfit for a day and mark it "Kiydim"; worn counts later feed the statistics (spec `G3.md`; started at `6503fbd`; owner decisions 2026-12-10; server and app built and tested through `6844c04`, ADR 0014; the owner approved the screens and the refused-permission rule, "ha, keyingi bosqichga ot", 2026-12-10; the Android device check is still pending) | Tests green; checked on an Android device; owner approves the screens |
 | G4 | Background removal on iOS (Apple Vision, iOS 17+) and a studio backdrop with a soft shadow for cut-out items in the wardrobe grid (spec `G4.md`; started at `22f974b`; ADR 0015; built and tested through `163cf5a`, CI green including the new `ios` job (simulator build and native tests); the owner approved the look, "ha", 2026-12-10; the TestFlight check waits for the Apple account) | Tests green; iOS checked through TestFlight; owner approves |
 
+## Buying advisor (owner decision, 2026-12-20)
+
+From the feature research of 2026-12-20: help before buying, where Uzbek shoppers lose
+money on wrong sizes (owner: "Ha yoqdi, boshla").
+
+| Stage | Goal | Exit criteria | Started at | Status |
+|---|---|---|---|---|
+| BA1 | Size passport in Profile: the user and up to seven family members, their measurements, and their sizes for tops, trousers, jeans, shoes and children worked out on the server, copied as text for a seller (spec `BA1.md`) | Go unit, integration, schema and contract tests; the app's widget and layout tests; review on both axes and the security gate; owner approves the screens | `a973725` | Built; review and owner approval pending |
+| BA2 | The check before buying: a screenshot of a garment in a shop compared with the user's wardrobe and sizes ("oling" or "shart emas"); a new AI prompt the owner approves, with a cost cap for its paid test calls | Prompt approved and evaluated; tests green; owner approves | — | Not started |
+
 ## Final
 
 | Stage | Goal | Exit criteria |

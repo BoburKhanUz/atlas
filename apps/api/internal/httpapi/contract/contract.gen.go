@@ -1854,6 +1854,159 @@ func (e RegisterRequestGuardianConsent) Valid() bool {
 	}
 }
 
+// Defines values for SizePersonBody.
+const (
+	SizePersonBodyBoy   SizePersonBody = "boy"
+	SizePersonBodyGirl  SizePersonBody = "girl"
+	SizePersonBodyMan   SizePersonBody = "man"
+	SizePersonBodyWoman SizePersonBody = "woman"
+)
+
+// Valid indicates whether the value is a known member of the SizePersonBody enum.
+func (e SizePersonBody) Valid() bool {
+	switch e {
+	case SizePersonBodyBoy:
+		return true
+	case SizePersonBodyGirl:
+		return true
+	case SizePersonBodyMan:
+		return true
+	case SizePersonBodyWoman:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SizePersonRelation.
+const (
+	SizePersonRelationChild  SizePersonRelation = "child"
+	SizePersonRelationOther  SizePersonRelation = "other"
+	SizePersonRelationParent SizePersonRelation = "parent"
+	SizePersonRelationSelf   SizePersonRelation = "self"
+	SizePersonRelationSpouse SizePersonRelation = "spouse"
+)
+
+// Valid indicates whether the value is a known member of the SizePersonRelation enum.
+func (e SizePersonRelation) Valid() bool {
+	switch e {
+	case SizePersonRelationChild:
+		return true
+	case SizePersonRelationOther:
+		return true
+	case SizePersonRelationParent:
+		return true
+	case SizePersonRelationSelf:
+		return true
+	case SizePersonRelationSpouse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SizePersonCreateBody.
+const (
+	SizePersonCreateBodyBoy   SizePersonCreateBody = "boy"
+	SizePersonCreateBodyGirl  SizePersonCreateBody = "girl"
+	SizePersonCreateBodyMan   SizePersonCreateBody = "man"
+	SizePersonCreateBodyWoman SizePersonCreateBody = "woman"
+)
+
+// Valid indicates whether the value is a known member of the SizePersonCreateBody enum.
+func (e SizePersonCreateBody) Valid() bool {
+	switch e {
+	case SizePersonCreateBodyBoy:
+		return true
+	case SizePersonCreateBodyGirl:
+		return true
+	case SizePersonCreateBodyMan:
+		return true
+	case SizePersonCreateBodyWoman:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SizePersonCreateRelation.
+const (
+	SizePersonCreateRelationChild  SizePersonCreateRelation = "child"
+	SizePersonCreateRelationOther  SizePersonCreateRelation = "other"
+	SizePersonCreateRelationParent SizePersonCreateRelation = "parent"
+	SizePersonCreateRelationSelf   SizePersonCreateRelation = "self"
+	SizePersonCreateRelationSpouse SizePersonCreateRelation = "spouse"
+)
+
+// Valid indicates whether the value is a known member of the SizePersonCreateRelation enum.
+func (e SizePersonCreateRelation) Valid() bool {
+	switch e {
+	case SizePersonCreateRelationChild:
+		return true
+	case SizePersonCreateRelationOther:
+		return true
+	case SizePersonCreateRelationParent:
+		return true
+	case SizePersonCreateRelationSelf:
+		return true
+	case SizePersonCreateRelationSpouse:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SizePersonPatchBody.
+const (
+	SizePersonPatchBodyBoy   SizePersonPatchBody = "boy"
+	SizePersonPatchBodyGirl  SizePersonPatchBody = "girl"
+	SizePersonPatchBodyMan   SizePersonPatchBody = "man"
+	SizePersonPatchBodyWoman SizePersonPatchBody = "woman"
+)
+
+// Valid indicates whether the value is a known member of the SizePersonPatchBody enum.
+func (e SizePersonPatchBody) Valid() bool {
+	switch e {
+	case SizePersonPatchBodyBoy:
+		return true
+	case SizePersonPatchBodyGirl:
+		return true
+	case SizePersonPatchBodyMan:
+		return true
+	case SizePersonPatchBodyWoman:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SizePersonPatchRelation.
+const (
+	SizePersonPatchRelationChild  SizePersonPatchRelation = "child"
+	SizePersonPatchRelationOther  SizePersonPatchRelation = "other"
+	SizePersonPatchRelationParent SizePersonPatchRelation = "parent"
+	SizePersonPatchRelationSelf   SizePersonPatchRelation = "self"
+	SizePersonPatchRelationSpouse SizePersonPatchRelation = "spouse"
+)
+
+// Valid indicates whether the value is a known member of the SizePersonPatchRelation enum.
+func (e SizePersonPatchRelation) Valid() bool {
+	switch e {
+	case SizePersonPatchRelationChild:
+		return true
+	case SizePersonPatchRelationOther:
+		return true
+	case SizePersonPatchRelationParent:
+		return true
+	case SizePersonPatchRelationSelf:
+		return true
+	case SizePersonPatchRelationSpouse:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StylistConversationMessageReplyState.
 const (
 	StylistConversationMessageReplyStateAnswered  StylistConversationMessageReplyState = "answered"
@@ -5018,6 +5171,177 @@ type SessionUser struct {
 	Phone nullable.Nullable[string] `json:"phone"`
 }
 
+// SizeBottoms Trousers and skirts: women's by the hips, men's by the waist
+type SizeBottoms struct {
+	// Between The measurement is within reach of the next size: buy the larger one
+	Between bool `json:"between"`
+	Ru      int  `json:"ru"`
+}
+
+// SizeJeans Jeans, in inches
+type SizeJeans struct {
+	// L Inside leg, inches; null when the inside leg is not known
+	L nullable.Nullable[int] `json:"l"`
+
+	// W Waist, inches
+	W int `json:"w"`
+}
+
+// SizeKids Children's clothes, by the height
+type SizeKids struct {
+	// Between The measurement is within reach of the next size: buy the larger one
+	Between bool `json:"between"`
+
+	// Height Children's clothing size: the height it fits, cm
+	Height int `json:"height"`
+}
+
+// SizePeopleResponse defines model for SizePeopleResponse.
+type SizePeopleResponse struct {
+	People []SizePerson `json:"people"`
+}
+
+// SizePerson defines model for SizePerson.
+type SizePerson struct {
+	// Body Picks the size system: adult women's or men's sizes, children's height sizes
+	Body SizePersonBody `json:"body"`
+
+	// ChestCm Chest (bust) girth, cm
+	ChestCm nullable.Nullable[int] `json:"chestCm"`
+
+	// FootCm Foot length, cm, at most one decimal
+	FootCm nullable.Nullable[float64] `json:"footCm"`
+
+	// HeightCm Height, cm
+	HeightCm nullable.Nullable[int] `json:"heightCm"`
+
+	// HipsCm Hip girth, cm
+	HipsCm nullable.Nullable[int] `json:"hipsCm"`
+	Id     string                 `json:"id"`
+
+	// InsideLegCm Inside leg, cm
+	InsideLegCm nullable.Nullable[int] `json:"insideLegCm"`
+	Name        string                 `json:"name"`
+
+	// Relation Who the person is to the user; at most one self
+	Relation SizePersonRelation `json:"relation"`
+
+	// Sizes Sizes worked out from the measurements (docs/plan/BA1.md, Size rules); each is null when its measurement is missing or the body does not use it. Approximate: shops differ by up to one size.
+	Sizes SizeSet `json:"sizes"`
+
+	// WaistCm Waist girth, cm
+	WaistCm nullable.Nullable[int] `json:"waistCm"`
+}
+
+// SizePersonBody Picks the size system: adult women's or men's sizes, children's height sizes
+type SizePersonBody string
+
+// SizePersonRelation Who the person is to the user; at most one self
+type SizePersonRelation string
+
+// SizePersonCreate defines model for SizePersonCreate.
+type SizePersonCreate struct {
+	// Body Picks the size system: adult women's or men's sizes, children's height sizes
+	Body SizePersonCreateBody `json:"body"`
+
+	// ChestCm Chest (bust) girth, cm
+	ChestCm nullable.Nullable[int] `json:"chestCm,omitempty"`
+
+	// FootCm Foot length, cm, at most one decimal
+	FootCm nullable.Nullable[float64] `json:"footCm,omitempty"`
+
+	// HeightCm Height, cm
+	HeightCm nullable.Nullable[int] `json:"heightCm,omitempty"`
+
+	// HipsCm Hip girth, cm
+	HipsCm nullable.Nullable[int] `json:"hipsCm,omitempty"`
+
+	// InsideLegCm Inside leg, cm
+	InsideLegCm nullable.Nullable[int] `json:"insideLegCm,omitempty"`
+	Name        string                 `json:"name"`
+
+	// Relation Who the person is to the user; at most one self
+	Relation SizePersonCreateRelation `json:"relation"`
+
+	// WaistCm Waist girth, cm
+	WaistCm nullable.Nullable[int] `json:"waistCm,omitempty"`
+}
+
+// SizePersonCreateBody Picks the size system: adult women's or men's sizes, children's height sizes
+type SizePersonCreateBody string
+
+// SizePersonCreateRelation Who the person is to the user; at most one self
+type SizePersonCreateRelation string
+
+// SizePersonPatch defines model for SizePersonPatch.
+type SizePersonPatch struct {
+	// Body Picks the size system: adult women's or men's sizes, children's height sizes
+	Body *SizePersonPatchBody `json:"body,omitempty"`
+
+	// ChestCm Chest (bust) girth, cm
+	ChestCm nullable.Nullable[int] `json:"chestCm,omitempty"`
+
+	// FootCm Foot length, cm, at most one decimal
+	FootCm nullable.Nullable[float64] `json:"footCm,omitempty"`
+
+	// HeightCm Height, cm
+	HeightCm nullable.Nullable[int] `json:"heightCm,omitempty"`
+
+	// HipsCm Hip girth, cm
+	HipsCm nullable.Nullable[int] `json:"hipsCm,omitempty"`
+
+	// InsideLegCm Inside leg, cm
+	InsideLegCm nullable.Nullable[int] `json:"insideLegCm,omitempty"`
+	Name        *string                `json:"name,omitempty"`
+
+	// Relation Who the person is to the user; at most one self
+	Relation *SizePersonPatchRelation `json:"relation,omitempty"`
+
+	// WaistCm Waist girth, cm
+	WaistCm nullable.Nullable[int] `json:"waistCm,omitempty"`
+}
+
+// SizePersonPatchBody Picks the size system: adult women's or men's sizes, children's height sizes
+type SizePersonPatchBody string
+
+// SizePersonPatchRelation Who the person is to the user; at most one self
+type SizePersonPatchRelation string
+
+// SizePersonResponse defines model for SizePersonResponse.
+type SizePersonResponse struct {
+	Person SizePerson `json:"person"`
+}
+
+// SizeSet Sizes worked out from the measurements (docs/plan/BA1.md, Size rules); each is null when its measurement is missing or the body does not use it. Approximate: shops differ by up to one size.
+type SizeSet struct {
+	Bottoms nullable.Nullable[SizeBottoms] `json:"bottoms"`
+	Jeans   nullable.Nullable[SizeJeans]   `json:"jeans"`
+	Kids    nullable.Nullable[SizeKids]    `json:"kids"`
+	Shoes   nullable.Nullable[SizeShoes]   `json:"shoes"`
+	Tops    nullable.Nullable[SizeTops]    `json:"tops"`
+}
+
+// SizeShoes Shoes, by the foot length
+type SizeShoes struct {
+	// Between The measurement is within reach of the next size: buy the larger one
+	Between bool `json:"between"`
+
+	// Eu EU size in half sizes
+	Eu     float64 `json:"eu"`
+	FootCm float64 `json:"footCm"`
+}
+
+// SizeTops Tops and dresses, by the chest
+type SizeTops struct {
+	// Between The measurement is within reach of the next size: buy the larger one
+	Between bool `json:"between"`
+	Eu      int  `json:"eu"`
+
+	// Letter XS, S, M, L, XL, XXL or 3XL; null when the RU size has no letter
+	Letter nullable.Nullable[string] `json:"letter"`
+	Ru     int                       `json:"ru"`
+}
+
 // StylistChatRequest defines model for StylistChatRequest.
 type StylistChatRequest struct {
 	ConversationId nullable.Nullable[string] `json:"conversationId,omitempty"`
@@ -5633,6 +5957,12 @@ type RequestPhoneLinkCodeJSONRequestBody = PhoneCodeRequest
 // VerifyPhoneLinkJSONRequestBody defines body for VerifyPhoneLink for application/json ContentType.
 type VerifyPhoneLinkJSONRequestBody = PhoneLinkVerifyRequest
 
+// AddSizePersonJSONRequestBody defines body for AddSizePerson for application/json ContentType.
+type AddSizePersonJSONRequestBody = SizePersonCreate
+
+// UpdateSizePersonJSONRequestBody defines body for UpdateSizePerson for application/json ContentType.
+type UpdateSizePersonJSONRequestBody = SizePersonPatch
+
 // StylistChatJSONRequestBody defines body for StylistChat for application/json ContentType.
 type StylistChatJSONRequestBody = StylistChatRequest
 
@@ -5981,6 +6311,18 @@ type ServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
+	// ListSizePeople The caller's size passport (docs/plan/BA1.md): self first, then oldest first
+	// (GET /api/v1/sizes)
+	ListSizePeople(w http.ResponseWriter, r *http.Request)
+	// AddSizePerson Adds a person to the caller's size passport
+	// (POST /api/v1/sizes)
+	AddSizePerson(w http.ResponseWriter, r *http.Request)
+	// DeleteSizePerson Removes a person from the caller's size passport
+	// (DELETE /api/v1/sizes/{id})
+	DeleteSizePerson(w http.ResponseWriter, r *http.Request, id string)
+	// UpdateSizePerson Changes a person of the caller's size passport; a null measurement clears it
+	// (PATCH /api/v1/sizes/{id})
+	UpdateSizePerson(w http.ResponseWriter, r *http.Request, id string)
 	// StylistChat Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(w http.ResponseWriter, r *http.Request, params StylistChatParams)
@@ -7656,6 +7998,86 @@ func (siw *ServerInterfaceWrapper) VerifyPhoneLink(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListSizePeople operation middleware
+func (siw *ServerInterfaceWrapper) ListSizePeople(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSizePeople(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddSizePerson operation middleware
+func (siw *ServerInterfaceWrapper) AddSizePerson(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddSizePerson(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSizePerson operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSizePerson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSizePerson(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateSizePerson operation middleware
+func (siw *ServerInterfaceWrapper) UpdateSizePerson(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateSizePerson(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StylistChat operation middleware
 func (siw *ServerInterfaceWrapper) StylistChat(w http.ResponseWriter, r *http.Request) {
 
@@ -8272,6 +8694,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/phone/verify", wrapper.VerifyPhoneCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/code", wrapper.RequestPhoneLinkCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/verify", wrapper.VerifyPhoneLink)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/sizes", wrapper.ListSizePeople)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/sizes", wrapper.AddSizePerson)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/sizes/{id}", wrapper.DeleteSizePerson)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/sizes/{id}", wrapper.UpdateSizePerson)
 
 	return m
 }
@@ -16100,6 +16526,512 @@ func (response VerifyPhoneLink503JSONResponse) VisitVerifyPhoneLinkResponse(w ht
 	return err
 }
 
+type ListSizePeopleRequestObject struct {
+}
+
+type ListSizePeopleResponseObject interface {
+	VisitListSizePeopleResponse(w http.ResponseWriter) error
+}
+
+type ListSizePeople200JSONResponse SizePeopleResponse
+
+func (response ListSizePeople200JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSizePeople401JSONResponse ErrorResponse
+
+func (response ListSizePeople401JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSizePeople403JSONResponse ErrorResponse
+
+func (response ListSizePeople403JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSizePeople426JSONResponse ErrorResponse
+
+func (response ListSizePeople426JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSizePeople500JSONResponse ErrorResponse
+
+func (response ListSizePeople500JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListSizePeople503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ListSizePeople503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ListSizePeople503ResponseHeaders
+}
+
+func (response ListSizePeople503JSONResponse) VisitListSizePeopleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSizePersonRequestObject struct {
+	Body *AddSizePersonJSONRequestBody
+}
+
+type AddSizePersonResponseObject interface {
+	VisitAddSizePersonResponse(w http.ResponseWriter) error
+}
+
+type AddSizePerson201JSONResponse SizePersonResponse
+
+func (response AddSizePerson201JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSizePerson400JSONResponse ErrorResponse
+
+func (response AddSizePerson400JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSizePerson401JSONResponse ErrorResponse
+
+func (response AddSizePerson401JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSizePerson403JSONResponse ErrorResponse
+
+func (response AddSizePerson403JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSizePerson409JSONResponse ErrorResponse
+
+func (response AddSizePerson409JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSizePerson426JSONResponse ErrorResponse
+
+func (response AddSizePerson426JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSizePerson500JSONResponse ErrorResponse
+
+func (response AddSizePerson500JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddSizePerson503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type AddSizePerson503JSONResponse struct {
+	Body    ErrorResponse
+	Headers AddSizePerson503ResponseHeaders
+}
+
+func (response AddSizePerson503JSONResponse) VisitAddSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSizePersonRequestObject struct {
+	Id string `json:"id"`
+}
+
+type DeleteSizePersonResponseObject interface {
+	VisitDeleteSizePersonResponse(w http.ResponseWriter) error
+}
+
+type DeleteSizePerson200JSONResponse OkResponse
+
+func (response DeleteSizePerson200JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSizePerson400JSONResponse ErrorResponse
+
+func (response DeleteSizePerson400JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSizePerson401JSONResponse ErrorResponse
+
+func (response DeleteSizePerson401JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSizePerson403JSONResponse ErrorResponse
+
+func (response DeleteSizePerson403JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSizePerson404JSONResponse ErrorResponse
+
+func (response DeleteSizePerson404JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSizePerson426JSONResponse ErrorResponse
+
+func (response DeleteSizePerson426JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSizePerson500JSONResponse ErrorResponse
+
+func (response DeleteSizePerson500JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeleteSizePerson503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DeleteSizePerson503JSONResponse struct {
+	Body    ErrorResponse
+	Headers DeleteSizePerson503ResponseHeaders
+}
+
+func (response DeleteSizePerson503JSONResponse) VisitDeleteSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSizePersonRequestObject struct {
+	Id   string `json:"id"`
+	Body *UpdateSizePersonJSONRequestBody
+}
+
+type UpdateSizePersonResponseObject interface {
+	VisitUpdateSizePersonResponse(w http.ResponseWriter) error
+}
+
+type UpdateSizePerson200JSONResponse SizePersonResponse
+
+func (response UpdateSizePerson200JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSizePerson400JSONResponse ErrorResponse
+
+func (response UpdateSizePerson400JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSizePerson401JSONResponse ErrorResponse
+
+func (response UpdateSizePerson401JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSizePerson403JSONResponse ErrorResponse
+
+func (response UpdateSizePerson403JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSizePerson404JSONResponse ErrorResponse
+
+func (response UpdateSizePerson404JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSizePerson409JSONResponse ErrorResponse
+
+func (response UpdateSizePerson409JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSizePerson426JSONResponse ErrorResponse
+
+func (response UpdateSizePerson426JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSizePerson500JSONResponse ErrorResponse
+
+func (response UpdateSizePerson500JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UpdateSizePerson503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type UpdateSizePerson503JSONResponse struct {
+	Body    ErrorResponse
+	Headers UpdateSizePerson503ResponseHeaders
+}
+
+func (response UpdateSizePerson503JSONResponse) VisitUpdateSizePersonResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StylistChatRequestObject struct {
 	Params StylistChatParams
 	Body   *StylistChatJSONRequestBody
@@ -18323,6 +19255,18 @@ type StrictServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(ctx context.Context, request VerifyPhoneLinkRequestObject) (VerifyPhoneLinkResponseObject, error)
+	// ListSizePeople The caller's size passport (docs/plan/BA1.md): self first, then oldest first
+	// (GET /api/v1/sizes)
+	ListSizePeople(ctx context.Context, request ListSizePeopleRequestObject) (ListSizePeopleResponseObject, error)
+	// AddSizePerson Adds a person to the caller's size passport
+	// (POST /api/v1/sizes)
+	AddSizePerson(ctx context.Context, request AddSizePersonRequestObject) (AddSizePersonResponseObject, error)
+	// DeleteSizePerson Removes a person from the caller's size passport
+	// (DELETE /api/v1/sizes/{id})
+	DeleteSizePerson(ctx context.Context, request DeleteSizePersonRequestObject) (DeleteSizePersonResponseObject, error)
+	// UpdateSizePerson Changes a person of the caller's size passport; a null measurement clears it
+	// (PATCH /api/v1/sizes/{id})
+	UpdateSizePerson(ctx context.Context, request UpdateSizePersonRequestObject) (UpdateSizePersonResponseObject, error)
 	// StylistChat Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(ctx context.Context, request StylistChatRequestObject) (StylistChatResponseObject, error)
@@ -20414,6 +21358,120 @@ func (sh *strictHandler) VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VerifyPhoneLinkResponseObject); ok {
 		if err := validResponse.VisitVerifyPhoneLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListSizePeople operation middleware
+func (sh *strictHandler) ListSizePeople(w http.ResponseWriter, r *http.Request) {
+	var request ListSizePeopleRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListSizePeople(ctx, request.(ListSizePeopleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListSizePeople")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListSizePeopleResponseObject); ok {
+		if err := validResponse.VisitListSizePeopleResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddSizePerson operation middleware
+func (sh *strictHandler) AddSizePerson(w http.ResponseWriter, r *http.Request) {
+	var request AddSizePersonRequestObject
+
+	var body AddSizePersonJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddSizePerson(ctx, request.(AddSizePersonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddSizePerson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddSizePersonResponseObject); ok {
+		if err := validResponse.VisitAddSizePersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeleteSizePerson operation middleware
+func (sh *strictHandler) DeleteSizePerson(w http.ResponseWriter, r *http.Request, id string) {
+	var request DeleteSizePersonRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeleteSizePerson(ctx, request.(DeleteSizePersonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeleteSizePerson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeleteSizePersonResponseObject); ok {
+		if err := validResponse.VisitDeleteSizePersonResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// UpdateSizePerson operation middleware
+func (sh *strictHandler) UpdateSizePerson(w http.ResponseWriter, r *http.Request, id string) {
+	var request UpdateSizePersonRequestObject
+
+	request.Id = id
+
+	var body UpdateSizePersonJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.UpdateSizePerson(ctx, request.(UpdateSizePersonRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UpdateSizePerson")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UpdateSizePersonResponseObject); ok {
+		if err := validResponse.VisitUpdateSizePersonResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

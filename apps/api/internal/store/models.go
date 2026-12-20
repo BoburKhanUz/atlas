@@ -296,6 +296,22 @@ type SessionFamily struct {
 	RevokeReason      *string
 }
 
+type SizePerson struct {
+	ID          string
+	UserId      string
+	Name        string
+	Relation    string
+	Body        string
+	HeightCm    *int32
+	ChestCm     *int32
+	WaistCm     *int32
+	HipsCm      *int32
+	InsideLegCm *int32
+	FootMm      *int32
+	CreatedAt   time.Time
+	UpdatedAt   time.Time
+}
+
 type SystemMarker struct {
 	Key   string
 	Value time.Time

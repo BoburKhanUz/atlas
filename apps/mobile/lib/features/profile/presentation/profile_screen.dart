@@ -116,6 +116,16 @@ class ProfileScreen extends ConsumerWidget {
                   ),
                 ),
                 const SizedBox(height: AtlasCards.gap),
+                LooklyCard(
+                  padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
+                  child: LooklySettingsRow(
+                    key: const Key('profile.sizes'),
+                    glyph: LucideGlyph.ruler,
+                    label: 'O‘lcham pasporti',
+                    onTap: () => context.push(AtlasRoutes.profileSizes),
+                  ),
+                ),
+                const SizedBox(height: AtlasCards.gap),
                 ?reminder,
                 // Shown once the colour profile is known, so a complete profile never
                 // flashes "4 / 5" while it loads.

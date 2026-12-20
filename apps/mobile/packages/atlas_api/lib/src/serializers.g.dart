@@ -119,6 +119,23 @@ Serializers _$serializers =
           ..add(ProfileUser.serializer)
           ..add(RegisterRequest.serializer)
           ..add(SessionUser.serializer)
+          ..add(SizeBottoms.serializer)
+          ..add(SizeJeans.serializer)
+          ..add(SizeKids.serializer)
+          ..add(SizePeopleResponse.serializer)
+          ..add(SizePerson.serializer)
+          ..add(SizePersonBodyEnum.serializer)
+          ..add(SizePersonCreate.serializer)
+          ..add(SizePersonCreateBodyEnum.serializer)
+          ..add(SizePersonCreateRelationEnum.serializer)
+          ..add(SizePersonPatch.serializer)
+          ..add(SizePersonPatchBodyEnum.serializer)
+          ..add(SizePersonPatchRelationEnum.serializer)
+          ..add(SizePersonRelationEnum.serializer)
+          ..add(SizePersonResponse.serializer)
+          ..add(SizeSet.serializer)
+          ..add(SizeShoes.serializer)
+          ..add(SizeTops.serializer)
           ..add(StylistChatRequest.serializer)
           ..add(StylistChatRequestWeather.serializer)
           ..add(StylistConversationMessage.serializer)
@@ -244,6 +261,10 @@ Serializers _$serializers =
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(ProfilePatchRequestPreferencesPreferredStylesEnum)]),
             () => ListBuilder<ProfilePatchRequestPreferencesPreferredStylesEnum>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(SizePerson)]),
+            () => ListBuilder<SizePerson>(),
           )
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())

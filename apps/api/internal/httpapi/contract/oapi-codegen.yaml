@@ -46,6 +46,10 @@ output-options:
     - getCalendar
     - setCalendarDay
     - deleteCalendarDay
+    - listSizePeople
+    - addSizePerson
+    - updateSizePerson
+    - deleteSizePerson
     - getWardrobeItem
     - updateWardrobeItem
     - deleteWardrobeItem
