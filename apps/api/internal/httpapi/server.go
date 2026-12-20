@@ -22,7 +22,6 @@ import (
 	"lookly/internal/outfits"
 	"lookly/internal/profile"
 	"lookly/internal/session"
-	"lookly/internal/sizepassport"
 	"lookly/internal/storage"
 	"lookly/internal/stylist"
 	"lookly/internal/wardrobe"
@@ -44,8 +43,6 @@ type Services struct {
 	Stylist  *stylist.Service
 	Colors   *color.Service
 	Reports  *clienterrors.Service
-	// Sizes keeps the users' size passports (BA1).
-	Sizes *sizepassport.Service
 	// Settings reads the values the owner edits in the admin panel: the
 	// support contacts (GetAppSupport), the store links (GetAppLanding) and
 	// the monthly AI budget.

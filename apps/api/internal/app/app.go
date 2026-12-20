@@ -57,7 +57,6 @@ import (
 	"lookly/internal/quota"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
-	"lookly/internal/sizepassport"
 	"lookly/internal/sms"
 	"lookly/internal/storage"
 	"lookly/internal/stylist"
@@ -206,7 +205,6 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		}),
 		Colors:          color.NewService(pool, pictures, monitor, records, quotas, log),
 		Reports:         clienterrors.NewService(limiter, log, clienterrors.NewRecords(pool, log)),
-		Sizes:           sizepassport.NewService(pool),
 		Settings:        settings,
 		Admin:           admins,
 		AdminAccounts:   admin.NewAccounts(admin.AccountsConfig{Service: adminAccounts, Limiter: limiter, Queue: queue, MailEnabled: cfg.Mail.Enabled()}),

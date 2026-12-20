@@ -46,9 +46,6 @@ output-options:
     - getCalendar
     - setCalendarDay
     - deleteCalendarDay
-    - getSizePassport
-    - putSizePassport
-    - deleteSizePassport
     - getWardrobeItem
     - updateWardrobeItem
     - deleteWardrobeItem

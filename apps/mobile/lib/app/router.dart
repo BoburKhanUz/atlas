@@ -38,8 +38,6 @@ import '../features/profile/presentation/phone_link_screens.dart';
 import '../features/profile/presentation/profile_edit_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/selfie_analysis_screen.dart';
-import '../features/sizes/presentation/size_form_screen.dart';
-import '../features/sizes/presentation/sizes_screen.dart';
 import '../features/stylist/presentation/chat_screen.dart';
 import '../features/stylist/presentation/stylist_screen.dart';
 import '../features/stylist/providers.dart' show newChatKey;
@@ -203,8 +201,6 @@ GoRouter buildRouter({
     atlasFullScreenRoute(path: AtlasRoutes.profileDelete, builder: (_, _) => const DeleteAccountScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileAbout, builder: (_, _) => const AboutScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileStats, builder: (_, _) => const WardrobeStatsScreen()),
-    atlasFullScreenRoute(path: AtlasRoutes.profileSizes, builder: (_, _) => const SizesScreen()),
-    atlasFullScreenRoute(path: AtlasRoutes.profileSizesEdit, builder: (_, _) => const SizeFormScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profilePhone, builder: (_, _) => const PhoneLinkScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profilePhoneCode, builder: (_, _) => const PhoneLinkCodeScreen()),
     for (final kind in LegalDocumentKind.values)

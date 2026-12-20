@@ -432,23 +432,6 @@ class LucideGlyph {
 
   static const clock = LucideGlyph._('clock', ['M12 6v6l4 2'], [(12, 12, 10)]);
 
-  /// The size passport (lucide-static 0.468.0).
-  static const ruler = LucideGlyph._('ruler', [
-    'M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z',
-    'm14.5 12.5 2-2',
-    'm11.5 9.5 2-2',
-    'm8.5 6.5 2-2',
-    'm17.5 15.5 2-2',
-  ]);
-
-  /// Copying the sizes as text (lucide-static 0.468.0).
-  static const copy = LucideGlyph._(
-    'copy',
-    ['M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2'],
-    [],
-    [(8, 8, 14, 14, 2)],
-  );
-
   /// The whole drawing in the 24×24 box (cached: the data never changes).
   Path get outline => _outlines.putIfAbsent(name, () {
     final p = Path();

@@ -4,7 +4,6 @@ package migrations_test
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"maps"
 	"os"
@@ -14,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
@@ -449,32 +447,6 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`index public."OutfitGeneration_pending_at_idx"`:                     `CREATE INDEX "OutfitGeneration_pending_at_idx" ON public."OutfitGeneration" USING btree (at) WHERE ("pickState" = 'pending'::text)`,
 		`index public."OutfitGeneration_pickId_key"`:                         `CREATE UNIQUE INDEX "OutfitGeneration_pickId_key" ON public."OutfitGeneration" USING btree ("pickId")`,
 		`index public."OutfitGeneration_pick_ended_at_idx"`:                  `CREATE INDEX "OutfitGeneration_pick_ended_at_idx" ON public."OutfitGeneration" USING btree (at) WHERE ("pickState" = ANY (ARRAY['done'::text, 'none'::text]))`,
-	})
-	// 00017_size_passport: the user's own measurements, from which the size
-	// passport computes clothing sizes (BA1); one row per user.
-	maps.Copy(want, map[string]string{
-		`column public."SizePassport"."chestCm"`:                            `integer`,
-		`column public."SizePassport"."createdAt"`:                          `timestamp(3) without time zone not null default atlas_now()`,
-		`column public."SizePassport"."footMm"`:                             `integer`,
-		`column public."SizePassport"."heightCm"`:                           `integer`,
-		`column public."SizePassport"."hipsCm"`:                             `integer`,
-		`column public."SizePassport"."insideLegCm"`:                        `integer`,
-		`column public."SizePassport"."updatedAt"`:                          `timestamp(3) without time zone not null default atlas_now()`,
-		`column public."SizePassport"."userId"`:                             `text not null`,
-		`column public."SizePassport"."waistCm"`:                            `integer`,
-		`column public."SizePassport".body`:                                 `text not null`,
-		`constraint public."SizePassport"."SizePassport_body_check"`:        `CHECK ((body = ANY (ARRAY['woman'::text, 'man'::text])))`,
-		`constraint public."SizePassport"."SizePassport_chestCm_check"`:     `CHECK ((("chestCm" >= 60) AND ("chestCm" <= 180)))`,
-		`constraint public."SizePassport"."SizePassport_footMm_check"`:      `CHECK ((("footMm" >= 150) AND ("footMm" <= 350)))`,
-		`constraint public."SizePassport"."SizePassport_heightCm_check"`:    `CHECK ((("heightCm" >= 100) AND ("heightCm" <= 230)))`,
-		`constraint public."SizePassport"."SizePassport_hipsCm_check"`:      `CHECK ((("hipsCm" >= 60) AND ("hipsCm" <= 190)))`,
-		`constraint public."SizePassport"."SizePassport_insideLegCm_check"`: `CHECK ((("insideLegCm" >= 50) AND ("insideLegCm" <= 110)))`,
-		`constraint public."SizePassport"."SizePassport_pkey"`:              `PRIMARY KEY ("userId")`,
-		`constraint public."SizePassport"."SizePassport_userId_fkey"`:       `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
-		`constraint public."SizePassport"."SizePassport_waistCm_check"`:     `CHECK ((("waistCm" >= 45) AND ("waistCm" <= 180)))`,
-		`index public."SizePassport_pkey"`:                                  `CREATE UNIQUE INDEX "SizePassport_pkey" ON public."SizePassport" USING btree ("userId")`,
-		`rows public."SizePassport"`:                                        `0`,
-		`table public."SizePassport"`:                                       `r`,
 	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
@@ -1250,95 +1222,6 @@ func TestTheOutfitPickMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 		return catalog
 	}
 	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 15))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
-		t.Fatalf("rolling back left something behind:\n%s", diff)
-	}
-}
-
-// 00017 adds the size passport: one row per user, the body woman or man,
-// each measurement either absent or within what an adult can measure.
-func TestTheSizePassportMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
-	t.Parallel()
-	ctx := context.Background()
-	pool := upTo(t, 16)
-	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'one@test.local', 'x', now()), ('u2', 'two@test.local', 'x', now()), ('u3', 'three@test.local', 'x', now()), ('u4', 'four@test.local', 'x', now())`); err != nil {
-		t.Fatal(err)
-	}
-	p := provider(t, pool)
-	if _, err := p.UpTo(ctx, 17); err != nil {
-		t.Fatalf("migrate up to 17: %v", err)
-	}
-	type row struct {
-		user, body                                        any
-		height, chest, waist, hips, insideLeg, footMillis any
-	}
-	insert := func(r row) error {
-		_, err := pool.Exec(ctx, `INSERT INTO "SizePassport" ("userId", body, "heightCm", "chestCm", "waistCm", "hipsCm", "insideLegCm", "footMm")
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
-			r.user, r.body, r.height, r.chest, r.waist, r.hips, r.insideLeg, r.footMillis)
-		return err
-	}
-	for _, ok := range []struct {
-		name string
-		row  row
-	}{
-		{"no measurements", row{"u1", "woman", nil, nil, nil, nil, nil, nil}},
-		{"the smallest values", row{"u2", "man", 100, 60, 45, 60, 50, 150}},
-		{"the largest values", row{"u3", "woman", 230, 180, 180, 190, 110, 350}},
-	} {
-		if err := insert(ok.row); err != nil {
-			t.Errorf("%s: %v", ok.name, err)
-		}
-	}
-	// Each refused row is for u4, who has no passport, so the rule named
-	// is the one that refuses it (a second passport is u1's).
-	for _, bad := range []struct {
-		name, rule string
-		row        row
-	}{
-		{"a second passport", "SizePassport_pkey", row{"u1", "man", nil, nil, nil, nil, nil, nil}},
-		{"a child's body", "SizePassport_body_check", row{"u4", "girl", nil, nil, nil, nil, nil, nil}},
-		{"no body", "", row{"u4", nil, nil, nil, nil, nil, nil, nil}},
-		{"a height below the range", "SizePassport_heightCm_check", row{"u4", "woman", 99, nil, nil, nil, nil, nil}},
-		{"a height above the range", "SizePassport_heightCm_check", row{"u4", "man", 231, nil, nil, nil, nil, nil}},
-		{"a chest below the range", "SizePassport_chestCm_check", row{"u4", "man", nil, 59, nil, nil, nil, nil}},
-		{"a chest above the range", "SizePassport_chestCm_check", row{"u4", "man", nil, 181, nil, nil, nil, nil}},
-		{"a waist below the range", "SizePassport_waistCm_check", row{"u4", "man", nil, nil, 44, nil, nil, nil}},
-		{"a waist above the range", "SizePassport_waistCm_check", row{"u4", "man", nil, nil, 181, nil, nil, nil}},
-		{"hips below the range", "SizePassport_hipsCm_check", row{"u4", "woman", nil, nil, nil, 59, nil, nil}},
-		{"hips above the range", "SizePassport_hipsCm_check", row{"u4", "woman", nil, nil, nil, 191, nil, nil}},
-		{"an inside leg below the range", "SizePassport_insideLegCm_check", row{"u4", "woman", nil, nil, nil, nil, 49, nil}},
-		{"an inside leg above the range", "SizePassport_insideLegCm_check", row{"u4", "woman", nil, nil, nil, nil, 111, nil}},
-		{"a foot below the range", "SizePassport_footMm_check", row{"u4", "woman", nil, nil, nil, nil, nil, 149}},
-		{"a foot above the range", "SizePassport_footMm_check", row{"u4", "man", nil, nil, nil, nil, nil, 351}},
-		{"an unknown user", "SizePassport_userId_fkey", row{"u9", "man", nil, nil, nil, nil, nil, nil}},
-	} {
-		var pgErr *pgconn.PgError
-		switch err := insert(bad.row); {
-		case err == nil:
-			t.Errorf("stored %s", bad.name)
-		case !errors.As(err, &pgErr):
-			t.Errorf("%s: %v", bad.name, err)
-		case bad.rule == "" && pgErr.Code != "23502":
-			t.Errorf("%s: refused by %s (%s), want a not-null refusal", bad.name, pgErr.ConstraintName, pgErr.Code)
-		case pgErr.ConstraintName != bad.rule:
-			t.Errorf("%s: refused by %q, want %q", bad.name, pgErr.ConstraintName, bad.rule)
-		}
-	}
-	if _, err := pool.Exec(ctx, `DELETE FROM "User" WHERE id = 'u1'`); err != nil {
-		t.Fatal(err)
-	}
-	var left int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "SizePassport" WHERE "userId" = 'u1'`).Scan(&left); err != nil || left != 0 {
-		t.Errorf("a deleted user's passport: %d, %v", left, err)
-	}
-	if _, err := p.DownTo(ctx, 16); err != nil {
-		t.Fatalf("roll back to 00016: %v", err)
-	}
-	schemaOf := func(catalog map[string]string) map[string]string {
-		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
-		return catalog
-	}
-	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 16))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 }

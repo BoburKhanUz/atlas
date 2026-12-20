@@ -44,6 +44,13 @@ owner accepted every recommendation ("Ha hammasiga"):
    and takes nothing of the day's outfit limit. The stylist chooses only for a request
    the user made (an occasion, "Boshqa variant").
 
+Owner decision, 2026-12-20: **no size passport.** Stage BA1 (body measurements in the
+profile, worked out into sizes; built in `406b6d9`–`8236f7b`, never deployed) was removed
+by a revert: most people neither measure themselves nor type measurements in, so the
+screen would stay empty. When a feature needs the user's size (the "check before buying"
+idea), it asks the size the user already wears, chosen with one tap (S, M, L, XL; the shoe
+size) at the moment it is needed, never centimetres.
+
 | Stage | Goal | Exit criteria |
 |---|---|---|
 | R1 | Add up to ten garment photos from the gallery in one go; each becomes an upload tile analysed in the background as today (B12). When the day's analysis limit (30) is reached partway, the rest are not sent and the summary says so (spec `R1.md`; started at `7658098`) | Widget and controller tests green; device check on Android; owner approves |
@@ -122,16 +129,6 @@ boshla", 2026-12-09). Subscriptions come in a later version.
 | G2 | The stylist's answer shows the wardrobe items it names as pictures, "Obraz sifatida saqlash", and quick replies ("Boshqa variant", "Rasmiyroq", "Aksessuar qo‘sh") (spec `G2.md`; started at `3b38c88`; **done** 2026-12-09, no prompt change: the owner approved the screens, "Ha davom et", and both review axes' findings are fixed) | Tests green; prompt approved; owner approves the screens |
 | G3 | A morning reminder on the phone (08:00 phone time by default, changeable or off) and a calendar: plan a saved outfit for a day and mark it "Kiydim"; worn counts later feed the statistics (spec `G3.md`; started at `6503fbd`; owner decisions 2026-12-10; server and app built and tested through `6844c04`, ADR 0014; the owner approved the screens and the refused-permission rule, "ha, keyingi bosqichga ot", 2026-12-10; the Android device check is still pending) | Tests green; checked on an Android device; owner approves the screens |
 | G4 | Background removal on iOS (Apple Vision, iOS 17+) and a studio backdrop with a soft shadow for cut-out items in the wardrobe grid (spec `G4.md`; started at `22f974b`; ADR 0015; built and tested through `163cf5a`, CI green including the new `ios` job (simulator build and native tests); the owner approved the look, "ha", 2026-12-10; the TestFlight check waits for the Apple account) | Tests green; iOS checked through TestFlight; owner approves |
-
-## Buying advisor (owner decision, 2026-12-20)
-
-From the feature research of 2026-12-20: help before buying, where Uzbek shoppers lose
-money on wrong sizes (owner: "Ha yoqdi, boshla").
-
-| Stage | Goal | Exit criteria | Started at | Status |
-|---|---|---|---|---|
-| BA1 | Size passport in Profile: the user's own measurements (one passport per account) and their sizes for tops, trousers, jeans and shoes worked out on the server, copied as text for a seller (spec `BA1.md`) | Go unit, integration, schema and contract tests; the app's widget and layout tests; review on both axes and the security gate; owner approves the screens | `a973725` | First build (family members, `ee3a9b4`) rejected by the owner on 2026-12-20; reworked as one passport per user; waits for the owner's approval of the screens and the lawyer's privacy-policy line before release |
-| BA2 | The check before buying: a screenshot of a garment in a shop compared with the user's wardrobe and sizes ("oling" or "shart emas"); a new AI prompt the owner approves, with a cost cap for its paid test calls | Prompt approved and evaluated; tests green; owner approves | — | Not started |
 
 ## Final
 

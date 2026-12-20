@@ -90,11 +90,8 @@ Class | Method | HTTP request | Description
 [*OutfitsApi*](doc/OutfitsApi.md) | [**updateOutfit**](doc/OutfitsApi.md#updateoutfit) | **PATCH** /api/v1/outfits/{id} | Rename or (un)save an outfit
 [*ProfileApi*](doc/ProfileApi.md) | [**analyzeColorProfile**](doc/ProfileApi.md#analyzecolorprofile) | **POST** /api/v1/color-profile/analyze | Analyse a selfie into a colour profile, replacing the current one. Deterministic and on the server only: the selfie is not stored, logged or sent to any AI provider. Nothing is stored for any error.
 [*ProfileApi*](doc/ProfileApi.md) | [**deleteColorProfile**](doc/ProfileApi.md#deletecolorprofile) | **DELETE** /api/v1/color-profile | Delete the colour profile and the selfie-derived skin tone, undertone, hair and eye colour (idempotent; selfies are never stored)
-[*ProfileApi*](doc/ProfileApi.md) | [**deleteSizePassport**](doc/ProfileApi.md#deletesizepassport) | **DELETE** /api/v1/sizes | Clears the caller&#39;s size passport
 [*ProfileApi*](doc/ProfileApi.md) | [**getColorProfile**](doc/ProfileApi.md#getcolorprofile) | **GET** /api/v1/color-profile | The current colour profile (one per user). undertone: warm, neutral_warm, neutral, neutral_cool, cool or unknown; season null when no season is supported; hair/eye colour null when not measurable; confidences 0–1 (overall ≤ 0.8), null for profiles from before Phase 4.3.
 [*ProfileApi*](doc/ProfileApi.md) | [**getProfile**](doc/ProfileApi.md#getprofile) | **GET** /api/v1/profile | Profile and style preferences
-[*ProfileApi*](doc/ProfileApi.md) | [**getSizePassport**](doc/ProfileApi.md#getsizepassport) | **GET** /api/v1/sizes | The caller&#39;s own size passport (docs/plan/BA1.md); one per account
-[*ProfileApi*](doc/ProfileApi.md) | [**putSizePassport**](doc/ProfileApi.md#putsizepassport) | **PUT** /api/v1/sizes | Replaces the caller&#39;s whole size passport, creating it when there is none
 [*ProfileApi*](doc/ProfileApi.md) | [**requestPhoneLinkCode**](doc/ProfileApi.md#requestphonelinkcode) | **POST** /api/v1/profile/phone/code | Send a code by SMS to a phone number to link it to the signed-in account
 [*ProfileApi*](doc/ProfileApi.md) | [**updateProfile**](doc/ProfileApi.md#updateprofile) | **PATCH** /api/v1/profile | Update name, profile fields or preferences
 [*ProfileApi*](doc/ProfileApi.md) | [**verifyPhoneLink**](doc/ProfileApi.md#verifyphonelink) | **POST** /api/v1/profile/phone/verify | Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
@@ -211,14 +208,6 @@ Class | Method | HTTP request | Description
  - [ProfileUser](doc/ProfileUser.md)
  - [RegisterRequest](doc/RegisterRequest.md)
  - [SessionUser](doc/SessionUser.md)
- - [SizeBottoms](doc/SizeBottoms.md)
- - [SizeJeans](doc/SizeJeans.md)
- - [SizePassport](doc/SizePassport.md)
- - [SizePassportPut](doc/SizePassportPut.md)
- - [SizePassportResponse](doc/SizePassportResponse.md)
- - [SizeSet](doc/SizeSet.md)
- - [SizeShoes](doc/SizeShoes.md)
- - [SizeTops](doc/SizeTops.md)
  - [StylistChatRequest](doc/StylistChatRequest.md)
  - [StylistChatRequestWeather](doc/StylistChatRequestWeather.md)
  - [StylistConversationMessage](doc/StylistConversationMessage.md)

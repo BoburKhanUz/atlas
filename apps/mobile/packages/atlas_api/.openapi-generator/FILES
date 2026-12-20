@@ -110,14 +110,6 @@ lib/src/model/profile_row.dart
 lib/src/model/profile_user.dart
 lib/src/model/register_request.dart
 lib/src/model/session_user.dart
-lib/src/model/size_bottoms.dart
-lib/src/model/size_jeans.dart
-lib/src/model/size_passport.dart
-lib/src/model/size_passport_put.dart
-lib/src/model/size_passport_response.dart
-lib/src/model/size_set.dart
-lib/src/model/size_shoes.dart
-lib/src/model/size_tops.dart
 lib/src/model/stylist_chat_request.dart
 lib/src/model/stylist_chat_request_weather.dart
 lib/src/model/stylist_conversation_message.dart
