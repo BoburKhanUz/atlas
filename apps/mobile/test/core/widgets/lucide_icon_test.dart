@@ -139,6 +139,8 @@ void main() {
       LucideGlyph.sparkles: const Rect.fromLTRB(2, 2, 22, 22),
       LucideGlyph.palette: const Rect.fromLTRB(2, 2, 22, 22),
       LucideGlyph.smartphone: const Rect.fromLTRB(6, 2, 18, 22),
+      // The phone sign-in's picture; measured with Chromium's getBBox.
+      LucideGlyph.phone: const Rect.fromLTRB(2, 2, 22, 22),
     };
     for (final MapEntry(key: glyph, value: rect) in expected.entries) {
       test('${glyph.name} sits where the SVG puts it', () {

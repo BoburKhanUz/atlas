@@ -87,6 +87,37 @@ class _App {
 void main() {
   setUpAll(loadAppFonts);
 
+  testWidgets('the phone step on a 320×568 phone at text 1.6: "+998" and a whole number fit, '
+      'targets ≥ 48 pt, the field named for a screen reader', (tester) async {
+    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.view.padding = const FakeViewPadding(top: 20 * 3);
+    tester.view.viewPadding = const FakeViewPadding(top: 20 * 3);
+    tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final semantics = tester.ensureSemantics();
+    final t = _App(tester);
+    await t.start();
+    await t.openPhoneStep();
+    expect(tester.takeException(), isNull);
+    expect(find.descendant(of: _key('phone.countryCode'), matching: find.text('+998')), findsOneWidget);
+    await tester.enterText(_key('phone.number'), '90 123 45 67');
+    await tester.pump();
+    final field = find.descendant(of: _key('phone.number'), matching: find.byType(EditableText));
+    final editable = tester.state<EditableTextState>(field).renderEditable;
+    expect(editable.getMaxIntrinsicWidth(double.infinity), lessThanOrEqualTo(editable.size.width + 0.5));
+    expect(tester.getSemantics(_key('phone.number')).label, contains('Telefon raqami'));
+    for (final key in ['auth.back', 'phone.number', 'phone.submit']) {
+      await tester.ensureVisible(_key(key));
+      await tester.pump();
+      final size = tester.getSize(_key(key));
+      expect(size.height, greaterThanOrEqualTo(48), reason: key);
+      expect(size.width, greaterThanOrEqualTo(48), reason: key);
+    }
+    semantics.dispose();
+  });
+
   group('the profile row', () {
     testWidgets('hidden while SMS sign-in is off: the profile as before', (tester) async {
       final t = _App(tester);

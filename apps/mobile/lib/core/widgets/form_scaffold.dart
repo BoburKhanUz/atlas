@@ -57,9 +57,11 @@ class AuthFormScaffold extends StatelessWidget {
   static bool compact(BuildContext context) =>
       MediaQuery.sizeOf(context).height < 700 || MediaQuery.textScalerOf(context).scale(10) > 13;
 
-  /// The Lookly mark's size above the title on the sign-in screens (the
-  /// e-mail and the phone sign-in).
+  /// The Lookly mark's size above the title on the e-mail sign-in.
   static double markSize(BuildContext context) => compact(context) ? 56 : 88;
+
+  /// The Lookly logo's size at the top of registration and the phone sign-in.
+  static double logoSize(BuildContext context) => compact(context) ? 32 : 40;
 
   @override
   Widget build(BuildContext context) {
@@ -220,7 +222,7 @@ class AuthLogoHeader extends StatelessWidget {
               onPressed: onBack,
             ),
           ),
-          AtlasLogo(key: logoKey, size: AuthFormScaffold.compact(context) ? 32 : 40),
+          AtlasLogo(key: logoKey, size: AuthFormScaffold.logoSize(context)),
         ],
       ),
     );

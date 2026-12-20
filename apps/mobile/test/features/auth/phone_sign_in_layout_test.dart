@@ -12,7 +12,7 @@ import 'phone_sign_in_test.dart' show PhoneSignInApp;
 
 /// The phone sign-in's two screens (the owner's mockups
 /// `design/m8-phone-sign-in.jpg`, `design/m8-sms-code-error.jpg`; the phone
-/// screen first with the Lookly mark, docs/plan/R3.md) and the e-mail sign-in
+/// screen first, docs/plan/R3.md) and the e-mail sign-in
 /// with the phone option, with the app's real font.
 void main() {
   setUpAll(loadAppFonts);
@@ -24,23 +24,27 @@ void main() {
       i.glyph,
   };
 
-  testWidgets('Lucide icons only: the mail pill on the phone screen; the e-mail screen\'s icons; the message tile', (
-    tester,
-  ) async {
-    final app = PhoneSignInApp(tester);
-    await app.start();
-    expect(glyphsIn(tester, PhoneSignInScreen), {LucideGlyph.mail}, reason: 'the Lookly mark, not a phone tile');
-    await app.openEmail();
-    expect(glyphsIn(tester, LoginScreen), {
-      LucideGlyph.chevronLeft,
-      LucideGlyph.mail,
-      LucideGlyph.lock,
-      LucideGlyph.eye,
-      LucideGlyph.smartphone,
-    });
-    await app.openCode();
-    expect(glyphsIn(tester, PhoneCodeScreen), {LucideGlyph.chevronLeft, LucideGlyph.messageCircle});
-  });
+  testWidgets(
+    'Lucide icons only: the handset and the mail pill on the phone screen; the e-mail screen\'s; the message tile',
+    (tester) async {
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      expect(glyphsIn(tester, PhoneSignInScreen), {
+        LucideGlyph.phone,
+        LucideGlyph.mail,
+      }, reason: 'the picture\'s handset, no tile');
+      await app.openEmail();
+      expect(glyphsIn(tester, LoginScreen), {
+        LucideGlyph.chevronLeft,
+        LucideGlyph.mail,
+        LucideGlyph.lock,
+        LucideGlyph.eye,
+        LucideGlyph.smartphone,
+      });
+      await app.openCode();
+      expect(glyphsIn(tester, PhoneCodeScreen), {LucideGlyph.chevronLeft, LucideGlyph.messageCircle});
+    },
+  );
 
   for (final (w, h, top, bottom, scale) in [
     (390.0, 844.0, 47.0, 34.0, 1.0),
@@ -86,6 +90,10 @@ void main() {
       final app = PhoneSignInApp(tester);
       await app.start();
       await check(PhoneSignInScreen, ['phone.number', 'phone.submit', 'phone.toEmail'], 'phone.legal');
+      // A whole number fits behind "+998" without scrolling inside the field.
+      await tester.enterText(find.byKey(const Key('phone.number')), '90 123 45 67');
+      await tester.pump();
+      expectNumberWhole(tester);
 
       await app.openEmail();
       await check(LoginScreen, ['auth.back', 'login.submit', 'login.phone', 'login.toRegister'], 'login.toRegister');
@@ -114,4 +122,16 @@ void main() {
       await check(PhoneSignInScreen, ['phone.number', 'phone.submit', 'phone.toEmail'], 'phone.legal');
     });
   }
+}
+
+/// The number field shows the whole typed number: its text is no wider than
+/// the room it has (else the start would scroll out of sight).
+void expectNumberWhole(WidgetTester tester) {
+  final field = find.descendant(of: find.byKey(const Key('phone.number')), matching: find.byType(EditableText));
+  final editable = tester.state<EditableTextState>(field).renderEditable;
+  expect(
+    editable.getMaxIntrinsicWidth(double.infinity),
+    lessThanOrEqualTo(editable.size.width + 0.5),
+    reason: 'the typed number whole beside +998',
+  );
 }
