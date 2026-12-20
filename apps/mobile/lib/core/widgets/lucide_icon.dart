@@ -289,9 +289,13 @@ class LucideGlyph {
 
   static const smartphone = LucideGlyph._('smartphone', ['M12 18h.01'], [], [(6, 2, 12, 20, 2)]);
 
-  static const phone = LucideGlyph._('phone', [
+  static const _phone = [
     'M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384',
-  ]);
+  ];
+  static const phone = LucideGlyph._('phone', _phone);
+
+  /// The handset filled: the phone sign-in's picture (its mockup draws it solid).
+  static const phoneFilled = LucideGlyph._filled('phone', _phone);
 
   static const logOut = LucideGlyph._('log-out', [
     'm16 17 5-5-5-5',

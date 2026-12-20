@@ -33,7 +33,7 @@ class LooklyBlockButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !loading;
-    final fg = outlined ? AtlasColors.ink : AtlasColors.onAccent;
+    final fg = outlined ? AtlasColors.textPrimary : AtlasColors.onAccent;
     final icon = loading
         ? SizedBox.square(
             dimension: 20,
@@ -78,8 +78,12 @@ class LooklyBlockButton extends StatelessWidget {
                           label,
                           maxLines: 1,
                           softWrap: false,
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(color: fg, fontWeight: FontWeight.w800, fontSize: 18),
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: fg,
+                            fontWeight: FontWeight.w800,
+                            fontSize: outlined ? 16.5 : 18,
+                            letterSpacing: -0.3,
+                          ),
                         ),
                       ),
                     ),

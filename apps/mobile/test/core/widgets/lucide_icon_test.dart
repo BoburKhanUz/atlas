@@ -220,6 +220,8 @@ void main() {
       (LucideGlyph.bookmark, LucideGlyph.bookmarkFilled, const Offset(12, 10)),
       (LucideGlyph.thumbsUp, LucideGlyph.thumbsUpFilled, const Offset(15, 16)),
       (LucideGlyph.thumbsDown, LucideGlyph.thumbsDownFilled, const Offset(9, 8)),
+      // The phone sign-in's picture: a solid handset, as in the mockup.
+      (LucideGlyph.phone, LucideGlyph.phoneFilled, const Offset(5.5, 5)),
     ]) {
       testWidgets('${filled.name}: the same outline, filled inside', (tester) async {
         expect(filled.paths, outline.paths);

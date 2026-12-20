@@ -177,7 +177,7 @@ class PhoneNumberField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = enabled ? AtlasColors.ink : AtlasColors.textSecondary;
+    final color = enabled ? AtlasColors.textPrimary : AtlasColors.textSecondary;
     // A field that is off (a request runs, or SMS was switched off) looks
     // off, as the theme's disabled buttons do.
     final base = Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: color);

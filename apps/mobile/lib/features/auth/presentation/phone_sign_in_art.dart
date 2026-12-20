@@ -39,7 +39,7 @@ class PhoneSignInArt extends StatelessWidget {
             Positioned(
               left: centre.dx - s * 0.1,
               top: s * 0.41,
-              child: LucideIcon(LucideGlyph.phone, size: s * 0.2, color: AtlasColors.accentBright),
+              child: LucideIcon(LucideGlyph.phoneFilled, size: s * 0.2, color: AtlasColors.accentBright),
             ),
             for (final (x, y, r) in _stars)
               Positioned(
@@ -88,8 +88,8 @@ class _PhonePainter extends CustomPainter {
     // The camera's pill, hanging from the top edge.
     canvas.drawRRect(
       RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset(size.width / 2, top + s * 0.02), width: s * 0.2, height: s * 0.04),
-        Radius.circular(s * 0.02),
+        Rect.fromCenter(center: Offset(size.width / 2, top + s * 0.025), width: s * 0.22, height: s * 0.05),
+        Radius.circular(s * 0.025),
       ),
       fill,
     );

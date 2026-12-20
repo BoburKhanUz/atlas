@@ -53,12 +53,12 @@ class _Page extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
       child: Scaffold(
-        backgroundColor: AtlasColors.surface,
+        backgroundColor: AtlasColors.signInGround,
         // The backdrop fills the screen, however short the page is.
         body: SizedBox.expand(
           child: DecoratedBox(
             key: const Key('phone.backdrop'),
-            decoration: const BoxDecoration(gradient: AtlasColors.signInBackdrop),
+            decoration: const BoxDecoration(color: AtlasColors.signInGround),
             child: SafeArea(
               bottom: false,
               child: SingleChildScrollView(
@@ -74,17 +74,18 @@ class _Page extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Center(child: AtlasLogo(size: compact ? 30 : 36)),
-                        SizedBox(height: compact ? AtlasSpacing.sm : AtlasSpacing.md),
-                        Center(child: PhoneSignInArt(size: compact ? 76 : 100)),
-                        const SizedBox(height: AtlasSpacing.sm),
+                        Center(child: AtlasLogo(size: compact ? 30 : 33)),
+                        SizedBox(height: compact ? AtlasSpacing.sm : AtlasSpacing.md + 2),
+                        Center(child: PhoneSignInArt(size: compact ? 76 : 104)),
+                        // The mockup sets the title close under the picture.
+                        const SizedBox(height: AtlasSpacing.xxs - 2),
                         FittedTitle(
                           'Telefon raqam bilan kirish',
                           textAlign: TextAlign.center,
                           style: text.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: AtlasColors.ink,
-                            fontSize: 26,
+                            color: AtlasColors.textPrimary,
+                            fontSize: 27,
                             letterSpacing: -0.6,
                             height: 1.2,
                           ),
@@ -93,9 +94,9 @@ class _Page extends StatelessWidget {
                         Text(
                           'Raqamingizga SMS kod yuboramiz.',
                           textAlign: TextAlign.center,
-                          style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 15),
+                          style: text.bodyLarge?.copyWith(color: AtlasColors.signInQuiet, fontSize: 15),
                         ),
-                        const SizedBox(height: AtlasSpacing.md + AtlasSpacing.xxs),
+                        const SizedBox(height: AtlasSpacing.lg),
                         ?parts.notice,
                         parts.field,
                         const SizedBox(height: AtlasSpacing.md + AtlasSpacing.xxs),

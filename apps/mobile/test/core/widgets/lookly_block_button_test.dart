@@ -58,7 +58,7 @@ void main() {
     expect(material.color, AtlasColors.surface);
     final shape = _shape(tester)! as RoundedRectangleBorder;
     expect(shape.side.color, AtlasColors.lavenderLine);
-    expect(tester.widget<Text>(find.text('Email bilan kirish')).style?.color, AtlasColors.ink);
+    expect(tester.widget<Text>(find.text('Email bilan kirish')).style?.color, AtlasColors.textPrimary);
     final icon = tester.widget<LucideIcon>(find.byType(LucideIcon));
     expect(icon.glyph, LucideGlyph.mail);
     expect(icon.color, AtlasColors.accentBright);

@@ -626,8 +626,8 @@ void main() {
       await tester.pump();
       final typed = find.descendant(of: _key('phone.number'), matching: find.byType(EditableText));
       final code = find.descendant(of: _key('phone.countryCode'), matching: find.text('+998'));
-      expect(tester.widget<EditableText>(typed).style.color, AtlasColors.ink);
-      expect(tester.widget<Text>(code).style?.color, AtlasColors.ink);
+      expect(tester.widget<EditableText>(typed).style.color, AtlasColors.textPrimary);
+      expect(tester.widget<Text>(code).style?.color, AtlasColors.textPrimary);
       await tester.tap(_key('phone.submit'));
       await tester.pump();
       // While the request runs the field is off and looks it: the number and

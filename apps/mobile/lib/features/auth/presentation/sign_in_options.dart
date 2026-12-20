@@ -60,13 +60,13 @@ class _PhoneSignInLegalLineState extends State<PhoneSignInLegalLine> {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary, fontSize: 13.5);
+    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.signInQuiet, fontSize: 12.75);
     TextSpan link(LegalDocumentKind kind, [String ending = '']) => TextSpan(
       text: '${kind.label}$ending',
       recognizer: _taps[kind],
       style: style?.copyWith(
         color: AtlasColors.accent,
-        fontWeight: FontWeight.w500,
+        fontWeight: FontWeight.w600,
         decoration: TextDecoration.underline,
         decorationColor: AtlasColors.accent,
       ),

@@ -111,17 +111,17 @@ abstract final class AtlasColors {
     colors: [accentSoft, Color(0xFFDCCBFF)],
   );
 
-  /// The soft violet outline of the phone number field and of the outlined
-  /// button on the phone sign-in (`design/m8-phone-sign-in.jpg`).
-  static const lavenderLine = Color(0xFFDCCFF5);
+  /// The soft greyish lavender outline of the phone number field and of the
+  /// outlined button on the phone sign-in (`design/m8-phone-sign-in.jpg`).
+  static const lavenderLine = Color(0xFFDCD4E9);
 
-  /// The phone sign-in's page (`design/m8-phone-sign-in.jpg`): white at the
-  /// top, a faint lilac at the bottom.
-  static const signInBackdrop = LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [surface, lilac],
-  );
+  /// The phone sign-in's page (`design/m8-phone-sign-in.jpg`): one even
+  /// lilac-white, top to bottom.
+  static const signInGround = Color(0xFFFAF7FE);
+
+  /// The phone sign-in's quiet grey (its subtitle, the legal line, "yoki"):
+  /// neutral, as in the mockup; 5:1 on [signInGround].
+  static const signInQuiet = Color(0xFF6E6A78);
 
   /// Home's backdrop (the 2027 mockup): a violet haze fading to the page.
   static const homeBackdrop = LinearGradient(

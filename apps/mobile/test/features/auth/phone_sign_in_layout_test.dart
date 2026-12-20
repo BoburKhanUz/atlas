@@ -31,7 +31,7 @@ void main() {
       final app = PhoneSignInApp(tester);
       await app.start();
       expect(glyphsIn(tester, PhoneSignInScreen), {
-        LucideGlyph.phone,
+        LucideGlyph.phoneFilled,
         LucideGlyph.chevronDown,
         LucideGlyph.mail,
       }, reason: 'the picture\'s handset, the country chevron, no tile');
