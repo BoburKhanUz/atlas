@@ -252,8 +252,9 @@ func TestAStoredPictureIsAnalysedWithTheAdmissionsUnit(t *testing.T) {
 }
 
 // A refusal of the stored picture says whether the provider looked at it
-// (the unit stays used) or not (the caller gives it back), and never
-// charges or refunds by itself.
+// (the unit stays used) or not (the caller gives it back), and whether the
+// provider answered, so that asking again is no free retry (final); it
+// never charges or refunds by itself.
 func TestAStoredPicturesRefusalSaysWhetherItsUnitWasUsed(t *testing.T) {
 	t.Parallel()
 	for name, c := range map[string]struct {
@@ -262,13 +263,15 @@ func TestAStoredPicturesRefusalSaysWhetherItsUnitWasUsed(t *testing.T) {
 		subject  string
 		billable bool
 		reason   string
+		final    bool
 	}{
-		"several garments":   {output(t, notOneAnswer(vision.MultipleGarments)), vision.NotAGarment, vision.MultipleGarments, true, vision.MultipleGarments},
-		"no garment":         {output(t, notOneAnswer(vision.NoGarment)), vision.NotAGarment, vision.NoGarment, true, vision.NoGarment},
-		"filtered":           {fails(ai.ContentFiltered), vision.ImageRejected, "", true, "content_filtered"},
-		"the provider down":  {fails(ai.Unavailable), vision.AIUnavailable, "", false, "provider_unavailable"},
-		"a broken contract":  {output(t, map[string]any{"subject": "single_garment"}), vision.AIUnavailable, "", false, "invalid_output"},
-		"a timed-out answer": {fails(ai.Timeout), vision.AIUnavailable, "", false, "provider_timeout"},
+		"several garments":   {output(t, notOneAnswer(vision.MultipleGarments)), vision.NotAGarment, vision.MultipleGarments, true, vision.MultipleGarments, false},
+		"no garment":         {output(t, notOneAnswer(vision.NoGarment)), vision.NotAGarment, vision.NoGarment, true, vision.NoGarment, false},
+		"filtered":           {fails(ai.ContentFiltered), vision.ImageRejected, "", true, "content_filtered", false},
+		"the provider down":  {fails(ai.Unavailable), vision.AIUnavailable, "", false, "provider_unavailable", false},
+		"a broken contract":  {output(t, map[string]any{"subject": "single_garment"}), vision.AIUnavailable, "", false, "invalid_output", true},
+		"a malformed answer": {fails(ai.MalformedResponse), vision.AIUnavailable, "", false, "provider_malformed_response", true},
+		"a timed-out answer": {fails(ai.Timeout), vision.AIUnavailable, "", false, "provider_timeout", false},
 	} {
 		p := newParts(t, everyone, c.answer)
 		_, err := p.analyzer.AnalyzeStored(context.Background(), vision.Stored{UserID: "u1", Master: sharp(t)})
@@ -278,7 +281,7 @@ func TestAStoredPicturesRefusalSaysWhetherItsUnitWasUsed(t *testing.T) {
 		if c.billable {
 			refund = ""
 		}
-		if f.Kind != c.kind || f.Subject != c.subject || f.Billable != c.billable || f.Refund != refund {
+		if f.Kind != c.kind || f.Subject != c.subject || f.Billable != c.billable || f.Refund != refund || f.Final != c.final {
 			t.Errorf("%s: %+v", name, f)
 		}
 		if p.quotas.used != 0 || p.quotas.refunds != 0 {

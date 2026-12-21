@@ -112,12 +112,13 @@ func (a *Analyses) Analyse(ctx context.Context, uploadID string, last bool) erro
 		written = a.end(ctx, up, UploadRejected, failure.Subject, failure.Billable, "not_a_garment")
 	case errors.As(err, &failure) && failure.Kind == vision.ImageRejected:
 		written = a.end(ctx, up, UploadRejected, ReasonImageRejected, failure.Billable, refundOf(failure, "image_rejected"))
-	case errors.As(err, &failure) && failure.Refund == vision.InvalidOutput:
-		// The provider answered, but broke the contract: asked again on
-		// every attempt, it would bill each answer (a photo made to
-		// derail the model costs one analysis, not six). The upload ends
-		// failed now, with its unit back, as before the analysis moved to
-		// the worker; the user may try again.
+	case errors.As(err, &failure) && failure.Final:
+		// The provider answered, but the answer cannot be used (not the
+		// expected JSON, or a broken contract): asked again on every
+		// attempt, it would bill each answer (a photo made to derail the
+		// model costs one analysis, not six). The upload ends failed now,
+		// with its unit back, as before the analysis moved to the worker;
+		// the user may try again.
 		written = a.end(ctx, up, UploadFailed, ReasonAIUnavailable, false, failure.Refund)
 	default:
 		// The AI failed, a processing slot did not come free, or the server

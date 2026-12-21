@@ -374,24 +374,27 @@ func TestAnUploadWhosePictureIsMissingIsRejected(t *testing.T) {
 	}
 }
 
-// An answer that breaks the contract was answered, and may have been
-// billed, by the provider: the upload ends failed at once, its unit given
-// back, without asking the provider again on the job's next attempts.
-func TestAnAnswerThatBreaksTheContractEndsTheUploadAtOnce(t *testing.T) {
+// An answer the provider gave but that cannot be used (it broke the
+// contract, or was not the expected JSON) may have been billed: the upload
+// ends failed at once, its unit given back, without asking the provider
+// again on the job's next attempts.
+func TestAnAnswerThatCannotBeUsedEndsTheUploadAtOnce(t *testing.T) {
 	t.Parallel()
-	w := newAnalysisWorld(t, refused(&vision.Failure{Kind: vision.AIUnavailable, Refund: vision.InvalidOutput}), jeansAnalysis(true))
-	w.upload("c1", true)
-	if err := w.analyses.Analyse(context.Background(), "c1", false); err != nil {
-		t.Fatalf("not the last attempt, yet tried again: %v", err)
-	}
-	if got := w.state("c1"); got != "failed ai_unavailable" {
-		t.Errorf("state %s", got)
-	}
-	if w.used() != 0 || len(w.events.events) != 1 || w.events.events[0] != "refunded/invalid_output" {
-		t.Errorf("used %d, events %v", w.used(), w.events.events)
-	}
-	if err := w.analyses.Analyse(context.Background(), "c1", false); err != nil || len(w.analyzer.seen) != 1 {
-		t.Errorf("the job's next attempt: %v, %d analyses", err, len(w.analyzer.seen))
+	for _, reason := range []string{vision.InvalidOutput, "provider_malformed_response"} {
+		w := newAnalysisWorld(t, refused(&vision.Failure{Kind: vision.AIUnavailable, Refund: reason, Final: true}), jeansAnalysis(true))
+		w.upload("c1", true)
+		if err := w.analyses.Analyse(context.Background(), "c1", false); err != nil {
+			t.Fatalf("%s: not the last attempt, yet tried again: %v", reason, err)
+		}
+		if got := w.state("c1"); got != "failed ai_unavailable" {
+			t.Errorf("%s: state %s", reason, got)
+		}
+		if w.used() != 0 || len(w.events.events) != 1 || w.events.events[0] != "refunded/"+reason {
+			t.Errorf("%s: used %d, events %v", reason, w.used(), w.events.events)
+		}
+		if err := w.analyses.Analyse(context.Background(), "c1", false); err != nil || len(w.analyzer.seen) != 1 {
+			t.Errorf("%s: the job's next attempt: %v, %d analyses", reason, err, len(w.analyzer.seen))
+		}
 	}
 }
 

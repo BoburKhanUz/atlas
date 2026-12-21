@@ -55,6 +55,12 @@ type Failure struct {
 	// Refund names, for the monitoring, why the unit goes back when the
 	// failure is not Billable ("" when the failure says nothing more).
 	Refund string
+	// Final: the provider answered, but the answer cannot be used (it was
+	// not the expected JSON, or broke the contract). The provider may have
+	// charged us for it, so asking again is no free retry: a job does not
+	// repeat it (a photo made to derail the model costs one analysis). The
+	// user's unit still goes back (not Billable).
+	Final bool
 }
 
 func (f *Failure) Error() string {
@@ -222,8 +228,9 @@ type Stored struct {
 // the answer says whether the unit was used: when it is false (the owner's
 // switch or the rollout now leaves the user out, so the mock analysed it),
 // the caller gives it back. A *Failure says the same with Billable. The
-// refusals are *Failure: AIUnavailable (the provider failed or broke the
-// contract: worth trying again later), NotAGarment and ImageRejected;
+// refusals are *Failure: AIUnavailable (the provider failed: worth trying
+// again later, unless Final says its answer could not be used),
+// NotAGarment and ImageRejected;
 // imaging.ErrBusy when no processing slot came free in time; any other
 // error is the server's (worth trying again).
 func (a *Analyzer) AnalyzeStored(ctx context.Context, s Stored) (Analysis, error) {
@@ -343,7 +350,7 @@ func (a *Analyzer) ask(ctx context.Context, picture imaging.VisionInput, provide
 		}
 		reason := "provider_" + string(providerErr.Kind)
 		a.request(ctx, provider, started, AIUnavailable, reason, false)
-		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: reason}
+		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: reason, Final: providerErr.Billed()}
 	}
 	model := result.Metadata.Model
 
@@ -352,7 +359,7 @@ func (a *Analyzer) ask(ctx context.Context, picture imaging.VisionInput, provide
 	if err != nil {
 		a.request(ctx, provider, started, AIUnavailable, InvalidOutput, false)
 		a.c.Log.WarnContext(ctx, "ai.vision.invalid_output", "provider", provider, "model", model, "version", AnalysisVersion, "reason", err.Error())
-		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: InvalidOutput}
+		return Analysis{}, &Failure{Kind: AIUnavailable, Refund: InvalidOutput, Final: true}
 	}
 	if !interpretation.Garment {
 		a.request(ctx, provider, started, NotAGarment, interpretation.Subject, true)
