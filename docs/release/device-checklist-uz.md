@@ -26,7 +26,7 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
   stilist savoli va obraz izohi pullik. Kelishilgan chegara: butun sinov uchun
   ko‘pi bilan $5 (2026-12-19). Sinovdan oldin OpenAI hisobida shu chegarani qo‘ying.
 
-## A. O‘zingiz bajarasiz (taxminan 45 daqiqa)
+## A. O‘zingiz bajarasiz (taxminan 50 daqiqa)
 
 1. **O‘rnatish va belgi** (A01, A47). Ilovani o‘rnating va oching.
    Kutiladi: belgi binafsha fonda och rangli "L" va nomi "Lookly". Ochilishda
@@ -95,7 +95,18 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
 19. **Ko‘p kiyim bilan** (A28, F1). Garderobda 20 tadan ortiq kiyim bo‘lgach,
     ro‘yxatni tez yuqoriga-pastga suring.
     Kutiladi: silliq suriladi, qotmaydi, rasmlar yo‘qolib qolmaydi.
-20. **Hisobni o‘chirish** (A33). Eng oxirida: Profil → hisobni o‘chirish → tasdiqlash
+20. **Bir yo‘la bir nechta rasm** (A56). Garderob → Qo‘shish → Galereyadan tanlash →
+    4–5 ta rasmni birdan belgilang. Keyin 12 ta rasm belgilab ko‘ring.
+    Kutiladi: rasmlar birin-ketin yuboriladi ("Rasm 3 / 5 yuborilmoqda…"), oxirida
+    "5 tadan 5 tasi qo‘shildi" chiqadi; har biri garderobda tahlil qilinayotgan
+    kartochka bo‘lib chiqadi. 12 ta tanlansa, 10 tasi qo‘shiladi va "Yana 2 ta rasm
+    tanlangan edi…" deb aytiladi.
+21. **Obrazni ulashish** (A55). Rasmli kiyimlardan iborat obrazni oching → saqlash
+    tugmasi yonidagi dumaloq "Ulashish" tugmasi.
+    Kutiladi: telefonning ulashish oynasi ochiladi; Telegram'ga yuborsangiz, obraz
+    rasmi (nomi, kiyimlar, Lookly belgisi) va "Bugungi obrazim: …" matni boradi.
+    Oynani hech narsa tanlamay yopsangiz, xato chiqmaydi.
+22. **Hisobni o‘chirish** (A33). Eng oxirida: Profil → hisobni o‘chirish → tasdiqlash
     so‘zini yozing.
     Kutiladi: "Hisobingiz o‘chirildi." chiqadi. Eski hisob bilan kira olmaysiz.
 
@@ -104,16 +115,16 @@ Xato bo‘lsa, iloji bo‘lsa ekranni rasmga oling (skrinshot) va chatga yuborin
 Bularni boshlashdan oldin menga yozing: serverda nima o‘zgartirilishini birga
 kelishamiz.
 
-21. **Parolni tiklash** (A37, A38). Pochta yuborish sozlangan bo‘lsa: "Parolni
+23. **Parolni tiklash** (A37, A38). Pochta yuborish sozlangan bo‘lsa: "Parolni
     unutdingizmi?" → xatdagi havola → yangi parol.
-22. **Majburiy yangilash** (A48). Admin panel → Tizim sozlamalari → Mobil ilova:
+24. **Majburiy yangilash** (A48). Admin panel → Tizim sozlamalari → Mobil ilova:
     minimal versiyani ko‘taring → ilovada "Yangi versiya chiqdi" chiqadi. Keyin
     minimal versiyani qaytaring.
-23. **Ixtiyoriy yangilash** (A49). Chiqarilgan versiyani ko‘taring → "Yangi versiya
+25. **Ixtiyoriy yangilash** (A49). Chiqarilgan versiyani ko‘taring → "Yangi versiya
     tayyor" oynasi chiqadi. "Keyinroq" ni bosgach, u qayta chiqmaydi.
-24. **Texnik tanaffus** (A50). "Texnik tanaffus" ni yoqing → ilovada xabar va
+26. **Texnik tanaffus** (A50). "Texnik tanaffus" ni yoqing → ilovada xabar va
     tugash vaqti (Toshkent vaqtida) chiqadi. O‘chirgach, ilova odatdagidek ishlaydi.
-25. **Telefon raqam bilan kirish** (M8). Haqiqiy SMS pullik, shuning uchun alohida
+27. **Telefon raqam bilan kirish** (M8). Haqiqiy SMS pullik, shuning uchun alohida
     roziligingiz bilan qilinadi.
 
 Kompyuter va maxsus dasturlar kerak bo‘lgan bandlarni (A02, A03, A10–A14, A22, A25–A27,
