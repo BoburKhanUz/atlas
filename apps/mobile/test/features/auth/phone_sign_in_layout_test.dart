@@ -112,6 +112,13 @@ void main() {
 
       await app.openEmail();
       await check(LoginScreen, ['auth.back', 'login.submit', 'login.phone', 'login.toRegister'], 'login.toRegister');
+      if (scale == 1.0) {
+        // The phone pill under "Kirish" matches its height (one line each).
+        expect(
+          tester.getSize(find.byKey(const Key('login.phone'))).height,
+          tester.getSize(find.byKey(const Key('login.submit'))).height,
+        );
+      }
 
       // Registration with the switch on: "yoki" and the phone option fit too.
       await app.tap(find.byKey(const Key('login.toRegister')));

@@ -60,8 +60,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         if (!didPop && !busy) toPhone();
       },
       child: AuthFormScaffold(
+        largeTitle: true,
         onBack: phoneFirst && !busy ? toPhone : null,
-        leading: LooklyMark(size: AuthFormScaffold.markSize(context)),
+        // The mockup's name is narrower than the mark is wide: 132 pt under a
+        // 112 pt mark on a 390 pt phone.
+        leading: LooklyMark.signIn(
+          size: AuthFormScaffold.markSize(context),
+          nameSize: AuthFormScaffold.markSize(context) * 0.375,
+        ),
         title: 'Xush kelibsiz',
         subtitle: 'Hisobingizga kiring — garderobingiz va obrazlaringiz sizni kutmoqda.',
         notice: form.error != null
@@ -90,6 +96,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           ),
         ],
         children: [
+          const SizedBox(height: AtlasSpacing.xxs / 2),
           Align(
             alignment: Alignment.centerRight,
             child: AuthTextLink(
@@ -98,10 +105,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               onPressed: busy ? null : () => context.push(AtlasRoutes.forgotPassword),
             ),
           ),
-          const SizedBox(height: AtlasSpacing.xs),
+          const SizedBox(height: AtlasSpacing.xs + AtlasSpacing.sm),
           LooklyPillButton(
             key: const Key('login.submit'),
             label: 'Kirish',
+            large: true,
             expand: true,
             loading: busy,
             onPressed: _submit,
@@ -113,11 +121,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               label: 'Telefon raqam bilan kirish',
               glyph: LucideGlyph.smartphone,
               filled: false,
+              large: true,
               expand: true,
               onPressed: busy ? null : () => context.go(AtlasRoutes.phoneSignIn),
             ),
           ],
-          const SizedBox(height: AtlasSpacing.sm),
+          const SizedBox(height: AtlasSpacing.md),
           AuthSwitchLink(
             actionKey: const Key('login.toRegister'),
             question: 'Hisobingiz yo‘qmi?',

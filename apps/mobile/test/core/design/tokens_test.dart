@@ -65,6 +65,25 @@ void main() {
         4.5,
       ),
       'white on the red pill\'s deep end': (AtlasColors.onAccent, AtlasColors.dangerCard.colors.first, 4.5),
+      'the sign-in fields\' names and icons on their fill': (AtlasColors.authFieldText, AtlasColors.authFieldFill, 7),
+      'the sign-in\'s line under the title on the haze': (
+        AtlasColors.authFieldText,
+        AtlasColors.homeBackdrop.colors.first,
+        4.5,
+      ),
+      // The large pill's 19 pt w800 label is large text: 3:1 is the floor;
+      // behind the label itself (the middle) it is above 4.5.
+      'white on the large pill\'s bright top (large text)': (
+        AtlasColors.onAccent,
+        AtlasColors.violetPill.colors.first,
+        3,
+      ),
+      'white on the large pill\'s deep end': (AtlasColors.onAccent, AtlasColors.violetPill.colors.last, 4.5),
+      'white behind the large pill\'s label': (
+        AtlasColors.onAccent,
+        Color.lerp(AtlasColors.violetPill.colors.first, AtlasColors.violetPill.colors.last, 0.5)!,
+        4.5,
+      ),
     };
     cases.forEach((name, c) {
       test('$name ≥ ${c.$3}:1', () {

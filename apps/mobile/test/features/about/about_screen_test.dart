@@ -5,6 +5,7 @@ import 'package:atlas_mobile/core/links/link_launcher.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/widgets/faded_edges.dart';
 import 'package:atlas_mobile/core/widgets/lookly_card.dart';
+import 'package:atlas_mobile/core/widgets/lookly_mark.dart';
 import 'package:atlas_mobile/core/widgets/lookly_settings_row.dart';
 import 'package:atlas_mobile/core/widgets/lookly_top_bar.dart';
 import 'package:atlas_mobile/core/widgets/skeleton.dart';
@@ -72,6 +73,16 @@ void main() {
     await app.tap(find.byKey(const Key('about.email')));
     await app.tap(find.byKey(const Key('about.faq')));
     expect(opened, [Uri.parse('mailto:support@lookly.uz'), Uri.parse('https://lookly.uz/#savollar')]);
+  });
+
+  testWidgets('the name under the mark keeps the approved About look (not the sign-in\'s heavier one)', (tester) async {
+    await openAbout(tester);
+    final names = find.descendant(of: find.byType(LooklyMark), matching: find.text('Lookly'));
+    expect(names, findsOneWidget, reason: 'one plain name, no outline drawn under it');
+    final style = tester.widget<Text>(names).style!;
+    expect(style.fontSize, 44, reason: '0.55 of the 80 pt mark');
+    expect(style.letterSpacing, -1.6);
+    expect(style.foreground, isNull);
   });
 
   testWidgets('a Telegram username set in the admin panel opens t.me', (tester) async {

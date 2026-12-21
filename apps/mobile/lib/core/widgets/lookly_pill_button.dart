@@ -68,9 +68,10 @@ class LooklyPillButton extends StatelessWidget {
     this.iconOnly = false,
     this.dense = false,
     this.singleLine = false,
+    this.large = false,
     this.tapKey,
     this.semanticLabel,
-  });
+  }) : assert(!large || !danger, 'the red pill has one size');
 
   /// Tighter padding, icon and text, for three pills side by side
   /// ("Yoqdi", "Yoqmadi", "Saqlash"); [denseWidth] is the room one needs.
@@ -79,6 +80,13 @@ class LooklyPillButton extends StatelessWidget {
   /// The label stays on one line beside its icon: at large text on a narrow
   /// phone it shrinks to fit rather than wrap ("Suhbat boshlash").
   final bool singleLine;
+
+  /// The e-mail sign-in's pills (`design/m5-sign-in.png`): 56 pt tall. A
+  /// [filled] one has a 19 pt label on violet from bright at the top to deep
+  /// at the bottom, with a soft glow under it; a secondary one (the phone
+  /// pill under "Kirish", of the same height) stays white with the usual
+  /// label, so its longer words keep to one line.
+  final bool large;
 
   /// The width a dense pill with [label] and an icon needs at the current
   /// text size (to decide whether three fit in a row).
@@ -156,7 +164,7 @@ class LooklyPillButton extends StatelessWidget {
       style: text.titleMedium?.copyWith(
         color: fg,
         fontWeight: dense ? FontWeight.w700 : FontWeight.w800,
-        fontSize: dense ? 15 : 16,
+        fontSize: dense ? 15 : (large && filled ? 19 : 16),
       ),
     );
     return Semantics(
@@ -172,12 +180,14 @@ class LooklyPillButton extends StatelessWidget {
         opacity: onPressed == null && !loading ? 0.5 : 1,
         child: DecoratedBox(
           decoration: BoxDecoration(
-            gradient: danger ? AtlasColors.dangerCard : (filled ? AtlasColors.violetCard : null),
+            gradient: danger
+                ? AtlasColors.dangerCard
+                : (filled ? (large ? AtlasColors.violetPill : AtlasColors.violetCard) : null),
             color: filled || danger ? null : (selected ? AtlasColors.accentSoft : AtlasColors.surface),
             borderRadius: radius,
             // The secondary pill has no outline (owner, 2026-12-03): white on
             // the haze, lifted by a soft shadow.
-            boxShadow: filled && !danger ? AtlasShadows.lift : AtlasShadows.tile,
+            boxShadow: filled && !danger ? (large ? AtlasShadows.pillGlow : AtlasShadows.lift) : AtlasShadows.tile,
           ),
           child: Material(
             type: MaterialType.transparency,
@@ -188,7 +198,7 @@ class LooklyPillButton extends StatelessWidget {
               child: iconOnly && iconWidget != null
                   ? SizedBox.square(dimension: 56, child: Center(child: iconWidget))
                   : ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 48),
+                      constraints: BoxConstraints(minHeight: large ? 56 : 48),
                       child: Padding(
                         padding: EdgeInsets.symmetric(horizontal: dense ? _densePad : _pad, vertical: 10),
                         child: Row(

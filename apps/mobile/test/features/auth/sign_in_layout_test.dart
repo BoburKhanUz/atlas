@@ -33,6 +33,10 @@ void main() {
     expect(find.byType(ForgotPasswordScreen), findsOneWidget);
   }
 
+  BoxDecoration pillLook(WidgetTester tester, Finder pill) =>
+      tester.widget<DecoratedBox>(find.descendant(of: pill, matching: find.byType(DecoratedBox)).first).decoration
+          as BoxDecoration;
+
   Set<LucideGlyph> glyphsIn(WidgetTester tester, Type screen) => {
     for (final i in tester.widgetList<LucideIcon>(
       find.descendant(of: find.byType(screen), matching: find.byType(LucideIcon)),
@@ -66,11 +70,11 @@ void main() {
     expect(find.descendant(of: card, matching: find.byKey(const Key('login.email'))), findsOneWidget);
     expect(find.descendant(of: card, matching: find.byKey(const Key('login.password'))), findsOneWidget);
     expect(glyphsIn(tester, LoginScreen), {LucideGlyph.mail, LucideGlyph.lock, LucideGlyph.eye});
-    // Each field's icon drawn at its 22 pt size, level with the label.
+    // Each field's icon drawn at the mockup's 24 pt (design/m5-sign-in.png), level with the label.
     for (final (key, label) in [('login.email', 'Email'), ('login.password', 'Parol')]) {
       final field = find.byKey(Key(key));
       final icon = find.descendant(of: field, matching: find.byType(LucideIcon)).first;
-      expect(tester.getSize(icon), const Size(22, 22), reason: key);
+      expect(tester.getSize(icon), const Size(24, 24), reason: key);
       expect(
         tester.getCenter(icon).dy,
         moreOrLessEquals(tester.getCenter(find.descendant(of: field, matching: find.text(label))).dy, epsilon: 1),
@@ -79,6 +83,52 @@ void main() {
     }
     expect(find.ancestor(of: find.text('Kirish').last, matching: find.byType(LooklyPillButton)), findsOneWidget);
     expect(find.byType(RoundIconButton), findsNothing, reason: 'the first screen has nowhere to go back to');
+  });
+
+  testWidgets('sign-in on a 390 pt phone (design/m5-sign-in.png): the wordmark as wide as the mockup\'s, a 40 pt '
+      'title, lavender fields with a soft outline and dark text, the large "Kirish" pill', (tester) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await pumpSignedOut(tester);
+    final screen = find.byType(LoginScreen);
+    // The mockup's "Lookly" measures 132 pt across on its 390 pt phone.
+    final name = find.descendant(of: find.byType(LooklyMark), matching: find.text('Lookly')).last;
+    expect(tester.getSize(name).width, moreOrLessEquals(132, epsilon: 4));
+    final title = tester.widget<Text>(find.descendant(of: screen, matching: find.text('Xush kelibsiz')));
+    expect(title.style?.fontSize, 40);
+    for (final key in ['login.email', 'login.password']) {
+      final d = tester
+          .widget<TextField>(find.descendant(of: find.byKey(Key(key)), matching: find.byType(TextField)))
+          .decoration!;
+      expect(d.fillColor, AtlasColors.authFieldFill, reason: key);
+      expect((d.enabledBorder! as OutlineInputBorder).borderSide.color, AtlasColors.authFieldLine, reason: key);
+      expect(d.labelStyle?.color, AtlasColors.authFieldText, reason: key);
+      expect(tester.getSize(find.byKey(Key(key))).height, greaterThanOrEqualTo(52), reason: key);
+    }
+    // The mockup's pill: 56 pt tall, about 360 pt wide on its 390 pt phone.
+    final kirish = find.byKey(const Key('login.submit'));
+    expect(tester.getSize(kirish).height, greaterThanOrEqualTo(56));
+    expect(tester.getSize(kirish).width, moreOrLessEquals(360, epsilon: 4));
+    expect(pillLook(tester, kirish).gradient, AtlasColors.violetPill);
+
+    await openForgot(tester);
+    final forgotTitle = find.descendant(of: find.byType(ForgotPasswordScreen), matching: find.text('Parolni tiklash'));
+    expect(tester.widget<Text>(forgotTitle).style?.fontSize, 40, reason: 'the reset screen is the same mockup');
+    final send = find.byKey(const Key('forgot.submit'));
+    expect(tester.getSize(send).height, greaterThanOrEqualTo(56));
+    expect(pillLook(tester, send).gradient, AtlasColors.violetPill);
+  });
+
+  testWidgets('on a short phone the title drops to 32 pt so the form starts within the first screen', (tester) async {
+    tester.view.physicalSize = const Size(320 * 3, 568 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await pumpSignedOut(tester);
+    final title = tester.widget<Text>(
+      find.descendant(of: find.byType(LoginScreen), matching: find.text('Xush kelibsiz')),
+    );
+    expect(title.style?.fontSize, 32);
   });
 
   testWidgets('the eye shows the password and turns into "eye-off"', (tester) async {

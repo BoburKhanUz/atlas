@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import '../design/typography.dart';
 import 'atlas_brand.dart';
 import 'fitted_title.dart';
 import 'lookly_card.dart';
@@ -28,6 +29,7 @@ class AuthFormScaffold extends StatelessWidget {
     this.formKey,
     this.header,
     this.fieldsOnCard = true,
+    this.largeTitle = false,
   }) : assert(header == null || onBack == null, 'the header carries its own back button');
 
   final String title;
@@ -52,13 +54,20 @@ class AuthFormScaffold extends StatelessWidget {
   /// its name (registration, `design/m8-register-short.jpg`).
   final bool fieldsOnCard;
 
+  /// The e-mail sign-in and the password reset (`design/m5-sign-in.png`):
+  /// a 40 pt title, a darker and a little larger line under it, and more
+  /// room above the mark and around that line; on a short screen or at large
+  /// text only the darker line, so the form still starts within the first
+  /// screen.
+  final bool largeTitle;
+
   /// A short screen or large text: the mark and the icon tile shrink so the
   /// form starts within the first screen.
   static bool compact(BuildContext context) =>
       MediaQuery.sizeOf(context).height < 700 || MediaQuery.textScalerOf(context).scale(10) > 13;
 
   /// The Lookly mark's size above the title on the e-mail sign-in.
-  static double markSize(BuildContext context) => compact(context) ? 56 : 88;
+  static double markSize(BuildContext context) => compact(context) ? 56 : 112;
 
   /// The Lookly logo's size at the top of registration (the phone sign-in
   /// sizes its own to its mockup).
@@ -68,11 +77,17 @@ class AuthFormScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final bottom = MediaQuery.paddingOf(context).bottom;
+    // The mockup's room around the title, except on a short screen or at
+    // large text, where the form has to start within the first screen.
+    final roomy = largeTitle && !compact(context);
+    // The mockup's card and pill reach closer to the screen's edges.
+    final gutter = roomy ? AtlasSpacing.screen - 6 : AtlasSpacing.screen;
     final fieldColumn = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (final (i, field) in fields.indexed) ...[
-          if (i > 0) SizedBox(height: fieldsOnCard ? AtlasSpacing.sm : AtlasSpacing.md),
+          // On the card the mockup keeps the fields well apart.
+          if (i > 0) SizedBox(height: fieldsOnCard ? AtlasSpacing.md + 2 : AtlasSpacing.md),
           field,
         ],
       ],
@@ -81,7 +96,22 @@ class AuthFormScaffold extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (fields.isNotEmpty)
-          fieldsOnCard ? LooklyCard(padding: const EdgeInsets.all(AtlasSpacing.sm), child: fieldColumn) : fieldColumn,
+          fieldsOnCard
+              ? LooklyCard(
+                  padding: roomy
+                      ? const EdgeInsets.fromLTRB(
+                          AtlasSpacing.md + 2,
+                          AtlasSpacing.lg - AtlasSpacing.xxs,
+                          AtlasSpacing.md + 2,
+                          AtlasSpacing.lg,
+                        )
+                      : EdgeInsets.symmetric(
+                          horizontal: AtlasSpacing.md,
+                          vertical: compact(context) ? AtlasSpacing.sm : AtlasSpacing.lg - AtlasSpacing.xxs,
+                        ),
+                  child: fieldColumn,
+                )
+              : fieldColumn,
         ...children,
       ],
     );
@@ -100,12 +130,7 @@ class AuthFormScaffold extends StatelessWidget {
           child: SafeArea(
             bottom: false,
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                AtlasSpacing.screen,
-                AtlasSpacing.xs,
-                AtlasSpacing.screen,
-                AtlasSpacing.lg + bottom,
-              ),
+              padding: EdgeInsets.fromLTRB(gutter, AtlasSpacing.xs, gutter, AtlasSpacing.lg + bottom),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 440),
@@ -125,7 +150,7 @@ class AuthFormScaffold extends StatelessWidget {
                           ),
                         )
                       else
-                        const SizedBox(height: AtlasSpacing.lg),
+                        SizedBox(height: roomy ? AtlasSpacing.xl + 2 : AtlasSpacing.lg),
                       if (leading case final l?) ...[const SizedBox(height: AtlasSpacing.sm), Center(child: l)],
                       SizedBox(height: header == null ? AtlasSpacing.lg : AtlasSpacing.sm),
                       FittedTitle(
@@ -134,11 +159,11 @@ class AuthFormScaffold extends StatelessWidget {
                         style: text.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                           color: AtlasColors.ink,
-                          fontSize: 32,
+                          fontSize: roomy ? 40 : 32,
                           letterSpacing: -0.6,
                         ),
                       ),
-                      const SizedBox(height: AtlasSpacing.xs),
+                      SizedBox(height: roomy ? AtlasSpacing.sm : AtlasSpacing.xs),
                       // Narrower than the form, so two lines come out balanced.
                       Center(
                         child: ConstrainedBox(
@@ -146,11 +171,16 @@ class AuthFormScaffold extends StatelessWidget {
                           child: Text(
                             subtitle,
                             textAlign: TextAlign.center,
-                            style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                            style: largeTitle
+                                ? text.bodyLarge?.copyWith(
+                                    color: AtlasColors.authFieldText,
+                                    fontSize: roomy ? 17 : null,
+                                  )
+                                : text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
                           ),
                         ),
                       ),
-                      const SizedBox(height: AtlasSpacing.lg),
+                      SizedBox(height: roomy ? AtlasSpacing.lg + 3 : AtlasSpacing.lg),
                       ?notice,
                       body,
                     ],
@@ -166,36 +196,57 @@ class AuthFormScaffold extends StatelessWidget {
 }
 
 /// A field of the sign-in forms with a Lucide icon in front: on a white card
-/// the [label] is inside and the field light lavender; on the page itself
-/// ([label] null, its name above it: [AuthLabelledField]) the field is white
-/// with [hintText] inside.
+/// the [label] is inside and the field lavender-tinted with a soft lavender
+/// outline (`design/m5-sign-in.png`); on the page itself ([label] null, its
+/// name above it: [AuthLabelledField]) the field is white with [hintText]
+/// inside.
 InputDecoration authFieldDecoration({
   String? label,
   required LucideGlyph glyph,
   String? hintText,
   String? helperText,
   Widget? suffixIcon,
-}) => InputDecoration(
-  labelText: label,
-  hintText: hintText,
-  helperText: helperText,
-  // A helper line wraps at a large text size instead of being cut.
-  helperMaxLines: 3,
-  // On the page: the theme's white.
-  fillColor: label == null ? null : AtlasColors.background,
-  // Align: the 48 pt box the field gives the icon would otherwise stretch
-  // the drawing's canvas and put the icon at its top.
-  prefixIcon: Align(
-    widthFactor: 1,
-    heightFactor: 1,
-    child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
-      child: LucideIcon(glyph, size: 22, color: AtlasColors.textSecondary),
+}) {
+  final onCard = label != null;
+  return InputDecoration(
+    labelText: label,
+    hintText: hintText,
+    helperText: helperText,
+    // A helper line wraps at a large text size instead of being cut.
+    helperMaxLines: 3,
+    // On the card: 52 pt tall, as in the mockup.
+    contentPadding: onCard ? const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: 14.5) : null,
+    // On the page: the theme's white and outline.
+    fillColor: onCard ? AtlasColors.authFieldFill : null,
+    enabledBorder: onCard
+        ? const OutlineInputBorder(
+            borderRadius: AtlasRadii.field,
+            borderSide: BorderSide(color: AtlasColors.authFieldLine),
+          )
+        : null,
+    labelStyle: onCard
+        ? const TextStyle(fontFamily: AtlasType.family, color: AtlasColors.authFieldText, fontSize: 17)
+        : null,
+    // Align: the 48 pt box the field gives the icon would otherwise stretch
+    // the drawing's canvas and put the icon at its top.
+    prefixIcon: Align(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: Padding(
+        padding: onCard
+            ? const EdgeInsets.only(left: AtlasSpacing.md + 2, right: AtlasSpacing.sm - 1)
+            : const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
+        child: LucideIcon(
+          glyph,
+          size: onCard ? 24 : 22,
+          color: onCard ? AtlasColors.authFieldText : AtlasColors.textSecondary,
+        ),
+      ),
     ),
-  ),
-  prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-  suffixIcon: suffixIcon,
-);
+    prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+    suffixIcon: suffixIcon,
+  );
+}
 
 /// Registration's top row (`design/m8-register-short.jpg`): a plain back
 /// chevron ("Orqaga", key `auth.back`) at the left and the Lookly logo
@@ -348,8 +399,8 @@ class _PasswordFormFieldState extends State<PasswordFormField> {
               tooltip: _visible ? 'Parolni yashirish' : 'Parolni ko‘rsatish',
               icon: LucideIcon(
                 _visible ? LucideGlyph.eyeOff : LucideGlyph.eye,
-                size: 22,
-                color: AtlasColors.textSecondary,
+                size: widget.onPage ? 22 : 24,
+                color: widget.onPage ? AtlasColors.textSecondary : AtlasColors.authFieldText,
               ),
               onPressed: () => setState(() => _visible = !_visible),
             ),

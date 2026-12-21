@@ -115,6 +115,39 @@ void main() {
     expect(look.border, isNull);
   });
 
+  testWidgets('the large pill (the sign-in\'s "Kirish", design/m5-sign-in.png): 56 tall, a vertical violet gradient, '
+      'a violet glow under it and a 19 pt label; the ordinary pill keeps neither', (tester) async {
+    await show(tester, LooklyPillButton(key: const Key('p'), label: 'Kirish', large: true, onPressed: () {}));
+    final pill = find.byKey(const Key('p'));
+    expect(tester.getSize(pill).height, greaterThanOrEqualTo(56));
+    final look = _look(tester, pill);
+    expect(look.gradient, AtlasColors.violetPill);
+    expect(look.boxShadow, AtlasShadows.pillGlow);
+    expect(tester.widget<Text>(find.text('Kirish')).style?.fontSize, 19);
+
+    await show(tester, LooklyPillButton(key: const Key('p'), label: 'Kirish', onPressed: () {}));
+    final plain = _look(tester, pill);
+    expect(plain.gradient, isNot(AtlasColors.violetPill));
+    expect(plain.boxShadow, isNot(AtlasShadows.pillGlow));
+    expect(tester.getSize(pill).height, lessThan(56));
+  });
+
+  testWidgets('a large secondary pill (the phone pill under "Kirish") is as tall but stays white, without the glow', (
+    tester,
+  ) async {
+    await show(
+      tester,
+      LooklyPillButton(key: const Key('p'), label: 'Telefon', filled: false, large: true, onPressed: () {}),
+    );
+    final pill = find.byKey(const Key('p'));
+    expect(tester.getSize(pill).height, greaterThanOrEqualTo(56));
+    final look = _look(tester, pill);
+    expect(look.gradient, isNull);
+    expect(look.color, AtlasColors.surface);
+    expect(look.boxShadow, AtlasShadows.tile);
+    expect(tester.widget<Text>(find.text('Telefon')).style?.fontSize, 16, reason: 'long labels keep to one line');
+  });
+
   testWidgets('the danger pill is red (an action that cannot be undone), white text, no outline', (tester) async {
     await show(tester, LooklyPillButton(key: const Key('p'), label: 'O‘chirish', danger: true, onPressed: () {}));
     final look = _look(tester, find.byKey(const Key('p')));

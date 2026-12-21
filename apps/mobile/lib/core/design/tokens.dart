@@ -123,6 +123,24 @@ abstract final class AtlasColors {
   /// neutral, as in the mockup; 5:1 on [signInGround].
   static const signInQuiet = Color(0xFF6E6A78);
 
+  /// The e-mail sign-in's fields on their card (`design/m5-sign-in.png`):
+  /// a lavender-tinted fill, a soft lavender outline, and a muted dark violet
+  /// for the name inside and the icons (8.1:1 on the fill), also the line
+  /// under the title on that screen.
+  static const authFieldFill = Color(0xFFF8F1FF);
+  static const authFieldLine = Color(0xFFDCD1EC);
+  static const authFieldText = Color(0xFF4E4560);
+
+  /// The e-mail sign-in's main pill ("Kirish", `design/m5-sign-in.png`):
+  /// bright violet at the top, deep at the bottom. White on it is 4.42:1 at
+  /// the very top and 6.5:1 at the middle, behind the label: its 19 pt w800
+  /// label is large text (3:1).
+  static const violetPill = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [Color(0xFFA246F7), Color(0xFF5C0EB8)],
+  );
+
   /// Home's backdrop (the 2027 mockup): a violet haze fading to the page.
   static const homeBackdrop = LinearGradient(
     begin: Alignment.topCenter,
@@ -148,6 +166,9 @@ abstract final class AtlasShadows {
 
   /// A small raised round (the avatars).
   static const lift = [BoxShadow(color: Color(0x295B21B6), blurRadius: 12, offset: Offset(0, 4))];
+
+  /// The soft violet glow under the e-mail sign-in's main pill.
+  static const pillGlow = [BoxShadow(color: Color(0x478B3BE8), blurRadius: 22, offset: Offset(0, 9))];
 
   /// The floating tab bar.
   static const floating = [BoxShadow(color: Color(0x1F5B21B6), blurRadius: 30, offset: Offset(0, 10))];

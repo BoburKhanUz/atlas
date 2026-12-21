@@ -41,6 +41,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final ForgotPasswordState(:busy, :sent, :error) = ref.watch(forgotPasswordControllerProvider);
     return AuthFormScaffold(
+      largeTitle: true,
       onBack: busy ? null : _back,
       leading: const AuthIconTile(LucideGlyph.keyRound),
       title: 'Parolni tiklash',
@@ -80,6 +81,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           LooklyPillButton(
             key: const Key('forgot.submit'),
             label: 'Havola yuborish',
+            large: true,
             expand: true,
             loading: busy,
             onPressed: _submit,
