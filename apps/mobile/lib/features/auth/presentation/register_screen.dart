@@ -154,6 +154,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         LooklyPillButton(
           key: const Key('register.submit'),
           label: 'Davom etish',
+          large: true,
           expand: true,
           loading: busy,
           onPressed: _submit,
@@ -165,6 +166,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             label: 'Telefon raqam bilan',
             glyph: LucideGlyph.smartphone,
             filled: false,
+            large: true,
             expand: true,
             onPressed: busy ? null : () => context.go(AtlasRoutes.phoneSignIn),
           ),

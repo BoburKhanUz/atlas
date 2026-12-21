@@ -73,6 +73,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
         LooklyPillButton(
           key: const Key('consent.accept'),
           label: 'Qabul qilaman',
+          large: true,
           expand: true,
           loading: busy,
           onPressed: _accept,

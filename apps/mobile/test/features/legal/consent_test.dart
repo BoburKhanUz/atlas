@@ -17,6 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/auth_look.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import '../onboarding/onboarding_flow_test.dart' show profileJson, profilePath;
@@ -106,6 +107,13 @@ void main() {
     expect(sent.header('Authorization'), isNotNull);
     expect(path(c), AtlasRoutes.home);
     expect(c.read(consentGateProvider).status, ConsentStatus.notRequired);
+  });
+
+  testWidgets('the consent screen shares the sign-in\'s look: a 40 pt title, the 56 pt violet pill', (tester) async {
+    useRoomyPhone(tester);
+    await pumpSignedIn(tester, consentRequired: true);
+    expect(find.byType(ConsentScreen), findsOneWidget);
+    expectAuthLook(tester, pillKey: 'consent.accept');
   });
 
   testWidgets('an account that never finished onboarding gets it after accepting the changed texts', (tester) async {

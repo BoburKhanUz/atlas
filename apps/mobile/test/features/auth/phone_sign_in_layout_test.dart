@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/auth_look.dart';
 import 'phone_sign_in_test.dart' show PhoneSignInApp;
 
 /// The phone sign-in's two screens (the owner's mockups
@@ -47,6 +48,14 @@ void main() {
       expect(glyphsIn(tester, PhoneCodeScreen), {LucideGlyph.chevronLeft, LucideGlyph.messageCircle});
     },
   );
+
+  testWidgets('the SMS code screen shares the sign-in\'s look: a 40 pt title, the 56 pt violet pill', (tester) async {
+    useRoomyPhone(tester);
+    final app = PhoneSignInApp(tester);
+    await app.start();
+    await app.openCode();
+    expectAuthLook(tester, pillKey: 'code.submit');
+  });
 
   for (final (w, h, top, bottom, scale) in [
     (390.0, 844.0, 47.0, 34.0, 1.0),
@@ -128,6 +137,13 @@ void main() {
         'register.phone',
         'register.toLogin',
       ], 'register.toLogin');
+      if (scale == 1.0) {
+        // "Telefon raqam bilan" matches "Davom etish" (both large pills).
+        expect(
+          tester.getSize(find.byKey(const Key('register.phone'))).height,
+          tester.getSize(find.byKey(const Key('register.submit'))).height,
+        );
+      }
       await app.tap(find.byKey(const Key('auth.back')));
       expect(find.byType(LoginScreen), findsOneWidget);
 

@@ -127,6 +127,7 @@ class _PhoneEntryViewState extends ConsumerState<PhoneEntryView> {
                 LooklyPillButton(
                   key: const Key('phone.submit'),
                   label: 'Kod olish',
+                  large: true,
                   expand: true,
                   loading: busy,
                   onPressed: submit,

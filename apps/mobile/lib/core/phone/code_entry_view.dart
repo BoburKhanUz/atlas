@@ -145,6 +145,7 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
           LooklyPillButton(
             key: const Key('code.submit'),
             label: widget.submitLabel,
+            large: true,
             expand: true,
             loading: busy,
             onPressed: switchedOff ? null : _submit,

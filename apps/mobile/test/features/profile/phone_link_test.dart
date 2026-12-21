@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/auth_look.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import 'profile_fixtures.dart';
@@ -116,6 +117,18 @@ void main() {
       expect(size.width, greaterThanOrEqualTo(48), reason: key);
     }
     semantics.dispose();
+  });
+
+  testWidgets('the phone and code steps share the sign-in\'s look: a 40 pt title, the 56 pt violet pill', (
+    tester,
+  ) async {
+    useRoomyPhone(tester);
+    final t = _App(tester);
+    await t.start();
+    await t.openPhoneStep();
+    expectAuthLook(tester, pillKey: 'phone.submit');
+    await t.askCode();
+    expectAuthLook(tester, pillKey: 'code.submit');
   });
 
   group('the profile row', () {

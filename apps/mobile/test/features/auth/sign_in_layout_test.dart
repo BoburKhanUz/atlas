@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/auth_look.dart';
 import 'forgot_password_test.dart' show pumpSignedOut, settle, tap;
 
 /// Sign-in, registration and the password reset (the owner's mockup
@@ -118,6 +119,15 @@ void main() {
     final send = find.byKey(const Key('forgot.submit'));
     expect(tester.getSize(send).height, greaterThanOrEqualTo(56));
     expect(pillLook(tester, send).gradient, AtlasColors.violetPill);
+  });
+
+  testWidgets('registration shares the sign-in\'s look: a 40 pt title, the 56 pt violet pill', (tester) async {
+    useRoomyPhone(tester);
+    await pumpSignedOut(tester);
+    await openRegister(tester);
+    await tester.ensureVisible(find.byKey(const Key('register.submit')));
+    await tester.pump();
+    expectAuthLook(tester, pillKey: 'register.submit');
   });
 
   testWidgets('on a short phone the title drops to 32 pt so the form starts within the first screen', (tester) async {

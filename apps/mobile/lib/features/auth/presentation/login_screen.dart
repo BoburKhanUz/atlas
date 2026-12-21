@@ -60,7 +60,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         if (!didPop && !busy) toPhone();
       },
       child: AuthFormScaffold(
-        largeTitle: true,
         onBack: phoneFirst && !busy ? toPhone : null,
         // The mockup's name is narrower than the mark is wide: 132 pt under a
         // 112 pt mark on a 390 pt phone.

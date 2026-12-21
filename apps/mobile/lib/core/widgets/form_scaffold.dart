@@ -10,7 +10,7 @@ import 'lucide_icon.dart';
 import 'round_icon_button.dart';
 
 /// Shared layout of the sign-in, registration, password reset and re-consent
-/// screens (the owner's mockup `design/m5-sign-in.png`): the approved screens'
+/// screens, the SMS code step and linking a phone in the profile (the owner's mockup `design/m5-sign-in.png`): the approved screens'
 /// violet backdrop, an optional round back button (or a [header] in its
 /// place), [leading] (the Lookly mark, an icon tile or a picture), the title
 /// and the line under it centred, then [fields] on a white card (or on the
@@ -29,7 +29,6 @@ class AuthFormScaffold extends StatelessWidget {
     this.formKey,
     this.header,
     this.fieldsOnCard = true,
-    this.largeTitle = false,
   }) : assert(header == null || onBack == null, 'the header carries its own back button');
 
   final String title;
@@ -54,15 +53,9 @@ class AuthFormScaffold extends StatelessWidget {
   /// its name (registration, `design/m8-register-short.jpg`).
   final bool fieldsOnCard;
 
-  /// The e-mail sign-in and the password reset (`design/m5-sign-in.png`):
-  /// a 40 pt title, a darker and a little larger line under it, and more
-  /// room above the mark and around that line; on a short screen or at large
-  /// text only the darker line, so the form still starts within the first
-  /// screen.
-  final bool largeTitle;
-
-  /// A short screen or large text: the mark and the icon tile shrink so the
-  /// form starts within the first screen.
+  /// A short screen or large text: the mark and the icon tile shrink, and the
+  /// title (32 pt), the gutter and the card's padding stay tight, so the form
+  /// starts within the first screen.
   static bool compact(BuildContext context) =>
       MediaQuery.sizeOf(context).height < 700 || MediaQuery.textScalerOf(context).scale(10) > 13;
 
@@ -77,9 +70,11 @@ class AuthFormScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final bottom = MediaQuery.paddingOf(context).bottom;
-    // The mockup's room around the title, except on a short screen or at
-    // large text, where the form has to start within the first screen.
-    final roomy = largeTitle && !compact(context);
+    // `design/m5-sign-in.png` on every auth screen (owner, 2026-12-21): a
+    // 40 pt title, a darker and a little larger line under it, more room
+    // around them and a narrower gutter; on a short screen or at large text
+    // the tight layout, so the form starts within the first screen.
+    final roomy = !compact(context);
     // The mockup's card and pill reach closer to the screen's edges.
     final gutter = roomy ? AtlasSpacing.screen - 6 : AtlasSpacing.screen;
     final fieldColumn = Column(
@@ -105,10 +100,7 @@ class AuthFormScaffold extends StatelessWidget {
                           AtlasSpacing.md + 2,
                           AtlasSpacing.lg,
                         )
-                      : EdgeInsets.symmetric(
-                          horizontal: AtlasSpacing.md,
-                          vertical: compact(context) ? AtlasSpacing.sm : AtlasSpacing.lg - AtlasSpacing.xxs,
-                        ),
+                      : const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),
                   child: fieldColumn,
                 )
               : fieldColumn,
@@ -171,12 +163,10 @@ class AuthFormScaffold extends StatelessWidget {
                           child: Text(
                             subtitle,
                             textAlign: TextAlign.center,
-                            style: largeTitle
-                                ? text.bodyLarge?.copyWith(
-                                    color: AtlasColors.authFieldText,
-                                    fontSize: roomy ? 17 : null,
-                                  )
-                                : text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                            style: text.bodyLarge?.copyWith(
+                              color: AtlasColors.authFieldText,
+                              fontSize: roomy ? 17 : null,
+                            ),
                           ),
                         ),
                       ),
