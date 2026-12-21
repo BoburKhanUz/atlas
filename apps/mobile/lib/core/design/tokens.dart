@@ -119,8 +119,9 @@ abstract final class AtlasColors {
   /// lilac-white, top to bottom.
   static const signInGround = Color(0xFFFAF7FE);
 
-  /// The phone sign-in's quiet grey (its subtitle, the legal line, "yoki"):
-  /// neutral, as in the mockup; 5:1 on [signInGround].
+  /// The phone sign-in's quiet grey (its subtitle and the legal line):
+  /// neutral, as in the mockup; 5:1 on [signInGround]. Its "yoki" keeps the
+  /// shared divider's [textSecondary], as approved.
   static const signInQuiet = Color(0xFF6E6A78);
 
   /// The e-mail sign-in's fields on their card (`design/m5-sign-in.png`):

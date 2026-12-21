@@ -122,6 +122,10 @@ class Setup {
 }
 
 void main() {
+  // The wardrobe follows an analysing upload only while the app is in front
+  // (`ForegroundPoll` listens to the app's state): the app always has a
+  // binding, and so do these tests.
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('pick and prepare', () {
     test('a picked photo is prepared and gets ONE Idempotency-Key', () async {
       final s = Setup();

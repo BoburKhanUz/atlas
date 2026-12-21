@@ -181,6 +181,10 @@ JsonReply rateLimited([String? seconds]) =>
     JsonReply(429, errorBody('RATE_LIMITED'), headers: {'Retry-After': ?seconds});
 
 void main() {
+  // The wardrobe follows an analysing upload only while the app is in front
+  // (`ForegroundPoll` listens to the app's state): the app always has a
+  // binding, and so do these tests.
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('choosing', () {
     test('several photos: sent in order, one at a time, each with its own key and record', () async {
       final s = Setup(gallery: photos(3));

@@ -25,8 +25,8 @@ import '../data/wardrobe_repository.dart';
 import '../domain/wardrobe_item.dart';
 import '../domain/wardrobe_upload.dart';
 import '../providers.dart';
-import 'add_item_controller.dart' show RejectReason;
 import 'item_images.dart';
+import 'upload_steps.dart' show RejectReason;
 import 'wardrobe_list_controller.dart';
 import 'wardrobe_messages.dart';
 

@@ -9,6 +9,7 @@ import 'package:atlas_mobile/features/wardrobe/presentation/uploads_controller.d
 import 'package:atlas_mobile/features/wardrobe/presentation/wardrobe_messages.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -452,6 +453,64 @@ void main() {
     expect(u.reads, reads + 1);
     expect(u.shown, ['new-1']);
     u.end();
+  });
+
+  group('while the app is not in front', () {
+    void away(WidgetTester tester) {
+      for (final s in [AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    void back(WidgetTester tester) {
+      for (final s in [AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    }
+
+    testWidgets('nothing is read, however long; back in front, one read at once, then the waits from the first', (
+      tester,
+    ) async {
+      final u = Uploads(tester);
+      addTearDown(() => back(tester));
+      await u.start();
+      u.h.backend.script(P.uploads, [
+        for (var i = 0; i < 4; i++) listed([analysing]),
+      ]);
+      await u.accept();
+      await u.wait(UploadsController.firstWait);
+      expect(u.reads, 2, reason: 'read while in front');
+      away(tester);
+      await u.wait(const Duration(hours: 1));
+      expect(u.reads, 2, reason: 'a phone in a pocket asks nothing');
+      back(tester);
+      await u.flush();
+      expect(u.reads, 3, reason: 'back in front: read at once');
+      await u.wait(UploadsController.firstWait);
+      expect(u.reads, 4, reason: 'the waits start again from the first');
+      u.end();
+    });
+
+    testWidgets('a photo accepted while the app is already not in front is read only once it is back', (tester) async {
+      final u = Uploads(tester);
+      addTearDown(() => back(tester));
+      await u.start();
+      away(tester);
+      u.h.backend.script(P.uploads, [listed(const [])]);
+      u.h.backend.script('${P.wardrobe}/new-1', [
+        JsonReply(200, {'item': itemJson('new-1')}),
+      ]);
+      await u.accept();
+      await u.wait(const Duration(minutes: 10));
+      expect(u.reads, 1, reason: 'only the first read, when the wardrobe opened');
+      back(tester);
+      await u.flush();
+      expect(u.reads, 2);
+      expect(u.items, contains('new-1'));
+      await u.wait(const Duration(minutes: 5));
+      expect(u.reads, 2, reason: 'nothing analysing: no more reads');
+      u.end();
+    });
   });
 
   testWidgets('sign-out: nothing is shown and nothing more is read', (tester) async {

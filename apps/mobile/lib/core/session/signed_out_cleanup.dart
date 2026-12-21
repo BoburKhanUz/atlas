@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' show PaintingBinding;
 
+import '../share/share_sheet.dart';
 import 'auth_state.dart';
 import 'providers.dart';
 
@@ -17,17 +20,22 @@ final clearDecodedPicturesProvider = Provider<void Function()>((ref) => clearDec
 
 /// Whenever the session ends (signed out, expired, revoked, the account
 /// deleted), the pictures of the account that was signed in are dropped
-/// from memory, so that the next person on this phone never sees them.
+/// from memory, and a shared outfit picture still on the phone is deleted,
+/// so that the next person on this phone never sees them.
 /// The tokens are deleted by the session itself; the per-user keys
 /// (`LocalUserData`) stay, because they are keyed by the user's id.
 final signedOutCleanupProvider = Provider<void>((ref) {
   final session = ref.watch(sessionControllerProvider);
   final clear = ref.watch(clearDecodedPicturesProvider);
+  final clearShared = ref.watch(clearSharedPicturesProvider);
   bool signedOut(AuthState s) => s is Unauthenticated || s is SessionExpired;
   var wasSignedOut = signedOut(session.state);
   void heard() {
     final now = signedOut(session.state);
-    if (now && !wasSignedOut) clear();
+    if (now && !wasSignedOut) {
+      clear();
+      unawaited(clearShared());
+    }
     wasSignedOut = now;
   }
 

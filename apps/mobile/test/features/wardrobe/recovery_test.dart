@@ -83,6 +83,10 @@ class Flow {
 }
 
 void main() {
+  // The wardrobe follows an analysing upload only while the app is in front
+  // (`ForegroundPoll` listens to the app's state): the app always has a
+  // binding, and so do these tests.
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('recovery store', () {
     test('per user: one user never sees another user\'s record', () async {
       final kv = MemorySecureStore();

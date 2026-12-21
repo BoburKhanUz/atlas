@@ -4,6 +4,7 @@ import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/providers.dart';
 import 'package:atlas_mobile/core/session/signed_out_cleanup.dart';
+import 'package:atlas_mobile/core/share/share_sheet.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -15,15 +16,18 @@ void main() {
   late SessionHarness h;
   late ProviderContainer container;
   late int clears;
+  late int sharedClears;
 
   setUp(() async {
     h = SessionHarness();
     await h.session.restore();
     clears = 0;
+    sharedClears = 0;
     container = ProviderContainer(
       overrides: [
         sessionControllerProvider.overrideWithValue(h.session),
         clearDecodedPicturesProvider.overrideWithValue(() => clears++),
+        clearSharedPicturesProvider.overrideWithValue(() async => sharedClears++),
       ],
     );
     addTearDown(container.dispose);
@@ -39,12 +43,15 @@ void main() {
   test('signing in keeps the pictures; signing out drops them once', () async {
     await signIn();
     expect(clears, 0);
+    expect(sharedClears, 0);
     h.backend.script(P.logout, [
       JsonReply(200, {'ok': true}),
     ]);
     await h.session.logout();
     expect(h.session.state, const Unauthenticated(SignedOutReason.loggedOut));
     expect(clears, 1);
+    // A shared outfit picture still on the phone is deleted too.
+    expect(sharedClears, 1);
   });
 
   test('every sign-out of the same run drops the pictures of that account', () async {
@@ -65,6 +72,7 @@ void main() {
     await h.session.ensureAccess();
     expect(h.session.state, const SessionExpired(SignedOutReason.expired));
     expect(clears, 1);
+    expect(sharedClears, 1);
   });
 
   testWidgets('the app itself drops the pictures when the session ends', (tester) async {

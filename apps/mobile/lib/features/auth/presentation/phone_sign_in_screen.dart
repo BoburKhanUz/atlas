@@ -19,7 +19,7 @@ import 'sign_in_options.dart';
 import 'signed_out_notice.dart';
 
 /// The phone sign-in's first step, laid out as the owner's mockup
-/// `design/m8-phone-sign-in.jpg`: on a white page fading to lilac, the
+/// `design/m8-phone-sign-in.jpg`: on one even lilac-white page, the
 /// Lookly logo, the phone picture, "Telefon raqam bilan kirish" and the line
 /// under it, the number after `+998 ⌄`, "Kod olish", "yoki", "Email bilan
 /// kirish" and the legal line. While SMS sign-in is on it is the first screen

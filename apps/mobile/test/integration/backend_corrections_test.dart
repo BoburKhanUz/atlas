@@ -74,6 +74,12 @@ ProviderContainer _appRun(Device d, {String name = 'IMG_0042.HEIC'}) {
 }
 
 void main() {
+  // The wardrobe follows an analysing upload only while the app is in front
+  // (`ForegroundPoll` listens to the app's state): the app always has a
+  // binding, and so do these tests.
+  TestWidgetsFlutterBinding.ensureInitialized();
+  // The test binding fakes HTTP; restore real networking for the backend.
+  HttpOverrides.global = null;
   group('real backend: corrections', skip: _base == null ? 'set ATLAS_IT_BASE_URL to run' : null, () {
     test('PATCH a field → one correction logged, wasCorrected, GET shows it; confidences unchanged', () async {
       final d = await registered();

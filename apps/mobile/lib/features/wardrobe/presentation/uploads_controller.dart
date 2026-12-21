@@ -6,10 +6,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/foreground_poll.dart';
 import '../../../core/session/providers.dart';
 import '../domain/wardrobe_upload.dart';
 import '../providers.dart';
-import 'add_item_controller.dart' show RejectReason;
+import 'upload_steps.dart' show RejectReason;
 
 @immutable
 class UploadsState {
@@ -48,8 +49,9 @@ class UploadsController extends Notifier<UploadsState> {
   static const firstWait = Duration(seconds: 2);
   static const lastWait = Duration(seconds: 30);
 
-  Timer? _timer;
-  Duration _wait = firstWait;
+  /// The reads while an upload is analysing; none while the app is not in
+  /// front (a worker that is down must not keep a phone in a pocket busy).
+  late final _poll = ForegroundPoll(first: firstWait, last: lastWait, read: () => unawaited(_read()));
 
   /// Counts the changes made here (an accepted upload, a retry, a delete): a
   /// read that started before the latest one is not applied.
@@ -68,13 +70,11 @@ class UploadsController extends Notifier<UploadsState> {
     ref.watch(userDataReloadsProvider); // read again after the maintenance mode
     // A new user (or a reload) starts afresh; a read of the earlier one is
     // not applied (its ref is no longer mounted).
-    _timer?.cancel();
-    _timer = null;
-    _wait = firstWait;
+    _poll.stop();
     _version++;
     _done.clear();
     _noticed.clear();
-    ref.onDispose(() => _timer?.cancel());
+    ref.onDispose(_poll.stop);
     if (userId != null) Future.microtask(_read);
     return const UploadsState();
   }
@@ -87,7 +87,7 @@ class UploadsController extends Notifier<UploadsState> {
   void accepted(WardrobeUpload upload) {
     _version++;
     _take(upload);
-    _wait = firstWait;
+    _poll.restart();
     _schedule();
   }
 
@@ -145,8 +145,7 @@ class UploadsController extends Notifier<UploadsState> {
   }
 
   Future<void> _read() async {
-    _timer?.cancel();
-    _timer = null;
+    _poll.cancel(); // this read replaces the one due; it schedules the next
     final version = _version;
     try {
       final listed = await ref.read(wardrobeRepositoryProvider).uploads();
@@ -192,18 +191,15 @@ class UploadsController extends Notifier<UploadsState> {
     }
   }
 
-  /// While an upload is analysing, the next read after the current wait
-  /// (which then grows); otherwise none, and the next starts from the first.
+  /// While an upload is analysing, the next read (the poll pauses while the
+  /// app is not in front); otherwise none, and the next starts from the
+  /// first wait.
   void _schedule() {
-    _timer?.cancel();
-    _timer = null;
     if (!state.analysing) {
-      _wait = firstWait;
+      _poll.stop();
       return;
     }
-    _timer = Timer(_wait, () => unawaited(_read()));
-    final doubled = _wait * 2;
-    _wait = doubled > lastWait ? lastWait : doubled;
+    _poll.next();
   }
 
   /// Reads the item upload [id] became and puts it in the wardrobe.

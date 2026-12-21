@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show AppLifecycleListener, AppLifecycleState, WidgetsBinding;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/app_policy/app_policy.dart';
@@ -9,6 +8,7 @@ import '../../../core/app_policy/providers.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/foreground_poll.dart';
 import '../../../core/network/idempotency_key.dart';
 import '../../../core/network/request_outcome.dart';
 import '../../../core/weather/domain/weather.dart';
@@ -202,17 +202,8 @@ class ChatController extends Notifier<ChatState> {
   /// The request whose outcome is unknown (never shown, never logged).
   _Outgoing? _unknown;
 
-  Timer? _timer;
-  Duration _wait = firstWait;
-
-  /// Pauses the reads while the app is not in front; only while they run.
-  AppLifecycleListener? _lifecycle;
-
-  /// The app is not in front (hidden, paused): no reads.
-  var _background = false;
-
-  /// A read was due while the app was not in front: read on return.
-  var _paused = false;
+  /// The reads while an answer is prepared.
+  late final _poll = ForegroundPoll(first: firstWait, last: lastWait, read: () => unawaited(_read()));
 
   /// Counts the changes made here (a message accepted, a retry, a saved
   /// outfit, a refresh): a read that started before the latest one is not
@@ -221,10 +212,7 @@ class ChatController extends Notifier<ChatState> {
 
   @override
   ChatState build() {
-    ref.onDispose(() {
-      _timer?.cancel();
-      _lifecycle?.dispose();
-    });
+    ref.onDispose(_poll.stop);
     if (key == newChatKey) return const ChatState(status: ChatStatus.ready);
     Future.microtask(() => _load(key));
     return ChatState(conversationId: key);
@@ -319,7 +307,7 @@ class ChatController extends Notifier<ChatState> {
       // A replay may give back a message already answered (or failed): the
       // conversation is read for its answer; otherwise the reads begin.
       if (r.message.answering) {
-        _wait = firstWait;
+        _poll.restart();
         _schedule();
       } else {
         unawaited(_read());
@@ -422,7 +410,7 @@ class ChatController extends Notifier<ChatState> {
         messages: [for (final m in state.messages) m.id == messageId ? r.message : m],
         followFailure: () => null,
       );
-      _wait = firstWait;
+      _poll.restart();
       _schedule();
     } catch (error, stack) {
       final f = failureOf(error, stack);
@@ -440,62 +428,19 @@ class ChatController extends Notifier<ChatState> {
     }
   }
 
-  /// While an answer is prepared here, the next read after the current wait
-  /// (which then grows); otherwise none, and the next starts from the first.
+  /// While an answer is prepared here, the next read (the poll pauses while
+  /// the app is not in front); otherwise none, and the next starts from the
+  /// first wait.
   void _schedule() {
-    _timer?.cancel();
-    _timer = null;
     if (!ref.mounted ||
         state.status != ChatStatus.ready ||
         state.conversationId == null ||
         !state.answering ||
         state.followFailure != null) {
-      _wait = firstWait;
-      _paused = false;
-      _background = false;
-      _lifecycle?.dispose();
-      _lifecycle = null;
+      _poll.stop();
       return;
     }
-    if (_lifecycle == null) {
-      _lifecycle = AppLifecycleListener(onStateChange: _lifecycleChanged);
-      // The listener hears changes only from now on: start from where the app is.
-      _background = switch (WidgetsBinding.instance.lifecycleState) {
-        AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached => true,
-        _ => false,
-      };
-    }
-    if (_background) {
-      _paused = true;
-      return;
-    }
-    _timer = Timer(_wait, () {
-      _timer = null;
-      unawaited(_read());
-    });
-    final doubled = _wait * 2;
-    _wait = doubled > lastWait ? lastWait : doubled;
-  }
-
-  /// Not in front (hidden, paused): no reads; back in front: one at once,
-  /// then the waits start again from the first.
-  void _lifecycleChanged(AppLifecycleState s) {
-    switch (s) {
-      case AppLifecycleState.hidden || AppLifecycleState.paused || AppLifecycleState.detached:
-        _background = true;
-        if (_timer == null) return;
-        _timer!.cancel();
-        _timer = null;
-        _paused = true;
-      case AppLifecycleState.resumed:
-        _background = false;
-        if (!_paused) return;
-        _paused = false;
-        _wait = firstWait;
-        unawaited(_read());
-      case AppLifecycleState.inactive:
-        break;
-    }
+    _poll.next();
   }
 
   /// Reads the conversation as the server has it and shows it, unless a
