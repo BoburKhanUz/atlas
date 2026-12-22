@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design/tokens.dart';
-import '../../../core/widgets/lucide_icon.dart';
-import '../domain/auth_validators.dart';
+import '../design/tokens.dart';
+import '../widgets/lucide_icon.dart';
+import 'new_password_rules.dart';
 
 /// The new password's rules under its field, ticked while the user types
-/// ("Kamida 8 ta belgi", "Harf va raqam"; the owner's mockup
-/// `design/m8-register-short.jpg`).
+/// ("Kamida 8 ta belgi", "Harf va raqam"; the owner's mockups
+/// `design/m8-register-short.jpg`, `design/m8-password-change.jpg`).
 class PasswordRules extends StatelessWidget {
   const PasswordRules({super.key, required this.controller});
 

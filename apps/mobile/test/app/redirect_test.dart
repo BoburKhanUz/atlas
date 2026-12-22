@@ -22,12 +22,14 @@ const _allStates = <AuthState>[AuthRestoring(), ..._signedOut, ..._signedIn];
 const _tabs = [AtlasRoutes.home, AtlasRoutes.wardrobe, AtlasRoutes.outfits, AtlasRoutes.stylist, AtlasRoutes.profile];
 const _legal = [AtlasRoutes.privacy, AtlasRoutes.terms];
 
-/// The signed-out screens: e-mail sign-in, registration, the reset link, and
-/// the phone sign-in's two steps (M8).
+/// The signed-out screens: e-mail sign-in, registration and its e-mail code,
+/// the password reset and its code (B9), and the phone sign-in's two steps (M8).
 const _authPages = [
   AtlasRoutes.login,
   AtlasRoutes.register,
+  AtlasRoutes.registerCode,
   AtlasRoutes.forgotPassword,
+  AtlasRoutes.forgotPasswordCode,
   AtlasRoutes.phoneSignIn,
   AtlasRoutes.phoneSignInCode,
 ];
@@ -41,7 +43,17 @@ const _allLocations = [
   ..._tabs,
   ..._legal,
   AtlasRoutes.profileDelete,
+  AtlasRoutes.profilePassword,
+  AtlasRoutes.profilePasswordReset,
+  AtlasRoutes.profilePasswordResetCode,
   '/wardrobe-item/abc',
+];
+
+/// The password change and its reset by code, from the profile (B9).
+const _passwordPages = [
+  AtlasRoutes.profilePassword,
+  AtlasRoutes.profilePasswordReset,
+  AtlasRoutes.profilePasswordResetCode,
 ];
 
 /// The user may use the app (no changed legal texts to accept): onboarding decides.
@@ -135,7 +147,7 @@ void main() {
         for (final loc in [AtlasRoutes.splash, ..._authPages, AtlasRoutes.onboarding, AtlasRoutes.consent]) {
           expect(_target(s, _ok, OnboardingStatus.notRequired, loc), AtlasRoutes.home);
         }
-        for (final loc in [..._tabs, ..._legal, AtlasRoutes.profileDelete, '/wardrobe-item/abc']) {
+        for (final loc in [..._tabs, ..._legal, AtlasRoutes.profileDelete, ..._passwordPages, '/wardrobe-item/abc']) {
           expect(authRedirect(s, _ok, OnboardingStatus.notRequired, loc), isNull);
         }
       }

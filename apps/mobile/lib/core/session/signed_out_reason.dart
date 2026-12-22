@@ -35,4 +35,8 @@ enum SignedOutReason {
   /// 403 ACCOUNT_BLOCKED: an admin blocked the account and ended its
   /// sessions (docs/plan/B8.md, D5).
   blocked,
+
+  /// The password was reset with an e-mailed code (B9): the server signed
+  /// out every session of the account; the user signs in with the new one.
+  passwordReset,
 }

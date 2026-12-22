@@ -393,9 +393,11 @@ void main() {
           'PHONE_CODE_EXPIRED',
           'PHONE_IN_USE',
           'SMS_UNAVAILABLE',
+          'EMAIL_CODE_INVALID',
+          'EMAIL_CODE_EXPIRED',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 40); // 39 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 42); // 41 contract codes + unknown_default_open_api
     });
   });
 }

@@ -3,11 +3,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
 
-/// The six boxes of an SMS code (the owner's mockup
-/// `design/m8-sms-code-error.jpg`). One real text field lies over the boxes,
-/// invisible, so typing, pasting and the keyboard's one-time-code
-/// suggestion all work as in any field; the boxes only draw its digits.
-/// [rejected] draws them red (the server said the code is wrong).
+/// The six boxes of a code sent by SMS or e-mail (the owner's mockups
+/// `design/m8-sms-code-error.jpg`, `design/m8-email-code.jpg`). One real
+/// text field lies over the boxes, invisible, so typing, pasting and the
+/// keyboard's one-time-code suggestion all work as in any field; the boxes
+/// only draw its digits: a typed one on lavender, the next one outlined in
+/// violet. [rejected] draws them red (the server said the code is wrong).
 class CodeBoxes extends StatelessWidget {
   const CodeBoxes({
     super.key,
@@ -17,9 +18,13 @@ class CodeBoxes extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.fieldKey,
+    this.label = 'SMS kod',
   });
 
   static const length = 6;
+
+  /// What a screen reader calls the field ("SMS kod", "Email kod").
+  final String label;
 
   final TextEditingController controller;
   final bool rejected;
@@ -80,7 +85,7 @@ class CodeBoxes extends StatelessWidget {
               filled: false,
               counterText: '',
               contentPadding: EdgeInsets.zero,
-              labelText: 'SMS kod',
+              labelText: label,
               floatingLabelBehavior: FloatingLabelBehavior.never,
               labelStyle: const TextStyle(color: Colors.transparent, fontSize: 1),
               errorText: rejected ? 'Kod noto‘g‘ri' : null,
@@ -106,6 +111,8 @@ class _Box extends StatelessWidget {
         ? AtlasColors.error
         : current
         ? AtlasColors.accentBright
+        : digit != null
+        ? AtlasColors.authFieldLine
         : AtlasColors.hairline;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 52),
@@ -114,7 +121,11 @@ class _Box extends StatelessWidget {
         child: AnimatedContainer(
           duration: AtlasMotion.of(context, AtlasMotion.fast),
           decoration: BoxDecoration(
-            color: rejected ? AtlasColors.errorSoft : AtlasColors.surface,
+            color: rejected
+                ? AtlasColors.errorSoft
+                : digit != null
+                ? AtlasColors.authFieldFill
+                : AtlasColors.surface,
             borderRadius: BorderRadius.circular(AtlasRadii.lg),
             border: Border.all(color: border, width: rejected || current ? 2 : 1.5),
           ),
@@ -131,4 +142,30 @@ class _Box extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Why the server refused the typed code, under the boxes in red ("Kod
+/// noto‘g‘ri. Yana 4 marta urinib ko‘rishingiz mumkin."), announced to a
+/// screen reader.
+class CodeRejectedMessage extends StatelessWidget {
+  const CodeRejectedMessage(this.message, {super.key, this.textKey});
+
+  final String message;
+
+  /// The key of the text itself.
+  final Key? textKey;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: AtlasSpacing.sm),
+    child: Semantics(
+      liveRegion: true,
+      child: Text(
+        message,
+        key: textKey,
+        textAlign: TextAlign.center,
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.error),
+      ),
+    ),
+  );
 }

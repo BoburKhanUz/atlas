@@ -51,6 +51,8 @@ const _contract = <(String, int, ApiErrorKind, bool)>[
   ('PHONE_CODE_EXPIRED', 400, ApiErrorKind.invalidRequest, false),
   ('PHONE_IN_USE', 409, ApiErrorKind.conflict, false),
   ('SMS_UNAVAILABLE', 503, ApiErrorKind.server, true),
+  ('EMAIL_CODE_INVALID', 400, ApiErrorKind.invalidRequest, false),
+  ('EMAIL_CODE_EXPIRED', 400, ApiErrorKind.invalidRequest, false),
 ];
 
 Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> headers = const {}}) => Response<dynamic>(
@@ -61,7 +63,7 @@ Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> hea
 );
 
 void main() {
-  test('the mapper knows exactly the 39 contract codes', () {
+  test('the mapper knows exactly the 41 contract codes', () {
     expect(
       ApiErrorCode.values.where((c) => c != ApiErrorCode.unknown).map((c) => c.wire).toSet(),
       _contract.map((c) => c.$1).toSet(),
@@ -84,6 +86,18 @@ void main() {
     ]) {
       final f = ApiErrorMapper.fromResponse(_resp(status, errorBody(code))) as ApiHttpFailure;
       expect(f.code.wire, code);
+      expect(f.userMessage, text, reason: code);
+    }
+  });
+
+  test('the e-mail code\'s codes read like the SMS code\'s (B9)', () {
+    for (final (code, text) in [
+      ('EMAIL_CODE_INVALID', 'Kod noto‘g‘ri. Qayta urinib ko‘ring.'),
+      ('EMAIL_CODE_EXPIRED', 'Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang.'),
+    ]) {
+      final f = ApiErrorMapper.fromResponse(_resp(400, errorBody(code))) as ApiHttpFailure;
+      expect(f.code.wire, code);
+      expect(f.code.kind, ApiErrorKind.invalidRequest);
       expect(f.userMessage, text, reason: code);
     }
   });

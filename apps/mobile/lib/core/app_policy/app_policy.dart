@@ -66,25 +66,38 @@ enum AppFeature {
   /// the profile (M8). Unlike the others it is off until the server says it
   /// is on: hidden, not shown with a notice.
   smsSignIn,
+
+  /// Registration asks for a code e-mailed to the address (B9). Off until
+  /// the server says it is on, like [smsSignIn]; while off, registration
+  /// sends no code.
+  emailVerification,
 }
 
 /// Which [AppFeature]s are on.
 @immutable
 class AppFeatures {
-  const AppFeatures({this.stylist = true, this.colorProfile = true, this.smsSignIn = false});
+  const AppFeatures({
+    this.stylist = true,
+    this.colorProfile = true,
+    this.smsSignIn = false,
+    this.emailVerification = false,
+  });
 
   /// What the app assumes until the server answers, and what an answer
-  /// without `features` means: the sections on, SMS sign-in off.
+  /// without `features` means: the sections on, SMS sign-in and the e-mail
+  /// code off.
   static const defaults = AppFeatures();
 
   final bool stylist;
   final bool colorProfile;
   final bool smsSignIn;
+  final bool emailVerification;
 
   bool isOn(AppFeature feature) => switch (feature) {
     AppFeature.stylist => stylist,
     AppFeature.colorProfile => colorProfile,
     AppFeature.smsSignIn => smsSignIn,
+    AppFeature.emailVerification => emailVerification,
   };
 
   /// The same with [feature] off.
@@ -92,6 +105,7 @@ class AppFeatures {
     stylist: stylist && feature != AppFeature.stylist,
     colorProfile: colorProfile && feature != AppFeature.colorProfile,
     smsSignIn: smsSignIn && feature != AppFeature.smsSignIn,
+    emailVerification: emailVerification && feature != AppFeature.emailVerification,
   );
 
   @override
@@ -99,11 +113,14 @@ class AppFeatures {
       other is AppFeatures &&
       other.stylist == stylist &&
       other.colorProfile == colorProfile &&
-      other.smsSignIn == smsSignIn;
+      other.smsSignIn == smsSignIn &&
+      other.emailVerification == emailVerification;
 
   @override
-  int get hashCode => Object.hash(stylist, colorProfile, smsSignIn);
+  int get hashCode => Object.hash(stylist, colorProfile, smsSignIn, emailVerification);
 
   @override
-  String toString() => 'AppFeatures(stylist: $stylist, colorProfile: $colorProfile, smsSignIn: $smsSignIn)';
+  String toString() =>
+      'AppFeatures(stylist: $stylist, colorProfile: $colorProfile, smsSignIn: $smsSignIn, '
+      'emailVerification: $emailVerification)';
 }

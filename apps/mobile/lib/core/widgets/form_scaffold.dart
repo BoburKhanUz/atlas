@@ -10,16 +10,19 @@ import 'lucide_icon.dart';
 import 'round_icon_button.dart';
 
 /// Shared layout of the sign-in, registration, password reset and re-consent
-/// screens, the SMS code step and linking a phone in the profile (the owner's mockup `design/m5-sign-in.png`): the approved screens'
-/// violet backdrop, an optional round back button (or a [header] in its
-/// place), [leading] (the Lookly mark or an `AuthIllustration`), the title
-/// and the line under it centred, then [fields] on a white card (or on the
-/// page itself, [fieldsOnCard] false) and [children] below them. With
-/// [formKey] the fields and the children are one form.
+/// screens, the SMS and e-mail code steps, linking a phone and changing the
+/// password in the profile (the owner's mockup `design/m5-sign-in.png`): the
+/// approved screens' violet backdrop, an optional round back button (or a
+/// [header] in its place), [leading] (the Lookly mark or an
+/// `AuthIllustration`), the title and the line under it centred, then
+/// [fields] on a white card (or on the page itself, [fieldsOnCard] false)
+/// and [children] below them. With [formKey] the fields and the children
+/// are one form. A screen whose title is in its [header] ([AuthTitleHeader])
+/// has no [title]; one with nothing to say under it has no subtitle.
 class AuthFormScaffold extends StatelessWidget {
   const AuthFormScaffold({
     super.key,
-    required this.title,
+    this.title,
     this.subtitle,
     this.subtitleSpan,
     this.subtitleKey,
@@ -32,9 +35,10 @@ class AuthFormScaffold extends StatelessWidget {
     this.header,
     this.fieldsOnCard = true,
   }) : assert(header == null || onBack == null, 'the header carries its own back button'),
-       assert((subtitle == null) != (subtitleSpan == null), 'one subtitle: plain or with styled parts');
+       assert(subtitle == null || subtitleSpan == null, 'one subtitle: plain or with styled parts');
 
-  final String title;
+  /// The large title above the line; null when the [header] carries it.
+  final String? title;
 
   /// The line under the title, or [subtitleSpan] when part of it stands out
   /// (the SMS code screen's number in bold).
@@ -152,34 +156,41 @@ class AuthFormScaffold extends StatelessWidget {
                       else
                         SizedBox(height: roomy ? AtlasSpacing.xl + 2 : AtlasSpacing.lg),
                       if (leading case final l?) ...[const SizedBox(height: AtlasSpacing.sm), Center(child: l)],
-                      SizedBox(height: header == null ? AtlasSpacing.lg : AtlasSpacing.sm),
-                      FittedTitle(
-                        title,
-                        textAlign: TextAlign.center,
-                        style: text.headlineMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: AtlasColors.ink,
-                          fontSize: roomy ? 40 : 32,
-                          letterSpacing: -0.6,
+                      if (title case final title?) ...[
+                        SizedBox(height: header == null ? AtlasSpacing.lg : AtlasSpacing.sm),
+                        FittedTitle(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: text.headlineMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: AtlasColors.ink,
+                            fontSize: roomy ? 40 : 32,
+                            letterSpacing: -0.6,
+                          ),
                         ),
-                      ),
-                      SizedBox(height: roomy ? AtlasSpacing.sm : AtlasSpacing.xs),
-                      // Narrower than the form, so two lines come out balanced.
-                      Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 340),
-                          child: Text.rich(
-                            subtitleSpan ?? TextSpan(text: subtitle),
-                            key: subtitleKey,
-                            textAlign: TextAlign.center,
-                            style: text.bodyLarge?.copyWith(
-                              color: AtlasColors.authFieldText,
-                              fontSize: roomy ? 17 : null,
+                        SizedBox(height: roomy ? AtlasSpacing.sm : AtlasSpacing.xs),
+                      ] else
+                        // The line under the picture (the reset by code), or
+                        // the fields under the header (the password change).
+                        SizedBox(height: leading == null ? AtlasSpacing.lg : AtlasSpacing.md),
+                      if (subtitle != null || subtitleSpan != null)
+                        // Narrower than the form, so two lines come out balanced.
+                        Center(
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 340),
+                            child: Text.rich(
+                              subtitleSpan ?? TextSpan(text: subtitle),
+                              key: subtitleKey,
+                              textAlign: TextAlign.center,
+                              style: text.bodyLarge?.copyWith(
+                                color: AtlasColors.authFieldText,
+                                fontSize: roomy ? 17 : null,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      SizedBox(height: roomy ? AtlasSpacing.lg + 3 : AtlasSpacing.lg),
+                      if (title != null || subtitle != null || subtitleSpan != null)
+                        SizedBox(height: roomy ? AtlasSpacing.lg + 3 : AtlasSpacing.lg),
                       ?notice,
                       body,
                     ],
@@ -274,20 +285,72 @@ class AuthLogoHeader extends StatelessWidget {
           if (back)
             Align(
               alignment: Alignment.centerLeft,
-              // Dimmed while it does nothing (a request runs), as the round
-              // back button is.
-              child: Opacity(
-                opacity: onBack == null ? 0.5 : 1,
-                child: IconButton(
-                  key: const Key('auth.back'),
-                  tooltip: 'Orqaga',
-                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                  icon: const LucideIcon(LucideGlyph.chevronLeft, size: 30, color: AtlasColors.ink),
-                  onPressed: onBack,
-                ),
-              ),
+              child: _AuthBackButton(onBack: onBack),
             ),
           AtlasLogo(key: logoKey, size: AuthFormScaffold.logoSize(context)),
+        ],
+      ),
+    );
+  }
+}
+
+/// The auth screens' back chevron: 48 pt to tap, dimmed while it does
+/// nothing (a request runs), as the round back button is.
+class _AuthBackButton extends StatelessWidget {
+  const _AuthBackButton({required this.onBack});
+
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: onBack == null ? kAtlasDisabledOpacity : 1,
+      child: IconButton(
+        key: const Key('auth.back'),
+        tooltip: 'Orqaga',
+        constraints: const BoxConstraints(minWidth: kAtlasMinTouchTarget, minHeight: kAtlasMinTouchTarget),
+        icon: const LucideIcon(LucideGlyph.chevronLeft, size: AtlasAuthHeader.chevron, color: AtlasColors.ink),
+        onPressed: onBack,
+      ),
+    );
+  }
+}
+
+/// The top row of a screen whose title is short and stays at the top (the
+/// owner's mockups `design/m8-password-reset-code.jpg`,
+/// `design/m8-password-change.jpg`): the back chevron at the left, as on
+/// [AuthLogoHeader], and [title] centred in bold. A long title at large
+/// text takes a second line rather than running under the chevron.
+class AuthTitleHeader extends StatelessWidget {
+  const AuthTitleHeader({super.key, required this.title, required this.onBack, this.titleKey});
+
+  final String title;
+  final VoidCallback? onBack;
+  final Key? titleKey;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: AtlasSpacing.xxl + AtlasSpacing.xs),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            left: 0,
+            top: 0,
+            bottom: 0,
+            child: Center(child: _AuthBackButton(onBack: onBack)),
+          ),
+          // Clear of the chevron on both sides, so the title stays centred.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxl + AtlasSpacing.xxs),
+            child: FittedTitle(
+              title,
+              key: titleKey,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge?.merge(AtlasType.headerTitle) ?? AtlasType.headerTitle,
+            ),
+          ),
         ],
       ),
     );
@@ -338,10 +401,17 @@ class PasswordFormField extends StatefulWidget {
     this.onFieldSubmitted,
     this.textInputAction = TextInputAction.done,
     this.onPage = false,
+    this.errorText,
+    this.onChanged,
   });
 
   /// On the page under its name ([AuthLabelledField]): no label inside.
   final bool onPage;
+
+  /// The server's refusal of this field, shown under it as a failed check
+  /// is (e.g. "Hozirgi parol noto‘g‘ri."); null when there is none.
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
   final TextEditingController controller;
   final FormFieldValidator<String> validator;
   final Iterable<String> autofillHints;
@@ -376,6 +446,8 @@ class _PasswordFormFieldState extends State<PasswordFormField> {
       autofillHints: widget.autofillHints,
       textInputAction: widget.textInputAction,
       onFieldSubmitted: widget.onFieldSubmitted,
+      onChanged: widget.onChanged,
+      forceErrorText: widget.errorText,
       decoration:
           authFieldDecoration(
             label: widget.onPage ? null : 'Parol',
@@ -453,10 +525,10 @@ class AuthTextLink extends StatelessWidget {
 }
 
 /// How an [AuthNotice] reads: a failure, information (the session ended),
-/// or something done (the reset link was sent).
+/// or something done (the password was reset).
 enum AuthNoticeTone { error, info, success }
 
-/// An inline message above the form (session ended, request failed, link sent).
+/// An inline message above the form (session ended, request failed, password reset).
 class AuthNotice extends StatelessWidget {
   const AuthNotice({super.key, required this.message, this.tone = AuthNoticeTone.error, this.footer});
 

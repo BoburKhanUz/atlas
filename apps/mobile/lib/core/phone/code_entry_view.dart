@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,9 +5,10 @@ import '../design/tokens.dart';
 import '../format/uz_phone.dart';
 import '../support/support_contacts.dart';
 import '../widgets/auth_illustration.dart';
+import '../widgets/code_boxes.dart';
 import '../widgets/form_scaffold.dart';
 import '../widgets/lookly_pill_button.dart';
-import 'code_boxes.dart';
+import '../widgets/resend_code_link.dart';
 import 'phone_code_flow.dart';
 
 /// The code step (the owner's mockup `design/m8-sms-code-error.jpg`): the
@@ -31,30 +30,11 @@ class CodeEntryView extends ConsumerStatefulWidget {
 
 class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
   final _code = TextEditingController();
-  Timer? _tick;
-
-  @override
-  void initState() {
-    super.initState();
-    _startTicking();
-  }
 
   @override
   void dispose() {
-    _tick?.cancel();
     _code.dispose();
     super.dispose();
-  }
-
-  /// Redraws every second while the resend countdown runs.
-  void _startTicking() {
-    _tick?.cancel();
-    if (ref.read(widget.flow.notifier).resendWait() == Duration.zero) return;
-    _tick = Timer.periodic(const Duration(seconds: 1), (t) {
-      if (!mounted) return t.cancel();
-      setState(() {});
-      if (ref.read(widget.flow.notifier).resendWait() == Duration.zero) t.cancel();
-    });
   }
 
   Future<void> _submit() => ref.read(widget.flow.notifier).verify(_code.text);
@@ -64,24 +44,25 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
     widget.onChangeNumber();
   }
 
-  Future<void> _resend() async {
-    await ref.read(widget.flow.notifier).resend();
-    if (mounted) _startTicking();
-  }
-
-  static String _clock(Duration d) {
-    final s = d.inSeconds + (d.inMilliseconds % 1000 == 0 ? 0 : 1);
-    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
-  }
+  Future<void> _resend() => ref.read(widget.flow.notifier).resend();
 
   @override
   Widget build(BuildContext context) {
     final flow = ref.read(widget.flow.notifier);
     ref.listen(widget.flow.select((s) => s.codeResets), (_, _) => _code.clear());
-    ref.listen(widget.flow.select((s) => s.resendAt), (_, _) => _startTicking());
-    final PhoneCodeState(:phone, :busy, :error, :note, :sendUncertain, :codeRejected, :blocked, :switchedOff) = ref
-        .watch(widget.flow);
-    final wait = flow.resendWait();
+    final PhoneCodeState(
+      :phone,
+      :resendAt,
+      :busy,
+      :error,
+      :note,
+      :sendUncertain,
+      :codeRejected,
+      :blocked,
+      :switchedOff,
+    ) = ref.watch(
+      widget.flow,
+    );
     final shown = phone == null ? '' : formatUzPhone(phone);
     // A wrong code is told under the boxes; any other failure, or a note,
     // above them.
@@ -131,25 +112,13 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
             onChanged: (_) => flow.codeEdited(),
             onSubmitted: (_) => _submit(),
           ),
-          if (codeRejected && error != null) ...[
-            const SizedBox(height: AtlasSpacing.sm),
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                error,
-                key: const Key('code.rejected'),
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.error),
-              ),
-            ),
-          ],
+          if (codeRejected && error != null) CodeRejectedMessage(error, textKey: const Key('code.rejected')),
           const SizedBox(height: AtlasSpacing.sm),
-          Center(
-            child: AuthTextLink(
-              key: const Key('code.resend'),
-              label: wait > Duration.zero ? 'Kodni qayta yuborish (${_clock(wait)})' : 'Kodni qayta yuborish',
-              onPressed: busy || switchedOff || wait > Duration.zero ? null : _resend,
-            ),
+          ResendCodeLink(
+            key: const Key('code.resend'),
+            resendAt: resendAt,
+            now: ref.read(phoneCodeClockProvider),
+            onResend: busy || switchedOff ? null : _resend,
           ),
           const SizedBox(height: AtlasSpacing.lg),
           LooklyPillButton(

@@ -242,13 +242,16 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   /// the legal documents the user agreed to (GET /api/v1/legal), with a
   /// parent's or guardian's consent for a user under 18 (`guardianConsent`,
   /// always true: the form cannot be sent without it); [birthDate] the
-  /// optional calendar date.
+  /// optional calendar date; [emailCode] the six digits e-mailed to [email]
+  /// while the owner's e-mail code is on (B9; the server ignores it while
+  /// off).
   Future<void> register({
     required String email,
     required String password,
     String? name,
     required String acceptedLegalVersion,
     DateTime? birthDate,
+    String? emailCode,
   }) => _signIn(
     () => _auth.register(
       xAtlasClient: 'mobile',
@@ -260,7 +263,8 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
           ..deviceName = deviceName
           ..acceptedLegalVersion = acceptedLegalVersion
           ..guardianConsent = true
-          ..birthDate = birthDate == null ? null : Date(birthDate.year, birthDate.month, birthDate.day),
+          ..birthDate = birthDate == null ? null : Date(birthDate.year, birthDate.month, birthDate.day)
+          ..emailCode = emailCode,
       ),
     ),
   );
@@ -355,6 +359,29 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   /// this.
   Future<void> endAfterAccountDeletion() =>
       _endLocally(const Unauthenticated(SignedOutReason.accountDeleted), SignedOutReason.accountDeleted);
+
+  /// The password of [email]'s account was reset with an e-mailed code
+  /// (POST /api/v1/auth/password/reset-code answered 200): the server
+  /// revoked every session of that account. When it is the signed-in
+  /// account, the session ends here too, without calling the server; signed
+  /// out already, the reason is noted. Either way the sign-in screen then
+  /// says the password changed ([SignedOutReason.passwordReset]). Another
+  /// account's reset leaves this session alone. [ownAccount]: the reset was
+  /// started from this session's profile for its own address, so it ends
+  /// without comparing the addresses.
+  Future<void> passwordWasReset({required String email, bool ownAccount = false}) async {
+    const reason = SignedOutReason.passwordReset;
+    final tokens = _tokens;
+    if (tokens != null) {
+      if (!ownAccount && tokens.user.email?.trim().toLowerCase() != email.trim().toLowerCase()) return;
+      await _endLocally(const Unauthenticated(reason), reason);
+      return;
+    }
+    if (_state is Unauthenticated || _state is SessionExpired) {
+      _endReason = reason;
+      _setState(const Unauthenticated(reason));
+    }
+  }
 
   /// A request of the session sent in [sentEpoch] was answered 403
   /// ACCOUNT_BLOCKED: an admin blocked the account and the server already

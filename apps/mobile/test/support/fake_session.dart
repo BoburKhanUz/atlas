@@ -292,7 +292,13 @@ abstract final class P {
   static const account = '/api/v1/account';
   static const legal = '/api/v1/legal';
   static const legalConsent = '/api/v1/legal/consent';
-  static const forgotPassword = '/api/v1/auth/password/forgot';
+  static const registerCode = '/api/v1/auth/register/code';
+
+  /// The e-mailed reset link: the website's and older apps' (B9 keeps it).
+  static const forgotPasswordLink = '/api/v1/auth/password/forgot';
+  static const passwordCode = '/api/v1/auth/password/code';
+  static const passwordResetCode = '/api/v1/auth/password/reset-code';
+  static const profilePassword = '/api/v1/profile/password';
   static const phoneCode = '/api/v1/auth/phone/code';
   static const phoneVerify = '/api/v1/auth/phone/verify';
   static const phoneLinkCode = '/api/v1/profile/phone/code';
@@ -333,6 +339,13 @@ Map<String, Object?> defaultProfileJson() => {
   },
   'profile': null,
   'preferences': null,
+};
+
+/// An `EmailCodeResponse` (B9): a code on its way to [email].
+Map<String, Object?> emailCodeJson(String email, {int resendAfterSeconds = 60, int expiresInSeconds = 600}) => {
+  'email': email,
+  'expiresInSeconds': expiresInSeconds,
+  'resendAfterSeconds': resendAfterSeconds,
 };
 
 Map<String, Object?> meJson({bool consentRequired = false}) => {

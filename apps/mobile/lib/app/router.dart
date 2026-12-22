@@ -15,8 +15,10 @@ import '../core/session/session_controller.dart';
 import '../features/about/presentation/about_screen.dart';
 import '../features/auth/presentation/forgot_password_screen.dart';
 import '../features/auth/presentation/login_screen.dart';
+import '../features/auth/presentation/password_reset_code_screen.dart';
 import '../features/auth/presentation/phone_code_screen.dart';
 import '../features/auth/presentation/phone_sign_in_screen.dart';
+import '../features/auth/presentation/register_code_screen.dart';
 import '../features/auth/presentation/register_screen.dart';
 import '../features/auth/presentation/splash_screen.dart';
 import '../features/intro/intro_gate.dart';
@@ -34,10 +36,12 @@ import '../features/outfits/presentation/outfit_detail_screen.dart';
 import '../features/outfits/presentation/outfits_screen.dart';
 import '../features/profile/presentation/color_profile_screen.dart';
 import '../features/profile/presentation/delete_account_screen.dart';
+import '../features/profile/presentation/password_change_screen.dart';
 import '../features/profile/presentation/phone_link_screens.dart';
 import '../features/profile/presentation/profile_edit_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/profile/presentation/selfie_analysis_screen.dart';
+import '../features/profile/providers.dart';
 import '../features/stylist/presentation/chat_screen.dart';
 import '../features/stylist/presentation/stylist_screen.dart';
 import '../features/stylist/providers.dart' show newChatKey;
@@ -75,7 +79,9 @@ String? authRedirect(
   final onAuthPage = const {
     AtlasRoutes.login,
     AtlasRoutes.register,
+    AtlasRoutes.registerCode,
     AtlasRoutes.forgotPassword,
+    AtlasRoutes.forgotPasswordCode,
     AtlasRoutes.phoneSignIn,
     AtlasRoutes.phoneSignInCode,
   }.contains(location);
@@ -150,7 +156,11 @@ String? appRedirect(
     case SignInEntry.email:
       home = AtlasRoutes.login;
     case SignInEntry.phone:
-      home = AtlasRoutes.phoneSignIn;
+      // After a password reset the new password is what the user signs in
+      // with: the e-mail sign-in, which says the password changed.
+      home = state == const Unauthenticated(SignedOutReason.passwordReset)
+          ? AtlasRoutes.login
+          : AtlasRoutes.phoneSignIn;
   }
   final target = authRedirect(state, consent, onboarding, from, signedOutHome: home);
   return from == location ? target : target ?? from;
@@ -206,8 +216,19 @@ GoRouter buildRouter({
       builder: (_, _) => const PhoneSignInScreen(),
       routes: [GoRoute(path: 'code', builder: (_, _) => const PhoneCodeScreen())],
     ),
-    GoRoute(path: AtlasRoutes.register, builder: (_, _) => const RegisterScreen()),
-    GoRoute(path: AtlasRoutes.forgotPassword, builder: (_, _) => const ForgotPasswordScreen()),
+    // The code steps above their forms (B9): back, "Emailni o‘zgartirish"
+    // and the reset's back chevron pop to the form, where everything is
+    // still typed.
+    GoRoute(
+      path: AtlasRoutes.register,
+      builder: (_, _) => const RegisterScreen(),
+      routes: [GoRoute(path: 'code', builder: (_, _) => const RegisterCodeScreen())],
+    ),
+    GoRoute(
+      path: AtlasRoutes.forgotPassword,
+      builder: (_, _) => const ForgotPasswordScreen(),
+      routes: [GoRoute(path: 'code', builder: (_, _) => const PasswordResetCodeScreen())],
+    ),
     GoRoute(path: AtlasRoutes.onboarding, builder: (_, _) => const OnboardingScreen()),
     GoRoute(path: AtlasRoutes.consent, builder: (_, _) => const ConsentScreen()),
     GoRoute(path: AtlasRoutes.update, builder: (_, _) => const UpdateScreen()),
@@ -226,6 +247,24 @@ GoRouter buildRouter({
     atlasFullScreenRoute(path: AtlasRoutes.profileDelete, builder: (_, _) => const DeleteAccountScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileAbout, builder: (_, _) => const AboutScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileStats, builder: (_, _) => const WardrobeStatsScreen()),
+    atlasFullScreenRoute(path: AtlasRoutes.profilePassword, builder: (_, _) => const PasswordChangeScreen()),
+    // "Parolni unutdingizmi?" on the password change: the reset by code with
+    // the account's address (B9).
+    atlasFullScreenRoute(
+      path: AtlasRoutes.profilePasswordReset,
+      // The address is the profile's, the one that shows the row.
+      builder: (_, _) => Consumer(
+        builder: (_, ref, _) => ForgotPasswordScreen(
+          codeRoute: AtlasRoutes.profilePasswordResetCode,
+          signedIn: true,
+          accountEmail: ref.read(profileProvider).profile?.email,
+        ),
+      ),
+    ),
+    atlasFullScreenRoute(
+      path: AtlasRoutes.profilePasswordResetCode,
+      builder: (_, _) => const PasswordResetCodeScreen(signedIn: true),
+    ),
     atlasFullScreenRoute(path: AtlasRoutes.profilePhone, builder: (_, _) => const PhoneLinkScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profilePhoneCode, builder: (_, _) => const PhoneLinkCodeScreen()),
     for (final kind in LegalDocumentKind.values)

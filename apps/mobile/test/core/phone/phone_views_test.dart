@@ -4,10 +4,10 @@ import 'package:atlas_mobile/core/design/theme.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
-import 'package:atlas_mobile/core/phone/code_boxes.dart';
 import 'package:atlas_mobile/core/phone/code_entry_view.dart';
 import 'package:atlas_mobile/core/phone/phone_code_flow.dart';
 import 'package:atlas_mobile/core/phone/phone_entry_view.dart';
+import 'package:atlas_mobile/core/widgets/code_boxes.dart';
 import 'package:flutter/rendering.dart' show RenderEditable, RenderParagraph;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -215,7 +215,7 @@ void main() {
     testWidgets('resend counts down from the server\'s wait, then sends a new code', (tester) async {
       await pump(tester, codeView());
       await codeSent(tester);
-      expect(find.text('Kodni qayta yuborish (1:00)'), findsOneWidget);
+      expect(find.text('Kodni qayta yuborish 1:00'), findsOneWidget);
       expect(
         tester
             .widget<TextButton>(
@@ -226,14 +226,14 @@ void main() {
       );
       now = now.add(const Duration(seconds: 18));
       await tester.pump(const Duration(seconds: 1));
-      expect(find.text('Kodni qayta yuborish (0:42)'), findsOneWidget);
+      expect(find.text('Kodni qayta yuborish 0:42'), findsOneWidget);
       now = now.add(const Duration(seconds: 42));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Kodni qayta yuborish'), findsOneWidget);
       await tester.tap(find.byKey(const Key('code.resend')));
       await tester.pump();
       expect(_ScriptedFlow.sent, hasLength(2));
-      expect(find.text('Kodni qayta yuborish (1:00)'), findsOneWidget);
+      expect(find.text('Kodni qayta yuborish 1:00'), findsOneWidget);
     });
 
     testWidgets('after a wrong code, "Kodni qayta yuborish": the boxes empty and back to their normal colour', (
@@ -282,7 +282,7 @@ void main() {
       expect(find.text('+998 90 123 45 67 raqamiga kod so‘raldi.'), findsOneWidget);
       expect(find.textContaining('kod yubordik'), findsNothing);
       expect(tester.widget<TextField>(find.byKey(const Key('code.field'))).enabled, isTrue);
-      expect(find.text('Kodni qayta yuborish (1:00)'), findsOneWidget);
+      expect(find.text('Kodni qayta yuborish 1:00'), findsOneWidget);
     });
   });
 

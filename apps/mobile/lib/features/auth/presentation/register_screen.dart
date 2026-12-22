@@ -8,6 +8,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/legal/consent_checkbox_field.dart';
 import '../../../core/legal/providers.dart';
 import '../../../core/navigation/routes.dart';
+import '../../../core/password/password_rules.dart';
 import '../../../core/profile/birth_date_field.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
@@ -16,7 +17,6 @@ import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../domain/auth_validators.dart';
 import '../providers.dart';
-import 'password_rules.dart';
 import 'register_controller.dart';
 import 'sign_in_options.dart';
 
@@ -24,7 +24,9 @@ import 'sign_in_options.dart';
 /// logo row and the clothes rack, the e-mail, the password with its rules
 /// and the optional birth date each under its name, one consent box,
 /// "Davom etish"; with the SMS sign-in on, "yoki" and the phone option
-/// (the phone sign-in also creates new accounts).
+/// (the phone sign-in also creates new accounts). With the owner's e-mail
+/// code on (B9), "Davom etish" e-mails a code and the code screen opens
+/// above this one, which keeps everything typed.
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key});
 
@@ -57,9 +59,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           birthDate: _birthDate,
           onGoingAhead: TextInput.finishAutofillContext,
         );
+    if (!mounted) return;
+    if (outcome == RegisterSubmit.codeSent) {
+      await context.push(AtlasRoutes.registerCode);
+      return;
+    }
     // Sent or not, there is nothing more to do here: the router leaves on
     // success, and a failure is in the notifier's state.
-    if (!mounted || outcome != RegisterSubmit.tooYoung) return;
+    if (outcome != RegisterSubmit.tooYoung) return;
     // Under 13: the field says why; the page goes to it.
     final field = _birthDateKey.currentContext;
     if (field == null || !field.mounted) return;
@@ -69,7 +76,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final form = ref.watch(registerControllerProvider);
-    final busy = ref.watch(authStateProvider) is Authenticating || form.loadingLegal;
+    final busy = ref.watch(authStateProvider) is Authenticating || form.loadingLegal || form.requestingCode;
     // The documents changed after the box was ticked: they are accepted again.
     ref.listen(
       registerControllerProvider.select((s) => s.consentResets),

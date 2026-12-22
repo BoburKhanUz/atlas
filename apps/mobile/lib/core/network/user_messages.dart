@@ -39,7 +39,11 @@ abstract final class UserMessages {
     SignedOutReason.storageUnavailable => 'Saqlangan sessiyani o‘qib bo‘lmadi. Iltimos, qayta kiring.',
     SignedOutReason.accountDeleted => 'Hisobingiz o‘chirildi.',
     SignedOutReason.blocked => accountBlocked,
+    SignedOutReason.passwordReset => passwordReset,
   };
+
+  /// After the password was reset with an e-mailed code (B9).
+  static const passwordReset = 'Parol yangilandi. Yangi parol bilan kiring.';
 
   static String forHttp(ApiHttpFailure f) {
     final specific = switch (f.code) {
@@ -84,6 +88,8 @@ abstract final class UserMessages {
       ApiErrorCode.phoneCodeExpired => 'Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.',
       ApiErrorCode.phoneInUse => 'Bu telefon raqami boshqa hisobga bog‘langan.',
       ApiErrorCode.smsUnavailable => 'SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.',
+      ApiErrorCode.emailCodeInvalid => 'Kod noto‘g‘ri. Qayta urinib ko‘ring.',
+      ApiErrorCode.emailCodeExpired => 'Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang.',
       ApiErrorCode.unknown => null,
     };
     if (specific != null) return specific;

@@ -9,9 +9,14 @@ abstract final class AtlasRoutes {
   static const login = '/login';
   static const register = '/register';
 
-  /// Requests the e-mailed reset link (the link opens the web page that sets
-  /// the new password; the app then signs in with it).
+  /// Registration's code step while the owner's e-mail code is on (B9),
+  /// above the form.
+  static const registerCode = '/register/code';
+
+  /// The password reset by an e-mailed code (B9): the address, then the
+  /// code and the new password above it.
   static const forgotPassword = '/forgot-password';
+  static const forgotPasswordCode = '/forgot-password/code';
 
   /// Sign-in with a phone number and an SMS code (M8): the number, then the
   /// code above it. The first screen while SMS sign-in is on (R3).
@@ -35,6 +40,12 @@ abstract final class AtlasRoutes {
   static const profileDelete = '/profile/delete';
   static const profileAbout = '/profile/about';
   static const profileStats = '/profile/stats';
+
+  /// Changing the password (the present one asked), and from there the
+  /// reset by code for a user who forgot it (B9).
+  static const profilePassword = '/profile/password';
+  static const profilePasswordReset = '/profile/password/reset';
+  static const profilePasswordResetCode = '/profile/password/reset/code';
 
   /// Linking a phone number to the account (M8): the number, then the code.
   static const profilePhone = '/profile/phone';

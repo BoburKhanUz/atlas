@@ -295,12 +295,4 @@ void main() {
       expect(state().error, contains('bloklangan'));
     });
   });
-
-  test('waits are rounded up, never down', () {
-    expect(PhoneCodeFlow.waitText(const Duration(milliseconds: 300)), '1 soniya');
-    expect(PhoneCodeFlow.waitText(const Duration(seconds: 59, milliseconds: 1)), '1 daqiqa');
-    expect(PhoneCodeFlow.waitText(const Duration(seconds: 61)), '2 daqiqa');
-    expect(PhoneCodeFlow.waitText(const Duration(minutes: 60)), '1 soat');
-    expect(PhoneCodeFlow.waitText(const Duration(minutes: 61)), '2 soat');
-  });
 }

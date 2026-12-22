@@ -172,14 +172,31 @@ class ProfileScreen extends ConsumerWidget {
                 if (p.phone case final phone? when p.email != null) ...[
                   _LinkedPhoneCard(phone),
                   const SizedBox(height: AtlasCards.gap),
-                ] else if (p.phone == null && smsOn) ...[
+                ],
+                // The account's sign-in: linking a number, and changing the
+                // password of an account with an e-mail (every such account
+                // has one; a phone-only account has none to change, B9).
+                if ((p.phone == null && smsOn) || p.email != null) ...[
                   LooklyCard(
                     padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
-                    child: LooklySettingsRow(
-                      key: const Key('profile.linkPhone'),
-                      glyph: LucideGlyph.smartphone,
-                      label: 'Telefon raqamni bog‘lash',
-                      onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profilePhone),
+                    child: Column(
+                      children: [
+                        if (p.phone == null && smsOn)
+                          LooklySettingsRow(
+                            key: const Key('profile.linkPhone'),
+                            glyph: LucideGlyph.smartphone,
+                            label: 'Telefon raqamni bog‘lash',
+                            onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profilePhone),
+                          ),
+                        if (p.email != null)
+                          LooklySettingsRow(
+                            key: const Key('profile.password'),
+                            glyph: LucideGlyph.lock,
+                            label: 'Parolni o‘zgartirish',
+                            divider: p.phone == null && smsOn,
+                            onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profilePassword),
+                          ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: AtlasCards.gap),

@@ -77,6 +77,26 @@ void main() {
     expect(AppFeatures.defaults.smsSignIn, isFalse);
   });
 
+  test('the e-mail code is on only when the server says so: absent (an older server) is off (B9)', () async {
+    final h = Harness([
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': true, 'emailVerification': true},
+      }),
+      JsonReply(200, {
+        'minimumVersion': null,
+        'features': {'stylist': true, 'colorProfile': true, 'smsSignIn': true},
+      }),
+    ]);
+    final repo = AppPolicyRepository(h.client);
+    final on = (await repo.get()).features;
+    expect(on, const AppFeatures(emailVerification: true));
+    expect(on.isOn(AppFeature.emailVerification), isTrue);
+    expect(on.without(AppFeature.emailVerification), AppFeatures.defaults);
+    expect((await repo.get()).features.isOn(AppFeature.emailVerification), isFalse);
+    expect(AppFeatures.defaults.emailVerification, isFalse);
+  });
+
   test('every answer is told to onAnswer; a failed read tells nothing', () async {
     final told = <AppPolicy>[];
     final h = Harness([

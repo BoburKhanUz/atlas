@@ -4,9 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../app_policy/app_policy.dart';
 import '../app_policy/providers.dart';
 import '../format/uz_phone.dart';
+import '../format/wait_text.dart';
 import '../logging/app_log.dart';
 import '../network/api_error_code.dart';
 import '../network/api_failure.dart';
+import '../network/failure_words.dart';
 
 /// The clock the resend countdown is measured with (tests use a fixed one).
 final phoneCodeClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
@@ -170,12 +172,7 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
   DateTime _now() => ref.read(phoneCodeClockProvider)();
 
   /// How long until a new code may be asked for; zero when it may be now.
-  Duration resendWait() {
-    final at = state.resendAt;
-    if (at == null) return Duration.zero;
-    final left = at.difference(_now());
-    return left.isNegative ? Duration.zero : left;
-  }
+  Duration resendWait() => timeLeft(state.resendAt, _now());
 
   /// Sends a code to the number [typed] on the phone screen.
   Future<CodeRequestOutcome> request(String typed) async {
@@ -261,7 +258,7 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
       switch (_codeOf(f)) {
         case ApiErrorCode.phoneCodeInvalid:
           // The server's message counts the tries left.
-          state = state._with(codeRejected: true, error: _serverText(f) ?? f.userMessage);
+          state = state._with(codeRejected: true, error: f.serverText ?? f.userMessage);
         case ApiErrorCode.phoneCodeExpired:
           state = state._with(codeResets: state.codeResets + 1, error: f.userMessage);
         default:
@@ -300,10 +297,10 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
         // A limit on sending codes sets the resend countdown; the limit on
         // wrong codes from this address does not: a new code could not be
         // checked during it either, and the send wait is the server's own.
-        final wait = f.retryAfter;
+        final wait = f.rateLimitWait;
         state = state._with(
           resendAt: wait == null || checking ? null : _now().add(wait),
-          error: wait == null ? f.userMessage : 'Juda ko‘p urinish. ${waitText(wait)}dan so‘ng qayta urinib ko‘ring.',
+          error: f.tooManyTriesMessage ?? f.userMessage,
         );
       default:
         state = state._with(error: messageFor(f));
@@ -311,19 +308,4 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
   }
 
   static ApiErrorCode? _codeOf(ApiFailure f) => f is ApiHttpFailure ? f.code : null;
-
-  static String? _serverText(ApiFailure f) {
-    final text = f is ApiHttpFailure ? f.serverMessage?.trim() : null;
-    return text == null || text.isEmpty || text.length > 200 ? null : text;
-  }
-
-  /// A wait as people say it: "45 soniya", "3 daqiqa", "2 soat" (rounded
-  /// up, so the user never comes back too early).
-  static String waitText(Duration wait) {
-    final seconds = wait.inSeconds + (wait.inMicroseconds % Duration.microsecondsPerSecond == 0 ? 0 : 1);
-    if (seconds < 60) return '${seconds < 1 ? 1 : seconds} soniya';
-    final minutes = (seconds + 59) ~/ 60;
-    if (minutes < 60) return '$minutes daqiqa';
-    return '${(minutes + 59) ~/ 60} soat';
-  }
 }

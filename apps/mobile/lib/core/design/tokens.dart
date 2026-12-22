@@ -238,3 +238,13 @@ abstract final class AtlasMotion {
 
 /// Minimum touch target (Material and Apple HIG guidance).
 const double kAtlasMinTouchTarget = 48;
+
+/// Opacity of a control that does nothing for the moment (a request runs),
+/// as the round back button and the pill dim.
+const double kAtlasDisabledOpacity = 0.5;
+
+/// The auth screens' top row (`AuthLogoHeader`, `AuthTitleHeader`).
+abstract final class AtlasAuthHeader {
+  /// The back chevron's size.
+  static const double chevron = 30;
+}

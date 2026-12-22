@@ -40,6 +40,8 @@ enum ApiErrorCode {
   phoneCodeExpired('PHONE_CODE_EXPIRED', ApiErrorKind.invalidRequest),
   phoneInUse('PHONE_IN_USE', ApiErrorKind.conflict),
   smsUnavailable('SMS_UNAVAILABLE', ApiErrorKind.server),
+  emailCodeInvalid('EMAIL_CODE_INVALID', ApiErrorKind.invalidRequest),
+  emailCodeExpired('EMAIL_CODE_EXPIRED', ApiErrorKind.invalidRequest),
   unknown('', ApiErrorKind.unknown);
 
   const ApiErrorCode(this.wire, this.kind);
