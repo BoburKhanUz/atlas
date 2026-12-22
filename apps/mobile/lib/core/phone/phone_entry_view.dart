@@ -10,6 +10,7 @@ import '../widgets/form_scaffold.dart';
 import '../widgets/lookly_pill_button.dart';
 import '../widgets/lucide_icon.dart';
 import 'phone_code_flow.dart';
+import 'sms_bubble_illustration.dart';
 
 /// What [PhoneEntryView] hands a screen that lays the step out itself
 /// ([PhoneEntryView.layout]): the number [field], the refusal or the screen's
@@ -27,8 +28,9 @@ class PhoneEntryParts {
 /// The phone number step (the owner's mockup `design/m8-phone-sign-in.jpg`):
 /// the number after `+998 ⌄`, then "Kod olish". When the server sent a code
 /// (or may have), [onCodeStep] opens the code step. By default the step uses
-/// the sign-in layout ([AuthFormScaffold]: [onBack], the phone tile,
-/// [title], [subtitle]; linking a phone in the profile); [layout] lays it out
+/// the code step's layout ([AuthFormScaffold]: the back chevron ([onBack])
+/// and the Lookly logo, the SMS bubble, [title], [subtitle]; linking a phone
+/// in the profile); [layout] lays it out
 /// instead (the sign-in, to its mockup). [notice] shows while
 /// the flow has no message of its own (why the user is signed out, R3).
 class PhoneEntryView extends ConsumerStatefulWidget {
@@ -114,8 +116,10 @@ class _PhoneEntryViewState extends ConsumerState<PhoneEntryView> {
               ),
             )
           : AuthFormScaffold(
-              onBack: busy ? null : widget.onBack,
-              leading: const AuthIconTile(LucideGlyph.smartphone),
+              // The code step's look (`design/m8-sms-code-error.jpg`), so the
+              // two steps read as one flow (the owner's choice, 2026-12-22).
+              header: AuthLogoHeader(logoKey: const Key('phone.logo'), onBack: busy ? null : widget.onBack),
+              leading: const SmsBubbleIllustration(pictureKey: Key('phone.illustration')),
               title: widget.title,
               subtitle: widget.subtitle,
               notice: notice,

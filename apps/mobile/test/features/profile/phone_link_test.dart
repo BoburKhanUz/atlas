@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/widgets/form_scaffold.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_screen.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -130,6 +131,35 @@ void main() {
     await t.askCode();
     expectAuthLook(tester, pillKey: 'code.submit');
   });
+
+  testWidgets(
+    'the number step looks like the code step: the chevron and the Lookly logo on one row, the bubble picture',
+    (tester) async {
+      useRoomyPhone(tester);
+      final t = _App(tester);
+      await t.start();
+      await t.openPhoneStep();
+      final back = _key('auth.back');
+      final logo = _key('phone.logo');
+      final picture = _key('phone.illustration');
+      expect(logo, findsOneWidget);
+      expect(picture, findsOneWidget);
+      expect(find.byType(AuthIconTile), findsNothing, reason: 'no icon tile');
+      expect((tester.getCenter(back).dy - tester.getCenter(logo).dy).abs(), lessThan(1), reason: 'one row');
+      final image = tester.widget<Image>(picture);
+      expect((image.image as AssetImage).assetName, 'assets/illustrations/sms_bubble.webp');
+      expect(image.excludeFromSemantics, isTrue);
+      expect(
+        tester.getRect(picture).bottom,
+        lessThan(tester.getRect(find.text('Telefon raqamni bog‘lash')).top),
+        reason: 'the picture above the title',
+      );
+      // The code step shows the same picture at the same size.
+      final size = tester.getSize(picture);
+      await t.askCode();
+      expect(tester.getSize(_key('code.illustration')), size);
+    },
+  );
 
   group('the profile row', () {
     testWidgets('hidden while SMS sign-in is off: the profile as before', (tester) async {

@@ -10,6 +10,7 @@ import '../widgets/form_scaffold.dart';
 import '../widgets/lookly_pill_button.dart';
 import 'code_boxes.dart';
 import 'phone_code_flow.dart';
+import 'sms_bubble_illustration.dart';
 
 /// The code step (the owner's mockup `design/m8-sms-code-error.jpg`): the
 /// back chevron and the Lookly logo on one row, the mockup's chat bubble, the
@@ -96,17 +97,7 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
       },
       child: AuthFormScaffold(
         header: AuthLogoHeader(logoKey: const Key('code.logo'), onBack: busy ? null : _changeNumber),
-        // The mockup's 3D bubble on its lavender circle with the sparkles
-        // (cut from the mockup: tool/design/sms_bubble.py).
-        leading: Image.asset(
-          'assets/illustrations/sms_bubble.webp',
-          key: const Key('code.illustration'),
-          width: AuthFormScaffold.compact(context) ? 132 : 176,
-          // Its place is kept while it decodes (the picture is 384×264).
-          height: (AuthFormScaffold.compact(context) ? 132 : 176) * 264 / 384,
-          excludeFromSemantics: true,
-          filterQuality: FilterQuality.medium,
-        ),
+        leading: const SmsBubbleIllustration(pictureKey: Key('code.illustration')),
         title: 'SMS kodni kiriting',
         subtitleKey: const Key('code.sentTo'),
         subtitleSpan: TextSpan(
