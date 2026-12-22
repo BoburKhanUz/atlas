@@ -581,27 +581,32 @@
         "colorProfile": "Rang profili",
         "visionAi": "Kiyim tahlilida AI",
         "outfitAi": "Obraz izohlarida AI",
-        "smsSignIn": "SMS orqali kirish"
+        "smsSignIn": "SMS orqali kirish",
+        "emailVerification": "Emailni kod bilan tasdiqlash"
       },
       "featureHint": {
         "stylist": "O‘chirilsa, bo‘lim “Bu bo‘lim vaqtincha ishlamayapti” deb ko‘rsatiladi; eski suhbatlar o‘qiladi.",
         "colorProfile": "O‘chirilsa, yangi tahlil qilinmaydi; saqlangan rang profili ko‘rinadi.",
         "visionAi": "O‘chirilsa, kiyim qo‘shish ishlayveradi, faqat AI tahlilisiz.",
         "outfitAi": "O‘chirilsa, obrazlar tuzilaveradi, faqat AI izohisiz.",
-        "smsSignIn": "Yoqilsa, ilovada telefon raqami va SMS kod bilan kirish va raqamni hisobga bog‘lash mumkin bo‘ladi. Boshida o‘chiq."
+        "smsSignIn": "Yoqilsa, ilovada telefon raqami va SMS kod bilan kirish va raqamni hisobga bog‘lash mumkin bo‘ladi. Boshida o‘chiq.",
+        "emailVerification": "Yoqilsa, ro‘yxatdan o‘tishda emailga yuborilgan 6 xonali kod so‘raladi. Boshida o‘chiq. Yoqishdan oldin ilovaning eng past versiyasini ko‘taring: eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi."
       },
       "featureOff": {
         "stylist": "Foydalanuvchilar stilistga yangi xabar yoza olmaydi.",
         "colorProfile": "Foydalanuvchilar yangi rang tahlilini o‘tkaza olmaydi.",
         "visionAi": "Yangi kiyimlar AI’siz tahlil qilinadi.",
         "outfitAi": "Obrazlar AI izohisiz tuziladi.",
-        "smsSignIn": "Foydalanuvchilar SMS kod bilan kira olmaydi: e-maili yo‘q hisoblar tizimdan chiqqach qayta kira olmaydi."
+        "smsSignIn": "Foydalanuvchilar SMS kod bilan kira olmaydi: e-maili yo‘q hisoblar tizimdan chiqqach qayta kira olmaydi.",
+        "emailVerification": "Yangi hisoblar emailni kod bilan tasdiqlamasdan ochiladi."
       },
       "featureOn": {
-        "smsSignIn": "Har bir kod pullik SMS bilan yuboriladi: bir raqamga kuniga 5 tagacha, bir manzildan kuniga 20 tagacha."
+        "smsSignIn": "Har bir kod pullik SMS bilan yuboriladi: bir raqamga kuniga 5 tagacha, bir manzildan kuniga 20 tagacha.",
+        "emailVerification": "Eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi: “Mobil ilova” bo‘limida ilovaning eng past versiyasi ko‘tarilganini tekshiring."
       },
       "serverAiOff": "Serverning o‘z AI sozlamasi o‘chiq: AI ikkalasi yoqilganda ishlaydi.",
       "serverSmsOff": "Serverda SMS xizmati sozlanmagan: SMS orqali kirish ikkalasi bo‘lganda ishlaydi.",
+      "serverMailOff": "Serverda pochta sozlanmagan: avval MAIL_TRANSPORT ni sozlang.",
       "tabsLabel": "Sozlamalar bo‘limlari",
       "tabs": {
         "quick": "Tezkor boshqaruv",

@@ -238,7 +238,11 @@ and the rate limiter.
   whether the email is registered nor how old its hash is. A success gives the attempt back to the
   limiter and, if the stored hash is weaker than the current cost, replaces it (only if
   it is still the hash that was verified). A password over 72 bytes from the old server
-  keeps signing in and keeps its hash.
+  keeps signing in and keeps its hash. The session is made only while the verified hash
+  is still the account's: `session.Start` reads it `FOR SHARE` before making the family,
+  so a password change or reset that committed during the comparison makes this the old
+  password (answered and counted as a wrong one, no family made), and one still to come
+  waits for the family and then revokes it.
 - **Limits**: sign-in 10 failures per account and 50 per address in 15 minutes;
   registration 10 attempts per address per hour, or one shared bucket of 100 per hour
   when the address is not known (no trusted proxy). An IPv6 address is counted by its
@@ -290,9 +294,36 @@ recorded answer those rules change, and adds vectors for the new rules.
     dropped;
   - the reset is one session-protocol transaction: the user's session families are
     locked first, then the user's row, then the token's; the new hash is set, the user's
-    links are deleted and every live family is revoked (`password_reset`). 20 per hour
+    links and reset codes (B9) are deleted and every live family is revoked
+    (`password_reset`). 20 per hour
     per client address (shared: 300). A password over 72 bytes is refused, and the new
     password follows the rule below.
+- **E-mail codes and the password change** (B9, `docs/plan/B9-email.md`;
+  `internal/accounts/email.go`, `codemail.go`):
+  - a six-digit code, made by the job that mails it; only its keyed hash is stored (the
+    SMS codes' key), never the code, in the table, the job's arguments or a log. It works
+    10 minutes and 5 tries (the fifth wrong one ends it); a newer code for the same address
+    and purpose replaces it. Limits: one a minute and 5 a Tashkent day per mailbox and
+    purpose; 20 registration codes and 10 reset codes an hour per client address (200
+    shared each); 30 wrong codes an hour per client address across both purposes (200
+    shared), counted before the code is compared and given back unless it was wrong;
+  - the registration code request (`POST /auth/register/code`, only while the owner's
+    switch `emailVerification` is on and the server has mail) makes the address's code row
+    (with the client address) and queues its job with the row's id in one transaction;
+    registration then needs the code, answers `CONFLICT` for a taken address before judging
+    it, checks it in the account's transaction and sets `emailVerifiedAt`. A request whose
+    queue or database fails is counted nowhere;
+  - the reset code request looks the address up and queues one job either way (a user id
+    or nothing), like the link's, with the same answer either way (the reset step itself
+    tells a wrong code from none, so it reveals whether the address has an account, as
+    registration's `CONFLICT` does); the reset by code is the link reset's transaction with
+    the code in place of the token, and shares its limit of 20 an hour per client address;
+  - the password change (`POST /profile/password`) checks the present password against the
+    account's sign-in limit (a wrong one stays counted) and counts every such check against
+    the account's 10 changes an hour, then in one session-protocol
+    transaction sets the hash, deletes the reset links and codes and revokes every family
+    but the caller's (`password_change`); if the caller's own family ended meanwhile, it is
+    401 and nothing changes.
 - **Account deletion** (`internal/accounts/delete.go`, served although the consent is out
   of date): one session-protocol transaction that locks the user's session families,
   queues the job that removes the images, and deletes the user's row; the schema's
@@ -321,8 +352,9 @@ library only.
   Next.js server wrote (`from`, `to`, `subject`, `text`, `html`, `createdAt`; file mode
   0600, directory 0700). The e2e specs read the links from there.
 - The recipient must be one bare ASCII address and the subject one line. Errors never
-  show the message, and the recipient's address is replaced in them (a server's refusal
-  often quotes it): errors are logged and kept with the job.
+  show the message: a server's refusal keeps only its reply code (`mail.Refusal`), never
+  its text, which often quotes the address, and the recipient's address is replaced in any
+  other error. Errors are logged and kept with the job.
 - Not verified against a real provider: the tests use a fake SMTP server. The first real
   send is a staging step with the owner (provider account, SPF and DKIM for the sender's
   domain).
@@ -336,6 +368,8 @@ library only.
 |---|---|---|---|
 | `maintenance_cleanup` | the worker, hourly and at start | removes expired rows (B1) | 3 |
 | `password_reset_mail` | a reset request | makes a link and e-mails it; carries a user id or nothing | 4 |
+| `register_code_mail` | a registration code request, in its transaction (B9) | makes the code, stores its hash in the request's row and e-mails it; carries the row's id only; nothing for an address registered since; a code not sent is ended, and a permanent refusal of the recipient (5xx to RCPT) cancels the job | 4 |
+| `password_reset_code_mail` | a reset code request (B9) | makes the code, stores its hash and e-mails it; carries a user id or nothing; a code not sent is ended, and a permanent refusal of the recipient cancels the job | 4 |
 | `admin_invite_mail` | adding an admin or sending the invite again, in its transaction (B8.7e) | makes the admin's invite link (24 hours, once; it replaces any earlier one) and e-mails it (`admin.InviteMailer`); nothing for an admin no longer invited or disabled; a link not sent is ended; without mail it logs and stops | 4 |
 | `account_purge_images` | an account deletion, in its transaction | removes `users/<id>` from the storage directory | River's default (25, over about three weeks) |
 | `storage_sweep` | the worker, hourly and at start | removes stored image files no image row names and older than an hour (`wardrobe.Sweeper`), each asked about once more just before it is removed; removes nothing and fails when it finds more of them than it may remove (by its own rule as many as the known files, at most 1000, always up to 50; or `STORAGE_SWEEP_MAX_REMOVALS` when that is set) or when the database holds no image row at all; names we never make are logged, never removed | 3 |
@@ -977,7 +1011,7 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
   sessions 30 days after they were revoked or
   expired, the sessions with `SKIP LOCKED`, every cutoff on the UTC clock), clears the
   stylist's ended outfit choice from generation records older than a day (B12 part 2,
-  `docs/ai/privacy.md`), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
+  `docs/ai/privacy.md`), deletes SMS and e-mail codes a day after they expired (B9), and deletes expired idempotency keys, weather cache rows and ended rate-limit windows (last, and with
   `SKIP LOCKED`, so a sign-in never waits long for a bucket and the two cannot
   deadlock; tested). Consent records and quota history are never deleted. Each run
   logs its counts (`cleanup done`). A busy table makes the run give up and retry,

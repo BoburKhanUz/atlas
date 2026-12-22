@@ -612,8 +612,24 @@ func TestSMTPServerRefusals(t *testing.T) {
 			strings.Contains(text, "token=") || strings.Contains(text, "smtp pass-word") {
 			t.Errorf("%s: the error shows the recipient, the link or the password: %v", name, err)
 		}
-		if name == "recipient" && (strings.Count(err.Error(), "[recipient]") != 3 || !strings.Contains(err.Error(), "İ[recipient]\"")) {
-			t.Errorf("the address is not replaced exactly where it was: %q", err.Error())
+		// Only the reply code is kept: the server's text (which quotes the
+		// address here) is dropped.
+		want := map[string]string{
+			"recipient":           "mail: SMTP recipient: refused with code 550",
+			"message":             "mail: SMTP data: refused with code 554",
+			"message, at its end": "mail: SMTP data: refused with code 554",
+		}[name]
+		if err.Error() != want {
+			t.Errorf("%s: %q, want %q", name, err.Error(), want)
+		}
+		var refusal *mail.Refusal
+		if !errors.As(err, &refusal) || !refusal.Permanent() {
+			t.Errorf("%s: not a permanent refusal: %#v", name, err)
+		}
+		// Only a refused recipient is refused for good: the message steps
+		// are worth another try.
+		if mail.RecipientRefusedForGood(err) != (name == "recipient") {
+			t.Errorf("%s: refused for good %v", name, mail.RecipientRefusedForGood(err))
 		}
 		if server.all()[0].accepted {
 			t.Errorf("%s: accepted", name)
@@ -806,5 +822,31 @@ func TestTheConfiguredSender(t *testing.T) {
 	smtpSender, ok := mail.New(config.Mail{Transport: config.MailSMTP, Host: "smtp.example.uz", Port: 2525, Secure: true, User: "u", Password: "p", From: from}).(*mail.SMTP)
 	if !ok || smtpSender.Host != "smtp.example.uz" || smtpSender.Port != 2525 || !smtpSender.Secure || smtpSender.User != "u" || smtpSender.Password != "p" || smtpSender.From != from {
 		t.Errorf("smtp sender %+v", smtpSender)
+	}
+}
+
+// A 4xx reply is a refusal for now, not for good.
+func TestATemporaryRefusalIsNotForGood(t *testing.T) {
+	t.Parallel()
+	for code, permanent := range map[int]bool{450: false, 421: false, 550: true, 553: true, 599: true, 600: false} {
+		err := mail.WithoutAddress(&mail.Refusal{Step: "recipient", Code: code}, message.To)
+		if mail.RecipientRefusedForGood(err) != permanent {
+			t.Errorf("%d: refused for good %v", code, !permanent)
+		}
+	}
+	if mail.RecipientRefusedForGood(&mail.Refusal{Step: "data", Code: 550}) || mail.RecipientRefusedForGood(errors.New("550 no such user")) {
+		t.Error("a refusal at another step, or plain text, is taken for a refused recipient")
+	}
+}
+
+// HideRecipient replaces the address in any sender's error.
+func TestHideRecipient(t *testing.T) {
+	t.Parallel()
+	if mail.HideRecipient(nil, "a@example.uz") != nil {
+		t.Error("no error became one")
+	}
+	err := mail.HideRecipient(errors.New("550 A@Example.uz: no such mailbox (a@example.uz)"), "a@example.uz")
+	if err.Error() != "550 [recipient]: no such mailbox ([recipient])" {
+		t.Errorf("%q", err.Error())
 	}
 }

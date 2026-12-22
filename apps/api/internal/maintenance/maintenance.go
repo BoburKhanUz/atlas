@@ -1,8 +1,8 @@
 // Package maintenance removes data nothing needs any more, on a schedule
 // (the worker runs Cleanup hourly). The rules are the manual Node script's
 // (docs/architecture/sessions.md "Operations"), plus expired idempotency keys,
-// weather cache rows, rate-limit windows, old active days, SMS codes a day
-// after they expired (docs/plan/B9.md) and the admin panel's old records
+// weather cache rows, rate-limit windows, old active days, SMS and e-mail
+// codes a day after they expired (docs/plan/B9.md, B9-email.md) and the admin panel's old records
 // (docs/plan/B8.md); the queries are in
 // internal/store/queries.
 package maintenance
@@ -34,6 +34,7 @@ type Report struct {
 	FamilySessionsDeleted       int64
 	ExpiredResetLinksDeleted    int64
 	OldPhoneCodes               int64
+	OldEmailCodes               int64
 	ExpiredIdempotencyKeys      int64
 	ExpiredWeatherRows          int64
 	ExpiredRateLimitBuckets     int64
@@ -54,6 +55,7 @@ func (r Report) LogValue() slog.Value {
 		slog.Int64("familySessionsDeleted", r.FamilySessionsDeleted),
 		slog.Int64("expiredResetLinksDeleted", r.ExpiredResetLinksDeleted),
 		slog.Int64("oldPhoneCodes", r.OldPhoneCodes),
+		slog.Int64("oldEmailCodes", r.OldEmailCodes),
 		slog.Int64("expiredIdempotencyKeys", r.ExpiredIdempotencyKeys),
 		slog.Int64("expiredWeatherRows", r.ExpiredWeatherRows),
 		slog.Int64("expiredRateLimitBuckets", r.ExpiredRateLimitBuckets),
@@ -126,6 +128,10 @@ func (s *Service) Cleanup(ctx context.Context) (Report, error) {
 			}},
 			{"delete old SMS codes", func() (err error) {
 				r.OldPhoneCodes, err = q.DeleteOldPhoneCodes(ctx)
+				return err
+			}},
+			{"delete old e-mail codes", func() (err error) {
+				r.OldEmailCodes, err = q.DeleteOldEmailCodes(ctx)
 				return err
 			}},
 			{"delete expired idempotency keys", func() (err error) {

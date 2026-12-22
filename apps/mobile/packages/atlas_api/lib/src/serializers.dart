@@ -39,6 +39,7 @@ import 'package:atlas_api/src/model/conversation_list_response_conversations_inn
 import 'package:atlas_api/src/model/conversation_response.dart';
 import 'package:atlas_api/src/model/conversation_response_conversation.dart';
 import 'package:atlas_api/src/model/correction_log_entry.dart';
+import 'package:atlas_api/src/model/email_code_response.dart';
 import 'package:atlas_api/src/model/error_response.dart';
 import 'package:atlas_api/src/model/error_response_details_inner.dart';
 import 'package:atlas_api/src/model/health_response.dart';
@@ -84,7 +85,9 @@ import 'package:atlas_api/src/model/outfit_save_response_outfit.dart';
 import 'package:atlas_api/src/model/outfit_save_response_outfit_items_inner.dart';
 import 'package:atlas_api/src/model/outfit_summary.dart';
 import 'package:atlas_api/src/model/outfit_summary_item.dart';
+import 'package:atlas_api/src/model/password_change_request.dart';
 import 'package:atlas_api/src/model/password_forgot_request.dart';
+import 'package:atlas_api/src/model/password_reset_code_request.dart';
 import 'package:atlas_api/src/model/password_reset_request.dart';
 import 'package:atlas_api/src/model/phone_code_request.dart';
 import 'package:atlas_api/src/model/phone_code_response.dart';
@@ -101,6 +104,7 @@ import 'package:atlas_api/src/model/profile_preferences.dart';
 import 'package:atlas_api/src/model/profile_response.dart';
 import 'package:atlas_api/src/model/profile_row.dart';
 import 'package:atlas_api/src/model/profile_user.dart';
+import 'package:atlas_api/src/model/register_code_request.dart';
 import 'package:atlas_api/src/model/register_request.dart';
 import 'package:atlas_api/src/model/session_user.dart';
 import 'package:atlas_api/src/model/stylist_chat_request.dart';
@@ -162,6 +166,7 @@ part 'serializers.g.dart';
   ConversationResponse,
   ConversationResponseConversation,
   CorrectionLogEntry,
+  EmailCodeResponse,
   ErrorResponse,
   ErrorResponseDetailsInner,
   HealthResponse,
@@ -207,7 +212,9 @@ part 'serializers.g.dart';
   OutfitSaveResponseOutfitItemsInner,
   OutfitSummary,
   OutfitSummaryItem,
+  PasswordChangeRequest,
   PasswordForgotRequest,
+  PasswordResetCodeRequest,
   PasswordResetRequest,
   PhoneCodeRequest,
   PhoneCodeResponse,
@@ -224,6 +231,7 @@ part 'serializers.g.dart';
   ProfileResponse,
   ProfileRow,
   ProfileUser,
+  RegisterCodeRequest,
   RegisterRequest,
   SessionUser,
   StylistChatRequest,

@@ -3,20 +3,21 @@
 import { useState } from 'react'
 import { useTranslations } from 'next-intl'
 import { adminSend, errorText } from '@/lib/admin/api'
+import { confirmMessage, FEATURES, featuresRequest, serverLack, switchLocked, type FeatureKey } from '@/lib/admin/features'
 import type { AdminFeatureSettings, AdminSettings } from '@/lib/admin/types'
 import { Dialog } from './dialog'
 import { Row, Switch } from './settings-fields'
 import { FormDone, FormError, PrimaryButton } from './ui'
 
 /**
- * Funksiyalar (P1.4, docs/plan/P1-admin-insights.md; SMS sign-in, docs/plan/B9.md; applied at once since W3): five
- * switches, the same for every platform. A switch is saved as soon as it is turned (PUT /settings/features with all
- * five). Turning one off asks first, naming what users lose; turning SMS sign-in on asks too, since every code is a
- * paid SMS. The server's own AI switch, and whether the server has an SMS provider, is shown beside its switch: the
- * feature works only when both are on. An Admin sees the values only.
+ * Funksiyalar (P1.4, docs/plan/P1-admin-insights.md; SMS sign-in, docs/plan/B9.md; the e-mail code at registration,
+ * docs/plan/B9-email.md; applied at once since W3): six switches, the same for every platform. A switch is saved as
+ * soon as it is turned (PUT /settings/features with all six). Turning one off asks first, naming what users lose;
+ * turning SMS sign-in on asks too, since every code is a paid SMS, and so does turning the e-mail code on, since older
+ * apps cannot register with it. The server's own AI switch, whether the server has an SMS provider, and whether it can
+ * send mail, is shown beside its switch: the feature works only when both are on. The e-mail code cannot be turned on
+ * while the server cannot send mail. An Admin sees the values only.
  */
-const FEATURES = ['stylist', 'colorProfile', 'visionAi', 'outfitAi', 'smsSignIn'] as const
-type FeatureKey = (typeof FEATURES)[number]
 
 export function FeatureSwitches({ features, editable, onSaved }: { features: AdminFeatureSettings; editable: boolean; onSaved: (parts: Partial<AdminSettings>) => void }) {
   const t = useTranslations('admin.settings')
@@ -27,8 +28,8 @@ export function FeatureSwitches({ features, editable, onSaved }: { features: Adm
 
   // What the server itself lacks for the feature to work, or null.
   const serverOff = (key: FeatureKey): string | null => {
-    if (key === 'smsSignIn') return features.serverSms ? null : t('serverSmsOff')
-    return key !== 'colorProfile' && !features.serverAi[key] ? t('serverAiOff') : null
+    const lack = serverLack(features, key)
+    return lack === null ? null : t(lack)
   }
 
   const send = async (key: FeatureKey, on: boolean) => {
@@ -36,8 +37,7 @@ export function FeatureSwitches({ features, editable, onSaved }: { features: Adm
     setError(null)
     setDone(false)
     try {
-      const body = { stylist: features.stylist, colorProfile: features.colorProfile, visionAi: features.visionAi, outfitAi: features.outfitAi, smsSignIn: features.smsSignIn, [key]: on }
-      const answer = await adminSend<AdminSettings>('PUT', '/settings/features', body)
+      const answer = await adminSend<AdminSettings>('PUT', '/settings/features', featuresRequest(features, key, on))
       onSaved({ features: answer.features, effective: answer.effective })
       setDone(true)
     } catch (err) {
@@ -48,9 +48,9 @@ export function FeatureSwitches({ features, editable, onSaved }: { features: Adm
     }
   }
   const turn = (key: FeatureKey, on: boolean) => {
-    const text = !on ? t(`featureOff.${key}`) : key === 'smsSignIn' ? t('featureOn.smsSignIn') : null
-    if (text === null) void send(key, on)
-    else setPending({ key, on, text })
+    const message = confirmMessage(key, on)
+    if (message === null) void send(key, on)
+    else setPending({ key, on, text: t(message) })
   }
 
   if (!editable) {
@@ -74,7 +74,7 @@ export function FeatureSwitches({ features, editable, onSaved }: { features: Adm
               label={t(`feature.${k}`)}
               hint={[t(`featureHint.${k}`), serverOff(k)].filter(Boolean).join(' ')}
               checked={features[k]}
-              disabled={busy}
+              disabled={busy || switchLocked(features, k)}
               onChange={(on) => turn(k, on)}
             />
           </div>

@@ -22,10 +22,12 @@ been the only implementation since B7.6.
   (`LEAST(C + 90 d, GREATEST(chain start + 90 d, C + 30 d))`, `C` =
   `legacyCutoverAt`; `docs/database/cutover.md`, *Legacy session lifetime*).
   `revokedAt` / `revokeReason` (`logout`, `reuse`, `expired`, `migrated`,
-  `anomaly`, `password_reset`, `blocked`) end the whole family. A password reset revokes
-  every live family of the account in the same transaction as the new
-  password (`internal/accounts/reset.go`; families locked in id order by
-  `session.LockUserFamilies`). An admin's block (B8) does the same with the
+  `anomaly`, `password_reset`, `password_change`, `blocked`) end the whole family. A password
+  reset (by link or by e-mailed code) revokes every live family of the account in the same
+  transaction as the new password (`internal/accounts/reset.go`, `email.go`; families locked
+  in id order by `session.LockUserFamilies`). A password change while signed in (B9,
+  `docs/plan/B9-email.md`) does the same with the reason `password_change`, except for the
+  caller's own family, which stays signed in. An admin's block (B8) does the same with the
   reason `blocked`, then locks the user row and sets the block mark
   (`internal/admin/user_actions.go`); a refresh that finds the mark revokes its
   family with that reason too, so a sign-in committed at the same moment as the
@@ -54,10 +56,19 @@ deadlock each other.
 whose foreign key takes a share of the user's row while the refresh holds its
 family. So a transaction that changes all of a user's sessions must take the
 families (in id order) before it locks the user's row, or the two can
-deadlock. The server does (password reset and account deletion:
+deadlock. The server does (password reset, password change and account deletion:
 `session.LockUserFamilies`, then the row `FOR NO KEY UPDATE` or its
 deletion). The Next.js password reset, until B7.6, locked the user's row first;
 a deadlock there was detected by PostgreSQL and answered `SESSION_BUSY`.
+
+**A password sign-in holds the user's row `FOR SHARE` while it makes its family.**
+`session.Start` with `StartOptions.PasswordHash` (e-mail sign-in) reads the account's
+hash `FOR SHARE` first and refuses if it is no longer the hash the sign-in verified
+(`ErrPasswordChanged`, answered as a wrong password). It holds no family lock then (its
+family does not exist yet), so it never waits on a family while holding the row: a
+password change or reset, which holds the families and wants the row `FOR NO KEY UPDATE`,
+either committed first (the sign-in sees the new hash) or waits for the new family and
+revokes it. Registration and phone sign-in pass no hash.
 
 **A user's own rows come after the user's row.** An account deletion takes the
 families, then the user's row, then (by the cascade) everything that belongs to

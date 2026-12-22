@@ -144,6 +144,21 @@ func (q *Queries) LockLiveSessionFamiliesOfUser(ctx context.Context, userid stri
 	return items, nil
 }
 
+const lockPasswordForSignIn = `-- name: LockPasswordForSignIn :one
+SELECT "passwordHash" FROM "User" WHERE "id" = $1 FOR SHARE
+`
+
+// The account's password hash, held FOR SHARE while a sign-in makes its
+// family: a password change or reset (which locks the row FOR NO KEY
+// UPDATE) waits for the family to exist and then revokes it, or has
+// committed already and this read sees the new hash.
+func (q *Queries) LockPasswordForSignIn(ctx context.Context, id string) (*string, error) {
+	row := q.db.QueryRow(ctx, lockPasswordForSignIn, id)
+	var passwordHash *string
+	err := row.Scan(&passwordHash)
+	return passwordHash, err
+}
+
 const lockSession = `-- name: LockSession :one
 SELECT "id", "userId", "familyId", "tokenHash", "expiresAt", "revokedAt", "replacedById",
        "rotatedAt", "rotatedAtSource", "successorTokenEnc", "userAgent", "deviceName"

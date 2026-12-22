@@ -3,9 +3,11 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { signedInSuperAdmin } from './admin-helpers'
 
-// Funksiyalar (docs/plan/P1-admin-insights.md, P1.4; SMS sign-in, docs/plan/B9.md; W3.md): five switches on the
-// "Tezkor boshqaruv" tab of Tizim sozlamalari, each saved as soon as it is turned (not through the save bar). Turning one
-// off asks first and names what users lose; turning SMS sign-in on asks too (every code is a paid SMS).
+// Funksiyalar (docs/plan/P1-admin-insights.md, P1.4; SMS sign-in, docs/plan/B9.md; the e-mail code, docs/plan/B9-email.md;
+// W3.md): six switches on the "Tezkor boshqaruv" tab of Tizim sozlamalari, each saved as soon as it is turned (not through
+// the save bar). Turning one off asks first and names what users lose; turning SMS sign-in on asks too (every code is a
+// paid SMS), and so does turning the e-mail code on (older apps cannot register); the e-mail code cannot be turned on
+// while the server cannot send mail.
 // The suite's server is shared, so the saves here are answered from the real settings with the switches changed:
 // nothing is changed for the other specs.
 type Features = {
@@ -14,8 +16,10 @@ type Features = {
   visionAi: boolean
   outfitAi: boolean
   smsSignIn: boolean
+  emailVerification: boolean
   serverAi: { stylist: boolean; visionAi: boolean; outfitAi: boolean }
   serverSms: boolean
+  serverMail: boolean
 }
 type Settings = { features: Features } & Record<string, unknown>
 
@@ -23,6 +27,8 @@ const headers = { 'cache-control': 'no-store' }
 const card = (page: Page) => page.getByRole('main').getByRole('region', { name: 'Funksiyalar', exact: true })
 const ON_BY_DEFAULT = ['Stilist suhbati', 'Rang profili', 'Kiyim tahlilida AI', 'Obraz izohlarida AI']
 const SMS = 'SMS orqali kirish'
+const EMAIL = 'Emailni kod bilan tasdiqlash'
+const NO_MAIL = 'Serverda pochta sozlanmagan: avval MAIL_TRANSPORT ni sozlang.'
 
 async function openSettings(page: Page, label: string) {
   await signedInSuperAdmin(page, label)
@@ -50,14 +56,19 @@ async function answerFeatures(page: Page, server: Partial<Features>) {
 test.describe('admin settings: the feature switches', () => {
   test.afterEach(async ({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
 
-  test('four on and SMS sign-in off by default; turning one off asks first, naming what users lose, then saves at once with the five switches', async ({ page }) => {
+  test('four on, SMS sign-in and the e-mail code off by default; turning one off asks first, naming what users lose, then saves at once with the six switches', async ({ page }) => {
     // The server's own AI switches are shown as off here, so the panel's note that the AI needs both is drawn; the
-    // suite's server has no SMS provider, so the SMS switch says so.
-    const sent = await answerFeatures(page, { serverAi: { stylist: false, visionAi: false, outfitAi: false } })
+    // suite's server has no SMS provider, so the SMS switch says so; mail is shown as not configured, so the e-mail
+    // code's switch is locked and says so.
+    const sent = await answerFeatures(page, { serverAi: { stylist: false, visionAi: false, outfitAi: false }, serverMail: false })
     await openSettings(page, 'features')
-    await expect(card(page).getByRole('switch')).toHaveCount(5)
+    await expect(card(page).getByRole('switch')).toHaveCount(6)
     for (const name of ON_BY_DEFAULT) await expect(card(page).getByRole('switch', { name })).toBeChecked()
     await expect(card(page).getByRole('switch', { name: SMS })).not.toBeChecked()
+    await expect(card(page).getByRole('switch', { name: EMAIL })).not.toBeChecked()
+    await expect(card(page).getByRole('switch', { name: EMAIL })).toBeDisabled()
+    await expect(card(page).getByText(NO_MAIL, { exact: false })).toHaveCount(1)
+    await expect(card(page).getByText('Yoqishdan oldin ilovaning eng past versiyasini ko‘taring: eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi.', { exact: false })).toHaveCount(1)
     // Three hints (not the colour profile's, which uses no AI) say the AI needs both switches.
     await expect(card(page).getByText('Serverning o‘z AI sozlamasi o‘chiq', { exact: false })).toHaveCount(3)
     await expect(card(page).getByText('Serverda SMS xizmati sozlanmagan', { exact: false })).toHaveCount(1)
@@ -70,13 +81,13 @@ test.describe('admin settings: the feature switches', () => {
     expect(sent).toEqual([])
     await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
     await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
-    expect(sent).toEqual([{ stylist: false, colorProfile: true, visionAi: true, outfitAi: true, smsSignIn: false }])
+    expect(sent).toEqual([{ stylist: false, colorProfile: true, visionAi: true, outfitAi: true, smsSignIn: false, emailVerification: false }])
     await expect(card(page).getByRole('switch', { name: 'Stilist suhbati' })).not.toBeChecked()
 
     await card(page).getByRole('switch', { name: 'Kiyim tahlilida AI' }).click()
     await expect(dialog).toContainText('Yangi kiyimlar AI’siz tahlil qilinadi.')
     await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
-    await expect.poll(() => sent.at(-1)).toEqual({ stylist: false, colorProfile: true, visionAi: false, outfitAi: true, smsSignIn: false })
+    await expect.poll(() => sent.at(-1)).toEqual({ stylist: false, colorProfile: true, visionAi: false, outfitAi: true, smsSignIn: false, emailVerification: false })
 
     // Turning one back on needs no confirmation; the save bar is not involved.
     await card(page).getByRole('switch', { name: 'Stilist suhbati' }).click()
@@ -113,7 +124,7 @@ test.describe('admin settings: the feature switches', () => {
     await sms.click()
     await page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' }).getByRole('button', { name: 'Ha, yoqish' }).click()
     await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
-    expect(sent).toEqual([{ stylist: true, colorProfile: true, visionAi: true, outfitAi: true, smsSignIn: true }])
+    expect(sent).toEqual([{ stylist: true, colorProfile: true, visionAi: true, outfitAi: true, smsSignIn: true, emailVerification: false }])
     await expect(sms).toBeChecked()
 
     await sms.click()
@@ -122,6 +133,38 @@ test.describe('admin settings: the feature switches', () => {
     await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
     await expect.poll(() => sent.at(-1)?.smsSignIn).toBe(false)
     await expect(sms).not.toBeChecked()
+  })
+
+  test('turning the e-mail code on asks first (older apps cannot register), cancel sends nothing; turning it off says new accounts go unconfirmed', async ({ page }) => {
+    const sent = await answerFeatures(page, { serverMail: true, emailVerification: false })
+    await openSettings(page, 'features-email')
+    // A server that can send mail: no note, and the switch can be turned.
+    await expect(card(page).getByText(NO_MAIL, { exact: false })).toHaveCount(0)
+    const email = card(page).getByRole('switch', { name: EMAIL })
+    await expect(email).not.toBeChecked()
+    await expect(email).toBeEnabled()
+
+    await email.click()
+    let dialog = page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' })
+    await expect(dialog).toContainText('Eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi: “Mobil ilova” bo‘limida ilovaning eng past versiyasi ko‘tarilganini tekshiring.')
+    await dialog.getByRole('button', { name: 'Bekor qilish' }).last().click() // the cancel button, not the close cross
+    await expect(dialog).toBeHidden()
+    expect(sent).toEqual([])
+    await expect(email).not.toBeChecked()
+
+    await email.click()
+    await page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' }).getByRole('button', { name: 'Ha, yoqish' }).click()
+    await expect(card(page).getByRole('status')).toHaveText('Saqlandi')
+    expect(sent).toEqual([{ stylist: true, colorProfile: true, visionAi: true, outfitAi: true, smsSignIn: false, emailVerification: true }])
+    await expect(email).toBeChecked()
+    await expect(page.getByTestId('save-bar').getByRole('status')).toHaveText('Hozircha o‘zgarish yo‘q')
+
+    await email.click()
+    dialog = page.getByRole('dialog', { name: 'Saqlashni tasdiqlang' })
+    await expect(dialog).toContainText('Yangi hisoblar emailni kod bilan tasdiqlamasdan ochiladi.')
+    await dialog.getByRole('button', { name: 'Ha, o‘chirish' }).click()
+    await expect.poll(() => sent.at(-1)?.emailVerification).toBe(false)
+    await expect(email).not.toBeChecked()
   })
 
   test('a refused save is shown under the switches and the switch stays as it was', async ({ page }) => {
@@ -143,7 +186,7 @@ test.describe('admin settings: the feature switches', () => {
     })
     await page.route('**/api/admin/v1/settings', async (route) => {
       const real = (await (await route.fetch()).json()) as Settings
-      await route.fulfill({ json: { ...real, features: { ...real.features, colorProfile: false } }, headers })
+      await route.fulfill({ json: { ...real, features: { ...real.features, colorProfile: false, serverMail: false } }, headers })
     })
     await openSettings(page, 'features-admin')
     await expect(card(page).getByRole('switch')).toHaveCount(0)
@@ -152,5 +195,7 @@ test.describe('admin settings: the feature switches', () => {
     await expect(card(page)).toContainText('O‘chirilgan')
     await expect(card(page)).toContainText(SMS)
     await expect(card(page)).toContainText('Serverda SMS xizmati sozlanmagan')
+    await expect(card(page)).toContainText(EMAIL)
+    await expect(card(page)).toContainText(NO_MAIL)
   })
 })

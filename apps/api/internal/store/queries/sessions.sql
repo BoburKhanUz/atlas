@@ -74,6 +74,13 @@ UPDATE "Session" SET "successorTokenEnc" = NULL WHERE "familyId" = $1 AND "succe
 -- locks first, as a refresh takes its family's lock first.
 SELECT "id" FROM "SessionFamily" WHERE "userId" = $1 ORDER BY "id" FOR UPDATE;
 
+-- name: LockPasswordForSignIn :one
+-- The account's password hash, held FOR SHARE while a sign-in makes its
+-- family: a password change or reset (which locks the row FOR NO KEY
+-- UPDATE) waits for the family to exist and then revokes it, or has
+-- committed already and this read sees the new hash.
+SELECT "passwordHash" FROM "User" WHERE "id" = $1 FOR SHARE;
+
 -- name: LockLiveSessionFamiliesOfUser :many
 -- In id order, so two revocations of one user's families never deadlock.
 SELECT "id" FROM "SessionFamily" WHERE "userId" = $1 AND "revokedAt" IS NULL ORDER BY "id" FOR UPDATE;

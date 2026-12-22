@@ -107,7 +107,9 @@ export type AdminSettings = {
 
 /**
  * Funksiyalar (P1.4): the owner's switches, the server's own AI switches (read only), and SMS sign-in (B9): off until
- * turned on, and working only when the server also has an SMS provider (serverSms, read only).
+ * turned on, and working only when the server also has an SMS provider (serverSms, read only). The e-mail code at
+ * registration (emailVerification, docs/plan/B9-email.md) is likewise off until turned on, and works only while the
+ * server can send mail (serverMail, read only).
  */
 export type AdminFeatureSettings = {
   stylist: boolean
@@ -115,8 +117,10 @@ export type AdminFeatureSettings = {
   visionAi: boolean
   outfitAi: boolean
   smsSignIn: boolean
+  emailVerification: boolean
   serverAi: { stylist: boolean; visionAi: boolean; outfitAi: boolean }
   serverSms: boolean
+  serverMail: boolean
 }
 
 export type Platform = 'android' | 'ios'

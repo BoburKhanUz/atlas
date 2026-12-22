@@ -102,8 +102,15 @@ func codeKeyFrom(secret []byte) []byte {
 // the number, the account (for a link) and the code. Without the server's
 // secret a copy of the table does not give the codes.
 func (s *Service) codeHash(purpose, phone, userID, code string) string {
-	mac := hmac.New(sha256.New, s.codeKey)
-	for _, part := range []string{purpose, phone, userID} {
+	return hashCode(s.codeKey, purpose, phone, userID, code)
+}
+
+// hashCode is the keyed hash of a code (SMS or e-mail) for its purpose,
+// its number or address, and its account ("" for none). The purposes of
+// the two kinds differ, so a code of one kind never matches the other's.
+func hashCode(key []byte, purpose, subject, userID, code string) string {
+	mac := hmac.New(sha256.New, key)
+	for _, part := range []string{purpose, subject, userID} {
 		mac.Write([]byte(part))
 		mac.Write([]byte{0}) // no part holds NUL: parts cannot run together
 	}
@@ -113,8 +120,11 @@ func (s *Service) codeHash(purpose, phone, userID, code string) string {
 
 // sameCode compares a code with a stored hash in constant time.
 func (s *Service) sameCode(storedHash, purpose, phone, userID, code string) bool {
-	return hmac.Equal([]byte(storedHash), []byte(s.codeHash(purpose, phone, userID, code)))
+	return sameHash(storedHash, s.codeHash(purpose, phone, userID, code))
 }
+
+// sameHash compares two hashes in constant time.
+func sameHash(a, b string) bool { return hmac.Equal([]byte(a), []byte(b)) }
 
 // newCode is six random digits.
 func newCode() (string, error) {
@@ -148,14 +158,24 @@ func (s *Service) takeSMSLimits(ctx context.Context, phone string, c Client) ([]
 	if c.HasAddr {
 		client = dayHit(SMSPerAddressDay, now, ratelimit.AddressSubject(c.Addr))
 	}
-	steps := []struct {
-		hit     ratelimit.Hit
-		message string
-	}{
+	return s.takeSteps(ctx, []limitStep{
 		{SMSPerNumberResend.For(phone), msgResendTooSoon},
 		{dayHit(SMSPerNumberDay, now, phone), msgNumberDayUsed},
 		{client, msgAddressDayUsed},
-	}
+	})
+}
+
+// limitStep is one limit of a request, with the message of its refusal.
+type limitStep struct {
+	hit     ratelimit.Hit
+	message string
+}
+
+// takeSteps counts a request against its limits one after another, so
+// that a refusal names the limit reached; a refused request is counted
+// nowhere (the steps taken before are given back). It returns the hits
+// taken, for the caller to give back if the request then fails.
+func (s *Service) takeSteps(ctx context.Context, steps []limitStep) ([]ratelimit.Hit, error) {
 	var taken []ratelimit.Hit
 	for _, step := range steps {
 		decision, err := s.limiter.Take(ctx, step.hit)
@@ -179,7 +199,7 @@ func (s *Service) giveBack(ctx context.Context, hits []ratelimit.Hit) {
 		return
 	}
 	if err := s.limiter.Refund(context.WithoutCancel(ctx), hits...); err != nil {
-		s.log.WarnContext(ctx, "sms: the request could not be given back to the rate limiter", "err", err.Error())
+		s.log.WarnContext(ctx, "an attempt could not be given back to the rate limiter", "err", err.Error())
 	}
 }
 
@@ -290,26 +310,54 @@ func (o codeOutcome) err(triesLeft int) error {
 // is removed; otherwise the try is counted before the code is compared,
 // and a right code is removed (it works once).
 func (s *Service) tryCode(ctx context.Context, q *store.Queries, id, storedHash string, attempts int32, expired bool, purpose, phone, userID, code string) (codeOutcome, int, error) {
-	if expired || attempts >= PhoneCodeMaxTries {
-		if err := q.DeletePhoneCode(ctx, id); err != nil {
-			return 0, 0, fmt.Errorf("remove the code: %w", err)
+	remove := func() error { return q.DeletePhoneCode(ctx, id) }
+	return judgeTry(codeTry{
+		expired: expired, attempts: attempts, maxTries: PhoneCodeMaxTries,
+		count: func() (int32, error) { return q.CountPhoneCodeTry(ctx, id) },
+		right: func() bool { return s.sameCode(storedHash, purpose, phone, userID, code) },
+		drop:  remove, end: remove, use: remove,
+	})
+}
+
+// codeTry is one try on a locked code row, for judgeTry.
+type codeTry struct {
+	expired  bool
+	attempts int32
+	maxTries int
+	// count adds the try to the row and returns the tries so far; right
+	// compares the code; drop removes an expired or used-up code (nil:
+	// leave it), end ends it after the last wrong try, use removes a right
+	// one (it works once).
+	count          func() (int32, error)
+	right          func() bool
+	drop, end, use func() error
+}
+
+// judgeTry decides a try: an expired or used-up code is dropped;
+// otherwise the try is counted before the code is compared.
+func judgeTry(c codeTry) (codeOutcome, int, error) {
+	if c.expired || int(c.attempts) >= c.maxTries {
+		if c.drop != nil {
+			if err := c.drop(); err != nil {
+				return 0, 0, fmt.Errorf("remove the code: %w", err)
+			}
 		}
 		return codeExpired, 0, nil
 	}
-	tries, err := q.CountPhoneCodeTry(ctx, id)
+	tries, err := c.count()
 	if err != nil {
 		return 0, 0, fmt.Errorf("count the try: %w", err)
 	}
-	if !s.sameCode(storedHash, purpose, phone, userID, code) {
-		if tries >= PhoneCodeMaxTries {
-			if err := q.DeletePhoneCode(ctx, id); err != nil {
-				return 0, 0, fmt.Errorf("remove the code: %w", err)
+	if !c.right() {
+		if int(tries) >= c.maxTries {
+			if err := c.end(); err != nil {
+				return 0, 0, fmt.Errorf("end the code: %w", err)
 			}
 			return codeFiveWrong, 0, nil
 		}
-		return codeWrong, PhoneCodeMaxTries - int(tries), nil
+		return codeWrong, c.maxTries - int(tries), nil
 	}
-	if err := q.DeletePhoneCode(ctx, id); err != nil {
+	if err := c.use(); err != nil {
 		return 0, 0, fmt.Errorf("remove the code: %w", err)
 	}
 	return codeRight, 0, nil
@@ -419,6 +467,8 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client
 	if created {
 		s.log.InfoContext(ctx, "phone sign-in: account created", "userId", user.ID, "phone", platform.MaskPhone(phone))
 	}
+	// No password is involved (StartOptions.PasswordHash unset): the code
+	// was the proof, and it is used up.
 	issued, err := s.sessions.Start(ctx, user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName})
 	if err != nil {
 		var pg *pgconn.PgError

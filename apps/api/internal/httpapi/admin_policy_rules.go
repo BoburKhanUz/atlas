@@ -174,7 +174,9 @@ func AdminMaintenanceSettingsBody(raw []byte) ([]byte, *apierr.Error) {
 }
 
 // AdminFeatureSettingsBody is the body of PUT /api/admin/v1/settings/features
-// (P1.4, and SMS sign-in of B9): the five switches, each on or off.
+// (P1.4, and SMS sign-in of B9): the five switches, each on or off, and the
+// e-mail code's (B9), which may be left out (an admin page released before
+// it): then it is not changed.
 func AdminFeatureSettingsBody(raw []byte) ([]byte, *apierr.Error) {
 	v, err := readObject(raw)
 	if err != nil {
@@ -183,6 +185,9 @@ func AdminFeatureSettingsBody(raw []byte) ([]byte, *apierr.Error) {
 	out := map[string]any{}
 	for _, name := range []string{"stylist", "colorProfile", "visionAi", "outfitAi", "smsSignIn"} {
 		v.requiredBoolean(out, name, msgFeatureSwitch)
+	}
+	if _, present := v.members["emailVerification"]; present {
+		v.requiredBoolean(out, "emailVerification", msgFeatureSwitch)
 	}
 	return v.result(out)
 }

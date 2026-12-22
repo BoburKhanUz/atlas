@@ -1123,6 +1123,8 @@ func TestResettingThePassword(t *testing.T) {
 	other := a.mobileRegister(nil)
 	id := a.userID(m.email)
 	token := a.resetToken(m.email)
+	// A reset code asked for before the reset (B9): the reset ends it too.
+	pendingCode := a.resetCode(m.email)
 	updated := query[time.Time](a, `SELECT "updatedAt" FROM "User" WHERE "id" = $1`, id)
 
 	// Refused, and nothing changes: an unknown token, a password that is
@@ -1197,6 +1199,11 @@ func TestResettingThePassword(t *testing.T) {
 	if n := query[int](a, `SELECT count(*) FROM "Session" s JOIN "SessionFamily" f ON f."id" = s."familyId" WHERE f."userId" = $1 AND f."revokedAt" = $2 AND s."revokedAt" IS NULL`, id, at); n != 0 {
 		t.Errorf("%d sessions of the revoked families still stand", n)
 	}
+	// The reset code asked for before is gone and does not work.
+	if n := query[int](a, `SELECT count(*)::int FROM "EmailCode" WHERE "userId" = $1`, id); n != 0 {
+		t.Errorf("%d reset codes left", n)
+	}
+	a.is(a.resetByCode(m.email, pendingCode, "kodli-parol-7"), http.StatusBadRequest, "EMAIL_CODE_EXPIRED")
 	// The link worked once.
 	a.is(a.do(resetWith(token, "uchinchi-parol-9")), http.StatusBadRequest, "RESET_TOKEN_INVALID")
 	if a.resetTokens(id) != 0 || a.loginStatus(m.email, "uchinchi-parol-9") != http.StatusUnauthorized {
@@ -1597,6 +1604,12 @@ func TestTheDeletionAndItsPurgeJobAreOneTransaction(t *testing.T) {
 type brokenQueue struct{}
 
 func (brokenQueue) ResetMail(context.Context, string) error { return errors.New("the queue is closed") }
+func (brokenQueue) ResetCodeMail(context.Context, string) error {
+	return errors.New("the queue is closed")
+}
+func (brokenQueue) RegisterCodeMailTx(context.Context, pgx.Tx, string) error {
+	return errors.New("the queue is closed")
+}
 func (brokenQueue) PurgeImagesTx(context.Context, pgx.Tx, string) error {
 	return errors.New("the queue is closed")
 }

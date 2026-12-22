@@ -452,6 +452,7 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 	client, err := jobs.NewClient(pool, log, jobs.Workers{
 		Cleanup:         maintenance.New(pool),
 		ResetMailer:     accounts.NewResetMailer(pool, sender, cfg.LinkOrigin(), log),
+		CodeMailer:      accounts.NewCodeMailer(pool, sender, cfg.JWTSecret, log),
 		Invites:         admin.NewInviteMailer(admin.New(admin.Config{Pool: pool}), sender, cfg.LinkOrigin(), log),
 		Storage:         images,
 		Sweeper:         wardrobe.NewSweeper(pool, images, log, nil, cfg.SweepMaxRemovals),

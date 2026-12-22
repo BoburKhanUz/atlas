@@ -10,28 +10,34 @@ package appsettings
 // 2026-12-07), is off by default: it is on only when stored as "true", so a
 // missing or invalid value, or a policy that could not be read, leaves the
 // phone endpoints closed (each SMS costs money).
+//
+// The sixth, the e-mail code at registration (B9, docs/plan/B9-email.md),
+// is off by default too: on only when stored as "true", so older apps,
+// which send no code, keep registering until the owner turns it on.
 const (
 	KeyFeatureStylist      = "features.stylist"
 	KeyFeatureColorProfile = "features.colorProfile"
 	KeyFeatureVisionAI     = "features.visionAi"
 	KeyFeatureOutfitAI     = "features.outfitAi"
 	KeyFeatureSMSSignIn    = "features.smsSignIn"
+	KeyFeatureEmailCode    = "features.emailVerification"
 )
 
 // FeatureKeys are the switches' keys.
-var FeatureKeys = []string{KeyFeatureStylist, KeyFeatureColorProfile, KeyFeatureVisionAI, KeyFeatureOutfitAI, KeyFeatureSMSSignIn}
+var FeatureKeys = []string{KeyFeatureStylist, KeyFeatureColorProfile, KeyFeatureVisionAI, KeyFeatureOutfitAI, KeyFeatureSMSSignIn, KeyFeatureEmailCode}
 
-// Features say which sections are off, and whether SMS sign-in is on. The
-// zero value is every section on and SMS sign-in off, so a policy that
-// could not be read (apppolicy's fail-open) turns no section off and opens
-// no SMS sending.
+// Features say which sections are off, and whether SMS sign-in and the
+// e-mail code are on. The zero value is every section on and both off, so
+// a policy that could not be read (apppolicy's fail-open) turns no section
+// off, opens no SMS sending and asks no registration for a code.
 type Features struct {
 	StylistOff, ColorProfileOff, VisionAIOff, OutfitAIOff bool
 	SMSSignInOn                                           bool
+	EmailCodeOn                                           bool
 }
 
 // featuresFrom reads the switches: a section is off only when stored as
-// "false", SMS sign-in on only when stored as "true".
+// "false", SMS sign-in and the e-mail code on only when stored as "true".
 func featuresFrom(text func(key string) *string) Features {
 	is := func(key, want string) bool {
 		v := text(key)
@@ -40,6 +46,6 @@ func featuresFrom(text func(key string) *string) Features {
 	return Features{
 		StylistOff: is(KeyFeatureStylist, "false"), ColorProfileOff: is(KeyFeatureColorProfile, "false"),
 		VisionAIOff: is(KeyFeatureVisionAI, "false"), OutfitAIOff: is(KeyFeatureOutfitAI, "false"),
-		SMSSignInOn: is(KeyFeatureSMSSignIn, "true"),
+		SMSSignInOn: is(KeyFeatureSMSSignIn, "true"), EmailCodeOn: is(KeyFeatureEmailCode, "true"),
 	}
 }

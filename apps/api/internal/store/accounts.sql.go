@@ -110,19 +110,22 @@ func (q *Queries) CreateResetToken(ctx context.Context, arg CreateResetTokenPara
 }
 
 const createUser = `-- name: CreateUser :exec
-INSERT INTO "User" ("id", "email", "name", "passwordHash", "birthDate", "createdAt", "updatedAt")
-VALUES ($1, $2::text, $3, $4::text, $5, atlas_now(), atlas_now())
+INSERT INTO "User" ("id", "email", "name", "passwordHash", "birthDate", "emailVerifiedAt", "createdAt", "updatedAt")
+VALUES ($1, $2::text, $3, $4::text, $5,
+        CASE WHEN $6::boolean THEN atlas_now() END, atlas_now(), atlas_now())
 `
 
 type CreateUserParams struct {
-	ID           string
-	Email        string
-	Name         *string
-	PasswordHash string
-	BirthDate    *time.Time
+	ID            string
+	Email         string
+	Name          *string
+	PasswordHash  string
+	BirthDate     *time.Time
+	EmailVerified bool
 }
 
 // An account made by e-mail registration: it has an e-mail and a password.
+// email_verified: the address was confirmed with an e-mailed code (B9).
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 	_, err := q.db.Exec(ctx, createUser,
 		arg.ID,
@@ -130,6 +133,7 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 		arg.Name,
 		arg.PasswordHash,
 		arg.BirthDate,
+		arg.EmailVerified,
 	)
 	return err
 }

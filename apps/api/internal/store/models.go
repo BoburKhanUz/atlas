@@ -147,6 +147,19 @@ type ColorProfile struct {
 	SecondaryConfidence *float64
 }
 
+type EmailCode struct {
+	ID        string
+	Purpose   string
+	Email     string
+	UserId    *string
+	CodeHash  *string
+	Attempts  int32
+	SentAt    *time.Time
+	ExpiresAt time.Time
+	CreatedAt time.Time
+	Ip        *string
+}
+
 type GooseDbVersion struct {
 	ID        int32
 	VersionID int64
@@ -302,18 +315,19 @@ type SystemMarker struct {
 }
 
 type User struct {
-	ID            string
-	Email         *string
-	Name          *string
-	PasswordHash  *string
-	CreatedAt     time.Time
-	UpdatedAt     time.Time
-	BirthDate     *time.Time
-	BlockedAt     *time.Time
-	BlockedBy     *string
-	BlockedReason *string
-	BlockedNote   *string
-	Phone         *string
+	ID              string
+	Email           *string
+	Name            *string
+	PasswordHash    *string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	BirthDate       *time.Time
+	BlockedAt       *time.Time
+	BlockedBy       *string
+	BlockedReason   *string
+	BlockedNote     *string
+	Phone           *string
+	EmailVerifiedAt *time.Time
 }
 
 type UserActiveDay struct {

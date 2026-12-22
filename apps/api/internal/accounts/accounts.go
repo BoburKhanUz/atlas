@@ -65,6 +65,14 @@ type Queue interface {
 	// the user; userID is "" when the address has no account (the job then
 	// does nothing: the request costs the same either way).
 	ResetMail(ctx context.Context, userID string) error
+	// RegisterCodeMailTx queues, inside tx, the making and sending of the
+	// registration code of the code row codeID (B9): the job exists if and
+	// only if tx commits.
+	RegisterCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string) error
+	// ResetCodeMail queues the making and sending of a password reset code
+	// for the user; userID is "" when the address has no account (the job
+	// then does nothing).
+	ResetCodeMail(ctx context.Context, userID string) error
 	// PurgeImagesTx queues, inside tx, the removal of everything stored for
 	// the user: the job exists if and only if tx commits.
 	PurgeImagesTx(ctx context.Context, tx pgx.Tx, userID string) error
@@ -180,18 +188,49 @@ type RegisterInput struct {
 	// BirthDate is the optional birth date (a valid one: validated by the
 	// caller), at midnight UTC. Personal data: never logged.
 	BirthDate *time.Time
+	// EmailCodeRequired: the e-mail code is on (the owner's switch and the
+	// server's mail, decided by the caller); EmailCode is the code the
+	// request carries (six digits, validated by the caller), nil for none.
+	// While the code is off it is ignored.
+	EmailCodeRequired bool
+	EmailCode         *string
 }
 
 // Register creates an account (user, profile, preferences and the consent,
 // in one transaction) and signs it in.
+// errEmailTaken: registration found the address taken before judging its
+// e-mail code.
+var errEmailTaken = errors.New("accounts: the address has an account")
+
 func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (session.User, session.Issued, error) {
 	// Before anything is counted or looked up: this is a rule about the
 	// request, like the ones the body was already checked against.
 	if len(in.Password) > auth.MaxPasswordBytes {
 		return session.User{}, session.Issued{}, passwordTooLong()
 	}
+	if in.EmailCodeRequired && in.EmailCode == nil {
+		return session.User{}, session.Issued{}, apierr.Validation(MsgEmailCodeMissing, apierr.Detail{Path: "emailCode", Message: MsgEmailCodeMissing})
+	}
 	if err := s.take(ctx, perClient(c, RegisterPerAddress, RegisterShared)); err != nil {
 		return session.User{}, session.Issued{}, err
+	}
+	// The code (B9) is checked in the account's transaction: a right code
+	// is used up only when the account is made, a wrong try is counted
+	// whatever happens next.
+	var (
+		outcome   codeOutcome
+		triesLeft int
+	)
+	if in.EmailCodeRequired {
+		hits, err := s.takeEmailVerifyTry(ctx, c)
+		if err != nil {
+			return session.User{}, session.Issued{}, err
+		}
+		defer func() {
+			if !outcome.wrongTry() {
+				s.giveBack(ctx, hits)
+			}
+		}()
 	}
 
 	// Whether the email is taken is decided by the database alone (the
@@ -206,7 +245,30 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (ses
 	user := session.User{ID: platform.NewID(), Email: &email, Name: storable(in.Name)}
 	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
-		if err := q.CreateUser(ctx, store.CreateUserParams{ID: user.ID, Email: email, Name: user.Name, PasswordHash: hash, BirthDate: in.BirthDate}); err != nil {
+		outcome = codeRight
+		if in.EmailCodeRequired {
+			// A taken address is CONFLICT before the code is judged, so it
+			// never spends a try: checked once the code's row is locked, so
+			// a registration that used the same code and committed
+			// meanwhile is seen.
+			taken := func() error {
+				switch taken, err := q.EmailTaken(ctx, email); {
+				case err != nil:
+					return fmt.Errorf("look up the address: %w", err)
+				case taken:
+					return errEmailTaken
+				}
+				return nil
+			}
+			var err error
+			outcome, triesLeft, err = s.tryEmailCode(ctx, q, emailPurposeRegister, email, "", *in.EmailCode, taken)
+			if err != nil || outcome != codeRight {
+				return err // a wrong try commits: it stays counted
+			}
+		}
+		if err := q.CreateUser(ctx, store.CreateUserParams{
+			ID: user.ID, Email: email, Name: user.Name, PasswordHash: hash, BirthDate: in.BirthDate, EmailVerified: in.EmailCodeRequired,
+		}); err != nil {
 			return fmt.Errorf("create the user: %w", err)
 		}
 		if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
@@ -227,12 +289,19 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (ses
 		// The email is taken, whether long ago or by a registration running
 		// at the same moment.
 		var pg *pgconn.PgError
-		if errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "User_email_key" {
+		if errors.Is(err, errEmailTaken) || (errors.As(err, &pg) && pg.Code == "23505" && pg.ConstraintName == "User_email_key") {
 			return session.User{}, session.Issued{}, apierr.With(apierr.Conflict, msgEmailTaken)
 		}
 		return session.User{}, session.Issued{}, err
 	}
+	if outcome != codeRight {
+		return session.User{}, session.Issued{}, outcome.emailErr(triesLeft)
+	}
 
+	// No password check here (StartOptions.PasswordHash unset): the account
+	// was made with this password a moment ago. A reset committed between
+	// the two would need a reset code or link asked for, mailed and used
+	// within that moment; one committed after Start revokes this family.
 	issued, err := s.sessions.Start(ctx, user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName})
 	if err != nil {
 		return session.User{}, session.Issued{}, err
@@ -287,14 +356,24 @@ func (s *Service) Login(ctx context.Context, in LoginInput, c Client) (session.U
 		return session.User{}, session.Issued{}, apierr.New(apierr.AccountBlocked)
 	}
 
-	// The attempt succeeded: it is not counted. Earlier failures stay.
+	verified := s.strengthen(ctx, row.ID, in.Password, *row.PasswordHash)
+
+	// The session is made only while the verified hash is still the
+	// account's: a password change or reset that committed while it was
+	// being checked makes this the old password, answered as a wrong one
+	// and counted as one.
+	user := session.User{ID: row.ID, Email: row.Email, Phone: row.Phone, Name: row.Name}
+	issued, err := s.sessions.Start(ctx, user, session.StartOptions{
+		ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName, PasswordHash: &verified,
+	})
+	if errors.Is(err, session.ErrPasswordChanged) {
+		return session.User{}, session.Issued{}, apierr.With(apierr.Unauthorized, MsgInvalidCredentials)
+	}
+	// The attempt succeeded (or failed for a reason of ours): it is not
+	// counted. Earlier failures stay.
 	if err := s.limiter.Refund(ctx, hits...); err != nil {
 		s.log.WarnContext(ctx, "sign-in: the attempt could not be given back to the rate limiter", "err", err.Error())
 	}
-	s.strengthen(ctx, row.ID, in.Password, *row.PasswordHash)
-
-	user := session.User{ID: row.ID, Email: row.Email, Phone: row.Phone, Name: row.Name}
-	issued, err := s.sessions.Start(ctx, user, session.StartOptions{ClientType: c.Type, UserAgent: c.UserAgent, DeviceName: c.DeviceName})
 	if err != nil {
 		// The account was deleted after its password was checked: the new
 		// session has no user to belong to. There is no such account.
@@ -314,9 +393,12 @@ const foreignKeyViolation = "23503"
 // strengthen replaces a hash weaker than the current cost by a new hash of
 // the password just verified. It never fails the sign-in: the old hash
 // keeps working.
-func (s *Service) strengthen(ctx context.Context, userID, password, oldHash string) {
+//
+// It returns the hash that is now the account's as far as this sign-in
+// knows: the stronger one when it was stored, else oldHash.
+func (s *Service) strengthen(ctx context.Context, userID, password, oldHash string) string {
 	if !s.hasher.NeedsRehash(oldHash) {
-		return
+		return oldHash
 	}
 	newHash, err := s.hasher.Hash(password)
 	if err != nil {
@@ -326,11 +408,17 @@ func (s *Service) strengthen(ctx context.Context, userID, password, oldHash stri
 		if !errors.Is(err, auth.ErrPasswordTooLong) {
 			s.log.WarnContext(ctx, "sign-in: the password could not be hashed again", "userId", userID, "err", err.Error())
 		}
-		return
+		return oldHash
 	}
-	if _, err := store.New(s.pool).ReplacePasswordHash(ctx, store.ReplacePasswordHashParams{ID: userID, OldHash: oldHash, NewHash: newHash}); err != nil {
+	replaced, err := store.New(s.pool).ReplacePasswordHash(ctx, store.ReplacePasswordHashParams{ID: userID, OldHash: oldHash, NewHash: newHash})
+	if err != nil {
 		s.log.WarnContext(ctx, "sign-in: the stronger password hash could not be stored", "userId", userID, "err", err.Error())
+		return oldHash
 	}
+	if replaced == 0 {
+		return oldHash // the password changed meanwhile: Start refuses the sign-in
+	}
+	return newHash
 }
 
 // Me is the signed-in user.

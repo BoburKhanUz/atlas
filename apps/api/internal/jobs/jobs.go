@@ -224,10 +224,12 @@ func Scheduled() []admin.ScheduledJob {
 type Workers struct {
 	Cleanup     *maintenance.Service
 	ResetMailer *accounts.ResetMailer
-	Invites     *admin.InviteMailer
-	Storage     OwnerPurger
-	Sweeper     *wardrobe.Sweeper
-	Budget      *admin.BudgetWarner
+	// CodeMailer makes and mails the e-mail codes (B9).
+	CodeMailer *accounts.CodeMailer
+	Invites    *admin.InviteMailer
+	Storage    OwnerPurger
+	Sweeper    *wardrobe.Sweeper
+	Budget     *admin.BudgetWarner
 	// Analyses analyse accepted uploads; AnalysisTimeout bounds one
 	// attempt (AnalysisTimeout of the vision provider's limit).
 	Analyses        Analyser
@@ -268,6 +270,12 @@ func NewClient(pool *pgxpool.Pool, log *slog.Logger, w Workers) (*river.Client[p
 		return nil, err
 	}
 	if err := river.AddWorkerSafely(workers, &resetMailWorker{mailer: w.ResetMailer}); err != nil {
+		return nil, err
+	}
+	if err := river.AddWorkerSafely(workers, &registerCodeMailWorker{mailer: w.CodeMailer}); err != nil {
+		return nil, err
+	}
+	if err := river.AddWorkerSafely(workers, &resetCodeMailWorker{mailer: w.CodeMailer}); err != nil {
 		return nil, err
 	}
 	if err := river.AddWorkerSafely(workers, &inviteMailWorker{mailer: w.Invites}); err != nil {

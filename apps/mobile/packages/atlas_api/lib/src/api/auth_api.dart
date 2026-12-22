@@ -9,6 +9,7 @@ import 'package:built_value/serializer.dart';
 import 'package:dio/dio.dart';
 
 import 'package:atlas_api/src/model/auth_response.dart';
+import 'package:atlas_api/src/model/email_code_response.dart';
 import 'package:atlas_api/src/model/error_response.dart';
 import 'package:atlas_api/src/model/login_request.dart';
 import 'package:atlas_api/src/model/me_response.dart';
@@ -16,10 +17,12 @@ import 'package:atlas_api/src/model/mobile_logout_request.dart';
 import 'package:atlas_api/src/model/mobile_refresh_request.dart';
 import 'package:atlas_api/src/model/ok_response.dart';
 import 'package:atlas_api/src/model/password_forgot_request.dart';
+import 'package:atlas_api/src/model/password_reset_code_request.dart';
 import 'package:atlas_api/src/model/password_reset_request.dart';
 import 'package:atlas_api/src/model/phone_code_request.dart';
 import 'package:atlas_api/src/model/phone_code_response.dart';
 import 'package:atlas_api/src/model/phone_verify_request.dart';
+import 'package:atlas_api/src/model/register_code_request.dart';
 import 'package:atlas_api/src/model/register_request.dart';
 
 class AuthApi {
@@ -370,7 +373,7 @@ class AuthApi {
   }
 
   /// Create an account and sign in (web: cookies; mobile: tokens in the body)
-  ///
+  /// While the e-mail code is on (features.emailVerification), the address must first get a code from POST /api/v1/auth/register/code and the request carries it in &#x60;emailCode&#x60;; the account is created only with the right code and records the address as confirmed. While it is off, registration works as before. An address that already has an account is CONFLICT whether or not the e-mail code is on; while it is on, a request with an &#x60;emailCode&#x60; learns that before the code is judged, so a taken address never spends a try (a request without one is VALIDATION_ERROR on &#x60;emailCode&#x60; first).
   ///
   /// Parameters:
   /// * [registerRequest]
@@ -539,6 +542,91 @@ class AuthApi {
     );
   }
 
+  /// E-mail a six-digit password reset code. The answer is the same whether or not the account exists.
+  /// For the reset inside the app (POST /api/v1/auth/password/reset-code); the e-mailed link (requestPasswordReset) keeps working for the website and older apps. One look-up and one queued job whether or not the address has an account; only an account&#39;s address gets a mail. Limits: one code per address per 60 seconds and 5 per address per Tashkent day (counted for every address alike, so they say nothing about accounts), 10 per client address per hour (200 shared without a trusted client address). Code life and tries as in requestRegisterCode. PASSWORD_RESET_UNAVAILABLE while the server cannot send mail.
+  ///
+  /// Parameters:
+  /// * [passwordForgotRequest]
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [EmailCodeResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<EmailCodeResponse>> requestPasswordResetCode({
+    required PasswordForgotRequest passwordForgotRequest,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/password/code';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(PasswordForgotRequest);
+      _bodyData = _serializers.serialize(passwordForgotRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    EmailCodeResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(EmailCodeResponse))
+                as EmailCodeResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<EmailCodeResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
   /// Send a sign-in code by SMS to an Uzbek phone number
   /// The same answer whether or not the number has an account. At most 5 SMS per number per Tashkent day, 20 per client address per day (200 shared when the server has no trusted client address), and one per number per 60 seconds, counted for sign-in and linking together; RATE_LIMITED says how long to wait (Retry-After: the seconds left of the 60, or to Tashkent midnight). A send the provider refuses is SMS_UNAVAILABLE and counts against no limit. Off (FEATURE_DISABLED) unless the owner switched SMS sign-in on (GET /api/v1/app/version features.smsSignIn). The code is never stored, only its keyed hash; a new code replaces the earlier one (docs/plan/B9.md).
   ///
@@ -624,6 +712,91 @@ class AuthApi {
     );
   }
 
+  /// E-mail a six-digit code to an address before registering with it
+  /// Only while the owner has the e-mail code on and the server can send mail (GET /api/v1/app/version features.emailVerification); otherwise FEATURE_DISABLED. An address that already has an account is CONFLICT, as registration itself answers. At most one code per address per 60 seconds and 5 per address per Tashkent day, and 20 per client address per hour (200 shared when the server has no trusted client address); RATE_LIMITED says how long to wait (Retry-After). The code is made and mailed by a background job; it is never stored, nor put in the job, only its keyed hash. It works for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/B9-email.md).
+  ///
+  /// Parameters:
+  /// * [registerCodeRequest]
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [EmailCodeResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<EmailCodeResponse>> requestRegisterCode({
+    required RegisterCodeRequest registerCodeRequest,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/register/code';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(RegisterCodeRequest);
+      _bodyData = _serializers.serialize(registerCodeRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    EmailCodeResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(EmailCodeResponse))
+                as EmailCodeResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<EmailCodeResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
   /// Set a new password with the e-mailed token. Every session of the account is signed out.
   ///
   ///
@@ -661,6 +834,90 @@ class AuthApi {
     try {
       const _type = FullType(PasswordResetRequest);
       _bodyData = _serializers.serialize(passwordResetRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    OkResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(OkResponse)) as OkResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<OkResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// Set a new password with the e-mailed code. Every session of the account is signed out.
+  /// The new password rule applies (field &#x60;password&#x60;). A wrong code is EMAIL_CODE_INVALID with the tries left; the fifth wrong try ends the code. An expired, used or ended code, none, or an address without an account is EMAIL_CODE_EXPIRED. On success, in one session-protocol transaction: the password hash is set, the account&#39;s reset codes and reset links are deleted and every live session family is revoked (as resetPassword). Limits (RATE_LIMITED with Retry-After): wrong codes from the client address, 30 an hour across this and registration (200 shared without a trusted client address); and every request with a valid body counts against the reset link&#39;s limit too, 20 an hour per client address (300 shared), since the new password is hashed before the code is checked.
+  ///
+  /// Parameters:
+  /// * [passwordResetCodeRequest]
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [OkResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<OkResponse>> resetPasswordWithCode({
+    required PasswordResetCodeRequest passwordResetCodeRequest,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/auth/password/reset-code';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(PasswordResetCodeRequest);
+      _bodyData = _serializers.serialize(passwordResetCodeRequest, specifiedType: _type);
     } catch (error, stackTrace) {
       throw DioException(
         requestOptions: _options.compose(_dio.options, _path),

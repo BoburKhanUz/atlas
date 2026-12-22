@@ -1172,6 +1172,8 @@ const (
 	CLIENTMISMATCH           ErrorResponseCode = "CLIENT_MISMATCH"
 	CONFLICT                 ErrorResponseCode = "CONFLICT"
 	CONSENTREQUIRED          ErrorResponseCode = "CONSENT_REQUIRED"
+	EMAILCODEEXPIRED         ErrorResponseCode = "EMAIL_CODE_EXPIRED"
+	EMAILCODEINVALID         ErrorResponseCode = "EMAIL_CODE_INVALID"
 	FEATUREDISABLED          ErrorResponseCode = "FEATURE_DISABLED"
 	FORBIDDEN                ErrorResponseCode = "FORBIDDEN"
 	IDEMPOTENCYINPROGRESS    ErrorResponseCode = "IDEMPOTENCY_IN_PROGRESS"
@@ -1224,6 +1226,10 @@ func (e ErrorResponseCode) Valid() bool {
 	case CONFLICT:
 		return true
 	case CONSENTREQUIRED:
+		return true
+	case EMAILCODEEXPIRED:
+		return true
+	case EMAILCODEINVALID:
 		return true
 	case FEATUREDISABLED:
 		return true
@@ -3478,16 +3484,22 @@ type AdminEnrolment struct {
 	Uri string `json:"uri"`
 }
 
-// AdminFeatureSettings Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, which is off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+// AdminFeatureSettings Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn and emailVerification, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
 type AdminFeatureSettings struct {
 	// ColorProfile Rang profili: off refuses a new analysis (FEATURE_DISABLED).
 	ColorProfile bool `json:"colorProfile"`
+
+	// EmailVerification Emailni kod bilan tasdiqlash: off by default; on, registration needs the code e-mailed to the address (POST /api/v1/auth/register/code), and the app asks for it.
+	EmailVerification bool `json:"emailVerification"`
 
 	// OutfitAi Obraz izohlarida AI: off makes outfits with the engine's own order and explanation.
 	OutfitAi bool `json:"outfitAi"`
 
 	// ServerAi The server's own AI switches (AI_STYLIST_ENABLED, AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), read only: the AI is used only when both the server's and the panel's switch are on (and, for the stylist, clothing analysis and outfit explanations, the user is in the server's rollout).
 	ServerAi AdminServerAiSwitches `json:"serverAi"`
+
+	// ServerMail The server can send mail (MAIL_TRANSPORT is not disabled); without it the e-mail code stays off whatever the switch says. Read only.
+	ServerMail bool `json:"serverMail"`
 
 	// ServerSms The server has an SMS provider configured (LOOKLY_SMS_PROVIDER); without one the phone sign-in stays off whatever the switch says. Read only.
 	ServerSms bool `json:"serverSms"`
@@ -3502,13 +3514,16 @@ type AdminFeatureSettings struct {
 	VisionAi bool `json:"visionAi"`
 }
 
-// AdminFeatureSettingsRequest The five switches.
+// AdminFeatureSettingsRequest The switches; emailVerification may be left out.
 type AdminFeatureSettingsRequest struct {
 	ColorProfile bool `json:"colorProfile"`
-	OutfitAi     bool `json:"outfitAi"`
-	SmsSignIn    bool `json:"smsSignIn"`
-	Stylist      bool `json:"stylist"`
-	VisionAi     bool `json:"visionAi"`
+
+	// EmailVerification Absent: unchanged (admin pages released before it).
+	EmailVerification *bool `json:"emailVerification,omitempty"`
+	OutfitAi          bool  `json:"outfitAi"`
+	SmsSignIn         bool  `json:"smsSignIn"`
+	Stylist           bool  `json:"stylist"`
+	VisionAi          bool  `json:"visionAi"`
 }
 
 // AdminFunnelStep defines model for AdminFunnelStep.
@@ -3778,7 +3793,7 @@ type AdminSettings struct {
 	// Effective Amalda: what the gate is using now, as opposed to what is saved.
 	Effective AdminAppPolicyEffective `json:"effective"`
 
-	// Features Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, which is off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+	// Features Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn and emailVerification, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
 	Features AdminFeatureSettings `json:"features"`
 
 	// Maintenance Texnik tanaffus as saved.
@@ -4138,6 +4153,9 @@ type AppFeatures struct {
 	// ColorProfile The colour profile takes a new analysis.
 	ColorProfile bool `json:"colorProfile"`
 
+	// EmailVerification Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off.
+	EmailVerification *bool `json:"emailVerification,omitempty"`
+
 	// SmsSignIn Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off.
 	SmsSignIn *bool `json:"smsSignIn,omitempty"`
 
@@ -4371,6 +4389,14 @@ type CorrectionLogEntry struct {
 	Field string    `json:"field"`
 	From  string    `json:"from"`
 	To    string    `json:"to"`
+}
+
+// EmailCodeResponse A code is on its way by e-mail (or, for a password reset of an address with no account, nothing is sent and the answer is the same). It works once, for expiresInSeconds; a new one can be asked for after resendAfterSeconds and replaces the earlier one.
+type EmailCodeResponse struct {
+	// Email The address, as the server stores it (trimmed, lower case).
+	Email              string `json:"email"`
+	ExpiresInSeconds   int    `json:"expiresInSeconds"`
+	ResendAfterSeconds int    `json:"resendAfterSeconds"`
 }
 
 // ErrorResponse Every error response. Clients branch on `code`, never on `error`.
@@ -4809,9 +4835,28 @@ type OutfitSummaryItem struct {
 	Subcategory nullable.Nullable[string]      `json:"subcategory"`
 }
 
+// PasswordChangeRequest defines model for PasswordChangeRequest.
+type PasswordChangeRequest struct {
+	// CurrentPassword The account's present password, checked as at sign-in (no rule applied). Wrong: VALIDATION_ERROR on field `currentPassword`, "Hozirgi parol noto‘g‘ri."; an account without a password (made by phone sign-in): VALIDATION_ERROR on field `currentPassword`, "Bu hisobda parol o‘rnatilmagan."
+	CurrentPassword string `json:"currentPassword"`
+
+	// NewPassword A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `newPassword`: "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin."
+	NewPassword string `json:"newPassword"`
+}
+
 // PasswordForgotRequest defines model for PasswordForgotRequest.
 type PasswordForgotRequest struct {
 	Email string `json:"email"`
+}
+
+// PasswordResetCodeRequest defines model for PasswordResetCodeRequest.
+type PasswordResetCodeRequest struct {
+	// Code The six digits from the e-mail. Anything else is refused on field `code`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
+	Code  string `json:"code"`
+	Email string `json:"email"`
+
+	// Password A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin."
+	Password string `json:"password"`
 }
 
 // PasswordResetRequest defines model for PasswordResetRequest.
@@ -4980,6 +5025,11 @@ type ProfileUser struct {
 	Profile     nullable.Nullable[ProfileRow]     `json:"profile"`
 }
 
+// RegisterCodeRequest defines model for RegisterCodeRequest.
+type RegisterCodeRequest struct {
+	Email string `json:"email"`
+}
+
 // RegisterRequest defines model for RegisterRequest.
 type RegisterRequest struct {
 	// AcceptedLegalVersion The `version` from GET /api/v1/legal that the user accepted; it must be the current one.
@@ -4995,6 +5045,9 @@ type RegisterRequest struct {
 	// DeviceName Mobile only: a label for the device in the session list (ignored for web).
 	DeviceName *string `json:"deviceName,omitempty"`
 	Email      string  `json:"email"`
+
+	// EmailCode The six digits e-mailed by POST /api/v1/auth/register/code to this address. Required while the e-mail code is on (GET /api/v1/app/version features.emailVerification): missing, VALIDATION_ERROR on field `emailCode`, "Emailga yuborilgan kodni kiriting."; wrong, EMAIL_CODE_INVALID (the message counts the tries left; the fifth wrong try ends the code); expired, used, ended or never sent, EMAIL_CODE_EXPIRED. Not needed while the e-mail code is off, and then its value is not checked against any code; but whenever it is sent, anything but six digits is refused on field `emailCode`: "Kod 6 ta raqamdan iborat bo‘lishi kerak."
+	EmailCode *string `json:"emailCode,omitempty"`
 
 	// GuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
 	GuardianConsent *RegisterRequestGuardianConsent `json:"guardianConsent,omitempty"`
@@ -5582,11 +5635,17 @@ type LoginJSONRequestBody = LoginRequest
 // LogoutJSONRequestBody defines body for Logout for application/json ContentType.
 type LogoutJSONRequestBody = MobileLogoutRequest
 
+// RequestPasswordResetCodeJSONRequestBody defines body for RequestPasswordResetCode for application/json ContentType.
+type RequestPasswordResetCodeJSONRequestBody = PasswordForgotRequest
+
 // RequestPasswordResetJSONRequestBody defines body for RequestPasswordReset for application/json ContentType.
 type RequestPasswordResetJSONRequestBody = PasswordForgotRequest
 
 // ResetPasswordJSONRequestBody defines body for ResetPassword for application/json ContentType.
 type ResetPasswordJSONRequestBody = PasswordResetRequest
+
+// ResetPasswordWithCodeJSONRequestBody defines body for ResetPasswordWithCode for application/json ContentType.
+type ResetPasswordWithCodeJSONRequestBody = PasswordResetCodeRequest
 
 // RequestPhoneCodeJSONRequestBody defines body for RequestPhoneCode for application/json ContentType.
 type RequestPhoneCodeJSONRequestBody = PhoneCodeRequest
@@ -5599,6 +5658,9 @@ type RefreshSessionJSONRequestBody = MobileRefreshRequest
 
 // RegisterJSONRequestBody defines body for Register for application/json ContentType.
 type RegisterJSONRequestBody = RegisterRequest
+
+// RequestRegisterCodeJSONRequestBody defines body for RequestRegisterCode for application/json ContentType.
+type RequestRegisterCodeJSONRequestBody = RegisterCodeRequest
 
 // SetCalendarDayJSONRequestBody defines body for SetCalendarDay for application/json ContentType.
 type SetCalendarDayJSONRequestBody = CalendarDayRequest
@@ -5626,6 +5688,9 @@ type SendOutfitFeedbackJSONRequestBody = OutfitFeedbackRequest
 
 // UpdateProfileJSONRequestBody defines body for UpdateProfile for application/json ContentType.
 type UpdateProfileJSONRequestBody = ProfilePatchRequest
+
+// ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
+type ChangePasswordJSONRequestBody = PasswordChangeRequest
 
 // RequestPhoneLinkCodeJSONRequestBody defines body for RequestPhoneLinkCode for application/json ContentType.
 type RequestPhoneLinkCodeJSONRequestBody = PhoneCodeRequest
@@ -5897,12 +5962,18 @@ type ServerInterface interface {
 	// GetMe The signed-in user, and whether the changed legal texts must be accepted first
 	// (GET /api/v1/auth/me)
 	GetMe(w http.ResponseWriter, r *http.Request)
+	// RequestPasswordResetCode E-mail a six-digit password reset code. The answer is the same whether or not the account exists.
+	// (POST /api/v1/auth/password/code)
+	RequestPasswordResetCode(w http.ResponseWriter, r *http.Request)
 	// RequestPasswordReset E-mail a one-time password reset link. The answer is the same whether or not the account exists.
 	// (POST /api/v1/auth/password/forgot)
 	RequestPasswordReset(w http.ResponseWriter, r *http.Request)
 	// ResetPassword Set a new password with the e-mailed token. Every session of the account is signed out.
 	// (POST /api/v1/auth/password/reset)
 	ResetPassword(w http.ResponseWriter, r *http.Request)
+	// ResetPasswordWithCode Set a new password with the e-mailed code. Every session of the account is signed out.
+	// (POST /api/v1/auth/password/reset-code)
+	ResetPasswordWithCode(w http.ResponseWriter, r *http.Request)
 	// RequestPhoneCode Send a sign-in code by SMS to an Uzbek phone number
 	// (POST /api/v1/auth/phone/code)
 	RequestPhoneCode(w http.ResponseWriter, r *http.Request)
@@ -5915,6 +5986,9 @@ type ServerInterface interface {
 	// Register Create an account and sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/register)
 	Register(w http.ResponseWriter, r *http.Request, params RegisterParams)
+	// RequestRegisterCode E-mail a six-digit code to an address before registering with it
+	// (POST /api/v1/auth/register/code)
+	RequestRegisterCode(w http.ResponseWriter, r *http.Request)
 	// GetCalendar The caller's outfit calendar: the days with an outfit, planned or worn (docs/plan/G3.md)
 	// (GET /api/v1/calendar)
 	GetCalendar(w http.ResponseWriter, r *http.Request, params GetCalendarParams)
@@ -5975,6 +6049,9 @@ type ServerInterface interface {
 	// UpdateProfile Update name, profile fields or preferences
 	// (PATCH /api/v1/profile)
 	UpdateProfile(w http.ResponseWriter, r *http.Request)
+	// ChangePassword Change the password of the signed-in account (the present password asked)
+	// (POST /api/v1/profile/password)
+	ChangePassword(w http.ResponseWriter, r *http.Request)
 	// RequestPhoneLinkCode Send a code by SMS to a phone number to link it to the signed-in account
 	// (POST /api/v1/profile/phone/code)
 	RequestPhoneLinkCode(w http.ResponseWriter, r *http.Request)
@@ -7048,6 +7125,20 @@ func (siw *ServerInterfaceWrapper) GetMe(w http.ResponseWriter, r *http.Request)
 	handler.ServeHTTP(w, r)
 }
 
+// RequestPasswordResetCode operation middleware
+func (siw *ServerInterfaceWrapper) RequestPasswordResetCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestPasswordResetCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RequestPasswordReset operation middleware
 func (siw *ServerInterfaceWrapper) RequestPasswordReset(w http.ResponseWriter, r *http.Request) {
 
@@ -7067,6 +7158,20 @@ func (siw *ServerInterfaceWrapper) ResetPassword(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResetPassword(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResetPasswordWithCode operation middleware
+func (siw *ServerInterfaceWrapper) ResetPasswordWithCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResetPasswordWithCode(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7204,6 +7309,20 @@ func (siw *ServerInterfaceWrapper) Register(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.Register(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestRegisterCode operation middleware
+func (siw *ServerInterfaceWrapper) RequestRegisterCode(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestRegisterCode(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7619,6 +7738,20 @@ func (siw *ServerInterfaceWrapper) UpdateProfile(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateProfile(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ChangePassword operation middleware
+func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangePassword(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8224,8 +8357,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/auth/me", wrapper.GetMe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/password/forgot", wrapper.RequestPasswordReset)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/password/reset", wrapper.ResetPassword)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/password/code", wrapper.RequestPasswordResetCode)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/password/reset-code", wrapper.ResetPasswordWithCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/refresh", wrapper.RefreshSession)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/register", wrapper.Register)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/register/code", wrapper.RequestRegisterCode)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/calendar", wrapper.GetCalendar)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/calendar/{date}", wrapper.DeleteCalendarDay)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/v1/calendar/{date}", wrapper.SetCalendarDay)
@@ -8246,6 +8382,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/outfits/{id}/feedback", wrapper.SendOutfitFeedback)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/profile", wrapper.GetProfile)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/profile", wrapper.UpdateProfile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/password", wrapper.ChangePassword)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/stylist/chat", wrapper.StylistChat)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/stylist/conversations", wrapper.ListConversations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/stylist/conversations/{id}", wrapper.GetConversation)
@@ -12457,6 +12594,146 @@ func (response GetMe503JSONResponse) VisitGetMeResponse(w http.ResponseWriter) e
 	return err
 }
 
+type RequestPasswordResetCodeRequestObject struct {
+	Body *RequestPasswordResetCodeJSONRequestBody
+}
+
+type RequestPasswordResetCodeResponseObject interface {
+	VisitRequestPasswordResetCodeResponse(w http.ResponseWriter) error
+}
+
+type RequestPasswordResetCode200JSONResponse EmailCodeResponse
+
+func (response RequestPasswordResetCode200JSONResponse) VisitRequestPasswordResetCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPasswordResetCode400JSONResponse ErrorResponse
+
+func (response RequestPasswordResetCode400JSONResponse) VisitRequestPasswordResetCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPasswordResetCode403JSONResponse ErrorResponse
+
+func (response RequestPasswordResetCode403JSONResponse) VisitRequestPasswordResetCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPasswordResetCode413JSONResponse ErrorResponse
+
+func (response RequestPasswordResetCode413JSONResponse) VisitRequestPasswordResetCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPasswordResetCode426JSONResponse ErrorResponse
+
+func (response RequestPasswordResetCode426JSONResponse) VisitRequestPasswordResetCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPasswordResetCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestPasswordResetCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestPasswordResetCode429ResponseHeaders
+}
+
+func (response RequestPasswordResetCode429JSONResponse) VisitRequestPasswordResetCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPasswordResetCode500JSONResponse ErrorResponse
+
+func (response RequestPasswordResetCode500JSONResponse) VisitRequestPasswordResetCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestPasswordResetCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestPasswordResetCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestPasswordResetCode503ResponseHeaders
+}
+
+func (response RequestPasswordResetCode503JSONResponse) VisitRequestPasswordResetCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RequestPasswordResetRequestObject struct {
 	Body *RequestPasswordResetJSONRequestBody
 }
@@ -12723,6 +13000,146 @@ type ResetPassword503JSONResponse struct {
 }
 
 func (response ResetPassword503JSONResponse) VisitResetPasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPasswordWithCodeRequestObject struct {
+	Body *ResetPasswordWithCodeJSONRequestBody
+}
+
+type ResetPasswordWithCodeResponseObject interface {
+	VisitResetPasswordWithCodeResponse(w http.ResponseWriter) error
+}
+
+type ResetPasswordWithCode200JSONResponse OkResponse
+
+func (response ResetPasswordWithCode200JSONResponse) VisitResetPasswordWithCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPasswordWithCode400JSONResponse ErrorResponse
+
+func (response ResetPasswordWithCode400JSONResponse) VisitResetPasswordWithCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPasswordWithCode403JSONResponse ErrorResponse
+
+func (response ResetPasswordWithCode403JSONResponse) VisitResetPasswordWithCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPasswordWithCode413JSONResponse ErrorResponse
+
+func (response ResetPasswordWithCode413JSONResponse) VisitResetPasswordWithCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPasswordWithCode426JSONResponse ErrorResponse
+
+func (response ResetPasswordWithCode426JSONResponse) VisitResetPasswordWithCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPasswordWithCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ResetPasswordWithCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers ResetPasswordWithCode429ResponseHeaders
+}
+
+func (response ResetPasswordWithCode429JSONResponse) VisitResetPasswordWithCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPasswordWithCode500JSONResponse ErrorResponse
+
+func (response ResetPasswordWithCode500JSONResponse) VisitResetPasswordWithCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ResetPasswordWithCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ResetPasswordWithCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ResetPasswordWithCode503ResponseHeaders
+}
+
+func (response ResetPasswordWithCode503JSONResponse) VisitResetPasswordWithCodeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -13330,6 +13747,160 @@ type Register503JSONResponse struct {
 }
 
 func (response Register503JSONResponse) VisitRegisterResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestRegisterCodeRequestObject struct {
+	Body *RequestRegisterCodeJSONRequestBody
+}
+
+type RequestRegisterCodeResponseObject interface {
+	VisitRequestRegisterCodeResponse(w http.ResponseWriter) error
+}
+
+type RequestRegisterCode200JSONResponse EmailCodeResponse
+
+func (response RequestRegisterCode200JSONResponse) VisitRequestRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestRegisterCode400JSONResponse ErrorResponse
+
+func (response RequestRegisterCode400JSONResponse) VisitRequestRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestRegisterCode403JSONResponse ErrorResponse
+
+func (response RequestRegisterCode403JSONResponse) VisitRequestRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestRegisterCode409JSONResponse ErrorResponse
+
+func (response RequestRegisterCode409JSONResponse) VisitRequestRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestRegisterCode413JSONResponse ErrorResponse
+
+func (response RequestRegisterCode413JSONResponse) VisitRequestRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestRegisterCode426JSONResponse ErrorResponse
+
+func (response RequestRegisterCode426JSONResponse) VisitRequestRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestRegisterCode429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestRegisterCode429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestRegisterCode429ResponseHeaders
+}
+
+func (response RequestRegisterCode429JSONResponse) VisitRequestRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestRegisterCode500JSONResponse ErrorResponse
+
+func (response RequestRegisterCode500JSONResponse) VisitRequestRegisterCodeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RequestRegisterCode503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RequestRegisterCode503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RequestRegisterCode503ResponseHeaders
+}
+
+func (response RequestRegisterCode503JSONResponse) VisitRequestRegisterCodeResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -15764,6 +16335,160 @@ type UpdateProfile503JSONResponse struct {
 }
 
 func (response UpdateProfile503JSONResponse) VisitUpdateProfileResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePasswordRequestObject struct {
+	Body *ChangePasswordJSONRequestBody
+}
+
+type ChangePasswordResponseObject interface {
+	VisitChangePasswordResponse(w http.ResponseWriter) error
+}
+
+type ChangePassword200JSONResponse OkResponse
+
+func (response ChangePassword200JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword400JSONResponse ErrorResponse
+
+func (response ChangePassword400JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword401JSONResponse ErrorResponse
+
+func (response ChangePassword401JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword403JSONResponse ErrorResponse
+
+func (response ChangePassword403JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword413JSONResponse ErrorResponse
+
+func (response ChangePassword413JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword426JSONResponse ErrorResponse
+
+func (response ChangePassword426JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ChangePassword429JSONResponse struct {
+	Body    ErrorResponse
+	Headers ChangePassword429ResponseHeaders
+}
+
+func (response ChangePassword429JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword500JSONResponse ErrorResponse
+
+func (response ChangePassword500JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ChangePassword503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ChangePassword503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ChangePassword503ResponseHeaders
+}
+
+func (response ChangePassword503JSONResponse) VisitChangePasswordResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -18239,12 +18964,18 @@ type StrictServerInterface interface {
 	// GetMe The signed-in user, and whether the changed legal texts must be accepted first
 	// (GET /api/v1/auth/me)
 	GetMe(ctx context.Context, request GetMeRequestObject) (GetMeResponseObject, error)
+	// RequestPasswordResetCode E-mail a six-digit password reset code. The answer is the same whether or not the account exists.
+	// (POST /api/v1/auth/password/code)
+	RequestPasswordResetCode(ctx context.Context, request RequestPasswordResetCodeRequestObject) (RequestPasswordResetCodeResponseObject, error)
 	// RequestPasswordReset E-mail a one-time password reset link. The answer is the same whether or not the account exists.
 	// (POST /api/v1/auth/password/forgot)
 	RequestPasswordReset(ctx context.Context, request RequestPasswordResetRequestObject) (RequestPasswordResetResponseObject, error)
 	// ResetPassword Set a new password with the e-mailed token. Every session of the account is signed out.
 	// (POST /api/v1/auth/password/reset)
 	ResetPassword(ctx context.Context, request ResetPasswordRequestObject) (ResetPasswordResponseObject, error)
+	// ResetPasswordWithCode Set a new password with the e-mailed code. Every session of the account is signed out.
+	// (POST /api/v1/auth/password/reset-code)
+	ResetPasswordWithCode(ctx context.Context, request ResetPasswordWithCodeRequestObject) (ResetPasswordWithCodeResponseObject, error)
 	// RequestPhoneCode Send a sign-in code by SMS to an Uzbek phone number
 	// (POST /api/v1/auth/phone/code)
 	RequestPhoneCode(ctx context.Context, request RequestPhoneCodeRequestObject) (RequestPhoneCodeResponseObject, error)
@@ -18257,6 +18988,9 @@ type StrictServerInterface interface {
 	// Register Create an account and sign in (web: cookies; mobile: tokens in the body)
 	// (POST /api/v1/auth/register)
 	Register(ctx context.Context, request RegisterRequestObject) (RegisterResponseObject, error)
+	// RequestRegisterCode E-mail a six-digit code to an address before registering with it
+	// (POST /api/v1/auth/register/code)
+	RequestRegisterCode(ctx context.Context, request RequestRegisterCodeRequestObject) (RequestRegisterCodeResponseObject, error)
 	// GetCalendar The caller's outfit calendar: the days with an outfit, planned or worn (docs/plan/G3.md)
 	// (GET /api/v1/calendar)
 	GetCalendar(ctx context.Context, request GetCalendarRequestObject) (GetCalendarResponseObject, error)
@@ -18317,6 +19051,9 @@ type StrictServerInterface interface {
 	// UpdateProfile Update name, profile fields or preferences
 	// (PATCH /api/v1/profile)
 	UpdateProfile(ctx context.Context, request UpdateProfileRequestObject) (UpdateProfileResponseObject, error)
+	// ChangePassword Change the password of the signed-in account (the present password asked)
+	// (POST /api/v1/profile/password)
+	ChangePassword(ctx context.Context, request ChangePasswordRequestObject) (ChangePasswordResponseObject, error)
 	// RequestPhoneLinkCode Send a code by SMS to a phone number to link it to the signed-in account
 	// (POST /api/v1/profile/phone/code)
 	RequestPhoneLinkCode(ctx context.Context, request RequestPhoneLinkCodeRequestObject) (RequestPhoneLinkCodeResponseObject, error)
@@ -19603,6 +20340,37 @@ func (sh *strictHandler) GetMe(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// RequestPasswordResetCode operation middleware
+func (sh *strictHandler) RequestPasswordResetCode(w http.ResponseWriter, r *http.Request) {
+	var request RequestPasswordResetCodeRequestObject
+
+	var body RequestPasswordResetCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestPasswordResetCode(ctx, request.(RequestPasswordResetCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestPasswordResetCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestPasswordResetCodeResponseObject); ok {
+		if err := validResponse.VisitRequestPasswordResetCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // RequestPasswordReset operation middleware
 func (sh *strictHandler) RequestPasswordReset(w http.ResponseWriter, r *http.Request) {
 	var request RequestPasswordResetRequestObject
@@ -19658,6 +20426,37 @@ func (sh *strictHandler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ResetPasswordResponseObject); ok {
 		if err := validResponse.VisitResetPasswordResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ResetPasswordWithCode operation middleware
+func (sh *strictHandler) ResetPasswordWithCode(w http.ResponseWriter, r *http.Request) {
+	var request ResetPasswordWithCodeRequestObject
+
+	var body ResetPasswordWithCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ResetPasswordWithCode(ctx, request.(ResetPasswordWithCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ResetPasswordWithCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ResetPasswordWithCodeResponseObject); ok {
+		if err := validResponse.VisitResetPasswordWithCodeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -19791,6 +20590,37 @@ func (sh *strictHandler) Register(w http.ResponseWriter, r *http.Request, params
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RegisterResponseObject); ok {
 		if err := validResponse.VisitRegisterResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RequestRegisterCode operation middleware
+func (sh *strictHandler) RequestRegisterCode(w http.ResponseWriter, r *http.Request) {
+	var request RequestRegisterCodeRequestObject
+
+	var body RequestRegisterCodeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RequestRegisterCode(ctx, request.(RequestRegisterCodeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RequestRegisterCode")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RequestRegisterCodeResponseObject); ok {
+		if err := validResponse.VisitRequestRegisterCodeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -20352,6 +21182,37 @@ func (sh *strictHandler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(UpdateProfileResponseObject); ok {
 		if err := validResponse.VisitUpdateProfileResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ChangePassword operation middleware
+func (sh *strictHandler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	var request ChangePasswordRequestObject
+
+	var body ChangePasswordJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ChangePassword(ctx, request.(ChangePasswordRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ChangePassword")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ChangePasswordResponseObject); ok {
+		if err := validResponse.VisitChangePasswordResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

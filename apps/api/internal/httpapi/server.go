@@ -197,6 +197,9 @@ func (s *Server) Register(ctx context.Context, request contract.RegisterRequestO
 		LegalVersion: request.Body.AcceptedLegalVersion,
 		Consent:      consentBox(request.Body.AgeConfirmed, request.Body.GuardianConsent),
 		BirthDate:    birthDate,
+		// The e-mail code (B9) is asked for only while it is on.
+		EmailCodeRequired: s.emailCodeOn(ctx),
+		EmailCode:         request.Body.EmailCode,
 	}, c)
 	if err != nil {
 		return nil, err

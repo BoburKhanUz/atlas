@@ -119,6 +119,11 @@ func (s *Service) ResetPassword(ctx context.Context, token, newPassword string, 
 		if err := q.DeleteResetTokensOfUser(ctx, id); err != nil {
 			return fmt.Errorf("delete the user's reset tokens: %w", err)
 		}
+		// And the reset codes (B9): a code asked for before the reset must
+		// not set the password again afterwards.
+		if err := q.DeleteResetCodesOfUser(ctx, id); err != nil {
+			return fmt.Errorf("delete the user's reset codes: %w", err)
+		}
 		userID = id
 		families, err = session.RevokeUserFamilies(ctx, tx, id, t)
 		return err

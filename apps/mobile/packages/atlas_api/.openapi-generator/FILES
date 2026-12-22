@@ -46,6 +46,7 @@ lib/src/model/conversation_response.dart
 lib/src/model/conversation_response_conversation.dart
 lib/src/model/correction_log_entry.dart
 lib/src/model/date.dart
+lib/src/model/email_code_response.dart
 lib/src/model/error_response.dart
 lib/src/model/error_response_details_inner.dart
 lib/src/model/health_response.dart
@@ -91,7 +92,9 @@ lib/src/model/outfit_save_response_outfit.dart
 lib/src/model/outfit_save_response_outfit_items_inner.dart
 lib/src/model/outfit_summary.dart
 lib/src/model/outfit_summary_item.dart
+lib/src/model/password_change_request.dart
 lib/src/model/password_forgot_request.dart
+lib/src/model/password_reset_code_request.dart
 lib/src/model/password_reset_request.dart
 lib/src/model/phone_code_request.dart
 lib/src/model/phone_code_response.dart
@@ -108,6 +111,7 @@ lib/src/model/profile_preferences.dart
 lib/src/model/profile_response.dart
 lib/src/model/profile_row.dart
 lib/src/model/profile_user.dart
+lib/src/model/register_code_request.dart
 lib/src/model/register_request.dart
 lib/src/model/session_user.dart
 lib/src/model/stylist_chat_request.dart

@@ -9,6 +9,7 @@ import (
 	"net"
 	netmail "net/mail"
 	"net/smtp"
+	"net/textproto"
 	"strconv"
 	"strings"
 	"time"
@@ -42,7 +43,8 @@ type SMTP struct {
 // Send delivers one message, within ctx and at most smtpSendTimeout. An
 // error says what failed and never names the recipient or shows the
 // message: a server's refusal often quotes the address, and errors end up
-// in logs and in the job queue.
+// in logs and in the job queue. A server's refusal keeps only its reply
+// code (Refusal); its text is dropped.
 func (s *SMTP) Send(ctx context.Context, m Message) error {
 	to, err := recipient(m.To)
 	if err != nil {
@@ -102,6 +104,48 @@ func asciiEqualFold(a, b string) bool {
 
 func (e withoutAddress) Unwrap() error { return e.err }
 
+// HideRecipient is err with every copy of address in its text replaced, for
+// a sender's error that is logged or kept with a job.
+func HideRecipient(err error, address string) error {
+	if err == nil {
+		return nil
+	}
+	return withoutAddress{err: err, address: address}
+}
+
+// Refusal is an SMTP server's refusal at one step, keeping only the reply
+// code: the text a server sends with it can quote the recipient.
+type Refusal struct {
+	Step string
+	Code int
+}
+
+func (r *Refusal) Error() string {
+	return fmt.Sprintf("mail: SMTP %s: refused with code %d", r.Step, r.Code)
+}
+
+// Permanent reports a 5xx reply: the same request would be refused again.
+func (r *Refusal) Permanent() bool { return r.Code >= 500 && r.Code <= 599 }
+
+// RecipientRefusedForGood reports whether err is a permanent refusal of
+// the recipient (a 5xx reply to RCPT): sending again cannot help.
+func RecipientRefusedForGood(err error) bool {
+	var r *Refusal
+	return errors.As(err, &r) && r.Step == stepRecipient && r.Permanent()
+}
+
+const stepRecipient = "recipient"
+
+// smtpStep is a step's error: a server's reply becomes a Refusal with its
+// code alone; any other error (the network, TLS) is kept, wrapped.
+func smtpStep(step string, err error) error {
+	var reply *textproto.Error
+	if errors.As(err, &reply) {
+		return &Refusal{Step: step, Code: reply.Code}
+	}
+	return fmt.Errorf("mail: SMTP %s: %w", step, err)
+}
+
 func (s *SMTP) deliver(ctx context.Context, to string, m Message) error {
 	data, err := compose(s.From, to, m, time.Now())
 	if err != nil {
@@ -132,7 +176,7 @@ func (s *SMTP) deliver(ctx context.Context, to string, m Message) error {
 	c, err := smtp.NewClient(conn, s.Host)
 	if err != nil {
 		_ = conn.Close()
-		return fmt.Errorf("mail: SMTP greeting: %w", err)
+		return smtpStep("greeting", err)
 	}
 	defer func() { _ = c.Close() }()
 
@@ -140,7 +184,7 @@ func (s *SMTP) deliver(ctx context.Context, to string, m Message) error {
 		switch offered, _ := c.Extension("STARTTLS"); {
 		case offered:
 			if err := c.StartTLS(tlsConfig); err != nil {
-				return fmt.Errorf("mail: STARTTLS: %w", err)
+				return smtpStep("STARTTLS", err)
 			}
 		case !isLocal(s.Host):
 			return errors.New("mail: the SMTP server does not offer STARTTLS, and the connection must be encrypted")
@@ -152,24 +196,24 @@ func (s *SMTP) deliver(ctx context.Context, to string, m Message) error {
 			return err
 		}
 		if err := c.Auth(auth); err != nil {
-			return fmt.Errorf("mail: SMTP sign-in: %w", err)
+			return smtpStep("sign-in", err)
 		}
 	}
 	if err := c.Mail(s.From.Address); err != nil {
-		return fmt.Errorf("mail: SMTP sender: %w", err)
+		return smtpStep("sender", err)
 	}
 	if err := c.Rcpt(to); err != nil {
-		return fmt.Errorf("mail: SMTP recipient: %w", err)
+		return smtpStep(stepRecipient, err)
 	}
 	w, err := c.Data()
 	if err != nil {
-		return fmt.Errorf("mail: SMTP data: %w", err)
+		return smtpStep("data", err)
 	}
 	if _, err := w.Write(data); err != nil {
-		return fmt.Errorf("mail: SMTP data: %w", err)
+		return smtpStep("data", err)
 	}
 	if err := w.Close(); err != nil {
-		return fmt.Errorf("mail: SMTP data: %w", err)
+		return smtpStep("data", err)
 	}
 	// The message is accepted; a failed goodbye does not undo that.
 	_ = c.Quit()

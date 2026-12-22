@@ -54,7 +54,11 @@ func (s *Server) GetAppVersion(ctx context.Context, _ contract.GetAppVersionRequ
 	// SMS sign-in (B9) is offered only when the switch is on and the
 	// server can send.
 	smsSignIn := p.Features.SMSSignInOn && s.s.Accounts.SMSAvailable()
-	body.Features = &contract.AppFeatures{Stylist: !p.Features.StylistOff, ColorProfile: !p.Features.ColorProfileOff, SmsSignIn: &smsSignIn}
+	// The e-mail code at registration (B9) likewise: the switch and mail.
+	emailCode := p.Features.EmailCodeOn && s.s.Accounts.MailEnabled()
+	body.Features = &contract.AppFeatures{
+		Stylist: !p.Features.StylistOff, ColorProfile: !p.Features.ColorProfileOff, SmsSignIn: &smsSignIn, EmailVerification: &emailCode,
+	}
 	if r := requestFrom(ctx); r != nil {
 		if platform, named := RequestPlatform(r); named {
 			body.MinimumVersion = versionText(p.EnforcedMinimum(platform))
@@ -175,13 +179,19 @@ func (s *Server) PutAdminFeatureSettings(ctx context.Context, request contract.P
 		v := strconv.FormatBool(on)
 		return &v
 	}
-	settings, err := s.saveSettings(ctx, map[string]*string{
+	values := map[string]*string{
 		appsettings.KeyFeatureStylist:      value(b.Stylist),
 		appsettings.KeyFeatureColorProfile: value(b.ColorProfile),
 		appsettings.KeyFeatureVisionAI:     value(b.VisionAi),
 		appsettings.KeyFeatureOutfitAI:     value(b.OutfitAi),
 		appsettings.KeyFeatureSMSSignIn:    value(b.SmsSignIn),
-	})
+	}
+	// The e-mail code's switch (B9) is left as it is when an admin page
+	// released before it saves the others.
+	if b.EmailVerification != nil {
+		values[appsettings.KeyFeatureEmailCode] = value(*b.EmailVerification)
+	}
+	settings, err := s.saveSettings(ctx, values)
 	if err != nil {
 		return nil, err
 	}

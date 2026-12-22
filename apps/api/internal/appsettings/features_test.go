@@ -58,3 +58,27 @@ func TestTheSMSSignInSwitchIsOffUnlessTurnedOn(t *testing.T) {
 		t.Error("the switch is not one of the feature keys")
 	}
 }
+
+// The e-mail code at registration (B9, docs/plan/B9-email.md) is off unless
+// stored as "true", as SMS sign-in: older apps send no code.
+func TestTheEmailCodeSwitchIsOffUnlessTurnedOn(t *testing.T) {
+	t.Parallel()
+	if appsettings.PolicyFrom(nil).Features.EmailCodeOn || (appsettings.Features{}).EmailCodeOn {
+		t.Error("on with nothing stored")
+	}
+	if got := appsettings.PolicyFrom(map[string]string{appsettings.KeyFeatureEmailCode: "true"}).Features; got != (appsettings.Features{EmailCodeOn: true}) {
+		t.Errorf("stored as true: %+v", got)
+	}
+	for _, v := range []string{"false", "yes", "1", "TRUE"} {
+		p := appsettings.PolicyFrom(map[string]string{appsettings.KeyFeatureEmailCode: v})
+		if p.Features.EmailCodeOn {
+			t.Errorf("%q: on", v)
+		}
+		if invalid := slices.Contains(p.Invalid, appsettings.KeyFeatureEmailCode); invalid == (v == "false") {
+			t.Errorf("%q: named invalid %v", v, invalid)
+		}
+	}
+	if appsettings.KeyFeatureEmailCode != "features.emailVerification" || !slices.Contains(appsettings.FeatureKeys, appsettings.KeyFeatureEmailCode) {
+		t.Error("the switch is not one of the feature keys under its name")
+	}
+}

@@ -62,6 +62,10 @@ DELETE FROM "PasswordResetToken" WHERE "expiresAt" <= atlas_now();
 -- investigation (the address they were asked from), then removed.
 DELETE FROM "PhoneCode" WHERE "expiresAt" <= atlas_now() - interval '1 day';
 
+-- name: DeleteOldEmailCodes :execrows
+-- E-mail codes (B9) a day after they expired, as the SMS codes.
+DELETE FROM "EmailCode" WHERE "expiresAt" <= atlas_now() - interval '1 day';
+
 -- name: DeleteExpiredIdempotencyKeys :execrows
 DELETE FROM "IdempotencyKey" WHERE "expiresAt" <= atlas_now();
 

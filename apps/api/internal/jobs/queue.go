@@ -15,6 +15,7 @@ import (
 
 	"lookly/internal/accounts"
 	"lookly/internal/admin"
+	"lookly/internal/mail"
 )
 
 // resetMailMaxAttempts bounds the attempts at one reset mail: River's
@@ -49,6 +50,84 @@ func (w *resetMailWorker) Work(ctx context.Context, job *river.Job[ResetMailArgs
 
 // Timeout bounds one attempt (River cancels it after this).
 func (w *resetMailWorker) Timeout(*river.Job[ResetMailArgs]) time.Duration { return time.Minute }
+
+// codeMailMaxAttempts bounds the attempts at one e-mail code: River's
+// backoff puts the fourth about two minutes after the first, inside the
+// time a code works (accounts.EmailCodeRequestMaxAge).
+const codeMailMaxAttempts = 4
+
+// RegisterCodeMailArgs is the job that makes a registration code and
+// e-mails it (B9, docs/plan/B9-email.md). It carries the id of the
+// address's code row, never the address, and never the code: the job makes
+// the code and stores only its hash.
+type RegisterCodeMailArgs struct {
+	CodeID string `json:"codeId"`
+}
+
+// Kind names the job in River's tables.
+func (RegisterCodeMailArgs) Kind() string { return "register_code_mail" }
+
+// InsertOpts are the job's own defaults.
+func (RegisterCodeMailArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: codeMailMaxAttempts}
+}
+
+type registerCodeMailWorker struct {
+	river.WorkerDefaults[RegisterCodeMailArgs]
+	mailer *accounts.CodeMailer
+}
+
+// Work makes and sends one code. An error makes River retry it with
+// backoff, except a recipient the mail server refused for good.
+func (w *registerCodeMailWorker) Work(ctx context.Context, job *river.Job[RegisterCodeMailArgs]) error {
+	return codeMailOutcome(w.mailer.SendRegisterCode(ctx, job.Args.CodeID, job.CreatedAt))
+}
+
+// codeMailOutcome cancels a code job whose recipient the mail server
+// refused for good (a 5xx reply to RCPT): each retry would make another
+// code for an address that cannot receive it.
+func codeMailOutcome(err error) error {
+	if err != nil && mail.RecipientRefusedForGood(err) {
+		return river.JobCancel(err)
+	}
+	return err
+}
+
+// Timeout bounds one attempt (River cancels it after this).
+func (w *registerCodeMailWorker) Timeout(*river.Job[RegisterCodeMailArgs]) time.Duration {
+	return time.Minute
+}
+
+// ResetCodeMailArgs is the job that makes a password reset code and
+// e-mails it (B9). Like ResetMailArgs it carries the user's id, never an
+// address: an address without an account is queued with no id, and that
+// job does nothing.
+type ResetCodeMailArgs struct {
+	UserID string `json:"userId"`
+}
+
+// Kind names the job in River's tables.
+func (ResetCodeMailArgs) Kind() string { return "password_reset_code_mail" }
+
+// InsertOpts are the job's own defaults.
+func (ResetCodeMailArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{MaxAttempts: codeMailMaxAttempts}
+}
+
+type resetCodeMailWorker struct {
+	river.WorkerDefaults[ResetCodeMailArgs]
+	mailer *accounts.CodeMailer
+}
+
+// Work makes and sends one code, as registerCodeMailWorker does.
+func (w *resetCodeMailWorker) Work(ctx context.Context, job *river.Job[ResetCodeMailArgs]) error {
+	return codeMailOutcome(w.mailer.SendResetCode(ctx, job.Args.UserID, job.CreatedAt))
+}
+
+// Timeout bounds one attempt (River cancels it after this).
+func (w *resetCodeMailWorker) Timeout(*river.Job[ResetCodeMailArgs]) time.Duration {
+	return time.Minute
+}
 
 // inviteMailMaxAttempts bounds the attempts at one invite e-mail, as the
 // reset mail's: an invite that cannot leave in a few minutes is better
@@ -139,6 +218,21 @@ func NewQueue(pool *pgxpool.Pool, log *slog.Logger) (*Queue, error) {
 // ("" for nobody).
 func (q *Queue) ResetMail(ctx context.Context, userID string) error {
 	_, err := q.client.Insert(ctx, ResetMailArgs{UserID: userID}, nil)
+	return explain(err)
+}
+
+// RegisterCodeMailTx queues, inside tx, the making and sending of the
+// registration code of a code row: the job exists if and only if tx
+// commits.
+func (q *Queue) RegisterCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string) error {
+	_, err := q.client.InsertTx(ctx, tx, RegisterCodeMailArgs{CodeID: codeID}, nil)
+	return explain(err)
+}
+
+// ResetCodeMail queues the making and sending of a password reset code for
+// the user ("" for nobody).
+func (q *Queue) ResetCodeMail(ctx context.Context, userID string) error {
+	_, err := q.client.Insert(ctx, ResetCodeMailArgs{UserID: userID}, nil)
 	return explain(err)
 }
 

@@ -81,6 +81,12 @@ const ErrorResponseCodeEnum _$errorResponseCodeEnum_PHONE_CODE_EXPIRED = const E
 );
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_PHONE_IN_USE = const ErrorResponseCodeEnum._('PHONE_IN_USE');
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_SMS_UNAVAILABLE = const ErrorResponseCodeEnum._('SMS_UNAVAILABLE');
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_EMAIL_CODE_INVALID = const ErrorResponseCodeEnum._(
+  'EMAIL_CODE_INVALID',
+);
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_EMAIL_CODE_EXPIRED = const ErrorResponseCodeEnum._(
+  'EMAIL_CODE_EXPIRED',
+);
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_unknownDefaultOpenApi = const ErrorResponseCodeEnum._(
   'unknownDefaultOpenApi',
 );
@@ -165,6 +171,10 @@ ErrorResponseCodeEnum _$errorResponseCodeEnumValueOf(String name) {
       return _$errorResponseCodeEnum_PHONE_IN_USE;
     case 'SMS_UNAVAILABLE':
       return _$errorResponseCodeEnum_SMS_UNAVAILABLE;
+    case 'EMAIL_CODE_INVALID':
+      return _$errorResponseCodeEnum_EMAIL_CODE_INVALID;
+    case 'EMAIL_CODE_EXPIRED':
+      return _$errorResponseCodeEnum_EMAIL_CODE_EXPIRED;
     case 'unknownDefaultOpenApi':
       return _$errorResponseCodeEnum_unknownDefaultOpenApi;
     default:
@@ -213,6 +223,8 @@ final BuiltSet<ErrorResponseCodeEnum> _$errorResponseCodeEnumValues = BuiltSet<E
     _$errorResponseCodeEnum_PHONE_CODE_EXPIRED,
     _$errorResponseCodeEnum_PHONE_IN_USE,
     _$errorResponseCodeEnum_SMS_UNAVAILABLE,
+    _$errorResponseCodeEnum_EMAIL_CODE_INVALID,
+    _$errorResponseCodeEnum_EMAIL_CODE_EXPIRED,
     _$errorResponseCodeEnum_unknownDefaultOpenApi,
   ],
 );
@@ -260,6 +272,8 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'PHONE_CODE_EXPIRED': 'PHONE_CODE_EXPIRED',
     'PHONE_IN_USE': 'PHONE_IN_USE',
     'SMS_UNAVAILABLE': 'SMS_UNAVAILABLE',
+    'EMAIL_CODE_INVALID': 'EMAIL_CODE_INVALID',
+    'EMAIL_CODE_EXPIRED': 'EMAIL_CODE_EXPIRED',
     'unknownDefaultOpenApi': 'unknown_default_open_api',
   };
   static const Map<Object, String> _fromWire = const <Object, String>{
@@ -302,6 +316,8 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'PHONE_CODE_EXPIRED': 'PHONE_CODE_EXPIRED',
     'PHONE_IN_USE': 'PHONE_IN_USE',
     'SMS_UNAVAILABLE': 'SMS_UNAVAILABLE',
+    'EMAIL_CODE_INVALID': 'EMAIL_CODE_INVALID',
+    'EMAIL_CODE_EXPIRED': 'EMAIL_CODE_EXPIRED',
     'unknown_default_open_api': 'unknownDefaultOpenApi',
   };
 

@@ -53,6 +53,8 @@ const (
 	PhoneCodeExpired         Code = "PHONE_CODE_EXPIRED"
 	PhoneInUse               Code = "PHONE_IN_USE"
 	SmsUnavailable           Code = "SMS_UNAVAILABLE"
+	EmailCodeInvalid         Code = "EMAIL_CODE_INVALID"
+	EmailCodeExpired         Code = "EMAIL_CODE_EXPIRED"
 )
 
 type entry struct {
@@ -111,12 +113,18 @@ var table = map[Code]entry{
 	PhoneCodeExpired: {http.StatusBadRequest, "Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang."},
 	PhoneInUse:       {http.StatusConflict, "Bu telefon raqami boshqa hisobga bog‘langan."},
 	SmsUnavailable:   {http.StatusServiceUnavailable, "SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring."},
+	// The e-mail codes: registration and the password reset by code (B9,
+	// docs/plan/B9-email.md). A wrong code says how many tries are left in
+	// its own message.
+	EmailCodeInvalid: {http.StatusBadRequest, "Kod noto‘g‘ri. Qayta urinib ko‘ring."},
+	EmailCodeExpired: {http.StatusBadRequest, "Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang."},
 }
 
 // order is the contract's order (for Codes).
 var order = []Code{
 	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired, AccountBlocked, Maintenance, FeatureDisabled,
 	PhoneCodeInvalid, PhoneCodeExpired, PhoneInUse, SmsUnavailable,
+	EmailCodeInvalid, EmailCodeExpired,
 }
 
 // Codes returns every code, in the contract's order.

@@ -13,6 +13,7 @@ import 'package:atlas_api/src/model/color_analysis_response.dart';
 import 'package:atlas_api/src/model/color_profile_response.dart';
 import 'package:atlas_api/src/model/error_response.dart';
 import 'package:atlas_api/src/model/ok_response.dart';
+import 'package:atlas_api/src/model/password_change_request.dart';
 import 'package:atlas_api/src/model/phone_code_request.dart';
 import 'package:atlas_api/src/model/phone_code_response.dart';
 import 'package:atlas_api/src/model/phone_link_response.dart';
@@ -107,6 +108,96 @@ class ProfileApi {
     }
 
     return Response<ColorAnalysisResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// Change the password of the signed-in account (the present password asked)
+  /// The new password rule applies (field &#x60;newPassword&#x60;). On success the password hash is set, the account&#39;s reset codes and links are deleted and every session family but the caller&#39;s is revoked: other devices sign in again, this one stays signed in. Wrong present passwords count against the sign-in limit of the account (10 in 15 minutes, RATE_LIMITED), so this cannot be used to guess it faster than signing in; and every attempt that reaches the password check, right or wrong, counts against 10 an hour per account, never given back (RATE_LIMITED with Retry-After).
+  ///
+  /// Parameters:
+  /// * [passwordChangeRequest]
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [OkResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<OkResponse>> changePassword({
+    required PasswordChangeRequest passwordChangeRequest,
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/profile/password';
+    final _options = Options(
+      method: r'POST',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{
+        'secure': <Map<String, String>>[
+          {'type': 'apiKey', 'name': 'cookieAuth', 'keyName': 'atlas_at', 'where': ''},
+          {'type': 'http', 'scheme': 'bearer', 'name': 'bearerAuth'},
+        ],
+        ...?extra,
+      },
+      contentType: 'application/json',
+      validateStatus: validateStatus,
+    );
+
+    dynamic _bodyData;
+
+    try {
+      const _type = FullType(PasswordChangeRequest);
+      _bodyData = _serializers.serialize(passwordChangeRequest, specifiedType: _type);
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _options.compose(_dio.options, _path),
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    final _response = await _dio.request<Object>(
+      _path,
+      data: _bodyData,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    OkResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(OkResponse)) as OkResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<OkResponse>(
       data: _responseData,
       headers: _response.headers,
       isRedirect: _response.isRedirect,

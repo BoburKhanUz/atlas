@@ -3203,7 +3203,9 @@
               "PHONE_CODE_INVALID",
               "PHONE_CODE_EXPIRED",
               "PHONE_IN_USE",
-              "SMS_UNAVAILABLE"
+              "SMS_UNAVAILABLE",
+              "EMAIL_CODE_INVALID",
+              "EMAIL_CODE_EXPIRED"
             ],
             "type": "string"
           },
@@ -5496,6 +5498,11 @@
             "description": "Optional birth date, YYYY-MM-DD: a real calendar date from 1900-01-01 to today in Tashkent (UTC+5). Refused on field `birthDate`: \"Tug\u2018ilgan sana noto\u2018g\u2018ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly\u2019dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider.",
             "format": "date",
             "type": "string"
+          },
+          "emailCode": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The six digits e-mailed by POST /api/v1/auth/register/code to this address. Required while the e-mail code is on (GET /api/v1/app/version features.emailVerification): missing, VALIDATION_ERROR on field `emailCode`, \"Emailga yuborilgan kodni kiriting.\"; wrong, EMAIL_CODE_INVALID (the message counts the tries left; the fifth wrong try ends the code); expired, used, ended or never sent, EMAIL_CODE_EXPIRED. Not needed while the e-mail code is off, and then its value is not checked against any code; but whenever it is sent, anything but six digits is refused on field `emailCode`: \"Kod 6 ta raqamdan iborat bo\u2018lishi kerak.\""
           }
         },
         "required": [
@@ -7949,6 +7956,10 @@
           "smsSignIn": {
             "type": "boolean",
             "description": "Sign-in with a phone number and an SMS code, and linking a number in the profile, are available (the owner switched them on and the server has an SMS provider). Absent (older servers): off."
+          },
+          "emailVerification": {
+            "type": "boolean",
+            "description": "Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off."
           }
         },
         "required": [
@@ -7959,7 +7970,7 @@
       },
       "AdminFeatureSettings": {
         "additionalProperties": false,
-        "description": "Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, which is off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.",
+        "description": "Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn and emailVerification, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.",
         "properties": {
           "stylist": {
             "type": "boolean",
@@ -7987,6 +7998,14 @@
           "serverSms": {
             "type": "boolean",
             "description": "The server has an SMS provider configured (LOOKLY_SMS_PROVIDER); without one the phone sign-in stays off whatever the switch says. Read only."
+          },
+          "emailVerification": {
+            "type": "boolean",
+            "description": "Emailni kod bilan tasdiqlash: off by default; on, registration needs the code e-mailed to the address (POST /api/v1/auth/register/code), and the app asks for it."
+          },
+          "serverMail": {
+            "type": "boolean",
+            "description": "The server can send mail (MAIL_TRANSPORT is not disabled); without it the e-mail code stays off whatever the switch says. Read only."
           }
         },
         "required": [
@@ -7996,13 +8015,15 @@
           "outfitAi",
           "serverAi",
           "smsSignIn",
-          "serverSms"
+          "serverSms",
+          "emailVerification",
+          "serverMail"
         ],
         "type": "object"
       },
       "AdminFeatureSettingsRequest": {
         "additionalProperties": false,
-        "description": "The five switches.",
+        "description": "The switches; emailVerification may be left out.",
         "properties": {
           "stylist": {
             "type": "boolean"
@@ -8018,6 +8039,10 @@
           },
           "smsSignIn": {
             "type": "boolean"
+          },
+          "emailVerification": {
+            "type": "boolean",
+            "description": "Absent: unchanged (admin pages released before it)."
           }
         },
         "required": [
@@ -8308,6 +8333,90 @@
           "pick"
         ],
         "type": "object"
+      },
+      "EmailCodeResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A code is on its way by e-mail (or, for a password reset of an address with no account, nothing is sent and the answer is the same). It works once, for expiresInSeconds; a new one can be asked for after resendAfterSeconds and replaces the earlier one.",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The address, as the server stores it (trimmed, lower case)."
+          },
+          "expiresInSeconds": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "resendAfterSeconds": {
+            "type": "integer",
+            "minimum": 0
+          }
+        },
+        "required": [
+          "email",
+          "expiresInSeconds",
+          "resendAfterSeconds"
+        ]
+      },
+      "RegisterCodeRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ]
+      },
+      "PasswordResetCodeRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "format": "email",
+            "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$",
+            "type": "string"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[0-9]{6}$",
+            "description": "The six digits from the e-mail. Anything else is refused on field `code`: \"Kod 6 ta raqamdan iborat bo\u2018lishi kerak.\""
+          },
+          "password": {
+            "maxLength": 200,
+            "minLength": 8,
+            "type": "string",
+            "description": "A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: \"Parol kamida 8 belgidan iborat bo\u2018lsin va harf hamda raqamni o\u2018z ichiga olsin.\""
+          }
+        },
+        "required": [
+          "email",
+          "code",
+          "password"
+        ]
+      },
+      "PasswordChangeRequest": {
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "The account's present password, checked as at sign-in (no rule applied). Wrong: VALIDATION_ERROR on field `currentPassword`, \"Hozirgi parol noto\u2018g\u2018ri.\"; an account without a password (made by phone sign-in): VALIDATION_ERROR on field `currentPassword`, \"Bu hisobda parol o\u2018rnatilmagan.\""
+          },
+          "newPassword": {
+            "maxLength": 200,
+            "minLength": 8,
+            "type": "string",
+            "description": "A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `newPassword`: \"Parol kamida 8 belgidan iborat bo\u2018lsin va harf hamda raqamni o\u2018z ichiga olsin.\""
+          }
+        },
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ]
       }
     },
     "securitySchemes": {
@@ -8334,7 +8443,7 @@
   "info": {
     "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked.",
     "title": "ATLAS API",
-    "version": "0.2.1"
+    "version": "0.2.2"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -12493,6 +12602,292 @@
         ]
       }
     },
+    "/api/v1/auth/password/code": {
+      "post": {
+        "operationId": "requestPasswordResetCode",
+        "summary": "E-mail a six-digit password reset code. The answer is the same whether or not the account exists.",
+        "description": "For the reset inside the app (POST /api/v1/auth/password/reset-code); the e-mailed link (requestPasswordReset) keeps working for the website and older apps. One look-up and one queued job whether or not the address has an account; only an account's address gets a mail. Limits: one code per address per 60 seconds and 5 per address per Tashkent day (counted for every address alike, so they say nothing about accounts), 10 per client address per hour (200 shared without a trusted client address). Code life and tries as in requestRegisterCode. PASSWORD_RESET_UNAVAILABLE while the server cannot send mail.",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordForgotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCodeResponse"
+                }
+              }
+            },
+            "description": "Accepted"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PASSWORD_RESET_UNAVAILABLE | MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "PASSWORD_RESET_UNAVAILABLE",
+              "MAINTENANCE"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password/reset-code": {
+      "post": {
+        "operationId": "resetPasswordWithCode",
+        "summary": "Set a new password with the e-mailed code. Every session of the account is signed out.",
+        "description": "The new password rule applies (field `password`). A wrong code is EMAIL_CODE_INVALID with the tries left; the fifth wrong try ends the code. An expired, used or ended code, none, or an address without an account is EMAIL_CODE_EXPIRED. On success, in one session-protocol transaction: the password hash is set, the account's reset codes and reset links are deleted and every live session family is revoked (as resetPassword). Limits (RATE_LIMITED with Retry-After): wrong codes from the client address, 30 an hour across this and registration (200 shared without a trusted client address); and every request with a valid body counts against the reset link's limit too, 20 an hour per client address (300 shared), since the new password is hashed before the code is checked.",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordResetCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "Password changed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR | EMAIL_CODE_INVALID | EMAIL_CODE_EXPIRED",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR",
+              "EMAIL_CODE_INVALID",
+              "EMAIL_CODE_EXPIRED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ]
+          }
+        }
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "operationId": "refreshSession",
@@ -12695,10 +13090,12 @@
                 }
               }
             },
-            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR | EMAIL_CODE_INVALID | EMAIL_CODE_EXPIRED",
             "x-error-codes": [
               "BAD_REQUEST",
-              "VALIDATION_ERROR"
+              "VALIDATION_ERROR",
+              "EMAIL_CODE_INVALID",
+              "EMAIL_CODE_EXPIRED"
             ]
           },
           "403": {
@@ -12723,6 +13120,167 @@
               }
             },
             "description": "Error. code: CONFLICT",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (too many registrations, or too many wrong e-mail codes from the client address: 30 an hour across registration and the reset by code)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE (SESSION_BUSY: the account was created but its session was not; signing in works, registering again answers CONFLICT)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "Create an account and sign in (web: cookies; mobile: tokens in the body)",
+        "tags": [
+          "auth"
+        ],
+        "description": "While the e-mail code is on (features.emailVerification), the address must first get a code from POST /api/v1/auth/register/code and the request carries it in `emailCode`; the account is created only with the right code and records the address as confirmed. While it is off, registration works as before. An address that already has an account is CONFLICT whether or not the e-mail code is on; while it is on, a request with an `emailCode` learns that before the code is judged, so a taken address never spends a try (a request without one is VALIDATION_ERROR on `emailCode` first)."
+      }
+    },
+    "/api/v1/auth/register/code": {
+      "post": {
+        "operationId": "requestRegisterCode",
+        "summary": "E-mail a six-digit code to an address before registering with it",
+        "description": "Only while the owner has the e-mail code on and the server can send mail (GET /api/v1/app/version features.emailVerification); otherwise FEATURE_DISABLED. An address that already has an account is CONFLICT, as registration itself answers. At most one code per address per 60 seconds and 5 per address per Tashkent day, and 20 per client address per hour (200 shared when the server has no trusted client address); RATE_LIMITED says how long to wait (Retry-After). The code is made and mailed by a background job; it is never stored, nor put in the job, only its keyed hash. It works for 10 minutes and 5 tries; a new code replaces the earlier one (docs/plan/B9-email.md).",
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailCodeResponse"
+                }
+              }
+            },
+            "description": "Code queued"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN (a write from another site)",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT (the address already has an account)",
             "x-error-codes": [
               "CONFLICT"
             ]
@@ -12795,7 +13353,7 @@
                 }
               }
             },
-            "description": "Error. code: SESSION_BUSY | MAINTENANCE (SESSION_BUSY: the account was created but its session was not; signing in works, registering again answers CONFLICT)",
+            "description": "Error. code: FEATURE_DISABLED | MAINTENANCE",
             "headers": {
               "Retry-After": {
                 "description": "Seconds to wait before retrying (retryable codes)",
@@ -12805,16 +13363,11 @@
               }
             },
             "x-error-codes": [
-              "SESSION_BUSY",
+              "FEATURE_DISABLED",
               "MAINTENANCE"
             ]
           }
-        },
-        "security": [],
-        "summary": "Create an account and sign in (web: cookies; mobile: tokens in the body)",
-        "tags": [
-          "auth"
-        ]
+        }
       }
     },
     "/api/v1/calendar": {
@@ -15549,6 +16102,170 @@
         "tags": [
           "profile"
         ]
+      }
+    },
+    "/api/v1/profile/password": {
+      "post": {
+        "operationId": "changePassword",
+        "summary": "Change the password of the signed-in account (the present password asked)",
+        "description": "The new password rule applies (field `newPassword`). On success the password hash is set, the account's reset codes and links are deleted and every session family but the caller's is revoked: other devices sign in again, this one stays signed in. Wrong present passwords count against the sign-in limit of the account (10 in 15 minutes, RATE_LIMITED), so this cannot be used to guess it faster than signing in; and every attempt that reaches the password check, right or wrong, counts against 10 an hour per account, never given back (RATE_LIMITED with Retry-After).",
+        "tags": [
+          "profile"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PasswordChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "Password changed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: SESSION_BUSY | MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "SESSION_BUSY",
+              "MAINTENANCE"
+            ]
+          }
+        }
       }
     },
     "/api/v1/stylist/chat": {

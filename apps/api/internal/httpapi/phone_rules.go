@@ -32,9 +32,9 @@ func (v *validation) phone() string {
 	return normalized
 }
 
-// code reads the six-digit code member.
-func (v *validation) code() string {
-	code, _ := v.text("code", textRule{typeMessage: msgCodeInvalid, checks: []check{func(s string) string {
+// sixDigitsRule is a code member: six digits (the SMS and e-mail codes).
+func sixDigitsRule(optional bool) textRule {
+	return textRule{optional: optional, typeMessage: msgCodeInvalid, checks: []check{func(s string) string {
 		if len(s) != 6 {
 			return msgCodeInvalid
 		}
@@ -44,7 +44,12 @@ func (v *validation) code() string {
 			}
 		}
 		return ""
-	}}})
+	}}}
+}
+
+// code reads the six-digit code member.
+func (v *validation) code() string {
+	code, _ := v.text("code", sixDigitsRule(false))
 	return code
 }
 

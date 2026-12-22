@@ -448,6 +448,34 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`index public."OutfitGeneration_pickId_key"`:                         `CREATE UNIQUE INDEX "OutfitGeneration_pickId_key" ON public."OutfitGeneration" USING btree ("pickId")`,
 		`index public."OutfitGeneration_pick_ended_at_idx"`:                  `CREATE INDEX "OutfitGeneration_pick_ended_at_idx" ON public."OutfitGeneration" USING btree (at) WHERE ("pickState" = ANY (ARRAY['done'::text, 'none'::text]))`,
 	})
+	// 00017_email_code: the e-mail codes and the confirmed address (B9,
+	// docs/plan/B9-email.md).
+	maps.Copy(want, map[string]string{
+		`column public."User"."emailVerifiedAt"`:                   `timestamp(3) without time zone`,
+		`constraint public."User"."User_emailVerifiedAt_check"`:    `CHECK ((("emailVerifiedAt" IS NULL) OR (email IS NOT NULL)))`,
+		`column public."EmailCode"."codeHash"`:                     `text`,
+		`column public."EmailCode"."createdAt"`:                    `timestamp(3) without time zone not null default atlas_now()`,
+		`column public."EmailCode"."expiresAt"`:                    `timestamp(3) without time zone not null`,
+		`column public."EmailCode"."sentAt"`:                       `timestamp(3) without time zone`,
+		`column public."EmailCode"."userId"`:                       `text`,
+		`column public."EmailCode".attempts`:                       `integer not null default 0`,
+		`column public."EmailCode".email`:                          `text not null`,
+		`column public."EmailCode".id`:                             `text not null`,
+		`column public."EmailCode".ip`:                             `text`,
+		`column public."EmailCode".purpose`:                        `text not null`,
+		`constraint public."EmailCode"."EmailCode_attempts_check"`: `CHECK ((attempts >= 0))`,
+		`constraint public."EmailCode"."EmailCode_email_check"`:    `CHECK (((email <> ''::text) AND (email = lower(btrim(email)))))`,
+		`constraint public."EmailCode"."EmailCode_pkey"`:           `PRIMARY KEY (id)`,
+		`constraint public."EmailCode"."EmailCode_purpose_check"`:  `CHECK ((purpose = ANY (ARRAY['register'::text, 'reset'::text])))`,
+		`constraint public."EmailCode"."EmailCode_userId_fkey"`:    `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."EmailCode"."EmailCode_user_check"`:     `CHECK (((purpose = 'reset'::text) = ("userId" IS NOT NULL)))`,
+		`index public."EmailCode_expiresAt_idx"`:                   `CREATE INDEX "EmailCode_expiresAt_idx" ON public."EmailCode" USING btree ("expiresAt")`,
+		`index public."EmailCode_pkey"`:                            `CREATE UNIQUE INDEX "EmailCode_pkey" ON public."EmailCode" USING btree (id)`,
+		`index public."EmailCode_purpose_email_key"`:               `CREATE UNIQUE INDEX "EmailCode_purpose_email_key" ON public."EmailCode" USING btree (purpose, email)`,
+		`index public."EmailCode_userId_idx"`:                      `CREATE INDEX "EmailCode_userId_idx" ON public."EmailCode" USING btree ("userId")`,
+		`rows public."EmailCode"`:                                  `0`,
+		`table public."EmailCode"`:                                 `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -1222,6 +1250,83 @@ func TestTheOutfitPickMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 		return catalog
 	}
 	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 15))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+}
+
+// 00017 adds the e-mail codes and the confirmed address: the accounts
+// already there have none confirmed; a code row holds its rules; a reset
+// code goes with its account; rolling back leaves the schema of 00016.
+func TestTheEmailCodeMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 16)
+	if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'old@test.local', 'x', now());
+		INSERT INTO "User" (id, phone, "updatedAt") VALUES ('u2', '+998901234567', now())`); err != nil {
+		t.Fatal(err)
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 17); err != nil {
+		t.Fatalf("migrate up to 17: %v", err)
+	}
+	var unconfirmed int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "User" WHERE "emailVerifiedAt" IS NULL`).Scan(&unconfirmed); err != nil || unconfirmed != 2 {
+		t.Errorf("accounts without a confirmed address: %d, %v", unconfirmed, err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "User" SET "emailVerifiedAt" = atlas_now() WHERE id = 'u1'`); err != nil {
+		t.Errorf("an account with an e-mail confirmed: %v", err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "User" SET "emailVerifiedAt" = atlas_now() WHERE id = 'u2'`); err == nil {
+		t.Error("an account without an e-mail has a confirmed address")
+	}
+	n := 0
+	insert := func(purpose, email string, userID any) error {
+		n++
+		_, err := pool.Exec(ctx, `INSERT INTO "EmailCode" (id, purpose, email, "userId", "expiresAt") VALUES ($1, $2, $3, $4, atlas_now())`,
+			fmt.Sprintf("ec%d", n), purpose, email, userID)
+		return err
+	}
+	for name, err := range map[string]error{
+		"a registration code":            insert("register", "new@test.local", nil),
+		"a reset code of its account":    insert("reset", "old@test.local", "u1"),
+		"the same address, two purposes": insert("register", "old@test.local", nil),
+	} {
+		if err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, err := range map[string]error{
+		"a second registration code":    insert("register", "new@test.local", nil),
+		"a registration code of a user": insert("register", "other@test.local", "u1"),
+		"a reset code of nobody":        insert("reset", "nobody@test.local", nil),
+		"an unknown purpose":            insert("sign_in", "x@test.local", nil),
+		"an address not lower case":     insert("register", "New@test.local", nil),
+		"an address with spaces":        insert("register", " new2@test.local", nil),
+		"an empty address":              insert("register", "", nil),
+		"a code of an unknown account":  insert("reset", "ghost@test.local", "nobody"),
+	} {
+		if err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "EmailCode" SET attempts = -1 WHERE id = 'ec1'`); err == nil {
+		t.Error("stored a negative count of tries")
+	}
+	if _, err := pool.Exec(ctx, `DELETE FROM "User" WHERE id = 'u1'`); err != nil {
+		t.Fatal(err)
+	}
+	var left int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "EmailCode" WHERE purpose = 'reset'`).Scan(&left); err != nil || left != 0 {
+		t.Errorf("reset codes left after the account went: %d, %v", left, err)
+	}
+	if _, err := p.DownTo(ctx, 16); err != nil {
+		t.Fatalf("roll back to 00016: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 16))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 }

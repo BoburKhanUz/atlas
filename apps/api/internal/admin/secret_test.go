@@ -33,7 +33,7 @@ func TestTheAuthenticatorSecretIsSealedToItsAdminAndSurvivesAKeyRotation(t *test
 	}{
 		"another admin's row":  {sealed, "a2", Keys{Active: old}},
 		"a key we do not have": {sealed, "a1", Keys{Active: current}},
-		"tampered":             {append(bytes.Clone(sealed[:len(sealed)-2]), 'A', 'A'), "a1", Keys{Active: old}},
+		"tampered":             {tamper(sealed), "a1", Keys{Active: old}},
 		"not ours":             {[]byte("v2.x.y.z"), "a1", Keys{Active: old}},
 		"empty":                {nil, "a1", Keys{Active: old}},
 	} {
@@ -41,4 +41,19 @@ func TestTheAuthenticatorSecretIsSealedToItsAdminAndSurvivesAKeyRotation(t *test
 			t.Errorf("%s: opened", name)
 		}
 	}
+}
+
+// tamper changes the last two characters of a sealed value, always to
+// characters other than the ones there (a fixed replacement would leave a
+// value that already ends in it untouched, about once in 4096 runs).
+func tamper(sealed []byte) []byte {
+	out := bytes.Clone(sealed)
+	for i := len(out) - 2; i < len(out); i++ {
+		if out[i] == 'A' {
+			out[i] = 'B'
+		} else {
+			out[i] = 'A'
+		}
+	}
+	return out
 }

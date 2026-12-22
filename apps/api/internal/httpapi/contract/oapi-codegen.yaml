@@ -113,3 +113,7 @@ output-options:
     - verifyPhoneCode
     - requestPhoneLinkCode
     - verifyPhoneLink
+    - requestRegisterCode
+    - requestPasswordResetCode
+    - resetPasswordWithCode
+    - changePassword

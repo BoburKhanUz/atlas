@@ -35,8 +35,8 @@ Background jobs, with the server's environment:
 go run ./cmd/lookly worker
 ```
 
-The server queues jobs too (password reset mail, removal of a deleted account's
-images), so run `migrate` before using those. In development, mail is written to
+The server queues jobs too (password reset mail, the e-mail codes of B9, removal of a
+deleted account's images), so run `migrate` before using those. In development, mail is written to
 files (`MAIL_OUTBOX_DIR`, default `./storage/mail-outbox`); nothing is sent.
 
 SMS sign-in (B9, `docs/plan/B9.md`) needs an SMS provider and the admin panel's
@@ -44,6 +44,11 @@ SMS sign-in (B9, `docs/plan/B9.md`) needs an SMS provider and the admin panel's
 `LOOKLY_SMS_PROVIDER=fake`: each code is written as a JSON file to
 `LOOKLY_SMS_OUTBOX_DIR` (default `./storage/sms-outbox`) and nothing is sent.
 `eskiz` and `onlinegroup` send real SMS; never use them in tests.
+
+The e-mail code at registration (B9, `docs/plan/B9-email.md`) needs mail
+(`MAIL_TRANSPORT` not `disabled`) and the admin panel's "Emailni kod bilan tasdiqlash"
+switch, which is off until turned on. In development the codes arrive in the mail
+outbox like any other message.
 
 Configuration variables and their rules: `docs/architecture/backend.md#configuration`.
 Database, migrations, queries and jobs: `docs/architecture/backend.md#database`.

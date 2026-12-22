@@ -561,6 +561,34 @@ func TestOldSMSCodesAreDeleted(t *testing.T) {
 	}
 }
 
+// E-mail codes (B9, docs/plan/B9-email.md) go a day after they expired, as
+// the SMS codes: a code that expired exactly a day ago goes, one that
+// expired a millisecond later stays, as do a code still valid and a
+// registration request still waiting for its job.
+func TestOldEmailCodesAreDeleted(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	now := time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC)
+	d.exec(`INSERT INTO "EmailCode" (id, purpose, email, "userId", "codeHash", "sentAt", "expiresAt") VALUES
+		('ec_old', 'register', 'old@test.local', NULL, 'h', $1, $2),
+		('ec_day', 'register', 'day@test.local', NULL, 'h', $1, $3),
+		('ec_reset', 'reset', 'mu@test.local', 'mu', NULL, $1, $2),
+		('ec_live', 'reset', 'live@test.local', 'mu', 'h', $4, $5),
+		('ec_waiting', 'register', 'wait@test.local', NULL, NULL, NULL, $4)`,
+		now.Add(-25*time.Hour), now.Add(-24*time.Hour), now.Add(-24*time.Hour+time.Millisecond), now, now.Add(10*time.Minute))
+	dbtest.SetClock(t, d.pool, now)
+	report, err := service(d).Cleanup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.OldEmailCodes != 2 {
+		t.Errorf("report %+v", report)
+	}
+	if got := d.ids(`SELECT string_agg(id, ',' ORDER BY id) FROM "EmailCode"`); got != "ec_day,ec_live,ec_waiting" {
+		t.Errorf("codes left: %s", got)
+	}
+}
+
 // The admin panel's records (docs/plan/B8.md): audit entries are kept 2 years
 // (owner decision D4), AI call records 13 months, client error reports 90 days
 // (docs/plan/P1-admin-insights.md) and an admin session 30 days after it ended

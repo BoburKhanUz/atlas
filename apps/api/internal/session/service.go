@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -83,6 +84,9 @@ const (
 	reasonPasswordReset = "password_reset"
 	// ReasonBlocked: an admin blocked the account (B8).
 	ReasonBlocked = "blocked"
+	// ReasonPasswordChange: the user changed the password while signed in
+	// (B9): the other devices' families end, the caller's stays.
+	ReasonPasswordChange = "password_change"
 )
 
 // User is the account a session belongs to. An account made by phone
@@ -168,14 +172,40 @@ type StartOptions struct {
 	ClientType ClientType
 	UserAgent  string
 	DeviceName string // stored for mobile clients only
+	// PasswordHash, when set, is the hash the caller verified the password
+	// against: the family is made only while it is still the account's
+	// (ErrPasswordChanged otherwise).
+	PasswordHash *string
 }
 
+// ErrPasswordChanged: the account's password changed (or the account went)
+// after the sign-in checked it; no session was made.
+var ErrPasswordChanged = errors.New("session: the password changed after it was checked")
+
 // Start creates a new family and its first session (sign-in, registration).
+//
+// With StartOptions.PasswordHash it first reads the account's hash FOR
+// SHARE: a password change or reset that committed while the password was
+// being checked is seen and the sign-in refused, and one that has not yet
+// locked the account waits until this family exists, and then revokes it.
+// No family lock is held at that point, so the lock order (families, then
+// the user's row) holds.
 func (s *Service) Start(ctx context.Context, user User, o StartOptions) (Issued, error) {
 	refreshToken := auth.NewRefreshToken()
 	var issued Issued
 	err := s.InTransaction(ctx, func(tx pgx.Tx, t time.Time) error {
 		q := store.New(tx)
+		if o.PasswordHash != nil {
+			stored, err := q.LockPasswordForSignIn(ctx, user.ID)
+			if errors.Is(err, pgx.ErrNoRows) {
+				return ErrPasswordChanged // the account went
+			} else if err != nil {
+				return fmt.Errorf("lock the account's password: %w", err)
+			}
+			if stored == nil || *stored != *o.PasswordHash {
+				return ErrPasswordChanged
+			}
+		}
 		absolute := t.Add(AbsoluteTTL)
 		familyID, sessionID := platform.NewID(), platform.NewID()
 		if err := q.CreateSessionFamily(ctx, store.CreateSessionFamilyParams{
@@ -540,17 +570,48 @@ func RevokeUserFamilies(ctx context.Context, tx pgx.Tx, userID string, t time.Ti
 // RevokeUserFamiliesFor is RevokeUserFamilies with the reason stored
 // (ReasonBlocked for a block).
 func RevokeUserFamiliesFor(ctx context.Context, tx pgx.Tx, userID string, t time.Time, reason string) (int, error) {
+	revoked, _, err := RevokeOtherUserFamilies(ctx, tx, userID, "", t, reason)
+	return revoked, err
+}
+
+// RevokeOtherUserFamilies revokes every live family of a user except keep
+// (the caller's own, on a password change; "" keeps none), inside the
+// caller's InTransaction, locking them in id order. It returns how many
+// were revoked and whether keep was among the live families. When keep is
+// set but not live (logged out, ended by a reuse or a block meanwhile), it
+// revokes nothing and returns false: the caller is not signed in any more.
+func RevokeOtherUserFamilies(ctx context.Context, tx pgx.Tx, userID, keep string, t time.Time, reason string) (int, bool, error) {
 	q := store.New(tx)
 	families, err := q.LockLiveSessionFamiliesOfUser(ctx, userID)
 	if err != nil {
-		return 0, fmt.Errorf("lock the user's session families: %w", err)
+		return 0, false, fmt.Errorf("lock the user's session families: %w", err)
 	}
+	if keep != "" && !slices.Contains(families, keep) {
+		return 0, false, nil
+	}
+	revoked := 0
 	for _, id := range families {
-		if err := revokeFamily(ctx, q, id, t, reason); err != nil {
-			return 0, err
+		if id == keep {
+			continue
 		}
+		if err := revokeFamily(ctx, q, id, t, reason); err != nil {
+			return 0, false, err
+		}
+		revoked++
 	}
-	return len(families), nil
+	return revoked, keep != "", nil
+}
+
+// FamilyOfSession is the family of one of the user's sessions (found false
+// when the user has no such session).
+func FamilyOfSession(ctx context.Context, tx pgx.Tx, sessionID, userID string) (string, bool, error) {
+	family, err := store.New(tx).FindSessionFamilyOfUser(ctx, store.FindSessionFamilyOfUserParams{ID: sessionID, UserId: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", false, nil
+	} else if err != nil {
+		return "", false, fmt.Errorf("find the session's family: %w", err)
+	}
+	return family, true, nil
 }
 
 // revokeFamily revokes a family whose lock the caller holds, stamps every

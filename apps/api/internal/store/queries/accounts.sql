@@ -14,8 +14,10 @@ SELECT "id", "email", "phone", "name", "createdAt" FROM "User" WHERE "id" = $1;
 
 -- name: CreateUser :exec
 -- An account made by e-mail registration: it has an e-mail and a password.
-INSERT INTO "User" ("id", "email", "name", "passwordHash", "birthDate", "createdAt", "updatedAt")
-VALUES (sqlc.arg(id), sqlc.arg(email)::text, sqlc.narg(name), sqlc.arg(password_hash)::text, sqlc.narg(birth_date), atlas_now(), atlas_now());
+-- email_verified: the address was confirmed with an e-mailed code (B9).
+INSERT INTO "User" ("id", "email", "name", "passwordHash", "birthDate", "emailVerifiedAt", "createdAt", "updatedAt")
+VALUES (sqlc.arg(id), sqlc.arg(email)::text, sqlc.narg(name), sqlc.arg(password_hash)::text, sqlc.narg(birth_date),
+        CASE WHEN sqlc.arg(email_verified)::boolean THEN atlas_now() END, atlas_now(), atlas_now());
 
 -- name: CreateUserProfile :exec
 INSERT INTO "UserProfile" ("id", "userId", "createdAt", "updatedAt")

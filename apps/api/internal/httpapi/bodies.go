@@ -132,6 +132,7 @@ func registerBody(raw []byte, now time.Time) ([]byte, *apierr.Error) {
 		AgeConfirmed         bool    `json:"ageConfirmed,omitempty"`
 		GuardianConsent      bool    `json:"guardianConsent,omitempty"`
 		BirthDate            *string `json:"birthDate,omitempty"`
+		EmailCode            *string `json:"emailCode,omitempty"`
 	}
 	out.Email, _ = v.text("email", textRule{checks: []check{email(msgInvalidEmail)}})
 	out.Password, _ = v.text("password", newPasswordRule)
@@ -139,6 +140,9 @@ func registerBody(raw []byte, now time.Time) ([]byte, *apierr.Error) {
 	out.DeviceName = v.optionalText("deviceName", deviceNameRule)
 	out.BirthDate = v.optionalText("birthDate", birthDateRule(now))
 	out.AcceptedLegalVersion, out.AgeConfirmed, out.GuardianConsent = v.consent(msgConsentMissing, msgGuardianConsent)
+	// The e-mail code (B9): its form is judged whenever it is sent; whether
+	// it is needed is the account service's rule (the owner's switch).
+	out.EmailCode = v.optionalText("emailCode", sixDigitsRule(true))
 	return v.result(out)
 }
 
@@ -252,6 +256,49 @@ func PasswordResetBody(raw []byte) ([]byte, *apierr.Error) {
 	}
 	out.Token, _ = v.text("token", textRule{checks: []check{minLength(1, ""), maxLength(200, "")}})
 	out.Password, _ = v.text("password", newPasswordRule)
+	return v.result(out)
+}
+
+// RegisterCodeBody is the body of POST /api/v1/auth/register/code (B9):
+// the address, judged as registration judges it.
+func RegisterCodeBody(raw []byte) ([]byte, *apierr.Error) { return PasswordForgotBody(raw) }
+
+// PasswordCodeBody is the body of POST /api/v1/auth/password/code (B9):
+// the address, as the reset link's request.
+func PasswordCodeBody(raw []byte) ([]byte, *apierr.Error) { return PasswordForgotBody(raw) }
+
+// PasswordResetCodeBody is the body of POST
+// /api/v1/auth/password/reset-code (B9).
+func PasswordResetCodeBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Email    string `json:"email"`
+		Code     string `json:"code"`
+		Password string `json:"password"`
+	}
+	out.Email, _ = v.text("email", textRule{checks: []check{email(msgInvalidEmail)}})
+	out.Code = v.code()
+	out.Password, _ = v.text("password", newPasswordRule)
+	return v.result(out)
+}
+
+// PasswordChangeBody is the body of POST /api/v1/profile/password (B9).
+// The present password is only bounded, as at sign-in; the new one follows
+// the new-password rule.
+func PasswordChangeBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		CurrentPassword string `json:"currentPassword"`
+		NewPassword     string `json:"newPassword"`
+	}
+	out.CurrentPassword, _ = v.text("currentPassword", textRule{checks: []check{minLength(1, accounts.MsgWrongCurrentPassword), maxLength(200, "")}})
+	out.NewPassword, _ = v.text("newPassword", newPasswordRule)
 	return v.result(out)
 }
 
