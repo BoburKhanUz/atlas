@@ -1,4 +1,5 @@
 import 'package:atlas_mobile/core/phone/phone_code_flow.dart';
+import 'package:atlas_mobile/core/widgets/form_scaffold.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/phone_code_screen.dart';
@@ -27,7 +28,7 @@ void main() {
   };
 
   testWidgets(
-    'Lucide icons only: the handset, the country chevron and the mail button on the phone screen; the e-mail screen\'s; the message tile',
+    'Lucide icons only: the handset, the country chevron and the mail button on the phone screen; the e-mail screen\'s; the code screen\'s back chevron',
     (tester) async {
       final app = PhoneSignInApp(tester);
       await app.start();
@@ -45,7 +46,62 @@ void main() {
         LucideGlyph.smartphone,
       });
       await app.openCode();
-      expect(glyphsIn(tester, PhoneCodeScreen), {LucideGlyph.chevronLeft, LucideGlyph.messageCircle});
+      expect(glyphsIn(tester, PhoneCodeScreen), {
+        LucideGlyph.chevronLeft,
+      }, reason: 'the back chevron; the bubble is a picture');
+    },
+  );
+
+  testWidgets(
+    'the SMS code screen to its mockup: the chevron and the Lookly logo on one row, the bubble picture, the number in bold',
+    (tester) async {
+      useRoomyPhone(tester);
+      final app = PhoneSignInApp(tester);
+      await app.start();
+      await app.openCode();
+      final screen = find.byType(PhoneCodeScreen);
+      final back = find.descendant(of: screen, matching: find.byKey(const Key('auth.back')));
+      final logo = find.descendant(of: screen, matching: find.byKey(const Key('code.logo')));
+      final picture = find.descendant(of: screen, matching: find.byKey(const Key('code.illustration')));
+      expect(back, findsOneWidget);
+      expect(logo, findsOneWidget);
+      expect(picture, findsOneWidget);
+      expect(
+        find.descendant(of: screen, matching: find.byType(AuthIconTile)),
+        findsNothing,
+        reason: 'no icon tile',
+      );
+      expect(
+        (tester.getCenter(back).dy - tester.getCenter(logo).dy).abs(),
+        lessThan(1),
+        reason: 'the chevron and the logo on one row',
+      );
+      expect(tester.getCenter(logo).dx, closeTo(tester.getCenter(screen).dx, 1), reason: 'the logo centred');
+      final image = tester.widget<Image>(picture);
+      expect((image.image as AssetImage).assetName, 'assets/illustrations/sms_bubble.webp');
+      expect(image.excludeFromSemantics, isTrue, reason: 'decoration');
+      // Its place is kept before the picture decodes (both sides given, in the
+      // picture's 384×264 proportion), so nothing below jumps.
+      expect(image.width, 176);
+      expect(image.height, closeTo(176 * 264 / 384, 0.01));
+      expect(tester.getCenter(picture).dx, closeTo(tester.getCenter(screen).dx, 1), reason: 'the picture centred');
+      expect(
+        tester.getRect(picture).bottom,
+        lessThan(tester.getRect(find.text('SMS kodni kiriting')).top),
+        reason: 'the picture above the title',
+      );
+      // The number stands out in the line under the title.
+      final line = tester.widget<RichText>(
+        find.descendant(of: find.byKey(const Key('code.sentTo')), matching: find.byType(RichText)),
+      );
+      final spans = <TextSpan>[];
+      line.text.visitChildren((s) {
+        if (s is TextSpan && s.text != null) spans.add(s);
+        return true;
+      });
+      expect(line.text.toPlainText(), '+998 90 123 45 67 raqamiga 6 xonali kod yubordik.');
+      final number = spans.firstWhere((s) => s.text == '+998 90 123 45 67');
+      expect(number.style?.fontWeight, FontWeight.w700);
     },
   );
 

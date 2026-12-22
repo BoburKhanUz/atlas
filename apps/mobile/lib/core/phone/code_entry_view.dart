@@ -8,12 +8,12 @@ import '../format/uz_phone.dart';
 import '../support/support_contacts.dart';
 import '../widgets/form_scaffold.dart';
 import '../widgets/lookly_pill_button.dart';
-import '../widgets/lucide_icon.dart';
 import 'code_boxes.dart';
 import 'phone_code_flow.dart';
 
 /// The code step (the owner's mockup `design/m8-sms-code-error.jpg`): the
-/// number the code went to, six boxes, "Kodni qayta yuborish" with its
+/// back chevron and the Lookly logo on one row, the mockup's chat bubble, the
+/// number the code went to in bold, six boxes, "Kodni qayta yuborish" with its
 /// countdown, [submitLabel], and "Raqamni o‘zgartirish" ([onChangeNumber]).
 /// What happens once the code is accepted is the feature's: it listens to
 /// the flow's [PhoneCodeStep.done].
@@ -95,10 +95,29 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
         if (didPop) flow.changeNumber();
       },
       child: AuthFormScaffold(
-        onBack: busy ? null : _changeNumber,
-        leading: const AuthIconTile(LucideGlyph.messageCircle),
+        header: AuthLogoHeader(logoKey: const Key('code.logo'), onBack: busy ? null : _changeNumber),
+        // The mockup's 3D bubble on its lavender circle with the sparkles
+        // (cut from the mockup: tool/design/sms_bubble.py).
+        leading: Image.asset(
+          'assets/illustrations/sms_bubble.webp',
+          key: const Key('code.illustration'),
+          width: AuthFormScaffold.compact(context) ? 132 : 176,
+          // Its place is kept while it decodes (the picture is 384×264).
+          height: (AuthFormScaffold.compact(context) ? 132 : 176) * 264 / 384,
+          excludeFromSemantics: true,
+          filterQuality: FilterQuality.medium,
+        ),
         title: 'SMS kodni kiriting',
-        subtitle: sendUncertain ? '$shown raqamiga kod so‘raldi.' : '$shown raqamiga 6 xonali kod yubordik.',
+        subtitleKey: const Key('code.sentTo'),
+        subtitleSpan: TextSpan(
+          children: [
+            TextSpan(
+              text: shown,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            TextSpan(text: sendUncertain ? ' raqamiga kod so‘raldi.' : ' raqamiga 6 xonali kod yubordik.'),
+          ],
+        ),
         notice: message == null
             ? null
             : AuthNotice(

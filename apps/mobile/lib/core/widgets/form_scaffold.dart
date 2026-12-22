@@ -20,7 +20,9 @@ class AuthFormScaffold extends StatelessWidget {
   const AuthFormScaffold({
     super.key,
     required this.title,
-    required this.subtitle,
+    this.subtitle,
+    this.subtitleSpan,
+    this.subtitleKey,
     required this.children,
     this.leading,
     this.onBack,
@@ -29,10 +31,16 @@ class AuthFormScaffold extends StatelessWidget {
     this.formKey,
     this.header,
     this.fieldsOnCard = true,
-  }) : assert(header == null || onBack == null, 'the header carries its own back button');
+  }) : assert(header == null || onBack == null, 'the header carries its own back button'),
+       assert((subtitle == null) != (subtitleSpan == null), 'one subtitle: plain or with styled parts');
 
   final String title;
-  final String subtitle;
+
+  /// The line under the title, or [subtitleSpan] when part of it stands out
+  /// (the SMS code screen's number in bold).
+  final String? subtitle;
+  final InlineSpan? subtitleSpan;
+  final Key? subtitleKey;
 
   /// Above the title.
   final Widget? leading;
@@ -160,8 +168,9 @@ class AuthFormScaffold extends StatelessWidget {
                       Center(
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(maxWidth: 340),
-                          child: Text(
-                            subtitle,
+                          child: Text.rich(
+                            subtitleSpan ?? TextSpan(text: subtitle),
+                            key: subtitleKey,
                             textAlign: TextAlign.center,
                             style: text.bodyLarge?.copyWith(
                               color: AtlasColors.authFieldText,
@@ -238,8 +247,8 @@ InputDecoration authFieldDecoration({
   );
 }
 
-/// Registration's top row (`design/m8-register-short.jpg`): a plain back
-/// chevron ("Orqaga", key `auth.back`) at the left and the Lookly logo
+/// Registration's and the SMS code's top row (`design/m8-register-short.jpg`,
+/// `design/m8-sms-code-error.jpg`): a plain back chevron ("Orqaga", key `auth.back`) at the left and the Lookly logo
 /// ([AtlasLogo]) centred. The back button comes first for a screen reader.
 class AuthLogoHeader extends StatelessWidget {
   const AuthLogoHeader({super.key, required this.onBack, this.logoKey});
@@ -256,12 +265,17 @@ class AuthLogoHeader extends StatelessWidget {
         children: [
           Align(
             alignment: Alignment.centerLeft,
-            child: IconButton(
-              key: const Key('auth.back'),
-              tooltip: 'Orqaga',
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: const LucideIcon(LucideGlyph.chevronLeft, size: 30, color: AtlasColors.ink),
-              onPressed: onBack,
+            // Dimmed while it does nothing (a request runs), as the round
+            // back button is.
+            child: Opacity(
+              opacity: onBack == null ? 0.5 : 1,
+              child: IconButton(
+                key: const Key('auth.back'),
+                tooltip: 'Orqaga',
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                icon: const LucideIcon(LucideGlyph.chevronLeft, size: 30, color: AtlasColors.ink),
+                onPressed: onBack,
+              ),
             ),
           ),
           AtlasLogo(key: logoKey, size: AuthFormScaffold.logoSize(context)),

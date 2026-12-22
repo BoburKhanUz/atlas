@@ -354,6 +354,12 @@ void main() {
     await tester.enterText(_key('code.field'), '275093');
     await tester.tap(_key('code.submit'));
     await tester.pump();
+    // The back chevron says so too: switched off and dimmed.
+    expect(tester.widget<IconButton>(_key('auth.back')).onPressed, isNull);
+    expect(
+      tester.widget<Opacity>(find.ancestor(of: _key('auth.back'), matching: find.byType(Opacity)).first).opacity,
+      0.5,
+    );
     await tester.binding.handlePopRoute();
     await tester.pump(const Duration(milliseconds: 500));
     expect(t.path, AtlasRoutes.profilePhoneCode);
