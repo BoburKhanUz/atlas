@@ -11,6 +11,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/auth_look.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 
@@ -73,6 +74,57 @@ void main() {
     expect(find.byType(ForgotPasswordScreen), findsNothing);
     expect(find.byType(LoginScreen), findsOneWidget);
   });
+
+  testWidgets('the back chevron is switched off and dimmed while the link is requested', (tester) async {
+    final h = await pumpSignedOut(tester);
+    h.backend.script(P.forgotPassword, [
+      JsonReply(200, {'ok': true}),
+    ]);
+    await tap(tester, find.byKey(const Key('login.forgot')));
+    final back = find.byKey(const Key('auth.back'));
+    expect(tester.widget<IconButton>(back).onPressed, isNotNull);
+
+    final gate = h.backend.gates[P.forgotPassword] = Gate();
+    await tester.enterText(find.byKey(const Key('forgot.email')), 'ali@test.local');
+    await tester.ensureVisible(find.byKey(const Key('forgot.submit')));
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('forgot.submit')));
+    await tester.pump();
+    expect(tester.widget<IconButton>(back).onPressed, isNull);
+    expect(tester.widget<Opacity>(find.ancestor(of: back, matching: find.byType(Opacity)).first).opacity, 0.5);
+    await tester.tap(back, warnIfMissed: false);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.byType(ForgotPasswordScreen), findsOneWidget, reason: 'still on the reset screen');
+
+    gate.open();
+    await settle(tester);
+    expect(find.byKey(const Key('forgot.sent')), findsOneWidget);
+    expect(tester.widget<IconButton>(back).onPressed, isNotNull);
+  });
+
+  testWidgets(
+    'the reset screen looks like registration: the chevron and the Lookly logo on one row, the envelope picture',
+    (tester) async {
+      useRoomyPhone(tester);
+      await pumpSignedOut(tester);
+      await tap(tester, find.byKey(const Key('login.forgot')));
+      final back = find.byKey(const Key('auth.back'));
+      final logo = find.byKey(const Key('forgot.logo'));
+      final picture = find.byKey(const Key('forgot.illustration'));
+      expect(logo, findsOneWidget);
+      expect(picture, findsOneWidget);
+      expect((tester.getCenter(back).dy - tester.getCenter(logo).dy).abs(), lessThan(1), reason: 'one row');
+      final image = tester.widget<Image>(picture);
+      expect((image.image as AssetImage).assetName, 'assets/illustrations/reset_envelope.webp');
+      expect(image.excludeFromSemantics, isTrue);
+      expect(tester.getSize(picture), const Size(176, 176 * 264 / 384));
+      expect(
+        tester.getRect(picture).bottom,
+        lessThan(tester.getRect(find.text('Parolni tiklash')).top),
+        reason: 'the picture above the title',
+      );
+    },
+  );
 
   testWidgets('mail switched off on the server: a clear message, the form stays', (tester) async {
     final h = await pumpSignedOut(tester);

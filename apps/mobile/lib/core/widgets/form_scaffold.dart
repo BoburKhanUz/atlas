@@ -12,7 +12,7 @@ import 'round_icon_button.dart';
 /// Shared layout of the sign-in, registration, password reset and re-consent
 /// screens, the SMS code step and linking a phone in the profile (the owner's mockup `design/m5-sign-in.png`): the approved screens'
 /// violet backdrop, an optional round back button (or a [header] in its
-/// place), [leading] (the Lookly mark, an icon tile or a picture), the title
+/// place), [leading] (the Lookly mark or an `AuthIllustration`), the title
 /// and the line under it centred, then [fields] on a white card (or on the
 /// page itself, [fieldsOnCard] false) and [children] below them. With
 /// [formKey] the fields and the children are one form.
@@ -61,7 +61,7 @@ class AuthFormScaffold extends StatelessWidget {
   /// its name (registration, `design/m8-register-short.jpg`).
   final bool fieldsOnCard;
 
-  /// A short screen or large text: the mark and the icon tile shrink, and the
+  /// A short screen or large text: the mark and the picture shrink, and the
   /// title (32 pt), the gutter and the card's padding stay tight, so the form
   /// starts within the first screen.
   static bool compact(BuildContext context) =>
@@ -247,14 +247,22 @@ InputDecoration authFieldDecoration({
   );
 }
 
-/// Registration's and the SMS code's top row (`design/m8-register-short.jpg`,
-/// `design/m8-sms-code-error.jpg`): a plain back chevron ("Orqaga", key `auth.back`) at the left and the Lookly logo
-/// ([AtlasLogo]) centred. The back button comes first for a screen reader.
+/// The top row of registration, the SMS steps, the password reset and the
+/// consent (`design/m8-register-short.jpg`, `design/m8-sms-code-error.jpg`):
+/// a plain back chevron ("Orqaga", key `auth.back`) at the left and the
+/// Lookly logo ([AtlasLogo]) centred; the consent, with nothing to go back
+/// to, has the logo alone. The back button comes first for a screen reader.
 class AuthLogoHeader extends StatelessWidget {
-  const AuthLogoHeader({super.key, required this.onBack, this.logoKey});
+  const AuthLogoHeader({super.key, required this.onBack, this.logoKey}) : back = true;
+
+  /// The logo alone, for a screen with nothing to go back to (the consent).
+  const AuthLogoHeader.logoOnly({super.key, this.logoKey}) : onBack = null, back = false;
 
   final VoidCallback? onBack;
   final Key? logoKey;
+
+  /// Whether the chevron is shown ([AuthLogoHeader.logoOnly] hides it).
+  final bool back;
 
   @override
   Widget build(BuildContext context) {
@@ -263,21 +271,22 @@ class AuthLogoHeader extends StatelessWidget {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            // Dimmed while it does nothing (a request runs), as the round
-            // back button is.
-            child: Opacity(
-              opacity: onBack == null ? 0.5 : 1,
-              child: IconButton(
-                key: const Key('auth.back'),
-                tooltip: 'Orqaga',
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const LucideIcon(LucideGlyph.chevronLeft, size: 30, color: AtlasColors.ink),
-                onPressed: onBack,
+          if (back)
+            Align(
+              alignment: Alignment.centerLeft,
+              // Dimmed while it does nothing (a request runs), as the round
+              // back button is.
+              child: Opacity(
+                opacity: onBack == null ? 0.5 : 1,
+                child: IconButton(
+                  key: const Key('auth.back'),
+                  tooltip: 'Orqaga',
+                  constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                  icon: const LucideIcon(LucideGlyph.chevronLeft, size: 30, color: AtlasColors.ink),
+                  onPressed: onBack,
+                ),
               ),
             ),
-          ),
           AtlasLogo(key: logoKey, size: AuthFormScaffold.logoSize(context)),
         ],
       ),
@@ -315,30 +324,6 @@ class AuthLabelledField extends StatelessWidget {
       Semantics(label: label, child: child),
     ],
   );
-}
-
-/// A rounded lavender tile with a violet Lucide icon, above a title
-/// (the password reset's key).
-class AuthIconTile extends StatelessWidget {
-  const AuthIconTile(this.glyph, {super.key});
-  final LucideGlyph glyph;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = AuthFormScaffold.compact(context) ? 64.0 : 96.0;
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        gradient: AtlasColors.iconTile,
-        borderRadius: BorderRadius.circular(size / 4),
-        boxShadow: AtlasShadows.tile,
-      ),
-      child: Center(
-        child: LucideIcon(glyph, size: size / 2, color: AtlasColors.accent),
-      ),
-    );
-  }
 }
 
 /// A password field with a show/hide button.

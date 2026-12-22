@@ -1,5 +1,4 @@
 import 'package:atlas_mobile/core/phone/phone_code_flow.dart';
-import 'package:atlas_mobile/core/widgets/form_scaffold.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
 import 'package:atlas_mobile/features/auth/presentation/phone_code_screen.dart';
@@ -66,11 +65,6 @@ void main() {
       expect(back, findsOneWidget);
       expect(logo, findsOneWidget);
       expect(picture, findsOneWidget);
-      expect(
-        find.descendant(of: screen, matching: find.byType(AuthIconTile)),
-        findsNothing,
-        reason: 'no icon tile',
-      );
       expect(
         (tester.getCenter(back).dy - tester.getCenter(logo).dy).abs(),
         lessThan(1),

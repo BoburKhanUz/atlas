@@ -6,11 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
 import '../format/uz_phone.dart';
+import '../widgets/auth_illustration.dart';
 import '../widgets/form_scaffold.dart';
 import '../widgets/lookly_pill_button.dart';
 import '../widgets/lucide_icon.dart';
 import 'phone_code_flow.dart';
-import 'sms_bubble_illustration.dart';
 
 /// What [PhoneEntryView] hands a screen that lays the step out itself
 /// ([PhoneEntryView.layout]): the number [field], the refusal or the screen's
@@ -119,7 +119,7 @@ class _PhoneEntryViewState extends ConsumerState<PhoneEntryView> {
               // The code step's look (`design/m8-sms-code-error.jpg`), so the
               // two steps read as one flow (the owner's choice, 2026-12-22).
               header: AuthLogoHeader(logoKey: const Key('phone.logo'), onBack: busy ? null : widget.onBack),
-              leading: const SmsBubbleIllustration(pictureKey: Key('phone.illustration')),
+              leading: const AuthIllustration(AuthIllustration.smsBubble, pictureKey: Key('phone.illustration')),
               title: widget.title,
               subtitle: widget.subtitle,
               notice: notice,

@@ -102,9 +102,9 @@ abstract final class AtlasColors {
   /// at 20 %, a neutral shade on [cutout].
   static const cutoutShadow = Color(0x331F1147);
 
-  /// A large icon tile on the violet backdrop (the password reset's key,
-  /// `design/m5-sign-in.png`): [accentSoft] deepening to a tint of
-  /// [accentBright], so it stands out from the haze around it.
+  /// A large icon tile on the violet backdrop (adding an item's camera and
+  /// gallery cards): [accentSoft] deepening to a tint of [accentBright], so
+  /// it stands out from the haze around it.
   static const iconTile = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,

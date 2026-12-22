@@ -14,7 +14,6 @@ import 'package:atlas_mobile/core/phone/phone_code_flow.dart';
 import 'package:atlas_mobile/core/session/account_maybe_deleted.dart';
 import 'package:atlas_mobile/core/session/session_tokens.dart';
 import 'package:atlas_mobile/core/widgets/atlas_brand.dart';
-import 'package:atlas_mobile/core/widgets/form_scaffold.dart';
 import 'package:atlas_mobile/core/widgets/lookly_block_button.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
@@ -176,7 +175,6 @@ void main() {
         final screen = find.byType(PhoneSignInScreen);
         expect(find.descendant(of: screen, matching: find.byType(AtlasLogo)), findsOneWidget);
         expect(find.descendant(of: screen, matching: find.byType(PhoneSignInArt)), findsOneWidget);
-        expect(find.descendant(of: screen, matching: find.byType(AuthIconTile)), findsNothing);
         expect(
           tester.getTopLeft(find.descendant(of: screen, matching: find.byType(AtlasLogo))).dy,
           lessThan(tester.getTopLeft(find.byType(PhoneSignInArt)).dy),

@@ -269,13 +269,6 @@ void main() {
         expect(bounds.bottom, moreOrLessEquals(rect.bottom, epsilon: 0.3), reason: '$bounds');
       });
     }
-    test('key-round: the head at the top right, the shaft down to the bottom left corner', () {
-      final bounds = tight(LucideGlyph.keyRound.outline);
-      expect(bounds.left, moreOrLessEquals(2, epsilon: 0.3));
-      expect(bounds.bottom, moreOrLessEquals(22, epsilon: 0.3));
-      expect(bounds.right, greaterThan(20));
-      expect(bounds.top, lessThan(4));
-    });
   });
 
   group('the add-item icons', () {

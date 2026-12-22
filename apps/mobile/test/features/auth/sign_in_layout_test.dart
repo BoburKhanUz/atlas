@@ -219,10 +219,10 @@ void main() {
     expect(find.byType(LoginScreen), findsOneWidget);
   });
 
-  testWidgets('password reset: the key tile, the email on the card, back to sign-in', (tester) async {
+  testWidgets('password reset: the envelope picture, the email on the card, back to sign-in', (tester) async {
     await pumpSignedOut(tester);
     await openForgot(tester);
-    expect(glyphsIn(tester, ForgotPasswordScreen), {LucideGlyph.chevronLeft, LucideGlyph.keyRound, LucideGlyph.mail});
+    expect(glyphsIn(tester, ForgotPasswordScreen), {LucideGlyph.chevronLeft, LucideGlyph.mail});
     final card = find.descendant(of: find.byType(ForgotPasswordScreen), matching: find.byType(LooklyCard));
     expect(find.descendant(of: card, matching: find.byKey(const Key('forgot.email'))), findsOneWidget);
     await tap(tester, find.byKey(const Key('auth.back')));

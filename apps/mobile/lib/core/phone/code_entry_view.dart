@@ -6,11 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../design/tokens.dart';
 import '../format/uz_phone.dart';
 import '../support/support_contacts.dart';
+import '../widgets/auth_illustration.dart';
 import '../widgets/form_scaffold.dart';
 import '../widgets/lookly_pill_button.dart';
 import 'code_boxes.dart';
 import 'phone_code_flow.dart';
-import 'sms_bubble_illustration.dart';
 
 /// The code step (the owner's mockup `design/m8-sms-code-error.jpg`): the
 /// back chevron and the Lookly logo on one row, the mockup's chat bubble, the
@@ -97,7 +97,7 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
       },
       child: AuthFormScaffold(
         header: AuthLogoHeader(logoKey: const Key('code.logo'), onBack: busy ? null : _changeNumber),
-        leading: const SmsBubbleIllustration(pictureKey: Key('code.illustration')),
+        leading: const AuthIllustration(AuthIllustration.smsBubble, pictureKey: Key('code.illustration')),
         title: 'SMS kodni kiriting',
         subtitleKey: const Key('code.sentTo'),
         subtitleSpan: TextSpan(

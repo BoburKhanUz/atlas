@@ -7,6 +7,7 @@ import '../../../core/legal/consent_checkbox_field.dart';
 import '../../../core/legal/providers.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/session/providers.dart';
+import '../../../core/widgets/auth_illustration.dart';
 import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
@@ -44,7 +45,10 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
     // Loaded with the screen, so the links open at once and accepting has the version.
     ref.watch(legalDocumentsProvider);
     return AuthFormScaffold(
-      leading: const AuthIconTile(LucideGlyph.fileText),
+      // Registration's look with the logo alone (there is nothing to go back
+      // to) and a document on the mockups' circle (the owner's choice, 2026-12-22).
+      header: const AuthLogoHeader.logoOnly(logoKey: Key('consent.logo')),
+      leading: const AuthIllustration.glyph(LucideGlyph.fileText, pictureKey: Key('consent.illustration')),
       title: 'Hujjatlar yangilandi',
       subtitle:
           'Maxfiylik siyosati va Foydalanish shartlari o‘zgardi. '

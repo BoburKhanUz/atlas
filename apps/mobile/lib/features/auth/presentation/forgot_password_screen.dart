@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/navigation/routes.dart';
+import '../../../core/widgets/auth_illustration.dart';
 import '../../../core/widgets/form_scaffold.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
 import '../../../core/widgets/lucide_icon.dart';
@@ -41,8 +42,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     final ForgotPasswordState(:busy, :sent, :error) = ref.watch(forgotPasswordControllerProvider);
     return AuthFormScaffold(
-      onBack: busy ? null : _back,
-      leading: const AuthIconTile(LucideGlyph.keyRound),
+      // Registration's look: the chevron and the Lookly logo, and the
+      // envelope of `design/m8-password-reset-code.jpg` (the owner's choice, 2026-12-22).
+      header: AuthLogoHeader(logoKey: const Key('forgot.logo'), onBack: busy ? null : _back),
+      leading: const AuthIllustration(AuthIllustration.resetEnvelope, pictureKey: Key('forgot.illustration')),
       title: 'Parolni tiklash',
       subtitle: sent
           ? 'Pochtangizni tekshiring.'

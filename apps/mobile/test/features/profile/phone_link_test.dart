@@ -3,7 +3,6 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/core/app_policy/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
-import 'package:atlas_mobile/core/widgets/form_scaffold.dart';
 import 'package:atlas_mobile/features/profile/presentation/profile_screen.dart';
 import 'package:atlas_mobile/features/profile/providers.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -144,7 +143,6 @@ void main() {
       final picture = _key('phone.illustration');
       expect(logo, findsOneWidget);
       expect(picture, findsOneWidget);
-      expect(find.byType(AuthIconTile), findsNothing, reason: 'no icon tile');
       expect((tester.getCenter(back).dy - tester.getCenter(logo).dy).abs(), lessThan(1), reason: 'one row');
       final image = tester.widget<Image>(picture);
       expect((image.image as AssetImage).assetName, 'assets/illustrations/sms_bubble.webp');
