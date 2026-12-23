@@ -2,6 +2,8 @@
 /// temperature with a plus above zero, as in the mockups.
 library;
 
+import '../l10n/l10n.dart';
+
 const _iconConditions = {'clear', 'partly_cloudy', 'cloudy', 'rain', 'thunderstorm', 'snow', 'fog'};
 
 /// The owner's 3D icon for a canonical condition (an unknown one: cloudy).
@@ -21,5 +23,5 @@ String signedTemperature(num temperature) {
 /// (a plus or a hyphen would be read out as a sign or a dash).
 String spokenTemperature(num temperature) {
   final t = temperature.round();
-  return t < 0 ? 'minus ${-t} daraja' : '$t daraja';
+  return t < 0 ? AppStrings.current.tempSpokenMinus(-t) : AppStrings.current.tempSpoken(t);
 }

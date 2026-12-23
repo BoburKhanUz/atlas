@@ -4,8 +4,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/format/app_date.dart';
 import '../../../core/format/uz_phone.dart';
-import '../../../core/format/uzbek_date.dart';
+import '../../../core/l10n/l10n.dart';
+import '../../../core/language/app_language.dart';
+import '../../../core/language/providers.dart';
 import '../../../core/legal/legal_document_kind.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
@@ -51,6 +54,7 @@ class ProfileScreen extends ConsumerWidget {
     final auth = ref.watch(authStateProvider);
     final p = s.profile;
     final smsOn = ref.watch(featureSwitchesProvider.select((f) => f.smsSignIn));
+    final language = ref.watch(appLanguageProvider).nameIn(context.l10n);
     void edit() => context.push(AtlasRoutes.profileEdit);
     Widget boxed(Widget child) => SliverPadding(
       padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
@@ -58,9 +62,9 @@ class ProfileScreen extends ConsumerWidget {
     );
 
     return AtlasPage(
-      title: 'Profil',
+      title: context.l10n.profileTitle,
       backdrop: AtlasColors.homeBackdrop,
-      header: const LooklyHeaderCard(title: 'Profil'),
+      header: LooklyHeaderCard(title: context.l10n.profileTitle),
       // The numbers come from the other tabs' lists: a pull refreshes them
       // too, so one that failed is tried again.
       onRefresh: () async {
@@ -81,7 +85,7 @@ class ProfileScreen extends ConsumerWidget {
               child: s.failure is NoNetworkFailure
                   ? OfflineStateView(onRetry: ref.read(profileProvider.notifier).refresh)
                   : ErrorStateView(
-                      message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.',
+                      message: s.failure?.userMessage ?? context.l10n.commonLoadFailed,
                       onRetry: ref.read(profileProvider.notifier).refresh,
                     ),
             ),
@@ -111,7 +115,7 @@ class ProfileScreen extends ConsumerWidget {
                   child: LooklySettingsRow(
                     key: const Key('profile.wardrobeStats'),
                     glyph: LucideGlyph.chartColumn,
-                    label: 'Garderob statistikasi',
+                    label: context.l10n.profileWardrobeStats,
                     onTap: () => context.push(AtlasRoutes.profileStats),
                   ),
                 ),
@@ -132,7 +136,7 @@ class ProfileScreen extends ConsumerWidget {
                 const _ColorProfileCard(),
                 const SizedBox(height: AtlasCards.gap),
                 _Preferences(
-                  title: 'Uslub',
+                  title: context.l10n.profileStyles,
                   liked: [
                     for (final o in StyleOption.values)
                       if (p.preferredStyles.contains(o)) o.label,
@@ -145,7 +149,7 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AtlasCards.gap),
                 _Preferences(
-                  title: 'Ranglar',
+                  title: context.l10n.profileColors,
                   liked: [
                     for (final o in ColorOption.values)
                       if (p.favoriteColors.contains(o)) o.label,
@@ -160,7 +164,7 @@ class ProfileScreen extends ConsumerWidget {
                 const SizedBox(height: AtlasSpacing.md),
                 LooklyPillButton(
                   tapKey: const Key('profile.edit'),
-                  label: 'Afzalliklarni tahrirlash',
+                  label: context.l10n.profileEditPreferences,
                   glyph: LucideGlyph.pencil,
                   expand: true,
                   onPressed: edit,
@@ -185,14 +189,14 @@ class ProfileScreen extends ConsumerWidget {
                           LooklySettingsRow(
                             key: const Key('profile.linkPhone'),
                             glyph: LucideGlyph.smartphone,
-                            label: 'Telefon raqamni bog‘lash',
+                            label: context.l10n.profileLinkPhone,
                             onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profilePhone),
                           ),
                         if (p.email != null)
                           LooklySettingsRow(
                             key: const Key('profile.password'),
                             glyph: LucideGlyph.lock,
-                            label: 'Parolni o‘zgartirish',
+                            label: context.l10n.profileChangePassword,
                             divider: p.phone == null && smsOn,
                             onTap: auth is LoggingOut ? null : () => context.push(AtlasRoutes.profilePassword),
                           ),
@@ -203,12 +207,23 @@ class ProfileScreen extends ConsumerWidget {
                 ],
                 LooklyCard(
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
+                  child: LooklySettingsRow(
+                    key: const Key('profile.language'),
+                    glyph: LucideGlyph.languages,
+                    label: context.l10n.languageSettingsTitle,
+                    value: language,
+                    onTap: () => context.push(AtlasRoutes.profileLanguage),
+                  ),
+                ),
+                const SizedBox(height: AtlasCards.gap),
+                LooklyCard(
+                  padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
                   child: Column(
                     children: [
                       LooklySettingsRow(
                         key: const Key('profile.about'),
                         glyph: LucideGlyph.info,
-                        label: 'Ilova haqida va yordam',
+                        label: context.l10n.profileAbout,
                         onTap: () => context.push(AtlasRoutes.profileAbout),
                       ),
                       // The same order as on About (owner, 2026-12-03).
@@ -229,7 +244,7 @@ class ProfileScreen extends ConsumerWidget {
                   child: LooklySettingsRow(
                     key: const Key('profile.logout'),
                     glyph: LucideGlyph.logOut,
-                    label: 'Chiqish',
+                    label: context.l10n.profileSignOut,
                     loading: auth is LoggingOut,
                     onTap: auth is LoggingOut ? null : () => ref.read(sessionControllerProvider).logout(),
                   ),
@@ -312,7 +327,7 @@ class _ProfileHeader extends StatelessWidget {
                     children: [
                       // A long name shrinks to keep each word whole, never "Karimo / va".
                       FittedTitle(
-                        hasName ? trimmed : 'Ismingizni kiriting',
+                        hasName ? trimmed : context.l10n.profileEnterName,
                         key: const Key('profile.name'),
                         header: false,
                         style: text.headlineSmall?.copyWith(
@@ -336,7 +351,7 @@ class _ProfileHeader extends StatelessWidget {
                       if (since != null) ...[
                         const SizedBox(height: AtlasSpacing.xxs),
                         Text(
-                          'Lookly bilan ${uzbekSinceMonth(since!.toLocal())} beri',
+                          context.l10n.profileWithLookly(sinceMonth(since!.toLocal())),
                           key: const Key('profile.since'),
                           style: text.bodySmall?.copyWith(color: AtlasColors.onAccent),
                         ),
@@ -368,7 +383,7 @@ class _LinkedPhoneCard extends StatelessWidget {
       key: const Key('profile.linkedPhone'),
       child: Semantics(
         container: true,
-        label: 'Telefon raqami: $number',
+        label: context.l10n.profilePhoneLabel(number),
         excludeSemantics: true,
         child: Row(
           children: [
@@ -378,7 +393,7 @@ class _LinkedPhoneCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Telefon raqami', style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                  Text(context.l10n.profilePhone, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
                   Text(
                     number,
                     style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
@@ -402,9 +417,24 @@ class _Stats extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cells = [
-      (LucideGlyph.shirt, counts.clothes.text, 'kiyim', 'stats.wardrobe'),
-      (LucideGlyph.bookmark, counts.savedOutfits.text, 'saqlangan obraz', 'stats.saved'),
-      (LucideGlyph.messageCircle, counts.conversations.text, 'suhbat', 'stats.chats'),
+      (
+        LucideGlyph.shirt,
+        counts.clothes.text,
+        context.l10n.profileStatClothes(counts.clothes.value ?? 0),
+        'stats.wardrobe',
+      ),
+      (
+        LucideGlyph.bookmark,
+        counts.savedOutfits.text,
+        context.l10n.profileStatSaved(counts.savedOutfits.value ?? 0),
+        'stats.saved',
+      ),
+      (
+        LucideGlyph.messageCircle,
+        counts.conversations.text,
+        context.l10n.profileStatChats(counts.conversations.value ?? 0),
+        'stats.chats',
+      ),
     ];
     final text = Theme.of(context).textTheme;
     return LooklyCard(
@@ -493,7 +523,7 @@ class _Completion extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Profil $percent% to‘ldirilgan',
+                    context.l10n.profileCompletion(percent),
                     style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
                   ),
                 ),
@@ -524,7 +554,7 @@ class _Completion extends StatelessWidget {
             ),
             const SizedBox(height: AtlasSpacing.xs),
             Text(
-              'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.',
+              context.l10n.profileCompletionHint,
               style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
             ),
           ],
@@ -606,7 +636,7 @@ class _Preferences extends StatelessWidget {
       final Widget content = values.isEmpty
           ? Semantics(
               button: true,
-              label: 'Hali tanlanmagan — tanlash',
+              label: context.l10n.profileNotChosen,
               onTap: onEdit,
               excludeSemantics: true,
               child: InkWell(
@@ -618,7 +648,7 @@ class _Preferences extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     widthFactor: 1,
                     child: Text(
-                      'Hali tanlanmagan — tanlash',
+                      context.l10n.profileNotChosen,
                       style: text.labelLarge?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w700),
                     ),
                   ),
@@ -633,7 +663,7 @@ class _Preferences extends StatelessWidget {
             // The mockup: the caption beside the pills, in a column as wide
             // as "Yoqmaydi"; above them when that leaves too little room.
             final painter = TextPainter(
-              text: TextSpan(text: 'Yoqmaydi', style: text.bodyMedium),
+              text: TextSpan(text: context.l10n.profileDislikes, style: text.bodyMedium),
               textDirection: TextDirection.ltr,
               textScaler: MediaQuery.textScalerOf(context),
               maxLines: 1,
@@ -680,9 +710,9 @@ class _Preferences extends StatelessWidget {
               style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
             ),
           ),
-          group('Yoqadi', liked, liked: true),
+          group(context.l10n.profileLikes, liked, liked: true),
           // Dislikes are optional: shown only once there are some.
-          if (disliked.isNotEmpty) group('Yoqmaydi', disliked, liked: false),
+          if (disliked.isNotEmpty) group(context.l10n.profileDislikes, disliked, liked: false),
         ],
       ),
     );
@@ -699,11 +729,13 @@ class _ColorProfileCard extends ConsumerWidget {
     final s = ref.watch(colorProfileProvider);
     final text = Theme.of(context).textTheme;
     final subtitle = switch (s.current) {
-      Analysed(:final profile) =>
-        '${ProfileLabels.season(profile.season)} · ${ProfileLabels.undertone(profile.undertone)} ton',
-      NotAnalysed() => 'Hali aniqlanmagan',
-      null when s.status == ColorProfileStatus.failed => 'Yuklab bo‘lmadi',
-      null => 'Yuklanmoqda…',
+      Analysed(:final profile) => context.l10n.profileSeasonTone(
+        ProfileLabels.season(profile.season),
+        ProfileLabels.undertone(profile.undertone),
+      ),
+      NotAnalysed() => context.l10n.profileColorNotYet,
+      null when s.status == ColorProfileStatus.failed => context.l10n.profileColorLoadFailed,
+      null => context.l10n.commonLoading,
     };
     final colors = switch (s.current) {
       Analysed(:final profile) => [
@@ -731,14 +763,14 @@ class _ColorProfileCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Rang profili',
+                  context.l10n.colorProfileTitle,
                   style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 18),
                 ),
                 Text(subtitle, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
                 if (colors.isNotEmpty) ...[
                   const SizedBox(height: AtlasSpacing.xs),
                   Semantics(
-                    label: 'Sizga mos ranglar: ${colors.map((c) => c.label).join(', ')}',
+                    label: context.l10n.profileSuitsLabel(colors.map((c) => c.label).join(', ')),
                     excludeSemantics: true,
                     child: Wrap(
                       spacing: AtlasSpacing.xs,
@@ -779,7 +811,7 @@ class _DeleteAccountRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: 'Hisobni o‘chirish',
+      label: context.l10n.profileDeleteAccount,
       onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
@@ -799,7 +831,7 @@ class _DeleteAccountRow extends StatelessWidget {
                 const SizedBox(width: AtlasSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Hisobni o‘chirish',
+                    context.l10n.profileDeleteAccount,
                     style: Theme.of(context).textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.error, fontSize: 17),
                   ),

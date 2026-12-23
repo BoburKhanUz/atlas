@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:atlas_mobile/core/design/theme.dart';
+import 'package:atlas_mobile/core/l10n/l10n.dart';
 import 'package:atlas_mobile/core/widgets/illustrated_page.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
@@ -9,7 +10,12 @@ import 'package:atlas_mobile/core/widgets/state_views.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/l10n.dart';
+
 Widget host(Widget child, {bool disableAnimations = false}) => MaterialApp(
+  locale: testLocale,
+  localizationsDelegates: testLocalizationsDelegates,
+  supportedLocales: testSupportedLocales,
   theme: AtlasTheme.light(),
   home: MediaQuery(
     data: MediaQueryData(disableAnimations: disableAnimations),
@@ -39,6 +45,9 @@ void main() {
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
         MaterialApp(
+          locale: testLocale,
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
           theme: AtlasTheme.light(),
           home: MediaQuery(
             data: const MediaQueryData(size: Size(320, 480), textScaler: TextScaler.linear(1.6)),
@@ -57,6 +66,9 @@ void main() {
       var retries = 0;
       await tester.pumpWidget(
         MaterialApp(
+          locale: testLocale,
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
           theme: AtlasTheme.light(),
           home: MediaQuery(
             data: const MediaQueryData(size: Size(320, 480), textScaler: TextScaler.linear(2)),
@@ -106,8 +118,9 @@ void main() {
   });
 
   test('every picture with labels is a real asset, so no label is lost to a typo or a rename', () {
-    expect(Illustration.labelsOf, isNotEmpty);
-    for (final asset in Illustration.labelsOf.keys) {
+    final labels = Illustration.labelsIn(AppStrings.current);
+    expect(labels, isNotEmpty);
+    for (final asset in labels.keys) {
       expect(File(asset).existsSync(), isTrue, reason: asset);
     }
   });

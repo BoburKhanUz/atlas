@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design/tokens.dart';
+import '../core/l10n/l10n.dart';
 import '../core/widgets/lookly_tab_bar.dart';
 import '../core/widgets/lucide_icon.dart';
 import '../core/widgets/network_banner.dart';
@@ -9,14 +10,14 @@ import '../core/widgets/tab_reselect.dart';
 import '../features/update/presentation/optional_update_sheet.dart';
 
 /// Order matches the router branches.
-const atlasTabs = <LooklyTab>[
+List<LooklyTab> atlasTabs(AppLocalizations l) => [
   // Lucide icons chosen by the owner (2026-12-02): house, shirt (Lucide has no
   // hanger), layers, sparkles, user-round.
-  LooklyTab(label: 'Bosh sahifa', icon: LucideGlyph.house),
-  LooklyTab(label: 'Garderob', icon: LucideGlyph.shirt),
-  LooklyTab(label: 'Obrazlar', icon: LucideGlyph.layers),
-  LooklyTab(label: 'Stilist', icon: LucideGlyph.sparkles),
-  LooklyTab(label: 'Profil', icon: LucideGlyph.userRound),
+  LooklyTab(label: l.tabHome, icon: LucideGlyph.house),
+  LooklyTab(label: l.wardrobeTitle, icon: LucideGlyph.shirt),
+  LooklyTab(label: l.outfitsTitle, icon: LucideGlyph.layers),
+  LooklyTab(label: l.stylistTitle, icon: LucideGlyph.sparkles),
+  LooklyTab(label: l.profileTitle, icon: LucideGlyph.userRound),
 ];
 
 /// The floating tab bar ([LooklyTabBar]) around the tab branches, on the
@@ -93,7 +94,7 @@ class _AtlasShellState extends State<AtlasShell> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const NetworkBanner(),
-                  LooklyTabBar(items: atlasTabs, selectedIndex: shell.currentIndex, onSelected: _select),
+                  LooklyTabBar(items: atlasTabs(context.l10n), selectedIndex: shell.currentIndex, onSelected: _select),
                 ],
               ),
             ),

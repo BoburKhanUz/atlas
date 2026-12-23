@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
@@ -52,7 +53,7 @@ class ForgotPasswordController extends Notifier<ForgotPasswordState> {
 
   /// The words for an ended code on the reset: the server answers the same
   /// for an address without an account, so the address is worth a look.
-  static const codeEndedText = 'Kod eskirgan yoki ishlatilgan. Email manzilini tekshirib, yangi kod so‘rang.';
+  static String get codeEndedText => AppStrings.current.resetCodeExpired;
 
   /// Asks for a code to [email]; true when the code screen opens. A failure
   /// of any kind becomes [ForgotPasswordState.error]. [ownAccount]: the

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/app/sign_in_entry_gate.dart';
+import 'package:atlas_mobile/core/language/providers.dart';
 import 'package:atlas_mobile/core/legal/providers.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
@@ -22,6 +23,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_http.dart';
 import '../support/fake_session.dart';
+import '../support/l10n.dart';
 
 /// A full-screen route of a later phase, registered with the real pattern.
 final _itemRoute = atlasFullScreenRoute(
@@ -46,6 +48,7 @@ Future<(GoRouter, SessionHarness)> pumpSignedIn(WidgetTester tester) async {
           maintenance: ref.watch(maintenanceGateProvider),
           intro: ref.watch(introGateProvider),
           signIn: ref.watch(signInEntryGateProvider),
+          language: ref.watch(appLanguageControllerProvider),
           fullScreenRoutes: [_itemRoute],
         );
         ref.onDispose(router.dispose);
@@ -183,6 +186,9 @@ void main() {
         MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
           child: MaterialApp(
+            locale: testLocale,
+            localizationsDelegates: testLocalizationsDelegates,
+            supportedLocales: testSupportedLocales,
             home: TabReselect(
               taps: taps,
               child: Column(
@@ -213,6 +219,9 @@ void main() {
         MediaQuery(
           data: const MediaQueryData(disableAnimations: true),
           child: MaterialApp(
+            locale: testLocale,
+            localizationsDelegates: testLocalizationsDelegates,
+            supportedLocales: testSupportedLocales,
             home: TabReselect(
               taps: taps,
               child: AtlasPage(

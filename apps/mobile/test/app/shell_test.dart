@@ -4,6 +4,7 @@ import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/app/shell.dart';
 import 'package:atlas_mobile/core/config/environment_config.dart';
+import 'package:atlas_mobile/core/l10n/l10n.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
 import 'package:atlas_mobile/core/network/connectivity.dart';
@@ -41,6 +42,7 @@ Future<GoRouter> pumpApp(WidgetTester tester, {FakeDeviceNetwork? network}) asyn
           config: ref.watch(environmentConfigProvider),
           tokens: ref.watch(accessTokenSourceProvider),
           reachability: ref.watch(apiReachabilityProvider),
+          acceptLanguage: () => 'uz',
           adapter: FakeBackend()
             ..script(P.wardrobe, [
               JsonReply(200, {'items': <Object>[], 'nextCursor': null}),
@@ -85,9 +87,15 @@ void main() {
     expect(location(router), AtlasRoutes.home);
     final bar = tester.widget<LooklyTabBar>(find.byType(LooklyTabBar));
     expect(bar.items.length, 5);
-    expect(atlasTabs.map((t) => t.label), ['Bosh sahifa', 'Garderob', 'Obrazlar', 'Stilist', 'Profil']);
+    expect(atlasTabs(AppStrings.current).map((t) => t.label), [
+      'Bosh sahifa',
+      'Garderob',
+      'Obrazlar',
+      'Stilist',
+      'Profil',
+    ]);
     // The Lucide icons the owner chose (2026-12-02); Lucide has no hanger.
-    expect(atlasTabs.map((t) => t.icon), [
+    expect(atlasTabs(AppStrings.current).map((t) => t.icon), [
       LucideGlyph.house,
       LucideGlyph.shirt,
       LucideGlyph.layers,

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/l10n.dart';
 import '../links/link_launcher.dart';
 import '../logging/app_log.dart';
 import '../widgets/lucide_icon.dart';
@@ -13,11 +14,11 @@ typedef SupportLink = ({String name, LucideGlyph glyph, String label, Uri link})
 /// [SupportLink.name] is stable (keys of the rows).
 List<SupportLink> supportLinks(AppSupport support) => [
   if (support.telegramLink case final link?)
-    (name: 'telegram', glyph: LucideGlyph.send, label: 'Telegram orqali yozish', link: link),
+    (name: 'telegram', glyph: LucideGlyph.send, label: AppStrings.current.supportTelegram, link: link),
   if (support.emailLink case final link?)
-    (name: 'email', glyph: LucideGlyph.mail, label: 'Email orqali yozish', link: link),
+    (name: 'email', glyph: LucideGlyph.mail, label: AppStrings.current.supportEmail, link: link),
   if (support.faqLink case final link?)
-    (name: 'faq', glyph: LucideGlyph.circleHelp, label: 'Ko‘p so‘raladigan savollar', link: link),
+    (name: 'faq', glyph: LucideGlyph.circleHelp, label: AppStrings.current.supportFaq, link: link),
 ];
 
 /// Opens [link] outside the app; says so when nothing on the phone could.
@@ -31,7 +32,6 @@ Future<void> openSupportLink(BuildContext context, WidgetRef ref, Uri link) asyn
     opened = false;
   }
   if (!opened && context.mounted) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(const SnackBar(content: Text('Havolani ochib bo‘lmadi. Keyinroq urinib ko‘ring.')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.supportLinkFailed)));
   }
 }

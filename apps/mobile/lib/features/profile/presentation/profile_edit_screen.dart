@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/profile/birth_date_field.dart';
 import '../../../core/profile/options.dart';
@@ -44,7 +45,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     final c = ref.read(profileEditControllerProvider.notifier);
     ref.listen(profileEditControllerProvider.select((x) => x.status), (_, status) {
       if (status == ProfileEditStatus.saved && context.canPop()) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Profil saqlandi')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.profileSaved)));
         context.pop();
       }
     });
@@ -60,10 +61,10 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     if (s.status == ProfileEditStatus.loading) {
       body = const LoadingView(items: 2);
     } else if (s.status == ProfileEditStatus.loadFailed || draft == null) {
-      body = ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.retryLoad);
+      body = ErrorStateView(message: s.failure?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.retryLoad);
     } else {
       final problem = draft.problem;
-      const limit = 'Ko‘pi bilan ${ProfileLimits.listMax} ta';
+      final limit = context.l10n.profileEditListLimit(ProfileLimits.listMax);
       body = LayoutBuilder(
         builder: (context, page) => Column(
           children: [
@@ -88,7 +89,10 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('Ism', style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
+                          Text(
+                            context.l10n.profileEditName,
+                            style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                          ),
                           const SizedBox(height: AtlasSpacing.xs),
                           TextField(
                             key: const Key('profileEdit.name'),
@@ -127,9 +131,9 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                               ),
                               errorMaxLines: 2,
                               errorText: problem == ProfileProblem.nameEmpty
-                                  ? 'Ism bo‘sh bo‘lmasin'
+                                  ? context.l10n.profileEditNameEmpty
                                   : problem == ProfileProblem.nameTooLong
-                                  ? 'Ko‘pi bilan ${ProfileLimits.nameMax} ta belgi'
+                                  ? context.l10n.profileEditNameMax(ProfileLimits.nameMax)
                                   : null,
                             ),
                             onChanged: (v) => c.edit((d) => d.withName(v)),
@@ -160,7 +164,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                     ChoiceCard(
                       key: const Key('profileEdit.likedStyles'),
                       glyph: LucideGlyph.thumbsUp,
-                      title: 'Yoqadigan uslublar',
+                      title: context.l10n.profileEditLikedStyles,
                       child: OptionChips<StyleOption>(
                         options: StyleOption.values,
                         label: (o) => o.label,
@@ -174,7 +178,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                     ChoiceCard(
                       key: const Key('profileEdit.dislikedStyles'),
                       glyph: LucideGlyph.thumbsDown,
-                      title: 'Yoqmaydigan uslublar',
+                      title: context.l10n.profileEditDislikedStyles,
                       child: OptionChips<StyleOption>(
                         options: StyleOption.values,
                         label: (o) => o.label,
@@ -188,7 +192,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                     ChoiceCard(
                       key: const Key('profileEdit.likedColors'),
                       glyph: LucideGlyph.heart,
-                      title: 'Sevimli ranglar',
+                      title: context.l10n.profileEditFavColors,
                       subtitle: limit,
                       child: OptionChips<ColorOption>(
                         options: ColorOption.values,
@@ -205,7 +209,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                     ChoiceCard(
                       key: const Key('profileEdit.dislikedColors'),
                       glyph: LucideGlyph.thumbsDown,
-                      title: 'Yoqmaydigan ranglar',
+                      title: context.l10n.profileEditDislikedColors,
                       subtitle: limit,
                       child: OptionChips<ColorOption>(
                         options: ColorOption.values,
@@ -229,7 +233,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                           const SizedBox(width: AtlasSpacing.sm),
                           Expanded(
                             child: Text(
-                              'Jins, bichim va o‘lchamlarni hozircha bu yerda o‘zgartirib bo‘lmaydi.',
+                              context.l10n.profileEditNotHere,
                               style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
                             ),
                           ),
@@ -262,8 +266,11 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                           liveRegion: true,
                           child: Text(
                             // The date's refusal is said under its field, not twice.
-                            '${s.birthDateError != null ? 'Saqlab bo‘lmadi.' : s.failure?.userMessage ?? 'Saqlab bo‘lmadi.'} '
-                            'O‘zgarishlaringiz saqlanib qoldi.',
+                            context.l10n.profileEditChangesKept(
+                              s.birthDateError != null
+                                  ? context.l10n.candidateSaveFailed
+                                  : s.failure?.userMessage ?? context.l10n.candidateSaveFailed,
+                            ),
                             key: const Key('profileEdit.failure'),
                             textAlign: TextAlign.center,
                             style: text.bodyMedium?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
@@ -273,7 +280,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                     ),
                   LooklyPillButton(
                     key: const Key('profileEdit.save'),
-                    label: s.status == ProfileEditStatus.failed ? 'Qayta urinish' : 'Saqlash',
+                    label: s.status == ProfileEditStatus.failed ? context.l10n.commonRetry : context.l10n.commonSave,
                     glyph: s.status == ProfileEditStatus.failed ? LucideGlyph.refresh : LucideGlyph.check,
                     expand: true,
                     loading: saving,
@@ -297,7 +304,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
             child: Column(
               children: [
                 LooklyTopBar(
-                  title: 'Profilni tahrirlash',
+                  title: context.l10n.profileEditTitle,
                   backKey: const Key('profileEdit.back'),
                   onBack: saving ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
                 ),

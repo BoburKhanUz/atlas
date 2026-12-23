@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/illustrated_page.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
@@ -20,22 +21,10 @@ class _Slide {
   final String message;
 }
 
-const _slides = [
-  _Slide(
-    illustration: 'assets/illustrations/intro_photo.webp',
-    title: 'Kiyimlaringizni suratga oling',
-    message: 'Lookly ularni o‘zi taniydi va garderobingizga qo‘shadi.',
-  ),
-  _Slide(
-    illustration: 'assets/illustrations/intro_outfit.webp',
-    title: 'Har kuni tayyor obraz',
-    message: 'Ob-havo va vaziyatga qarab garderobingizdan obraz tanlaymiz.',
-  ),
-  _Slide(
-    illustration: 'assets/illustrations/intro_stylist.webp',
-    title: 'Stilistdan so‘rang',
-    message: 'Shaxsiy AI stilist savollaringizga garderobingiz asosida javob beradi.',
-  ),
+List<_Slide> _slides(AppLocalizations l) => [
+  _Slide(illustration: 'assets/illustrations/intro_photo.webp', title: l.introPhotoTitle, message: l.introPhotoBody),
+  _Slide(illustration: 'assets/illustrations/intro_outfit.webp', title: l.introOutfitTitle, message: l.introOutfitBody),
+  _Slide(illustration: 'assets/illustrations/intro_stylist.webp', title: l.homeAskStylist, message: l.introStylistBody),
 ];
 
 /// Three slides on the first launch of an install, before sign-in
@@ -52,7 +41,7 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
   final _pages = PageController();
   int _page = 0;
 
-  bool get _last => _page == _slides.length - 1;
+  bool get _last => _page == _slides(AppStrings.current).length - 1;
 
   @override
   void dispose() {
@@ -96,7 +85,7 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
                           key: const Key('intro.skip'),
                           onPressed: _finish,
                           style: TextButton.styleFrom(foregroundColor: AtlasColors.textSecondary),
-                          child: const Text('O‘tkazib yuborish'),
+                          child: Text(context.l10n.onboardingSkipAll),
                         ),
                 ),
               ),
@@ -105,17 +94,17 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
               child: PageView(
                 controller: _pages,
                 onPageChanged: (page) => setState(() => _page = page),
-                children: [for (final slide in _slides) _SlideView(slide)],
+                children: [for (final slide in _slides(context.l10n)) _SlideView(slide)],
               ),
             ),
             const SizedBox(height: AtlasSpacing.md),
-            _Dots(count: _slides.length, current: _page),
+            _Dots(count: _slides(context.l10n).length, current: _page),
             const SizedBox(height: AtlasSpacing.lg),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen),
               child: LooklyPillButton(
                 key: const Key('intro.next'),
-                label: _last ? 'Boshlash' : 'Keyingisi',
+                label: _last ? context.l10n.onboardingStart : context.l10n.introNext,
                 expand: true,
                 onPressed: _next,
               ),

@@ -1,0 +1,1691 @@
+{
+  "@@locale": "uz",
+  "languageScreenTitle": "Ilova tilini tanlang",
+  "languageScreenSubtitle": "Lookly’dan sizga qulay bo‘lgan tilda foydalaning.",
+  "languageNameUz": "O‘zbekcha",
+  "@languageNameUz": {
+    "description": "The language's own name: the same in every language."
+  },
+  "languageNameEn": "English",
+  "@languageNameEn": {
+    "description": "The language's own name: the same in every language."
+  },
+  "languageNameRu": "Русский",
+  "@languageNameRu": {
+    "description": "The language's own name: the same in every language."
+  },
+  "languageLineUz": "Asosiy til",
+  "@languageLineUz": {
+    "description": "The line under the language's name on the first screen, in that language (the owner's mockup)."
+  },
+  "languageLineEn": "English language",
+  "@languageLineEn": {
+    "description": "The line under the language's name on the first screen, in that language (the owner's mockup)."
+  },
+  "languageLineRu": "Русский язык",
+  "@languageLineRu": {
+    "description": "The line under the language's name on the first screen, in that language (the owner's mockup)."
+  },
+  "languageSettingsTitle": "Ilova tili",
+  "languagePhoneLanguage": "Telefoningiz tili",
+  "languageChangesAtOnce": "Til darhol o‘zgaradi.",
+  "appTitle": "Lookly",
+  "commonContinue": "Davom etish",
+  "commonBack": "Orqaga",
+  "wardrobeCategoryAll": "Hammasi",
+  "wardrobeCategoryOuterwear": "Ustki kiyim",
+  "wardrobeCategoryShirt": "Ko‘ylaklar",
+  "wardrobeCategoryPants": "Shimlar",
+  "wardrobeCategoryDress": "Ko‘ylak (ayollar)",
+  "wardrobeCategoryShoes": "Poyabzal",
+  "wardrobeCategoryBag": "Sumkalar",
+  "wardrobeCategoryAccessory": "Aksessuarlar",
+  "wardrobeSubcategoryJacket": "Kurtka",
+  "wardrobeSubcategoryBlazer": "Blazer",
+  "wardrobeSubcategoryCoat": "Palto",
+  "wardrobeSubcategoryWindbreaker": "Shamoldan himoya kurtka",
+  "wardrobeSubcategoryTshirt": "Futbolka",
+  "wardrobeSubcategoryOxfordShirt": "Oksford ko‘ylak",
+  "wardrobeSubcategoryPolo": "Polo",
+  "wardrobeSubcategoryBlouse": "Bluzka",
+  "wardrobeSubcategoryKnit": "Trikotaj",
+  "wardrobeSubcategoryJeans": "Jinsi",
+  "wardrobeSubcategoryChinos": "Chinos",
+  "wardrobeSubcategoryTrousers": "Klassik shim",
+  "wardrobeSubcategoryShorts": "Shorti",
+  "wardrobeSubcategoryCasualDress": "Kundalik ko‘ylak",
+  "wardrobeSubcategoryEveningDress": "Kechki ko‘ylak",
+  "wardrobeSubcategoryMidiDress": "Midi ko‘ylak",
+  "wardrobeSubcategorySneakers": "Krossovka",
+  "wardrobeSubcategoryLoafers": "Lofer",
+  "wardrobeSubcategoryOxfordShoes": "Oksford tufli",
+  "wardrobeSubcategoryBoots": "Botinka",
+  "wardrobeSubcategorySandals": "Sandal",
+  "wardrobeSubcategoryTote": "Tote sumka",
+  "wardrobeSubcategoryBackpack": "Ryukzak",
+  "wardrobeSubcategoryCrossbody": "Yelka sumkasi",
+  "wardrobeSubcategoryClutch": "Klatch",
+  "wardrobeSubcategoryBelt": "Kamar",
+  "wardrobeSubcategoryScarf": "Sharf",
+  "wardrobeSubcategoryHat": "Bosh kiyim",
+  "wardrobeSubcategoryWatch": "Soat",
+  "wardrobeSubcategorySunglasses": "Quyosh ko‘zoynagi",
+  "wardrobePatternSolid": "Bir rangli",
+  "wardrobePatternStriped": "Yo‘l-yo‘l",
+  "wardrobePatternChecked": "Katak",
+  "wardrobePatternPlaid": "Shotland katak",
+  "wardrobePatternFloral": "Gulli",
+  "wardrobePatternGraphic": "Grafik",
+  "wardrobePatternColorBlock": "Rang bloklari",
+  "wardrobePatternDenim": "Denim",
+  "wardrobeMaterialCotton": "Paxta",
+  "wardrobeMaterialLinen": "Zig‘ir",
+  "wardrobeMaterialDenim": "Denim",
+  "wardrobeMaterialWool": "Jun",
+  "wardrobeMaterialCashmere": "Kashemir",
+  "wardrobeMaterialSilk": "Ipak",
+  "wardrobeMaterialPolyester": "Poliester",
+  "wardrobeMaterialNylon": "Neylon",
+  "wardrobeMaterialLeather": "Charm",
+  "wardrobeMaterialSuede": "Zamsh",
+  "wardrobeMaterialKnit": "Trikotaj",
+  "wardrobeMaterialBlend": "Aralash",
+  "wardrobeSleeveShort": "Kalta yeng",
+  "wardrobeSleeveLong": "Uzun yeng",
+  "wardrobeSleeveSleeveless": "Yengsiz",
+  "wardrobeSleeveThreeQuarter": "3/4 yeng",
+  "wardrobeFitSlim": "Tor",
+  "wardrobeFitRegular": "O‘rtacha",
+  "wardrobeFitRelaxed": "Erkin",
+  "wardrobeFitOversized": "Keng",
+  "wardrobeFormalityCasual": "Kundalik",
+  "wardrobeFormalitySmartCasual": "Smart-casual",
+  "wardrobeFormalityFormal": "Rasmiy",
+  "wardrobeFormalityBlackTie": "Tantanali",
+  "wardrobeSeasonSpring": "Bahor",
+  "wardrobeSeasonSummer": "Yoz",
+  "wardrobeSeasonAutumn": "Kuz",
+  "wardrobeSeasonWinter": "Qish",
+  "wardrobeGenderMale": "Erkaklar",
+  "wardrobeGenderFemale": "Ayollar",
+  "wardrobeGenderUnisex": "Uniseks",
+  "wardrobeSingularOuterwear": "Ustki kiyim",
+  "wardrobeSingularShirt": "Ko‘ylak",
+  "wardrobeSingularPants": "Shim",
+  "wardrobeSingularDress": "Ko‘ylak",
+  "wardrobeSingularShoes": "Poyabzal",
+  "wardrobeSingularBag": "Sumka",
+  "wardrobeSingularAccessory": "Aksessuar",
+  "wardrobeFieldCategory": "Toifa",
+  "wardrobeFieldSubcategory": "Tur",
+  "wardrobeFieldColors": "Ranglar",
+  "wardrobeFieldPattern": "Naqsh",
+  "wardrobeFieldMaterial": "Material",
+  "wardrobeFieldSleeveLength": "Yeng",
+  "wardrobeFieldFit": "Bichim",
+  "wardrobeFieldStyle": "Uslub",
+  "wardrobeFieldSeason": "Mavsum",
+  "wardrobeFieldGender": "Kim uchun",
+  "wardrobeFieldFormality": "Rasmiylik",
+  "styleCasual": "Kundalik",
+  "styleSmartCasual": "Smart-casual",
+  "styleFormal": "Rasmiy",
+  "styleSporty": "Sport",
+  "styleBohemian": "Bogema",
+  "styleMinimal": "Minimalist",
+  "styleStreetwear": "Ko‘cha uslubi",
+  "styleClassic": "Klassik",
+  "stylePreppy": "Preppi",
+  "colorWhite": "Oq",
+  "colorBlack": "Qora",
+  "colorBeige": "Bej",
+  "colorGray": "Kulrang",
+  "colorNavy": "To‘q ko‘k",
+  "colorBlue": "Ko‘k",
+  "colorLightBlue": "Havorang",
+  "colorGreen": "Yashil",
+  "colorOlive": "Zaytun",
+  "colorKhaki": "Xaki",
+  "colorBrown": "Jigarrang",
+  "colorTan": "Och jigarrang",
+  "colorRed": "Qizil",
+  "colorBurgundy": "Bordo",
+  "colorPink": "Pushti",
+  "colorOrange": "To‘q sariq",
+  "colorYellow": "Sariq",
+  "colorPurple": "Binafsha",
+  "colorTeal": "Feruza",
+  "colorCream": "Krem",
+  "colorIvory": "Fil suyagi",
+  "colorRust": "Zang rang",
+  "colorMustard": "Xantal",
+  "colorItemWhite": "oq",
+  "colorItemBlack": "qora",
+  "colorItemBeige": "bej",
+  "colorItemGray": "kulrang",
+  "colorItemNavy": "to‘q ko‘k",
+  "colorItemBlue": "ko‘k",
+  "colorItemLightBlue": "havorang",
+  "colorItemGreen": "yashil",
+  "colorItemOlive": "zaytun",
+  "colorItemKhaki": "xaki",
+  "colorItemBrown": "jigarrang",
+  "colorItemTan": "och jigarrang",
+  "colorItemRed": "qizil",
+  "colorItemBurgundy": "bordo",
+  "colorItemPink": "pushti",
+  "colorItemOrange": "to‘q sariq",
+  "colorItemYellow": "sariq",
+  "colorItemPurple": "binafsha",
+  "colorItemTeal": "feruza",
+  "colorItemCream": "krem",
+  "colorItemIvory": "fil suyagi",
+  "colorItemRust": "zang rang",
+  "colorItemMustard": "xantal",
+  "genderFemale": "Ayol",
+  "genderMale": "Erkak",
+  "genderUnisex": "Farqi yo‘q",
+  "genderOther": "Boshqa",
+  "fitSlim": "Tor",
+  "fitRegular": "O‘rtacha",
+  "fitRelaxed": "Erkin",
+  "fitOversized": "Keng (oversize)",
+  "wardrobeItemName": "{color} {type}",
+  "@wardrobeItemName": {
+    "description": "The name of one item from its main colour and its type, both in lower case (\"oq futbolka\"); the app capitalises the first letter. color is the colour as it goes with an item (colorItem*).",
+    "placeholders": {
+      "color": {
+        "type": "String"
+      },
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "errorNoNetwork": "Internet aloqasi yo‘q. Ulanishni tekshirib, qayta urinib ko‘ring.",
+  "errorApiUnreachable": "Lookly serveriga ulanib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.",
+  "errorTimeout": "Server javobi kechikdi. Qayta urinib ko‘ring.",
+  "errorInsecure": "Xavfsiz ulanish o‘rnatilmadi. Boshqa tarmoqdan urinib ko‘ring.",
+  "errorCancelled": "So‘rov bekor qilindi.",
+  "errorUnexpected": "Kutilmagan javob olindi. Qayta urinib ko‘ring.",
+  "errorUnexpectedError": "Nimadir noto‘g‘ri ketdi. Qayta urinib ko‘ring.",
+  "errorGeneric": "Nimadir xato ketdi. Qayta urinib ko‘ring.",
+  "errorSignInRequired": "Davom etish uchun tizimga kiring.",
+  "errorMaintenance": "Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring.",
+  "errorFeatureDisabled": "Bu bo‘lim vaqtincha ishlamayapti.",
+  "errorAccountBlocked": "Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing.",
+  "errorSecureStorage": "Sessiyani qurilmada xavfsiz saqlab bo‘lmadi. Qayta urinib ko‘ring yoki qurilmani qayta ishga tushiring.",
+  "signedOutExpired": "Sessiya muddati tugadi. Iltimos, qayta kiring.",
+  "signedOutRevoked": "Sessiya yakunlangan. Iltimos, qayta kiring.",
+  "signedOutReused": "Xavfsizlik uchun sessiya yakunlandi. Iltimos, qayta kiring.",
+  "signedOutEnded": "Sessiya tugadi. Iltimos, qayta kiring.",
+  "signedOutStorage": "Saqlangan sessiyani o‘qib bo‘lmadi. Iltimos, qayta kiring.",
+  "signedOutAccountDeleted": "Hisobingiz o‘chirildi.",
+  "signedOutPasswordReset": "Parol yangilandi. Yangi parol bilan kiring.",
+  "errorForbidden": "Bu amalga ruxsat yo‘q.",
+  "errorNotFound": "Ma’lumot topilmadi. U o‘chirilgan bo‘lishi mumkin.",
+  "errorPayloadTooLarge": "Rasm juda katta. 8 MB dan kichik rasm tanlang.",
+  "errorUnsupportedImage": "Bu rasm formati qo‘llab-quvvatlanmaydi — JPEG, PNG yoki WebP tanlang.",
+  "errorInvalidImage": "Rasmni o‘qib bo‘lmadi. Boshqa rasm tanlang.",
+  "errorImageDimensions": "Rasm o‘lchami mos emas: qisqa tomoni kamida 256 px, tomonlari 8000 px dan oshmasin.",
+  "errorIdempotencyMismatch": "Yuklash qayta boshlanishi kerak. Rasmni yana bir bor tanlang.",
+  "errorIdempotencyInProgress": "Rasm hali qayta ishlanmoqda. Bir necha soniyadan so‘ng tekshiring.",
+  "errorRateLimited": "Juda ko‘p urinish. Birozdan so‘ng qayta urinib ko‘ring.",
+  "errorInternal": "Serverda xatolik yuz berdi. Birozdan so‘ng qayta urinib ko‘ring.",
+  "errorSessionRace": "Sessiya yangilanmoqda. Bir lahzadan so‘ng qayta urinib ko‘ring.",
+  "errorSessionBusy": "Server band. Bir necha soniyadan so‘ng qayta urinib ko‘ring.",
+  "errorNotAGarment": "Rasmda bitta kiyim aniq ko‘rinmadi. Bitta kiyimni yorug‘ joyda suratga oling.",
+  "errorAiQuota": "Bugungi AI limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.",
+  "errorAiUnavailable": "AI xizmati hozir ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.",
+  "errorPhotoQuality": "Rasm sifati tahlil uchun yetarli emas. Kunduzgi yorug‘likda, aniq selfi oling.",
+  "errorSkinNotVisible": "Rasmda yuz terisi yetarlicha ko‘rinmadi. Yuzingiz to‘liq ko‘rinadigan selfi oling.",
+  "errorAnalysisUnavailable": "Rang tahlili hozir bajarilmadi. Birozdan so‘ng qayta urinib ko‘ring.",
+  "errorResetTokenInvalid": "Havola yaroqsiz yoki muddati tugagan. Parolni tiklashni qaytadan so‘rang.",
+  "errorPasswordResetUnavailable": "Parolni tiklash hozircha ishlamayapti. Keyinroq qayta urinib ko‘ring.",
+  "errorConsentRequired": "Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling.",
+  "errorAppUpdateRequired": "Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang.",
+  "errorPhoneCodeInvalid": "Kod noto‘g‘ri. Qayta urinib ko‘ring.",
+  "errorPhoneCodeExpired": "Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.",
+  "errorPhoneInUse": "Bu telefon raqami boshqa hisobga bog‘langan.",
+  "errorSmsUnavailable": "SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.",
+  "errorEmailCodeExpired": "Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang.",
+  "colorProfileDeleted": "Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.",
+  "commonLoadFailed": "Yuklab bo‘lmadi.",
+  "colorProfileRedo": "Qayta aniqlash",
+  "colorProfileTitle": "Rang profili",
+  "colorProfileDeleteLabel": "Rang profilini o‘chirish",
+  "colorProfileDeleteTitle": "Rang profilini o‘chirasizmi?",
+  "colorProfileDeleteMessage": "Mavsum, ton, soch va ko‘z rangi o‘chiriladi. Selfi serverda saqlanmagan.",
+  "commonDelete": "O‘chirish",
+  "colorProfileEmptyTitle": "Rang profili aniqlanmagan",
+  "colorProfileEmptyBody": "Bitta selfi bilan sizga mos ranglarni aniqlaymiz.",
+  "colorProfileAnalyseSelfie": "Selfi orqali aniqlash",
+  "colorProfileLowConfidence": "Natija ishonchsiz: rasmda yuz yaxshi ko‘rinmagan bo‘lishi mumkin. Kunduzgi yorug‘likda, yuz to‘liq ko‘rinadigan selfi bilan qayta urinib ko‘ring.",
+  "colorProfileTone": "Ton",
+  "colorProfileContrast": "Kontrast",
+  "colorProfileSkin": "Teri",
+  "colorProfileHair": "Soch",
+  "colorProfileEyes": "Ko‘z",
+  "colorProfileRecommended": "Sizga mos ranglar",
+  "colorProfileNeutral": "Neytral ranglar",
+  "colorProfileCaution": "Ehtiyot bo‘ling",
+  "colorProfileSeasonUnknown": "Aniqlanmadi",
+  "colorProfileYourSeason": "Sizning mavsumingiz",
+  "colorProfileSeasonUnsure": "Bu rasm bo‘yicha mavsumni ishonchli aniqlab bo‘lmadi. Boshqa selfi bilan qayta urinib ko‘ring.",
+  "colorProfileCloseSeason": "Yaqin variant: {season}",
+  "@colorProfileCloseSeason": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "colorProfileAnalysed": "Aniqlangan: {date}",
+  "@colorProfileAnalysed": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "colorProfileAnalysedConfidence": "Aniqlangan: {date} · Ishonch: {percent}%",
+  "@colorProfileAnalysedConfidence": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "selfieConsentOnce": "Rasm faqat bir marta tahlil qilinadi va serverda saqlanmaydi; tashqi AI xizmatiga yuborilmaydi.",
+  "selfieConsentResult": "Faqat natija saqlanadi: mavsum, ton, kontrast, teri/soch/ko‘z rangi va mos ranglar.",
+  "selfieConsentDelete": "Natijani istalgan vaqtda «Rang profili» sahifasida o‘chirishingiz mumkin.",
+  "selfieConsentExif": "Rasm yuborishdan oldin undagi joylashuv va boshqa ma’lumotlar (EXIF/GPS) olib tashlanadi.",
+  "selfieConsentEstimate": "Bu taxminiy styling tavsiyasi, tibbiy xulosa emas. Yorug‘lik va kamera natijaga ta’sir qiladi.",
+  "selfieTitle": "Rang profilini selfi orqali aniqlash",
+  "selfieTipLead": "Maslahat:",
+  "selfieTip": "kunduzgi yorug‘likda, yuzingiz to‘liq ko‘rinadigan selfi oling.",
+  "selfiePickFailed": "Rasmni olib bo‘lmadi. Qayta urinib ko‘ring yoki boshqa usulni tanlang.",
+  "selfieCameraDenied": "Kameraga ruxsat berilmagan. Sozlamalardan ruxsat bering yoki galereyadan tanlang.",
+  "selfiePhotosDenied": "Rasmlarga ruxsat berilmagan. Sozlamalardan ruxsat bering yoki kameradan foydalaning.",
+  "selfieAgreeCamera": "Roziman — selfi olish",
+  "selfieAgreeGallery": "Roziman — galereyadan",
+  "selfiePreparing": "Rasm tayyorlanmoqda…",
+  "selfieAnalysing": "Ranglar tahlil qilinmoqda…",
+  "commonDone": "Tayyor",
+  "selfieTooSmall": "Rasm juda kichik. Kattaroq rasm tanlang.",
+  "selfieTooLarge": "Rasm juda katta. Boshqa rasm tanlang.",
+  "selfieOtherPhoto": "Boshqa rasm",
+  "selfieNotAnalysed": "Tahlil qilinmadi.",
+  "commonRetry": "Qayta urinish",
+  "selfieUnknown": "Javob kelmadi: bu tahlil bajarilganmi — noma’lum. Quyida serverdagi joriy natija ko‘rsatilgan (sanasiga qarang).",
+  "selfieUnknownNone": "Serverda hali rang profili yo‘q.",
+  "selfieUnknownUnread": "Serverdagi natijani tekshirib bo‘lmadi.",
+  "selfieAnalyseAgain": "Qayta tahlil qilish",
+  "commonClose": "Yopish",
+  "selfieScreenTitle": "Selfi tahlili",
+  "selfieRejectDark": "Rasm juda qorong‘i. Yorug‘roq joyda, yuzingizga yorug‘lik tushadigan selfi oling.",
+  "selfieRejectBright": "Rasm juda yorug‘. To‘g‘ridan-to‘g‘ri quyosh yoki chiroqqa qaramasdan qayta oling.",
+  "selfieRejectBlurry": "Rasm xira chiqdi. Telefonni qimirlatmasdan, aniq selfi oling.",
+  "selfieRejectBackground": "Yuz va fonni ajratib bo‘lmadi. Oddiy, teriga o‘xshamagan fon oldida suratga oling.",
+  "selfieRejectQuality": "Rasm sifati tahlil uchun yetarli emas. Kunduzgi yorug‘likda, aniq selfi oling.",
+  "selfieRejectSkin": "Rasmda yuz terisi yetarlicha ko‘rinmadi. Yuzingiz to‘liq ko‘rinadigan selfi oling.",
+  "selfieRejectOther": "Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang.",
+  "chatResendTitle": "Yana yuborasizmi?",
+  "chatResendMessage": "Oldingi xabar serverga yetib borgan bo‘lishi mumkin. Aynan shu matnni qayta yuborsangiz, server uni ikki marta saqlamaydi; matnni o‘zgartirsangiz, u yangi xabar bo‘ladi. Avval suhbatni yangilab tekshirishingiz mumkin.",
+  "chatResendConfirm": "Yana yuborish",
+  "chatLoading": "Suhbat yuklanmoqda",
+  "chatNotFoundTitle": "Suhbat topilmadi",
+  "chatNotFoundMessage": "U mavjud emas yoki sizga tegishli emas.",
+  "chatNewTitle": "Yangi suhbat",
+  "chatTitle": "Suhbat",
+  "commonRefresh": "Yangilash",
+  "chatRestarted": "Oldingi suhbat topilmadi — server yangi suhbat boshladi.",
+  "chatNotSent": "Xabar yuborilmadi.",
+  "chatDraftKept": "{reason} Matningiz saqlanib qoldi.",
+  "@chatDraftKept": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "chatReplyUnknown": "Javob holatini bilib bo‘lmadi. Suhbatni yangilang.",
+  "chatRefresh": "Suhbatni yangilash",
+  "chatSuggestWork": "Bugun ishga nima kiyay?",
+  "chatSuggestBlackTrousers": "Qora shimga qaysi rang mos keladi?",
+  "chatSuggestWedding": "To‘yga garderobimdan obraz tuzib ber",
+  "chatSuggestMissing": "Qaysi kiyimlarim yetishmayapti?",
+  "chatEmptyTitle": "Nima haqida gaplashamiz?",
+  "chatEmptyBody": "Garderobingiz, ob-havo yoki tadbir haqida so‘rang. Stilist javobni kiyimlaringizga qarab beradi.",
+  "chatSending": "Yuborilmoqda…",
+  "chatNoReply": "Javob olinmadi",
+  "chatTyping": "Stilist yozmoqda…",
+  "chatLost": "Javob kelmadi. Xabar serverga yetib bordimi — noma’lum. Matningiz saqlanib qoldi.",
+  "chatList": "Suhbatlar ro‘yxati",
+  "chatNoOccasion": "Tadbirsiz",
+  "chatHint": "Stilistga yozing…",
+  "chatWeatherNote": "Hozirgi ob-havo hisobga olinadi.",
+  "chatMemoryNote": "Stilist suhbatda aytgan afzalliklaringizni eslab qolishi mumkin.",
+  "chatSend": "Yuborish",
+  "chatSaved": "Saqlandi",
+  "chatSavedOpen": "Saqlandi. Obrazni ochish",
+  "chatSaveOutfit": "Obraz sifatida saqlash",
+  "chatReplyOther": "Boshqa variant",
+  "chatReplyOtherMessage": "Boshqa variant taklif qiling",
+  "chatReplyFormal": "Rasmiyroq",
+  "chatReplyFormalMessage": "Shuni rasmiyroq qilib bering",
+  "chatReplyAccessory": "Aksessuar qo‘sh",
+  "chatReplyAccessoryMessage": "Shu obrazga aksessuar qo‘shing",
+  "batchTitle": "{total} ta rasm qo‘shilmoqda",
+  "@batchTitle": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "batchSending": "Rasm {position} / {total} yuborilmoqda…",
+  "@batchSending": {
+    "placeholders": {
+      "position": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "batchWaiting": "Oldingi rasmlar tahlil qilinmoqda. Navbat kutilmoqda…",
+  "batchSummary": "{total} tadan {added} tasi qo‘shildi",
+  "@batchSummary": {
+    "placeholders": {
+      "total": {
+        "type": "int"
+      },
+      "added": {
+        "type": "int"
+      }
+    }
+  },
+  "batchStopping": "To‘xtatilmoqda…",
+  "batchAddedNote": "Qo‘shilganlari garderobda tahlil qilinmoqda.",
+  "batchPhoto": "{number}-rasm",
+  "@batchPhoto": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "batchCancelled": "To‘xtatildi. Rasm serverga yetib borgan bo‘lsa, garderobda ko‘rinadi.",
+  "batchNotSentQuota": "Yuborilmadi: bugungi limit tugadi.",
+  "batchNotSentCancelled": "Yuborilmadi: bekor qildingiz.",
+  "batchQueued": "Yuborilmadi: “Qayta urinish” bosilsa yuboriladi.",
+  "batchDropped": "Yana {count} ta rasm tanlangan edi: bir martada ko‘pi bilan {max} ta qo‘shiladi.",
+  "@batchDropped": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "uploadCancelled": "Yuklash to‘xtatildi. Rasm serverga yetib borgan bo‘lishi mumkin — “Qayta urinish” kiyimni ikki marta qo‘shmaydi.",
+  "uploadBusy": "Xizmat hozir band. Birozdan so‘ng qayta urinib ko‘ring.",
+  "analysisFailed": "Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.",
+  "tooManyAnalysing": "Oldingi rasmlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana urinib ko‘ring.",
+  "rejectTooSmall": "Rasm juda kichik: qisqa tomoni kamida 256 px bo‘lishi kerak. Boshqa rasm tanlang.",
+  "rejectDimensions": "Rasm o‘lchami mos emas: qisqa tomoni kamida 256 px, tomonlari 8000 px dan oshmasin. Boshqa rasm tanlang.",
+  "rejectTooLarge": "Rasm juda katta (8 MB dan oshdi). Boshqa rasm tanlang.",
+  "rejectUnsupported": "Bu rasm formati qo‘llab-quvvatlanmaydi. Boshqa rasm tanlang.",
+  "rejectUnreadable": "Rasmni o‘qib bo‘lmadi. Boshqa rasm tanlang.",
+  "rejectOrientation": "Rasmni to‘g‘ri burib bo‘lmadi. Boshqa rasm tanlang.",
+  "rejectKeyMismatch": "Yuklashni qaytadan boshlash kerak. Rasmni yana bir bor tanlang.",
+  "rejectNotAGarment": "Rasmda kiyim topilmadi. Kiyim, poyabzal, sumka yoki aksessuarni suratga oling.",
+  "rejectMultiple": "Rasmda bir nechta kiyim bor. Har bir kiyimni alohida suratga oling.",
+  "rejectUnclear": "Rasm aniq emas. Kiyimni yorug‘ joyda, aniq qilib suratga oling.",
+  "rejectImage": "Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang.",
+  "rejectQuota": "Bugungi limit tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.",
+  "rejectRemoved": "Bu rasm o‘chirilgan. Uni qo‘shish uchun rasmni yana bir bor tanlang.",
+  "rejectCameraDenied": "Kameraga ruxsat berilmagan. Sozlamalardan Lookly uchun kamerani yoqing.",
+  "rejectPhotosDenied": "Rasmlarga ruxsat berilmagan. Sozlamalardan Lookly uchun rasmlarga ruxsat bering.",
+  "monthName1": "yanvar",
+  "monthName2": "fevral",
+  "monthName3": "mart",
+  "monthName4": "aprel",
+  "monthName5": "may",
+  "monthName6": "iyun",
+  "monthName7": "iyul",
+  "monthName8": "avgust",
+  "monthName9": "sentabr",
+  "monthName10": "oktabr",
+  "monthName11": "noyabr",
+  "monthName12": "dekabr",
+  "monthOf1": "yanvar",
+  "@monthOf1": {
+    "description": "The month after a day number (\"2 января\"); in Uzbek and English the same as monthName1."
+  },
+  "monthOf2": "fevral",
+  "monthOf3": "mart",
+  "monthOf4": "aprel",
+  "monthOf5": "may",
+  "monthOf6": "iyun",
+  "monthOf7": "iyul",
+  "monthOf8": "avgust",
+  "monthOf9": "sentabr",
+  "monthOf10": "oktabr",
+  "monthOf11": "noyabr",
+  "monthOf12": "dekabr",
+  "weekday1": "Dushanba",
+  "weekday2": "Seshanba",
+  "weekday3": "Chorshanba",
+  "weekday4": "Payshanba",
+  "weekday5": "Juma",
+  "weekday6": "Shanba",
+  "weekday7": "Yakshanba",
+  "dateDayMonth": "{day}-{month}",
+  "@dateDayMonth": {
+    "description": "A day of a month (\"2-dekabr\"); month is monthOf*.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "dateFull": "{year}-yil {day}-{month}",
+  "@dateFull": {
+    "description": "A calendar date such as a birthday; month is monthOf*.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "dateWeekday": "{weekday}, {dayMonth}",
+  "@dateWeekday": {
+    "description": "A weekday with its date (\"Dushanba, 19-oktabr\"); dayMonth is dateDayMonth.",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      },
+      "dayMonth": {
+        "type": "String"
+      }
+    }
+  },
+  "dateSinceMonth": "{year}-yil {month}idan",
+  "@dateSinceMonth": {
+    "description": "Since a month, after \"Lookly bilan … beri\" (profileWithLookly); month is monthOf*. Every Uzbek month name ends in a consonant, so \"-idan\" follows it.",
+    "placeholders": {
+      "year": {
+        "type": "String"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "dateMonthYear": "{month} {year}",
+  "@dateMonthYear": {
+    "description": "A calendar's month title (\"Dekabr 2026\"); month is monthName* with a capital letter.",
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayMonthYear": "{dayMonth}, {year}",
+  "@dateDayMonthYear": {
+    "description": "A date in another year (\"2-dekabr, 2025\").",
+    "placeholders": {
+      "dayMonth": {
+        "type": "String"
+      },
+      "year": {
+        "type": "String"
+      }
+    }
+  },
+  "dateDayTime": "{dayMonth}, {time}",
+  "@dateDayTime": {
+    "placeholders": {
+      "dayMonth": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "profileTitle": "Profil",
+  "profileWardrobeStats": "Garderob statistikasi",
+  "profileStyles": "Uslub",
+  "profileColors": "Ranglar",
+  "profileEditPreferences": "Afzalliklarni tahrirlash",
+  "profileLinkPhone": "Telefon raqamni bog‘lash",
+  "profileChangePassword": "Parolni o‘zgartirish",
+  "profileAbout": "Ilova haqida va yordam",
+  "profileSignOut": "Chiqish",
+  "profileEnterName": "Ismingizni kiriting",
+  "profileWithLookly": "Lookly bilan {since} beri",
+  "@profileWithLookly": {
+    "placeholders": {
+      "since": {
+        "type": "String"
+      }
+    }
+  },
+  "profilePhoneLabel": "Telefon raqami: {number}",
+  "@profilePhoneLabel": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
+  "profilePhone": "Telefon raqami",
+  "profileStatClothes": "{count, plural, other{kiyim}}",
+  "@profileStatClothes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profileStatSaved": "{count, plural, other{saqlangan obraz}}",
+  "@profileStatSaved": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profileStatChats": "{count, plural, other{suhbat}}",
+  "@profileStatChats": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "profileCompletion": "Profil {percent}% to‘ldirilgan",
+  "@profileCompletion": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "profileCompletionHint": "Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.",
+  "profileNotChosen": "Hali tanlanmagan — tanlash",
+  "profileDislikes": "Yoqmaydi",
+  "profileLikes": "Yoqadi",
+  "profileSeasonTone": "{season} · {undertone} ton",
+  "@profileSeasonTone": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      },
+      "undertone": {
+        "type": "String"
+      }
+    }
+  },
+  "profileColorNotYet": "Hali aniqlanmagan",
+  "profileColorLoadFailed": "Yuklab bo‘lmadi",
+  "commonLoading": "Yuklanmoqda…",
+  "profileSuitsLabel": "Sizga mos ranglar: {colors}",
+  "@profileSuitsLabel": {
+    "placeholders": {
+      "colors": {
+        "type": "String"
+      }
+    }
+  },
+  "profileDeleteAccount": "Hisobni o‘chirish",
+  "candidateLike": "Yoqdi",
+  "candidateDislike": "Yoqmadi",
+  "candidateOpen": "Ochish",
+  "candidateOpenSaved": "Saqlangan obrazni ochish",
+  "candidateSaveAgain": "Qayta saqlash",
+  "commonSave": "Saqlash",
+  "candidateExplanation": "Bu obraz ob-havo, tadbir va uslubingizga qarab tanlandi.",
+  "candidateVariant": "{index}-variant",
+  "@candidateVariant": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "candidateMatchSpoken": "moslik {score} foiz",
+  "@candidateMatchSpoken": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "candidateMatch": "{score}% mos",
+  "@candidateMatch": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "candidateChosen": "Stilist tanlovi",
+  "candidateLess": "Qisqaroq",
+  "candidateWhy": "Nega aynan shu?",
+  "candidateChecking": "Saqlanganligi tekshirilmoqda…",
+  "candidateSaveUnknown": "Saqlash holati noma’lum: javob kelmadi, server uni saqlagan bo‘lishi mumkin. “Saqlanganlar”ni tekshiring.",
+  "candidateCheckAgain": "Qayta tekshirish",
+  "candidateSavedList": "Saqlanganlar",
+  "candidateSaveOnceMore": "Yana saqlash",
+  "candidateSaveFailed": "Saqlab bo‘lmadi.",
+  "candidateFeedbackFailed": "Fikr yuborilmadi. Qayta bosib ko‘ring.",
+  "candidateFeedbackLiked": "Fikringiz saqlandi — shunga o‘xshashlarni ko‘proq tavsiya qilamiz.",
+  "candidateFeedbackDisliked": "Fikringiz saqlandi — bunday kombinatsiyani kamroq tavsiya qilamiz.",
+  "candidateSaved": "Saqlandi.",
+  "candidateSaveAgainTitle": "Yana saqlaysizmi?",
+  "candidateSaveAgainMessage": "Oldingi saqlash serverda bajarilgan bo‘lishi mumkin. Yana saqlash ikkinchi nusxani yaratishi mumkin.",
+  "onboardingStepOf": "Qadam {n} / {total}",
+  "@onboardingStepOf": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "onboardingStep": "Qadam",
+  "onboardingSkipAll": "O‘tkazib yuborish",
+  "onboardingWelcomeTitle": "Shaxsiy stilistingizga xush kelibsiz",
+  "onboardingWelcomeBody": "Bir necha savol — tavsiyalar sizning didingizga mos bo‘ladi. Har bir qadamni o‘tkazib yuborish mumkin.",
+  "onboardingStyleTitle": "Uslubingiz",
+  "onboardingStyleBody": "Qaysi uslublar sizga yoqadi va qaysilari yoqmaydi?",
+  "onboardingForYouTitle": "Siz uchun",
+  "onboardingForYouBody": "Kiyimlar qaysi yo‘nalishda tanlansin va qanday o‘lchamda yoqadi?",
+  "onboardingDirection": "Yo‘nalish",
+  "onboardingFit": "Bichim",
+  "onboardingColorsBody": "Sevimli ranglaringizni va kiymaydigan ranglaringizni belgilang (har biridan ko‘pi bilan {max} ta).",
+  "@onboardingColorsBody": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    },
+    "description": "The no-break space keeps \"20 ta).\" together on its line."
+  },
+  "onboardingColorsNote": "Selfi orqali rang tahlili keyinroq Profil bo‘limida bo‘ladi.",
+  "onboardingDoneTitle": "Hammasi tayyor",
+  "onboardingDoneSkipped": "Afzalliklarni keyinroq Profil bo‘limida belgilashingiz mumkin.",
+  "onboardingDoneSaved": "Tanlovlaringiz saqlanadi va tavsiyalarda hisobga olinadi.",
+  "onboardingStart": "Boshlash",
+  "onboardingFirstItem": "Birinchi kiyimni qo‘shish",
+  "onboardingBegin": "Boshladik",
+  "onboardingSkipStep": "Bu qadamni o‘tkazish",
+  "outfitDeleted": "Obraz o‘chirildi",
+  "outfitGone": "Obraz topilmadi — u o‘chirilgan.",
+  "outfitTitle": "Obraz",
+  "outfitRename": "Nomlash",
+  "outfitShare": "Ulashish",
+  "outfitDeleteTitle": "Obrazni o‘chirasizmi?",
+  "outfitDeleteMessage": "Kiyimlaringiz garderobda qoladi; faqat shu obraz o‘chadi.",
+  "outfitWornToday": "Bugun kiyildi",
+  "outfitWearToday": "Bugun kiydim",
+  "outfitWornTodayRemove": "Bugun kiyildi. Belgini olib tashlash",
+  "outfitMarkRemoved": "Belgi olib tashlandi",
+  "outfitMarkedWorn": "Bugun kiyildi deb belgilandi",
+  "outfitUnsave": "Saqlanganlardan olish",
+  "outfitUnnamed": "Nomsiz obraz",
+  "outfitWeather": "Ob-havo: {weather}",
+  "@outfitWeather": {
+    "placeholders": {
+      "weather": {
+        "type": "String"
+      }
+    }
+  },
+  "outfitMatch": "Moslik {score}%",
+  "@outfitMatch": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "outfitMatchSpoken": "Moslik {score} foiz",
+  "@outfitMatchSpoken": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "outfitClothes": "Kiyimlar",
+  "outfitClothesGone": "Bu obrazdagi kiyimlar garderobdan o‘chirilgan.",
+  "outfitWhy": "Nega mos?",
+  "outfitNameLabel": "Obraz nomi",
+  "outfitNameHint": "Masalan: Juma kuni ofis",
+  "commonCancel": "Bekor qilish",
+  "calendarWeekdays": "Du Se Ch Pa Ju Sh Ya",
+  "@calendarWeekdays": {
+    "description": "The calendar's weekday heads, Monday first, separated by spaces."
+  },
+  "calendarHint": "Kunni bosing: obraz rejalashtiring yoki kiyganingizni belgilang.",
+  "calendarPrevious": "Oldingi oy",
+  "calendarNext": "Keyingi oy",
+  "calendarWore": "Kiydim",
+  "calendarReplace": "Almashtirish",
+  "calendarRemove": "Olib tashlash",
+  "calendarPastHint": "Shu kuni nima kiygan edingiz? Tanlagan obrazingiz kiyilgan deb belgilanadi.",
+  "calendarFutureHint": "Shu kunga saqlangan obrazlaringizdan birini qo‘ying.",
+  "calendarChoose": "Obraz tanlash",
+  "calendarTooOld": "O‘tgan 30 kundan oldingi kunlarni faqat ko‘rish mumkin.",
+  "calendarTooFar": "Obrazni 60 kungacha oldindan rejalashtirish mumkin.",
+  "calendarToday": "Bugun, {date}",
+  "@calendarToday": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarWorn": "Kiyildi",
+  "calendarSaved": "Saqlangan obrazlar",
+  "calendarNoSaved": "Avval obrazni saqlang: Tavsiya bo‘limida yoqqan obrazingizni saqlang, keyin uni kunga qo‘yasiz.",
+  "calendarToSuggestions": "Tavsiyaga o‘tish",
+  "calendarPastPickNote": "Tanlagan obrazingiz kiyilgan deb belgilanadi.",
+  "wardrobeTitle": "Garderob",
+  "wardrobeMine": "Garderobim",
+  "wardrobeCount": "{count, plural, other{{shown} ta kiyim}}",
+  "@wardrobeCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "shown": {
+        "type": "String"
+      }
+    }
+  },
+  "wardrobeAdd": "Qo‘shish",
+  "wardrobeAddItem": "Kiyim qo‘shish",
+  "wardrobeCheck": "Tekshiring",
+  "wardrobeAnalysisFailed": "Tahlil qilinmadi",
+  "wardrobeAnalysing": "Tahlil qilinmoqda…",
+  "wardrobePhotoDeleteTitle": "Rasmni o‘chirasizmi?",
+  "wardrobePhotoDeleteMessage": "Rasm garderobga qo‘shilmaydi va butunlay o‘chiriladi.",
+  "wardrobePhotoDeleted": "Rasm o‘chirildi",
+  "wardrobePhotoDelete": "Rasmni o‘chirish",
+  "wardrobeNotAdded": "Rasm garderobga qo‘shilmadi. {reason}",
+  "@wardrobeNotAdded": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "wardrobeRetake": "Qaytadan suratga olish",
+  "wardrobeEmpty": "Garderob bo‘sh",
+  "wardrobeEmptyCategory": "Bu toifada kiyim yo‘q",
+  "wardrobeEmptyBody": "Kiyimingizni suratga oling — Lookly uni tahlil qilib, garderobingizga qo‘shadi.",
+  "wardrobeLoading": "Yuklanmoqda",
+  "wardrobeInterrupted": "Oldingi yuklash yakunlanmay qoldi. Garderob yangilandi: kiyim ro‘yxatda bo‘lmasa, o‘sha rasmni qayta qo‘shing — takror qo‘shilmaydi.",
+  "wardrobeReAdd": "Rasmni qayta qo‘shish",
+  "addPhotoTitle": "Kiyimni suratga oling",
+  "addPhotoBody": "Kiyimni yorug‘ joyda, tekis fonda bitta o‘zini suratga oling. Lookly turini, rangini va materialini aniqlaydi.",
+  "addCamera": "Kamera",
+  "addGallery": "Galereyadan tanlash",
+  "addPrivacyExif": "Joylashuv va boshqa yashirin ma’lumotlar rasmdan olib tashlanadi.",
+  "addPrivacyAi": "Rasm tahlil uchun tashqi AI xizmatiga yuborilishi mumkin.",
+  "addChosenCutout": "Tanlangan rasm, foni olib tashlangan",
+  "addChosen": "Tanlangan rasm",
+  "addRemoveBackground": "Fonni olib tashlash",
+  "addOnDevice": "Telefonning o‘zida bajariladi: rasm faqat yuklaganingizda yuboriladi.",
+  "addUploading": "Yuklanmoqda…",
+  "addSaving": "Saqlanmoqda…",
+  "addOtherPhoto": "Boshqa rasm tanlash",
+  "addResumed": "Bu rasm avval yuklanayotgan edi — takror qo‘shilmasligi ta’minlanadi.",
+  "addUpload": "Yuklash",
+  "addBackToWardrobe": "Garderobga qaytish",
+  "homeTitle": "Bugun",
+  "homeMorning": "Xayrli tong",
+  "homeAfternoon": "Xayrli kun",
+  "homeEvening": "Xayrli kech",
+  "homeNight": "Xayrli tun",
+  "homeAddClothesLine": "Kiyimlaringizni qo‘shing — obrazlar shulardan tuziladi.",
+  "homeOutfitFailedLine": "Bugungi obraz tayyorlanmadi. Obrazlar bo‘limida qayta urinib ko‘ring.",
+  "homeOutfitLine": "Garderobingizdagi kiyimlardan ob-havo va vaziyatga mos obrazlar.",
+  "homeOutfitPreparing": "Bugungi obraz tayyorlanmoqda",
+  "homeSeeOutfit": "Obrazni ko‘rish",
+  "homeTodayOverline": "BUGUNGI OBRAZ",
+  "homeWhatToWear": "Bugun nima kiyamiz?",
+  "homeCity": "Shahar",
+  "weatherYourLocation": "Joylashuvingiz",
+  "homeStale": "Eskirgan ma’lumot",
+  "homeItemsUnit": "{count, plural, other{ta kiyim}}",
+  "@homeItemsUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homeWardrobeFailed": "Garderob yuklanmadi.",
+  "homeWhereTo": "Qayerga borasiz?",
+  "homeAskStylist": "Stilistdan so‘rang",
+  "homeWhatShouldIWear": "Bugun nima kiyay?",
+  "weatherDetails": "Sezilishi {feels} · Yog‘in {rain}%",
+  "@weatherDetails": {
+    "placeholders": {
+      "feels": {
+        "type": "String"
+      },
+      "rain": {
+        "type": "int"
+      }
+    }
+  },
+  "weatherDetailsSpoken": "Sezilishi {feels}, yog‘in {rain} foiz",
+  "@weatherDetailsSpoken": {
+    "placeholders": {
+      "feels": {
+        "type": "String"
+      },
+      "rain": {
+        "type": "int"
+      }
+    }
+  },
+  "weatherStale": "Eskirgan ma’lumot ({time})",
+  "@weatherStale": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "weatherLocating": "Joylashuv aniqlanmoqda…",
+  "weatherLoading": "Ob-havo yuklanmoqda…",
+  "weatherChangeCity": "Shaharni o‘zgartirish",
+  "weatherChooseCity": "Shaharni tanlash",
+  "weatherSee": "Ob-havoni ko‘rish",
+  "weatherOpenSettings": "Sozlamalarni ochish",
+  "weatherRelocate": "Qayta aniqlash",
+  "weatherMyLocation": "Joylashuvim",
+  "weatherTitle": "Ob-havo",
+  "weatherDenied": "Joylashuvga ruxsat berilmadi. Shaharni tanlang — ob-havo shunga qarab olinadi.",
+  "weatherDeniedForever": "Joylashuv ruxsati o‘chirilgan. Sozlamalardan yoqing yoki shaharni tanlang.",
+  "weatherServiceOff": "Qurilmada joylashuv xizmati o‘chiq. Uni yoqing yoki shaharni tanlang.",
+  "weatherTimeout": "Joylashuv aniqlanmadi (vaqt tugadi). Qayta urinib ko‘ring yoki shaharni tanlang.",
+  "weatherUnavailable": "Joylashuv aniqlanmadi. Shaharni tanlang.",
+  "weatherFailed": "Ob-havo yuklanmadi.",
+  "weatherWhy": "Obrazlar ob-havoga mos bo‘lishi uchun joylashuvingiz yoki shahringiz kerak. Joylashuv faqat siz ruxsat berganda bir marta olinadi.",
+  "weatherPickCity": "Shaharni tanlang",
+  "outfitsTitle": "Obrazlar",
+  "outfitsTabSuggest": "Tavsiya",
+  "outfitsTabSaved": "Saqlangan",
+  "outfitsTabRecent": "So‘nggi",
+  "outfitsTabCalendar": "Kalendar",
+  "outfitsChosenAnnounce": "Stilist {index}-variantni tanladi",
+  "@outfitsChosenAnnounce": {
+    "placeholders": {
+      "index": {
+        "type": "int"
+      }
+    }
+  },
+  "outfitsWhere": "Qayerga?",
+  "outfitsAnyOccasion": "Farqi yo‘q",
+  "outfitsOffline": "Internet aloqasi yo‘q. Ulanib, qayta urinib ko‘ring.",
+  "outfitsFailed": "Obraz tanlab bo‘lmadi. Qayta urinib ko‘ring.",
+  "outfitsChoosing": "Obrazlar tanlanmoqda",
+  "outfitsNoWeather": "Ob-havo hisobga olinmadi",
+  "outfitsNoneFound": "Hozircha mos obraz topilmadi.",
+  "outfitsNoSaved": "Saqlangan obrazlar yo‘q",
+  "outfitsNone": "Hali obraz yo‘q",
+  "outfitsEmptyBody": "Tavsiya bo‘limida obraz tanlang va yoqqanini saqlang.",
+  "outfitsSavedBadge": "Saqlangan",
+  "occasionWork": "Ish",
+  "occasionWedding": "To‘y",
+  "occasionDate": "Uchrashuv",
+  "occasionTravel": "Sayohat",
+  "occasionCasual": "Kundalik",
+  "occasionOther": "Boshqa",
+  "roleTop": "Ustki qism",
+  "roleBottom": "Pastki qism",
+  "roleShoes": "Poyabzal",
+  "roleAccessory": "Aksessuar",
+  "roleDress": "Ko‘ylak",
+  "roleOuterwear": "Ustki kiyim",
+  "roleFootwear": "Poyabzal",
+  "conditionClear": "Ochiq osmon",
+  "conditionPartlyCloudy": "Qisman bulutli",
+  "conditionCloudy": "Bulutli",
+  "conditionRain": "Yomg‘ir",
+  "conditionThunderstorm": "Momaqaldiroq",
+  "conditionSnow": "Qor",
+  "conditionFog": "Tuman",
+  "conditionShortClear": "Ochiq",
+  "seasonSpring": "Bahor",
+  "seasonSummer": "Yoz",
+  "seasonAutumn": "Kuz",
+  "seasonWinter": "Qish",
+  "undertoneWarm": "Iliq",
+  "undertoneNeutralWarm": "Neytral-iliq",
+  "undertoneNeutral": "Neytral",
+  "undertoneNeutralCool": "Neytral-sovuq",
+  "undertoneCool": "Sovuq",
+  "undertoneUnknown": "aniqlanmadi",
+  "contrastLow": "Past",
+  "contrastMedium": "O‘rta",
+  "contrastHigh": "Yuqori",
+  "skinToneLight": "Och",
+  "skinToneMedium": "O‘rta",
+  "skinToneTan": "Qoramtir",
+  "skinToneDeep": "To‘q",
+  "seasonUnknown": "aniqlanmadi",
+  "tempSpokenMinus": "minus {degrees} daraja",
+  "@tempSpokenMinus": {
+    "placeholders": {
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "tempSpoken": "{degrees} daraja",
+  "@tempSpoken": {
+    "placeholders": {
+      "degrees": {
+        "type": "int"
+      }
+    }
+  },
+  "statsEmptyTitle": "Garderob hali bo‘sh",
+  "statsEmptyMessage": "Kiyim qo‘shing: statistika va balans bahosi shu yerda chiqadi.",
+  "statsFailed": "Statistikani yuklab bo‘lmadi. Qayta urinib ko‘ring.",
+  "statsBalance": "Garderob balansi",
+  "statsBalanceScore": "Balans bahosi {score} / 100",
+  "@statsBalanceScore": {
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "statsNeedItems": "Baho uchun kamida {count} ta kiyim qo‘shing",
+  "@statsNeedItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsItems": "{count} ta kiyim",
+  "@statsItems": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsSavedOutfits": "{count} ta saqlangan obraz",
+  "@statsSavedOutfits": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsKeyKinds": "Asosiy turlar",
+  "statsSeasons": "Mavsumlar",
+  "statsBaseColors": "Bazaviy ranglar",
+  "statsTopsBottoms": "Ko‘ylak va shim nisbati",
+  "statsBreakdown": "Baho tarkibi",
+  "statsTips": "Maslahatlar",
+  "statsNow": "Hozir: {season}",
+  "@statsNow": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "statsKinds": "Kiyim turlari",
+  "statsColorCount": "{color}: {count} ta",
+  "@statsColorCount": {
+    "placeholders": {
+      "color": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsLevelExcellent": "A’lo",
+  "statsLevelGood": "Yaxshi",
+  "statsLevelFair": "O‘rtacha",
+  "statsLevelLow": "Kam",
+  "statsKindTop": "ko‘ylak yoki futbolka",
+  "statsKindBottom": "shim",
+  "statsKindShoes": "poyabzal",
+  "statsKindOuterwear": "kurtka yoki palto",
+  "statsTipAddKind": "{kinds} qo‘shing",
+  "@statsTipAddKind": {
+    "placeholders": {
+      "kinds": {
+        "type": "String"
+      }
+    }
+  },
+  "statsTipSeasonGap": "{season} uchun yetishmayapti: {kinds}",
+  "@statsTipSeasonGap": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      },
+      "kinds": {
+        "type": "String"
+      }
+    }
+  },
+  "statsTipFewBase": "Oq, qora, kulrang yoki bej kiyim qo‘shing: ular boshqa ranglar bilan oson mos tushadi",
+  "statsTipManyBase": "Bir-ikkita yorqin rangli kiyim qo‘shing: obrazlar jonliroq chiqadi",
+  "statsTipManyTops": "Ko‘ylaklar shimlardan ancha ko‘p: yana bir-ikkita shim qo‘shing",
+  "statsTipManyBottoms": "Shimlar ko‘ylaklardan ko‘p: yana ko‘ylak yoki futbolka qo‘shing",
+  "statsSeasonReady": "{season} uchun asosiy kiyimlar bor",
+  "@statsSeasonReady": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "statsSeasonMissing": "Yetishmayapti: {kinds}",
+  "@statsSeasonMissing": {
+    "placeholders": {
+      "kinds": {
+        "type": "String"
+      }
+    }
+  },
+  "statsFitting": "{count} ta kiyim {season} mos",
+  "@statsFitting": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "seasonForSpring": "bahorga",
+  "@seasonForSpring": {
+    "description": "The season after \"{count} ta kiyim … mos\" (statsFitting)."
+  },
+  "seasonForSummer": "yozga",
+  "seasonForAutumn": "kuzga",
+  "seasonForWinter": "qishga",
+  "deleteLostProfile": "Profil ma’lumotlaringiz",
+  "deleteLostPreferences": "Afzalliklaringiz",
+  "deleteLostWardrobe": "Garderobingiz",
+  "deleteLostPhotos": "Garderobdagi barcha rasmlar",
+  "deleteLostOutfits": "Barcha obrazlaringiz",
+  "deleteLostChats": "Stilist bilan barcha suhbatlar",
+  "deleteLostColor": "Rang profilingiz",
+  "deleteLostSessions": "Barcha qurilmalardagi sessiyalar",
+  "deleteIrreversible": "Bu amalni qaytarib bo‘lmaydi",
+  "deleteUnknown": "Javob kelmadi: hisob o‘chirildimi — noma’lum. “Tekshirish” so‘rovni yana yuboradi; hisob allaqachon o‘chgan bo‘lsa, buni tasdiqlaydi.",
+  "deleteCheck": "Tekshirish",
+  "deleteListLead": "Hisobingiz darhol va butunlay o‘chiriladi:",
+  "deleteTypePrompt": "Tasdiqlash uchun {word} deb yozing:",
+  "@deleteTypePrompt": {
+    "description": "Above the confirmation field; word is the word to type in quotation marks (quoted), shown in bold.",
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "quoted": "“{text}”",
+  "@quoted": {
+    "description": "A word in the language's quotation marks.",
+    "placeholders": {
+      "text": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteTypeLabel": "Tasdiqlash uchun “{word}” deb yozing",
+  "@deleteTypeLabel": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "deleteFailed": "Hisob o‘chirilmadi.",
+  "deleteForGood": "Hisobni butunlay o‘chirish",
+  "deleteConfirmWord": "O‘CHIRISH",
+  "@deleteConfirmWord": {
+    "description": "What the user types to confirm the deletion, in capitals."
+  },
+  "profileSaved": "Profil saqlandi",
+  "profileEditListLimit": "Ko‘pi bilan {max} ta",
+  "@profileEditListLimit": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "profileEditName": "Ism",
+  "profileEditNameEmpty": "Ism bo‘sh bo‘lmasin",
+  "profileEditNameMax": "Ko‘pi bilan {max} ta belgi",
+  "@profileEditNameMax": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "profileEditLikedStyles": "Yoqadigan uslublar",
+  "profileEditDislikedStyles": "Yoqmaydigan uslublar",
+  "profileEditFavColors": "Sevimli ranglar",
+  "profileEditDislikedColors": "Yoqmaydigan ranglar",
+  "profileEditNotHere": "Jins, bichim va o‘lchamlarni hozircha bu yerda o‘zgartirib bo‘lmaydi.",
+  "profileEditChangesKept": "{reason} O‘zgarishlaringiz saqlanib qoldi.",
+  "@profileEditChangesKept": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "profileEditTitle": "Profilni tahrirlash",
+  "birthTooYoung": "Lookly’dan 13 yoshdan boshlab foydalanish mumkin.",
+  "birthLabelOptional": "Tug‘ilgan sana (ixtiyoriy)",
+  "birthHidden": "Boshqalarga ko‘rinmaydi.",
+  "birthClear": "Sanani olib tashlash",
+  "birthLabel": "Tug‘ilgan sana",
+  "birthPick": "Tug‘ilgan sanani tanlang",
+  "birthHelper": "Ixtiyoriy. Boshqalarga ko‘rinmaydi.",
+  "birthNotChosen": "Tanlanmagan",
+  "birthDay": "Kun",
+  "birthMonth": "Oy",
+  "birthYear": "Yil",
+  "itemDeleteTitle": "Kiyimni o‘chirasizmi?",
+  "itemDeleteMessage": "Kiyim va uning rasmlari butunlay o‘chiriladi. Buni qaytarib bo‘lmaydi.",
+  "itemDeleted": "Kiyim o‘chirildi",
+  "itemNotFound": "Kiyim topilmadi",
+  "itemNotFoundMessage": "U o‘chirilgan bo‘lishi mumkin.",
+  "itemCorrect": "Tuzatish",
+  "itemPhoto": "Kiyim surati",
+  "itemAttributes": "Xususiyatlar",
+  "itemCorrected": "Siz tuzatgan maydonlar",
+  "cityTashkent": "Toshkent",
+  "citySamarkand": "Samarqand",
+  "cityBukhara": "Buxoro",
+  "cityAndijan": "Andijon",
+  "cityNamangan": "Namangan",
+  "cityFergana": "Farg‘ona",
+  "cityNukus": "Nukus",
+  "cityKarshi": "Qarshi",
+  "cityTermez": "Termiz",
+  "cityJizzakh": "Jizzax",
+  "cityGulistan": "Guliston",
+  "cityNavoi": "Navoiy",
+  "cityUrgench": "Urganch",
+  "stylistTitle": "Stilist",
+  "stylistDescription": "Garderobingiz va ob-havoni biladi. Tadbir, ranglar yoki xarid haqida so‘rang.",
+  "stylistPersonal": "Shaxsiy stilistingiz",
+  "stylistDescriptionShort": "Garderobingiz va ob-havoni biladi.",
+  "stylistLongestWord": "stilistingiz",
+  "@stylistLongestWord": {
+    "description": "The longest word of stylistPersonal: while it fits beside the avatar, the avatar stays beside the words."
+  },
+  "stylistTalk": "Stilistingiz bilan gaplashing",
+  "stylistExample": "Masalan: “Bugun ishga nima kiyay?” yoki “Qora shimga qaysi rang mos?”",
+  "stylistStart": "Suhbat boshlash",
+  "stylistYesterday": "Kecha",
+  "editItemGone": "Kiyim topilmadi — u o‘chirilgan.",
+  "editSomethingWrong": "Nimadir xato ketdi.",
+  "editTitle": "Xususiyatlarni tuzatish",
+  "editSubcategoryHint": "Toifaga mos turni tanlang",
+  "editColorsHint": "Ko‘pi bilan {max} ta, kamida bitta",
+  "@editColorsHint": {
+    "placeholders": {
+      "max": {
+        "type": "int"
+      }
+    }
+  },
+  "editAtLeastOne": "Kamida bitta",
+  "editCheckCount": "{count} ta xususiyatni tekshiring",
+  "@editCheckCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "editChanged": "o‘zgartirildi",
+  "reminderEnabled": "Ertalabki eslatma yoqildi: har kuni {time} da.",
+  "@reminderEnabled": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderRefused": "Bildirishnomalarga ruxsat berilmadi. Ruxsatni Profil bo‘limidagi \"Sozlamalarni ochish\" orqali berishingiz mumkin.",
+  "reminderAsk": "Har kuni ertalab {time} da eslatamizmi?",
+  "@reminderAsk": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderAskBody": "Bugungi obrazingizni yoki obraz tanlashni eslatamiz.",
+  "reminderLater": "Keyinroq",
+  "reminderEnable": "Yoqish",
+  "reminderMorning": "Ertalabki eslatma",
+  "reminderTimeLabel": "Eslatma vaqti, {time}",
+  "@reminderTimeLabel": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "reminderTime": "Vaqti",
+  "reminderBlocked": "Telefon sozlamalarida Lookly bildirishnomalari o‘chirilgan, shuning uchun eslatma kelmaydi. Ularni sozlamalarda yoqing.",
+  "reminderTimeTitle": "Eslatma vaqti",
+  "updateVersion": "Versiya {version}",
+  "@updateVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "updateVersionTo": "Versiya {current} → {needed}",
+  "@updateVersionTo": {
+    "placeholders": {
+      "current": {
+        "type": "String"
+      },
+      "needed": {
+        "type": "String"
+      }
+    }
+  },
+  "updateStoreFailed": "{store} ochilmadi. Uni o‘zingiz oching va Lookly’ni yangilang.",
+  "@updateStoreFailed": {
+    "placeholders": {
+      "store": {
+        "type": "String"
+      }
+    }
+  },
+  "updateTitle": "Yangi versiya chiqdi",
+  "updateBody": "Lookly’dan foydalanishda davom etish uchun ilovani yangilang. Bu bir daqiqa vaqt oladi.",
+  "updateBodyIos": "Lookly’dan foydalanishda davom etish uchun ilovani App Store’da yangilang.",
+  "updateButton": "Yangilash",
+  "updateReady": "Yangi versiya tayyor",
+  "updateNotes": "Lookly’ning yangi versiyasi chiqdi. Yangilash bir daqiqa vaqt oladi.",
+  "introPhotoTitle": "Kiyimlaringizni suratga oling",
+  "introPhotoBody": "Lookly ularni o‘zi taniydi va garderobingizga qo‘shadi.",
+  "introOutfitTitle": "Har kuni tayyor obraz",
+  "introOutfitBody": "Ob-havo va vaziyatga qarab garderobingizdan obraz tanlaymiz.",
+  "introStylistBody": "Shaxsiy AI stilist savollaringizga garderobingiz asosida javob beradi.",
+  "introNext": "Keyingisi",
+  "registerTitle": "Hisob yaratish",
+  "registerSubtitle": "Bir daqiqada tayyor — birinchi obrazingiz sizni kutmoqda.",
+  "authEmail": "Email",
+  "authPassword": "Parol",
+  "registerConsentRequired": "Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.",
+  "authWithPhone": "Telefon raqam bilan",
+  "registerHaveAccount": "Hisobingiz bormi?",
+  "authSignIn": "Kirish",
+  "aboutTitle": "Ilova haqida",
+  "aboutTagline": "Shaxsiy AI stilist",
+  "aboutLegal": "Huquqiy",
+  "aboutHelp": "Yordam",
+  "aboutHelpFailed": "Aloqa ma’lumotlarini yuklab bo‘lmadi. Qayta urinish",
+  "aiReportSent": "Shikoyatingiz yuborildi. Rahmat!",
+  "aiReportGone": "Bu natija endi mavjud emas yoki yangilangan.",
+  "aiReportTitle": "Shikoyat qilish",
+  "aiReportBody": "Nima noto‘g‘ri? Shikoyatingizni jamoamiz ko‘rib chiqadi.",
+  "aiReportNote": "Izoh (ixtiyoriy)",
+  "aiReportNoteHint": "Qisqacha yozing",
+  "reviewHigh": "Yuqori ishonch",
+  "reviewMedium": "O‘rta ishonch",
+  "reviewLow": "Past ishonch",
+  "reviewUnsure": "AI {count} ta xususiyatda ishonchsiz. Tekshirib, kerak bo‘lsa tuzating.",
+  "@reviewUnsure": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "reviewCorrected": "Siz tuzatgansiz",
+  "reviewCorrect": "To‘g‘ri",
+  "passwordCurrentRequired": "Hozirgi parolni kiriting",
+  "passwordChanged": "Parol o‘zgartirildi",
+  "passwordCurrent": "Hozirgi parol",
+  "passwordNew": "Yangi parol",
+  "passwordRepeat": "Yangi parolni takrorlang",
+  "authForgot": "Parolni unutdingizmi?",
+  "loginTitle": "Xush kelibsiz",
+  "loginSubtitle": "Hisobingizga kiring — garderobingiz va obrazlaringiz sizni kutmoqda.",
+  "loginWithPhone": "Telefon raqam bilan kirish",
+  "loginNoAccount": "Hisobingiz yo‘qmi?",
+  "loginSignUp": "Ro‘yxatdan o‘ting",
+  "errorTitle": "Nimadir xato ketdi",
+  "errorMessage": "Qayta urinib ko‘ring. Muammo takrorlansa, birozdan so‘ng yana kiring.",
+  "offlineTitle": "Internet aloqasi yo‘q",
+  "offlineMessage": "Ulanish tiklanganda ma’lumotlar yangilanadi.",
+  "staleRefreshFailed": "Yangilab bo‘lmadi. {message}",
+  "@staleRefreshFailed": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceTitle": "Texnik tanaffus",
+  "maintenanceEnd": "Taxminiy tugash vaqti: {time} (Toshkent vaqti)",
+  "@maintenanceEnd": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "maintenanceCheckFailed": "Tekshirib bo‘lmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.",
+  "maintenanceOngoing": "Texnik ishlar hali davom etmoqda. Ilova ular tugashi bilan o‘zi ochiladi.",
+  "maintenanceContact": "Savollaringiz bo‘lsa, biz bilan bog‘laning:",
+  "consentTitle": "Hujjatlar yangilandi",
+  "consentSubtitle": "Maxfiylik siyosati va Foydalanish shartlari o‘zgardi. Ilovadan foydalanishni davom ettirish uchun ularni o‘qib chiqing va qabul qiling.",
+  "consentRequired": "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.",
+  "consentAccept": "Qabul qilaman",
+  "consentDecline": "Rozi emasman — hisobni o‘chirish",
+  "forgotTitle": "Parolni tiklash",
+  "forgotBodyKnown": "Hisobingiz manziliga 6 xonali kod yuboramiz: u bilan yangi parol o‘rnatasiz.",
+  "forgotBody": "Email manzilingizni kiriting: unga 6 xonali kod yuboramiz, u bilan yangi parol o‘rnatasiz.",
+  "forgotSend": "Kod yuborish",
+  "forgotBackToSignIn": "Kirishga qaytish",
+  "legalPrivacy": "Maxfiylik siyosati",
+  "legalTerms": "Foydalanish shartlari",
+  "legalTermsLink": "Foydalanish shartlari",
+  "@legalTermsLink": {
+    "description": "The terms as a link inside legalAgreeLine and legalConsent."
+  },
+  "legalPrivacyLink": "Maxfiylik siyosatiga",
+  "@legalPrivacyLink": {
+    "description": "The privacy policy as a link inside legalAgreeLine and legalConsent, with its ending (Uzbek \"-ga\", Russian accusative): the whole word is the link."
+  },
+  "legalAgreeLine": "Davom etib, {terms} va {privacy} rozilik bildirasiz.",
+  "@legalAgreeLine": {
+    "description": "terms and privacy are the links legalTermsLink and legalPrivacyLink.",
+    "placeholders": {
+      "terms": {
+        "type": "String"
+      },
+      "privacy": {
+        "type": "String"
+      }
+    }
+  },
+  "legalConsent": "{terms} va {privacy} roziman. 18 yoshdan kichik bo‘lsam, ota-onam yoki vasiyim rozi.",
+  "@legalConsent": {
+    "description": "The consent checkbox; terms and privacy are the links legalTermsLink and legalPrivacyLink.",
+    "placeholders": {
+      "terms": {
+        "type": "String"
+      },
+      "privacy": {
+        "type": "String"
+      }
+    }
+  },
+  "phoneGetCode": "Kod olish",
+  "phoneCountryCodeLabel": "Davlat kodi: +998, O‘zbekiston",
+  "phoneCountryCode": "Davlat kodi",
+  "phoneUzbekistan": "O‘zbekiston",
+  "phoneOnlyUz": "Hozircha faqat O‘zbekiston raqamlari qabul qilinadi.",
+  "tipUmbrella": "Soyabon oling",
+  "tipWarm": "Issiq kiyining",
+  "tipCoat": "Palto mos keladi",
+  "tipJacket": "Kurtka mos keladi",
+  "tipLayers": "Yengil qatlamlar",
+  "tipLight": "Yengil kiyim",
+  "legalNotFound": "Hujjat topilmadi",
+  "legalLoadFailed": "Hujjatni yuklab bo‘lmadi. Qayta urinib ko‘ring.",
+  "legalEffective": "Kuchga kirish sanasi: {date} · Versiya: {version}",
+  "@legalEffective": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "legalDraft": "Loyiha: bu matnni hali yurist ko‘rib chiqmagan, u o‘zgarishi mumkin. Kvadrat qavs ichidagi joylar keyinroq to‘ldiriladi.",
+  "legalVersion": "Versiya: {version}",
+  "@legalVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "resetSave": "Parolni saqlash",
+  "registerCodeTitle": "Emailingizni tasdiqlang",
+  "phoneLinkConfirm": "Tasdiqlash",
+  "registerChangeEmail": "Emailni o‘zgartirish",
+  "passwordHide": "Parolni yashirish",
+  "passwordShow": "Parolni ko‘rsatish",
+  "tabHome": "Bosh sahifa",
+  "phoneLinked": "Telefon raqami bog‘landi.",
+  "phoneSmsCode": "Raqamingizga SMS kod yuboramiz.",
+  "authOr": "yoki",
+  "phoneWithEmail": "Email bilan kirish",
+  "authEmailRequired": "Emailni kiriting",
+  "authEmailInvalid": "Email noto‘g‘ri ko‘rinishda",
+  "authPasswordRequired": "Parolni kiriting",
+  "authPasswordTooLong": "Parol juda uzun",
+  "weatherStripHint": "Shahar yoki joylashuvni o‘zgartirish",
+  "resetCodeSent": "{email} manziliga kod yubordik. Kodni va yangi parolni kiriting.",
+  "@resetCodeSent": {
+    "description": "The address is shown in bold.",
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "registerCodeSentTo": "Kodni quyidagi manzilga yubordik:",
+  "notFoundTitle": "Sahifa topilmadi",
+  "notFoundMessage": "Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.",
+  "notFoundHome": "Bosh sahifaga",
+  "reminderChannelDescription": "Har kuni ertalab bugungi obraz haqida eslatma",
+  "reminderInvite": "Xayrli tong! Bugun nima kiyamiz? Lookly obraz tanlab beradi.",
+  "reminderPlanned": "Bugun uchun obraz tanlab qo‘ygansiz",
+  "reminderPlannedNamed": "Bugungi obrazingiz: {name}",
+  "@reminderPlannedNamed": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "aiReasonOffensive": "Haqoratli yoki noo‘rin",
+  "aiReasonDangerous": "Xavfli maslahat",
+  "aiReasonWrong": "Noto‘g‘ri yoki ma’nosiz",
+  "aiReasonOther": "Boshqa",
+  "aiReportThis": "Bu javob haqida shikoyat qilish",
+  "aiReportDone": "Shikoyat yuborildi",
+  "aiReportTooMany": "Shikoyatlar juda ko‘p yuborildi. {wait}dan so‘ng qayta urinib ko‘ring.",
+  "@aiReportTooMany": {
+    "placeholders": {
+      "wait": {
+        "type": "String"
+      }
+    }
+  },
+  "aiReportTooManySoon": "Shikoyatlar juda ko‘p yuborildi. Birozdan so‘ng qayta urinib ko‘ring.",
+  "waitSeconds": "{n} soniya",
+  "@waitSeconds": {
+    "description": "A wait, after \"in\"/\"через\" in tooManyTries.",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "waitMinutes": "{n} daqiqa",
+  "@waitMinutes": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "waitHours": "{n} soat",
+  "@waitHours": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "tooManyTries": "Juda ko‘p urinish. {wait}dan so‘ng qayta urinib ko‘ring.",
+  "@tooManyTries": {
+    "placeholders": {
+      "wait": {
+        "type": "String"
+      }
+    }
+  },
+  "passwordRules": "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.",
+  "passwordMismatch": "Parollar bir xil emas.",
+  "passwordRuleLength": "Kamida 8 ta belgi",
+  "passwordRuleMix": "Harf va raqam",
+  "passwordRuleMet": "bajarildi",
+  "passwordRuleNotMet": "hali bajarilmagan",
+  "codeTitle": "SMS kodni kiriting",
+  "codeRequested": "{phone} raqamiga kod so‘raldi.",
+  "@codeRequested": {
+    "description": "The number is shown in bold.",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "codeSent": "{phone} raqamiga 6 xonali kod yubordik.",
+  "@codeSent": {
+    "description": "The number is shown in bold.",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  },
+  "codeChangeNumber": "Raqamni o‘zgartirish",
+  "phoneIncomplete": "Telefon raqamini to‘liq kiriting: 9 ta raqam.",
+  "codeIncomplete": "Kod 6 ta raqamdan iborat bo‘lishi kerak.",
+  "smsMayArrive": "SMS yuborishda muammo bo‘ldi. Kod kelsa, uni kiriting; kelmasa, birozdan so‘ng qayta so‘rang.",
+  "phoneSwitchedOff": "Telefon raqam bilan kirish hozir ishlamayapti.",
+  "supportTelegram": "Telegram orqali yozish",
+  "supportEmail": "Email orqali yozish",
+  "supportFaq": "Ko‘p so‘raladigan savollar",
+  "supportLinkFailed": "Havolani ochib bo‘lmadi. Keyinroq urinib ko‘ring.",
+  "codeSmsLabel": "SMS kod",
+  "codeWrong": "Kod noto‘g‘ri",
+  "bannerUnreachable": "Serverga ulanib bo‘lmayapti",
+  "codeResend": "Kodni qayta yuborish",
+  "authWrongCredentials": "Email yoki parol noto‘g‘ri.",
+  "authEmailTaken": "Bu email allaqachon ro‘yxatdan o‘tgan. Kirish sahifasidan foydalaning.",
+  "codeEmailLabel": "Email kod",
+  "resetCodeExpired": "Kod eskirgan yoki ishlatilgan. Email manzilini tekshirib, yangi kod so‘rang.",
+  "signedOutMaybeDeleted": "Hisobingiz o‘chirilgan bo‘lishi mumkin. Kira olmasangiz, u o‘chirilgan.",
+  "splashLoading": "Lookly yuklanmoqda",
+  "shareCardTagline": "Kiyimlaringizdan obraz yig‘adi",
+  "shareCaption": "Bugungi obrazim: {items}.",
+  "@shareCaption": {
+    "placeholders": {
+      "items": {
+        "type": "String"
+      }
+    }
+  },
+  "shareFooter": "Lookly — kiyimlaringizdan obraz yig‘ib beradigan ilova: lookly.uz",
+  "occasionTitleCasual": "Kundalik obraz",
+  "occasionTitle": "{occasion} uchun obraz",
+  "@occasionTitle": {
+    "placeholders": {
+      "occasion": {
+        "type": "String"
+      }
+    }
+  },
+  "shareFailed": "Rasmni tayyorlab bo‘lmadi. Qayta urinib ko‘ring.",
+  "phoneLinkOff": "Telefon raqamni bog‘lash hozir ishlamayapti.",
+  "illustrationWeddingQuestion": "To‘yga nima kiyay?",
+  "@illustrationWeddingQuestion": {
+    "description": "The question bubble in the intro's stylist picture."
+  },
+  "birthNotChosenValue": "tanlanmagan",
+  "@birthNotChosenValue": {
+    "description": "Read by a screen reader after the field's name."
+  },
+  "commonBusy": "bajarilmoqda",
+  "@commonBusy": {
+    "description": "Read by a screen reader on a button that is working."
+  },
+  "wardrobeCardNeedsReview": "{item}, tekshiring",
+  "@wardrobeCardNeedsReview": {
+    "description": "A screen reader's name of a wardrobe card with the \"check\" badge.",
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarSpokenToday": "bugun",
+  "@calendarSpokenToday": {
+    "description": "Read by a screen reader in a calendar day's name."
+  },
+  "calendarSpokenWorn": "kiyildi",
+  "calendarSpokenPlanned": "rejalashtirilgan"
+}

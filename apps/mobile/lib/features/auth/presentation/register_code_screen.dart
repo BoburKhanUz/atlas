@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/format/breakable.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
@@ -75,11 +76,11 @@ class _RegisterCodeScreenState extends ConsumerState<RegisterCodeScreen> {
       child: AuthFormScaffold(
         header: AuthLogoHeader(logoKey: const Key('registerCode.logo'), onBack: busy ? null : _back),
         leading: const AuthIllustration(AuthIllustration.resetEnvelope, pictureKey: Key('registerCode.illustration')),
-        title: 'Emailingizni tasdiqlang',
+        title: context.l10n.registerCodeTitle,
         subtitleKey: const Key('registerCode.sentTo'),
         subtitleSpan: TextSpan(
           children: [
-            const TextSpan(text: 'Kodni quyidagi manzilga yubordik:\n'),
+            TextSpan(text: '${context.l10n.registerCodeSentTo}\n'),
             TextSpan(
               text: breakableEmail(step.email),
               semanticsLabel: step.email,
@@ -100,7 +101,7 @@ class _RegisterCodeScreenState extends ConsumerState<RegisterCodeScreen> {
           const SizedBox(height: AtlasSpacing.lg),
           LooklyPillButton(
             key: const Key('registerCode.submit'),
-            label: 'Tasdiqlash',
+            label: context.l10n.phoneLinkConfirm,
             large: true,
             expand: true,
             loading: busy,
@@ -110,7 +111,7 @@ class _RegisterCodeScreenState extends ConsumerState<RegisterCodeScreen> {
           Center(
             child: AuthTextLink(
               key: const Key('registerCode.changeEmail'),
-              label: 'Emailni o‘zgartirish',
+              label: context.l10n.registerChangeEmail,
               onPressed: busy ? null : _back,
             ),
           ),

@@ -5,6 +5,7 @@ import '../app_policy/app_policy.dart';
 import '../app_policy/providers.dart';
 import '../format/uz_phone.dart';
 import '../format/wait_text.dart';
+import '../l10n/l10n.dart';
 import '../logging/app_log.dart';
 import '../network/api_error_code.dart';
 import '../network/api_failure.dart';
@@ -131,11 +132,10 @@ abstract class PhoneCodeFlow extends Notifier<PhoneCodeState> {
   /// SMS may still arrive, and a new code would replace the one it carries.
   static const waitAfterUnsentSms = Duration(seconds: 60);
 
-  static const incompletePhone = 'Telefon raqamini to‘liq kiriting: 9 ta raqam.';
-  static const incompleteCode = 'Kod 6 ta raqamdan iborat bo‘lishi kerak.';
-  static const smsMayArrive =
-      'SMS yuborishda muammo bo‘ldi. Kod kelsa, uni kiriting; kelmasa, birozdan so‘ng qayta so‘rang.';
-  static const switchedOffMessage = 'Telefon raqam bilan kirish hozir ishlamayapti.';
+  static String get incompletePhone => AppStrings.current.phoneIncomplete;
+  static String get incompleteCode => AppStrings.current.codeIncomplete;
+  static String get smsMayArrive => AppStrings.current.smsMayArrive;
+  static String get switchedOffMessage => AppStrings.current.phoneSwitchedOff;
 
   static final _sixDigits = RegExp(r'^\d{6}$');
 

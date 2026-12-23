@@ -304,10 +304,14 @@ class JourneyApp {
   /// A tab of the floating tab bar, by its label.
   Future<void> tab(String label) => tap(find.descendant(of: find.byType(LooklyTabBar), matching: find.text(label)));
 
-  /// From the first launch to Home: the intro skipped, a new account
-  /// registered with the consent, onboarding skipped. Returns its sign-in.
+  /// From the first launch to Home: Uzbek chosen on the language screen
+  /// (the journeys find widgets by their Uzbek texts, whatever the device's
+  /// language), the intro skipped, a new account registered with the
+  /// consent, onboarding skipped. Returns its sign-in.
   Future<Credentials> registerNewUser() async {
     final who = Credentials.fresh();
+    await tapKey('language.uz');
+    await tapKey('language.continue');
     await tapKey('intro.skip');
     await tapKey('login.toRegister');
     await type('register.email', who.email);

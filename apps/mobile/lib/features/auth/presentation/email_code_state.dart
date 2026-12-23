@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/format/wait_text.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
@@ -88,7 +89,7 @@ class EmailCodeState {
   /// Whether [code] is six digits, as the server takes it.
   static bool wellFormed(String code) => _sixDigits.hasMatch(code);
 
-  static const incompleteCode = 'Kod 6 ta raqamdan iborat bo‘lishi kerak.';
+  static String get incompleteCode => AppStrings.current.codeIncomplete;
 
   /// After asking for a code failed with [f] at [now]: a limit on codes
   /// says how long to wait and sets the countdown; anything else (no

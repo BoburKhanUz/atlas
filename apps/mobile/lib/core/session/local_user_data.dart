@@ -17,6 +17,10 @@ abstract final class LocalUserData {
   /// The morning reminder's settings (on or off, the time, the Home card).
   static String reminderKey(String userId) => 'atlas.reminder.v1.${_safe(userId)}';
 
+  /// The app's language as last saved in this user's profile (M3): sent
+  /// again only when the choice differs.
+  static String languageSyncedKey(String userId) => 'atlas.language.synced.v1.${_safe(userId)}';
+
   static String _safe(String userId) => userId.replaceAll(RegExp('[^A-Za-z0-9_-]'), '_');
 
   static List<String> keysFor(String userId) => [
@@ -24,6 +28,7 @@ abstract final class LocalUserData {
     pendingUploadKey(userId),
     weatherCityKey(userId),
     reminderKey(userId),
+    languageSyncedKey(userId),
   ];
 
   /// Deletes them; a failure is logged (type only) and the rest continue.

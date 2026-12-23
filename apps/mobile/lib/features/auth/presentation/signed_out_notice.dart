@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/network/user_messages.dart';
 import '../../../core/session/account_maybe_deleted.dart';
 import '../../../core/session/auth_state.dart';
@@ -24,9 +25,7 @@ Widget? signedOutNotice(WidgetRef ref, {required String supportKeyPrefix}) {
   // After an account deletion that could not be confirmed, the session
   // ended: say honestly that the account may be gone.
   final maybeDeleted = ref.watch(accountMaybeDeletedProvider);
-  final message = maybeDeleted
-      ? 'Hisobingiz o‘chirilgan bo‘lishi mumkin. Kira olmasangiz, u o‘chirilgan.'
-      : UserMessages.forSignedOut(reason);
+  final message = maybeDeleted ? AppStrings.current.signedOutMaybeDeleted : UserMessages.forSignedOut(reason);
   if (message == null) return null;
   return AuthNotice(
     key: const Key('auth.signedOutNotice'),

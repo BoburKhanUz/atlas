@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/config/app_version.dart';
 import '../../../core/config/build_info.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/legal_document_kind.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/support/app_support.dart';
@@ -45,7 +46,7 @@ class AboutScreen extends ConsumerWidget {
               // The pushed pages' header (round back button, centred title),
               // as in the mockup.
               LooklyTopBar(
-                title: 'Ilova haqida',
+                title: context.l10n.aboutTitle,
                 backKey: const Key('about.back'),
                 onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
               ),
@@ -64,7 +65,11 @@ class AboutScreen extends ConsumerWidget {
                       Text(
                         // The dot and "Versiya 0.1.0" stay together (no-break
                         // spaces): a narrow line breaks before the dot.
-                        ['Shaxsiy AI stilist', if (version != null) '·\u00A0Versiya\u00A0$version'].join(' '),
+                        [
+                          context.l10n.aboutTagline,
+                          if (version != null)
+                            '·\u00A0${context.l10n.updateVersion(version).replaceAll(' ', '\u00A0')}',
+                        ].join(' '),
                         key: const Key('about.version'),
                         textAlign: TextAlign.center,
                         style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
@@ -81,7 +86,7 @@ class AboutScreen extends ConsumerWidget {
                         _ => const _HelpLoading(),
                       },
                       _Section(
-                        title: 'Huquqiy',
+                        title: context.l10n.aboutLegal,
                         children: [
                           for (final (i, kind) in const [LegalDocumentKind.terms, LegalDocumentKind.privacy].indexed)
                             LooklySettingsRow(
@@ -123,7 +128,7 @@ class _HelpCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: AtlasCards.gap),
       child: _Section(
-        title: 'Yordam',
+        title: context.l10n.aboutHelp,
         children: [
           for (final (i, row) in rows.indexed)
             LooklySettingsRow(
@@ -149,7 +154,7 @@ class _HelpLoading extends StatelessWidget {
     key: const Key('about.loading'),
     padding: const EdgeInsets.only(bottom: AtlasCards.gap),
     child: Semantics(
-      label: 'Yuklanmoqda',
+      label: context.l10n.wardrobeLoading,
       liveRegion: true,
       child: LooklyCard(
         padding: const EdgeInsets.fromLTRB(AtlasSpacing.sm, AtlasSpacing.md, AtlasSpacing.sm, AtlasSpacing.xxs),
@@ -191,12 +196,12 @@ class _HelpUnavailable extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(bottom: AtlasCards.gap),
     child: _Section(
-      title: 'Yordam',
+      title: context.l10n.aboutHelp,
       children: [
         LooklySettingsRow(
           key: const Key('about.retry'),
           glyph: LucideGlyph.refresh,
-          label: 'Aloqa ma’lumotlarini yuklab bo‘lmadi. Qayta urinish',
+          label: context.l10n.aboutHelpFailed,
           loading: retrying,
           onTap: retrying ? null : onRetry,
         ),

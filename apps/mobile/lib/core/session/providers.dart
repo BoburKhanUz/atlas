@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../language/providers.dart';
 import '../network/providers.dart';
 import 'auth_state.dart';
 import 'fresh_install.dart';
@@ -22,11 +23,13 @@ final tokenStoreProvider = Provider<TokenStore>((ref) => TokenStore(ref.watch(se
 
 /// The one session. Restoration starts as soon as it is first read.
 final sessionControllerProvider = Provider<SessionController>((ref) {
+  final language = ref.watch(currentLanguageProvider);
   final controller = SessionController(
     config: ref.watch(environmentConfigProvider),
     store: ref.watch(tokenStoreProvider),
     network: ref.watch(deviceNetworkProvider),
     reachability: ref.watch(apiReachabilityProvider),
+    acceptLanguage: () => language.value.name,
     updateRefusals: ref.watch(updateRefusalsProvider),
     maintenanceRefusals: ref.watch(maintenanceRefusalsProvider),
     deviceName: switch (defaultTargetPlatform) {

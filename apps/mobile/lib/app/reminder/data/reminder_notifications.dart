@@ -3,6 +3,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../core/l10n/l10n.dart';
 import '../domain/reminder.dart';
 
 /// The phone's notifications, as the morning reminder uses them (ADR 0014).
@@ -45,7 +46,7 @@ class PluginReminderNotifications implements ReminderNotifications {
   Future<void>? _ready;
 
   static const _channelId = 'morning_reminder';
-  static const _channelName = 'Ertalabki eslatma';
+  static String get _channelName => AppStrings.current.reminderMorning;
 
   /// Starts the plugin once; a start that failed is tried again next time.
   Future<void> _init() async {
@@ -115,7 +116,7 @@ class PluginReminderNotifications implements ReminderNotifications {
           android: AndroidNotificationDetails(
             _channelId,
             _channelName,
-            channelDescription: 'Har kuni ertalab bugungi obraz haqida eslatma',
+            channelDescription: AppStrings.current.reminderChannelDescription,
             icon: 'ic_notification',
             styleInformation: BigTextStyleInformation(r.text),
           ),

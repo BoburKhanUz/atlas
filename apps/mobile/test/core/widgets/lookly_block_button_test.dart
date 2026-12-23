@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/l10n.dart';
 
 const _key = Key('b');
 
@@ -16,6 +17,9 @@ void main() {
 
   Future<void> show(WidgetTester tester, Widget button) => tester.pumpWidget(
     MaterialApp(
+      locale: testLocale,
+      localizationsDelegates: testLocalizationsDelegates,
+      supportedLocales: testSupportedLocales,
       home: Scaffold(
         body: Center(child: SizedBox(width: 350, child: button)),
       ),
@@ -114,6 +118,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(
       MaterialApp(
+        locale: testLocale,
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
         home: Scaffold(
           body: Center(
             child: SizedBox(

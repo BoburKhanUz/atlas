@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/format/uzbek_date.dart';
+import '../../../core/format/app_date.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/user_messages.dart';
@@ -44,9 +45,9 @@ class StylistScreen extends ConsumerWidget {
       sliver: SliverToBoxAdapter(child: child),
     );
     return AtlasPage(
-      title: 'Stilist',
+      title: context.l10n.stylistTitle,
       backdrop: AtlasColors.homeBackdrop,
-      header: const LooklyHeaderCard(title: 'Stilist'),
+      header: LooklyHeaderCard(title: context.l10n.stylistTitle),
       onRefresh: c.refresh,
       // On a narrow phone or with large text, the plus alone (still read as
       // "Yangi suhbat"), so it never covers a conversation.
@@ -60,10 +61,10 @@ class StylistScreen extends ConsumerWidget {
       slivers: [
         if (!on)
           boxed(
-            const Padding(
-              padding: EdgeInsets.only(bottom: AtlasSpacing.sm),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
               child: LooklyNotice(
-                key: Key('stylist.disabled'),
+                key: const Key('stylist.disabled'),
                 message: UserMessages.featureDisabled,
                 liveRegion: true,
               ),
@@ -77,7 +78,10 @@ class StylistScreen extends ConsumerWidget {
               constraints: const BoxConstraints(minHeight: 420),
               child: s.failure is NoNetworkFailure
                   ? OfflineStateView(onRetry: c.refresh)
-                  : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
+                  : ErrorStateView(
+                      message: s.failure?.userMessage ?? context.l10n.commonLoadFailed,
+                      onRetry: c.refresh,
+                    ),
             ),
           ),
           _ when empty => boxed(_Empty(onStart: on ? start : null)),
@@ -116,7 +120,7 @@ class _NewChatButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LooklyPillButton(
     tapKey: const Key('stylist.new'),
-    label: 'Yangi suhbat',
+    label: context.l10n.chatNewTitle,
     glyph: LucideGlyph.plus,
     iconOnly: iconOnly,
     onPressed: onPressed,
@@ -140,15 +144,15 @@ class _Intro extends StatelessWidget {
     // conversations still show below the card on a small phone. A screen
     // reader always hears the whole description.
     final large = MediaQuery.textScalerOf(context).scale(10) > 13;
-    const description = 'Garderobingiz va ob-havoni biladi. Tadbir, ranglar yoki xarid haqida so‘rang.';
+    final description = context.l10n.stylistDescription;
     final avatarSize = large ? 48.0 : 72.0;
     final words = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Semantics(header: true, child: Text('Shaxsiy stilistingiz', style: titleStyle)),
+        Semantics(header: true, child: Text(context.l10n.stylistPersonal, style: titleStyle)),
         const SizedBox(height: AtlasSpacing.xxs),
         Text(
-          large ? 'Garderobingiz va ob-havoni biladi.' : description,
+          large ? context.l10n.stylistDescriptionShort : description,
           semanticsLabel: large ? description : null,
           style: text.bodyMedium?.copyWith(color: AtlasColors.onInkMuted),
         ),
@@ -166,7 +170,7 @@ class _Intro extends StatelessWidget {
           // Beside the avatar while "stilistingiz" fits there; otherwise (a
           // narrow phone, large text) the avatar above the words.
           final painter = TextPainter(
-            text: TextSpan(text: 'stilistingiz', style: titleStyle),
+            text: TextSpan(text: context.l10n.stylistLongestWord, style: titleStyle),
             textDirection: TextDirection.ltr,
             textScaler: MediaQuery.textScalerOf(context),
             maxLines: 1,
@@ -218,20 +222,20 @@ class _Empty extends StatelessWidget {
           StylistAvatar(size: MediaQuery.textScalerOf(context).scale(10) > 13 ? 72 : 96),
           const SizedBox(height: AtlasSpacing.md),
           FittedTitle(
-            'Stilistingiz bilan gaplashing',
+            context.l10n.stylistTalk,
             textAlign: TextAlign.center,
             style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 26),
           ),
           const SizedBox(height: AtlasSpacing.xs),
           Text(
-            'Masalan: “Bugun ishga nima kiyay?” yoki “Qora shimga qaysi rang mos?”',
+            context.l10n.stylistExample,
             textAlign: TextAlign.center,
             style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
           ),
           const SizedBox(height: AtlasSpacing.lg),
           LooklyPillButton(
             tapKey: const Key('stylist.start'),
-            label: 'Suhbat boshlash',
+            label: context.l10n.stylistStart,
             glyph: LucideGlyph.plus,
             expand: true,
             singleLine: true,
@@ -278,7 +282,7 @@ class _ConversationRow extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        conversation.title ?? 'Suhbat',
+                        conversation.title ?? context.l10n.chatTitle,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: text.titleMedium?.copyWith(
@@ -322,6 +326,6 @@ String conversationTime(DateTime t, DateTime now) {
   // hours is still one day.
   final days = DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(l.year, l.month, l.day)).inDays;
   if (days <= 0) return clockTime(l);
-  if (days == 1) return 'Kecha';
-  return l.year == n.year ? uzbekDayMonth(l) : '${uzbekDayMonth(l)}, ${l.year}';
+  if (days == 1) return AppStrings.current.stylistYesterday;
+  return dayMonthOrYear(l, n);
 }

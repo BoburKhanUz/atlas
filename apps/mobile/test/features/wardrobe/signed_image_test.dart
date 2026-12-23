@@ -12,6 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 import '../../support/jpeg_fixtures.dart';
+import '../../support/l10n.dart';
 import 'wardrobe_fixtures.dart';
 
 SignedImageRef ref(
@@ -44,6 +45,9 @@ Future<SessionHarness> pumpImage(
     UncontrolledProviderScope(
       container: c,
       child: MaterialApp(
+        locale: testLocale,
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
         home: SizedBox(
           width: 200,
           height: 200,
@@ -160,6 +164,9 @@ void main() {
       UncontrolledProviderScope(
         container: c,
         child: MaterialApp(
+          locale: testLocale,
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
           home: SizedBox(
             width: 200,
             height: 200,

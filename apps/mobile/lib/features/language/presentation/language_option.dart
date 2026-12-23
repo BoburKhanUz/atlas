@@ -1,0 +1,160 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
+import '../../../core/language/app_language.dart';
+import '../../../core/widgets/lucide_icon.dart';
+
+/// What stands before a language's name: its round flag (the first screen,
+/// `design/m3-language-screen.jpg`) or its code on a lavender circle (the
+/// profile, `design/m3-language-profile.jpg`).
+enum LanguageBadge { flag, code }
+
+extension _Flag on AppLanguage {
+  String get flagAsset => 'assets/flags/$name.webp';
+}
+
+/// One language of the two mockups: a white card (a soft violet one with a
+/// violet edge when chosen), the badge, the name with an optional line under
+/// it, and the round mark at the end (violet with a check when chosen).
+/// Read aloud as one choice of a group, with its state.
+class LanguageOption extends StatelessWidget {
+  const LanguageOption({
+    super.key,
+    required this.language,
+    required this.selected,
+    required this.badge,
+    required this.onTap,
+    this.line,
+  });
+
+  final AppLanguage language;
+  final bool selected;
+  final LanguageBadge badge;
+  final String? line;
+
+  /// Null: disabled.
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final name = language.nameIn(context.l10n);
+    final radius = BorderRadius.circular(AtlasCards.radius);
+    return Semantics(
+      inMutuallyExclusiveGroup: true,
+      checked: selected,
+      button: true,
+      enabled: onTap != null,
+      label: line == null ? name : '$name, $line',
+      onTap: onTap == null ? null : _tap,
+      excludeSemantics: true,
+      child: Material(
+        color: selected ? AtlasColors.accentSoft : AtlasColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: radius,
+          side: BorderSide(
+            color: selected ? AtlasColors.accentBright : AtlasColors.hairline,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: radius,
+          onTap: onTap == null ? null : _tap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 76),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),
+              child: Row(
+                children: [
+                  _Badge(language: language, badge: badge),
+                  const SizedBox(width: AtlasSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          name,
+                          style: text.titleLarge?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: AtlasColors.ink,
+                            fontSize: 20,
+                          ),
+                        ),
+                        if (line case final line?)
+                          Text(line, style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: AtlasSpacing.sm),
+                  _Mark(selected: selected),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _tap() {
+    if (!selected) unawaited(HapticFeedback.selectionClick());
+    onTap!();
+  }
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge({required this.language, required this.badge});
+  final AppLanguage language;
+  final LanguageBadge badge;
+
+  static const double size = 48;
+
+  @override
+  Widget build(BuildContext context) => switch (badge) {
+    LanguageBadge.flag => Container(
+      width: size,
+      height: size,
+      // A white stripe (Russia's) keeps its edge on a white card.
+      foregroundDecoration: BoxDecoration(
+        shape: BoxShape.circle,
+        border: Border.all(color: AtlasColors.hairline),
+      ),
+      child: Image.asset(language.flagAsset, width: size, height: size, filterQuality: FilterQuality.medium),
+    ),
+    LanguageBadge.code => Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: const BoxDecoration(color: AtlasColors.lilac, shape: BoxShape.circle),
+      child: Text(
+        language.name.toUpperCase(),
+        // Part of the badge: it keeps its size with large text.
+        textScaler: TextScaler.noScaling,
+        style: Theme.of(context).textTheme.titleMedium
+            ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.accent, fontSize: 18),
+      ),
+    ),
+  };
+}
+
+class _Mark extends StatelessWidget {
+  const _Mark({required this.selected});
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 28,
+    height: 28,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: selected ? AtlasColors.accent : AtlasColors.surface,
+      border: selected ? null : Border.all(color: AtlasColors.lavenderLine, width: 1.5),
+    ),
+    child: selected ? const Center(child: LucideIcon(LucideGlyph.check, size: 18, color: AtlasColors.onAccent)) : null,
+  );
+}

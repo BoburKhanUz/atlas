@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/l10n.dart';
 
 /// The one amber notice (M5.21): its look, its actions and their states,
 /// what a screen reader hears, and its size on a small phone with large text.
@@ -44,6 +45,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(
       MaterialApp(
+        locale: testLocale,
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
         // The app's theme: its font (Manrope) is the one measured.
         theme: AtlasTheme.light(),
         home: Scaffold(

@@ -2,6 +2,10 @@ import 'dart:async';
 
 import 'package:atlas_mobile/app/reminder/domain/reminder.dart';
 import 'package:atlas_mobile/app/reminder/reminder_controller.dart';
+import 'package:atlas_mobile/core/l10n/l10n.dart';
+import 'package:atlas_mobile/core/language/app_language.dart';
+import 'package:atlas_mobile/core/language/app_language_controller.dart';
+import 'package:atlas_mobile/core/language/providers.dart';
 import 'package:atlas_mobile/core/logging/app_log.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/session/local_user_data.dart';
@@ -212,6 +216,21 @@ void main() {
     await r.settle();
     expect(r.reads, hasLength(2));
     expect(r.scheduled.first, [DateTime(2026, 12, 10, 8), 'Bugungi obrazingiz: Dam olish']);
+  });
+
+  test('a language change schedules again in the new language', () async {
+    addTearDown(() => AppStrings.use(AppLanguage.uz.locale));
+    final r = Rem()..store(const ReminderSettings(enabled: true, time: ReminderTime.standard, cardDone: true).encode());
+    r.h.reminders.permitted = true;
+    // The language controller runs from the start, as in the app.
+    final language = r.c.read(appLanguageControllerProvider);
+    await r.start();
+    expect(language.status, LanguageStatus.chosen);
+    expect(r.scheduled.first[1], invite);
+    await language.change(AppLanguage.ru);
+    await r.settle();
+    expect(r.scheduled, hasLength(14));
+    expect(r.scheduled.first, [DateTime(2026, 12, 10, 8), 'Доброе утро! Что наденем сегодня? Lookly подберёт образ.']);
   });
 
   test('a new time takes effect, and is kept', () async {

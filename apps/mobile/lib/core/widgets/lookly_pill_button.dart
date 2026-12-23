@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import '../l10n/l10n.dart';
 import 'lucide_icon.dart';
 
 /// Lowers the text size under [child], a full-width [LooklyPillButton] with
@@ -173,7 +174,7 @@ class LooklyPillButton extends StatelessWidget {
       selected: !filled && !danger && selected,
       label: semanticLabel ?? label,
       // Busy: read as in progress (as RoundIconButton is).
-      value: loading ? 'bajarilmoqda' : null,
+      value: loading ? context.l10n.commonBusy : null,
       onTap: enabled ? onPressed : null,
       excludeSemantics: true,
       child: Opacity(

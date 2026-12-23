@@ -10,6 +10,7 @@ import '../../../core/ai_report/presentation/ai_report_action.dart';
 import '../../../core/analysis/confidence_rules.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/network/user_messages.dart';
@@ -47,22 +48,24 @@ class ColorProfileScreen extends ConsumerWidget {
       final messenger = ScaffoldMessenger.of(context);
       final failure = next.failure;
       if (prev?.deleting == true && !next.deleting && failure == null) {
-        messenger.showSnackBar(
-          const SnackBar(content: Text('Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.')),
-        );
+        messenger.showSnackBar(SnackBar(content: Text(context.l10n.colorProfileDeleted)));
       } else if (next.current != null && failure != null && failure != prev?.failure) {
         // A failed delete or refresh keeps the profile on screen and says so.
         messenger.showSnackBar(SnackBar(content: Text(failure.userMessage)));
       }
     });
     void analyse() => context.push(AtlasRoutes.profileColorAnalyze);
-    const disabled = LooklyNotice(key: Key('color.disabled'), message: UserMessages.featureDisabled, liveRegion: true);
+    final disabled = LooklyNotice(
+      key: const Key('color.disabled'),
+      message: UserMessages.featureDisabled,
+      liveRegion: true,
+    );
 
     final Widget body = switch (s.current) {
       null when s.status == ColorProfileStatus.failed =>
         s.failure is NoNetworkFailure
             ? OfflineStateView(onRetry: c.refresh)
-            : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
+            : ErrorStateView(message: s.failure?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.refresh),
       null => const LoadingView(items: 2),
       NotAnalysed() => _NotAnalysed(onAnalyse: on ? analyse : null, notice: on ? null : disabled),
       final Analysed a => FadedEdges(
@@ -86,7 +89,7 @@ class ColorProfileScreen extends ConsumerWidget {
               if (!on) ...[disabled, const SizedBox(height: AtlasSpacing.sm)],
               LooklyPillButton(
                 key: const Key('color.reanalyze'),
-                label: 'Qayta aniqlash',
+                label: context.l10n.colorProfileRedo,
                 glyph: LucideGlyph.camera,
                 filled: false,
                 expand: true,
@@ -109,7 +112,7 @@ class ColorProfileScreen extends ConsumerWidget {
             child: Column(
               children: [
                 LooklyTopBar(
-                  title: 'Rang profili',
+                  title: context.l10n.colorProfileTitle,
                   backKey: const Key('color.back'),
                   onBack: s.deleting ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
                   actions: [
@@ -117,7 +120,7 @@ class ColorProfileScreen extends ConsumerWidget {
                       RoundIconButton(
                         key: const Key('color.delete'),
                         glyph: LucideGlyph.trash,
-                        label: 'Rang profilini o‘chirish',
+                        label: context.l10n.colorProfileDeleteLabel,
                         color: AtlasColors.error,
                         loading: s.deleting,
                         onPressed: s.status == ColorProfileStatus.ready ? () => _confirmDelete(context, c) : null,
@@ -138,11 +141,11 @@ Future<void> _confirmDelete(BuildContext context, ColorProfileController c) asyn
   final ok = await showDialog<bool>(
     context: context,
     barrierColor: AtlasColors.scrim,
-    builder: (_) => const LooklyConfirmDialog(
-      title: 'Rang profilini o‘chirasizmi?',
-      message: 'Mavsum, ton, soch va ko‘z rangi o‘chiriladi. Selfi serverda saqlanmagan.',
-      confirmLabel: 'O‘chirish',
-      confirmKey: Key('color.confirmDelete'),
+    builder: (_) => LooklyConfirmDialog(
+      title: context.l10n.colorProfileDeleteTitle,
+      message: context.l10n.colorProfileDeleteMessage,
+      confirmLabel: context.l10n.commonDelete,
+      confirmKey: const Key('color.confirmDelete'),
       destructive: true,
     ),
   );
@@ -185,7 +188,7 @@ class _NotAnalysed extends StatelessWidget {
                       const SizedBox(height: AtlasSpacing.lg),
                       // Shrinks rather than split "aniqlanmagan" on a narrow phone.
                       FittedTitle(
-                        'Rang profili aniqlanmagan',
+                        context.l10n.colorProfileEmptyTitle,
                         textAlign: TextAlign.center,
                         style: text.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w800,
@@ -196,7 +199,7 @@ class _NotAnalysed extends StatelessWidget {
                       ),
                       const SizedBox(height: AtlasSpacing.sm),
                       Text(
-                        'Bitta selfi bilan sizga mos ranglarni aniqlaymiz.',
+                        context.l10n.colorProfileEmptyBody,
                         textAlign: TextAlign.center,
                         style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 17),
                       ),
@@ -221,7 +224,7 @@ class _NotAnalysed extends StatelessWidget {
               if (notice case final n?) ...[n, const SizedBox(height: AtlasSpacing.sm)],
               LooklyPillButton(
                 key: const Key('color.analyze'),
-                label: 'Selfi orqali aniqlash',
+                label: context.l10n.colorProfileAnalyseSelfie,
                 glyph: LucideGlyph.camera,
                 expand: true,
                 onPressed: onAnalyse,
@@ -287,17 +290,13 @@ class ColorProfileView extends StatelessWidget {
     final low = confidence != null && ConfidenceRules.levelOf(confidence) == ConfidenceLevel.low;
     final d = p.analyzedAt.toLocal();
     String two(int n) => n.toString().padLeft(2, '0');
+    final date = '${two(d.day)}.${two(d.month)}.${d.year}';
     return Column(
       key: const Key('color.analysed'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (low) ...[
-          const LooklyNotice(
-            key: Key('color.lowConfidence'),
-            message:
-                'Natija ishonchsiz: rasmda yuz yaxshi ko‘rinmagan bo‘lishi mumkin. '
-                'Kunduzgi yorug‘likda, yuz to‘liq ko‘rinadigan selfi bilan qayta urinib ko‘ring.',
-          ),
+          LooklyNotice(key: const Key('color.lowConfidence'), message: context.l10n.colorProfileLowConfidence),
           const SizedBox(height: AtlasSpacing.md),
         ],
         _SeasonCard(season: p.season, secondary: p.secondarySeason, colors: p.recommendedColors),
@@ -307,11 +306,16 @@ class ColorProfileView extends StatelessWidget {
           child: Column(
             children: [
               for (final (i, (key, glyph, label, value)) in [
-                ('tone', LucideGlyph.thermometer, 'Ton', ProfileLabels.undertone(p.undertone)),
-                ('contrast', LucideGlyph.contrast, 'Kontrast', ProfileLabels.contrast(p.contrastLevel)),
-                ('skin', LucideGlyph.layers, 'Teri', ProfileLabels.skinTone(p.skinTone)),
-                ('hair', LucideGlyph.wind, 'Soch', ProfileLabels.color(p.hairColor)),
-                ('eyes', LucideGlyph.eye, 'Ko‘z', ProfileLabels.color(p.eyeColor)),
+                ('tone', LucideGlyph.thermometer, context.l10n.colorProfileTone, ProfileLabels.undertone(p.undertone)),
+                (
+                  'contrast',
+                  LucideGlyph.contrast,
+                  context.l10n.colorProfileContrast,
+                  ProfileLabels.contrast(p.contrastLevel),
+                ),
+                ('skin', LucideGlyph.layers, context.l10n.colorProfileSkin, ProfileLabels.skinTone(p.skinTone)),
+                ('hair', LucideGlyph.wind, context.l10n.colorProfileHair, ProfileLabels.color(p.hairColor)),
+                ('eyes', LucideGlyph.eye, context.l10n.colorProfileEyes, ProfileLabels.color(p.eyeColor)),
               ].indexed) ...[
                 if (i > 0) const Divider(height: 1, thickness: 1, color: AtlasColors.hairline),
                 _Attribute(key: Key('color.attr.$key'), glyph: glyph, label: label, value: value),
@@ -321,16 +325,17 @@ class ColorProfileView extends StatelessWidget {
         ),
         const SizedBox(height: AtlasSpacing.sm),
         Text(
-          'Aniqlangan: ${two(d.day)}.${two(d.month)}.${d.year}'
-          '${confidence == null ? '' : ' · Ishonch: ${(confidence * 100).round()}%'}',
+          confidence == null
+              ? context.l10n.colorProfileAnalysed(date)
+              : context.l10n.colorProfileAnalysedConfidence(date, (confidence * 100).round()),
           key: const Key('color.date'),
           textAlign: TextAlign.center,
           style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
         ),
         for (final (key, glyph, title, colors) in [
-          ('color.recommended', LucideGlyph.sparkles, 'Sizga mos ranglar', p.recommendedColors),
-          ('color.neutral', LucideGlyph.layers, 'Neytral ranglar', p.neutralColors),
-          ('color.caution', LucideGlyph.triangleAlert, 'Ehtiyot bo‘ling', p.cautionColors),
+          ('color.recommended', LucideGlyph.sparkles, context.l10n.colorProfileRecommended, p.recommendedColors),
+          ('color.neutral', LucideGlyph.layers, context.l10n.colorProfileNeutral, p.neutralColors),
+          ('color.caution', LucideGlyph.triangleAlert, context.l10n.colorProfileCaution, p.cautionColors),
         ])
           if (colors.isNotEmpty) ...[
             const SizedBox(height: AtlasSpacing.md),
@@ -376,7 +381,7 @@ class _SeasonCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final dots = [for (final c in colors.take(4)) ?ProfileLabels.option(c)?.swatch];
-    final name = season == null ? 'Aniqlanmadi' : ProfileLabels.season(season);
+    final name = season == null ? context.l10n.colorProfileSeasonUnknown : ProfileLabels.season(season);
     return LooklyCard(
       padding: const EdgeInsets.all(20),
       child: Semantics(
@@ -385,7 +390,7 @@ class _SeasonCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Sizning mavsumingiz',
+              context.l10n.colorProfileYourSeason,
               style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 17),
             ),
             const SizedBox(height: AtlasSpacing.xxs),
@@ -415,7 +420,7 @@ class _SeasonCard extends StatelessWidget {
             if (season == null) ...[
               const SizedBox(height: AtlasSpacing.xs),
               Text(
-                'Bu rasm bo‘yicha mavsumni ishonchli aniqlab bo‘lmadi. Boshqa selfi bilan qayta urinib ko‘ring.',
+                context.l10n.colorProfileSeasonUnsure,
                 key: const Key('color.noSeason'),
                 style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
               ),
@@ -427,7 +432,7 @@ class _SeasonCard extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AtlasSpacing.xs),
                   child: Text(
-                    'Yaqin variant: ${ProfileLabels.season(secondary)}',
+                    context.l10n.colorProfileCloseSeason(ProfileLabels.season(secondary)),
                     key: const Key('color.secondary'),
                     style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
                   ),

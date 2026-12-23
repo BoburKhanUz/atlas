@@ -1,53 +1,56 @@
 import '../design/weather_visuals.dart';
+import '../l10n/l10n.dart';
 import '../widgets/lucide_icon.dart';
 
 /// Occasions of the contract (`OutfitGenerateRequest.occasion`).
 const outfitOccasions = ['work', 'wedding', 'date', 'travel', 'casual', 'other'];
 
-/// Uzbek labels for outfit values of the contract (unknown values are shown
-/// as they are).
+/// Labels, in the app's language, for outfit values of the contract
+/// (unknown values are shown as they are).
 abstract final class OutfitLabels {
-  static const _occasions = {
-    'work': 'Ish',
-    'wedding': 'To‘y',
-    'date': 'Uchrashuv',
-    'travel': 'Sayohat',
-    'casual': 'Kundalik',
-    'other': 'Boshqa',
+  static AppLocalizations get _l => AppStrings.current;
+
+  static String occasion(String v) => switch (v) {
+    'work' => _l.occasionWork,
+    'wedding' => _l.occasionWedding,
+    'date' => _l.occasionDate,
+    'travel' => _l.occasionTravel,
+    'casual' => _l.occasionCasual,
+    'other' => _l.occasionOther,
+    _ => v,
   };
 
   /// Saved roles (`top`, `bottom`, `shoes`, `accessory`) and the layering
   /// roles of a generated outfit (`dress`, `outerwear`, `footwear`). A coat
   /// is "Ustki kiyim", the wardrobe category's name (and the server's and
   /// the stylist's), so one garment has one name.
-  static const _roles = {
-    'top': 'Ustki qism',
-    'bottom': 'Pastki qism',
-    'shoes': 'Poyabzal',
-    'accessory': 'Aksessuar',
-    'dress': 'Ko‘ylak',
-    'outerwear': 'Ustki kiyim',
-    'footwear': 'Poyabzal',
+  static String role(String? v) => switch (v) {
+    null => '',
+    'top' => _l.roleTop,
+    'bottom' => _l.roleBottom,
+    'shoes' => _l.roleShoes,
+    'accessory' => _l.roleAccessory,
+    'dress' => _l.roleDress,
+    'outerwear' => _l.roleOuterwear,
+    'footwear' => _l.roleFootwear,
+    final other => other,
   };
 
   /// The backend's canonical weather conditions.
-  static const _conditions = {
-    'clear': 'Ochiq osmon',
-    'partly_cloudy': 'Qisman bulutli',
-    'cloudy': 'Bulutli',
-    'rain': 'Yomg‘ir',
-    'thunderstorm': 'Momaqaldiroq',
-    'snow': 'Qor',
-    'fog': 'Tuman',
+  static String condition(String v) => switch (v) {
+    'clear' => _l.conditionClear,
+    'partly_cloudy' => _l.conditionPartlyCloudy,
+    'cloudy' => _l.conditionCloudy,
+    'rain' => _l.conditionRain,
+    'thunderstorm' => _l.conditionThunderstorm,
+    'snow' => _l.conditionSnow,
+    'fog' => _l.conditionFog,
+    _ => v,
   };
-
-  static String occasion(String v) => _occasions[v] ?? v;
-  static String role(String? v) => v == null ? '' : _roles[v] ?? v;
-  static String condition(String v) => _conditions[v] ?? v;
 
   /// A condition in a small tag ("+12° · Ochiq"): "Ochiq osmon" without
   /// "osmon"; the others as [condition].
-  static String shortCondition(String v) => v == 'clear' ? 'Ochiq' : condition(v);
+  static String shortCondition(String v) => v == 'clear' ? _l.conditionShortClear : condition(v);
 
   /// The icon of an occasion (the outfit page's briefcase for "Ish").
   static LucideGlyph occasionGlyph(String occasion) => switch (occasion) {

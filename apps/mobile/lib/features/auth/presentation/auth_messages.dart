@@ -1,3 +1,4 @@
+import '../../../core/l10n/l10n.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
 
@@ -8,9 +9,9 @@ String authFailureMessage(ApiFailure failure) {
   if (failure is ApiHttpFailure) {
     switch (failure.code) {
       case ApiErrorCode.unauthorized:
-        return 'Email yoki parol noto‘g‘ri.';
+        return AppStrings.current.authWrongCredentials;
       case ApiErrorCode.conflict:
-        return 'Bu email allaqachon ro‘yxatdan o‘tgan. Kirish sahifasidan foydalaning.';
+        return AppStrings.current.authEmailTaken;
       case ApiErrorCode.validationError || ApiErrorCode.badRequest:
         return failure.fieldErrors.isNotEmpty ? failure.fieldErrors.first.message : failure.userMessage;
       default:

@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../config/environment_config.dart';
+import '../language/providers.dart';
 import '../session/providers.dart';
 import '../session/session_interceptor.dart';
 import 'access_token_source.dart';
@@ -52,11 +53,18 @@ final dioProvider = Provider<Dio>((ref) {
     config: ref.watch(environmentConfigProvider),
     tokens: ref.watch(accessTokenSourceProvider),
     reachability: ref.watch(apiReachabilityProvider),
+    acceptLanguage: _acceptLanguage(ref),
     session: (dio) => AtlasSessionInterceptor(ref.watch(sessionControllerProvider), dio),
   );
   ref.onDispose(dio.close);
   return dio;
 });
+
+/// The app's language as the server reads it, at the time of each request.
+String Function() _acceptLanguage(Ref ref) {
+  final current = ref.watch(currentLanguageProvider);
+  return () => current.value.name;
+}
 
 final atlasApiClientProvider = Provider<AtlasApiClient>(
   (ref) => AtlasApiClient(

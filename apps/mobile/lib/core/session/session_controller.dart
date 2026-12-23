@@ -39,6 +39,7 @@ import 'token_store.dart';
 Dio buildSessionDio({
   required AtlasEnvironmentConfig config,
   required ApiReachability reachability,
+  required String Function() acceptLanguage,
   HttpClientAdapter? adapter,
 }) {
   final dio = Dio(
@@ -54,7 +55,7 @@ Dio buildSessionDio({
   );
   if (adapter != null) dio.httpClientAdapter = adapter;
   dio.interceptors.addAll([
-    AtlasClientHeadersInterceptor(),
+    AtlasClientHeadersInterceptor(acceptLanguage: acceptLanguage),
     AtlasLoggingInterceptor(),
     AtlasReachabilityInterceptor(reachability),
   ]);
@@ -73,6 +74,7 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
     required this._store,
     required this._network,
     required ApiReachability reachability,
+    required String Function() acceptLanguage,
     HttpClientAdapter? adapter,
     Future<void> Function(Duration)? sleep,
     Duration Function()? monotonicNow,
@@ -90,7 +92,12 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
        _clock = clock ?? DateTime.now,
        _random = random ?? Random() {
     _auth = AtlasApi(
-      dio: buildSessionDio(config: config, reachability: reachability, adapter: adapter),
+      dio: buildSessionDio(
+        config: config,
+        reachability: reachability,
+        acceptLanguage: acceptLanguage,
+        adapter: adapter,
+      ),
       interceptors: const [],
     ).getAuthApi();
   }

@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/l10n.dart';
 
 /// The pushed pages' top bar (Legal, Profile edit, Delete account, Colour
 /// profile, Selfie, Outfit, About) with the app's real font.
@@ -21,6 +22,9 @@ void main() {
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(
       MaterialApp(
+        locale: testLocale,
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
         theme: AtlasTheme.light(),
         home: Scaffold(
           body: SafeArea(

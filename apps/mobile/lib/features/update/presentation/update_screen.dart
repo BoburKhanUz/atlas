@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/links/link_launcher.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/widgets/form_scaffold.dart';
@@ -25,8 +26,8 @@ class UpdateScreen extends ConsumerStatefulWidget {
 /// is unknown.
 String? _versionLine(String? current, String? minimum) => switch ((current, minimum)) {
   (null, _) => null,
-  (final c?, null) => 'Versiya $c',
-  (final c?, final m?) => 'Versiya $c → $m',
+  (final c?, null) => AppStrings.current.updateVersion(c),
+  (final c?, final m?) => AppStrings.current.updateVersionTo(c, m),
 };
 
 class _UpdateScreenState extends ConsumerState<UpdateScreen> {
@@ -50,7 +51,7 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      if (!opened) _error = '$store ochilmadi. Uni o‘zingiz oching va Lookly’ni yangilang.';
+      if (!opened) _error = AppStrings.current.updateStoreFailed(store);
     });
   }
 
@@ -67,16 +68,14 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
         return IllustratedPage(
           illustration: 'assets/illustrations/update.webp',
           illustrationKey: const Key('update.illustration'),
-          title: 'Yangi versiya chiqdi',
-          message: link != null
-              ? 'Lookly’dan foydalanishda davom etish uchun ilovani yangilang. Bu bir daqiqa vaqt oladi.'
-              : 'Lookly’dan foydalanishda davom etish uchun ilovani App Store’da yangilang.',
+          title: context.l10n.updateTitle,
+          message: link != null ? context.l10n.updateBody : context.l10n.updateBodyIos,
           bottom: [
             if (_error != null) AuthNotice(key: const Key('update.error'), message: _error!),
             if (link != null)
               LooklyPillButton(
                 key: const Key('update.store'),
-                label: 'Yangilash',
+                label: context.l10n.updateButton,
                 expand: true,
                 loading: _busy,
                 onPressed: () => _open(link, store: store),
