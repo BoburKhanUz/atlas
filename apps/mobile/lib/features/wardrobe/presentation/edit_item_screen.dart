@@ -458,38 +458,47 @@ class _Section extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // The name at the left and "o‘zgartirildi" at the right; with large
+          // text, when both do not fit on one line, the mark goes under the name.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AtlasSpacing.xs,
+            runSpacing: AtlasSpacing.xxs,
             children: [
-              Expanded(
-                child: Wrap(
-                  spacing: AtlasSpacing.xs,
-                  runSpacing: AtlasSpacing.xxs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+              Wrap(
+                spacing: AtlasSpacing.xs,
+                runSpacing: AtlasSpacing.xxs,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      title,
+                      style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
+                    ),
+                  ),
+                  if (toCheck) _CheckTag(label: ConfidenceChip.label(ConfidenceLevel.low)),
+                ],
+              ),
+              if (changed)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Semantics(
-                      header: true,
+                    LucideIcon(LucideGlyph.pencil, size: 16, color: context.palette.accent),
+                    const SizedBox(width: AtlasSpacing.xxs),
+                    Flexible(
                       child: Text(
-                        title,
-                        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
+                        'o‘zgartirildi',
+                        style: text.labelLarge?.copyWith(
+                          color: context.palette.accent,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
                       ),
                     ),
-                    if (toCheck) _CheckTag(label: ConfidenceChip.label(ConfidenceLevel.low)),
                   ],
                 ),
-              ),
-              if (changed) ...[
-                const SizedBox(width: AtlasSpacing.xs),
-                LucideIcon(LucideGlyph.pencil, size: 16, color: context.palette.accent),
-                const SizedBox(width: AtlasSpacing.xxs),
-                Text(
-                  'o‘zgartirildi',
-                  style: text.labelLarge?.copyWith(
-                    color: context.palette.accent,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 13,
-                  ),
-                ),
-              ],
             ],
           ),
           if (hint != null)
