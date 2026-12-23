@@ -3,6 +3,7 @@
 //
 
 // ignore_for_file: unused_element
+import 'package:atlas_api/src/model/language.dart';
 import 'package:built_value/built_value.dart';
 import 'package:built_value/serializer.dart';
 
@@ -14,6 +15,7 @@ part 'phone_verify_request.g.dart';
 /// * [phone] - An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: \"Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting.\"
 /// * [code] - The six digits from the SMS. Anything else is refused on field `code`: \"Kod 6 ta raqamdan iborat bo‘lishi kerak.\"
 /// * [deviceName] - Mobile only: a label for the device in the session list (ignored for web).
+/// * [language] - The language the user chose in the app, stored when this verification creates the account (B10); an existing account keeps its own. uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
 @BuiltValue()
 abstract class PhoneVerifyRequest implements Built<PhoneVerifyRequest, PhoneVerifyRequestBuilder> {
   /// An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: \"Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting.\"
@@ -27,6 +29,11 @@ abstract class PhoneVerifyRequest implements Built<PhoneVerifyRequest, PhoneVeri
   /// Mobile only: a label for the device in the session list (ignored for web).
   @BuiltValueField(wireName: r'deviceName')
   String? get deviceName;
+
+  /// The language the user chose in the app, stored when this verification creates the account (B10); an existing account keeps its own. uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
+  @BuiltValueField(wireName: r'language')
+  Language? get language;
+  // enum languageEnum {  uz,  en,  ru,  };
 
   PhoneVerifyRequest._();
 
@@ -58,6 +65,10 @@ class _$PhoneVerifyRequestSerializer implements PrimitiveSerializer<PhoneVerifyR
     if (object.deviceName != null) {
       yield r'deviceName';
       yield serializers.serialize(object.deviceName, specifiedType: const FullType(String));
+    }
+    if (object.language != null) {
+      yield r'language';
+      yield serializers.serialize(object.language, specifiedType: const FullType(Language));
     }
   }
 
@@ -93,6 +104,10 @@ class _$PhoneVerifyRequestSerializer implements PrimitiveSerializer<PhoneVerifyR
         case r'deviceName':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
           result.deviceName = valueDes;
+          break;
+        case r'language':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(Language)) as Language;
+          result.language = valueDes;
           break;
         default:
           unhandled.add(key);

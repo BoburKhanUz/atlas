@@ -28,6 +28,7 @@ lib/src/model/ai_report_request.dart
 lib/src/model/ai_report_response.dart
 lib/src/model/app_features.dart
 lib/src/model/app_landing_response.dart
+lib/src/model/app_language_response.dart
 lib/src/model/app_maintenance.dart
 lib/src/model/app_support_response.dart
 lib/src/model/app_version_response.dart
@@ -57,6 +58,7 @@ lib/src/model/error_response.dart
 lib/src/model/error_response_details_inner.dart
 lib/src/model/health_response.dart
 lib/src/model/image_object.dart
+lib/src/model/language.dart
 lib/src/model/legal_consent_request.dart
 lib/src/model/legal_document.dart
 lib/src/model/legal_response.dart

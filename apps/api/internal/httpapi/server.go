@@ -16,8 +16,10 @@ import (
 	"lookly/internal/auth"
 	"lookly/internal/clienterrors"
 	"lookly/internal/color"
+	"lookly/internal/geoip"
 	"lookly/internal/health"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 	"lookly/internal/legal"
 	"lookly/internal/media"
 	"lookly/internal/outfits"
@@ -89,6 +91,9 @@ type Services struct {
 	// AppPolicy is the mobile app's version policy and maintenance mode in
 	// force (apppolicy.Cache; nil: none), shared with the gate.
 	AppPolicy AppPolicy
+	// GeoIP finds the country of a client's address for GetAppLanguage
+	// (LOOKLY_GEOIP_DB; nil: no database, the country is never known).
+	GeoIP *geoip.Locator
 	// ServerAI is the server's own AI switches (AI_STYLIST_ENABLED,
 	// AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), shown read only beside the
 	// admin panel's feature switches (P1.4).
@@ -206,6 +211,7 @@ func (s *Server) Register(ctx context.Context, request contract.RegisterRequestO
 		// The e-mail code (B9) is asked for only while it is on.
 		EmailCodeRequired: s.emailCodeOn(ctx),
 		EmailCode:         request.Body.EmailCode,
+		Language:          chosenLanguage(request.Body.Language),
 	}, c)
 	if err != nil {
 		return nil, err
@@ -439,3 +445,16 @@ func clearSessionCookies(w http.ResponseWriter, secure bool) {
 
 // ServerAI is the server's own AI switches.
 type ServerAI struct{ Stylist, Vision, Outfit bool }
+
+// chosenLanguage is the language a registration names (B10), Uzbek when it
+// names none. The request's Accept-Language does not choose it: the app
+// states the user's choice.
+func chosenLanguage(l *contract.Language) i18n.Lang {
+	if l == nil {
+		return i18n.Uzbek
+	}
+	if parsed, ok := i18n.Parse(string(*l)); ok {
+		return parsed
+	}
+	return i18n.Uzbek
+}

@@ -3,21 +3,32 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"time"
 
 	"lookly/internal/apierr"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 	"lookly/internal/outfits"
 )
 
 // The calendar's refusals, as the user reads them (docs/plan/G3.md).
-var calendarRefusals = map[outfits.DayRefusal]string{
-	outfits.PlanOutsideWindow: fmt.Sprintf("Obrazni bugundan %d kungacha bo‘lgan kunga rejalashtirish mumkin", outfits.PlanAhead),
-	outfits.PlanInThePast:     "O‘tgan kunga faqat kiyilgan obraz qo‘yiladi",
-	outfits.WornOutsideWindow: fmt.Sprintf("«Kiydim» faqat bugun va o‘tgan %d kun uchun belgilanadi", outfits.WornBack),
-	outfits.NotSaved:          "Avval obrazni saqlang",
+var calendarRefusals = map[outfits.DayRefusal]i18n.Text{
+	outfits.PlanOutsideWindow: i18n.P("Obrazni bugundan %d kungacha bo‘lgan kunga rejalashtirish mumkin",
+		"An outfit can be planned for a day up to %d day from today",
+		"An outfit can be planned for a day up to %d days from today",
+		"Образ можно запланировать на срок до %d дня от сегодняшнего",
+		"Образ можно запланировать на срок до %d дней от сегодняшнего",
+		"Образ можно запланировать на срок до %d дней от сегодняшнего").N(outfits.PlanAhead),
+	outfits.PlanInThePast: i18n.T("O‘tgan kunga faqat kiyilgan obraz qo‘yiladi",
+		"Only a worn outfit can be put on a past day", "На прошедший день можно поставить только надетый образ"),
+	outfits.WornOutsideWindow: i18n.P("«Kiydim» faqat bugun va o‘tgan %d kun uchun belgilanadi",
+		"“I wore it” can be marked only for today and the past %d day",
+		"“I wore it” can be marked only for today and the past %d days",
+		"«Надето» можно отметить только за сегодня и последний %d день",
+		"«Надето» можно отметить только за сегодня и последние %d дня",
+		"«Надето» можно отметить только за сегодня и последние %d дней").N(outfits.WornBack),
+	outfits.NotSaved: i18n.T("Avval obrazni saqlang", "Save the outfit first", "Сначала сохраните образ"),
 }
 
 // calendarDayBody is a calendar day (CalendarDay).

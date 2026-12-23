@@ -13,6 +13,7 @@ import (
 	"lookly/internal/apierr"
 	"lookly/internal/auth"
 	"lookly/internal/catalog"
+	"lookly/internal/i18n"
 	"lookly/internal/legal"
 	"lookly/internal/platform"
 	"lookly/internal/session"
@@ -44,57 +45,106 @@ import (
 // or the error to answer with.
 type BodyRule func(raw []byte) (canonical []byte, err *apierr.Error)
 
-// Messages of the request schemas.
-const (
-	msgInvalidJSON        = "Yaroqsiz JSON"
+// Messages of the request schemas (the Uzbek ones are the Next.js API's).
+var (
+	msgInvalidJSON        = i18n.T("Yaroqsiz JSON", "Invalid JSON", "Некорректный JSON")
 	msgInvalidCredentials = accounts.MsgInvalidCredentials
-	msgInvalidEmail       = "Email noto‘g‘ri"
-	msgConsentOutdated    = "Foydalanish shartlari yangilangan. Ularni qayta ko‘rib chiqing va tasdiqlang."
-	msgConsentMissing     = "Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering."
-	msgReconsentMissing   = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering."
+	msgInvalidEmail       = i18n.T("Email noto‘g‘ri", "Invalid email", "Неверный email")
+	msgConsentOutdated    = i18n.T("Foydalanish shartlari yangilangan. Ularni qayta ko‘rib chiqing va tasdiqlang.",
+		"The Terms of Use have been updated. Please review and accept them again.",
+		"Условия использования обновлены. Ознакомьтесь с ними и подтвердите их снова.")
+	msgConsentMissing = i18n.T("Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.",
+		"To register, please accept the Terms of Use and the Privacy Policy.",
+		"Для регистрации примите Условия использования и Политику конфиденциальности.")
+	msgReconsentMissing = i18n.T("Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.",
+		"To continue, please accept the Terms of Use and the Privacy Policy.",
+		"Чтобы продолжить, примите Условия использования и Политику конфиденциальности.")
 
 	// The owner's rules (B9, brought forward on 2026-12-03).
-	msgNewPassword      = "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin."
-	msgGuardianConsent  = "Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
-	msgGuardianRenewed  = "Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak."
-	msgBirthDateInvalid = "Tug‘ilgan sana noto‘g‘ri."
+	msgNewPassword = i18n.T("Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.",
+		"The password must be at least 8 characters long and contain a letter and a digit.",
+		"Пароль должен содержать не менее 8 символов, включая букву и цифру.")
+	msgGuardianConsent = i18n.T("Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak.",
+		"To register, please accept the Terms of Use and the Privacy Policy. If you are under 18, your parent or guardian must agree.",
+		"Для регистрации примите Условия использования и Политику конфиденциальности. Если вам меньше 18 лет, нужно согласие родителя или опекуна.")
+	msgGuardianRenewed = i18n.T("Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering. 18 yoshdan kichik bo‘lsangiz, ota-onangiz yoki vasiyingiz rozi bo‘lishi kerak.",
+		"To continue, please accept the Terms of Use and the Privacy Policy. If you are under 18, your parent or guardian must agree.",
+		"Чтобы продолжить, примите Условия использования и Политику конфиденциальности. Если вам меньше 18 лет, нужно согласие родителя или опекуна.")
+	msgBirthDateInvalid = i18n.T("Tug‘ilgan sana noto‘g‘ri.", "The date of birth is not valid.", "Неверная дата рождения.")
 	// msgBirthDateTooYoung: a real birth date of someone under minimumAge.
-	msgBirthDateTooYoung = "Lookly’dan 13 yoshdan boshlab foydalanish mumkin."
+	msgBirthDateTooYoung = i18n.T("Lookly’dan 13 yoshdan boshlab foydalanish mumkin.",
+		"Lookly can be used from the age of 13.", "Пользоваться Lookly можно с 13 лет.")
 )
 
-// The validator's own messages (zod's Uzbek locale).
-func msgWrongType(expected, received string) string {
-	return fmt.Sprintf("Noto‘g‘ri kirish: kutilgan %s, qabul qilingan %s", expected, received)
+// noIssue is what a check returns for a value it accepts.
+var noIssue i18n.Text
+
+// The validator's own messages (zod's Uzbek locale, and the same shape in
+// English and Russian). A type is named by kindOf's word for it.
+var (
+	kindTexts = map[string]i18n.Text{
+		"string":    i18n.T("string", "string", "строка"),
+		"massiv":    i18n.T("massiv", "array", "массив"),
+		"raqam":     i18n.T("raqam", "number", "число"),
+		"boolean":   i18n.T("boolean", "boolean", "логическое значение"),
+		"object":    i18n.T("object", "object", "объект"),
+		"int":       i18n.T("int", "integer", "целое число"),
+		"number":    i18n.T("number", "number", "число"),
+		"null":      i18n.Same("null"),
+		"undefined": i18n.Same("undefined"),
+		"NaN":       i18n.Same("NaN"),
+	}
+	msgWrongTypeText = i18n.T("Noto‘g‘ri kirish: kutilgan %s, qabul qilingan %s",
+		"Invalid input: expected %s, received %s", "Неверный ввод: ожидался тип «%s», получен тип «%s»")
+	msgTooLongText = i18n.P("Juda katta: kutilgan string <=%d belgi bo‘lishi kerak",
+		"Too long: expected a string of at most %d character", "Too long: expected a string of at most %d characters",
+		"Слишком длинная строка: допускается не более %d символа", "Слишком длинная строка: допускается не более %d символов", "Слишком длинная строка: допускается не более %d символов")
+	msgTooShortText = i18n.P("Juda kichik: kutilgan string >=%d belgi bo‘lishi kerak",
+		"Too short: expected a string of at least %d character", "Too short: expected a string of at least %d characters",
+		"Слишком короткая строка: нужно не менее %d символа", "Слишком короткая строка: нужно не менее %d символов", "Слишком короткая строка: нужно не менее %d символов")
+	msgNotOneOfText = i18n.T("Noto‘g‘ri variant: quyidagilardan biri kutilgan %s",
+		"Invalid option: expected one of %s", "Недопустимое значение: ожидается одно из %s")
+	msgTooManyItemsText = i18n.P("Juda katta: kutilgan array <=%d element bo‘lishi kerak",
+		"Too many: expected a list of at most %d item", "Too many: expected a list of at most %d items",
+		"Слишком много элементов: допускается не более %d", "Слишком много элементов: допускается не более %d", "Слишком много элементов: допускается не более %d")
+	msgTooFewItemsText = i18n.P("Juda kichik: kutilgan array >=%d element bo‘lishi kerak",
+		"Too few: expected a list of at least %d item", "Too few: expected a list of at least %d items",
+		"Слишком мало элементов: нужно не менее %d", "Слишком мало элементов: нужно не менее %d", "Слишком мало элементов: нужно не менее %d")
+	msgTooSmallText = i18n.T("Juda kichik: kutilgan %s >=%d", "Too small: expected %s to be >=%d", "Слишком маленькое значение (%s): нужно >=%d")
+	msgTooBigText   = i18n.T("Juda katta: kutilgan %s <=%d", "Too big: expected %s to be <=%d", "Слишком большое значение (%s): нужно <=%d")
+)
+
+// kindText is the name of a type in the messages; a word kindOf does not
+// give is shown as it is.
+func kindText(kind string) i18n.Text {
+	if t, ok := kindTexts[kind]; ok {
+		return t
+	}
+	return i18n.Same(kind)
 }
 
-func msgTooLong(max int) string {
-	return fmt.Sprintf("Juda katta: kutilgan string <=%d belgi bo‘lishi kerak", max)
+func msgWrongType(expected, received string) i18n.Text {
+	return msgWrongTypeText.Format(kindText(expected), kindText(received))
 }
 
-func msgTooShort(min int) string {
-	return fmt.Sprintf("Juda kichik: kutilgan string >=%d belgi bo‘lishi kerak", min)
+func msgTooLong(max int) i18n.Text { return msgTooLongText.N(max) }
+
+func msgTooShort(min int) i18n.Text { return msgTooShortText.N(min) }
+
+func msgNotOneOf(allowed []string) i18n.Text {
+	return msgNotOneOfText.Format(`"` + strings.Join(allowed, `"|"`) + `"`)
 }
 
-func msgNotOneOf(allowed []string) string {
-	return `Noto‘g‘ri variant: quyidagilardan biri kutilgan "` + strings.Join(allowed, `"|"`) + `"`
-}
+func msgTooManyItems(max int) i18n.Text { return msgTooManyItemsText.N(max) }
 
-func msgTooManyItems(max int) string {
-	return fmt.Sprintf("Juda katta: kutilgan array <=%d element bo‘lishi kerak", max)
-}
-
-func msgTooFewItems(min int) string {
-	return fmt.Sprintf("Juda kichik: kutilgan array >=%d element bo‘lishi kerak", min)
-}
+func msgTooFewItems(min int) i18n.Text { return msgTooFewItemsText.N(min) }
 
 // kind is "number" or "int", as the validator names the limit it checked.
-func msgTooSmall(kind string, min int64) string {
-	return fmt.Sprintf("Juda kichik: kutilgan %s >=%d", kind, min)
+func msgTooSmall(kind string, min int64) i18n.Text {
+	return msgTooSmallText.Format(kindText(kind), min)
 }
 
-func msgTooBig(kind string, max int64) string {
-	return fmt.Sprintf("Juda katta: kutilgan %s <=%d", kind, max)
-}
+func msgTooBig(kind string, max int64) i18n.Text { return msgTooBigText.Format(kindText(kind), max) }
 
 // LoginBody is the body of POST /api/v1/auth/login.
 func LoginBody(raw []byte) ([]byte, *apierr.Error) {
@@ -108,7 +158,7 @@ func LoginBody(raw []byte) ([]byte, *apierr.Error) {
 		DeviceName *string `json:"deviceName,omitempty"`
 	}
 	out.Email, _ = v.text("email", textRule{checks: []check{email(msgInvalidCredentials)}})
-	out.Password, _ = v.text("password", textRule{checks: []check{minLength(1, msgInvalidCredentials), maxLength(200, "")}})
+	out.Password, _ = v.text("password", textRule{checks: []check{minLength(1, msgInvalidCredentials), maxLength(200)}})
 	out.DeviceName = v.optionalText("deviceName", deviceNameRule)
 	return v.result(out)
 }
@@ -133,16 +183,18 @@ func registerBody(raw []byte, now time.Time) ([]byte, *apierr.Error) {
 		GuardianConsent      bool    `json:"guardianConsent,omitempty"`
 		BirthDate            *string `json:"birthDate,omitempty"`
 		EmailCode            *string `json:"emailCode,omitempty"`
+		Language             *string `json:"language,omitempty"`
 	}
 	out.Email, _ = v.text("email", textRule{checks: []check{email(msgInvalidEmail)}})
 	out.Password, _ = v.text("password", newPasswordRule)
-	out.Name = v.optionalText("name", textRule{optional: true, checks: []check{minLength(1, ""), maxLength(60, "")}})
+	out.Name = v.optionalText("name", textRule{optional: true, checks: []check{minLength(1), maxLength(60)}})
 	out.DeviceName = v.optionalText("deviceName", deviceNameRule)
 	out.BirthDate = v.optionalText("birthDate", birthDateRule(now))
 	out.AcceptedLegalVersion, out.AgeConfirmed, out.GuardianConsent = v.consent(msgConsentMissing, msgGuardianConsent)
 	// The e-mail code (B9): its form is judged whenever it is sent; whether
 	// it is needed is the account service's rule (the owner's switch).
 	out.EmailCode = v.optionalText("emailCode", sixDigitsRule(true))
+	out.Language = v.language()
 	return v.result(out)
 }
 
@@ -180,14 +232,14 @@ func LogoutBody(raw []byte) ([]byte, *apierr.Error) {
 // true when it is sent; ageConfirmed ("I am 18 or older", which the
 // installed apps send) must be a boolean when it is sent; one of the two
 // must be true, or the box is asked for (guardian is that message).
-func (v *validation) consent(missing, guardian string) (version string, ageConfirmed, guardianConsent bool) {
+func (v *validation) consent(missing, guardian i18n.Text) (version string, ageConfirmed, guardianConsent bool) {
 	version, _ = v.text("acceptedLegalVersion", textRule{
 		typeMessage: missing,
-		checks: []check{maxLength(40, msgConsentOutdated), func(s string) string {
+		checks: []check{maxLength(40, msgConsentOutdated), func(s string) i18n.Text {
 			if s != legal.Version {
 				return msgConsentOutdated
 			}
-			return ""
+			return noIssue
 		}},
 	})
 	reported := false
@@ -254,7 +306,7 @@ func PasswordResetBody(raw []byte) ([]byte, *apierr.Error) {
 		Token    string `json:"token"`
 		Password string `json:"password"`
 	}
-	out.Token, _ = v.text("token", textRule{checks: []check{minLength(1, ""), maxLength(200, "")}})
+	out.Token, _ = v.text("token", textRule{checks: []check{minLength(1), maxLength(200)}})
 	out.Password, _ = v.text("password", newPasswordRule)
 	return v.result(out)
 }
@@ -297,16 +349,37 @@ func PasswordChangeBody(raw []byte) ([]byte, *apierr.Error) {
 		CurrentPassword string `json:"currentPassword"`
 		NewPassword     string `json:"newPassword"`
 	}
-	out.CurrentPassword, _ = v.text("currentPassword", textRule{checks: []check{minLength(1, accounts.MsgWrongCurrentPassword), maxLength(200, "")}})
+	out.CurrentPassword, _ = v.text("currentPassword", textRule{checks: []check{minLength(1, accounts.MsgWrongCurrentPassword), maxLength(200)}})
 	out.NewPassword, _ = v.text("newPassword", newPasswordRule)
 	return v.result(out)
 }
 
 // The values of the profile's own choices (the schema's, not the catalog's).
+// profileLanguages is preferences.language's list in the Next.js API's
+// order (its message names them so); appLanguages is the Language schema's.
 var (
 	profileGenders   = []string{"male", "female", "other", "unisex"}
 	profileLanguages = []string{"uz", "ru", "en"}
+	appLanguages     = []string{"uz", "en", "ru"}
 )
+
+// msgLanguageConflict: a profile change that names two languages.
+var msgLanguageConflict = i18n.T("language va preferences.language bir xil bo‘lishi kerak",
+	"language and preferences.language must be the same", "language и preferences.language должны совпадать")
+
+// language reads the optional member language (B10): one of the three.
+func (v *validation) language() *string {
+	raw, has := v.members["language"]
+	if !has {
+		return nil
+	}
+	value, ok := oneOf(raw, appLanguages)
+	if !ok {
+		v.report("language", msgNotOneOf(appLanguages))
+		return nil
+	}
+	return &value
+}
 
 const (
 	profileTextMax    = 60
@@ -327,7 +400,7 @@ func judgeProfilePatch(raw []byte, now time.Time) ([]byte, *apierr.Error) {
 		return nil, err
 	}
 	out := map[string]any{}
-	if name, present := v.text("name", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(profileTextMax, "")}}); present {
+	if name, present := v.text("name", textRule{optional: true, trim: true, checks: []check{minLength(1), maxLength(profileTextMax)}}); present {
 		out["name"] = name
 	}
 	if isNull(v.members["birthDate"]) {
@@ -361,6 +434,16 @@ func judgeProfilePatch(raw []byte, now time.Time) ([]byte, *apierr.Error) {
 		p.choice(section, "language", profileLanguages, false)
 		out["preferences"] = section
 	}
+	// The language (B10), also preferences.language: two that differ are
+	// refused, as the change could not keep both.
+	if language := v.language(); language != nil {
+		out["language"] = *language
+		if preferences, ok := out["preferences"].(map[string]any); ok {
+			if other, named := preferences["language"]; named && other != *language {
+				v.report("language", msgLanguageConflict)
+			}
+		}
+	}
 	return v.result(out)
 }
 
@@ -368,12 +451,12 @@ func judgeProfilePatch(raw []byte, now time.Time) ([]byte, *apierr.Error) {
 // letter and a digit (auth.AcceptableNewPassword), at most 200. (The
 // 72-byte limit of the hash is the account service's rule.) Sign-in never
 // applies it: passwords set before the rule keep working.
-var newPasswordRule = textRule{checks: []check{func(s string) string {
+var newPasswordRule = textRule{checks: []check{func(s string) i18n.Text {
 	if !auth.AcceptableNewPassword(s) {
 		return msgNewPassword
 	}
-	return ""
-}, maxLength(200, "")}}
+	return noIssue
+}, maxLength(200)}}
 
 // Birth dates (owner decisions, 2026-11-27 and 2026-12-03): optional; one
 // that is given must be of someone at least minimumAge years old. The date
@@ -393,14 +476,14 @@ const (
 // refused with its own message.
 func birthDateRule(now time.Time) textRule {
 	today := platform.TashkentWall(now).Format(time.DateOnly)
-	return textRule{optional: true, typeMessage: msgBirthDateInvalid, checks: []check{func(s string) string {
+	return textRule{optional: true, typeMessage: msgBirthDateInvalid, checks: []check{func(s string) i18n.Text {
 		if !ValidBirthDate(s, today) {
 			return msgBirthDateInvalid
 		}
 		if !OldEnough(s, today) {
 			return msgBirthDateTooYoung
 		}
-		return ""
+		return noIssue
 	}}}
 }
 
@@ -438,11 +521,11 @@ func OldEnough(birth, today string) bool {
 }
 
 // deviceNameRule: trimmed first, then at most the session protocol's limit.
-var deviceNameRule = textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(session.DeviceNameMax, "")}}
+var deviceNameRule = textRule{optional: true, trim: true, checks: []check{minLength(1), maxLength(session.DeviceNameMax)}}
 
 // refreshTokenRule: at most the longest token the session protocol looks up.
 func refreshTokenRule(optional bool) textRule {
-	return textRule{optional: optional, checks: []check{minLength(1, ""), maxLength(session.RefreshTokenMaxLength, "")}}
+	return textRule{optional: optional, checks: []check{minLength(1), maxLength(session.RefreshTokenMaxLength)}}
 }
 
 // validation collects what is wrong with an object body, in schema order.
@@ -478,7 +561,7 @@ func readObject(raw []byte) (*validation, *apierr.Error) {
 
 // report records a problem with the member name (or with one of its items:
 // "name.3").
-func (v *validation) report(name, message string) {
+func (v *validation) report(name string, message i18n.Text) {
 	*v.issues = append(*v.issues, apierr.Detail{Path: v.prefix + name, Message: message})
 }
 
@@ -521,7 +604,7 @@ func (v *validation) nullableText(out map[string]any, name string, max int) {
 		out[name] = nil
 		return
 	}
-	if value, present := v.text(name, textRule{optional: true, dropNUL: true, trim: true, checks: []check{maxLength(max, "")}}); present {
+	if value, present := v.text(name, textRule{optional: true, dropNUL: true, trim: true, checks: []check{maxLength(max)}}); present {
 		out[name] = value
 	}
 }
@@ -648,12 +731,12 @@ func oneOf(raw json.RawMessage, allowed []string) (string, bool) {
 
 func isNull(raw json.RawMessage) bool { return raw != nil && kindOf(raw) == "null" }
 
-// check returns what is wrong with a string, or "".
-type check func(s string) string
+// check returns what is wrong with a string, or noIssue.
+type check func(s string) i18n.Text
 
 type textRule struct {
 	optional    bool
-	typeMessage string // for a missing or mistyped member; "" for the validator's own
+	typeMessage i18n.Text // for a missing or mistyped member; zero for the validator's own
 	trim        bool
 	// dropNUL removes U+0000, which PostgreSQL text cannot hold, before the
 	// trim and the checks: for free text (a name, a note, a search).
@@ -672,7 +755,7 @@ func (v *validation) text(name string, rule textRule) (value string, present boo
 	}
 	if kind != "string" {
 		message := rule.typeMessage
-		if message == "" {
+		if message == noIssue {
 			message = msgWrongType("string", kind)
 		}
 		v.report(name, message)
@@ -689,7 +772,7 @@ func (v *validation) text(name string, rule textRule) (value string, present boo
 		value = strings.TrimFunc(value, isJSWhiteSpace)
 	}
 	for _, c := range rule.checks {
-		if message := c(value); message != "" {
+		if message := c(value); message != noIssue {
 			v.report(name, message)
 		}
 	}
@@ -705,49 +788,56 @@ func (v *validation) optionalText(name string, rule textRule) *string {
 
 // msgIDCharacter is the refusal of an id (or a cursor, which is one) with
 // a character no stored id has.
-const msgIDCharacter = "Identifikatorda ruxsat etilmagan belgi bor."
+var msgIDCharacter = i18n.T("Identifikatorda ruxsat etilmagan belgi bor.",
+	"The identifier contains a character that is not allowed.", "Идентификатор содержит недопустимый символ.")
 
 // noNUL refuses U+0000 in an id: PostgreSQL text cannot hold it, so the
 // lookup would fail (a 500) rather than find nothing. Free text loses the
 // character instead (textRule.dropNUL, or the service that stores it).
-func noNUL(s string) string {
+func noNUL(s string) i18n.Text {
 	if strings.ContainsRune(s, 0) {
 		return msgIDCharacter
 	}
-	return ""
+	return noIssue
 }
 
-func minLength(n int, message string) check {
-	if message == "" {
-		message = msgTooShort(n)
+// minLength: at least n characters; the message, when given, replaces the
+// validator's own.
+func minLength(n int, message ...i18n.Text) check {
+	m := msgTooShort(n)
+	if len(message) > 0 {
+		m = message[0]
 	}
-	return func(s string) string {
+	return func(s string) i18n.Text {
 		if utf16Length(s) < n {
-			return message
+			return m
 		}
-		return ""
+		return noIssue
 	}
 }
 
-func maxLength(n int, message string) check {
-	if message == "" {
-		message = msgTooLong(n)
+// maxLength: at most n characters; the message, when given, replaces the
+// validator's own.
+func maxLength(n int, message ...i18n.Text) check {
+	m := msgTooLong(n)
+	if len(message) > 0 {
+		m = message[0]
 	}
-	return func(s string) string {
+	return func(s string) i18n.Text {
 		if utf16Length(s) > n {
-			return message
+			return m
 		}
-		return ""
+		return noIssue
 	}
 }
 
 // The validator's email rule: the contract's pattern (platform.ValidEmail).
-func email(message string) check {
-	return func(s string) string {
+func email(message i18n.Text) check {
+	return func(s string) i18n.Text {
 		if !platform.ValidEmail(s) {
 			return message
 		}
-		return ""
+		return noIssue
 	}
 }
 

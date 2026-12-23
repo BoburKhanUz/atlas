@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 )
 
 // The request rule of POST /api/v1/client-errors: the Next.js
@@ -14,8 +15,9 @@ import (
 const (
 	clientReportsMin = 1
 	clientReportsMax = 10
-	msgNotADateTime  = "Noto‘g‘ri ISO sana va vaqti"
 )
+
+var msgNotADateTime = i18n.T("Noto‘g‘ri ISO sana va vaqti", "Invalid ISO date and time", "Неверные дата и время в формате ISO")
 
 var (
 	clientPlatforms = []string{"android", "ios", "web"}
@@ -75,9 +77,9 @@ func (v *validation) clientReport() map[string]any {
 	}
 	required("platform", clientPlatforms)
 	text := func(t clientText) {
-		checks := []check{maxLength(t.max, "")}
+		checks := []check{maxLength(t.max)}
 		if t.min > 0 {
-			checks = []check{minLength(t.min, ""), maxLength(t.max, "")}
+			checks = []check{minLength(t.min), maxLength(t.max)}
 		}
 		if value, ok := v.text(t.name, textRule{optional: t.optional, checks: checks}); ok {
 			out[t.name] = value
@@ -91,11 +93,11 @@ func (v *validation) clientReport() map[string]any {
 	text(clientText{name: "message", max: 1000})
 	text(clientText{name: "stack", max: 4000, optional: true})
 	text(clientText{name: "route", max: 200, optional: true})
-	if at, ok := v.text("occurredAt", textRule{optional: true, checks: []check{func(s string) string {
+	if at, ok := v.text("occurredAt", textRule{optional: true, checks: []check{func(s string) i18n.Text {
 		if !isoDateTime.MatchString(s) {
 			return msgNotADateTime
 		}
-		return ""
+		return noIssue
 	}}}); ok && isoDateTime.MatchString(at) {
 		out["occurredAt"] = rfc3339(at)
 	}

@@ -242,6 +242,7 @@ var routes = map[string]routeRule{
 	"GET /api/v1/app/version":                   {access: public, versionExempt: true, maintenanceExempt: true}, // tells an old app what it needs
 	"GET /api/v1/app/support":                   {access: public, maintenanceExempt: true},                      // the "About and help" contacts: the same for everyone
 	"GET /api/v1/app/landing":                   {access: public, versionExempt: true, maintenanceExempt: true}, // the website's store links
+	"GET /api/v1/app/language":                  {access: public, versionExempt: true, maintenanceExempt: true}, // the first screen's language, before anything else
 
 	// The admin panel (B8): its sign-in is public, the rest needs the admin
 	// cookie of a signed-in admin. The panel is a web page, not the mobile

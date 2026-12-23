@@ -3,6 +3,7 @@
 //
 
 // ignore_for_file: unused_element
+import 'package:atlas_api/src/model/language.dart';
 import 'package:atlas_api/src/model/date.dart';
 import 'package:atlas_api/src/model/profile_patch_request_preferences.dart';
 import 'package:atlas_api/src/model/profile_patch_request_profile.dart';
@@ -18,6 +19,7 @@ part 'profile_patch_request.g.dart';
 /// * [preferences]
 /// * [profile]
 /// * [birthDate]
+/// * [language] - The user's language (B10); the same as preferences.language, which keeps working. A request that sends both with different values is refused with VALIDATION_ERROR on field `language`, and nothing is saved.
 @BuiltValue()
 abstract class ProfilePatchRequest implements Built<ProfilePatchRequest, ProfilePatchRequestBuilder> {
   @BuiltValueField(wireName: r'name')
@@ -31,6 +33,11 @@ abstract class ProfilePatchRequest implements Built<ProfilePatchRequest, Profile
 
   @BuiltValueField(wireName: r'birthDate')
   Date? get birthDate;
+
+  /// The user's language (B10); the same as preferences.language, which keeps working. A request that sends both with different values is refused with VALIDATION_ERROR on field `language`, and nothing is saved.
+  @BuiltValueField(wireName: r'language')
+  Language? get language;
+  // enum languageEnum {  uz,  en,  ru,  };
 
   ProfilePatchRequest._();
 
@@ -70,6 +77,10 @@ class _$ProfilePatchRequestSerializer implements PrimitiveSerializer<ProfilePatc
     if (object.birthDate != null) {
       yield r'birthDate';
       yield serializers.serialize(object.birthDate, specifiedType: const FullType.nullable(Date));
+    }
+    if (object.language != null) {
+      yield r'language';
+      yield serializers.serialize(object.language, specifiedType: const FullType(Language));
     }
   }
 
@@ -116,6 +127,10 @@ class _$ProfilePatchRequestSerializer implements PrimitiveSerializer<ProfilePatc
           final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(Date)) as Date?;
           if (valueDes == null) continue;
           result.birthDate = valueDes;
+          break;
+        case r'language':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(Language)) as Language;
+          result.language = valueDes;
           break;
         default:
           unhandled.add(key);

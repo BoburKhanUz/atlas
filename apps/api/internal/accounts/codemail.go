@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"lookly/internal/i18n"
 	"lookly/internal/mail"
 	"lookly/internal/platform"
 	"lookly/internal/store"
@@ -32,22 +33,34 @@ func codeMessage(to, subject string, paragraphs []string) mail.Message {
 	return mail.Message{To: to, Subject: subject, Text: strings.Join(paragraphs, "\n\n"), HTML: strings.Join(html, "\n")}
 }
 
-// RegisterCodeEmail is the registration code's message (Uzbek,
-// docs/plan/B9-email.md). It names no one: only the code is personal.
-func RegisterCodeEmail(to, code string) mail.Message {
-	return codeMessage(to, "Lookly: tasdiqlash kodi", []string{
-		"Salom!",
-		"Lookly’da ro‘yxatdan o‘tish uchun kodingiz: " + code,
-		"Kod 10 daqiqa amal qiladi. Agar siz ro‘yxatdan o‘tmagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring.",
+// The code messages' texts (the Uzbek ones are docs/plan/B9-email.md's).
+var (
+	mailHello           = i18n.T("Salom!", "Hello!", "Здравствуйте!")
+	registerCodeSubject = i18n.T("Lookly: tasdiqlash kodi", "Lookly: your confirmation code", "Lookly: код подтверждения")
+	registerCodeLine    = i18n.T("Lookly’da ro‘yxatdan o‘tish uchun kodingiz: %s",
+		"Your code to sign up for Lookly: %s", "Ваш код для регистрации в Lookly: %s")
+	registerCodeNote = i18n.T("Kod 10 daqiqa amal qiladi. Agar siz ro‘yxatdan o‘tmagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring.",
+		"The code is valid for 10 minutes. If you did not sign up, please ignore this email.",
+		"Код действует 10 минут. Если вы не регистрировались, просто проигнорируйте это письмо.")
+	resetCodeSubject = i18n.T("Lookly: parolni tiklash kodi", "Lookly: password reset code", "Lookly: код для сброса пароля")
+	resetCodeLine    = i18n.T("Parolingizni tiklash uchun kod: %s", "Your password reset code: %s", "Код для сброса пароля: %s")
+	resetCodeNote    = i18n.T("Kod 10 daqiqa amal qiladi. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring: parolingiz o‘zgarmaydi.",
+		"The code is valid for 10 minutes. If you did not ask for it, please ignore this email: your password will not change.",
+		"Код действует 10 минут. Если вы его не запрашивали, проигнорируйте это письмо: ваш пароль не изменится.")
+)
+
+// RegisterCodeEmail is the registration code's message in lang
+// (docs/plan/B9-email.md, B10). It names no one: only the code is personal.
+func RegisterCodeEmail(to, code string, lang i18n.Lang) mail.Message {
+	return codeMessage(to, registerCodeSubject.In(lang), []string{
+		mailHello.In(lang), registerCodeLine.Format(code).In(lang), registerCodeNote.In(lang),
 	})
 }
 
 // ResetCodeEmail is the password reset code's message (as above).
-func ResetCodeEmail(to, code string) mail.Message {
-	return codeMessage(to, "Lookly: parolni tiklash kodi", []string{
-		"Salom!",
-		"Parolingizni tiklash uchun kod: " + code,
-		"Kod 10 daqiqa amal qiladi. Agar siz so‘ramagan bo‘lsangiz, bu xatni e’tiborsiz qoldiring: parolingiz o‘zgarmaydi.",
+func ResetCodeEmail(to, code string, lang i18n.Lang) mail.Message {
+	return codeMessage(to, resetCodeSubject.In(lang), []string{
+		mailHello.In(lang), resetCodeLine.Format(code).In(lang), resetCodeNote.In(lang),
 	})
 }
 
@@ -89,11 +102,12 @@ func (m *CodeMailer) unsent(ctx context.Context, kind, codeID, hash string) {
 }
 
 // SendRegisterCode makes a code for the registration code row codeID,
-// stores its hash (replacing the earlier code) and mails it. It does
+// stores its hash (replacing the earlier code) and mails it in lang, the
+// language of the request (Uzbek for a job queued without one). It does
 // nothing for a row that is gone, an address that has an account by now,
 // or a request that waited too long. An error means the code it made does
 // not work and was not sent: the job is tried again.
-func (m *CodeMailer) SendRegisterCode(ctx context.Context, codeID string, requestedAt time.Time) error {
+func (m *CodeMailer) SendRegisterCode(ctx context.Context, codeID string, lang i18n.Lang, requestedAt time.Time) error {
 	if codeID == "" || m.stale(ctx, "registration code", requestedAt) {
 		return nil
 	}
@@ -123,7 +137,7 @@ func (m *CodeMailer) SendRegisterCode(ctx context.Context, codeID string, reques
 	} else if err != nil {
 		return fmt.Errorf("store registration code %s: %w", codeID, err)
 	}
-	if err := m.sender.Send(ctx, RegisterCodeEmail(email, code)); err != nil {
+	if err := m.sender.Send(ctx, RegisterCodeEmail(email, code, lang)); err != nil {
 		m.unsent(ctx, "registration code", codeID, hash)
 		return fmt.Errorf("send registration code %s: %w", codeID, mail.HideRecipient(err, email))
 	}
@@ -132,7 +146,8 @@ func (m *CodeMailer) SendRegisterCode(ctx context.Context, codeID string, reques
 }
 
 // SendResetCode makes a password reset code for the user, stores its hash
-// (replacing the user's earlier code) and mails it. It does nothing for no
+// (replacing the user's earlier code) and mails it in the user's language.
+// It does nothing for no
 // user (a request for an address without an account), an account that is
 // gone or has no e-mail, and a request that waited too long. An error
 // means the code it made does not work and was not sent: the job is tried
@@ -154,6 +169,12 @@ func (m *CodeMailer) SendResetCode(ctx context.Context, userID string, requested
 	if user.Email == nil {
 		return nil // never found by the request's look-up
 	}
+	lang, err := userLang(ctx, q, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil // deleted between the two statements
+	} else if err != nil {
+		return err
+	}
 	code, err := newCode()
 	if err != nil {
 		return err
@@ -168,10 +189,23 @@ func (m *CodeMailer) SendResetCode(ctx context.Context, userID string, requested
 	} else if err != nil {
 		return fmt.Errorf("store the reset code of user %s: %w", userID, err)
 	}
-	if err := m.sender.Send(ctx, ResetCodeEmail(*user.Email, code)); err != nil {
+	if err := m.sender.Send(ctx, ResetCodeEmail(*user.Email, code, lang)); err != nil {
 		m.unsent(ctx, "password reset code", codeID, hash)
 		return fmt.Errorf("send the reset code of user %s: %w", userID, mail.HideRecipient(err, *user.Email))
 	}
 	m.log.InfoContext(ctx, "password reset code sent", "userId", userID)
 	return nil
+}
+
+// userLang is the user's stored language (B10), Uzbek for a value the
+// server does not speak. pgx.ErrNoRows: the account is gone.
+func userLang(ctx context.Context, q *store.Queries, userID string) (i18n.Lang, error) {
+	stored, err := q.UserLanguage(ctx, userID)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return "", err
+		}
+		return "", fmt.Errorf("load the language of user %s: %w", userID, err)
+	}
+	return storedLang(i18n.Lang(stored)), nil
 }

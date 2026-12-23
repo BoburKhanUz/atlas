@@ -8,19 +8,28 @@ import (
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
 	"lookly/internal/appversion"
+	"lookly/internal/i18n"
 )
 
 // Messages of the mobile app's settings (Tizim sozlamalari: Mobil ilova,
 // Texnik tanaffus; docs/plan/P0-app-policy.md).
-const (
-	msgSettingVersion = "Versiya 1.2.0 ko‘rinishida bo‘lsin (har bir qism 0–9999, build raqamisiz)"
-	msgSettingBuild   = "Build raqami 1 dan 999 999 999 gacha butun son bo‘lsin"
-	msgSettingNotes   = "Yangilanish izohi 500 belgidan oshmasin"
-	msgSettingForce   = "Majburiy yangilash yoqilgan yoki o‘chirilgan bo‘lsin"
-	msgSettingMessage = "Xabar 300 belgidan oshmasin"
-	msgSettingEnabled = "Tanaffus yoqilgan yoki o‘chirilgan bo‘lsin"
-	msgFeatureSwitch  = "Yoqilgan yoki o‘chirilgan bo‘lsin"
-	msgSettingTime    = "Vaqt to‘liq sana va vaqt bo‘lsin (masalan, 2026-12-10T21:00:00Z)"
+var (
+	msgSettingVersion = i18n.T("Versiya 1.2.0 ko‘rinishida bo‘lsin (har bir qism 0–9999, build raqamisiz)",
+		"The version must look like 1.2.0 (each part 0–9999, without the build number)",
+		"Версия должна иметь вид 1.2.0 (каждая часть 0–9999, без номера сборки)")
+	msgSettingBuild = i18n.T("Build raqami 1 dan 999 999 999 gacha butun son bo‘lsin",
+		"The build number must be a whole number from 1 to 999 999 999", "Номер сборки должен быть целым числом от 1 до 999 999 999")
+	msgSettingNotes = i18n.T("Yangilanish izohi 500 belgidan oshmasin",
+		"The release notes must not exceed 500 characters", "Описание обновления не должно превышать 500 символов")
+	msgSettingForce = i18n.T("Majburiy yangilash yoqilgan yoki o‘chirilgan bo‘lsin",
+		"The forced update must be on or off", "Обязательное обновление должно быть включено или выключено")
+	msgSettingMessage = i18n.T("Xabar 300 belgidan oshmasin", "The message must not exceed 300 characters", "Сообщение не должно превышать 300 символов")
+	msgSettingEnabled = i18n.T("Tanaffus yoqilgan yoki o‘chirilgan bo‘lsin",
+		"The maintenance mode must be on or off", "Режим технических работ должен быть включён или выключен")
+	msgFeatureSwitch = i18n.T("Yoqilgan yoki o‘chirilgan bo‘lsin", "Must be on or off", "Должно быть включено или выключено")
+	msgSettingTime   = i18n.T("Vaqt to‘liq sana va vaqt bo‘lsin (masalan, 2026-12-10T21:00:00Z)",
+		"The time must be a full date and time (for example, 2026-12-10T21:00:00Z)",
+		"Время должно быть полной датой и временем (например, 2026-12-10T21:00:00Z)")
 )
 
 // version reads a required member that is a version x.y.z or null (an
@@ -52,7 +61,7 @@ func (v *validation) version(out map[string]any, name string) {
 // settingText reads a required member that is a text of at most max
 // characters or null (an empty text is null too) into out, trimmed, by the
 // rule the setting is stored with.
-func (v *validation) settingText(out map[string]any, name, key string, max int, message string) {
+func (v *validation) settingText(out map[string]any, name, key string, max int, message i18n.Text) {
 	raw, has := v.members[name]
 	if !has || isNull(raw) {
 		if !has {
@@ -77,7 +86,7 @@ func (v *validation) settingText(out map[string]any, name, key string, max int, 
 }
 
 // requiredBoolean reads a member that must be true or false into out.
-func (v *validation) requiredBoolean(out map[string]any, name, message string) {
+func (v *validation) requiredBoolean(out map[string]any, name string, message i18n.Text) {
 	raw, has := v.members[name]
 	if !has || kindOf(raw) != "boolean" {
 		v.report(name, message)

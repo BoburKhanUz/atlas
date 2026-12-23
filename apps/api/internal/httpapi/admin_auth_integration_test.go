@@ -235,7 +235,7 @@ func TestAdminFirstSignInAddsTheAuthenticator(t *testing.T) {
 
 	// A wrong code is a validation error on "code".
 	wrong := a.adminCode(signIn.Value, otherCode(authenticatorCode(t, key, a.adminNow())))
-	wantError(t, wrong, http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
+	wantError(t, wrong, http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode.String())
 	if paths := detailPaths(wrong); len(paths) != 1 || paths[0] != "code" {
 		t.Errorf("details %v, want [code]", paths)
 	}
@@ -260,7 +260,7 @@ func TestAdminFirstSignInAddsTheAuthenticator(t *testing.T) {
 	}
 
 	// The sign-in token is worth nothing after the code (no fixation).
-	wantError(t, a.adminCode(signIn.Value, authenticatorCode(t, key, a.adminNow())), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgSignInExpired)
+	wantError(t, a.adminCode(signIn.Value, authenticatorCode(t, key, a.adminNow())), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgSignInExpired.String())
 	wantError(t, a.adminMe(signIn.Value), http.StatusUnauthorized, "UNAUTHORIZED", "")
 
 	me := a.adminMe(session.Value)
@@ -276,7 +276,7 @@ func TestAdminFirstSignInAddsTheAuthenticator(t *testing.T) {
 	if again.status != http.StatusOK || again.body["step"] != "code" || again.body["enrolment"] != nil {
 		t.Fatalf("second login: %d %s", again.status, again.raw)
 	}
-	wantError(t, a.adminCode(again.cookies[httpapi.AdminCookie].Value, used), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
+	wantError(t, a.adminCode(again.cookies[httpapi.AdminCookie].Value, used), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode.String())
 	a.adminLater(30 * time.Second)
 	if next := a.adminCode(again.cookies[httpapi.AdminCookie].Value, authenticatorCode(t, key, a.adminNow())); next.status != http.StatusOK {
 		t.Fatalf("code of the next step: %d %s", next.status, next.raw)
@@ -351,7 +351,7 @@ func TestAdminSignInRefusesUnknownWrongAndDisabledAlike(t *testing.T) {
 	for _, c := range cases {
 		mark := a.hasher.comparisons()
 		got := a.adminLogin(c.email, c.password)
-		wantError(t, got, http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgInvalidCredentials)
+		wantError(t, got, http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgInvalidCredentials.String())
 		if got.cookies[httpapi.AdminCookie] != nil {
 			t.Errorf("%s: a refusal set the admin cookie", c.name)
 		}
@@ -361,7 +361,7 @@ func TestAdminSignInRefusesUnknownWrongAndDisabledAlike(t *testing.T) {
 	}
 	// A user's account is not an admin's.
 	user := a.webLogin()
-	wantError(t, a.adminLogin(user.email, password), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgInvalidCredentials)
+	wantError(t, a.adminLogin(user.email, password), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgInvalidCredentials.String())
 
 	rows := a.adminAudit()[2:] // after the two created by the command
 	want := []auditRow{
@@ -432,12 +432,12 @@ func TestAdminSignInEndsAfterFiveWrongCodes(t *testing.T) {
 	right := authenticatorCode(t, key, a.adminNow())
 	wrong := otherCode(right)
 	for i := 1; i < admin.MaxCodeAttempts; i++ {
-		wantError(t, a.adminCode(token, wrong), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
+		wantError(t, a.adminCode(token, wrong), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode.String())
 	}
-	wantError(t, a.adminCode(token, wrong), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgTooManyCodes)
+	wantError(t, a.adminCode(token, wrong), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgTooManyCodes.String())
 	// The sign-in is over; a code for it costs no attempt.
 	for i := 0; i < 3; i++ {
-		wantError(t, a.adminCode(token, right), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgSignInExpired)
+		wantError(t, a.adminCode(token, right), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgSignInExpired.String())
 	}
 	rows := a.adminAudit()
 	if last := rows[len(rows)-1]; last.action != admin.ActionSignInFailed || last.details != `{"reason": "codes"}` {
@@ -463,10 +463,10 @@ func TestWrongCodesCountAgainstTheSignInLimit(t *testing.T) {
 	second := a.adminLogin(adminEmail, adminPassword).cookies[httpapi.AdminCookie].Value
 	wrong := otherCode(authenticatorCode(t, key, a.adminNow()))
 	for i := 0; i < 3; i++ {
-		wantError(t, a.adminCode(first, wrong), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
+		wantError(t, a.adminCode(first, wrong), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode.String())
 	}
 	for i := 0; i < 2; i++ {
-		wantError(t, a.adminCode(second, wrong), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
+		wantError(t, a.adminCode(second, wrong), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode.String())
 	}
 	limited := a.adminCode(second, authenticatorCode(t, key, a.adminNow()))
 	wantError(t, limited, http.StatusTooManyRequests, "RATE_LIMITED", "")
@@ -515,14 +515,14 @@ func TestOnlyTheLastEnrolmentWorks(t *testing.T) {
 	}
 	// The first QR code was replaced: its codes are wrong, in either sign-in.
 	wantError(t, a.adminCode(first.cookies[httpapi.AdminCookie].Value, authenticatorCode(t, firstKey, a.adminNow())),
-		http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
+		http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode.String())
 	if got := a.adminCode(second.cookies[httpapi.AdminCookie].Value, authenticatorCode(t, secondKey, a.adminNow())); got.status != http.StatusOK {
 		t.Fatalf("the last enrolment: %d %s", got.status, got.raw)
 	}
 	// Confirmed: the other sign-in cannot enrol over it.
 	a.adminLater(30 * time.Second)
 	wantError(t, a.adminCode(first.cookies[httpapi.AdminCookie].Value, authenticatorCode(t, secondKey, a.adminNow())),
-		http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
+		http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode.String())
 }
 
 // rotated is the admin sign-in on the same database under other keys.
@@ -652,10 +652,10 @@ func TestAdminSignInWaitsFiveMinutesForTheCode(t *testing.T) {
 	a.adminLater(30 * time.Second)
 	token := a.adminLogin(adminEmail, adminPassword).cookies[httpapi.AdminCookie].Value
 	a.adminLater(admin.SignInTTL)
-	wantError(t, a.adminCode(token, authenticatorCode(t, key, a.adminNow())), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgSignInExpired)
+	wantError(t, a.adminCode(token, authenticatorCode(t, key, a.adminNow())), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgSignInExpired.String())
 	// No cookie at all: the same refusal.
 	got := a.do(call{path: "/api/admin/v1/auth/code", body: map[string]any{"code": "123456"}})
-	wantError(t, got, http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgSignInExpired)
+	wantError(t, got, http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgSignInExpired.String())
 }
 
 func TestAdminSessionEndsWhenIdleAndAfterTwelveHours(t *testing.T) {
@@ -717,7 +717,7 @@ func TestAdminSignOut(t *testing.T) {
 	a.adminLater(30 * time.Second)
 	pending := a.adminLogin(adminEmail, adminPassword).cookies[httpapi.AdminCookie].Value
 	a.do(call{path: "/api/admin/v1/auth/logout", cookies: adminCookies(pending)})
-	wantError(t, a.adminCode(pending, authenticatorCode(t, key, a.adminNow())), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgSignInExpired)
+	wantError(t, a.adminCode(pending, authenticatorCode(t, key, a.adminNow())), http.StatusUnauthorized, "UNAUTHORIZED", admin.MsgSignInExpired.String())
 
 	want := []string{admin.ActionCreatedByCommand, admin.ActionTwoFactorSet, admin.ActionSignedIn, admin.ActionSignedOut}
 	if got := a.actions(); strings.Join(got, ",") != strings.Join(want, ",") {
@@ -759,7 +759,7 @@ func TestAdminPasswordChangeEndsTheOtherSessions(t *testing.T) {
 	}
 	wantError(t, a.adminMe(there), http.StatusUnauthorized, "UNAUTHORIZED", "")
 	// The code was used; the same code does not change it again.
-	wantError(t, change(here, newPassword, "Uchinchi-parol-2028", code), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
+	wantError(t, change(here, newPassword, "Uchinchi-parol-2028", code), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode.String())
 
 	wantError(t, a.adminLogin(adminEmail, adminPassword), http.StatusUnauthorized, "UNAUTHORIZED", "")
 	a.adminSignIn(adminEmail, newPassword, key)
@@ -812,7 +812,7 @@ func TestAdminSessionEndsWhenTheAdminIsDisabledOrReset(t *testing.T) {
 		t.Error("the reset kept the old authenticator")
 	}
 	a.adminLater(30 * time.Second)
-	wantError(t, a.adminCode(login.cookies[httpapi.AdminCookie].Value, authenticatorCode(t, key, a.adminNow())), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode)
+	wantError(t, a.adminCode(login.cookies[httpapi.AdminCookie].Value, authenticatorCode(t, key, a.adminNow())), http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgWrongCode.String())
 }
 
 func TestTheAdminAPINeedsAnAdminSession(t *testing.T) {

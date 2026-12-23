@@ -19,6 +19,7 @@ import (
 	"lookly/internal/contracttest"
 	"lookly/internal/httpapi"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 )
 
 // fakeServer answers GetHealth with whatever the test needs. The other
@@ -157,7 +158,7 @@ func TestUnknownRouteOrMethodIsNotFound(t *testing.T) {
 			t.Errorf("%s %s: status %d", tc.method, tc.target, w.Code)
 			continue
 		}
-		if e := decodeEnvelope(t, w); e.Code != "NOT_FOUND" || e.Error != apierr.NotFound.Message() {
+		if e := decodeEnvelope(t, w); e.Code != "NOT_FOUND" || e.Error != apierr.NotFound.Message().String() {
 			t.Errorf("%s %s: %+v", tc.method, tc.target, e)
 		}
 	}
@@ -170,7 +171,7 @@ func TestErrorsFromAServiceUseTheEnvelope(t *testing.T) {
 	}})
 	w := do(h, http.MethodGet, "/api/health", nil, nil)
 	e := decodeEnvelope(t, w)
-	if w.Code != http.StatusForbidden || e.Code != "CONSENT_REQUIRED" || e.Error != apierr.ConsentRequired.Message() {
+	if w.Code != http.StatusForbidden || e.Code != "CONSENT_REQUIRED" || e.Error != apierr.ConsentRequired.Message().String() {
 		t.Fatalf("%d %+v", w.Code, e)
 	}
 	for _, line := range l.lines(t) {
@@ -182,12 +183,60 @@ func TestErrorsFromAServiceUseTheEnvelope(t *testing.T) {
 
 func TestValidationDetailsAreSent(t *testing.T) {
 	t.Parallel()
+	long := i18n.T("Ism juda uzun", "The name is too long", "Имя слишком длинное")
 	h, _ := newHandler(t, fakeServer{health: func(context.Context) (contract.GetHealthResponseObject, error) {
-		return nil, apierr.Validation("Ism juda uzun", apierr.Detail{Path: "name", Message: "Ism juda uzun"})
+		return nil, apierr.Validation(long, apierr.Detail{Path: "name", Message: long})
 	}})
 	w := do(h, http.MethodGet, "/api/health", nil, nil)
 	e := decodeEnvelope(t, w)
-	if w.Code != 400 || e.Code != "VALIDATION_ERROR" || len(e.Details) != 1 || e.Details[0].Path != "name" {
+	if w.Code != 400 || e.Code != "VALIDATION_ERROR" || len(e.Details) != 1 || e.Details[0].Path != "name" ||
+		e.Error != "Ism juda uzun" || e.Details[0].Message != "Ism juda uzun" {
+		t.Fatalf("%d %+v", w.Code, e)
+	}
+}
+
+// TestAnErrorIsInTheRequestsLanguage (B10): Accept-Language picks the
+// language of the message and of the details; the code and the status do
+// not change, and a request without a language of the three is in Uzbek.
+func TestAnErrorIsInTheRequestsLanguage(t *testing.T) {
+	t.Parallel()
+	long := i18n.T("Ism juda uzun", "The name is too long", "Имя слишком длинное")
+	h, _ := newHandler(t, fakeServer{health: func(ctx context.Context) (contract.GetHealthResponseObject, error) {
+		return nil, apierr.Validation(long, apierr.Detail{Path: "name", Message: long})
+	}})
+	for _, c := range []struct{ accept, message, detail string }{
+		{"", "Ma’lumotlar noto‘g‘ri", "Ism juda uzun"},
+		{"en", "The data is not valid", "The name is too long"},
+		{"ru-RU,ru;q=0.9,en;q=0.8", "Данные указаны неверно", "Имя слишком длинное"},
+		{"de, fr;q=0.5", "Ma’lumotlar noto‘g‘ri", "Ism juda uzun"},
+		{"en;q=0.2, uz", "Ma’lumotlar noto‘g‘ri", "Ism juda uzun"},
+	} {
+		header := http.Header{}
+		if c.accept != "" {
+			header.Set("Accept-Language", c.accept)
+		}
+		// A refusal with details puts its first detail first.
+		w := do(h, http.MethodGet, "/api/health", nil, header)
+		e := decodeEnvelope(t, w)
+		if w.Code != 400 || e.Code != "VALIDATION_ERROR" || len(e.Details) != 1 || e.Details[0].Message != c.detail {
+			t.Errorf("%q: %d %+v", c.accept, w.Code, e)
+		}
+		// A route the router does not know answers in the language too.
+		w = do(h, http.MethodGet, "/api/nowhere", nil, header)
+		e = decodeEnvelope(t, w)
+		if want := apierr.NotFound.Message().In(i18n.Negotiate(c.accept)); w.Code != 404 || e.Code != "NOT_FOUND" || e.Error != want {
+			t.Errorf("%q: %d %+v, want %q", c.accept, w.Code, e, want)
+		}
+	}
+}
+
+// TestTheAdminAPIAnswersInUzbek: the panel is a Uzbek page whatever the
+// browser's own language.
+func TestTheAdminAPIAnswersInUzbek(t *testing.T) {
+	t.Parallel()
+	h, _ := newHandler(t, fakeServer{})
+	w := do(h, http.MethodGet, "/api/admin/v1/nowhere", nil, http.Header{"Accept-Language": {"ru"}})
+	if e := decodeEnvelope(t, w); w.Code != 404 || e.Error != "Topilmadi" {
 		t.Fatalf("%d %+v", w.Code, e)
 	}
 }
@@ -199,7 +248,7 @@ func TestAnUnexpectedErrorIsAnInternalErrorWithoutItsText(t *testing.T) {
 	}})
 	w := do(h, http.MethodGet, "/api/health", nil, nil)
 	e := decodeEnvelope(t, w)
-	if w.Code != 500 || e.Code != "INTERNAL" || e.Error != apierr.Internal.Message() {
+	if w.Code != 500 || e.Code != "INTERNAL" || e.Error != apierr.Internal.Message().String() {
 		t.Fatalf("%d %+v", w.Code, e)
 	}
 	if strings.Contains(w.Body.String(), "secret-user") {

@@ -64,6 +64,9 @@ type View struct {
 	User        User
 	Profile     *Profile
 	Preferences *Preferences
+	// Language is the user's language (B10): the preferences', uz without
+	// them.
+	Language string
 }
 
 // listsOf reads a stored row's lists, which are JSON text until the
@@ -190,7 +193,7 @@ func load(ctx context.Context, q *store.Queries, userID string) (View, error) {
 	} else if err != nil {
 		return View{}, fmt.Errorf("load the user: %w", err)
 	}
-	view := View{User: User{ID: user.ID, Email: user.Email, Phone: user.Phone, Name: user.Name, CreatedAt: user.CreatedAt, BirthDate: user.BirthDate}}
+	view := View{User: User{ID: user.ID, Email: user.Email, Phone: user.Phone, Name: user.Name, CreatedAt: user.CreatedAt, BirthDate: user.BirthDate}, Language: "uz"}
 	switch r, err := q.UserProfileByUser(ctx, userID); {
 	case err == nil:
 		view.Profile = &Profile{
@@ -209,6 +212,7 @@ func load(ctx context.Context, q *store.Queries, userID string) (View, error) {
 			return View{}, err
 		}
 		view.Preferences = &Preferences{ID: r.ID, UserID: r.UserId, Lists: lists, Language: r.Language, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+		view.Language = r.Language
 	case !errors.Is(err, pgx.ErrNoRows):
 		return View{}, fmt.Errorf("load the preferences: %w", err)
 	}

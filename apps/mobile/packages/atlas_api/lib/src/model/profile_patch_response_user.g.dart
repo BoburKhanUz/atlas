@@ -21,6 +21,8 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
   final Date? birthDate;
   @override
   final String? phone;
+  @override
+  final Language? language;
 
   factory _$ProfilePatchResponseUser([void Function(ProfilePatchResponseUserBuilder)? updates]) =>
       (ProfilePatchResponseUserBuilder()..update(updates))._build();
@@ -33,6 +35,7 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
     this.profile,
     this.birthDate,
     this.phone,
+    this.language,
   }) : super._();
   @override
   ProfilePatchResponseUser rebuild(void Function(ProfilePatchResponseUserBuilder) updates) =>
@@ -51,7 +54,8 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
         preferences == other.preferences &&
         profile == other.profile &&
         birthDate == other.birthDate &&
-        phone == other.phone;
+        phone == other.phone &&
+        language == other.language;
   }
 
   @override
@@ -64,6 +68,7 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
     _$hash = $jc(_$hash, profile.hashCode);
     _$hash = $jc(_$hash, birthDate.hashCode);
     _$hash = $jc(_$hash, phone.hashCode);
+    _$hash = $jc(_$hash, language.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -77,7 +82,8 @@ class _$ProfilePatchResponseUser extends ProfilePatchResponseUser {
           ..add('preferences', preferences)
           ..add('profile', profile)
           ..add('birthDate', birthDate)
-          ..add('phone', phone))
+          ..add('phone', phone)
+          ..add('language', language))
         .toString();
   }
 }
@@ -113,6 +119,10 @@ class ProfilePatchResponseUserBuilder implements Builder<ProfilePatchResponseUse
   String? get phone => _$this._phone;
   set phone(String? phone) => _$this._phone = phone;
 
+  Language? _language;
+  Language? get language => _$this._language;
+  set language(Language? language) => _$this._language = language;
+
   ProfilePatchResponseUserBuilder() {
     ProfilePatchResponseUser._defaults(this);
   }
@@ -127,6 +137,7 @@ class ProfilePatchResponseUserBuilder implements Builder<ProfilePatchResponseUse
       _profile = $v.profile?.toBuilder();
       _birthDate = $v.birthDate;
       _phone = $v.phone;
+      _language = $v.language;
       _$v = null;
     }
     return this;
@@ -158,6 +169,7 @@ class ProfilePatchResponseUserBuilder implements Builder<ProfilePatchResponseUse
             profile: _profile?.build(),
             birthDate: birthDate,
             phone: phone,
+            language: language,
           );
     } catch (_) {
       late String _$failedField;

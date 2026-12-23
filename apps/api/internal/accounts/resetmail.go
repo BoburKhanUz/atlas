@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/auth"
+	"lookly/internal/i18n"
 	"lookly/internal/mail"
 	"lookly/internal/platform"
 	"lookly/internal/store"
@@ -32,28 +32,45 @@ func ResetLink(origin, token string) string {
 // htmlEscaper writes the five characters as the Next.js server writes them.
 var htmlEscaper = strings.NewReplacer("&", "&#38;", "<", "&#60;", ">", "&#62;", `"`, "&#34;", "'", "&#39;")
 
-// ResetEmail is the reset message (Uzbek), the Next.js server's byte for
-// byte (apps/web/src/server/password-reset.ts). It names no one: only the
-// link is personal.
-func ResetEmail(to, link string) mail.Message {
-	minutes := strconv.Itoa(int(ResetTokenTTL / time.Minute))
+// The reset message's texts (the Uzbek ones are the Next.js server's).
+var (
+	resetSubject = i18n.T("Lookly: parolni tiklash", "Lookly: reset your password", "Lookly: сброс пароля")
+	resetAsked   = i18n.T("Lookly hisobingiz uchun parolni tiklash so‘raldi. Yangi parol o‘rnatish uchun havolani oching:",
+		"A password reset was requested for your Lookly account. Open the link to set a new password:",
+		"Для вашего аккаунта Lookly запрошен сброс пароля. Чтобы задать новый пароль, откройте ссылку:")
+	resetLinkText = i18n.T("Yangi parol o‘rnatish", "Set a new password", "Задать новый пароль")
+	resetLinkLife = i18n.P("Havola %d daqiqa amal qiladi va faqat bir marta ishlaydi. Yangi parol o‘rnatilgach, barcha qurilmalardagi kirishlar yakunlanadi.",
+		"The link is valid for %d minute and works only once. Once the new password is set, you will be signed out on every device.",
+		"The link is valid for %d minutes and works only once. Once the new password is set, you will be signed out on every device.",
+		"Ссылка действует %d минуту и срабатывает только один раз. После установки нового пароля вы выйдете из аккаунта на всех устройствах.",
+		"Ссылка действует %d минуты и срабатывает только один раз. После установки нового пароля вы выйдете из аккаунта на всех устройствах.",
+		"Ссылка действует %d минут и срабатывает только один раз. После установки нового пароля вы выйдете из аккаунта на всех устройствах.")
+	resetNotAsked = i18n.T("Agar buni siz so‘ramagan bo‘lsangiz, xatni e’tiborsiz qoldiring: parolingiz o‘zgarmaydi.",
+		"If you did not ask for this, please ignore this email: your password will not change.",
+		"Если вы этого не запрашивали, проигнорируйте письмо: ваш пароль не изменится.")
+)
+
+// ResetEmail is the reset message in lang (B10); the Uzbek one is the
+// Next.js server's byte for byte (apps/web/src/server/password-reset.ts).
+// It names no one: only the link is personal.
+func ResetEmail(to, link string, lang i18n.Lang) mail.Message {
 	lines := []string{
-		"Salom!",
-		"Lookly hisobingiz uchun parolni tiklash so‘raldi. Yangi parol o‘rnatish uchun havolani oching:",
+		mailHello.In(lang),
+		resetAsked.In(lang),
 		link,
-		"Havola " + minutes + " daqiqa amal qiladi va faqat bir marta ishlaydi. Yangi parol o‘rnatilgach, barcha qurilmalardagi kirishlar yakunlanadi.",
-		"Agar buni siz so‘ramagan bo‘lsangiz, xatni e’tiborsiz qoldiring: parolingiz o‘zgarmaydi.",
+		resetLinkLife.N(int(ResetTokenTTL / time.Minute)).In(lang),
+		resetNotAsked.In(lang),
 		"Lookly",
 	}
 	html := make([]string, len(lines))
 	for i, line := range lines {
 		if i == 2 {
-			html[i] = `<p><a href="` + htmlEscaper.Replace(link) + `">Yangi parol o‘rnatish</a></p>`
+			html[i] = `<p><a href="` + htmlEscaper.Replace(link) + `">` + htmlEscaper.Replace(resetLinkText.In(lang)) + `</a></p>`
 		} else {
 			html[i] = "<p>" + htmlEscaper.Replace(line) + "</p>"
 		}
 	}
-	return mail.Message{To: to, Subject: "Lookly: parolni tiklash", Text: strings.Join(lines, "\n\n"), HTML: strings.Join(html, "\n")}
+	return mail.Message{To: to, Subject: resetSubject.In(lang), Text: strings.Join(lines, "\n\n"), HTML: strings.Join(html, "\n")}
 }
 
 // ResetMailer makes reset links and e-mails them: the worker's side of a
@@ -70,7 +87,8 @@ func NewResetMailer(pool *pgxpool.Pool, sender mail.Sender, origin string, log *
 	return &ResetMailer{pool: pool, sender: sender, origin: origin, log: log}
 }
 
-// Send makes a link for the user and e-mails it; once it has left, the
+// Send makes a link for the user and e-mails it in the user's language;
+// once it has left, the
 // user's earlier links stop working. It does nothing for no user (a request
 // for an address without an account), for an account that is gone, and for
 // a request that waited too long. An error means the attempt left nothing
@@ -96,6 +114,12 @@ func (m *ResetMailer) Send(ctx context.Context, userID string, requestedAt time.
 		// the request's look-up; one whose e-mail went meanwhile gets nothing.
 		return nil
 	}
+	lang, err := userLang(ctx, q, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil // deleted between the two statements
+	} else if err != nil {
+		return err
+	}
 	token := auth.NewRefreshToken() // 32 random bytes, base64url
 	tokenHash := auth.HashToken(token)
 	err = q.CreateResetToken(ctx, store.CreateResetTokenParams{
@@ -107,7 +131,7 @@ func (m *ResetMailer) Send(ctx context.Context, userID string, requestedAt time.
 	} else if err != nil {
 		return fmt.Errorf("store the reset link of user %s: %w", userID, err)
 	}
-	if err := m.sender.Send(ctx, ResetEmail(*user.Email, ResetLink(m.origin, token))); err != nil {
+	if err := m.sender.Send(ctx, ResetEmail(*user.Email, ResetLink(m.origin, token), lang)); err != nil {
 		// The link never left: it must not stay valid. (The job's own
 		// context may be the reason the send failed.)
 		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)

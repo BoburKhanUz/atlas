@@ -140,16 +140,18 @@ func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) error {
 
 const createUserPreferences = `-- name: CreateUserPreferences :exec
 INSERT INTO "UserPreferences" ("id", "userId", "preferredStyles", "dislikedStyles", "favoriteColors", "dislikedColors", "language", "createdAt", "updatedAt")
-VALUES ($1, $2, '[]', '[]', '[]', '[]', 'uz', atlas_now(), atlas_now())
+VALUES ($1, $2, '[]', '[]', '[]', '[]', $3, atlas_now(), atlas_now())
 `
 
 type CreateUserPreferencesParams struct {
-	ID     string
-	UserID string
+	ID       string
+	UserID   string
+	Language string
 }
 
+// language: the one the user chose at registration (uz, en or ru).
 func (q *Queries) CreateUserPreferences(ctx context.Context, arg CreateUserPreferencesParams) error {
-	_, err := q.db.Exec(ctx, createUserPreferences, arg.ID, arg.UserID)
+	_, err := q.db.Exec(ctx, createUserPreferences, arg.ID, arg.UserID, arg.Language)
 	return err
 }
 
@@ -357,4 +359,18 @@ func (q *Queries) UserIsBlocked(ctx context.Context, id string) (bool, error) {
 	var blocked bool
 	err := row.Scan(&blocked)
 	return blocked, err
+}
+
+const userLanguage = `-- name: UserLanguage :one
+SELECT COALESCE((SELECT p.language FROM "UserPreferences" p WHERE p."userId" = u.id), 'uz')::text AS language
+FROM "User" u WHERE u.id = $1
+`
+
+// The user's language (B10): uz for an account without preferences.
+// No row: the account is gone.
+func (q *Queries) UserLanguage(ctx context.Context, userID string) (string, error) {
+	row := q.db.QueryRow(ctx, userLanguage, userID)
+	var language string
+	err := row.Scan(&language)
+	return language, err
 }

@@ -13,6 +13,7 @@ import (
 	"math/big"
 	"time"
 
+	"lookly/internal/i18n"
 	"lookly/internal/platform"
 )
 
@@ -164,10 +165,51 @@ func (m Mock) Current(context.Context, Cell) (Current, error) {
 		now = m.Now
 	}
 	return Current{
-		Temperature: 28, FeelsLike: 31, Condition: "partly_cloudy", ConditionLabel: "Qisman bulutli (demo)",
+		Temperature: 28, FeelsLike: 31, Condition: "partly_cloudy", ConditionLabel: mockLabel.String(),
 		PrecipitationProbability: 20, PrecipitationAmount: 0, Humidity: 55, WindSpeed: 12, UVIndex: 7,
 		Source: MockName, FetchedAt: isoTime(now()),
 	}, nil
+}
+
+// mockLabel is the demo weather's label.
+var mockLabel = i18n.T("Qisman bulutli (demo)", "Partly cloudy (demo)", "Переменная облачность (демо)")
+
+// conditionTexts name the conditions, for a stored label Label does not
+// know.
+var conditionTexts = map[string]i18n.Text{
+	"clear":         i18n.T("Ochiq osmon", "Clear sky", "Ясно"),
+	"partly_cloudy": i18n.T("Qisman bulutli", "Partly cloudy", "Переменная облачность"),
+	"cloudy":        i18n.T("Bulutli", "Cloudy", "Облачно"),
+	"rain":          i18n.T("Yomg'ir", "Rain", "Дождь"),
+	"thunderstorm":  i18n.T("Momaqaldiroq", "Thunderstorm", "Гроза"),
+	"snow":          i18n.T("Qor", "Snow", "Снег"),
+	"fog":           i18n.T("Tuman", "Fog", "Туман"),
+}
+
+// labels are the stored (Uzbek) labels with their texts.
+var labels = func() map[string]i18n.Text {
+	m := map[string]i18n.Text{mockLabel.String(): mockLabel, unknownCondition.label.String(): unknownCondition.label}
+	for _, c := range conditions {
+		m[c.label.String()] = c.label
+	}
+	return m
+}()
+
+// Label is the weather's condition label in lang (B10). The cache keeps
+// the Uzbek label, which Uzbek answers send as stored; another language
+// translates it by the table of labels, else names the condition. A label
+// and condition the tables do not know stay as stored.
+func Label(c Current, lang i18n.Lang) string {
+	if lang == i18n.Uzbek {
+		return c.ConditionLabel
+	}
+	if text, ok := labels[c.ConditionLabel]; ok {
+		return text.In(lang)
+	}
+	if text, ok := conditionTexts[c.Condition]; ok {
+		return text.In(lang)
+	}
+	return c.ConditionLabel
 }
 
 // round is the rounding the Next.js provider applied.

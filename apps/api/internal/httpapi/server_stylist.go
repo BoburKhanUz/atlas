@@ -8,22 +8,37 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 	"lookly/internal/idempotency"
 	"lookly/internal/stylist"
 	"lookly/internal/wardrobe"
 )
 
 // The messages of the stylist chat's refusals.
-const (
-	msgConversationNotFound = "Suhbat topilmadi."
-	msgStylistUnavailable   = "AI stilist hozir javob bera olmadi. Xabaringiz saqlanmadi — birozdan so‘ng qayta yuboring."
+var (
+	msgConversationNotFound = i18n.T("Suhbat topilmadi.", "Conversation not found.", "Беседа не найдена.")
+	msgStylistUnavailable   = i18n.T("AI stilist hozir javob bera olmadi. Xabaringiz saqlanmadi — birozdan so‘ng qayta yuboring.",
+		"The AI stylist could not answer right now. Your message was not saved — please send it again shortly.",
+		"AI-стилист сейчас не смог ответить. Ваше сообщение не сохранено — отправьте его ещё раз чуть позже.")
 	// msgRetryUnavailable: the message stays stored and failed, so the user
 	// asks again rather than sends again.
-	msgRetryUnavailable = "AI stilist hozir javob bera olmadi. Birozdan so‘ng qayta urinib ko‘ring."
-	msgStylistQuota     = "Bugungi AI stilist limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi."
-	msgStylistAnswering = "Stilist oldingi xabaringizga javob tayyorlamoqda. Javobdan so‘ng yozing."
-	msgTooManyAnswering = "Stilist bir nechta xabaringizga javob tayyorlamoqda. Ulardan biri tugagach, yana yozing."
-	msgNotRetriable     = "Bu xabarga qayta javob so‘rab bo‘lmaydi."
+	msgRetryUnavailable = i18n.T("AI stilist hozir javob bera olmadi. Birozdan so‘ng qayta urinib ko‘ring.",
+		"The AI stylist could not answer right now. Please try again shortly.",
+		"AI-стилист сейчас не смог ответить. Повторите попытку чуть позже.")
+	msgStylistQuota = i18n.T("Bugungi AI stilist limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.",
+		"Today's AI stylist limit has been reached. It resets at midnight Tashkent time.",
+		"Дневной лимит AI-стилиста исчерпан. Он обновится в полночь по ташкентскому времени.")
+	msgStylistAnswering = i18n.T("Stilist oldingi xabaringizga javob tayyorlamoqda. Javobdan so‘ng yozing.",
+		"The stylist is preparing an answer to your previous message. Please write after it arrives.",
+		"Стилист готовит ответ на ваше предыдущее сообщение. Напишите после ответа.")
+	msgTooManyAnswering = i18n.T("Stilist bir nechta xabaringizga javob tayyorlamoqda. Ulardan biri tugagach, yana yozing.",
+		"The stylist is preparing answers to several of your messages. Write again once one of them is done.",
+		"Стилист готовит ответы на несколько ваших сообщений. Напишите снова, когда один из них будет готов.")
+	msgNotRetriable = i18n.T("Bu xabarga qayta javob so‘rab bo‘lmaydi.",
+		"A new answer cannot be requested for this message.", "Для этого сообщения нельзя запросить ответ повторно.")
+)
+
+const (
 	// stylistRetryAfter is the wait an unavailable stylist asks for.
 	stylistRetryAfter = 15 * time.Second
 	// answeringRetryAfter is the wait for an answer being prepared (the

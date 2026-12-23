@@ -9,6 +9,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/catalog"
+	"lookly/internal/i18n"
 )
 
 // The request rules of the outfit and weather routes: the Next.js schemas
@@ -26,8 +27,9 @@ const (
 	outfitRoleMax        = 30
 	feedbackNoteMax      = 500
 	conditionMax         = 40
-	msgCoordinates       = "lat va lon parametrlari noto‘g‘ri"
 )
+
+var msgCoordinates = i18n.T("lat va lon parametrlari noto‘g‘ri", "The lat and lon parameters are not valid", "Параметры lat и lon указаны неверно")
 
 var feedbackKinds = []string{"liked", "disliked", "saved", "rejected"}
 
@@ -183,7 +185,7 @@ func (v *validation) snapshot(out map[string]any, complete bool) {
 	}
 	number("temperature", -90, 70)
 	number("feelsLike", -100, 80)
-	if condition, ok := w.text("condition", textRule{optional: !complete, trim: true, checks: []check{minLength(1, ""), maxLength(conditionMax, "")}}); ok {
+	if condition, ok := w.text("condition", textRule{optional: !complete, trim: true, checks: []check{minLength(1), maxLength(conditionMax)}}); ok {
 		snapshot["condition"] = condition
 	}
 	number("precipitationProbability", 0, 100)
@@ -228,7 +230,7 @@ func OutfitSaveBody(raw []byte) ([]byte, *apierr.Error) {
 		values := make([]string, 0, len(reasons))
 		for i, r := range reasons {
 			e := &validation{members: map[string]json.RawMessage{strconv.Itoa(i): r}, prefix: v.prefix + "reasons.", issues: v.issues}
-			if reason, ok := e.text(strconv.Itoa(i), textRule{checks: []check{maxLength(outfitReasonMax, "")}}); ok {
+			if reason, ok := e.text(strconv.Itoa(i), textRule{checks: []check{maxLength(outfitReasonMax)}}); ok {
 				values = append(values, reason)
 			}
 		}
@@ -239,14 +241,14 @@ func OutfitSaveBody(raw []byte) ([]byte, *apierr.Error) {
 	}
 	if isNull(v.members["explanation"]) {
 		out["explanation"] = nil
-	} else if explanation, ok := v.text("explanation", textRule{optional: true, dropNUL: true, checks: []check{maxLength(outfitExplanationMax, "")}}); ok {
+	} else if explanation, ok := v.text("explanation", textRule{optional: true, dropNUL: true, checks: []check{maxLength(outfitExplanationMax)}}); ok {
 		out["explanation"] = explanation
 	}
 	v.boolean(out, "isSaved")
 	// The generation's choice (docs/plan/R4.md): an id, trimmed, without U+0000, or null.
 	if isNull(v.members["pickId"]) {
 		out["pickId"] = nil
-	} else if pickID, ok := v.text("pickId", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(idMax, ""), noNUL}}); ok {
+	} else if pickID, ok := v.text("pickId", textRule{optional: true, trim: true, checks: []check{minLength(1), maxLength(idMax), noNUL}}); ok {
 		out["pickId"] = pickID
 	}
 	if items, ok := v.list("items", false); ok {
@@ -257,10 +259,10 @@ func OutfitSaveBody(raw []byte) ([]byte, *apierr.Error) {
 				continue
 			}
 			item := map[string]any{}
-			if id, ok := e.text("itemId", textRule{trim: true, checks: []check{minLength(1, ""), maxLength(idMax, ""), noNUL}}); ok {
+			if id, ok := e.text("itemId", textRule{trim: true, checks: []check{minLength(1), maxLength(idMax), noNUL}}); ok {
 				item["itemId"] = id
 			}
-			if role, ok := e.text("role", textRule{trim: true, checks: []check{minLength(1, ""), maxLength(outfitRoleMax, "")}}); ok {
+			if role, ok := e.text("role", textRule{trim: true, checks: []check{minLength(1), maxLength(outfitRoleMax)}}); ok {
 				item["role"] = role
 			}
 			values = append(values, item)
@@ -300,7 +302,7 @@ func OutfitFeedbackBody(raw []byte) ([]byte, *apierr.Error) {
 	} else {
 		v.report("feedback", msgNotOneOf(feedbackKinds))
 	}
-	if note, ok := v.text("note", textRule{optional: true, dropNUL: true, trim: true, checks: []check{maxLength(feedbackNoteMax, "")}}); ok {
+	if note, ok := v.text("note", textRule{optional: true, dropNUL: true, trim: true, checks: []check{maxLength(feedbackNoteMax)}}); ok {
 		out["note"] = note
 	}
 	return v.result(out)
@@ -310,8 +312,9 @@ func OutfitFeedbackBody(raw []byte) ([]byte, *apierr.Error) {
 const (
 	chatMessageMax = 2000
 	chatEventMax   = 60
-	msgEmptyChat   = "Xabar bo‘sh bo‘lmasligi kerak"
 )
+
+var msgEmptyChat = i18n.T("Xabar bo‘sh bo‘lmasligi kerak", "The message must not be empty", "Сообщение не должно быть пустым")
 
 // StylistChatBody is the body of POST /api/v1/stylist/chat: the message
 // (trimmed, 1 to 2000 characters), and optionally the conversation it
@@ -323,12 +326,12 @@ func StylistChatBody(raw []byte) ([]byte, *apierr.Error) {
 		return nil, err
 	}
 	out := map[string]any{}
-	if message, ok := v.text("message", textRule{trim: true, checks: []check{minLength(1, msgEmptyChat), maxLength(chatMessageMax, "")}}); ok {
+	if message, ok := v.text("message", textRule{trim: true, checks: []check{minLength(1, msgEmptyChat), maxLength(chatMessageMax)}}); ok {
 		out["message"] = message
 	}
 	if isNull(v.members["conversationId"]) {
 		out["conversationId"] = nil
-	} else if id, ok := v.text("conversationId", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(idMax, ""), noNUL}}); ok {
+	} else if id, ok := v.text("conversationId", textRule{optional: true, trim: true, checks: []check{minLength(1), maxLength(idMax), noNUL}}); ok {
 		out["conversationId"] = id
 	}
 	v.partialWeather(out)
