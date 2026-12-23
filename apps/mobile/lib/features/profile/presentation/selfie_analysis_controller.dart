@@ -169,7 +169,12 @@ class SelfieAnalysisController extends Notifier<SelfieAnalysisState> {
         return;
       }
       if (!ref.mounted) return;
-      if (f is ApiHttpFailure && f.statusCode == 422) {
+      if (f.needsPremium) {
+        // The colour analysis is Premium-only for this user (B11): nothing
+        // was analysed and trying again cannot help. The photo is dropped.
+        _image = null;
+        state = SelfieAnalysisState(phase: SelfiePhase.failed, failure: f);
+      } else if (f is ApiHttpFailure && f.statusCode == 422) {
         _image = null;
         state = SelfieAnalysisState(phase: SelfiePhase.rejected, failure: f);
       } else if (_definitelyNotAnalysed(f)) {

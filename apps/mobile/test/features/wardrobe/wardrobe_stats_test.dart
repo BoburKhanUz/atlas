@@ -97,6 +97,19 @@ void main() {
       expect(stats.itemCount, 3);
     });
 
+    test('the balance locked (B11): no balance, said so; an answer without the field reads as unlocked', () async {
+      final h = SessionHarness(stored: pair(1));
+      await h.session.restore();
+      final locked = statsJson(withBalance: false, itemCount: 40);
+      (locked['stats']! as Map<String, Object?>)['balanceLocked'] = true;
+      h.backend.script(P.wardrobeStats, [JsonReply(200, locked), JsonReply(200, statsJson())]);
+      final first = await WardrobeRepository(h.client).stats();
+      expect((first.balance, first.balanceLocked, first.itemCount), (null, true, 40));
+      final second = await WardrobeRepository(h.client).stats();
+      expect(second.balanceLocked, isFalse);
+      expect(second.balance, isNotNull);
+    });
+
     test('a tip or a kind a newer server sends is left out, not shown raw', () async {
       final h = SessionHarness(stored: pair(1));
       await h.session.restore();

@@ -96,6 +96,7 @@ WardrobeStatistics wardrobeStatisticsOf(api.WardrobeStats s) {
       ),
       null => null,
     },
+    balanceLocked: s.balanceLocked ?? false,
   );
 }
 

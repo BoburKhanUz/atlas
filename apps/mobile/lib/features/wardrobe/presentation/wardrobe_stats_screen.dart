@@ -7,6 +7,7 @@ import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/user_messages.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
@@ -74,6 +75,7 @@ class WardrobeStatsScreen extends ConsumerWidget {
                     child: _Body(stats: value, onAdd: add),
                   ),
                   AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
+                  AsyncError(error: final ApiFailure f) when f.needsPremium => PremiumStateView(message: f.userMessage),
                   AsyncError(:final error) => ErrorStateView(
                     message: error is ApiFailure ? error.userMessage : context.l10n.statsFailed,
                     onRetry: retry,
@@ -111,7 +113,8 @@ class _Body extends StatelessWidget {
         children: [
           _BalanceCard(stats: stats),
           gap,
-          if (balance == null) ...[
+          // Locked (B11): the card says so; adding items would not unlock it.
+          if (balance == null && !stats.balanceLocked) ...[
             LooklyPillButton(
               tapKey: const Key('stats.add'),
               label: context.l10n.wardrobeAddItem,
@@ -120,7 +123,7 @@ class _Body extends StatelessWidget {
               onPressed: onAdd,
             ),
             gap,
-          ] else ...[
+          ] else if (balance != null) ...[
             _Parts(balance),
             gap,
             // A season tip comes only with a known season (wardrobe_mapping).
@@ -208,6 +211,26 @@ class _BalanceCard extends StatelessWidget {
                   ],
                 ),
               ),
+            )
+          else if (stats.balanceLocked)
+            // No button: the app sells nothing yet, and store rules forbid
+            // pointing to the website's payment.
+            Row(
+              key: const Key('stats.premium'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: LucideIcon(LucideGlyph.gem, size: 20, color: AtlasColors.onAccent),
+                ),
+                const SizedBox(width: AtlasSpacing.xs),
+                Expanded(
+                  child: Text(
+                    UserMessages.premiumRequired,
+                    style: text.titleMedium?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
             )
           else ...[
             Text(

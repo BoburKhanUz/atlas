@@ -47,9 +47,12 @@ class CalendarTab extends ConsumerWidget {
       return boxed(
         ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 420),
-          child: s.failure is NoNetworkFailure
-              ? OfflineStateView(onRetry: c.refresh)
-              : ErrorStateView(message: s.failure?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.refresh),
+          child: switch (s.failure) {
+            NoNetworkFailure() => OfflineStateView(onRetry: c.refresh),
+            // The owner made the calendar Premium-only (B11): no retry.
+            final f? when f.needsPremium => PremiumStateView(message: f.userMessage),
+            final f => ErrorStateView(message: f?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.refresh),
+          },
         ),
       );
     }

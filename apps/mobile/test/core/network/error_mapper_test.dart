@@ -53,6 +53,13 @@ const _contract = <(String, int, ApiErrorKind, bool)>[
   ('SMS_UNAVAILABLE', 503, ApiErrorKind.server, true),
   ('EMAIL_CODE_INVALID', 400, ApiErrorKind.invalidRequest, false),
   ('EMAIL_CODE_EXPIRED', 400, ApiErrorKind.invalidRequest, false),
+  ('PREMIUM_REQUIRED', 403, ApiErrorKind.premiumRequired, false),
+  ('WARDROBE_LIMIT_REACHED', 403, ApiErrorKind.premiumRequired, false),
+  ('TRIAL_ALREADY_USED', 409, ApiErrorKind.conflict, false),
+  ('SUBSCRIPTION_ACTIVE', 409, ApiErrorKind.conflict, false),
+  ('PURCHASE_INVALID', 422, ApiErrorKind.invalidRequest, false),
+  ('PURCHASE_IN_USE', 409, ApiErrorKind.conflict, false),
+  ('PAYMENT_UNAVAILABLE', 503, ApiErrorKind.server, true),
 ];
 
 Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> headers = const {}}) => Response<dynamic>(
@@ -63,7 +70,7 @@ Response<dynamic> _resp(int status, Object? data, {Map<String, List<String>> hea
 );
 
 void main() {
-  test('the mapper knows exactly the 41 contract codes', () {
+  test('the mapper knows exactly the 48 contract codes', () {
     expect(
       ApiErrorCode.values.where((c) => c != ApiErrorCode.unknown).map((c) => c.wire).toSet(),
       _contract.map((c) => c.$1).toSet(),
@@ -125,6 +132,41 @@ void main() {
     expect(f.retryable, isFalse);
     expect(f.retryAfter, isNull);
     expect(f.userMessage, 'Bu bo‘lim vaqtincha ishlamayapti.');
+  });
+
+  test('Premium (B11): "needs Premium", never retried, in the app\'s words (no button, no payment link)', () {
+    for (final (code, text) in [
+      ('PREMIUM_REQUIRED', 'Bu imkoniyat Premium obunada mavjud.'),
+      (
+        'WARDROBE_LIMIT_REACHED',
+        'Bepul garderobga 100 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. '
+            'Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.',
+      ),
+    ]) {
+      final f = ApiErrorMapper.fromResponse(_resp(403, errorBody(code, error: 'Backend matni'))) as ApiHttpFailure;
+      expect(f.code.wire, code);
+      expect(f.kind, ApiErrorKind.premiumRequired);
+      expect(f.needsPremium, isTrue, reason: code);
+      expect(f.retryable, isFalse, reason: code);
+      expect(f.userMessage, text, reason: code);
+    }
+    for (final other in [const NoNetworkFailure(), ApiErrorMapper.fromResponse(_resp(403, errorBody('FORBIDDEN')))]) {
+      expect(other.needsPremium, isFalse);
+    }
+  });
+
+  test('the purchase codes (B11) read in the app\'s words', () {
+    for (final (code, status, text) in [
+      ('TRIAL_ALREADY_USED', 409, 'Bepul sinov muddatidan avval foydalangansiz.'),
+      ('SUBSCRIPTION_ACTIVE', 409, 'Premium obunangiz allaqachon faol.'),
+      ('PURCHASE_INVALID', 422, 'Xaridni tasdiqlab bo‘lmadi.'),
+      ('PURCHASE_IN_USE', 409, 'Bu xarid boshqa Lookly hisobiga bog‘langan.'),
+      ('PAYMENT_UNAVAILABLE', 503, 'To‘lov xizmati hozir ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.'),
+    ]) {
+      final f = ApiErrorMapper.fromResponse(_resp(status, errorBody(code, error: 'Backend matni'))) as ApiHttpFailure;
+      expect(f.code.wire, code);
+      expect(f.userMessage, text, reason: code);
+    }
   });
 
   group('every backend error code', () {

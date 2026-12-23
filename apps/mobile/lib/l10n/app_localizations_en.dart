@@ -677,6 +677,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorEmailCodeExpired => 'The code has expired or was already used. Request a new code.';
 
   @override
+  String get errorPremiumRequired => 'This feature is available with Premium.';
+
+  @override
+  String get errorWardrobeLimitReached =>
+      'A free wardrobe holds up to 100 items; Premium has no such limit. To add a new item, you can delete ones you no longer need.';
+
+  @override
+  String get errorTrialAlreadyUsed => 'You’ve already used your free trial.';
+
+  @override
+  String get errorSubscriptionActive => 'Your Premium subscription is already active.';
+
+  @override
+  String get errorPurchaseInvalid => 'Couldn’t verify the purchase.';
+
+  @override
+  String get errorPurchaseInUse => 'This purchase is linked to another Lookly account.';
+
+  @override
+  String get errorPaymentUnavailable => 'The payment service isn’t working right now. Please try again in a moment.';
+
+  @override
+  String get premiumStateTitle => 'A Premium feature';
+
+  @override
+  String get batchNotSentWardrobeFull => 'Not sent: the free wardrobe is full.';
+
+  @override
   String get colorProfileDeleted => 'Your colour profile has been deleted. You can find it again with a selfie.';
 
   @override

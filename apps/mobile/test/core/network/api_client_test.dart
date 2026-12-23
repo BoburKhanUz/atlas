@@ -395,9 +395,16 @@ void main() {
           'SMS_UNAVAILABLE',
           'EMAIL_CODE_INVALID',
           'EMAIL_CODE_EXPIRED',
+          'PREMIUM_REQUIRED',
+          'WARDROBE_LIMIT_REACHED',
+          'TRIAL_ALREADY_USED',
+          'SUBSCRIPTION_ACTIVE',
+          'PURCHASE_INVALID',
+          'PURCHASE_IN_USE',
+          'PAYMENT_UNAVAILABLE',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 42); // 41 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 49); // 48 contract codes + unknown_default_open_api
     });
   });
 }

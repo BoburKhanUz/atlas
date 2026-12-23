@@ -46,6 +46,16 @@ enum RejectReason {
   /// NOT_FOUND on a repeated upload: the photo the server accepted under
   /// this job's key was deleted meanwhile (the key can never work again).
   removed,
+
+  /// WARDROBE_LIMIT_REACHED (B11): the free wardrobe is full. No photo can
+  /// be added until items are deleted (or with Premium).
+  wardrobeFull,
+
+  /// PREMIUM_REQUIRED (B11): adding is Premium-only for this user.
+  premiumRequired;
+
+  /// Repeating the add cannot help, and neither can another photo.
+  bool get needsPremium => this == wardrobeFull || this == premiumRequired;
 }
 
 /// A photo prepared for upload: as taken, and without its background when
@@ -210,6 +220,8 @@ class UploadSteps {
       ApiErrorCode.notAGarment => _notAGarmentReason(f),
       ApiErrorCode.aiQuotaExceeded => RejectReason.aiQuota,
       ApiErrorCode.notFound => RejectReason.removed,
+      ApiErrorCode.wardrobeLimitReached => RejectReason.wardrobeFull,
+      ApiErrorCode.premiumRequired => RejectReason.premiumRequired,
       // AI_UNAVAILABLE stays a retryable failure (same job, same key).
       _ => null,
     };

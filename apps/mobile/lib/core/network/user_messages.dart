@@ -24,6 +24,12 @@ abstract final class UserMessages {
   /// screen shows it in place of its action.
   static String get featureDisabled => _l.errorFeatureDisabled;
 
+  /// A Premium-only section refused to a free user (PREMIUM_REQUIRED, B11).
+  static String get premiumRequired => _l.errorPremiumRequired;
+
+  /// The free wardrobe is full (WARDROBE_LIMIT_REACHED, B11).
+  static String get wardrobeLimitReached => _l.errorWardrobeLimitReached;
+
   /// An admin blocked the account (docs/plan/B8.md, D5); the sign-in screen
   /// shows the support contacts with it.
   static String get accountBlocked => _l.errorAccountBlocked;
@@ -86,6 +92,13 @@ abstract final class UserMessages {
       ApiErrorCode.smsUnavailable => _l.errorSmsUnavailable,
       ApiErrorCode.emailCodeInvalid => _l.errorPhoneCodeInvalid,
       ApiErrorCode.emailCodeExpired => _l.errorEmailCodeExpired,
+      ApiErrorCode.premiumRequired => premiumRequired,
+      ApiErrorCode.wardrobeLimitReached => wardrobeLimitReached,
+      ApiErrorCode.trialAlreadyUsed => _l.errorTrialAlreadyUsed,
+      ApiErrorCode.subscriptionActive => _l.errorSubscriptionActive,
+      ApiErrorCode.purchaseInvalid => _l.errorPurchaseInvalid,
+      ApiErrorCode.purchaseInUse => _l.errorPurchaseInUse,
+      ApiErrorCode.paymentUnavailable => _l.errorPaymentUnavailable,
       ApiErrorCode.unknown => null,
     };
     if (specific != null) return specific;

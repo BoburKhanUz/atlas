@@ -1413,6 +1413,60 @@ abstract class AppLocalizations {
   /// **'Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang.'**
   String get errorEmailCodeExpired;
 
+  /// No description provided for @errorPremiumRequired.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu imkoniyat Premium obunada mavjud.'**
+  String get errorPremiumRequired;
+
+  /// WARDROBE_LIMIT_REACHED (B11): 100 is the free wardrobe limit the server ships with; the admin panel can change it.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bepul garderobga 100 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.'**
+  String get errorWardrobeLimitReached;
+
+  /// No description provided for @errorTrialAlreadyUsed.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bepul sinov muddatidan avval foydalangansiz.'**
+  String get errorTrialAlreadyUsed;
+
+  /// No description provided for @errorSubscriptionActive.
+  ///
+  /// In uz, this message translates to:
+  /// **'Premium obunangiz allaqachon faol.'**
+  String get errorSubscriptionActive;
+
+  /// No description provided for @errorPurchaseInvalid.
+  ///
+  /// In uz, this message translates to:
+  /// **'Xaridni tasdiqlab bo‘lmadi.'**
+  String get errorPurchaseInvalid;
+
+  /// No description provided for @errorPurchaseInUse.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bu xarid boshqa Lookly hisobiga bog‘langan.'**
+  String get errorPurchaseInUse;
+
+  /// No description provided for @errorPaymentUnavailable.
+  ///
+  /// In uz, this message translates to:
+  /// **'To‘lov xizmati hozir ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.'**
+  String get errorPaymentUnavailable;
+
+  /// Title of a section refused with PREMIUM_REQUIRED (B11). No paywall or link: the app sells nothing yet.
+  ///
+  /// In uz, this message translates to:
+  /// **'Premium imkoniyati'**
+  String get premiumStateTitle;
+
+  /// No description provided for @batchNotSentWardrobeFull.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yuborilmadi: bepul garderob to‘ldi.'**
+  String get batchNotSentWardrobeFull;
+
   /// No description provided for @colorProfileDeleted.
   ///
   /// In uz, this message translates to:

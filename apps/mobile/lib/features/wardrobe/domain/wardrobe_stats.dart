@@ -82,6 +82,7 @@ final class WardrobeStatistics {
     required this.colors,
     required this.season,
     required this.balance,
+    this.balanceLocked = false,
   });
 
   final int itemCount;
@@ -100,6 +101,10 @@ final class WardrobeStatistics {
   /// (then no tip names a season either).
   final SeasonReadiness? season;
   final WardrobeBalance? balance;
+
+  /// The balance and its tips are Premium-only for this user (B11): then
+  /// [balance] is null whatever the item count.
+  final bool balanceLocked;
 
   /// [items] as a whole percent of every item (0 for an empty wardrobe).
   int shareOf(int items) => itemCount == 0 ? 0 : (items * 100 / itemCount).round();

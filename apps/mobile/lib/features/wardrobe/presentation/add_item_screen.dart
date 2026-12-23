@@ -738,29 +738,34 @@ class _Rejected extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reject = state.reject!;
     return _Scroll(
       children: [
         const SizedBox(height: AtlasSpacing.lg),
-        const Center(child: _IconTile(LucideGlyph.imageOff, size: 72)),
+        Center(child: _IconTile(reject.needsPremium ? LucideGlyph.gem : LucideGlyph.imageOff, size: 72)),
         const SizedBox(height: AtlasSpacing.md),
         LooklyCard(
           child: Semantics(
             liveRegion: true,
             child: Text(
-              WardrobeMessages.reject(state.reject!, source: state.deniedSource),
+              WardrobeMessages.reject(reject, source: state.deniedSource),
               key: const Key('add.rejected'),
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textPrimary),
             ),
           ),
         ),
-        const SizedBox(height: AtlasSpacing.lg),
-        LooklyPillButton(
-          key: const Key('add.pickAgain'),
-          label: context.l10n.addOtherPhoto,
-          expand: true,
-          onPressed: onAgain,
-        ),
+        // Premium-only (B11): another photo cannot help, and the app sells
+        // nothing yet; the back button leaves.
+        if (!reject.needsPremium) ...[
+          const SizedBox(height: AtlasSpacing.lg),
+          LooklyPillButton(
+            key: const Key('add.pickAgain'),
+            label: context.l10n.addOtherPhoto,
+            expand: true,
+            onPressed: onAgain,
+          ),
+        ],
       ],
     );
   }

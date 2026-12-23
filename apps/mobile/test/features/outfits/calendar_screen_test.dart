@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/widgets/state_views.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:dio/dio.dart' show DioExceptionType;
 import 'package:flutter/rendering.dart' show RenderParagraph;
@@ -353,6 +354,32 @@ void main() {
     await tapKey(tester, 'calendar.sheet.remove');
     expect(find.byKey(const Key('calendar.sheet.error')), findsOneWidget);
     expect(find.byKey(const Key('calendar.sheet.outfit')), findsOneWidget);
+    expect(server.days.keys, ['2026-12-11']);
+  });
+
+  testWidgets('the calendar made Premium-only (B11): a 403 PREMIUM_REQUIRED says so, without a retry', (tester) async {
+    final server = CalendarServer()..failReads = JsonReply(403, errorBody('PREMIUM_REQUIRED'));
+    final (h, _) = await openCalendar(tester, server);
+    expect(find.byType(PremiumStateView), findsOneWidget);
+    expect(find.text('Bu imkoniyat Premium obunada mavjud.'), findsOneWidget);
+    expect(find.byType(ErrorStateView), findsNothing);
+    expect(find.textContaining('Qayta'), findsNothing);
+    final reads = h.backend.calls(P.calendar);
+    await tester.pump(const Duration(minutes: 1));
+    await settle(tester);
+    expect(h.backend.calls(P.calendar), reads, reason: 'never retried on its own');
+  });
+
+  testWidgets('a change refused as Premium-only says so in the sheet, in the app\'s words', (tester) async {
+    final server = CalendarServer(days: {'2026-12-11': ('o1', false)})
+      ..failWrites = JsonReply(403, errorBody('PREMIUM_REQUIRED', error: 'Backend matni'));
+    await openCalendar(tester, server);
+    await tapDay(tester, '2026-12-11');
+    await tapKey(tester, 'calendar.sheet.remove');
+    expect(
+      tester.widget<Text>(find.byKey(const Key('calendar.sheet.error'))).data,
+      'Bu imkoniyat Premium obunada mavjud.',
+    );
     expect(server.days.keys, ['2026-12-11']);
   });
 

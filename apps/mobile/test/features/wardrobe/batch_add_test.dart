@@ -446,6 +446,26 @@ void main() {
       expect(s.state.canRetry, isFalse, reason: 'nothing to retry today');
       expect(s.sleeps, isEmpty);
     });
+
+    test('a full free wardrobe (B11): that photo says why, the rest are not sent, nothing to retry', () async {
+      final s = Setup(gallery: photos(3));
+      await s.ready();
+      s.replies([accepted('a'), JsonReply(403, errorBody('WARDROBE_LIMIT_REACHED'))]);
+      await s.pick();
+      expect(s.statuses, [BatchItemStatus.added, BatchItemStatus.refused, BatchItemStatus.notSent]);
+      expect(s.state.items[1].reject, RejectReason.wardrobeFull);
+      expect(
+        WardrobeMessages.batchItem(s.state.items[1]),
+        'Bepul garderobga 100 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. '
+        'Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.',
+      );
+      expect(WardrobeMessages.batchItem(s.state.items[2]), 'Yuborilmadi: bepul garderob to‘ldi.');
+      expect(s.uploads, hasLength(2));
+      expect(s.picker.chosen.map((p) => p.reads), [1, 1, 0]);
+      expect(s.state.canRetry, isFalse);
+      expect(s.sleeps, isEmpty);
+      expect(await s.store.read('u1'), isNull, reason: 'refused for good: no recovery record');
+    });
   });
 
   group('waiting and retrying', () {

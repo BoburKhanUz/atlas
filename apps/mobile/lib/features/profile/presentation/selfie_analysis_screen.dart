@@ -224,22 +224,33 @@ class SelfieAnalysisScreen extends ConsumerWidget {
         padding: padding,
         text: s.failure?.userMessage ?? context.l10n.selfieNotAnalysed,
         actions: [
-          if (!on) disabled,
-          LooklyPillButton(
-            key: const Key('selfie.retry'),
-            label: context.l10n.commonRetry,
-            glyph: LucideGlyph.refresh,
-            expand: true,
-            onPressed: on ? c.analyse : null,
-          ),
-          LooklyPillButton(
-            key: const Key('selfie.other'),
-            label: context.l10n.selfieOtherPhoto,
-            glyph: LucideGlyph.camera,
-            filled: false,
-            expand: true,
-            onPressed: c.restart,
-          ),
+          // Premium-only (B11): neither a retry nor another photo can help.
+          if (s.failure?.needsPremium ?? false)
+            LooklyPillButton(
+              key: const Key('selfie.close'),
+              label: context.l10n.commonClose,
+              glyph: LucideGlyph.x,
+              expand: true,
+              onPressed: leave,
+            )
+          else ...[
+            if (!on) disabled,
+            LooklyPillButton(
+              key: const Key('selfie.retry'),
+              label: context.l10n.commonRetry,
+              glyph: LucideGlyph.refresh,
+              expand: true,
+              onPressed: on ? c.analyse : null,
+            ),
+            LooklyPillButton(
+              key: const Key('selfie.other'),
+              label: context.l10n.selfieOtherPhoto,
+              glyph: LucideGlyph.camera,
+              filled: false,
+              expand: true,
+              onPressed: c.restart,
+            ),
+          ],
         ],
       ),
       SelfiePhase.unknown => ListView(

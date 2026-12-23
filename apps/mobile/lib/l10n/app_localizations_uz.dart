@@ -676,6 +676,34 @@ class AppLocalizationsUz extends AppLocalizations {
   String get errorEmailCodeExpired => 'Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang.';
 
   @override
+  String get errorPremiumRequired => 'Bu imkoniyat Premium obunada mavjud.';
+
+  @override
+  String get errorWardrobeLimitReached =>
+      'Bepul garderobga 100 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.';
+
+  @override
+  String get errorTrialAlreadyUsed => 'Bepul sinov muddatidan avval foydalangansiz.';
+
+  @override
+  String get errorSubscriptionActive => 'Premium obunangiz allaqachon faol.';
+
+  @override
+  String get errorPurchaseInvalid => 'Xaridni tasdiqlab bo‘lmadi.';
+
+  @override
+  String get errorPurchaseInUse => 'Bu xarid boshqa Lookly hisobiga bog‘langan.';
+
+  @override
+  String get errorPaymentUnavailable => 'To‘lov xizmati hozir ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get premiumStateTitle => 'Premium imkoniyati';
+
+  @override
+  String get batchNotSentWardrobeFull => 'Yuborilmadi: bepul garderob to‘ldi.';
+
+  @override
   String get colorProfileDeleted => 'Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.';
 
   @override

@@ -40,7 +40,8 @@ enum BatchItemStatus {
   failed,
 
   /// Never reached the server: the day's limit was reached
-  /// ([BatchItem.reject] is [RejectReason.aiQuota]) or the user cancelled.
+  /// ([BatchItem.reject] is [RejectReason.aiQuota]), the free wardrobe is
+  /// full ([RejectReason.wardrobeFull]) or the user cancelled.
   notSent,
 
   /// Cancelled while its request was out: the server may have it anyway.
@@ -257,8 +258,8 @@ class BatchAddController extends Notifier<BatchAddState> {
           continue;
         case _Next.stopAfter:
           return _finish(notSentFrom: i + 1);
-        case _Next.quota:
-          return _finish(notSentFrom: i + 1, reason: RejectReason.aiQuota);
+        case _Next.limit:
+          return _finish(notSentFrom: i + 1, reason: state.items[i].reject);
         case _Next.holdRest:
           return _finish();
         case _Next.sessionEnded:
@@ -401,8 +402,9 @@ class BatchAddController extends Notifier<BatchAddState> {
               await steps.forget();
               if (!ref.mounted) return _Next.holdRest;
               _mark(i, BatchItemStatus.refused, reject: reject, failure: f);
-              // The day's limit holds for every photo still queued.
-              return reject == RejectReason.aiQuota ? _Next.quota : _Next.goOn;
+              // The day's limit and a full free wardrobe hold for every
+              // photo still queued.
+              return reject == RejectReason.aiQuota || reject == RejectReason.wardrobeFull ? _Next.limit : _Next.goOn;
             }
             // Network, timeout, 5xx, busy: keep the job; the user retries.
             _kept[i] = (job, hash);
@@ -452,8 +454,9 @@ enum _Next {
   /// Stop; the photos still queued are not sent.
   stopAfter,
 
-  /// The day's limit: the photos still queued are not sent.
-  quota,
+  /// The day's limit or a full free wardrobe (the photo's reject says
+  /// which): the photos still queued are not sent.
+  limit,
 
   /// Stop; the photos still queued wait for "Qayta urinish".
   holdRest,

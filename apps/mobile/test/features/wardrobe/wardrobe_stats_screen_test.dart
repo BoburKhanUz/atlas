@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/skeleton.dart' show LoadingView;
 import 'package:atlas_mobile/core/widgets/state_views.dart';
 import 'package:atlas_mobile/features/auth/presentation/login_screen.dart';
@@ -131,6 +132,34 @@ void main() {
     expect(textIn('stats.balance', '3 / 5'), findsOneWidget);
     await scrollTo(tester, key('stats.season'));
     expect(textIn('stats.season', 'Hozir: Qish'), findsOneWidget);
+  });
+
+  testWidgets('the balance is Premium-only (B11): the card says so; no score, no count to reach, no add button', (
+    tester,
+  ) async {
+    final body = statsJson(withBalance: false, itemCount: 40);
+    (body['stats']! as Map<String, Object?>)['balanceLocked'] = true;
+    await openStats(tester, [JsonReply(200, body)]);
+    expect(textIn('stats.balance', 'Bu imkoniyat Premium obunada mavjud.'), findsOneWidget);
+    expect(key('stats.premium'), findsOneWidget);
+    expect(textIn('stats.balance', 'Baho uchun kamida 5 ta kiyim qo‘shing'), findsNothing);
+    expect(textIn('stats.balance', '40 / 5'), findsNothing);
+    expect(key('stats.add'), findsNothing, reason: 'more items would not unlock it');
+    expect(find.byType(LooklyPillButton), findsNothing, reason: 'no paywall and no way to the payment');
+    expect(key('stats.tips'), findsNothing);
+    await scrollTo(tester, key('stats.season'));
+    expect(textIn('stats.season', 'Hozir: Qish'), findsOneWidget, reason: 'the counts stay free');
+  });
+
+  testWidgets('a 403 PREMIUM_REQUIRED says so in place of the page, without a retry', (tester) async {
+    final app = await openStats(tester, [JsonReply(403, errorBody('PREMIUM_REQUIRED'))]);
+    expect(find.byType(PremiumStateView), findsOneWidget);
+    expect(find.text('Bu imkoniyat Premium obunada mavjud.'), findsOneWidget);
+    expect(find.byType(ErrorStateView), findsNothing);
+    expect(find.text('Qayta urinish'), findsNothing);
+    await tester.pump(const Duration(minutes: 1));
+    await app.settle();
+    expect(app.h.backend.calls(P.wardrobeStats), 1, reason: 'never retried on its own');
   });
 
   testWidgets('an empty wardrobe says so and offers to add the first item', (tester) async {

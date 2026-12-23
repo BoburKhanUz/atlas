@@ -28,6 +28,14 @@ sealed class ApiFailure implements Exception {
     _ => false,
   };
 
+  /// The section is Premium-only, or the free wardrobe is full (403
+  /// PREMIUM_REQUIRED or WARDROBE_LIMIT_REACHED, B11): the screen shows
+  /// [userMessage] in place of its content, without a retry.
+  bool get needsPremium => switch (this) {
+    ApiHttpFailure(kind: ApiErrorKind.premiumRequired) => true,
+    _ => false,
+  };
+
   @override
   String toString() => '$runtimeType(${describe()})';
 

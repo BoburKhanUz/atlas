@@ -491,6 +491,31 @@ void main() {
     expect(keys.toSet(), hasLength(1));
   });
 
+  testWidgets('add: a full free wardrobe (403 WARDROBE_LIMIT_REACHED) says so; not retried, no other photo offered', (
+    tester,
+  ) async {
+    final app = App(tester);
+    await app.start(
+      wardrobe: (r) => r.method == 'POST'
+          ? JsonReply(403, errorBody('WARDROBE_LIMIT_REACHED', error: 'Backend matni'))
+          : JsonReply(200, pageJson(const [])),
+    );
+    await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
+    await app.tap(find.byKey(const Key('add.camera')));
+    await app.tap(find.byKey(const Key('add.upload')));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('add.rejected'))).data,
+      'Bepul garderobga 100 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. '
+      'Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.',
+    );
+    expect(find.byKey(const Key('add.failure')), findsNothing, reason: 'not a generic failure');
+    expect(find.byKey(const Key('add.retry')), findsNothing);
+    expect(find.byKey(const Key('add.pickAgain')), findsNothing, reason: 'another photo would be refused too');
+    await tester.pump(const Duration(minutes: 1));
+    await app.settle();
+    expect(app.h.backend.to(P.wardrobe).where((r) => r.method == 'POST'), hasLength(1), reason: 'sent once');
+  });
+
   testWidgets('add: a rejected photo explains why and offers another one', (tester) async {
     final app = App(tester, picker: FakePicker(result: photo())..result = null);
     app.picker.result = null;

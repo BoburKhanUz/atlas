@@ -675,6 +675,34 @@ class AppLocalizationsRu extends AppLocalizations {
   String get errorEmailCodeExpired => 'Код устарел или уже использован. Запросите новый код.';
 
   @override
+  String get errorPremiumRequired => 'Эта функция доступна в Premium.';
+
+  @override
+  String get errorWardrobeLimitReached =>
+      'В бесплатный гардероб можно добавить до 100 вещей, в Premium такого ограничения нет. Чтобы добавить новую вещь, можно удалить ненужные.';
+
+  @override
+  String get errorTrialAlreadyUsed => 'Вы уже воспользовались бесплатным пробным периодом.';
+
+  @override
+  String get errorSubscriptionActive => 'Ваша подписка Premium уже активна.';
+
+  @override
+  String get errorPurchaseInvalid => 'Не удалось подтвердить покупку.';
+
+  @override
+  String get errorPurchaseInUse => 'Эта покупка привязана к другому аккаунту Lookly.';
+
+  @override
+  String get errorPaymentUnavailable => 'Платёжный сервис сейчас не работает. Попробуйте чуть позже.';
+
+  @override
+  String get premiumStateTitle => 'Функция Premium';
+
+  @override
+  String get batchNotSentWardrobeFull => 'Не отправлено: бесплатный гардероб заполнен.';
+
+  @override
   String get colorProfileDeleted => 'Цветотип удалён. Его можно снова определить по селфи.';
 
   @override

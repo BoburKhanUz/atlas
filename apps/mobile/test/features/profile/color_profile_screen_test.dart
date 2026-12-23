@@ -3,6 +3,7 @@ import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/lucide_icon.dart';
 import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
+import 'package:atlas_mobile/core/widgets/state_views.dart';
 import 'package:atlas_mobile/features/profile/presentation/color_profile_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_screen.dart';
 import 'package:dio/dio.dart' show DioExceptionType;
@@ -272,6 +273,56 @@ void main() {
     expect(_key('selfie.done'), findsOneWidget);
     expect(await _pill(tester, 'selfie.finish'), ('Tayyor', LucideGlyph.check, true));
     await app.reveal(_key('selfie.finish'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(SelfieAnalysisScreen), findsNothing);
+    expect(find.byType(ColorProfileScreen), findsOneWidget);
+  });
+
+  testWidgets('Premium-only (B11): a 403 PREMIUM_REQUIRED says so in place of the profile, with nothing to retry', (
+    tester,
+  ) async {
+    final app = ProfileApp(tester);
+    app.h.backend.script(P.colorProfile, [JsonReply(403, errorBody('PREMIUM_REQUIRED', error: 'Backend matni'))]);
+    await app.start();
+    expect(
+      find.descendant(of: _key('profile.color'), matching: find.text('Premium imkoniyati')),
+      findsOneWidget,
+      reason: 'the profile\'s card says it is Premium, not that loading failed',
+    );
+    await app.reveal(_key('profile.color'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(ColorProfileScreen), findsOneWidget);
+    expect(find.byType(PremiumStateView), findsOneWidget);
+    expect(find.text('Premium imkoniyati'), findsOneWidget);
+    expect(find.text('Bu imkoniyat Premium obunada mavjud.'), findsOneWidget);
+    expect(find.byType(ErrorStateView), findsNothing);
+    expect(find.text('Qayta urinish'), findsNothing);
+    expect(find.byType(LooklyPillButton), findsNothing, reason: 'no paywall and no way to the payment');
+    final before = app.h.backend.calls(P.colorProfile);
+    await tester.pump(const Duration(minutes: 1));
+    await app.settle();
+    expect(app.h.backend.calls(P.colorProfile), before, reason: 'never retried on its own');
+  });
+
+  testWidgets('selfie, Premium-only (B11): a 403 PREMIUM_REQUIRED says so; no retry, no other photo; "Yopish" leaves', (
+    tester,
+  ) async {
+    final app = ProfileApp(tester);
+    app.h.backend.script(P.analyze, [JsonReply(403, errorBody('PREMIUM_REQUIRED'))]);
+    await app.start(at: AtlasRoutes.profileColor);
+    await app.open(_key('color.analyze'));
+    await app.reveal(_key('selfie.gallery'));
+    expect(_key('selfie.failed'), findsOneWidget);
+    expect(find.text('Bu imkoniyat Premium obunada mavjud.'), findsOneWidget);
+    expect(_key('selfie.retry'), findsNothing);
+    expect(_key('selfie.other'), findsNothing);
+    expect(await _pill(tester, 'selfie.close'), ('Yopish', LucideGlyph.x, true));
+    await tester.pump(const Duration(minutes: 1));
+    await app.settle();
+    expect(app.h.backend.calls(P.analyze), 1, reason: 'never sent again on its own');
+    await app.reveal(_key('selfie.close'));
     await tester.pump(const Duration(seconds: 1));
     await app.settle();
     expect(find.byType(SelfieAnalysisScreen), findsNothing);

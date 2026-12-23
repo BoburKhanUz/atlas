@@ -62,10 +62,12 @@ class ColorProfileScreen extends ConsumerWidget {
     );
 
     final Widget body = switch (s.current) {
-      null when s.status == ColorProfileStatus.failed =>
-        s.failure is NoNetworkFailure
-            ? OfflineStateView(onRetry: c.refresh)
-            : ErrorStateView(message: s.failure?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.refresh),
+      null when s.status == ColorProfileStatus.failed => switch (s.failure) {
+        NoNetworkFailure() => OfflineStateView(onRetry: c.refresh),
+        // The colour profile is Premium-only for this user (B11): no retry.
+        final f? when f.needsPremium => PremiumStateView(message: f.userMessage),
+        final f => ErrorStateView(message: f?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.refresh),
+      },
       null => const LoadingView(items: 2),
       NotAnalysed() => _NotAnalysed(onAnalyse: on ? analyse : null, notice: on ? null : disabled),
       final Analysed a => FadedEdges(

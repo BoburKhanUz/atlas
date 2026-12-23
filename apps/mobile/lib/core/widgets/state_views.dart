@@ -114,6 +114,25 @@ class EmptyStateView extends StatelessWidget {
   );
 }
 
+/// A section refused because it is Premium-only (B11, [ApiFailure.needsPremium]):
+/// the message and nothing to press. A retry cannot help, the app sells
+/// nothing yet (no paywall, no store purchase), and store rules forbid
+/// pointing to the website's payment.
+class PremiumStateView extends StatelessWidget {
+  const PremiumStateView({super.key = const Key('premiumRequired'), required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) => _MessageView(
+    glyph: LucideGlyph.gem,
+    iconColor: AtlasColors.accentBright,
+    iconBackground: AtlasColors.accentSoft,
+    title: context.l10n.premiumStateTitle,
+    message: message,
+  );
+}
+
 /// User-facing error. [message] must already be a friendly text — never a
 /// raw exception or backend error string.
 class ErrorStateView extends StatelessWidget {

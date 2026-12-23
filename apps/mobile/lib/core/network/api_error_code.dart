@@ -42,6 +42,13 @@ enum ApiErrorCode {
   smsUnavailable('SMS_UNAVAILABLE', ApiErrorKind.server),
   emailCodeInvalid('EMAIL_CODE_INVALID', ApiErrorKind.invalidRequest),
   emailCodeExpired('EMAIL_CODE_EXPIRED', ApiErrorKind.invalidRequest),
+  premiumRequired('PREMIUM_REQUIRED', ApiErrorKind.premiumRequired),
+  wardrobeLimitReached('WARDROBE_LIMIT_REACHED', ApiErrorKind.premiumRequired),
+  trialAlreadyUsed('TRIAL_ALREADY_USED', ApiErrorKind.conflict),
+  subscriptionActive('SUBSCRIPTION_ACTIVE', ApiErrorKind.conflict),
+  purchaseInvalid('PURCHASE_INVALID', ApiErrorKind.invalidRequest),
+  purchaseInUse('PURCHASE_IN_USE', ApiErrorKind.conflict),
+  paymentUnavailable('PAYMENT_UNAVAILABLE', ApiErrorKind.server),
   unknown('', ApiErrorKind.unknown);
 
   const ApiErrorCode(this.wire, this.kind);
@@ -123,6 +130,13 @@ enum ApiErrorKind {
   /// docs/architecture/mobile-app.md). Nothing was done or stored. Repeating it does not help until the
   /// owner switches the section on again: the section shows its notice.
   featureDisabled(retryable: false),
+
+  /// 403 PREMIUM_REQUIRED or WARDROBE_LIMIT_REACHED (B11, docs/plan/B11.md):
+  /// the section is Premium-only, or the free wardrobe is full. Repeating it
+  /// cannot help: the section says so in place of its content or the upload
+  /// is refused for good. The app sells nothing yet (no paywall, no store
+  /// purchase), and it never points to the website's payment (store rules).
+  premiumRequired(retryable: false),
   unknown(retryable: false);
 
   const ApiErrorKind({required this.retryable});

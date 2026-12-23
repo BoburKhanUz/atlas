@@ -2,6 +2,7 @@ import '../../../core/l10n/l10n.dart';
 import '../../../core/media/photo_picker.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
+import '../../../core/network/user_messages.dart';
 import 'add_item_controller.dart';
 import 'batch_add_controller.dart';
 
@@ -37,6 +38,7 @@ abstract final class WardrobeMessages {
     BatchItemStatus.failed => uploadFailed(item.failure),
     BatchItemStatus.cancelled => _l.batchCancelled,
     BatchItemStatus.notSent when item.reject == RejectReason.aiQuota => _l.batchNotSentQuota,
+    BatchItemStatus.notSent when item.reject == RejectReason.wardrobeFull => _l.batchNotSentWardrobeFull,
     BatchItemStatus.notSent => _l.batchNotSentCancelled,
     BatchItemStatus.queued => _l.batchQueued,
     BatchItemStatus.sending || BatchItemStatus.added => '',
@@ -87,6 +89,8 @@ abstract final class WardrobeMessages {
     RejectReason.imageRejected => _l.rejectImage,
     RejectReason.aiQuota => _l.rejectQuota,
     RejectReason.removed => _l.rejectRemoved,
+    RejectReason.wardrobeFull => UserMessages.wardrobeLimitReached,
+    RejectReason.premiumRequired => UserMessages.premiumRequired,
     RejectReason.accessDenied => source == PhotoSource.camera ? _l.rejectCameraDenied : _l.rejectPhotosDenied,
   };
 }

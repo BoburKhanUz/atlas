@@ -249,6 +249,21 @@
   "errorPhoneInUse": "Bu telefon raqami boshqa hisobga bog‘langan.",
   "errorSmsUnavailable": "SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.",
   "errorEmailCodeExpired": "Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang.",
+  "errorPremiumRequired": "Bu imkoniyat Premium obunada mavjud.",
+  "errorWardrobeLimitReached": "Bepul garderobga 100 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.",
+  "@errorWardrobeLimitReached": {
+    "description": "WARDROBE_LIMIT_REACHED (B11): 100 is the free wardrobe limit the server ships with; the admin panel can change it."
+  },
+  "errorTrialAlreadyUsed": "Bepul sinov muddatidan avval foydalangansiz.",
+  "errorSubscriptionActive": "Premium obunangiz allaqachon faol.",
+  "errorPurchaseInvalid": "Xaridni tasdiqlab bo‘lmadi.",
+  "errorPurchaseInUse": "Bu xarid boshqa Lookly hisobiga bog‘langan.",
+  "errorPaymentUnavailable": "To‘lov xizmati hozir ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.",
+  "premiumStateTitle": "Premium imkoniyati",
+  "@premiumStateTitle": {
+    "description": "Title of a section refused with PREMIUM_REQUIRED (B11). No paywall or link: the app sells nothing yet."
+  },
+  "batchNotSentWardrobeFull": "Yuborilmadi: bepul garderob to‘ldi.",
   "colorProfileDeleted": "Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.",
   "commonLoadFailed": "Yuklab bo‘lmadi.",
   "colorProfileRedo": "Qayta aniqlash",
