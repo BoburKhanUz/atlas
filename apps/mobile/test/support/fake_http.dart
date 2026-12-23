@@ -141,6 +141,7 @@ class Harness {
     bool online = true,
     AtlasEnvironmentConfig? config,
     this.clockStep = Duration.zero,
+    this.language = 'uz',
   }) : adapter = FakeAdapter(replies),
        tokens = FixedToken(token),
        network = FakeNetwork(online: online),
@@ -150,6 +151,7 @@ class Harness {
       config: cfg,
       tokens: tokens,
       reachability: reachability,
+      acceptLanguage: () => language,
       adapter: adapter,
       sleep: (d) async {
         sleeps.add(d);
@@ -179,6 +181,9 @@ class Harness {
   final FakeNetwork network;
   final ApiReachability reachability;
   final Duration clockStep;
+
+  /// The Accept-Language every request carries.
+  String language;
   final sleeps = <Duration>[];
   Duration now = Duration.zero;
   late final Dio dio;

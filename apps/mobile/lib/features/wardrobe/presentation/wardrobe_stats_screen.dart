@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/faded_edges.dart';
@@ -52,7 +53,7 @@ class WardrobeStatsScreen extends ConsumerWidget {
           child: Column(
             children: [
               LooklyTopBar(
-                title: 'Garderob statistikasi',
+                title: context.l10n.profileWardrobeStats,
                 backKey: const Key('stats.back'),
                 onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
               ),
@@ -61,9 +62,9 @@ class WardrobeStatsScreen extends ConsumerWidget {
                   // A pull to refresh keeps the numbers on screen while it loads.
                   AsyncValue(:final value?, hasError: false) when value.itemCount == 0 => EmptyStateView(
                     glyph: LucideGlyph.shirt,
-                    title: 'Garderob hali bo‘sh',
-                    message: 'Kiyim qo‘shing: statistika va balans bahosi shu yerda chiqadi.',
-                    actionLabel: 'Kiyim qo‘shish',
+                    title: context.l10n.statsEmptyTitle,
+                    message: context.l10n.statsEmptyMessage,
+                    actionLabel: context.l10n.wardrobeAddItem,
                     actionGlyph: LucideGlyph.plus,
                     onAction: add,
                   ),
@@ -74,9 +75,7 @@ class WardrobeStatsScreen extends ConsumerWidget {
                   ),
                   AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
                   AsyncError(:final error) => ErrorStateView(
-                    message: error is ApiFailure
-                        ? error.userMessage
-                        : 'Statistikani yuklab bo‘lmadi. Qayta urinib ko‘ring.',
+                    message: error is ApiFailure ? error.userMessage : context.l10n.statsFailed,
                     onRetry: retry,
                   ),
                   _ => const LoadingView(),
@@ -115,7 +114,7 @@ class _Body extends StatelessWidget {
           if (balance == null) ...[
             LooklyPillButton(
               tapKey: const Key('stats.add'),
-              label: 'Kiyim qo‘shish',
+              label: context.l10n.wardrobeAddItem,
               glyph: LucideGlyph.plus,
               expand: true,
               onPressed: onAdd,
@@ -167,7 +166,7 @@ class _BalanceCard extends StatelessWidget {
               Semantics(
                 header: true,
                 child: Text(
-                  'Garderob balansi',
+                  context.l10n.statsBalance,
                   style: text.titleMedium?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -188,7 +187,7 @@ class _BalanceCard extends StatelessWidget {
           const SizedBox(height: AtlasSpacing.xs),
           if (balance != null)
             Semantics(
-              label: 'Balans bahosi ${balance.score} / 100',
+              label: context.l10n.statsBalanceScore(balance.score),
               excludeSemantics: true,
               child: Text.rich(
                 TextSpan(
@@ -212,7 +211,7 @@ class _BalanceCard extends StatelessWidget {
             )
           else ...[
             Text(
-              'Baho uchun kamida ${stats.balanceMinItems} ta kiyim qo‘shing',
+              context.l10n.statsNeedItems(stats.balanceMinItems),
               style: text.titleMedium?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: AtlasSpacing.sm),
@@ -234,7 +233,10 @@ class _BalanceCard extends StatelessWidget {
             ),
           ],
           const SizedBox(height: AtlasSpacing.xs),
-          Text('${stats.itemCount} ta kiyim · ${stats.savedOutfitCount} ta saqlangan obraz', style: muted),
+          Text(
+            '${context.l10n.statsItems(stats.itemCount)} · ${context.l10n.statsSavedOutfits(stats.savedOutfitCount)}',
+            style: muted,
+          ),
         ],
       ),
     );
@@ -249,20 +251,20 @@ class _Parts extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final parts = [
-      ('keyKinds', 'Asosiy turlar', balance.keyKinds, 40),
-      ('seasons', 'Mavsumlar', balance.seasons, 20),
-      ('baseColors', 'Bazaviy ranglar', balance.baseColors, 20),
-      ('topsAndBottoms', 'Ko‘ylak va shim nisbati', balance.topsAndBottoms, 20),
+      ('keyKinds', context.l10n.statsKeyKinds, balance.keyKinds, 40),
+      ('seasons', context.l10n.statsSeasons, balance.seasons, 20),
+      ('baseColors', context.l10n.statsBaseColors, balance.baseColors, 20),
+      ('topsAndBottoms', context.l10n.statsTopsBottoms, balance.topsAndBottoms, 20),
     ];
     return _Card(
-      title: 'Baho tarkibi',
+      title: context.l10n.statsBreakdown,
       children: [
         for (final (name, label, value, most) in parts)
           _MeterRow(
             key: Key('stats.part.$name'),
             label: label,
             value: '$value/$most',
-            spoken: '$label: $most dan $value',
+            spoken: context.l10n.statsPartSpoken(label, most, value),
             fraction: value / most,
           ),
       ],
@@ -280,7 +282,7 @@ class _Tips extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return _Card(
       key: const Key('stats.tips'),
-      title: 'Maslahatlar',
+      title: context.l10n.statsTips,
       children: [
         for (final tip in tips)
           Padding(
@@ -323,7 +325,7 @@ class _Season extends StatelessWidget {
     final ready = season.missing.isEmpty;
     return _Card(
       key: const Key('stats.season'),
-      title: 'Hozir: ${WardrobeLabels.season(season.current)}',
+      title: context.l10n.statsNow(WardrobeLabels.season(season.current)),
       children: [
         Text(StatsText.fitting(season), style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
         const SizedBox(height: AtlasSpacing.sm),
@@ -357,14 +359,18 @@ class _Categories extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _Card(
-    title: 'Kiyim turlari',
+    title: context.l10n.statsKinds,
     children: [
       for (final c in stats.categories)
         _MeterRow(
           key: Key('stats.category.${c.category}'),
           label: WardrobeLabels.category(c.category),
           value: c.items == 0 ? '0' : '${c.items} · ${stats.shareOf(c.items)}%',
-          spoken: '${WardrobeLabels.category(c.category)}: ${c.items} ta, ${stats.shareOf(c.items)} foiz',
+          spoken: context.l10n.statsCategorySpoken(
+            WardrobeLabels.category(c.category),
+            c.items,
+            stats.shareOf(c.items),
+          ),
           fraction: stats.shareOf(c.items) / 100,
         ),
     ],
@@ -379,7 +385,7 @@ class _Colors extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return _Card(
-      title: 'Ranglar',
+      title: context.l10n.profileColors,
       children: [
         Padding(
           padding: const EdgeInsets.only(top: AtlasSpacing.xxs, bottom: AtlasSpacing.sm),
@@ -391,7 +397,7 @@ class _Colors extends StatelessWidget {
                 Semantics(
                   key: Key('stats.color.${c.color}'),
                   container: true,
-                  label: '${WardrobeLabels.color(c.color)}: ${c.items} ta',
+                  label: context.l10n.statsColorCount(WardrobeLabels.color(c.color), c.items),
                   excludeSemantics: true,
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(

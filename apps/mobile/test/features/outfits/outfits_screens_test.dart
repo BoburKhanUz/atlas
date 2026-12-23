@@ -4,7 +4,7 @@ import 'dart:convert';
 import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/home/presentation/home_screen.dart' show greetingFor;
 import 'package:atlas_mobile/app/router.dart';
-import 'package:atlas_mobile/core/format/uzbek_date.dart';
+import 'package:atlas_mobile/core/format/app_date.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/time/refresh_throttle.dart';
 import 'package:atlas_mobile/core/weather/data/device_locator.dart';
@@ -126,8 +126,8 @@ void main() {
       'Xayrli kech',
       'Xayrli tun',
     ]);
-    expect(uzbekDate(DateTime(2026, 10, 19)), 'Dushanba, 19-oktabr');
-    expect(uzbekDate(DateTime(2026, 1, 4)), 'Yakshanba, 4-yanvar');
+    expect(weekdayDate(DateTime(2026, 10, 19)), 'Dushanba, 19-oktabr');
+    expect(weekdayDate(DateTime(2026, 1, 4)), 'Yakshanba, 4-yanvar');
   });
 
   testWidgets('Home: wardrobe count; an occasion opens suggestions for it and asks for outfits for it once', (

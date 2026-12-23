@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/password/new_password_rules.dart';
 import '../../../core/password/password_rules.dart';
@@ -49,7 +50,7 @@ class _PasswordChangeScreenState extends ConsumerState<PasswordChangeScreen> {
         .submit(currentPassword: _current.text, newPassword: _password.text);
   }
 
-  static String? _required(String? v) => (v ?? '').isEmpty ? 'Hozirgi parolni kiriting' : null;
+  static String? _required(String? v) => (v ?? '').isEmpty ? AppStrings.current.passwordCurrentRequired : null;
 
   @override
   Widget build(BuildContext context) {
@@ -57,7 +58,7 @@ class _PasswordChangeScreenState extends ConsumerState<PasswordChangeScreen> {
     ref.listen(passwordChangeControllerProvider.select((s) => s.done), (_, done) {
       if (!done) return;
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(key: Key('passwordChange.done'), content: Text('Parol o‘zgartirildi')));
+          .showSnackBar(SnackBar(key: const Key('passwordChange.done'), content: Text(context.l10n.passwordChanged)));
       _back();
     });
     final PasswordChangeState(:busy, :error, :currentPasswordError, :newPasswordError, :done) = ref.watch(
@@ -68,7 +69,7 @@ class _PasswordChangeScreenState extends ConsumerState<PasswordChangeScreen> {
       canPop: !busy,
       child: AuthFormScaffold(
         header: AuthTitleHeader(
-          title: 'Parolni o‘zgartirish',
+          title: context.l10n.profileChangePassword,
           titleKey: const Key('passwordChange.title'),
           onBack: busy ? null : _back,
         ),
@@ -77,7 +78,7 @@ class _PasswordChangeScreenState extends ConsumerState<PasswordChangeScreen> {
         fieldsOnCard: false,
         fields: [
           AuthLabelledField(
-            label: 'Hozirgi parol',
+            label: context.l10n.passwordCurrent,
             child: PasswordFormField(
               key: const Key('passwordChange.current'),
               controller: _current,
@@ -91,7 +92,7 @@ class _PasswordChangeScreenState extends ConsumerState<PasswordChangeScreen> {
             ),
           ),
           AuthLabelledField(
-            label: 'Yangi parol',
+            label: context.l10n.passwordNew,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -111,7 +112,7 @@ class _PasswordChangeScreenState extends ConsumerState<PasswordChangeScreen> {
             ),
           ),
           AuthLabelledField(
-            label: 'Yangi parolni takrorlang',
+            label: context.l10n.passwordRepeat,
             child: PasswordFormField(
               key: const Key('passwordChange.repeat'),
               controller: _repeat,
@@ -128,14 +129,14 @@ class _PasswordChangeScreenState extends ConsumerState<PasswordChangeScreen> {
           Center(
             child: AuthTextLink(
               key: const Key('passwordChange.forgot'),
-              label: 'Parolni unutdingizmi?',
+              label: context.l10n.authForgot,
               onPressed: locked ? null : () => context.push(AtlasRoutes.profilePasswordReset),
             ),
           ),
           const SizedBox(height: AtlasSpacing.md),
           LooklyPillButton(
             key: const Key('passwordChange.submit'),
-            label: 'Saqlash',
+            label: context.l10n.commonSave,
             large: true,
             expand: true,
             loading: busy,

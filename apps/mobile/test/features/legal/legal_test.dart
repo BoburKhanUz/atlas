@@ -98,6 +98,7 @@ void main() {
         'deviceName': app.registerBody(0)['deviceName'],
         'acceptedLegalVersion': 'v-test',
         'guardianConsent': true,
+        'language': 'uz',
       });
       expect(app.h.session.state, isA<Authenticated>());
       expect(app.location, AtlasRoutes.home);

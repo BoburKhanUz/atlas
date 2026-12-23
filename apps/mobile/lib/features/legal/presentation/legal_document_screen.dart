@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/legal_document_kind.dart';
 import '../../../core/legal/legal_repository.dart';
 import '../../../core/legal/providers.dart';
@@ -50,12 +51,10 @@ class LegalDocumentScreen extends ConsumerWidget {
                     bundle: value,
                     document: value.documents[kind]!,
                   ),
-                  AsyncData() => const EmptyStateView(glyph: LucideGlyph.fileQuestionMark, title: 'Hujjat topilmadi'),
+                  AsyncData() => EmptyStateView(glyph: LucideGlyph.fileQuestionMark, title: context.l10n.legalNotFound),
                   AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
                   AsyncError(:final error) => ErrorStateView(
-                    message: error is ApiFailure
-                        ? error.userMessage
-                        : 'Hujjatni yuklab bo‘lmadi. Qayta urinib ko‘ring.',
+                    message: error is ApiFailure ? error.userMessage : context.l10n.legalLoadFailed,
                     onRetry: retry,
                   ),
                   _ => const LoadingView(),
@@ -112,7 +111,7 @@ class _Document extends StatelessWidget {
                   const SizedBox(width: AtlasSpacing.sm),
                   Expanded(
                     child: Text(
-                      'Kuchga kirish sanasi: ${formatLegalDate(bundle.effectiveDate)} · Versiya: ${bundle.version}',
+                      context.l10n.legalEffective(formatLegalDate(bundle.effectiveDate), bundle.version),
                       style: body,
                     ),
                   ),
@@ -122,12 +121,10 @@ class _Document extends StatelessWidget {
           ),
           if (bundle.draft) ...[
             const SizedBox(height: AtlasSpacing.md),
-            const LooklyNotice(
-              key: Key('legal.draft'),
+            LooklyNotice(
+              key: const Key('legal.draft'),
               glyph: LucideGlyph.fileWarning,
-              message:
-                  'Loyiha: bu matnni hali yurist ko‘rib chiqmagan, u o‘zgarishi mumkin. '
-                  'Kvadrat qavs ichidagi joylar keyinroq to‘ldiriladi.',
+              message: context.l10n.legalDraft,
             ),
           ],
           for (final (i, section) in document.sections.indexed) ...[
@@ -136,7 +133,7 @@ class _Document extends StatelessWidget {
           ],
           const SizedBox(height: AtlasSpacing.lg),
           Text(
-            'Versiya: ${bundle.version}',
+            context.l10n.legalVersion(bundle.version),
             key: const Key('legal.version'),
             textAlign: TextAlign.center,
             style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),

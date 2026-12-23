@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/l10n.dart';
 
 /// The states in the approved screens' style (M5.19): a Lucide icon on a soft
 /// circle, the title in bold ink, the line under it in grey, the violet pill.
@@ -27,6 +28,9 @@ void _phone(WidgetTester tester, {Size size = const Size(390, 844), double text 
 Future<void> _host(WidgetTester tester, Widget child) async {
   await tester.pumpWidget(
     MaterialApp(
+      locale: testLocale,
+      localizationsDelegates: testLocalizationsDelegates,
+      supportedLocales: testSupportedLocales,
       theme: AtlasTheme.light(),
       home: Scaffold(body: child),
     ),
@@ -301,6 +305,9 @@ void main() {
         ProviderScope(
           overrides: [networkStatusProvider.overrideWith((ref) => Stream.value(status))],
           child: MaterialApp(
+            locale: testLocale,
+            localizationsDelegates: testLocalizationsDelegates,
+            supportedLocales: testSupportedLocales,
             theme: AtlasTheme.light(),
             home: const Scaffold(bottomNavigationBar: NetworkBanner()),
           ),

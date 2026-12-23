@@ -2,6 +2,7 @@ import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/legal_document_kind.dart';
 
 /// "—— yoki ——" between the two ways to sign in (the owner's mockup
@@ -21,7 +22,7 @@ class SignInOrDivider extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
           child: Text(
-            'yoki',
+            context.l10n.authOr,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
           ),
         ),
@@ -61,8 +62,8 @@ class _PhoneSignInLegalLineState extends State<PhoneSignInLegalLine> {
   @override
   Widget build(BuildContext context) {
     final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.signInQuiet, fontSize: 12.75);
-    TextSpan link(LegalDocumentKind kind, [String ending = '']) => TextSpan(
-      text: '${kind.label}$ending',
+    TextSpan link(LegalDocumentKind kind) => TextSpan(
+      text: kind.link,
       recognizer: _taps[kind],
       style: style?.copyWith(
         color: AtlasColors.accent,
@@ -74,14 +75,8 @@ class _PhoneSignInLegalLineState extends State<PhoneSignInLegalLine> {
     return Text.rich(
       TextSpan(
         style: style,
-        children: [
-          const TextSpan(text: 'Davom etib, '),
-          link(LegalDocumentKind.terms),
-          const TextSpan(text: ' va '),
-          // The whole word is the link, ending included, as in the mockup.
-          link(LegalDocumentKind.privacy, 'ga'),
-          const TextSpan(text: ' rozilik bildirasiz.'),
-        ],
+        // The whole word is the link, ending included, as in the mockup.
+        children: legalSentenceSpans(context.l10n.legalAgreeLine, link),
       ),
       textAlign: TextAlign.center,
     );

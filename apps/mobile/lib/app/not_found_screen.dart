@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../core/design/tokens.dart';
+import '../core/l10n/l10n.dart';
 import '../core/navigation/routes.dart';
 import '../core/widgets/lucide_icon.dart';
 import '../core/widgets/state_views.dart';
@@ -20,9 +21,9 @@ class NotFoundScreen extends StatelessWidget {
         child: SafeArea(
           child: EmptyStateView(
             glyph: LucideGlyph.searchX,
-            title: 'Sahifa topilmadi',
-            message: 'Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.',
-            actionLabel: 'Bosh sahifaga',
+            title: context.l10n.notFoundTitle,
+            message: context.l10n.notFoundMessage,
+            actionLabel: context.l10n.notFoundHome,
             actionGlyph: LucideGlyph.house,
             onAction: () => context.go(AtlasRoutes.home),
           ),

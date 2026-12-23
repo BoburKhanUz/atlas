@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../features/outfits/domain/calendar.dart';
 
 // The morning reminder (docs/plan/G3.md, Solution 5 and 6; ADR 0014): what
@@ -109,9 +110,9 @@ final class ReminderSettings {
 /// The notification's text: the planned outfit's name, that one is planned
 /// when it has no name, or an invitation to pick one.
 String reminderText({required bool planned, String? name}) {
-  if (!planned) return 'Xayrli tong! Bugun nima kiyamiz? Lookly obraz tanlab beradi.';
+  if (!planned) return AppStrings.current.reminderInvite;
   final trimmed = name?.trim() ?? '';
-  return trimmed.isEmpty ? 'Bugun uchun obraz tanlab qo‘ygansiz' : 'Bugungi obrazingiz: $trimmed';
+  return trimmed.isEmpty ? AppStrings.current.reminderPlanned : AppStrings.current.reminderPlannedNamed(trimmed);
 }
 
 /// One scheduled notification.

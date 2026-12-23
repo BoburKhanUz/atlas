@@ -2,131 +2,154 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart' show Color;
 
+import '../l10n/l10n.dart';
 import '../profile/options.dart';
 
-/// Uzbek labels for the wardrobe values of the contract. Values the app does
-/// not know yet (a newer backend) are shown as they are.
+/// Labels, in the app's language, for the wardrobe values of the contract.
+/// Values the app does not know yet (a newer backend) are shown as they are.
 abstract final class WardrobeLabels {
-  static const categories = {
-    'all': 'Hammasi',
-    'outerwear': 'Ustki kiyim',
-    'shirt': 'Ko‘ylaklar',
-    'pants': 'Shimlar',
-    'dress': 'Ko‘ylak (ayollar)',
-    'shoes': 'Poyabzal',
-    'bag': 'Sumkalar',
-    'accessory': 'Aksessuarlar',
+  static AppLocalizations get _l => AppStrings.current;
+
+  static String category(String v) => switch (v) {
+    'all' => _l.wardrobeCategoryAll,
+    'outerwear' => _l.wardrobeCategoryOuterwear,
+    'shirt' => _l.wardrobeCategoryShirt,
+    'pants' => _l.wardrobeCategoryPants,
+    'dress' => _l.wardrobeCategoryDress,
+    'shoes' => _l.wardrobeCategoryShoes,
+    'bag' => _l.wardrobeCategoryBag,
+    'accessory' => _l.wardrobeCategoryAccessory,
+    _ => v,
   };
 
-  static const _subcategories = {
-    'jacket': 'Kurtka',
-    'blazer': 'Blazer',
-    'coat': 'Palto',
-    'windbreaker': 'Shamoldan himoya kurtka',
-    'tshirt': 'Futbolka',
-    'oxford_shirt': 'Oksford ko‘ylak',
-    'polo': 'Polo',
-    'blouse': 'Bluzka',
-    'knit': 'Trikotaj',
-    'jeans': 'Jinsi',
-    'chinos': 'Chinos',
-    'trousers': 'Klassik shim',
-    'shorts': 'Shorti',
-    'casual_dress': 'Kundalik ko‘ylak',
-    'evening_dress': 'Kechki ko‘ylak',
-    'midi_dress': 'Midi ko‘ylak',
-    'sneakers': 'Krossovka',
-    'loafers': 'Lofer',
-    'oxford_shoes': 'Oksford tufli',
-    'boots': 'Botinka',
-    'sandals': 'Sandal',
-    'tote': 'Tote sumka',
-    'backpack': 'Ryukzak',
-    'crossbody': 'Yelka sumkasi',
-    'clutch': 'Klatch',
-    'belt': 'Kamar',
-    'scarf': 'Sharf',
-    'hat': 'Bosh kiyim',
-    'watch': 'Soat',
-    'sunglasses': 'Quyosh ko‘zoynagi',
+  static String subcategory(String v) => switch (v) {
+    'jacket' => _l.wardrobeSubcategoryJacket,
+    'blazer' => _l.wardrobeSubcategoryBlazer,
+    'coat' => _l.wardrobeSubcategoryCoat,
+    'windbreaker' => _l.wardrobeSubcategoryWindbreaker,
+    'tshirt' => _l.wardrobeSubcategoryTshirt,
+    'oxford_shirt' => _l.wardrobeSubcategoryOxfordShirt,
+    'polo' => _l.wardrobeSubcategoryPolo,
+    'blouse' => _l.wardrobeSubcategoryBlouse,
+    'knit' => _l.wardrobeSubcategoryKnit,
+    'jeans' => _l.wardrobeSubcategoryJeans,
+    'chinos' => _l.wardrobeSubcategoryChinos,
+    'trousers' => _l.wardrobeSubcategoryTrousers,
+    'shorts' => _l.wardrobeSubcategoryShorts,
+    'casual_dress' => _l.wardrobeSubcategoryCasualDress,
+    'evening_dress' => _l.wardrobeSubcategoryEveningDress,
+    'midi_dress' => _l.wardrobeSubcategoryMidiDress,
+    'sneakers' => _l.wardrobeSubcategorySneakers,
+    'loafers' => _l.wardrobeSubcategoryLoafers,
+    'oxford_shoes' => _l.wardrobeSubcategoryOxfordShoes,
+    'boots' => _l.wardrobeSubcategoryBoots,
+    'sandals' => _l.wardrobeSubcategorySandals,
+    'tote' => _l.wardrobeSubcategoryTote,
+    'backpack' => _l.wardrobeSubcategoryBackpack,
+    'crossbody' => _l.wardrobeSubcategoryCrossbody,
+    'clutch' => _l.wardrobeSubcategoryClutch,
+    'belt' => _l.wardrobeSubcategoryBelt,
+    'scarf' => _l.wardrobeSubcategoryScarf,
+    'hat' => _l.wardrobeSubcategoryHat,
+    'watch' => _l.wardrobeSubcategoryWatch,
+    'sunglasses' => _l.wardrobeSubcategorySunglasses,
+    _ => v,
   };
 
-  static const _patterns = {
-    'solid': 'Bir rangli',
-    'striped': 'Yo‘l-yo‘l',
-    'checked': 'Katak',
-    'plaid': 'Shotland katak',
-    'floral': 'Gulli',
-    'graphic': 'Grafik',
-    'color_block': 'Rang bloklari',
-    'denim': 'Denim',
+  static String pattern(String v) => switch (v) {
+    'solid' => _l.wardrobePatternSolid,
+    'striped' => _l.wardrobePatternStriped,
+    'checked' => _l.wardrobePatternChecked,
+    'plaid' => _l.wardrobePatternPlaid,
+    'floral' => _l.wardrobePatternFloral,
+    'graphic' => _l.wardrobePatternGraphic,
+    'color_block' => _l.wardrobePatternColorBlock,
+    'denim' => _l.wardrobePatternDenim,
+    _ => v,
   };
 
-  static const _materials = {
-    'cotton': 'Paxta',
-    'linen': 'Zig‘ir',
-    'denim': 'Denim',
-    'wool': 'Jun',
-    'cashmere': 'Kashemir',
-    'silk': 'Ipak',
-    'polyester': 'Poliester',
-    'nylon': 'Neylon',
-    'leather': 'Charm',
-    'suede': 'Zamsh',
-    'knit': 'Trikotaj',
-    'blend': 'Aralash',
+  static String material(String v) => switch (v) {
+    'cotton' => _l.wardrobeMaterialCotton,
+    'linen' => _l.wardrobeMaterialLinen,
+    'denim' => _l.wardrobeMaterialDenim,
+    'wool' => _l.wardrobeMaterialWool,
+    'cashmere' => _l.wardrobeMaterialCashmere,
+    'silk' => _l.wardrobeMaterialSilk,
+    'polyester' => _l.wardrobeMaterialPolyester,
+    'nylon' => _l.wardrobeMaterialNylon,
+    'leather' => _l.wardrobeMaterialLeather,
+    'suede' => _l.wardrobeMaterialSuede,
+    'knit' => _l.wardrobeMaterialKnit,
+    'blend' => _l.wardrobeMaterialBlend,
+    _ => v,
   };
 
-  static const _sleeves = {
-    'short': 'Kalta yeng',
-    'long': 'Uzun yeng',
-    'sleeveless': 'Yengsiz',
-    'three_quarter': '3/4 yeng',
+  static String sleeve(String v) => switch (v) {
+    'short' => _l.wardrobeSleeveShort,
+    'long' => _l.wardrobeSleeveLong,
+    'sleeveless' => _l.wardrobeSleeveSleeveless,
+    'three_quarter' => _l.wardrobeSleeveThreeQuarter,
+    _ => v,
   };
 
-  static const _fits = {'slim': 'Tor', 'regular': 'O‘rtacha', 'relaxed': 'Erkin', 'oversized': 'Keng'};
-  static const _formality = {
-    'casual': 'Kundalik',
-    'smart_casual': 'Smart-casual',
-    'formal': 'Rasmiy',
-    'black_tie': 'Tantanali',
+  static String fit(String v) => switch (v) {
+    'slim' => _l.wardrobeFitSlim,
+    'regular' => _l.wardrobeFitRegular,
+    'relaxed' => _l.wardrobeFitRelaxed,
+    'oversized' => _l.wardrobeFitOversized,
+    _ => v,
   };
-  static const _seasons = {'spring': 'Bahor', 'summer': 'Yoz', 'autumn': 'Kuz', 'winter': 'Qish'};
-  static const _genders = {'male': 'Erkaklar', 'female': 'Ayollar', 'unisex': 'Uniseks'};
 
-  static String category(String v) => categories[v] ?? v;
-  static String subcategory(String v) => _subcategories[v] ?? v;
-  static String pattern(String v) => _patterns[v] ?? v;
-  static String material(String v) => _materials[v] ?? v;
-  static String sleeve(String v) => _sleeves[v] ?? v;
-  static String fit(String v) => _fits[v] ?? v;
-  static String formality(String v) => _formality[v] ?? v;
-  static String season(String v) => _seasons[v] ?? v;
-  static String gender(String v) => _genders[v] ?? v;
+  static String formality(String v) => switch (v) {
+    'casual' => _l.wardrobeFormalityCasual,
+    'smart_casual' => _l.wardrobeFormalitySmartCasual,
+    'formal' => _l.wardrobeFormalityFormal,
+    'black_tie' => _l.wardrobeFormalityBlackTie,
+    _ => v,
+  };
+
+  static String season(String v) => switch (v) {
+    'spring' => _l.wardrobeSeasonSpring,
+    'summer' => _l.wardrobeSeasonSummer,
+    'autumn' => _l.wardrobeSeasonAutumn,
+    'winter' => _l.wardrobeSeasonWinter,
+    _ => v,
+  };
+
+  static String gender(String v) => switch (v) {
+    'male' => _l.wardrobeGenderMale,
+    'female' => _l.wardrobeGenderFemale,
+    'unisex' => _l.wardrobeGenderUnisex,
+    _ => v,
+  };
+
   static String style(String v) => StyleOption.values.where((o) => o.wire == v).firstOrNull?.label ?? v;
   static String color(String v) => ColorOption.values.where((o) => o.wire == v).firstOrNull?.label ?? v;
 
   /// The swatch of a known colour (null for values the app does not know).
   static Color? swatch(String v) => ColorOption.values.where((o) => o.wire == v).firstOrNull?.swatch;
 
-  static const _singular = {
-    'outerwear': 'Ustki kiyim',
-    'shirt': 'Ko‘ylak',
-    'pants': 'Shim',
-    'dress': 'Ko‘ylak',
-    'shoes': 'Poyabzal',
-    'bag': 'Sumka',
-    'accessory': 'Aksessuar',
+  static String? _singular(String v) => switch (v) {
+    'outerwear' => _l.wardrobeSingularOuterwear,
+    'shirt' => _l.wardrobeSingularShirt,
+    'pants' => _l.wardrobeSingularPants,
+    'dress' => _l.wardrobeSingularDress,
+    'shoes' => _l.wardrobeSingularShoes,
+    'bag' => _l.wardrobeSingularBag,
+    'accessory' => _l.wardrobeSingularAccessory,
+    _ => null,
   };
 
   /// A name for one item: its main colour and type ("Oq futbolka",
-  /// "To‘q ko‘k shim"); the type alone when the colour is unknown.
+  /// "To‘q ko‘k shim", "Футболка белого цвета"); the type alone when the
+  /// colour is unknown.
   static String itemName({required String category, String? subcategory, Iterable<String> colors = const []}) {
-    final type = subcategory != null ? WardrobeLabels.subcategory(subcategory) : _singular[category] ?? category;
+    final type = subcategory != null ? WardrobeLabels.subcategory(subcategory) : _singular(category) ?? category;
     final main = colors.firstOrNull;
     final known = main == null ? null : ColorOption.values.where((o) => o.wire == main).firstOrNull;
     if (known == null) return type;
-    return '${known.label} ${type.toLowerCase()}';
+    final name = _l.wardrobeItemName(known.ofItem, type.toLowerCase());
+    return name.substring(0, 1).toUpperCase() + name.substring(1);
   }
 
   /// A `correctionLog` value as the user reads it. The server records list
@@ -165,19 +188,18 @@ abstract final class WardrobeLabels {
   };
 
   /// Field names of `correctionLog` entries.
-  static String field(String v) =>
-      const {
-        'category': 'Toifa',
-        'subcategory': 'Tur',
-        'colors': 'Ranglar',
-        'pattern': 'Naqsh',
-        'material': 'Material',
-        'sleeveLength': 'Yeng',
-        'fit': 'Bichim',
-        'style': 'Uslub',
-        'season': 'Mavsum',
-        'gender': 'Kim uchun',
-        'formality': 'Rasmiylik',
-      }[v] ??
-      v;
+  static String field(String v) => switch (v) {
+    'category' => _l.wardrobeFieldCategory,
+    'subcategory' => _l.wardrobeFieldSubcategory,
+    'colors' => _l.wardrobeFieldColors,
+    'pattern' => _l.wardrobeFieldPattern,
+    'material' => _l.wardrobeFieldMaterial,
+    'sleeveLength' => _l.wardrobeFieldSleeveLength,
+    'fit' => _l.wardrobeFieldFit,
+    'style' => _l.wardrobeFieldStyle,
+    'season' => _l.wardrobeFieldSeason,
+    'gender' => _l.wardrobeFieldGender,
+    'formality' => _l.wardrobeFieldFormality,
+    _ => v,
+  };
 }

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/phone/leave_when_switched_off.dart';
 import '../../../core/phone/phone_code_flow.dart';
@@ -80,7 +81,7 @@ class _Page extends StatelessWidget {
                         // The mockup sets the title close under the picture.
                         const SizedBox(height: AtlasSpacing.xxs - 2),
                         FittedTitle(
-                          'Telefon raqam bilan kirish',
+                          context.l10n.loginWithPhone,
                           textAlign: TextAlign.center,
                           style: text.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w800,
@@ -92,7 +93,7 @@ class _Page extends StatelessWidget {
                         ),
                         const SizedBox(height: AtlasSpacing.xs),
                         Text(
-                          'Raqamingizga SMS kod yuboramiz.',
+                          context.l10n.phoneSmsCode,
                           textAlign: TextAlign.center,
                           style: text.bodyLarge?.copyWith(color: AtlasColors.signInQuiet, fontSize: 15),
                         ),
@@ -102,14 +103,14 @@ class _Page extends StatelessWidget {
                         const SizedBox(height: AtlasSpacing.md + AtlasSpacing.xxs),
                         LooklyBlockButton(
                           key: const Key('phone.submit'),
-                          label: 'Kod olish',
+                          label: context.l10n.phoneGetCode,
                           loading: parts.busy,
                           onPressed: parts.submit,
                         ),
                         const SignInOrDivider(inset: AtlasSpacing.xl),
                         LooklyBlockButton(
                           key: const Key('phone.toEmail'),
-                          label: 'Email bilan kirish',
+                          label: context.l10n.phoneWithEmail,
                           glyph: LucideGlyph.mail,
                           outlined: true,
                           onPressed: parts.busy ? null : () => context.go(AtlasRoutes.login),

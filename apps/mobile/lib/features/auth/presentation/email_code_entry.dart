@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/widgets/code_boxes.dart';
 import '../../../core/widgets/resend_code_link.dart';
 import '../providers.dart';
@@ -40,7 +41,7 @@ class EmailCodeEntry extends ConsumerWidget {
         CodeBoxes(
           fieldKey: const Key('emailCode.field'),
           controller: controller,
-          label: 'Email kod',
+          label: context.l10n.codeEmailLabel,
           rejected: codeRejected,
           enabled: enabled,
           onChanged: (_) => onEdited(),

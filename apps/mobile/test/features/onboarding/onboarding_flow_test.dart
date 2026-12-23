@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/language/app_language_controller.dart';
 import 'package:atlas_mobile/core/legal/consent_gate.dart';
 import 'package:atlas_mobile/core/legal/providers.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
@@ -253,6 +254,9 @@ void main() {
         OnboardingMarkerStore.keyFor('u1'),
         // Written by the test harness: Home's reminder card counts as answered.
         LocalUserData.reminderKey('u1'),
+        // Written by the test harness: Uzbek chosen and already in u1's profile.
+        AppLanguageController.storageKey,
+        LocalUserData.languageSyncedKey('u1'),
       });
     });
 

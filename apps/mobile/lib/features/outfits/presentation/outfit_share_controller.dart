@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/share/share_sheet.dart';
@@ -27,8 +28,8 @@ class OutfitShareController extends Notifier<OutfitShareState> {
   OutfitShareController(this.id);
   final String id;
 
-  static const failedMessage = 'Rasmni tayyorlab bo‘lmadi. Qayta urinib ko‘ring.';
-  static const fileName = 'lookly-obraz.png';
+  static String get failedMessage => AppStrings.current.shareFailed;
+  static const fileName = 'lookly-outfit.png';
 
   @override
   OutfitShareState build() => const OutfitShareState();

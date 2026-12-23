@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/app_fonts.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
+import '../../support/l10n.dart';
 import 'ai_report_fixtures.dart';
 
 Finder _key(String k) => find.byKey(Key(k));
@@ -37,6 +38,9 @@ class _Host {
       ProviderScope(
         overrides: appOverrides(h),
         child: MaterialApp(
+          locale: testLocale,
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
           theme: AtlasTheme.light(),
           home: Scaffold(
             body: SafeArea(

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/consent_checkbox_field.dart';
 import '../../../core/legal/providers.dart';
 import '../../../core/navigation/routes.dart';
@@ -49,10 +50,8 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
       // to) and a document on the mockups' circle (the owner's choice, 2026-12-22).
       header: const AuthLogoHeader.logoOnly(logoKey: Key('consent.logo')),
       leading: const AuthIllustration.glyph(LucideGlyph.fileText, pictureKey: Key('consent.illustration')),
-      title: 'Hujjatlar yangilandi',
-      subtitle:
-          'Maxfiylik siyosati va Foydalanish shartlari o‘zgardi. '
-          'Ilovadan foydalanishni davom ettirish uchun ularni o‘qib chiqing va qabul qiling.',
+      title: context.l10n.consentTitle,
+      subtitle: context.l10n.consentSubtitle,
       notice: error == null ? null : AuthNotice(key: const Key('consent.error'), message: error),
       children: [
         Form(
@@ -66,7 +65,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                   key: _consent,
                   label: consentSentence,
                   title: LegalConsentLabel(onOpen: (kind) => context.push(AtlasRoutes.legal(kind))),
-                  requiredMessage: 'Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.',
+                  requiredMessage: context.l10n.consentRequired,
                   enabled: !busy,
                 ),
               ),
@@ -76,7 +75,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
         const SizedBox(height: AtlasSpacing.lg),
         LooklyPillButton(
           key: const Key('consent.accept'),
-          label: 'Qabul qilaman',
+          label: context.l10n.consentAccept,
           large: true,
           expand: true,
           loading: busy,
@@ -86,7 +85,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
         Center(
           child: AuthTextLink(
             key: const Key('consent.signOut'),
-            label: 'Chiqish',
+            label: context.l10n.profileSignOut,
             onPressed: busy ? null : () => ref.read(sessionControllerProvider).logout(),
           ),
         ),
@@ -94,7 +93,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
           key: const Key('consent.delete'),
           onPressed: busy ? null : () => context.push(AtlasRoutes.profileDelete),
           style: TextButton.styleFrom(foregroundColor: AtlasColors.error),
-          child: const Text('Rozi emasman — hisobni o‘chirish'),
+          child: Text(context.l10n.consentDecline),
         ),
       ],
     );

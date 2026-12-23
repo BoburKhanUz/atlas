@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:atlas_api/atlas_api.dart' show MeResponse;
+import 'package:atlas_mobile/core/l10n/l10n.dart';
+import 'package:atlas_mobile/core/language/app_language.dart';
 import 'package:atlas_mobile/core/network/api_error_code.dart';
 import 'package:atlas_mobile/core/network/api_failure.dart';
 import 'package:atlas_mobile/core/session/auth_state.dart';
@@ -159,6 +161,8 @@ void main() {
         'guardianConsent': true,
         // A calendar date, zero-padded: the contract's format "date".
         'birthDate': '1998-03-05',
+        // The app's language, kept with the new account (M3).
+        'language': 'uz',
       });
       expect(h.session.state, isA<Authenticated>());
       expect(h.kv.stored?.refreshToken, refresh(1));
@@ -187,6 +191,23 @@ void main() {
     });
   });
 
+  test('registration and a phone sign-in send the language the app shows (M3)', () async {
+    final h = SessionHarness();
+    await h.session.restore();
+    h.language.value = AppLanguage.ru;
+    addTearDown(() => AppStrings.use(AppLanguage.uz.locale));
+    h.backend.script(P.register, [JsonReply(201, pairJson(1))]);
+    await h.session.register(email: 'new@test.local', password: 'long-enough', acceptedLegalVersion: 'v');
+    expect(bodyOf(h.backend.to(P.register).single)['language'], 'ru');
+
+    final p = SessionHarness();
+    await p.session.restore();
+    p.language.value = AppLanguage.en;
+    p.backend.script(P.phoneVerify, [JsonReply(201, pairJson(1))]);
+    await p.session.signInWithPhone(phone: '+998901234567', code: '123456');
+    expect(bodyOf(p.backend.to(P.phoneVerify).single)['language'], 'en');
+  });
+
   group('sign-in by phone (M8)', () {
     test('200 (an existing account) and 201 (a new one) both store the pair and authenticate', () async {
       for (final status in [200, 201]) {
@@ -198,7 +219,7 @@ void main() {
         final r = h.backend.to(P.phoneVerify).single;
         expect(r.header('X-Atlas-Client'), 'mobile');
         expect(r.header('Authorization'), isNull);
-        expect(bodyOf(r), {'phone': '+998901234567', 'code': '123456', 'deviceName': 'Test device'});
+        expect(bodyOf(r), {'phone': '+998901234567', 'code': '123456', 'deviceName': 'Test device', 'language': 'uz'});
         expect(states, [const Authenticating(), isA<Authenticated>()], reason: '$status');
         expect(h.kv.stored?.refreshToken, refresh(1));
       }

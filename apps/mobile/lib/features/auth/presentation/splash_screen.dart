@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/widgets/atlas_brand.dart';
 
 /// Shown while the stored session is restored (bounded: the session
@@ -15,7 +16,7 @@ class SplashScreen extends StatelessWidget {
     return Scaffold(
       body: Center(
         child: Semantics(
-          label: 'Lookly yuklanmoqda',
+          label: context.l10n.splashLoading,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -26,7 +27,7 @@ class SplashScreen extends StatelessWidget {
                 style: text.displaySmall?.copyWith(fontSize: 40, letterSpacing: -1.6, color: AtlasColors.ink),
               ),
               const SizedBox(height: AtlasSpacing.xxs),
-              Text('Shaxsiy AI stilist', style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
+              Text(context.l10n.aboutTagline, style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
               const SizedBox(height: AtlasSpacing.xl),
               const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.4)),
             ],

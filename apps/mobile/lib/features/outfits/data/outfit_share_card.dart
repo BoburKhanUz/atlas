@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
+import '../../../core/l10n/l10n.dart';
 import '../domain/outfit_share.dart';
 
 /// The shared picture of an outfit (R2, the owner's approved mockup of
@@ -86,7 +87,7 @@ Future<Uint8List> _draw(
   );
   canvas.drawParagraph(
     text(
-      'Kiyimlaringizdan obraz yig‘adi',
+      AppStrings.current.shareCardTagline,
       size: 28,
       weight: FontWeight.w500,
       color: AtlasColors.textSecondary,

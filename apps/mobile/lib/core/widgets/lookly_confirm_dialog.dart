@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import '../l10n/l10n.dart';
 import 'lookly_pill_button.dart';
 
 /// A question before an action (the item mockup's delete question): a white
@@ -23,8 +24,6 @@ class LooklyConfirmDialog extends StatelessWidget {
   final String confirmLabel;
   final Key? confirmKey;
   final bool destructive;
-
-  static const _cancelLabel = 'Bekor qilish';
 
   @override
   Widget build(BuildContext context) {
@@ -67,7 +66,7 @@ class LooklyConfirmDialog extends StatelessWidget {
               LayoutBuilder(
                 builder: (context, box) {
                   final cancel = LooklyPillButton(
-                    label: _cancelLabel,
+                    label: context.l10n.commonCancel,
                     filled: false,
                     expand: true,
                     onPressed: () => Navigator.pop(context, false),
@@ -122,7 +121,7 @@ class LooklyConfirmDialog extends StatelessWidget {
       return w;
     }
 
-    final cancel = width(_cancelLabel) + 2 * 20 + 1;
+    final cancel = width(context.l10n.commonCancel) + 2 * 20 + 1;
     final confirm = width(confirmLabel) + 2 * (destructive ? AtlasSpacing.md : 20) + 1;
     return cancel > confirm ? cancel : confirm;
   }

@@ -21,6 +21,7 @@ Dio buildAtlasDio({
   required AtlasEnvironmentConfig config,
   required AccessTokenSource tokens,
   required ApiReachability reachability,
+  required String Function() acceptLanguage,
   HttpClientAdapter? adapter,
   Future<void> Function(Duration)? sleep,
   Duration Function()? monotonicNow,
@@ -43,7 +44,7 @@ Dio buildAtlasDio({
   );
   if (adapter != null) dio.httpClientAdapter = adapter;
   dio.interceptors.addAll([
-    AtlasClientHeadersInterceptor(),
+    AtlasClientHeadersInterceptor(acceptLanguage: acceptLanguage),
     AtlasUploadTimeoutInterceptor(config.timeouts.upload),
     ?session?.call(dio),
     AtlasBearerInterceptor(tokens),

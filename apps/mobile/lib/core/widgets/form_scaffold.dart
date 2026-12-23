@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
 import '../design/typography.dart';
+import '../l10n/l10n.dart';
 import 'atlas_brand.dart';
 import 'fitted_title.dart';
 import 'lookly_card.dart';
@@ -149,7 +150,7 @@ class AuthFormScaffold extends StatelessWidget {
                           child: RoundIconButton(
                             key: const Key('auth.back'),
                             glyph: LucideGlyph.chevronLeft,
-                            label: 'Orqaga',
+                            label: context.l10n.commonBack,
                             onPressed: back,
                           ),
                         )
@@ -307,7 +308,7 @@ class _AuthBackButton extends StatelessWidget {
       opacity: onBack == null ? kAtlasDisabledOpacity : 1,
       child: IconButton(
         key: const Key('auth.back'),
-        tooltip: 'Orqaga',
+        tooltip: context.l10n.commonBack,
         constraints: const BoxConstraints(minWidth: kAtlasMinTouchTarget, minHeight: kAtlasMinTouchTarget),
         icon: const LucideIcon(LucideGlyph.chevronLeft, size: AtlasAuthHeader.chevron, color: AtlasColors.ink),
         onPressed: onBack,
@@ -450,14 +451,14 @@ class _PasswordFormFieldState extends State<PasswordFormField> {
       forceErrorText: widget.errorText,
       decoration:
           authFieldDecoration(
-            label: widget.onPage ? null : 'Parol',
+            label: widget.onPage ? null : context.l10n.authPassword,
             glyph: LucideGlyph.lock,
             helperText: widget.helperText,
           ).copyWith(
             suffixIcon: IconButton(
               key: const Key('password.visibility'),
               focusNode: _eyeFocus,
-              tooltip: _visible ? 'Parolni yashirish' : 'Parolni ko‘rsatish',
+              tooltip: _visible ? context.l10n.passwordHide : context.l10n.passwordShow,
               icon: LucideIcon(
                 _visible ? LucideGlyph.eyeOff : LucideGlyph.eye,
                 size: widget.onPage ? 22 : 24,

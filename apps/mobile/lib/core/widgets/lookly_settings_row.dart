@@ -4,7 +4,8 @@ import '../design/tokens.dart';
 import 'lucide_icon.dart';
 
 /// A row of the settings cards (Profile, About): a Lucide icon on a lavender tile, the
-/// label, a chevron (or a spinner while it works); at least 60 pt tall.
+/// label, an optional [value] (the setting as it is now, in grey), a chevron
+/// (or a spinner while it works); at least 60 pt tall.
 class LooklySettingsRow extends StatelessWidget {
   const LooklySettingsRow({
     super.key,
@@ -13,12 +14,14 @@ class LooklySettingsRow extends StatelessWidget {
     required this.onTap,
     this.divider = false,
     this.loading = false,
+    this.value,
   });
   final LucideGlyph glyph;
   final String label;
   final VoidCallback? onTap;
   final bool divider;
   final bool loading;
+  final String? value;
 
   @override
   Widget build(BuildContext context) {
@@ -28,6 +31,7 @@ class LooklySettingsRow extends StatelessWidget {
         Semantics(
           button: true,
           label: label,
+          value: value,
           enabled: onTap != null,
           onTap: onTap,
           excludeSemantics: true,
@@ -54,6 +58,17 @@ class LooklySettingsRow extends StatelessWidget {
                             ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 17),
                       ),
                     ),
+                    if (value case final value?)
+                      Flexible(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: AtlasSpacing.xs, right: AtlasSpacing.xxs),
+                          child: Text(
+                            value,
+                            textAlign: TextAlign.end,
+                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                          ),
+                        ),
+                      ),
                     if (loading)
                       const SizedBox.square(
                         dimension: 20,

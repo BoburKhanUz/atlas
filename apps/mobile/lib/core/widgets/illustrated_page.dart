@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
 import '../design/typography.dart';
+import '../l10n/l10n.dart';
 import 'faded_edges.dart';
 import 'fitted_title.dart';
 
@@ -30,12 +31,14 @@ class Illustration extends StatelessWidget {
 
   /// The words each picture has an empty place for. They go with the
   /// picture, so no screen can show it with an empty pill or bubble.
-  static const labelsOf = <String, List<IllustrationLabel>>{
+  static Map<String, List<IllustrationLabel>> labelsIn(AppLocalizations l) => {
     // The weather pill beside the sun.
-    'assets/illustrations/intro_outfit.webp': [IllustrationLabel('+18°', Rect.fromLTWH(0.68, 0.106, 0.135, 0.115))],
+    'assets/illustrations/intro_outfit.webp': const [
+      IllustrationLabel('+18°', Rect.fromLTWH(0.68, 0.106, 0.135, 0.115)),
+    ],
     // The question bubble beside the avatar.
     'assets/illustrations/intro_stylist.webp': [
-      IllustrationLabel('To‘yga nima kiyay?', Rect.fromLTWH(0.376, 0.152, 0.37, 0.092)),
+      IllustrationLabel(l.illustrationWeddingQuestion, const Rect.fromLTWH(0.376, 0.152, 0.37, 0.092)),
     ],
   };
 
@@ -49,7 +52,7 @@ class Illustration extends StatelessWidget {
             fit: StackFit.expand,
             children: [
               Image.asset(asset, fit: BoxFit.contain),
-              for (final label in labelsOf[asset] ?? const <IllustrationLabel>[])
+              for (final label in labelsIn(context.l10n)[asset] ?? const <IllustrationLabel>[])
                 Positioned(
                   left: label.area.left * box.maxWidth,
                   top: label.area.top * box.maxHeight,

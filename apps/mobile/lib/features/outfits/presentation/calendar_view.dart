@@ -7,7 +7,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
-import '../../../core/format/uzbek_date.dart';
+import '../../../core/format/app_date.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -23,13 +24,8 @@ import 'calendar_controller.dart';
 import 'outfit_images.dart';
 import 'outfit_list_controller.dart';
 
-const _weekdayShort = ['Du', 'Se', 'Ch', 'Pa', 'Ju', 'Sh', 'Ya'];
-
 /// "Dekabr 2026".
-String _monthTitle(CalendarDate m) {
-  final name = uzbekMonthName(m.month);
-  return '${name[0].toUpperCase()}${name.substring(1)} ${m.year}';
-}
+String _monthTitle(CalendarDate m) => monthTitle(m.year, m.month);
 
 DateTime _local(CalendarDate d) => DateTime(d.year, d.month, d.day);
 
@@ -53,7 +49,7 @@ class CalendarTab extends ConsumerWidget {
           constraints: const BoxConstraints(minHeight: 420),
           child: s.failure is NoNetworkFailure
               ? OfflineStateView(onRetry: c.refresh)
-              : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
+              : ErrorStateView(message: s.failure?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.refresh),
         ),
       );
     }
@@ -84,7 +80,7 @@ class CalendarTab extends ConsumerWidget {
           ),
           const SizedBox(height: AtlasSpacing.sm),
           Text(
-            'Kunni bosing: obraz rejalashtiring yoki kiyganingizni belgilang.',
+            context.l10n.calendarHint,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
           ),
@@ -123,7 +119,7 @@ class _MonthBar extends StatelessWidget {
     );
     return Row(
       children: [
-        arrow(LucideGlyph.chevronLeft, 'Oldingi oy', onPrevious, const Key('calendar.previous')),
+        arrow(LucideGlyph.chevronLeft, context.l10n.calendarPrevious, onPrevious, const Key('calendar.previous')),
         Expanded(
           child: Semantics(
             header: true,
@@ -136,7 +132,7 @@ class _MonthBar extends StatelessWidget {
             ),
           ),
         ),
-        arrow(LucideGlyph.chevronRight, 'Keyingi oy', onNext, const Key('calendar.next')),
+        arrow(LucideGlyph.chevronRight, context.l10n.calendarNext, onNext, const Key('calendar.next')),
       ],
     );
   }
@@ -162,7 +158,7 @@ class _Grid extends StatelessWidget {
             ExcludeSemantics(
               child: Row(
                 children: [
-                  for (final (i, h) in _weekdayShort.indexed) ...[
+                  for (final (i, h) in context.l10n.calendarWeekdays.split(' ').indexed) ...[
                     if (i > 0) const SizedBox(width: gap),
                     SizedBox(
                       width: width,
@@ -242,9 +238,12 @@ class _DayCell extends StatelessWidget {
       fontSize: 13,
     );
     final spoken = [
-      uzbekDate(_local(date)),
-      if (isToday) 'bugun',
-      if (entry != null) ...[outfitTitle(entry.outfit), entry.worn ? 'kiyildi' : 'rejalashtirilgan'],
+      weekdayDate(_local(date)),
+      if (isToday) context.l10n.calendarSpokenToday,
+      if (entry != null) ...[
+        outfitTitle(entry.outfit),
+        entry.worn ? context.l10n.calendarSpokenWorn : context.l10n.calendarSpokenPlanned,
+      ],
     ].join(', ');
     return Semantics(
       button: true,
@@ -411,7 +410,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                   ? _WornRow(busy: busy, onUndo: () => _run((c) => c.setWorn(date, worn: false)))
                   : LooklyPillButton(
                       key: const Key('calendar.sheet.worn'),
-                      label: 'Kiydim',
+                      label: context.l10n.calendarWore,
                       glyph: LucideGlyph.circleCheck,
                       expand: true,
                       loading: busy,
@@ -421,7 +420,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               const SizedBox(height: AtlasSpacing.xs),
               LooklyPillButton(
                 key: const Key('calendar.sheet.change'),
-                label: 'Almashtirish',
+                label: context.l10n.calendarReplace,
                 glyph: LucideGlyph.refresh,
                 filled: false,
                 expand: true,
@@ -430,7 +429,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               const SizedBox(height: AtlasSpacing.xs),
               LooklyPillButton(
                 key: const Key('calendar.sheet.remove'),
-                label: 'Olib tashlash',
+                label: context.l10n.calendarRemove,
                 glyph: LucideGlyph.trash,
                 filled: false,
                 danger: true,
@@ -440,15 +439,13 @@ class _DaySheetState extends ConsumerState<DaySheet> {
             ],
           ] else if (open) ...[
             Text(
-              date.isBefore(s.today)
-                  ? 'Shu kuni nima kiygan edingiz? Tanlagan obrazingiz kiyilgan deb belgilanadi.'
-                  : 'Shu kunga saqlangan obrazlaringizdan birini qo‘ying.',
+              date.isBefore(s.today) ? context.l10n.calendarPastHint : context.l10n.calendarFutureHint,
               style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
             ),
             const SizedBox(height: AtlasSpacing.md),
             LooklyPillButton(
               key: const Key('calendar.sheet.choose'),
-              label: 'Obraz tanlash',
+              label: context.l10n.calendarChoose,
               glyph: LucideGlyph.plus,
               expand: true,
               onPressed: busy ? null : () => setState(() => _choosing = true),
@@ -459,9 +456,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               padding: EdgeInsets.only(top: entry == null ? 0 : AtlasSpacing.xs),
               child: Text(
                 key: const Key('calendar.sheet.readOnly'),
-                date.isBefore(s.today)
-                    ? 'O‘tgan 30 kundan oldingi kunlarni faqat ko‘rish mumkin.'
-                    : 'Obrazni 60 kungacha oldindan rejalashtirish mumkin.',
+                date.isBefore(s.today) ? context.l10n.calendarTooOld : context.l10n.calendarTooFar,
                 style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
               ),
             ),
@@ -499,7 +494,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                         child: Semantics(
                           header: true,
                           child: Text(
-                            isToday ? 'Bugun, ${uzbekDayMonth(_local(date))}' : uzbekDate(_local(date)),
+                            isToday ? context.l10n.calendarToday(dayMonth(_local(date))) : weekdayDate(_local(date)),
                             style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
                           ),
                         ),
@@ -549,7 +544,7 @@ class _WornRow extends StatelessWidget {
           const SizedBox(width: AtlasSpacing.xs),
           Expanded(
             child: Text(
-              'Kiyildi',
+              context.l10n.calendarWorn,
               style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.success),
             ),
           ),
@@ -557,7 +552,7 @@ class _WornRow extends StatelessWidget {
             key: const Key('calendar.sheet.unworn'),
             onPressed: busy ? null : onUndo,
             style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-            child: const Text('Bekor qilish'),
+            child: Text(context.l10n.commonCancel),
           ),
         ],
       ),
@@ -657,7 +652,7 @@ class _Picker extends ConsumerWidget {
       children: [
         Semantics(
           button: true,
-          label: 'Orqaga',
+          label: context.l10n.commonBack,
           excludeSemantics: true,
           onTap: onBack,
           child: InkResponse(
@@ -672,7 +667,7 @@ class _Picker extends ConsumerWidget {
         ),
         Expanded(
           child: Text(
-            'Saqlangan obrazlar',
+            context.l10n.calendarSaved,
             style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 18),
           ),
         ),
@@ -686,7 +681,7 @@ class _Picker extends ConsumerWidget {
         child: s.failure is NoNetworkFailure
             ? OfflineStateView(onRetry: ref.read(provider.notifier).refresh)
             : ErrorStateView(
-                message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.',
+                message: s.failure?.userMessage ?? context.l10n.commonLoadFailed,
                 onRetry: ref.read(provider.notifier).refresh,
               ),
       );
@@ -696,14 +691,11 @@ class _Picker extends ConsumerWidget {
           key: const Key('calendar.picker.empty'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              'Avval obrazni saqlang: Tavsiya bo‘limida yoqqan obrazingizni saqlang, keyin uni kunga qo‘yasiz.',
-              style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
-            ),
+            Text(context.l10n.calendarNoSaved, style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
             const SizedBox(height: AtlasSpacing.md),
             LooklyPillButton(
               key: const Key('calendar.picker.suggest'),
-              label: 'Tavsiyaga o‘tish',
+              label: context.l10n.calendarToSuggestions,
               glyph: LucideGlyph.sparkles,
               expand: true,
               onPressed: () {
@@ -723,7 +715,7 @@ class _Picker extends ConsumerWidget {
               child: Padding(
                 padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
                 child: Text(
-                  'Tanlagan obrazingiz kiyilgan deb belgilanadi.',
+                  context.l10n.calendarPastPickNote,
                   style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
                 ),
               ),

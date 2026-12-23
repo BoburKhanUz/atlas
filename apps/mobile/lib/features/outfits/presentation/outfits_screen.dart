@@ -2,14 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart' show SemanticsService;
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/format/uzbek_date.dart';
+import '../../../core/format/app_date.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/weather/presentation/weather_strip.dart';
@@ -40,9 +40,9 @@ class OutfitsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = ref.watch(outfitsTabProvider);
     return AtlasPage(
-      title: 'Obrazlar',
+      title: context.l10n.outfitsTitle,
       backdrop: AtlasColors.homeBackdrop,
-      header: const LooklyHeaderCard(title: 'Obrazlar'),
+      header: LooklyHeaderCard(title: context.l10n.outfitsTitle),
       onRefresh: switch (tab) {
         OutfitsTab.suggest => null,
         OutfitsTab.saved => () => ref.read(outfitListProvider(true).notifier).refresh(),
@@ -73,11 +73,11 @@ class OutfitsScreen extends ConsumerWidget {
   }
 }
 
-const _tabLabels = {
-  OutfitsTab.suggest: 'Tavsiya',
-  OutfitsTab.saved: 'Saqlangan',
-  OutfitsTab.recent: 'So‘nggi',
-  OutfitsTab.calendar: 'Kalendar',
+Map<OutfitsTab, String> _tabLabels(AppLocalizations l) => {
+  OutfitsTab.suggest: l.outfitsTabSuggest,
+  OutfitsTab.saved: l.outfitsTabSaved,
+  OutfitsTab.recent: l.outfitsTabRecent,
+  OutfitsTab.calendar: l.outfitsTabCalendar,
 };
 
 /// The four sections as segments on a frosted pill; the chosen one violet.
@@ -104,7 +104,7 @@ class _TabSwitch extends StatelessWidget {
       builder: (context, box) {
         // One size for every label: the longest one decides how far they
         // shrink (never cut, never one smaller than the others).
-        final longest = _tabLabels.values
+        final longest = _tabLabels(context.l10n).values
             .map(
               (l) => (TextPainter(
                 text: TextSpan(text: l, style: base),
@@ -129,7 +129,7 @@ class _TabSwitch extends StatelessWidget {
           child: Semantics(
             button: true,
             selected: t == selected,
-            label: _tabLabels[t],
+            label: _tabLabels(context.l10n)[t],
             onTap: () => onSelected(t),
             excludeSemantics: true,
             child: DecoratedBox(
@@ -150,7 +150,7 @@ class _TabSwitch extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
                         child: Text(
-                          _tabLabels[t]!,
+                          _tabLabels(context.l10n)[t]!,
                           maxLines: 1,
                           softWrap: false,
                           style: style?.copyWith(color: t == selected ? AtlasColors.onAccent : AtlasColors.ink),
@@ -217,7 +217,11 @@ class _Suggestions extends ConsumerWidget {
       if (!TickerMode.valuesOf(context).enabled) return;
       final index = after.outfits.indexWhere((o) => o.tempId == chosen) + 1;
       unawaited(
-        SemanticsService.sendAnnouncement(View.of(context), 'Stilist $index-variantni tanladi', TextDirection.ltr),
+        SemanticsService.sendAnnouncement(
+          View.of(context),
+          context.l10n.outfitsChosenAnnounce(index),
+          TextDirection.ltr,
+        ),
       );
     });
     final text = Theme.of(context).textTheme;
@@ -239,7 +243,7 @@ class _Suggestions extends ConsumerWidget {
           Semantics(
             header: true,
             child: Text(
-              'Qayerga?',
+              context.l10n.outfitsWhere,
               style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 24),
             ),
           ),
@@ -250,7 +254,7 @@ class _Suggestions extends ConsumerWidget {
             for (final o in occasions)
               LooklyPill(
                 key: Key('outfits.occasion.${o ?? 'any'}'),
-                label: o == null ? 'Farqi yo‘q' : OutfitLabels.occasion(o),
+                label: o == null ? context.l10n.outfitsAnyOccasion : OutfitLabels.occasion(o),
                 selected: s.occasion == o,
               ),
           ],
@@ -260,7 +264,7 @@ class _Suggestions extends ConsumerWidget {
         padded(
           LooklyPillButton(
             tapKey: const Key('outfits.generate'),
-            label: result == null ? 'Obraz tanlash' : 'Boshqa variant',
+            label: result == null ? context.l10n.calendarChoose : context.l10n.chatReplyOther,
             glyph: result == null ? LucideGlyph.sparkles : LucideGlyph.refresh,
             loading: generating,
             expand: true,
@@ -272,21 +276,21 @@ class _Suggestions extends ConsumerWidget {
           padded(
             Text(
               s.failure is NoNetworkFailure
-                  ? 'Internet aloqasi yo‘q. Ulanib, qayta urinib ko‘ring.'
-                  : s.failure?.userMessage ?? 'Obraz tanlab bo‘lmadi. Qayta urinib ko‘ring.',
+                  ? context.l10n.outfitsOffline
+                  : s.failure?.userMessage ?? context.l10n.outfitsFailed,
               key: const Key('outfits.failure'),
               style: text.bodyMedium?.copyWith(color: AtlasColors.error),
             ),
           ),
         ],
         if (generating && result == null)
-          padded(const SizedBox(height: 420, child: LoadingView(items: 2, semanticLabel: 'Obrazlar tanlanmoqda'))),
+          padded(SizedBox(height: 420, child: LoadingView(items: 2, semanticLabel: context.l10n.outfitsChoosing))),
         if (result != null) ...[
           // The weather the outfits were made for is the weather card above
           // (owner, 2026-12-02: no extra line); only its absence is said.
           if (used == null) ...[
             const SizedBox(height: AtlasSpacing.sm),
-            padded(Text('Ob-havo hisobga olinmadi', key: const Key('outfits.noWeather'), style: text.bodySmall)),
+            padded(Text(context.l10n.outfitsNoWeather, key: const Key('outfits.noWeather'), style: text.bodySmall)),
           ],
           const SizedBox(height: AtlasSpacing.md),
           if (result.outfits.isEmpty)
@@ -298,14 +302,14 @@ class _Suggestions extends ConsumerWidget {
                 child: Column(
                   children: [
                     Text(
-                      result.message ?? 'Hozircha mos obraz topilmadi.',
+                      result.message ?? context.l10n.outfitsNoneFound,
                       textAlign: TextAlign.center,
                       style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
                     ),
                     const SizedBox(height: AtlasSpacing.md),
                     LooklyPillButton(
                       tapKey: const Key('outfits.addItem'),
-                      label: 'Kiyim qo‘shish',
+                      label: context.l10n.wardrobeAddItem,
                       glyph: LucideGlyph.camera,
                       expand: true,
                       onPressed: () => context.push(AtlasRoutes.wardrobeAdd),
@@ -358,7 +362,7 @@ class _OutfitList extends ConsumerWidget {
           constraints: const BoxConstraints(minHeight: 420),
           child: s.failure is NoNetworkFailure
               ? OfflineStateView(onRetry: c.refresh)
-              : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.refresh),
+              : ErrorStateView(message: s.failure?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.refresh),
         ),
       );
     }
@@ -408,13 +412,13 @@ class _Empty extends StatelessWidget {
             ),
           const SizedBox(height: AtlasSpacing.md),
           Text(
-            savedOnly ? 'Saqlangan obrazlar yo‘q' : 'Hali obraz yo‘q',
+            savedOnly ? context.l10n.outfitsNoSaved : context.l10n.outfitsNone,
             textAlign: TextAlign.center,
             style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 26),
           ),
           const SizedBox(height: AtlasSpacing.xs),
           Text(
-            'Tavsiya bo‘limida obraz tanlang va yoqqanini saqlang.',
+            context.l10n.outfitsEmptyBody,
             textAlign: TextAlign.center,
             style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
           ),
@@ -443,7 +447,7 @@ class _OutfitRow extends StatelessWidget {
       temperature: outfit.weatherSnapshot.temperature,
       condition: outfit.weatherSnapshot.condition,
     );
-    final date = uzbekDayMonth(outfit.createdAt.toLocal());
+    final date = dayMonth(outfit.createdAt.toLocal());
     final items = outfit.items.take(4).toList();
     return LooklyCard(
       key: Key('outfit.list.${outfit.id}'),
@@ -512,7 +516,7 @@ class _OutfitRow extends StatelessWidget {
                     Padding(
                       padding: const EdgeInsets.only(left: AtlasSpacing.xxs),
                       child: Semantics(
-                        label: 'Saqlangan',
+                        label: context.l10n.outfitsSavedBadge,
                         child: const LucideIcon(LucideGlyph.bookmarkFilled, color: AtlasColors.accent),
                       ),
                     ),

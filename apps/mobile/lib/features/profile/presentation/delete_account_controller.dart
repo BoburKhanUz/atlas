@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
@@ -11,7 +12,7 @@ import '../../../core/text/uzbek_text.dart';
 import '../providers.dart';
 
 /// What the user must type to confirm.
-const deleteConfirmationWord = 'O‘CHIRISH';
+String get deleteConfirmationWord => AppStrings.current.deleteConfirmWord;
 
 enum DeletePhase {
   idle,

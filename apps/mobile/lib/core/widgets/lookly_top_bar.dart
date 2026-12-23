@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
+import '../l10n/l10n.dart';
 import 'lucide_icon.dart';
 import 'round_icon_button.dart';
 
@@ -44,7 +45,12 @@ class LooklyTopBar extends StatelessWidget {
             width: side,
             child: Align(
               alignment: Alignment.centerLeft,
-              child: RoundIconButton(key: backKey, glyph: LucideGlyph.chevronLeft, label: 'Orqaga', onPressed: onBack),
+              child: RoundIconButton(
+                key: backKey,
+                glyph: LucideGlyph.chevronLeft,
+                label: context.l10n.commonBack,
+                onPressed: onBack,
+              ),
             ),
           ),
           Expanded(

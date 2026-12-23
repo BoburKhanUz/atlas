@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/analysis/confidence_rules.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/fitted_title.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -43,7 +44,7 @@ class EditItemScreen extends ConsumerWidget {
     ref.listen(provider.select((x) => x.status), (_, status) {
       if (status == EditStatus.saved) leave();
       if (status == EditStatus.notFound) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kiyim topilmadi — u o‘chirilgan.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(context.l10n.editItemGone)));
         if (context.canPop()) {
           context.pop();
         } else {
@@ -58,7 +59,7 @@ class EditItemScreen extends ConsumerWidget {
     final body = switch (s.status) {
       EditStatus.loading => const LoadingView(),
       EditStatus.loadFailed => ErrorStateView(
-        message: s.failure?.userMessage ?? 'Nimadir xato ketdi.',
+        message: s.failure?.userMessage ?? context.l10n.editSomethingWrong,
         onRetry: c.retryLoad,
       ),
       EditStatus.notFound => const SizedBox.shrink(),
@@ -122,13 +123,13 @@ class _Header extends StatelessWidget {
           RoundIconButton(
             key: const Key('edit.back'),
             glyph: LucideGlyph.chevronLeft,
-            label: 'Orqaga',
+            label: context.l10n.commonBack,
             onPressed: onBack,
           ),
           Expanded(
             // Two lines rather than shortened on a narrow phone with large text.
             child: FittedTitle(
-              'Xususiyatlarni tuzatish',
+              context.l10n.editTitle,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
@@ -199,17 +200,17 @@ class _Editor extends StatelessWidget {
       section(
         ItemAttribute.subcategory,
         single(ItemAttribute.subcategory, WardrobeCatalog.subcategoriesOf(draft.category), WardrobeLabels.subcategory),
-        hint: problem == EditProblem.subcategoryMissing ? 'Toifaga mos turni tanlang' : null,
+        hint: problem == EditProblem.subcategoryMissing ? context.l10n.editSubcategoryHint : null,
       ),
       section(
         ItemAttribute.colors,
         multi(ItemAttribute.colors, WardrobeCatalog.colors, WardrobeLabels.color, EditLimits.maxColors),
-        hint: 'Ko‘pi bilan ${EditLimits.maxColors} ta, kamida bitta',
+        hint: context.l10n.editColorsHint(EditLimits.maxColors),
       ),
       section(
         ItemAttribute.season,
         multi(ItemAttribute.season, WardrobeCatalog.seasons, WardrobeLabels.season, EditLimits.maxSeasons),
-        hint: 'Kamida bitta',
+        hint: context.l10n.editAtLeastOne,
       ),
       section(
         ItemAttribute.material,
@@ -290,7 +291,7 @@ class _Editor extends StatelessWidget {
                           child: Semantics(
                             liveRegion: true,
                             child: Text(
-                              state.failure?.userMessage ?? 'Saqlab bo‘lmadi.',
+                              state.failure?.userMessage ?? context.l10n.candidateSaveFailed,
                               key: const Key('edit.failure'),
                               style: Theme.of(context).textTheme.bodyMedium
                                   ?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
@@ -302,7 +303,7 @@ class _Editor extends StatelessWidget {
                   ),
                 LooklyPillButton(
                   key: const Key('edit.save'),
-                  label: state.status == EditStatus.failed ? 'Qayta urinish' : 'Saqlash',
+                  label: state.status == EditStatus.failed ? context.l10n.commonRetry : context.l10n.commonSave,
                   glyph: state.status == EditStatus.failed ? LucideGlyph.refresh : LucideGlyph.check,
                   expand: true,
                   loading: saving,
@@ -336,7 +337,7 @@ class _ItemCard extends StatelessWidget {
     final photo = compact ? 72.0 : 96.0;
     // Announced as it drops while attributes are changed.
     final tag = toCheck > 0
-        ? Semantics(liveRegion: true, child: _CheckTag(label: '$toCheck ta xususiyatni tekshiring'))
+        ? Semantics(liveRegion: true, child: _CheckTag(label: context.l10n.editCheckCount(toCheck)))
         : null;
     return LooklyCard(
       key: const Key('edit.item'),
@@ -481,7 +482,7 @@ class _Section extends StatelessWidget {
                 const LucideIcon(LucideGlyph.pencil, size: 16, color: AtlasColors.accent),
                 const SizedBox(width: AtlasSpacing.xxs),
                 Text(
-                  'o‘zgartirildi',
+                  context.l10n.editChanged,
                   style: text.labelLarge?.copyWith(
                     color: AtlasColors.accent,
                     fontWeight: FontWeight.w700,

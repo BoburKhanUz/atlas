@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/tokens.dart';
 import '../format/uz_phone.dart';
+import '../l10n/l10n.dart';
 import '../support/support_contacts.dart';
 import '../widgets/auth_illustration.dart';
 import '../widgets/code_boxes.dart';
@@ -79,16 +80,17 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
       child: AuthFormScaffold(
         header: AuthLogoHeader(logoKey: const Key('code.logo'), onBack: busy ? null : _changeNumber),
         leading: const AuthIllustration(AuthIllustration.smsBubble, pictureKey: Key('code.illustration')),
-        title: 'SMS kodni kiriting',
+        title: context.l10n.codeTitle,
         subtitleKey: const Key('code.sentTo'),
         subtitleSpan: TextSpan(
-          children: [
+          // The words around the number, the number itself in bold.
+          children: spansAround(
+            sendUncertain ? context.l10n.codeRequested : context.l10n.codeSent,
             TextSpan(
               text: shown,
               style: const TextStyle(fontWeight: FontWeight.w700),
             ),
-            TextSpan(text: sendUncertain ? ' raqamiga kod so‘raldi.' : ' raqamiga 6 xonali kod yubordik.'),
-          ],
+          ),
         ),
         notice: message == null
             ? null
@@ -133,7 +135,7 @@ class _CodeEntryViewState extends ConsumerState<CodeEntryView> {
           Center(
             child: AuthTextLink(
               key: const Key('code.changeNumber'),
-              label: 'Raqamni o‘zgartirish',
+              label: context.l10n.codeChangeNumber,
               onPressed: busy ? null : _changeNumber,
             ),
           ),

@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 /// The rules of a new password, as the server applies them (owner decision,
 /// 2026-11-28): at least 8 characters (UTF-16 code units, like the server),
 /// with at least one letter (any script) and one digit 0-9. Registration,
@@ -11,9 +13,9 @@ abstract final class NewPasswordRules {
   static bool longEnough(String v) => v.length >= minLength;
   static bool lettersAndDigits(String v) => _letter.hasMatch(v) && _digit.hasMatch(v);
 
-  static const message = 'Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.';
-  static const tooLong = 'Parol juda uzun';
-  static const mismatch = 'Parollar bir xil emas.';
+  static String get message => AppStrings.current.passwordRules;
+  static String get tooLong => AppStrings.current.authPasswordTooLong;
+  static String get mismatch => AppStrings.current.passwordMismatch;
 
   /// The form check of a password being set: null when it follows the rules.
   static String? validate(String? value) {

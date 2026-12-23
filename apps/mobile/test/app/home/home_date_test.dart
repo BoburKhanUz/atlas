@@ -1,5 +1,5 @@
 import 'package:atlas_mobile/app/home/presentation/home_screen.dart';
-import 'package:atlas_mobile/core/format/uzbek_date.dart';
+import 'package:atlas_mobile/core/format/app_date.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState, Key, Text;
 import 'package:flutter_test/flutter_test.dart';
 
@@ -10,14 +10,14 @@ String _text(WidgetTester tester, String key) => tester.widget<Text>(find.byKey(
 void main() {
   test('the date in Uzbek, every weekday (checked against a calendar)', () {
     // 2026-11-30 is a Monday; 2026-12-01 a Tuesday.
-    expect(uzbekDate(DateTime(2026, 11, 30)), 'Dushanba, 30-noyabr');
-    expect(uzbekDate(DateTime(2026, 12, 1)), 'Seshanba, 1-dekabr');
-    expect(uzbekDate(DateTime(2026, 12, 2)), 'Chorshanba, 2-dekabr');
-    expect(uzbekDate(DateTime(2026, 12, 3)), 'Payshanba, 3-dekabr');
-    expect(uzbekDate(DateTime(2026, 12, 4)), 'Juma, 4-dekabr');
-    expect(uzbekDate(DateTime(2026, 12, 5)), 'Shanba, 5-dekabr');
-    expect(uzbekDate(DateTime(2026, 12, 6)), 'Yakshanba, 6-dekabr');
-    expect(uzbekDate(DateTime(2027, 1, 1)), 'Juma, 1-yanvar');
+    expect(weekdayDate(DateTime(2026, 11, 30)), 'Dushanba, 30-noyabr');
+    expect(weekdayDate(DateTime(2026, 12, 1)), 'Seshanba, 1-dekabr');
+    expect(weekdayDate(DateTime(2026, 12, 2)), 'Chorshanba, 2-dekabr');
+    expect(weekdayDate(DateTime(2026, 12, 3)), 'Payshanba, 3-dekabr');
+    expect(weekdayDate(DateTime(2026, 12, 4)), 'Juma, 4-dekabr');
+    expect(weekdayDate(DateTime(2026, 12, 5)), 'Shanba, 5-dekabr');
+    expect(weekdayDate(DateTime(2026, 12, 6)), 'Yakshanba, 6-dekabr');
+    expect(weekdayDate(DateTime(2027, 1, 1)), 'Juma, 1-yanvar');
   });
 
   test('the greeting by the hour', () {

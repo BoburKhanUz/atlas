@@ -72,6 +72,7 @@ class Device {
       store: TokenStore(this.kv),
       network: FakeNetwork(),
       reachability: reachability,
+      acceptLanguage: () => 'uz',
       adapter: authAdapter,
       deviceName: 'IT device',
     );
@@ -79,6 +80,7 @@ class Device {
       config: config,
       tokens: session,
       reachability: reachability,
+      acceptLanguage: () => 'uz',
       adapter: apiAdapter,
       session: (dio) => AtlasSessionInterceptor(session, dio),
     );

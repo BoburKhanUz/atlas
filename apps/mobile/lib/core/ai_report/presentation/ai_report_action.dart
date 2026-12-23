@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../design/tokens.dart';
+import '../../l10n/l10n.dart';
 import '../../widgets/lucide_icon.dart';
 import '../domain/ai_report.dart';
 import 'ai_report_sheet.dart';
@@ -55,8 +56,8 @@ class AiReportButton extends StatelessWidget {
   const AiReportButton({super.key, required this.onPressed});
   final VoidCallback onPressed;
 
-  static const label = 'Shikoyat qilish';
-  static const spokenLabel = 'Bu javob haqida shikoyat qilish';
+  static String get label => AppStrings.current.aiReportTitle;
+  static String get spokenLabel => AppStrings.current.aiReportThis;
 
   @override
   Widget build(BuildContext context) {
@@ -95,7 +96,7 @@ class AiReportButton extends StatelessWidget {
 class AiReportedMark extends StatelessWidget {
   const AiReportedMark({super.key});
 
-  static const label = 'Shikoyat yuborildi';
+  static String get label => AppStrings.current.aiReportDone;
 
   @override
   Widget build(BuildContext context) {
