@@ -15,3 +15,7 @@ fdb7d47ded15e6b7ea47d88bfb0523bd9dbaa7d6:apps/api/internal/admin/totp_test.go:ge
 # strings in the Deploy workflow (it rebuilds a copied key between them): text
 # a key starts and ends with, no key. The next commit builds them from parts.
 3372f0c6d97e717729c8e786600953de3c3bb3ee:.github/workflows/deploy.yml:private-key:63
+
+# A made-up Click secret key ("Cl1ck-s3cret-KEY") in the Premium payments config
+# test: a fixture checked for parsing and masking, never a merchant key.
+32c1f146ca153be13c1f50229d0ba3fa0de8e278:apps/api/internal/config/payments_test.go:generic-api-key:25
