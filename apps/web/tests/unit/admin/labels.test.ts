@@ -20,6 +20,12 @@ import {
   RELEASE_STATUS_LABELS,
   STATUS_STATE_LABELS,
   ROLE_LABELS,
+  GRANT_STATE_LABELS,
+  PREMIUM_FEATURE_LABELS,
+  SUBSCRIPTION_EVENT_LABELS,
+  SUBSCRIPTION_PLAN_LABELS,
+  SUBSCRIPTION_SOURCE_LABELS,
+  SUBSCRIPTION_STATE_LABELS,
   TWO_FACTOR_LABELS,
   USER_STATUS_LABELS,
 } from '@/lib/admin/labels'
@@ -30,6 +36,15 @@ const schemas = contract.components.schemas
 const enumOf = (name: string): string[] => schemas[name].enum
 
 describe('the panel names every value the contract sends', () => {
+  it('Premium (B11): states, sources, plans, history and the Premium-only features', () => {
+    expect(Object.keys(SUBSCRIPTION_STATE_LABELS)).toEqual(enumOf('SubscriptionState'))
+    expect(Object.keys(GRANT_STATE_LABELS)).toEqual(enumOf('AdminSubscriptionState'))
+    expect(Object.keys(SUBSCRIPTION_SOURCE_LABELS)).toEqual(enumOf('SubscriptionSource'))
+    expect(Object.keys(SUBSCRIPTION_PLAN_LABELS)).toEqual(enumOf('SubscriptionPlan'))
+    expect(Object.keys(SUBSCRIPTION_EVENT_LABELS)).toEqual(schemas.AdminSubscriptionEvent.properties.kind.enum)
+    expect(Object.keys(PREMIUM_FEATURE_LABELS)).toEqual(enumOf('PremiumFeature'))
+    expect(Object.keys(PREMIUM_FEATURE_LABELS)).toEqual(Object.keys(schemas.AdminPremiumOnly.properties))
+  })
   it('AI failure kinds: every kind the Go provider layer records (apps/api/internal/ai/errors.go)', () => {
     const source = readFileSync(path.resolve(__dirname, '../../../../api/internal/ai/errors.go'), 'utf8')
     const kinds = [...source.matchAll(/^\s+\w+\s+Kind = "([a-z_]+)"/gm)].map((m) => m[1])

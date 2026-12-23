@@ -3,11 +3,21 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import Link from 'next/link'
 import { useTranslations } from 'next-intl'
-import { Ban, BarChart3, CircleCheck, Sparkles, Trash2, UserRound, type LucideIcon } from 'lucide-react'
+import { Ban, BarChart3, CircleCheck, Crown, Sparkles, Trash2, UserRound, type LucideIcon } from 'lucide-react'
 import { AdminApiError, adminSend, errorText } from '@/lib/admin/api'
 import { accountName, formatCount, formatPhone, normalizeUzPhone, tashkentDateTime } from '@/lib/admin/format'
-import { AI_PART_LABELS, BLOCK_REASON_LABELS, CLIENT_LABELS, USER_STATUS_LABELS, type BlockReason } from '@/lib/admin/labels'
-import type { AdminUserBlock, AdminUserCard } from '@/lib/admin/types'
+import {
+  AI_PART_LABELS,
+  BLOCK_REASON_LABELS,
+  CLIENT_LABELS,
+  SUBSCRIPTION_EVENT_LABELS,
+  SUBSCRIPTION_PLAN_LABELS,
+  SUBSCRIPTION_SOURCE_LABELS,
+  SUBSCRIPTION_STATE_LABELS,
+  USER_STATUS_LABELS,
+  type BlockReason,
+} from '@/lib/admin/labels'
+import type { AdminUserBlock, AdminUserCard, AdminUserSubscription } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
 import { Dialog } from './dialog'
 import { AdminPage, useAdmin } from './shell'
@@ -45,6 +55,49 @@ function Tile({ icon: Icon, label, children }: { icon?: LucideIcon; label: strin
       </dt>
       <dd className="text-2xl font-extrabold tracking-tight">{children}</dd>
     </div>
+  )
+}
+
+/** Obuna (B11): the user's Premium and its history; loaded on its own, so the card shows without it. */
+function SubscriptionCard({ userId }: { userId: string }) {
+  const t = useTranslations('admin.user')
+  const { result, retry } = useAdminData<{ subscription: AdminUserSubscription }>(`/users/${encodeURIComponent(userId)}/subscription`)
+  return (
+    <Card title={t('subscription')} icon={Crown}>
+      {result.state === 'loading' && <Skeleton className="h-24" />}
+      {result.state === 'error' && <LoadError message={result.message} onRetry={retry} />}
+      {result.state === 'ready' && (
+        <>
+          <dl>
+            <Line label={t('subscriptionState')}>
+              <Pill tone={result.data.subscription.premium ? 'success' : result.data.subscription.state === 'refunded' ? 'danger' : 'muted'}>
+                {SUBSCRIPTION_STATE_LABELS[result.data.subscription.state]}
+              </Pill>
+            </Line>
+            {result.data.subscription.source && <Line label={t('subscriptionSource')}>{SUBSCRIPTION_SOURCE_LABELS[result.data.subscription.source]}</Line>}
+            {result.data.subscription.plan && <Line label={t('subscriptionPlan')}>{SUBSCRIPTION_PLAN_LABELS[result.data.subscription.plan]}</Line>}
+            {result.data.subscription.endsAt && <Line label={t('subscriptionEnds')}>{tashkentDateTime(result.data.subscription.endsAt)}</Line>}
+            <Line label={t('subscriptionAutoRenew')}>{result.data.subscription.autoRenew ? t('yes') : t('no')}</Line>
+            <Line label={t('trialUsed')}>{result.data.subscription.trialUsed ? t('trialUsedYes') : t('trialUsedNo')}</Line>
+          </dl>
+          <h3 className="text-[15px] font-bold">{t('subscriptionHistory')}</h3>
+          {result.data.subscription.events.length === 0 ? (
+            <p className="text-sm text-muted-foreground">{t('subscriptionNoHistory')}</p>
+          ) : (
+            <ol className="flex flex-col">
+              {result.data.subscription.events.map((e, i) => (
+                <li key={`${e.at}-${i}`} className="flex flex-wrap items-baseline justify-between gap-x-4 border-b border-border/70 py-2 last:border-0">
+                  <span className="font-medium">
+                    {SUBSCRIPTION_EVENT_LABELS[e.kind]} · {SUBSCRIPTION_SOURCE_LABELS[e.source]}
+                  </span>
+                  <span className="text-sm text-muted-foreground tabular-nums">{tashkentDateTime(e.at)}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </>
+      )}
+    </Card>
   )
 }
 
@@ -353,6 +406,7 @@ function CardBody({ card, update, reload }: { card: AdminUserCard; update: (chan
           </dl>
         </Card>
       </div>
+      <SubscriptionCard userId={user.id} />
       <Card title={t('aiUse')} icon={Sparkles}>
         <div className="overflow-x-auto">
           <table aria-label={t('aiUse')} className="w-full min-w-[32rem] border-collapse text-left text-[15px]">

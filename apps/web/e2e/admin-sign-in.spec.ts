@@ -51,9 +51,9 @@ test.describe('admin sign-in', () => {
     await expect(me).toContainText('Super Admin')
     await expect(me).toContainText('2FA yoqilgan')
     await expect(me.getByRole('link', { name: 'Parolni o‘zgartirish' })).toHaveAttribute('href', '/admin/password')
-    // payments come with B11: until then the menu has no item for them (docs/plan/W3.md)
+    // payments came with B11 (docs/plan/B11.md): a working item, never a disabled one
     await expect(menu.locator('[aria-disabled="true"]')).toHaveCount(0)
-    await expect(menu).not.toContainText('Obuna va to‘lovlar')
+    await expect(menu.getByRole('link', { name: 'Obuna va to‘lovlar' })).toHaveAttribute('href', '/admin/payments')
     await expect(menu).not.toContainText('Tez kunda')
 
     await me.getByRole('button', { name: 'Chiqish' }).click()

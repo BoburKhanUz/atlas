@@ -164,3 +164,58 @@ export const UNDERTONE_LABELS: Record<string, string> = {
 }
 export const CONTRAST_LABELS: Record<string, string> = { low: 'Past', medium: 'O‘rta', high: 'Yuqori' }
 export const SKIN_TONE_LABELS: Record<string, string> = { light: 'Och', medium: 'O‘rta', tan: 'Qoramtir', deep: 'To‘q' }
+
+/** Premium (B11): a user's state on the user card (SubscriptionState). */
+export const SUBSCRIPTION_STATE_LABELS = {
+  none: 'Obuna bo‘lmagan',
+  trial: 'Bepul sinov',
+  active: 'Faol',
+  expired: 'Muddati tugagan',
+  refunded: 'Qaytarilgan',
+} as const
+export type SubscriptionState = keyof typeof SUBSCRIPTION_STATE_LABELS
+
+/** A grant's state in Obunalar (AdminSubscriptionState). */
+export const GRANT_STATE_LABELS = {
+  trial: 'Bepul sinov',
+  active: 'Faol',
+  expired: 'Muddati tugagan',
+  refunded: 'Qaytarilgan',
+} as const
+export type GrantState = keyof typeof GRANT_STATE_LABELS
+
+/** What gave the Premium (SubscriptionSource). */
+export const SUBSCRIPTION_SOURCE_LABELS = {
+  trial: 'Bepul sinov',
+  click: 'Click',
+  payme: 'Payme',
+  google_play: 'Google Play',
+  app_store: 'App Store',
+} as const
+export type SubscriptionSource = keyof typeof SUBSCRIPTION_SOURCE_LABELS
+
+export const SUBSCRIPTION_PLAN_LABELS = { trial: '7 kun', monthly: 'Oylik', yearly: 'Yillik' } as const
+export type SubscriptionPlan = keyof typeof SUBSCRIPTION_PLAN_LABELS
+
+/** A subscription's history (AdminSubscriptionEvent.kind). */
+export const SUBSCRIPTION_EVENT_LABELS = {
+  trial_started: 'Bepul sinov boshlandi',
+  purchased: 'Sotib olindi',
+  renewed: 'Yangilandi',
+  expired: 'Muddati tugadi',
+  refunded: 'Pul qaytarildi',
+  revoked: 'Bekor qilindi',
+  restored: 'Tiklandi',
+  renewal_off: 'Avtomatik yangilash o‘chirildi',
+  renewal_on: 'Avtomatik yangilash yoqildi',
+} as const
+export type SubscriptionEventKind = keyof typeof SUBSCRIPTION_EVENT_LABELS
+
+/** The features the panel can make Premium-only (PremiumFeature). */
+export const PREMIUM_FEATURE_LABELS = {
+  colorProfile: 'Rang profili',
+  wardrobeInsights: 'Garderob balansi va maslahatlar',
+  unlimitedWardrobe: 'Cheksiz garderob',
+  calendar: 'Obrazlar kalendari',
+} as const
+export type PremiumFeature = keyof typeof PREMIUM_FEATURE_LABELS

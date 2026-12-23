@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Activity, ArrowLeft, Bot, Bug, ChartLine, UserCog, FileText, Flag, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeft, Bot, Bug, ChartLine, CreditCard, UserCog, FileText, Flag, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded, errorText } from '@/lib/admin/api'
 import { mayLeave } from '@/lib/admin/leave-guard'
 import { ROLE_LABELS } from '@/lib/admin/labels'
@@ -35,6 +35,7 @@ const NAV: NavItem[] = [
 ]
 // Obuna va to‘lovlar comes here with B11; until then it is not shown (docs/plan/W3.md).
 const NAV_AFTER: NavItem[] = [
+  { href: '/admin/payments', key: 'payments', icon: CreditCard },
   { href: '/admin/settings', key: 'settings', icon: Settings },
   { href: '/admin/status', key: 'status', icon: Activity },
   { href: '/admin/audit', key: 'audit', icon: FileText },

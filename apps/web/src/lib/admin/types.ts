@@ -4,7 +4,30 @@
  * answer the pages receive against the contract (e2e/fixtures.ts).
  */
 import type { CatalogColor, Category, Occasion } from './catalog'
-import type { AiPart, AiReportKind, AiReportReason, AiReportSource, AiReportState, AdminRole, AdminStatus, AuditAction, BlockReason, ClientKind, JobKind, MaintenanceState, PolicyState, ReleaseStatus, StatusState, TwoFactorState, UserStatus } from './labels'
+import type {
+  AiPart,
+  AiReportKind,
+  AiReportReason,
+  AiReportSource,
+  AiReportState,
+  AdminRole,
+  AdminStatus,
+  AuditAction,
+  BlockReason,
+  ClientKind,
+  GrantState,
+  JobKind,
+  MaintenanceState,
+  PolicyState,
+  ReleaseStatus,
+  StatusState,
+  SubscriptionEventKind,
+  SubscriptionPlan,
+  SubscriptionSource,
+  SubscriptionState,
+  TwoFactorState,
+  UserStatus,
+} from './labels'
 
 export type Period = 'today' | '7d' | '30d'
 
@@ -277,3 +300,50 @@ export type AdminAiReport = AdminAiReportRow & { note: string | null; content: A
 
 /** The answer of "Ko‘rib chiqildi" (POST /ai-reports/{id}/review): the row and the first review, no content. */
 export type AdminAiReportReviewResponse = { report: AdminAiReportRow; review: AdminAiReportReview }
+
+/** Premium (B11): one tier's daily AI limits. */
+export type AdminTierLimits = { stylistChat: number; outfitExplanation: number; clothingAnalysis: number; colorAnalysis: number }
+export type AdminPremiumOnly = { colorProfile: boolean; wardrobeInsights: boolean; unlimitedWardrobe: boolean; calendar: boolean }
+
+/** GET /payments: the payments' settings as saved, the payment ways the server has keys for, the counts. */
+export type AdminPayments = {
+  enabled: boolean
+  switchStored: boolean
+  monthlyTiyin: number | null
+  yearlyTiyin: number | null
+  trialDays: number
+  limits: { free: AdminTierLimits; premium: AdminTierLimits }
+  freeWardrobeItems: number
+  premiumOnly: AdminPremiumOnly
+  providers: { click: boolean; payme: boolean; googlePlay: boolean; appStore: boolean }
+  counts: { premiumUsers: number; trialUsers: number; refunded: number }
+  policy: PolicyState
+}
+export type AdminPaymentsResponse = { payments: AdminPayments }
+
+export type AdminSubscriptionRow = {
+  id: string
+  userId: string
+  email: string | null
+  phone: string | null
+  source: SubscriptionSource
+  plan: SubscriptionPlan
+  state: GrantState
+  startsAt: string
+  endsAt: string
+  autoRenew: boolean
+  updatedAt: string
+}
+export type AdminSubscriptionList = { subscriptions: AdminSubscriptionRow[]; page: number; pageSize: number; total: number }
+
+/** GET /users/{id}/subscription: the user card's Obuna. */
+export type AdminUserSubscription = {
+  premium: boolean
+  state: SubscriptionState
+  source: SubscriptionSource | null
+  plan: SubscriptionPlan | null
+  endsAt: string | null
+  autoRenew: boolean
+  trialUsed: boolean
+  events: { kind: SubscriptionEventKind; source: SubscriptionSource; endsAt: string | null; at: string }[]
+}

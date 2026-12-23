@@ -56,11 +56,11 @@ async function openSettings(page: Page, label: string): Promise<TestAdmin> {
 test.describe('admin settings', () => {
   test.afterEach(async ({ page }) => page.unrouteAll({ behavior: 'ignoreErrors' }))
 
-  test('the menu without the payments item and with "Chiqish"; four tabs, moved between by the arrow keys; each holds the saved values', async ({ page }) => {
+  test('the menu with the payments item (B11) and with "Chiqish"; four tabs, moved between by the arrow keys; each holds the saved values', async ({ page }) => {
     await openSettings(page, 'settings-menu')
     const menu = page.getByRole('navigation', { name: 'Asosiy menyu' })
     await expect(menu.getByRole('link', { name: 'Tizim sozlamalari' })).toHaveAttribute('aria-current', 'page')
-    await expect(menu.getByRole('listitem')).toHaveText(['Boshqaruv paneli', 'Analitika', 'Foydalanuvchilar', 'Garderob statistikasi', 'Obrazlar statistikasi', 'AI markazi', 'Shikoyatlar', 'Xatoliklar', 'Tizim sozlamalari', 'Tizim holati', 'Audit jurnali', 'Adminlar'])
+    await expect(menu.getByRole('listitem')).toHaveText(['Boshqaruv paneli', 'Analitika', 'Foydalanuvchilar', 'Garderob statistikasi', 'Obrazlar statistikasi', 'AI markazi', 'Shikoyatlar', 'Xatoliklar', 'Obuna va to‘lovlar', 'Tizim sozlamalari', 'Tizim holati', 'Audit jurnali', 'Adminlar'])
     await expect(menu.getByText('Tez kunda')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Chiqish' })).toBeInViewport()
 
