@@ -29,6 +29,8 @@ class ThemeSetting extends ConsumerWidget {
         child: Semantics(
           button: true,
           label: 'Mavzu, ${current.label}',
+          // excludeSemantics drops the InkWell's own action, so it is given here.
+          onTap: () => _choose(context, ref),
           excludeSemantics: true,
           child: InkWell(
             key: const Key('profile.theme'),
@@ -129,6 +131,7 @@ class _ThemeSheet extends StatelessWidget {
                     button: true,
                     selected: t == current,
                     label: t.label,
+                    onTap: () => Navigator.of(context).pop(t),
                     excludeSemantics: true,
                     child: InkWell(
                       key: Key('profile.theme.${t.name}'),

@@ -5,11 +5,13 @@ import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/design/palette.dart';
 import 'package:atlas_mobile/core/design/theme_preference.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/session/auth_state.dart';
 import 'package:atlas_mobile/core/widgets/lookly_tab_bar.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/fake_http.dart';
 import '../support/fake_session.dart';
 
 /// The app's look follows the phone unless the profile says otherwise, and
@@ -84,6 +86,47 @@ void main() {
     await _settle(tester);
     expect(paletteOnScreen(tester), AtlasPalette.light);
     expect(h.kv.values[ThemePreferenceController.storageKey], 'system');
+  });
+
+  testWidgets('a screen reader can open the setting and pick a look', (tester) async {
+    final semantics = tester.ensureSemantics();
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final (container, _) = await start(tester);
+    container.read(routerProvider).go(AtlasRoutes.profile);
+    await _settle(tester);
+    final row = find.byKey(const Key('profile.theme'));
+    await tester.scrollUntilVisible(row, 200, scrollable: find.byType(Scrollable).first);
+    expect(tester.getSemantics(row), isSemantics(label: 'Mavzu, Tizim', isButton: true, hasTapAction: true));
+
+    tester.semantics.tap(find.semantics.byLabel('Mavzu, Tizim'));
+    await _settle(tester);
+    final dark = find.byKey(const Key('profile.theme.dark'));
+    expect(tester.getSemantics(dark), isSemantics(label: 'Qorong‘i', isButton: true, hasTapAction: true));
+    expect(
+      tester.getSemantics(find.byKey(const Key('profile.theme.system'))),
+      isSemantics(label: 'Tizim', isSelected: true),
+    );
+    tester.semantics.tap(find.semantics.byLabel('Qorong‘i'));
+    await _settle(tester);
+    expect(paletteOnScreen(tester), AtlasPalette.dark);
+    semantics.dispose();
+  });
+
+  testWidgets('the chosen look is the phone\'s, not the account\'s: it stays after signing out', (tester) async {
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    final (container, h) = await start(tester, stored: 'dark');
+    h.backend.handlers[P.logout] = (_) => JsonReply(204, null);
+    await tester.runAsync(h.session.logout);
+    await _settle(tester);
+    expect(h.session.state, isA<Unauthenticated>());
+    await tester.pump(const Duration(seconds: 1));
+    await _settle(tester);
+    expect(find.byType(LooklyTabBar), findsNothing, reason: 'signed out');
+    expect(h.kv.values[ThemePreferenceController.storageKey], 'dark');
+    expect(AtlasPalette.of(tester.element(find.byType(Scaffold).first)), AtlasPalette.dark);
+    expect(container.read(themePreferenceProvider), ThemePreference.dark);
   });
 
   for (final (phone, expected) in [(1.0, 1.0), (1.8, 1.8), (2.0, 2.0), (3.0, 2.0)]) {
