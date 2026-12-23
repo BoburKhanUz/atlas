@@ -42,9 +42,6 @@ class DioLanguageRepository implements LanguageRepository {
   DioLanguageRepository(this._client);
   final AtlasApiClient _client;
 
-  static const proposalPath = '/api/v1/app/language';
-  static const profilePath = '/api/v1/profile';
-
   @override
   Future<AppLanguage?> proposal() async {
     final r = await _client.call((api) => api.getServiceApi().getAppLanguage());

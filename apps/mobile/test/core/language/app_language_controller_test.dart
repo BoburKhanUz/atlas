@@ -13,7 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
 
-const proposalPath = DioLanguageRepository.proposalPath;
+/// The server's language proposal (B10).
+const proposalPath = '/api/v1/app/language';
 
 /// The language rules of docs/plan/M3.md on the real session stack against
 /// the fake backend: the phone's language, the server's proposal, neither,

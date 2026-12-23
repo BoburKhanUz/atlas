@@ -6,7 +6,6 @@ import 'package:atlas_mobile/app/app.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/language/app_language.dart';
 import 'package:atlas_mobile/core/language/app_language_controller.dart';
-import 'package:atlas_mobile/core/language/language_repository.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/session/local_user_data.dart';
 import 'package:atlas_mobile/features/language/presentation/language_screen.dart';
@@ -16,6 +15,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../core/language/app_language_controller_test.dart' show proposalPath;
 import '../../support/app_fonts.dart';
 import '../../support/fake_http.dart';
 import '../../support/fake_session.dart';
@@ -92,7 +92,7 @@ void main() {
       expect(find.text('Русский'), findsOneWidget);
       expect(isChecked(tester, 'language.ru'), isTrue);
       expect(isChecked(tester, 'language.uz'), isFalse);
-      expect(h.backend.calls(DioLanguageRepository.proposalPath), 0, reason: 'the phone\'s language is enough');
+      expect(h.backend.calls(proposalPath), 0, reason: 'the phone\'s language is enough');
 
       await tester.tap(find.byKey(const Key('language.continue')));
       await settle(tester);
@@ -121,7 +121,7 @@ void main() {
 
     testWidgets('a phone in another language: the server\'s proposal is chosen', (tester) async {
       final h = SessionHarness();
-      h.backend.script(DioLanguageRepository.proposalPath, [
+      h.backend.script(proposalPath, [
         JsonReply(200, {'country': 'GB', 'language': 'en'}),
       ]);
       final (_, c) = await pumpApp(tester, harness: h, phone: const Locale('de', 'DE'));
@@ -135,7 +135,7 @@ void main() {
       expect(path(c), AtlasRoutes.language);
       expect(find.text('Ilova tilini tanlang'), findsOneWidget);
       expect(isChecked(tester, 'language.uz'), isTrue);
-      expect(h.backend.calls(DioLanguageRepository.proposalPath), 0);
+      expect(h.backend.calls(proposalPath), 0);
     });
 
     testWidgets('once chosen, the next start goes straight on', (tester) async {

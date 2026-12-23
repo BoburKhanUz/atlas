@@ -396,6 +396,8 @@ void main() {
         'guardianConsent': true,
         'birthDate': '2000-05-06',
         'emailCode': '123456',
+        // The app's language, kept with the new account (M3).
+        'language': 'uz',
       });
       expect(a.h.session.state, isA<Authenticated>());
     });
