@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:atlas_mobile/core/design/palette.dart';
@@ -55,6 +56,11 @@ Map<String, (Color, Color, double)> pairsOf(AtlasPalette p) {
     'snack bar text on its inverse ground': (p.isDark ? p.background : p.surface, p.textPrimary, 7),
     'disabled icons on surface (3:1 in dark; decorative in light)': (p.textDisabled, p.surface, p.isDark ? 3 : 1),
     'violet focus outline on surface (3:1)': (p.accent, p.surface, 3),
+    'the ring around a colour swatch on surface (3:1 in dark; the approved light ring is decorative)': (
+      p.swatchRing,
+      p.surface,
+      p.isDark ? 3 : 1,
+    ),
   };
 }
 
@@ -153,5 +159,27 @@ void main() {
     final xml = File('android/app/src/main/res/values-night/colors.xml').readAsStringSync();
     String hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
     expect(xml, contains('<color name="brand_background">${hex(AtlasDarkColors.background)}</color>'));
+  });
+
+  test('the iPhone launch screen: white on a light phone, the dark background on a dark one', () {
+    final storyboard = File('ios/Runner/Base.lproj/LaunchScreen.storyboard').readAsStringSync();
+    expect(storyboard, contains('<color key="backgroundColor" name="LaunchBackground"/>'));
+    expect(storyboard, contains('<namedColor name="LaunchBackground">'));
+    final json = jsonDecode(
+      File('ios/Runner/Assets.xcassets/LaunchBackground.colorset/Contents.json').readAsStringSync(),
+    );
+    final colors = (json as Map<String, dynamic>)['colors'] as List<dynamic>;
+    Color of(Map<String, dynamic> entry) {
+      final c = (entry['color'] as Map<String, dynamic>)['components'] as Map<String, dynamic>;
+      int part(String k) => int.parse(c[k] as String);
+      return Color.fromARGB(255, part('red'), part('green'), part('blue'));
+    }
+
+    final light = colors.cast<Map<String, dynamic>>().singleWhere((e) => e['appearances'] == null);
+    final dark = colors.cast<Map<String, dynamic>>().singleWhere(
+      (e) => (e['appearances'] as List<dynamic>?)?.any((a) => (a as Map)['value'] == 'dark') ?? false,
+    );
+    expect(of(light), const Color(0xFFFFFFFF));
+    expect(of(dark), AtlasDarkColors.background);
   });
 }

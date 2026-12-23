@@ -38,6 +38,7 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     required this.onAccent,
     required this.onInkMuted,
     required this.hairline,
+    required this.swatchRing,
     required this.glassEdge,
     required this.skeleton,
     required this.success,
@@ -108,6 +109,10 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
   /// 1 px borders and dividers.
   final Color hairline;
 
+  /// The thin ring around a colour swatch, so white shows on a light card
+  /// and navy or black on a dark one.
+  final Color swatchRing;
+
   /// The bright rim of the translucent "glass" cards and buttons.
   final Color glassEdge;
 
@@ -176,6 +181,7 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     onAccent: AtlasColors.onAccent,
     onInkMuted: AtlasColors.onInkMuted,
     hairline: AtlasColors.hairline,
+    swatchRing: AtlasColors.hairline,
     glassEdge: AtlasColors.surface,
     skeleton: AtlasColors.skeleton,
     success: AtlasColors.success,
@@ -225,6 +231,7 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     onAccent: AtlasColors.onAccent,
     onInkMuted: AtlasColors.onInkMuted,
     hairline: AtlasDarkColors.hairline,
+    swatchRing: AtlasDarkColors.swatchRing,
     glassEdge: AtlasDarkColors.glassEdge,
     skeleton: AtlasDarkColors.skeleton,
     success: AtlasDarkColors.success,
@@ -283,6 +290,7 @@ abstract final class AtlasDarkColors {
   static const accentStrong = Color(0xFFD8CBFF);
   static const accentSoft = Color(0xFF2E2550);
   static const hairline = Color(0xFF3A3550);
+  static const swatchRing = Color(0xFF7D7692);
   static const glassEdge = Color(0x1FFFFFFF);
   static const skeleton = Color(0xFF2A2638);
   static const success = Color(0xFF7EE2A4);

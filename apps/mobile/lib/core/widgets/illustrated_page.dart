@@ -43,40 +43,58 @@ class Illustration extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
-      child: AspectRatio(
-        aspectRatio: aspectRatio,
-        child: LayoutBuilder(
-          builder: (context, box) => Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset(asset, fit: BoxFit.contain),
-              for (final label in labelsOf[asset] ?? const <IllustrationLabel>[])
-                Positioned(
-                  left: label.area.left * box.maxWidth,
-                  top: label.area.top * box.maxHeight,
-                  width: label.area.width * box.maxWidth,
-                  height: label.area.height * box.maxHeight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      label.text,
-                      // Part of the picture: it scales with it, not with the text size.
-                      textScaler: TextScaler.noScaling,
-                      maxLines: 1,
-                      style: AtlasType.title.copyWith(
-                        color: context.palette.ink,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 64,
+      child: IllustrationTile(
+        child: AspectRatio(
+          aspectRatio: aspectRatio,
+          child: LayoutBuilder(
+            builder: (context, box) => Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(asset, fit: BoxFit.contain),
+                for (final label in labelsOf[asset] ?? const <IllustrationLabel>[])
+                  Positioned(
+                    left: label.area.left * box.maxWidth,
+                    top: label.area.top * box.maxHeight,
+                    width: label.area.width * box.maxWidth,
+                    height: label.area.height * box.maxHeight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        label.text,
+                        // Part of the picture: it scales with it, not with the text size.
+                        textScaler: TextScaler.noScaling,
+                        maxLines: 1,
+                        style: AtlasType.title.copyWith(
+                          color: context.palette.ink,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 64,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// One of the owner's illustrations as it stands on the page. They are
+/// painted on white, which melts into a light page; on a dark one the white
+/// is kept as a rounded picture card, like the light photo tiles, rather than
+/// a hard-edged rectangle.
+class IllustrationTile extends StatelessWidget {
+  const IllustrationTile({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.palette.isDark) return child;
+    return ClipRRect(borderRadius: AtlasCards.shape, child: child);
   }
 }
 

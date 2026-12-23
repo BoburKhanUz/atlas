@@ -470,7 +470,7 @@ class _Dots extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: context.palette.surface, width: 2),
                     // A thin outer ring, so a white or cream dot shows on the white card.
-                    boxShadow: [BoxShadow(color: context.palette.hairline, spreadRadius: 1)],
+                    boxShadow: [BoxShadow(color: context.palette.swatchRing, spreadRadius: 1)],
                   ),
                 ),
               ),
@@ -603,7 +603,7 @@ class _Palette extends StatelessWidget {
                               decoration: BoxDecoration(
                                 color: ProfileLabels.option(c)?.swatch ?? context.palette.skeleton,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: context.palette.hairline),
+                                border: Border.all(color: context.palette.swatchRing),
                               ),
                             ),
                           ),

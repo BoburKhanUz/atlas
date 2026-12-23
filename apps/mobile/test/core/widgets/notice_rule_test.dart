@@ -18,7 +18,9 @@ void main() {
   }
 
   test('the amber wash is drawn only by the shared notice (and the few kept parts)', () {
-    // Kept, with the number of uses and the reason: the colour's definition;
+    // Kept, with the number of uses and the reason: the colour's definition
+    // (the light value in tokens; the theme's field, its constructor
+    // parameter, its light and dark values and the dark value in palette, M4);
     // the network pill floating above the tab bar
     // (M5.19); the offline state's icon circle (M5.19); the item page's
     // "Past ishonch" tag and the review's confidence dot (a tag and a dot,
@@ -26,6 +28,7 @@ void main() {
     // (error, info, success) drawn alike.
     const kept = {
       'lib/core/design/tokens.dart': 1,
+      'lib/core/design/palette.dart': 5,
       'lib/core/widgets/lookly_notice.dart': 1,
       'lib/core/widgets/network_banner.dart': 1,
       'lib/core/widgets/state_views.dart': 1,

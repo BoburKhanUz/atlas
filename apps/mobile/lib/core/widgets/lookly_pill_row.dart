@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
@@ -74,7 +77,11 @@ class LooklyPillRow extends StatelessWidget {
                 ),
               ),
             );
-            void tap() => onSelected?.call(i);
+            void tap() {
+              if (!on) unawaited(HapticFeedback.selectionClick());
+              onSelected?.call(i);
+            }
+
             // One node per pill that keeps the tap (excludeSemantics drops the
             // InkWell's own action, so it is given here).
             return Semantics(

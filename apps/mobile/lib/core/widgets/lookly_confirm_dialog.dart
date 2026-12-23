@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
@@ -73,14 +76,15 @@ class LooklyConfirmDialog extends StatelessWidget {
                     expand: true,
                     onPressed: () => Navigator.pop(context, false),
                   );
+                  // A confirmed action: a firmer tap for one that cannot be undone.
+                  void confirmed() {
+                    unawaited(destructive ? HapticFeedback.mediumImpact() : HapticFeedback.lightImpact());
+                    Navigator.pop(context, true);
+                  }
+
                   final confirm = destructive
-                      ? _DangerPill(key: confirmKey, label: confirmLabel, onPressed: () => Navigator.pop(context, true))
-                      : LooklyPillButton(
-                          tapKey: confirmKey,
-                          label: confirmLabel,
-                          expand: true,
-                          onPressed: () => Navigator.pop(context, true),
-                        );
+                      ? _DangerPill(key: confirmKey, label: confirmLabel, onPressed: confirmed)
+                      : LooklyPillButton(tapKey: confirmKey, label: confirmLabel, expand: true, onPressed: confirmed);
                   if ((box.maxWidth - AtlasSpacing.xs) / 2 >= _choiceWidth(context)) {
                     return Row(
                       children: [

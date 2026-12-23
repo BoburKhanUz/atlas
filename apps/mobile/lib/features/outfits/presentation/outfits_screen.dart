@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart' show SemanticsService;
+import 'package:flutter/services.dart' show HapticFeedback;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -126,12 +127,17 @@ class _TabSwitch extends StatelessWidget {
         final radius = BorderRadius.all(Radius.circular(perRow == tabs.length ? AtlasRadii.pill : AtlasRadii.xl));
         const segmentRadius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
 
+        void pick(OutfitsTab t) {
+          if (t != selected) unawaited(HapticFeedback.selectionClick());
+          onSelected(t);
+        }
+
         Widget segment(OutfitsTab t) => Expanded(
           child: Semantics(
             button: true,
             selected: t == selected,
             label: _tabLabels[t],
-            onTap: () => onSelected(t),
+            onTap: () => pick(t),
             excludeSemantics: true,
             child: DecoratedBox(
               decoration: BoxDecoration(
@@ -144,7 +150,7 @@ class _TabSwitch extends StatelessWidget {
                 child: InkWell(
                   key: Key('outfits.tab.${t.name}'),
                   borderRadius: segmentRadius,
-                  onTap: () => onSelected(t),
+                  onTap: () => pick(t),
                   child: SizedBox(
                     height: height,
                     child: Center(
@@ -404,7 +410,13 @@ class _Empty extends StatelessWidget {
       child: Column(
         children: [
           if (savedOnly)
-            Image.asset('assets/illustrations/empty_saved.webp', height: 220, excludeFromSemantics: true)
+            const IllustrationTile(
+              child: Image(
+                image: AssetImage('assets/illustrations/empty_saved.webp'),
+                height: 220,
+                excludeFromSemantics: true,
+              ),
+            )
           else
             // With its "+18°" (the picture's weather pill is empty without it).
             ConstrainedBox(

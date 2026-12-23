@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'page_transitions.dart';
 import 'palette.dart';
 import 'tokens.dart';
 import 'typography.dart';
@@ -197,8 +198,9 @@ abstract final class AtlasTheme {
         contentPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md),
         minVerticalPadding: AtlasSpacing.sm,
       ),
-      // Page transitions: platform defaults (Cupertino on iOS, Material on
-      // Android) are the native behaviour we want.
+      // Page transitions: the platform defaults (Cupertino on iOS, Material
+      // on Android), a cross-fade under reduced motion on Android.
+      pageTransitionsTheme: atlasPageTransitions,
     );
   }
 }

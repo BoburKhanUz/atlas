@@ -414,7 +414,7 @@ class _Colors extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: WardrobeLabels.swatch(c.color) ?? context.palette.textDisabled,
                             shape: BoxShape.circle,
-                            border: Border.all(color: context.palette.hairline),
+                            border: Border.all(color: context.palette.swatchRing),
                           ),
                         ),
                         const SizedBox(width: AtlasSpacing.xs),

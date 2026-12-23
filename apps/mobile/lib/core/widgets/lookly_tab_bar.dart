@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
@@ -55,7 +58,15 @@ class LooklyTabBar extends StatelessWidget {
           for (final (i, width) in _labelWidths(context).indexed)
             Expanded(
               flex: width.ceil(),
-              child: _TabButton(tab: items[i], selected: i == selectedIndex, onTap: () => onSelected(i)),
+              child: _TabButton(
+                tab: items[i],
+                selected: i == selectedIndex,
+                onTap: () {
+                  // Another tab: the selection tick; the open one scrolls to its top.
+                  if (i != selectedIndex) unawaited(HapticFeedback.selectionClick());
+                  onSelected(i);
+                },
+              ),
             ),
         ],
       ),

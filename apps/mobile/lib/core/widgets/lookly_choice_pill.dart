@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
@@ -19,6 +22,13 @@ class LooklyChoicePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
+    // A choice: the selection tick (ui-checklist, Interaction).
+    final tap = onTap == null
+        ? null
+        : () {
+            unawaited(HapticFeedback.selectionClick());
+            onTap!();
+          };
     final scaler = MediaQuery.textScalerOf(context);
     final fg = selected ? context.palette.onAccent : context.palette.ink;
     final check = LucideIcon(LucideGlyph.check, size: 16, color: fg);
@@ -49,7 +59,7 @@ class LooklyChoicePill extends StatelessWidget {
                     color: swatch,
                     shape: BoxShape.circle,
                     border: Border.all(
-                      color: selected ? context.palette.onAccent : context.palette.hairline,
+                      color: selected ? context.palette.onAccent : context.palette.swatchRing,
                       width: 1.5,
                     ),
                   ),
@@ -82,7 +92,7 @@ class LooklyChoicePill extends StatelessWidget {
       enabled: enabled,
       focusable: enabled,
       label: label,
-      onTap: onTap,
+      onTap: tap,
       excludeSemantics: true,
       child: Opacity(
         opacity: enabled ? 1 : 0.5, // as a disabled LooklyPillButton
@@ -90,7 +100,7 @@ class LooklyChoicePill extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             customBorder: const StadiumBorder(),
-            onTap: onTap,
+            onTap: tap,
             child: ConstrainedBox(
               // The pill centred in a 48 pt tall target.
               constraints: const BoxConstraints(minHeight: kAtlasMinTouchTarget),

@@ -10,6 +10,7 @@ import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/fitted_title.dart';
+import '../../../core/widgets/illustrated_page.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
 import '../../../core/widgets/lookly_header_card.dart';
@@ -302,7 +303,7 @@ class _ItemTile extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: c,
                           shape: BoxShape.circle,
-                          border: Border.all(color: context.palette.hairline),
+                          border: Border.all(color: context.palette.swatchRing),
                         ),
                       ),
                   ],
@@ -527,7 +528,13 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.all(AtlasSpacing.lg),
       child: Column(
         children: [
-          Image.asset('assets/illustrations/intro_photo.webp', height: 220, excludeFromSemantics: true),
+          const IllustrationTile(
+            child: Image(
+              image: AssetImage('assets/illustrations/intro_photo.webp'),
+              height: 220,
+              excludeFromSemantics: true,
+            ),
+          ),
           const SizedBox(height: AtlasSpacing.md),
           Text(
             all ? 'Garderob bo‘sh' : 'Bu toifada kiyim yo‘q',

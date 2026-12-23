@@ -378,7 +378,8 @@ class AuthTitleHeader extends StatelessWidget {
               title,
               key: titleKey,
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.titleLarge?.merge(AtlasType.headerTitle) ?? AtlasType.headerTitle,
+              style: (Theme.of(context).textTheme.titleLarge?.merge(AtlasType.headerTitle) ?? AtlasType.headerTitle)
+                  .copyWith(color: context.palette.ink),
             ),
           ),
         ],

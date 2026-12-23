@@ -576,7 +576,7 @@ class _Preferences extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: swatch,
                   shape: BoxShape.circle,
-                  border: Border.all(color: context.palette.hairline),
+                  border: Border.all(color: context.palette.swatchRing),
                 ),
               ),
               const SizedBox(width: 6),
