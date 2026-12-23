@@ -420,6 +420,55 @@ test.describe('admin users', () => {
     expect((await page.request.get(`/api/admin/v1/users/${id}`)).status()).toBe(404)
   })
 
+  test('Premiumni hozir tugatish (B11): a website-paid Premium is ended with a reason; nothing to end is said on the card', async ({ page }) => {
+    await signedInSuperAdmin(page, 'end-premium')
+    const user = await registerViaApi(page.request, uniqueUser('end-premium'))
+    const id = ((await (await page.request.get(`/api/admin/v1/users?search=${encodeURIComponent(user.email)}`)).json()) as List).users[0].id
+    // The suite's server takes no payment: the card is shown a Premium paid with Click; the end itself is the real server's.
+    const paid = {
+      premium: true,
+      state: 'active',
+      source: 'click',
+      plan: 'monthly',
+      endsAt: '2027-01-20T10:00:00Z',
+      autoRenew: false,
+      trialUsed: false,
+      events: [{ kind: 'purchased', source: 'click', endsAt: '2027-01-20T10:00:00Z', at: '2026-12-20T10:00:00Z' }],
+    }
+    await page.route(`**/api/admin/v1/users/${id}/subscription`, (route) => route.fulfill({ json: { subscription: paid }, headers: { 'cache-control': 'no-store' } }))
+    await page.goto(`/admin/users/${id}`)
+    const obuna = page.getByRole('region', { name: 'Obuna', exact: true })
+    await obuna.getByRole('button', { name: 'Premiumni hozir tugatish' }).click()
+    const dialog = page.getByRole('dialog', { name: 'Premiumni hozir tugatish' })
+    await expect(dialog).toContainText('Google Play va App Store obunasini do‘kon o‘zi qaytaradi')
+    // a reason is needed
+    const reason = dialog.getByRole('textbox', { name: 'Sababi' })
+    await expect(dialog.getByRole('button', { name: 'Premiumni tugatish' })).toBeDisabled()
+    await reason.fill('   ')
+    await expect(dialog.getByRole('button', { name: 'Premiumni tugatish' })).toBeDisabled()
+    await reason.fill('  Click orqali qaytarildi  ')
+    const sent = page.waitForRequest((r) => r.url().endsWith(`/users/${id}/subscription/end`) && r.method() === 'POST')
+    await dialog.getByRole('button', { name: 'Premiumni tugatish' }).click()
+    expect((await sent).postDataJSON()).toEqual({ reason: 'Click orqali qaytarildi' })
+    // the real server: this user has no website Premium (409), which the card says
+    await expect(dialog).toBeHidden()
+    await expect(page.getByRole('main').getByRole('alert')).toHaveText('Foydalanuvchida sayt orqali to‘langan Premium yo‘q')
+
+    // The server's answer after an end updates the card.
+    await page.route(`**/api/admin/v1/users/${id}/subscription/end`, (route) =>
+      route.fulfill({
+        json: { subscription: { ...paid, premium: false, state: 'expired', events: [{ kind: 'revoked', source: 'click', endsAt: null, at: '2026-12-23T10:00:00Z' }, ...paid.events] } },
+        headers: { 'cache-control': 'no-store' },
+      }),
+    )
+    await obuna.getByRole('button', { name: 'Premiumni hozir tugatish' }).click()
+    await dialog.getByRole('textbox', { name: 'Sababi' }).fill('Payme orqali qaytarildi')
+    await dialog.getByRole('button', { name: 'Premiumni tugatish' }).click()
+    await expect(page.getByRole('main').getByRole('status')).toHaveText('Premium tugatildi')
+    await expect(obuna).toContainText('Bekor qilindi · Click')
+    await expect(obuna.getByRole('button', { name: 'Premiumni hozir tugatish' })).toHaveCount(0)
+  })
+
   test('an Admin sees the card without Hisobni o‘chirish (a Super Admin’s action)', async ({ page }) => {
     await page.route('**/api/admin/v1/me', async (route) => {
       const real = (await (await route.fetch()).json()) as { admin: Record<string, unknown> }
@@ -432,6 +481,7 @@ test.describe('admin users', () => {
     await expect(page.getByRole('heading', { level: 1, name: user.email })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Bloklash' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Hisobni o‘chirish' })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Premiumni hozir tugatish' })).toHaveCount(0)
   })
 
   test('a phone-only account (B9) is named by its number in the list and the card; deleting it asks for the number', async ({ page }) => {

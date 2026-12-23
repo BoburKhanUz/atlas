@@ -18,7 +18,7 @@ type Centre = {
     routes: { feature: Part; provider: string; model: string }[]
     keys: { provider: string; set: boolean }[]
     promptVersions: Record<'stylist' | 'clothingAnalysis' | 'outfitRanking' | 'outfitEngine' | 'colorAnalysis', string>
-    dailyLimits: { feature: Part; limit: number }[]
+    dailyLimits: { feature: Part; limit: number; premiumLimit?: number }[]
   }
 }
 
@@ -127,7 +127,9 @@ test.describe('admin AI centre', () => {
     )
     const v = c.settings.promptVersions
     await expect(section(page, 'Prompt versiyalari').getByRole('definition')).toHaveText([v.stylist, v.clothingAnalysis, v.outfitRanking, v.outfitEngine, v.colorAnalysis])
-    await expect(section(page, 'Kunlik limit (bir foydalanuvchiga)').getByRole('definition')).toHaveText(c.settings.dailyLimits.map((l) => `Kuniga ${spaced(l.limit)} ta`))
+    await expect(section(page, 'Kunlik limit (bir foydalanuvchiga)').getByRole('definition')).toHaveText(
+      c.settings.dailyLimits.map((l) => (l.premiumLimit === undefined ? `Kuniga ${spaced(l.limit)} ta` : `Bepul: kuniga ${spaced(l.limit)} ta · Premium: kuniga ${spaced(l.premiumLimit)} ta`)),
+    )
     if (c.settings.keys.length === 0) await expect(section(page, 'API kalitlari')).toContainText('Haqiqiy provayder ishlatilmaydi')
     else {
       await expect(section(page, 'API kalitlari').getByRole('term')).toHaveText(c.settings.keys.map((k) => PROVIDER_NAMES[k.provider] ?? k.provider))
@@ -193,6 +195,20 @@ test.describe('admin AI centre', () => {
     await expect(section(page, 'Kunlik limit (bir foydalanuvchiga)').getByRole('definition')).toHaveText(['Kuniga 1 500 ta', 'Kuniga 30 ta', 'Kuniga 20 ta', 'Kuniga 5 ta'])
     // no key's value ever reaches the page: the answer has none to send
     await expect(card(page, 'Sozlamalar')).not.toContainText('sk-')
+  })
+
+  test('while payments are on (B11) each part shows the free and the Premium limit', async ({ page }) => {
+    await serve(page, (real) => {
+      const s = sample(real)
+      return { ...s, settings: { ...s.settings, dailyLimits: s.settings.dailyLimits.map((l, i) => ({ ...l, premiumLimit: [3000, 60, 40, 10][i] })) } }
+    })
+    await openCentre(page, 'ai-tiers')
+    await expect(section(page, 'Kunlik limit (bir foydalanuvchiga)').getByRole('definition')).toHaveText([
+      'Bepul: kuniga 1 500 ta · Premium: kuniga 3 000 ta',
+      'Bepul: kuniga 30 ta · Premium: kuniga 60 ta',
+      'Bepul: kuniga 20 ta · Premium: kuniga 40 ta',
+      'Bepul: kuniga 5 ta · Premium: kuniga 10 ta',
+    ])
   })
 
   test('no call in either period: the KPIs say "Hozircha ma’lumot yo‘q", not zeros as if measured; no model; "Xato yo‘q"', async ({ page }) => {

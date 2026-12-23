@@ -354,7 +354,14 @@ function Settings({ c }: { c: AdminAiCentre }) {
           />
         </Section>
         <Section icon={Clock} title={t('limits')}>
-          <Lines rows={dailyLimits.map((l) => ({ key: l.feature, label: AI_PART_LABELS[l.feature], value: t('limitValue', { limit: formatCount(l.limit) }) }))} />
+          <Lines
+            rows={dailyLimits.map((l) => ({
+              key: l.feature,
+              label: AI_PART_LABELS[l.feature],
+              // While payments are on (B11), both tiers' limits.
+              value: l.premiumLimit === undefined ? t('limitValue', { limit: formatCount(l.limit) }) : t('limitTiers', { free: formatCount(l.limit), premium: formatCount(l.premiumLimit) }),
+            }))}
+          />
         </Section>
       </div>
     </Card>

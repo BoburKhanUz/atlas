@@ -87,6 +87,10 @@ describe('the panel names every value the contract sends', () => {
     // Shikoyatlar (docs/plan/R4.md: Audit)
     expect(AUDIT_ACTION_LABELS['ai_report.opened']).toBe('Shikoyat ko‘rildi')
     expect(AUDIT_ACTION_LABELS['ai_report.reviewed']).toBe('Shikoyat ko‘rib chiqildi')
+    // Obuna (docs/plan/B11.md: Admin)
+    expect(AUDIT_ACTION_LABELS['user.subscription_viewed']).toBe('Foydalanuvchi obunasi ko‘rildi')
+    expect(AUDIT_ACTION_LABELS['subscriptions.listed']).toBe('Obunalar ro‘yxati ko‘rildi')
+    expect(AUDIT_ACTION_LABELS['user.premium_ended']).toBe('Foydalanuvchi Premiumi tugatildi')
   })
   it('AI content reports: kinds, reasons (in the sheet’s order), statuses and a saved outfit’s source (docs/plan/R4.md)', () => {
     expect(AI_REPORT_KIND_LABELS).toEqual({ stylist_answer: 'Stilist javobi', outfit_choice: 'Stilist tanlovi', saved_outfit: 'Saqlangan obraz', color_profile: 'Rang profili' })

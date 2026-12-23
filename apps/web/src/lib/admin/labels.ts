@@ -80,6 +80,9 @@ export const AUDIT_ACTION_LABELS = {
   'user.card_opened': 'Foydalanuvchi kartasi ochildi',
   'ai_report.opened': 'Shikoyat ko‘rildi',
   'ai_report.reviewed': 'Shikoyat ko‘rib chiqildi',
+  'user.subscription_viewed': 'Foydalanuvchi obunasi ko‘rildi',
+  'subscriptions.listed': 'Obunalar ro‘yxati ko‘rildi',
+  'user.premium_ended': 'Foydalanuvchi Premiumi tugatildi',
 } as const
 export type AuditAction = keyof typeof AUDIT_ACTION_LABELS
 

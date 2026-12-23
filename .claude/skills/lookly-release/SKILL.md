@@ -67,6 +67,15 @@ changing storage each need the owner's go-ahead for that release (CLAUDE.md rule
 - [ ] Screenshots and descriptions in Uzbek match the current app.
 - [ ] Age rating questionnaire and target audience consistent with the legal texts: Lookly is for 13 and older, users of 13 to 17 with a parent's or guardian's consent (owner decision 2026-12-03); Google Play's target age groups start at 13 (no group under 13, so the Families policy does not apply).
 
+## Turning payments on (B11)
+
+- [ ] The release that carries the paywall is out in both stores, and the minimum app
+      version (admin panel, Tizim sozlamalari) is raised to it first: an app without the
+      paywall shows only a plain "not allowed" message for a locked feature
+      (`docs/plan/B11.md`).
+- [ ] Both prices saved; the payment ways' keys set on the server; the Apple root file
+      with `LOOKLY_APPLE_ROOT_CA_SHA256` taken from apple.com; the owner's go-ahead.
+
 ## After release
 
 - Watch crash reports, server errors, AI cost and quota events daily for the first week.

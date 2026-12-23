@@ -113,7 +113,8 @@ export type AdminAiCentre = {
     routes: { feature: AiPart; provider: string; model: string }[]
     keys: { provider: string; set: boolean }[]
     promptVersions: { stylist: string; clothingAnalysis: string; outfitRanking: string; outfitEngine: string; colorAnalysis: string }
-    dailyLimits: { feature: AiPart; limit: number }[]
+    /** premiumLimit: only while payments are on (B11); limit is then the free tier's. */
+    dailyLimits: { feature: AiPart; limit: number; premiumLimit?: number }[]
   }
 }
 

@@ -28,7 +28,10 @@ name the account it pays for, so the website must know who the buyer is.
 - The checkout endpoints (`POST /api/v1/billing/checkout`,
   `GET /api/v1/billing/orders/{id}`) answer only a cookie session of a web client:
   a bearer token or the mobile client header is refused, so the app cannot open a
-  website payment. The plans (`GET /api/v1/billing/plans`) are public.
+  website payment. The plans (`GET /api/v1/billing/plans`) need no sign-in but are
+  refused to a mobile client or a bearer token in the same way, so no website price
+  reaches the app; the app's generated client leaves out every billing and provider
+  operation, and a website-paid Premium reaches the app only as the source `website`.
 - The page sends the browser only to Click's or Payme's own https page (an
   allowlist of their hosts); the order is paid only when the provider confirms it
   to the server (the Click SHOP API and the Payme Merchant API callbacks), never

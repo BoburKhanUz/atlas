@@ -110,8 +110,10 @@ export async function signIn(email: string, password: string): Promise<void> {
   if (!res.ok) throw refusal(res, await body(res))
 }
 
+/** Signs out; already signed out (401) counts as done, any other refusal is thrown. */
 export async function signOut(): Promise<void> {
-  await send('POST', '/api/v1/auth/logout')
+  const res = await send('POST', '/api/v1/auth/logout')
+  if (!res.ok && res.status !== 401) throw refusal(res, await body(res))
 }
 
 export async function startCheckout(plan: Plan, provider: Provider): Promise<{ order: PaymentOrder; paymentUrl: string }> {
@@ -136,11 +138,6 @@ export function safePaymentUrl(link: string): string | null {
   }
 }
 
-/** Tiyin as so‘m with spaces between thousands: "49 000 so‘m". */
-export function formatSom(tiyin: number): string {
-  return `${String(Math.floor(tiyin / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} so‘m`
-}
-
 /** A yearly price as so‘m a month, rounded down: what the yearly plan costs per month. */
 export function perMonth(yearlyTiyin: number): number {
   return Math.floor(yearlyTiyin / 12 / 100) * 100
@@ -149,11 +146,4 @@ export function perMonth(yearlyTiyin: number): number {
 /** The return page's order id: the server's ids are a "c" and 24 lower-case letters or digits. */
 export function orderIdOf(value: string | null): string | null {
   return value && /^c[a-z0-9]{24}$/.test(value) ? value : null
-}
-
-/** A date in Tashkent (UTC+5) as DD.MM.YYYY. */
-export function tashkentDay(iso: string): string {
-  const d = new Date(Date.parse(iso) + 5 * 3600_000)
-  const two = (n: number) => String(n).padStart(2, '0')
-  return `${two(d.getUTCDate())}.${two(d.getUTCMonth() + 1)}.${d.getUTCFullYear()}`
 }

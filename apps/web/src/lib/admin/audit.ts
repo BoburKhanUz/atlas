@@ -1,7 +1,7 @@
 import { createTranslator } from 'next-intl'
 import uzMessages from '../../../messages/uz.json'
 import { formatUsd, monthName } from './format'
-import { AI_REPORT_KIND_LABELS, BLOCK_REASON_LABELS, ROLE_LABELS, type AuditAction } from './labels'
+import { AI_REPORT_KIND_LABELS, BLOCK_REASON_LABELS, GRANT_STATE_LABELS, ROLE_LABELS, SUBSCRIPTION_SOURCE_LABELS, type AuditAction } from './labels'
 import type { AuditEntry } from './types'
 
 /**
@@ -118,6 +118,18 @@ export function auditDetails(action: AuditAction, details: Record<string, unknow
   if (action === 'ai_report.opened' || action === 'ai_report.reviewed') {
     if ('kind' in rest) lines.push(`Turi: ${label(AI_REPORT_KIND_LABELS, take('kind'))}`)
     if ('id' in rest) lines.push(`Shikoyat: ${shown(take('id'))}`)
+  }
+  if (action === 'user.premium_ended') {
+    if ('reason' in rest) lines.push(`Sabab: ${shown(take('reason'))}`)
+    if ('grants' in rest) lines.push(`Tugatilgan to‘lovlar: ${shown(take('grants'))}`)
+  }
+  if (action === 'subscriptions.listed') {
+    const page = take('page')
+    const source = take('source')
+    const state = take('state')
+    if (source !== null && source !== undefined) lines.push(`Manba: ${label(SUBSCRIPTION_SOURCE_LABELS, source)}`)
+    if (state !== null && state !== undefined) lines.push(`Holat: ${label(GRANT_STATE_LABELS, state)}`)
+    if (page !== undefined) lines.push(`Sahifa: ${shown(page)}`)
   }
   if ('note' in rest) {
     const note = take('note')

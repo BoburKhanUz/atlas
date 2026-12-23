@@ -8,7 +8,8 @@ import { BadgeCheck, CreditCard, Crown, Gauge, ListChecks, Users, Wallet } from 
 import { adminSend, errorText } from '@/lib/admin/api'
 import { accountName, formatCount, tashkentDate } from '@/lib/admin/format'
 import { GRANT_STATE_LABELS, POLICY_STATE_LABELS, PREMIUM_FEATURE_LABELS, SUBSCRIPTION_PLAN_LABELS, SUBSCRIPTION_SOURCE_LABELS, type GrantState, type PremiumFeature, type SubscriptionSource } from '@/lib/admin/labels'
-import { formatSom, LIMIT_KINDS, limitsDraft, limitsRequest, somToTiyin, tiyinToSomText, type LimitsDraft } from '@/lib/admin/payments'
+import { LIMIT_KINDS, limitsDraft, limitsRequest, somToTiyin, tiyinToSomText, type LimitsDraft } from '@/lib/admin/payments'
+import { formatSom } from '@/lib/format'
 import type { AdminPayments, AdminPaymentsResponse, AdminPremiumOnly, AdminSubscriptionList } from '@/lib/admin/types'
 import { cn } from '@/lib/utils'
 import { Dialog } from './dialog'
@@ -84,6 +85,7 @@ function SwitchCard({ payments, editable, onSaved }: { payments: AdminPayments; 
       <Dialog open={asking} title={t('confirmTitle')} busy={busy} onClose={() => setAsking(false)}>
         <div className="flex flex-col gap-4">
           <p className="text-[15px] text-muted-foreground">{t('confirmText')}</p>
+          <p className="rounded-xl bg-warning-soft px-3 py-2.5 text-sm font-medium text-warning">{t('confirmOldApps')}</p>
           <FormError message={error} />
           <div className="flex justify-end gap-2">
             <PrimaryButton variant="outline" type="button" onClick={() => setAsking(false)} disabled={busy}>

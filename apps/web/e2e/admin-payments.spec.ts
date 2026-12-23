@@ -52,6 +52,8 @@ test.describe('admin: subscriptions and payments', () => {
     await toggle.click()
     const dialog = page.getByRole('dialog', { name: 'To‘lovlarni yoqasizmi?' })
     await expect(dialog).toContainText('ilovada Premium ko‘rinadi')
+    // older app versions without the Premium screen: the admin is warned before switching on
+    await expect(dialog).toContainText('Premium ekrani yo‘q eski ilova versiyalarida')
     await dialog.getByRole('button', { name: 'Bekor qilish' }).last().click() // the footer's, not the corner's ×
     await expect(dialog).toBeHidden()
     expect(sent).toEqual([])

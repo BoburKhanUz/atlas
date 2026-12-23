@@ -58,10 +58,26 @@ function Tile({ icon: Icon, label, children }: { icon?: LucideIcon; label: strin
   )
 }
 
+/** Sources of a Premium paid on the website: the only one an admin may end (a store refunds its own). */
+const WEBSITE_SOURCES = new Set(['click', 'payme'])
+
 /** Obuna (B11): the user's Premium and its history; loaded on its own, so the card shows without it. */
-function SubscriptionCard({ userId }: { userId: string }) {
+function SubscriptionCard({ userId, onNotice }: { userId: string; onNotice: (n: { tone: 'done' | 'refused'; text: string } | null) => void }) {
   const t = useTranslations('admin.user')
-  const { result, retry } = useAdminData<{ subscription: AdminUserSubscription }>(`/users/${encodeURIComponent(userId)}/subscription`)
+  const admin = useAdmin()
+  const { result, retry, update } = useAdminData<{ subscription: AdminUserSubscription }>(`/users/${encodeURIComponent(userId)}/subscription`)
+  const [ending, setEnding] = useState(false)
+  const canEnd = (s: AdminUserSubscription) => admin.role === 'super_admin' && s.premium && s.source !== null && WEBSITE_SOURCES.has(s.source)
+  const ended = (o: Outcome<AdminUserSubscription>) => {
+    setEnding(false)
+    if ('conflict' in o) {
+      onNotice({ tone: 'refused', text: o.conflict })
+      retry()
+      return
+    }
+    update(() => ({ subscription: o.done }))
+    onNotice({ tone: 'done', text: t('endPremiumDone') })
+  }
   return (
     <Card title={t('subscription')} icon={Crown}>
       {result.state === 'loading' && <Skeleton className="h-24" />}
@@ -95,9 +111,90 @@ function SubscriptionCard({ userId }: { userId: string }) {
               ))}
             </ol>
           )}
+          {canEnd(result.data.subscription) && (
+            <div>
+              <PrimaryButton
+                type="button"
+                variant="destructive"
+                onClick={() => {
+                  onNotice(null)
+                  setEnding(true)
+                }}
+              >
+                {t('endPremium')}
+              </PrimaryButton>
+            </div>
+          )}
         </>
       )}
+      {admin.role === 'super_admin' && <EndPremiumDialog userId={userId} open={ending} onClose={() => setEnding(false)} onOutcome={ended} />}
     </Card>
+  )
+}
+
+/** Premiumni hozir tugatish (B11): the Super Admin ends a website-paid Premium refunded outside the system, with a reason. */
+function EndPremiumDialog({ userId, open, onClose, onOutcome }: { userId: string; open: boolean; onClose: () => void; onOutcome: (o: Outcome<AdminUserSubscription>) => void }) {
+  const t = useTranslations('admin.user')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const close = () => {
+    setReason('')
+    setError(null)
+    onClose()
+  }
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!reason.trim() || busy) return
+    setBusy(true)
+    setError(null)
+    try {
+      const answer = await adminSend<{ subscription: AdminUserSubscription }>('POST', `/users/${encodeURIComponent(userId)}/subscription/end`, { reason: reason.trim() })
+      setBusy(false)
+      close()
+      onOutcome({ done: answer.subscription })
+    } catch (err) {
+      setBusy(false)
+      // Nothing left to end (ended meanwhile, or not paid on the website): the card says so and reads again.
+      if (err instanceof AdminApiError && err.status === 409) {
+        close()
+        onOutcome({ conflict: err.message })
+      } else setError(errorText(err))
+    }
+  }
+  return (
+    <Dialog open={open} title={t('endPremiumTitle')} tone="danger" busy={busy} onClose={close}>
+      <form onSubmit={submit} className="flex flex-col gap-4">
+        <p className="text-[15px] text-muted-foreground">{t('endPremiumIntro')}</p>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="end-premium-reason" className="text-sm font-medium">
+            {t('endPremiumReason')}
+          </label>
+          <textarea
+            id="end-premium-reason"
+            value={reason}
+            required
+            maxLength={NOTE_MAX}
+            rows={3}
+            onChange={(e) => setReason(e.target.value.slice(0, NOTE_MAX))}
+            aria-describedby="end-premium-reason-count"
+            className="w-full rounded-lg border border-input bg-card px-3 py-2 text-base outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/30"
+          />
+          <p id="end-premium-reason-count" className="text-right text-sm text-muted-foreground">
+            {t('noteCount', { count: reason.length })}
+          </p>
+        </div>
+        <FormError message={error} />
+        <div className="flex flex-wrap justify-end gap-2">
+          <PrimaryButton type="button" variant="outline" onClick={close} disabled={busy}>
+            {t('cancel')}
+          </PrimaryButton>
+          <PrimaryButton type="submit" variant="destructive" disabled={!reason.trim() || busy}>
+            {t('endPremiumAction')}
+          </PrimaryButton>
+        </div>
+      </form>
+    </Dialog>
   )
 }
 
@@ -406,7 +503,7 @@ function CardBody({ card, update, reload }: { card: AdminUserCard; update: (chan
           </dl>
         </Card>
       </div>
-      <SubscriptionCard userId={user.id} />
+      <SubscriptionCard userId={user.id} onNotice={setNotice} />
       <Card title={t('aiUse')} icon={Sparkles}>
         <div className="overflow-x-auto">
           <table aria-label={t('aiUse')} className="w-full min-w-[32rem] border-collapse text-left text-[15px]">

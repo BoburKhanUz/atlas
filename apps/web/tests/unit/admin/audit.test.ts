@@ -30,6 +30,13 @@ describe('an audit entry’s details', () => {
     expect(auditDetails('ai_report.reviewed', { id: 'r43', kind: 'color_profile' })).toEqual(['Turi: Rang profili', 'Shikoyat: r43'])
     expect(auditDetails('ai_report.opened', { id: 'r44', kind: 'new_kind' })).toEqual(['Turi: new_kind', 'Shikoyat: r44'])
   })
+  it('Premium ended and the subscriptions list read: in Uzbek (docs/plan/B11.md: Admin)', () => {
+    // the details apps/api/internal/admin/subscriptions.go records
+    expect(auditDetails('user.premium_ended', { reason: 'Click orqali qaytarildi', grants: 2 })).toEqual(['Sabab: Click orqali qaytarildi', 'Tugatilgan to‘lovlar: 2'])
+    expect(auditDetails('subscriptions.listed', { page: 1, source: null, state: null })).toEqual(['Sahifa: 1'])
+    expect(auditDetails('subscriptions.listed', { page: 2, source: 'payme', state: 'trial' })).toEqual(['Manba: Payme', 'Holat: Bepul sinov', 'Sahifa: 2'])
+    expect(auditDetails('user.subscription_viewed', {})).toEqual([])
+  })
   it('nothing recorded: nothing shown; a key the panel does not know yet: as sent', () => {
     expect(auditDetails('admin.signed_in', {})).toEqual([])
     expect(auditDetails('user.deleted', { files: 3, mode: 'purge' })).toEqual(['files: 3', 'mode: purge'])

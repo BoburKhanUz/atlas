@@ -8,10 +8,10 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { ApiError } from '@/lib/api-client'
+import { formatSom } from '@/lib/format'
 import {
   currentUser,
   fetchPlans,
-  formatSom,
   perMonth,
   safePaymentUrl,
   signIn,
@@ -139,8 +139,13 @@ function Checkout({ plans, user, onSignedOut }: { plans: BillingPlans; user: Sig
         <button
           type="button"
           onClick={async () => {
-            await signOut()
-            onSignedOut()
+            setError(null)
+            try {
+              await signOut()
+              onSignedOut()
+            } catch (err) {
+              setError(err instanceof ApiError ? err.message : tErrors('network'))
+            }
           }}
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-muted-foreground hover:text-foreground"
         >

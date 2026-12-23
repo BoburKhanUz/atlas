@@ -6,7 +6,9 @@ import { useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
 import { CircleCheck, Clock, CircleX } from 'lucide-react'
 import { ApiError } from '@/lib/api-client'
-import { fetchOrder, orderIdOf, tashkentDay, type PaymentOrder } from '@/lib/premium'
+import { tashkentDate } from '@/lib/format'
+import { fetchOrder, orderIdOf, type PaymentOrder } from '@/lib/premium'
+import { routes } from '@/lib/routes'
 import { PremiumShell } from './premium-page'
 
 /**
@@ -64,7 +66,7 @@ export function ReturnPage() {
       {shown.state === 'error' && (
         <section role="alert" className="surface-card flex flex-col gap-3 p-6">
           <p>{shown.message}</p>
-          <Link href="/premium" className="font-semibold text-primary hover:underline">
+          <Link href={routes.premium()} className="font-semibold text-primary hover:underline">
             {t('back')}
           </Link>
         </section>
@@ -77,7 +79,7 @@ export function ReturnPage() {
                 <CircleCheck aria-hidden className="size-6" />
                 {t('paid')}
               </p>
-              {shown.order.premiumEndsAt && <p>{t('until', { date: tashkentDay(shown.order.premiumEndsAt) })}</p>}
+              {shown.order.premiumEndsAt && <p>{t('until', { date: tashkentDate(shown.order.premiumEndsAt) })}</p>}
               <p className="text-muted-foreground">{t('openApp')}</p>
             </>
           )}
@@ -96,7 +98,7 @@ export function ReturnPage() {
                 <CircleX aria-hidden className="size-6" />
                 {t(shown.order.state)}
               </p>
-              <Link href="/premium" className="font-semibold text-primary hover:underline">
+              <Link href={routes.premium()} className="font-semibold text-primary hover:underline">
                 {t('again')}
               </Link>
             </>

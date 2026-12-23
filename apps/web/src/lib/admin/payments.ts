@@ -39,10 +39,6 @@ export function tiyinToSomText(tiyin: number | null): string {
 }
 
 /** Tiyin shown as so‘m with thin spaces between thousands: "49 000 so‘m". */
-export function formatSom(tiyin: number): string {
-  const som = Math.floor(tiyin / 100)
-  return `${String(som).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0')} so‘m`
-}
 
 /** A limit typed in a box, or null when outside [min, max]. */
 export function limitOf(text: string, min: number, max: number): number | null {

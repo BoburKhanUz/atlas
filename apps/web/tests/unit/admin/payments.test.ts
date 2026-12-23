@@ -1,7 +1,7 @@
 import { readFileSync } from 'fs'
 import path from 'path'
 import { describe, expect, it } from 'vitest'
-import { formatSom, limitOf, limitsDraft, limitsRequest, MAX_PRICE_SOM, MIN_PRICE_SOM, somToTiyin, tiyinToSomText, wholeNumber } from '@/lib/admin/payments'
+import { limitOf, limitsDraft, limitsRequest, MAX_PRICE_SOM, MIN_PRICE_SOM, somToTiyin, tiyinToSomText, wholeNumber } from '@/lib/admin/payments'
 
 const contract = JSON.parse(readFileSync(path.resolve(__dirname, '../../../../../docs/api/openapi.json'), 'utf8'))
 const schemas = contract.components.schemas
@@ -20,8 +20,6 @@ describe('Obuna va to‘lovlar: money and limits', () => {
   it('tiyin back to so‘m', () => {
     expect(tiyinToSomText(4_900_000)).toBe('49000')
     expect(tiyinToSomText(null)).toBe('')
-    expect(formatSom(49_000_000)).toBe('490\u00a0000 so‘m')
-    expect(formatSom(100_000)).toBe('1\u00a0000 so‘m')
   })
   it('whole numbers only', () => {
     expect(wholeNumber('12')).toBe(12)
