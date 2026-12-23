@@ -37,7 +37,7 @@ var compositionTexts = map[CompositionError]i18n.Text{
 	DressWithTopOrBottom: i18n.T("Ko‘ylak (ayol) boshqa ustki yoki pastki kiyim bilan birga saqlanmaydi",
 		"A dress cannot be saved together with another top or bottom", "Платье нельзя сохранить вместе с другим верхом или низом"),
 	MultiplePrimary: i18n.T("Har bir asosiy qismdan (ustki, pastki, ko‘ylak, ustki kiyim) bittadan bo‘lishi kerak",
-		"There must be one of each main piece (top, bottom, dress, outerwear)",
+		"There must be one of each main item (top, bottom, dress, outerwear)",
 		"Каждой основной вещи (верх, низ, платье, верхняя одежда) должно быть по одной"),
 	TooManyAccessories: i18n.T("Aksessuarlar juda ko‘p", "Too many accessories", "Слишком много аксессуаров"),
 }
@@ -52,7 +52,7 @@ var reasonTexts = map[string]i18n.Text{
 	"occasion":        i18n.T("Tadbirga mos", "Suits the occasion", "По случаю"),
 	"color_harmony":   i18n.T("Ranglar uyg‘un", "Colours in harmony", "Цвета сочетаются"),
 	"neutral_balance": i18n.T("Neytral asos", "Neutral base", "Нейтральная база"),
-	"color_profile":   i18n.T("Rang profilingizga mos", "Suits your colour profile", "Подходит вашему цветотипу"),
+	"color_profile":   i18n.T("Rang profilingizga mos", "Suits your colour profile", "Подходит вашему цветовому профилю"),
 	"style_match":     i18n.T("Uslub bir xil", "One style", "Единый стиль"),
 	"preference":      i18n.T("Didingizga mos", "To your taste", "На ваш вкус"),
 }
@@ -85,7 +85,7 @@ var (
 	snowWhy         = i18n.T("qorli yo‘lga", "snowy roads", "снежной дороги")
 	windWhy         = i18n.T("shamolli havoga", "windy weather", "ветреной погоды")
 	colorProfileWhy = i18n.T("rang profilingizga", "your colour profile", "вашего цветового профиля")
-	whyFrame        = i18n.T(" Bu obraz %s mos keladi.", " This look suits %s.", " Этот образ подходит для %s.")
+	whyFrame        = i18n.T(" Bu obraz %s mos keladi.", " This outfit suits %s.", " Этот образ подходит для %s.")
 	noWhy           = i18n.T(" Garderobingizdagi eng mos variantlardan biri.",
 		" One of the best matches in your wardrobe.", " Один из самых подходящих вариантов в вашем гардеробе.")
 	harmonyNote = i18n.T(" Ranglari bir-biriga uyg‘un.", " Its colours go well together.", " Цвета хорошо сочетаются между собой.")

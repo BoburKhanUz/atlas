@@ -330,7 +330,15 @@ func serve(ctx context.Context, getenv func(string) (string, bool), stdout, stde
 	if code != 0 {
 		return code
 	}
-	defer func() { _ = geo.Close() }()
+	// The database is closed only after a clean stop: when the grace period
+	// runs out, srv.Close does not wait for running handlers, and one of them
+	// may still be reading the memory-mapped file.
+	abandoned := false
+	defer func() {
+		if !abandoned {
+			_ = geo.Close()
+		}
+	}()
 	handler, err := api(cfg, pool, log, images, geo)
 	if err != nil {
 		log.Error("server setup", "err", err.Error())
@@ -375,6 +383,7 @@ func serve(ctx context.Context, getenv func(string) (string, bool), stdout, stde
 		if err := srv.Close(); err != nil {
 			log.Error("closing connections", "err", err.Error())
 		}
+		abandoned = true
 		return exitFailure
 	}
 	if err := <-served; !errors.Is(err, http.ErrServerClosed) {

@@ -19,7 +19,7 @@ part 'outfit_generate_response_outfits_inner.g.dart';
 /// * [explanation]
 /// * [factors]
 /// * [items]
-/// * [reasonLabels] - User-facing reason labels (Uzbek), same order as reasons
+/// * [reasonLabels] - User-facing reason labels in the request's language (Accept-Language), same order as reasons
 /// * [reasons] - Internal reason codes (stable, for debugging); show reasonLabels to users
 /// * [score]
 /// * [tempId]
@@ -39,7 +39,7 @@ abstract class OutfitGenerateResponseOutfitsInner
   @BuiltValueField(wireName: r'items')
   BuiltList<OutfitGenerateResponseOutfitsInnerItemsInner> get items;
 
-  /// User-facing reason labels (Uzbek), same order as reasons
+  /// User-facing reason labels in the request's language (Accept-Language), same order as reasons
   @BuiltValueField(wireName: r'reasonLabels')
   BuiltList<String> get reasonLabels;
 

@@ -4,6 +4,10 @@
  * browser suite). The web app keeps no session: its only call is the password
  * reset an e-mailed link opens, a POST.
  *
+ * The page is Uzbek only, so every call asks for Uzbek (`Accept-Language: uz`;
+ * the server answers in the request's language since B10, and a browser set to
+ * Russian would otherwise get Russian refusals on an Uzbek page).
+ *
  * Errors are thrown as ApiError with the server's Uzbek `error` message and
  * machine-readable `code` (the envelope { error, code, details?, requestId? }).
  */
@@ -45,7 +49,7 @@ function toApiError(res: Response, data: unknown): ApiError {
 export async function postJson<T = unknown>(path: string, body: unknown): Promise<T> {
   let res: Response
   try {
-    res = await fetch(path, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    res = await fetch(path, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'application/json', 'Accept-Language': 'uz' }, body: JSON.stringify(body) })
   } catch {
     throw new ApiError(tErrors('network'), 'NETWORK_ERROR')
   }

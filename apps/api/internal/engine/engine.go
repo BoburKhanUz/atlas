@@ -133,7 +133,9 @@ type Candidate struct {
 	// Signals are the scores that were available (0–100, rounded).
 	Signals map[string]float64
 	Factors Factors
-	// Reasons are codes in a fixed order; ReasonLabels, their Uzbek labels.
+	// Reasons are codes in a fixed order; ReasonLabels, their Uzbek labels,
+	// kept for the parity checks against the Next.js golden files (answers
+	// use ReasonLabels(codes, lang) instead).
 	Reasons, ReasonLabels []string
 	ContrastLevel         string // low | medium | high
 }

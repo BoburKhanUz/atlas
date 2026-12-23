@@ -147,7 +147,7 @@ func TestTheExplanationInEachLanguage(t *testing.T) {
 			"Oq futbolka, ko‘k jins va oq krossovka. Bu obraz bugungi salqin ob-havoga, yomg‘irli kunga va ishga mos keladi. Ranglari bir-biriga uyg‘un.",
 			"Oq futbolka. Garderobingizdagi eng mos variantlardan biri."},
 		{i18n.English,
-			"White T-shirt, blue jeans and white sneakers. This look suits today's cool weather, a rainy day and work. Its colours go well together.",
+			"White T-shirt, blue jeans and white sneakers. This outfit suits today's cool weather, a rainy day and work. Its colours go well together.",
 			"White T-shirt. One of the best matches in your wardrobe."},
 		{i18n.Russian,
 			"Белая футболка, синие джинсы и белые кроссовки. Этот образ подходит для сегодняшней прохладной погоды, дождливого дня и работы. Цвета хорошо сочетаются между собой.",
@@ -160,7 +160,7 @@ func TestTheExplanationInEachLanguage(t *testing.T) {
 			t.Errorf("%s:\n got %q\nwant %q", c.lang, got, c.none)
 		}
 	}
-	if got := ReasonLabels([]string{"weather", "color_profile", "unknown"}, i18n.Russian); len(got) != 2 || got[0] != "По погоде" || got[1] != "Подходит вашему цветотипу" {
+	if got := ReasonLabels([]string{"weather", "color_profile", "unknown"}, i18n.Russian); len(got) != 2 || got[0] != "По погоде" || got[1] != "Подходит вашему цветовому профилю" {
 		t.Errorf("reason labels: %q", got)
 	}
 }

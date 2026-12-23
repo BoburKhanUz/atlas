@@ -501,7 +501,7 @@ JavaScript's `toFixed(2)` writes them (`weather.CellOf`).
 ## Languages (B10)
 
 `internal/i18n` holds the three languages (`uz`, `en`, `ru`; `docs/plan/B10.md`). The
-gate reads `Accept-Language` once per request (RFC 9110 weights, primary subtag, at most
+request wrapper (`wrap`, before the gate) reads `Accept-Language` once per request (RFC 9110 weights, primary subtag, at most
 32 ranges; Uzbek for anything else) and puts the language in the request's context; the
 admin API is always Uzbek. Every user-facing text is an `i18n.Text` (or an `i18n.Plural`)
 written with all three languages at its call site; a source test fails when one is

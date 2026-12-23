@@ -5127,7 +5127,7 @@ type OutfitGenerateResponse struct {
 			Subcategory nullable.Nullable[string] `json:"subcategory"`
 		} `json:"items"`
 
-		// ReasonLabels User-facing reason labels (Uzbek), same order as reasons
+		// ReasonLabels User-facing reason labels in the request's language (Accept-Language), same order as reasons
 		ReasonLabels []string `json:"reasonLabels"`
 
 		// Reasons Internal reason codes (stable, for debugging); show reasonLabels to users
@@ -5814,7 +5814,7 @@ type WardrobeUpload struct {
 	// Image A stored garment image. The full-resolution master is never exposed.
 	Image ImageObject `json:"image"`
 
-	// Message What to tell the user about a failed or rejected upload, in Uzbek; null otherwise
+	// Message What to tell the user about a failed or rejected upload, in the request's language (Accept-Language); null otherwise
 	Message nullable.Nullable[string] `json:"message"`
 
 	// Reason Why a failed or rejected upload ended without an item; null otherwise

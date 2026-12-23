@@ -22,12 +22,17 @@ The usual files are in MaxMind's MMDB format (MaxMind GeoLite2 and GeoIP2, DB-IP
 
 - The server reads the file named by `LOOKLY_GEOIP_DB` (an absolute path) with
   `github.com/oschwald/maxminddb-golang/v2` (v2.10.1, ISC licence; it brings
-  `golang.org/x/sys` for the memory-mapped read). The package `internal/geoip` opens
+  `golang.org/x/sys` for the memory-mapped read, and its `go.mod` requires
+  `golang.org/x/tools` v0.54.0 for its code generator, which raised the module's
+  `x/tools` 0.52 → 0.54, `x/mod` 0.42 → 0.44 and `x/net` 0.62 → 0.65 by version
+  resolution; `oapi-codegen` uses those). The package `internal/geoip` opens
   it once at start and looks addresses up with it (`country.iso_code`, where the
   address is used, not `registered_country`).
 - Unset: the server has no database and `GET /api/v1/app/language` answers
   `{"country": null, "language": null}`. Set but not readable, or not a country or city
-  database: the server does not start (a setting to fix, not a silent fallback).
+  database: the server does not start (a setting to fix, not a silent fallback). The
+  file must hold IPv6 as well as IPv4 networks (GeoLite2 and DB-IP Country files do):
+  an IPv4-only file answers IPv6 callers with an error.
 - Only a public address is looked up: a private, loopback, link-local, multicast or
   unspecified one gives null without a look-up. The address is the one `ClientAddr`
   trusts (the reverse proxy's, with `TRUST_PROXY=1`); without a trusted proxy there is

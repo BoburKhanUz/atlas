@@ -52,8 +52,8 @@ func TestNegotiate(t *testing.T) {
 	}
 }
 
-// Only the first 32 ranges are read: a header cannot make the server do
-// unbounded work for a choice of three.
+// Only the first 32 ranges are weighed; the header's size itself is bounded
+// by the server's MaxHeaderBytes.
 func TestNegotiateReadsAtMost32Ranges(t *testing.T) {
 	t.Parallel()
 	ranges := make([]string, 0, 40)

@@ -4236,7 +4236,7 @@
                   "type": "array"
                 },
                 "reasonLabels": {
-                  "description": "User-facing reason labels (Uzbek), same order as reasons",
+                  "description": "User-facing reason labels in the request's language (Accept-Language), same order as reasons",
                   "items": {
                     "type": "string"
                   },
@@ -6505,7 +6505,7 @@
                 "type": "null"
               }
             ],
-            "description": "What to tell the user about a failed or rejected upload, in Uzbek; null otherwise"
+            "description": "What to tell the user about a failed or rejected upload, in the request's language (Accept-Language); null otherwise"
           },
           "reason": {
             "anyOf": [
