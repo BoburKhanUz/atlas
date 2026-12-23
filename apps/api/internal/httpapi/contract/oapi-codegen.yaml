@@ -121,3 +121,18 @@ output-options:
     - listAdminAiReports
     - getAdminAiReport
     - reviewAdminAiReport
+    - getSubscription
+    - startSubscriptionTrial
+    - submitGooglePurchase
+    - submitApplePurchase
+    - restorePurchases
+    - getBillingPlans
+    - startBillingCheckout
+    - getBillingOrder
+    - getAdminPayments
+    - putAdminPaymentsSwitch
+    - putAdminPaymentsPrices
+    - putAdminPaymentsLimits
+    - putAdminPaymentsFeatures
+    - listAdminSubscriptions
+    - getAdminUserSubscription

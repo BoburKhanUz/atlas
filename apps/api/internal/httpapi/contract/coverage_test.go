@@ -22,6 +22,14 @@ var servedByHand = map[string]string{
 	// Its {key} holds slashes; a generated pattern matches one segment only
 	// (internal/httpapi/server_media.go).
 	"getMedia": "the storage key in the path contains slashes",
+	// The payment providers' and the stores' callbacks (B11) answer in
+	// their own protocols, never the error envelope, also when the body
+	// does not parse (internal/httpapi/server_payments.go).
+	"clickPrepare":           "Click's protocol: a form in, Click's error codes out",
+	"clickComplete":          "Click's protocol: a form in, Click's error codes out",
+	"paymeMerchantApi":       "Payme's JSON-RPC: every answer HTTP 200 with Payme's error codes",
+	"googlePlayNotification": "a Pub/Sub push checked against Google's OIDC token",
+	"appStoreNotification":   "an App Store notification checked against Apple's signature",
 }
 
 func contractOperations(t *testing.T) []string {

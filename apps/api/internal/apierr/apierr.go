@@ -55,6 +55,14 @@ const (
 	SmsUnavailable           Code = "SMS_UNAVAILABLE"
 	EmailCodeInvalid         Code = "EMAIL_CODE_INVALID"
 	EmailCodeExpired         Code = "EMAIL_CODE_EXPIRED"
+	// Premium (B11, docs/plan/B11.md).
+	PremiumRequired      Code = "PREMIUM_REQUIRED"
+	WardrobeLimitReached Code = "WARDROBE_LIMIT_REACHED"
+	TrialAlreadyUsed     Code = "TRIAL_ALREADY_USED"
+	SubscriptionActive   Code = "SUBSCRIPTION_ACTIVE"
+	PurchaseInvalid      Code = "PURCHASE_INVALID"
+	PurchaseInUse        Code = "PURCHASE_IN_USE"
+	PaymentUnavailable   Code = "PAYMENT_UNAVAILABLE"
 )
 
 type entry struct {
@@ -118,6 +126,15 @@ var table = map[Code]entry{
 	// its own message.
 	EmailCodeInvalid: {http.StatusBadRequest, "Kod noto‘g‘ri. Qayta urinib ko‘ring."},
 	EmailCodeExpired: {http.StatusBadRequest, "Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang."},
+	// Premium (B11). Uzbek only: the table has no other language yet (B10
+	// adds English and Russian).
+	PremiumRequired:      {http.StatusForbidden, "Bu imkoniyat Premium obunada mavjud."},
+	WardrobeLimitReached: {http.StatusForbidden, "Bepul garderob to‘ldi. Ko‘proq kiyim qo‘shish uchun Premium’ga o‘ting yoki keraksizlarini o‘chiring."},
+	TrialAlreadyUsed:     {http.StatusConflict, "Bepul sinov muddatidan avval foydalangansiz."},
+	SubscriptionActive:   {http.StatusConflict, "Premium obunangiz allaqachon faol."},
+	PurchaseInvalid:      {http.StatusUnprocessableEntity, "Xaridni tasdiqlab bo‘lmadi."},
+	PurchaseInUse:        {http.StatusConflict, "Bu xarid boshqa Lookly hisobiga bog‘langan."},
+	PaymentUnavailable:   {http.StatusServiceUnavailable, "To‘lov xizmati hozir ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring."},
 }
 
 // order is the contract's order (for Codes).
@@ -125,6 +142,7 @@ var order = []Code{
 	BadRequest, ValidationError, Unauthorized, Forbidden, NotFound, Conflict, PayloadTooLarge, UnsupportedMediaType, InvalidImage, UnsupportedImageFormat, ImageDimensions, IdempotencyKeyMismatch, IdempotencyInProgress, RateLimited, Internal, InvalidToken, SessionExpired, SessionRevoked, RefreshReused, SessionRace, ClientMismatch, SessionBusy, NotAGarment, AiQuotaExceeded, AiUnavailable, PhotoQualityTooLow, SkinNotVisible, AnalysisUnavailable, ResetTokenInvalid, PasswordResetUnavailable, ConsentRequired, AppUpdateRequired, AccountBlocked, Maintenance, FeatureDisabled,
 	PhoneCodeInvalid, PhoneCodeExpired, PhoneInUse, SmsUnavailable,
 	EmailCodeInvalid, EmailCodeExpired,
+	PremiumRequired, WardrobeLimitReached, TrialAlreadyUsed, SubscriptionActive, PurchaseInvalid, PurchaseInUse, PaymentUnavailable,
 }
 
 // Codes returns every code, in the contract's order.

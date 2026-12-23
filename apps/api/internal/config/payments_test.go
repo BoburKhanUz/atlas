@@ -1,0 +1,203 @@
+package config_test
+
+import (
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"crypto/x509/pkix"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"log/slog"
+	"math/big"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"lookly/internal/config"
+)
+
+const (
+	clickSecret = "Cl1ck-s3cret-KEY"
+	paymeKey    = "PaYme#s3cret&key"
+)
+
+// writeServiceAccount writes a service account key file as Google's console
+// makes it and returns its path.
+func writeServiceAccount(t *testing.T) string {
+	t.Helper()
+	key, err := rsa.GenerateKey(rand.Reader, 2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	der, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(map[string]string{
+		"type": "service_account", "client_email": "billing@lookly-test.iam.gserviceaccount.com",
+		"private_key": string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: der})), "token_uri": "https://oauth2.googleapis.com/token",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "play.json")
+	if err := os.WriteFile(path, raw, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// writeRoot writes a self-signed CA certificate with the name as DER (as
+// Apple serves its root) and returns its path.
+func writeRoot(t *testing.T, name string, ca bool) string {
+	t.Helper()
+	key, err := ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tpl := &x509.Certificate{
+		SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: name}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour),
+		IsCA: ca, BasicConstraintsValid: true, KeyUsage: x509.KeyUsageCertSign,
+	}
+	der, err := x509.CreateCertificate(rand.Reader, tpl, tpl, &key.PublicKey, key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "root.cer")
+	if err := os.WriteFile(path, der, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestNoPaymentWayIsConfiguredByDefault(t *testing.T) {
+	t.Parallel()
+	c, err := config.Load(env(valid()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := c.Payments
+	if p.ClickConfigured() || p.PaymeConfigured() || p.GooglePlayConfigured() || p.AppStoreConfigured() {
+		t.Fatalf("a payment way is configured by default: %s", p)
+	}
+	if p.GooglePlayPackage != "uz.lookly.app" || p.AppleBundleID != "uz.lookly.app" || p.PaymeCheckoutURL != "https://checkout.paycom.uz" || p.ClickCheckoutURL != "https://my.click.uz/services/pay" {
+		t.Errorf("defaults: %+v", p)
+	}
+}
+
+func TestEveryPaymentWayLoadsAndItsKeysStayHidden(t *testing.T) {
+	t.Parallel()
+	c, err := config.Load(env(with(map[string]string{
+		"LOOKLY_CLICK_SERVICE_ID": "12345", "LOOKLY_CLICK_MERCHANT_ID": "6789", "LOOKLY_CLICK_SECRET_KEY": clickSecret,
+		"LOOKLY_PAYME_MERCHANT_ID": "5e730e8e0b852a417aa49ceb", "LOOKLY_PAYME_KEY": paymeKey,
+		"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": writeServiceAccount(t), "LOOKLY_GOOGLE_RTDN_AUDIENCE": "https://lookly.uz/api/v1/payments/google/rtdn",
+		"LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT": "pubsub-push@lookly-test.iam.gserviceaccount.com",
+		"LOOKLY_APPLE_ROOT_CA_FILE":          writeRoot(t, "Apple Root CA - G3", true), "LOOKLY_APPLE_ENVIRONMENT": "Production", "LOOKLY_APPLE_APP_ID": "1234567890",
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := c.Payments
+	if !p.ClickConfigured() || !p.PaymeConfigured() || !p.GooglePlayConfigured() || !p.AppStoreConfigured() {
+		t.Fatalf("not every way is configured: %s", p)
+	}
+	if p.ClickServiceID != "12345" || p.ClickMerchantID != "6789" || p.PaymeMerchantID != "5e730e8e0b852a417aa49ceb" || p.AppleAppID != 1234567890 || p.AppleEnvironment != "Production" {
+		t.Errorf("loaded %+v", p)
+	}
+	var logged strings.Builder
+	slog.New(slog.NewJSONHandler(&logged, nil)).Info("config", "config", c)
+	for _, shown := range []string{c.String(), fmt.Sprintf("%v %+v %#v", c, c, p), logged.String()} {
+		for _, secret := range []string{clickSecret, paymeKey, "PRIVATE KEY", p.GooglePlayServiceAccount.PrivateKey[40:80]} {
+			if strings.Contains(shown, secret) {
+				t.Fatalf("a payment key is shown: %q in %s", secret, shown)
+			}
+		}
+	}
+	if !strings.Contains(logged.String(), "appleRootSHA256") {
+		t.Error("the log does not show the Apple root's fingerprint for the operator to compare")
+	}
+}
+
+func TestAPaymentWaySetInPartStopsTheServer(t *testing.T) {
+	t.Parallel()
+	account := writeServiceAccount(t)
+	root := writeRoot(t, "Apple Root CA - G3", true)
+	notApple := writeRoot(t, "Apple Root CA - G2", true)
+	notCA := writeRoot(t, "Apple Root CA - G3", false)
+	notJSON := filepath.Join(t.TempDir(), "x.json")
+	if err := os.WriteFile(notJSON, []byte("{\"type\":\"authorized_user\"}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	google := map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": account, "LOOKLY_GOOGLE_RTDN_AUDIENCE": "https://lookly.uz/x", "LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT": "push@x.iam.gserviceaccount.com"}
+	apple := map[string]string{"LOOKLY_APPLE_ROOT_CA_FILE": root, "LOOKLY_APPLE_ENVIRONMENT": "Production", "LOOKLY_APPLE_APP_ID": "1"}
+	merge := func(base map[string]string, changes map[string]string) map[string]string {
+		out := map[string]string{}
+		for k, v := range base {
+			out[k] = v
+		}
+		for k, v := range changes {
+			if v == "<unset>" {
+				delete(out, k)
+			} else {
+				out[k] = v
+			}
+		}
+		return out
+	}
+	for _, c := range []struct {
+		name     string
+		vars     map[string]string
+		variable string
+	}{
+		{"click without its secret", map[string]string{"LOOKLY_CLICK_SERVICE_ID": "1", "LOOKLY_CLICK_MERCHANT_ID": "2"}, "LOOKLY_CLICK_SECRET_KEY"},
+		{"click with only its secret", map[string]string{"LOOKLY_CLICK_SECRET_KEY": clickSecret}, "LOOKLY_CLICK_SERVICE_ID"},
+		{"a click id that is not digits", map[string]string{"LOOKLY_CLICK_SERVICE_ID": "abc", "LOOKLY_CLICK_MERCHANT_ID": "2", "LOOKLY_CLICK_SECRET_KEY": clickSecret}, "LOOKLY_CLICK_SERVICE_ID"},
+		{"a click secret with a space", map[string]string{"LOOKLY_CLICK_SERVICE_ID": "1", "LOOKLY_CLICK_MERCHANT_ID": "2", "LOOKLY_CLICK_SECRET_KEY": "a b"}, "LOOKLY_CLICK_SECRET_KEY"},
+		{"payme without its key", map[string]string{"LOOKLY_PAYME_MERCHANT_ID": "5e730e8e0b852a417aa49ceb"}, "LOOKLY_PAYME_KEY"},
+		{"a payme id of another shape", map[string]string{"LOOKLY_PAYME_MERCHANT_ID": "123", "LOOKLY_PAYME_KEY": paymeKey}, "LOOKLY_PAYME_MERCHANT_ID"},
+		{"a plain-http payme checkout", map[string]string{"LOOKLY_PAYME_CHECKOUT_URL": "http://checkout.test.paycom.uz"}, "LOOKLY_PAYME_CHECKOUT_URL"},
+		{"google without the push audience", merge(google, map[string]string{"LOOKLY_GOOGLE_RTDN_AUDIENCE": "<unset>"}), "LOOKLY_GOOGLE_RTDN_AUDIENCE"},
+		{"google without the key file", merge(google, map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": "<unset>"}), "LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE"},
+		{"a key file that is missing", merge(google, map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": "/nonexistent/play.json"}), "LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE"},
+		{"a key file of another kind", merge(google, map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": notJSON}), "LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE"},
+		{"apple without its root", merge(apple, map[string]string{"LOOKLY_APPLE_ROOT_CA_FILE": "<unset>"}), "LOOKLY_APPLE_ROOT_CA_FILE"},
+		{"another root than G3", merge(apple, map[string]string{"LOOKLY_APPLE_ROOT_CA_FILE": notApple}), "LOOKLY_APPLE_ROOT_CA_FILE"},
+		{"a root that is not a CA", merge(apple, map[string]string{"LOOKLY_APPLE_ROOT_CA_FILE": notCA}), "LOOKLY_APPLE_ROOT_CA_FILE"},
+		{"the sandbox in production", merge(apple, map[string]string{"LOOKLY_APPLE_ENVIRONMENT": "Sandbox"}), "LOOKLY_APPLE_ENVIRONMENT"},
+		{"production without the app id", merge(apple, map[string]string{"LOOKLY_APPLE_APP_ID": "<unset>"}), "LOOKLY_APPLE_APP_ID"},
+		{"an unknown environment", merge(apple, map[string]string{"LOOKLY_APPLE_ENVIRONMENT": "Xcode"}), "LOOKLY_APPLE_ENVIRONMENT"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := config.Load(env(with(c.vars)))
+			if err == nil || !strings.Contains(err.Error(), c.variable) {
+				t.Fatalf("got %v, want a refusal naming %s", err, c.variable)
+			}
+			for _, secret := range []string{clickSecret, paymeKey} {
+				if strings.Contains(err.Error(), secret) {
+					t.Fatalf("the refusal shows a key: %v", err)
+				}
+			}
+		})
+	}
+}
+
+func TestTheSandboxAndATestCheckoutOutsideProduction(t *testing.T) {
+	t.Parallel()
+	c, err := config.Load(env(with(map[string]string{
+		"LOOKLY_ENV":                "staging",
+		"LOOKLY_APPLE_ROOT_CA_FILE": writeRoot(t, "Apple Root CA - G3", true), "LOOKLY_APPLE_ENVIRONMENT": "Sandbox",
+		"LOOKLY_PAYME_CHECKOUT_URL": "https://checkout.test.paycom.uz",
+	})))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Payments.AppleEnvironment != "Sandbox" || c.Payments.PaymeCheckoutURL != "https://checkout.test.paycom.uz" {
+		t.Fatalf("got %+v", c.Payments)
+	}
+}

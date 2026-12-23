@@ -54,13 +54,16 @@ import (
 	"lookly/internal/maintenance"
 	"lookly/internal/media"
 	"lookly/internal/outfits"
+	"lookly/internal/payments"
 	"lookly/internal/profile"
 	"lookly/internal/quota"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
 	"lookly/internal/sms"
 	"lookly/internal/storage"
+	"lookly/internal/stores"
 	"lookly/internal/stylist"
+	"lookly/internal/subscriptions"
 	"lookly/internal/vision"
 	"lookly/internal/wardrobe"
 	"lookly/internal/weather"
@@ -160,7 +163,19 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	monitor := ai.NewMonitor(log, string(cfg.Env))
 	records := aicalls.New(pool, log)
 	settings := appsettings.New(pool, log)
-	quotas := quota.New(pool, monitor, log)
+	// The mobile app's version policy and maintenance mode
+	// (docs/plan/P0-app-policy.md): the gate reads it on every request of the
+	// app; a Super Admin's save reads it again at once. The payments'
+	// settings (B11) are read from it too.
+	appPolicy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log})
+	// Premium (B11): each user's limits and features by their tier.
+	subs := subscriptions.New(pool, appPolicy, log)
+	tiers := subscriptions.Tiers{S: subs}
+	quotas := quota.New(pool, monitor, log, quota.WithTiers(tiers))
+	storeService, err := newStores(cfg, subs, log)
+	if err != nil {
+		return nil, fmt.Errorf("stores: %w", err)
+	}
 	models, err := ai.NewClient(cfg.AI, ai.DefaultAddresses, ai.Recorders{monitor, records})
 	if err != nil {
 		return nil, fmt.Errorf("AI providers: %w", err)
@@ -169,11 +184,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 	keys := idempotency.New(pool)
 	// The admin panel's sign-in (B8): its authenticator secrets are sealed
 	// under keys derived from the session encryption keys.
-	adminAccounts := admin.New(admin.Config{Pool: pool, Hasher: auth.Bcrypt{}})
-	// The mobile app's version policy and maintenance mode
-	// (docs/plan/P0-app-policy.md): the gate reads it on every request of the
-	// app; a Super Admin's save reads it again at once.
-	appPolicy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log})
+	adminAccounts := admin.New(admin.Config{Pool: pool, Hasher: auth.Bcrypt{}, Tiers: tiers})
 	adminSettings := admin.NewSettings(adminAccounts, limiter, settings)
 	adminSettings.AfterSave(appPolicy.Refresh)
 	admins := admin.NewAuth(admin.AuthConfig{
@@ -195,7 +206,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 			Allowed: appPolicy.OutfitAIAllowed, Queue: queue, Log: log,
 		}), log),
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
-			Pool: pool, Images: images, Processor: pictures, Queue: queue, Limiter: limiter, Keys: keys, Log: log,
+			Pool: pool, Images: images, Processor: pictures, Queue: queue, Limiter: limiter, Keys: keys, Log: log, Tiers: tiers,
 			Analyzer: vision.NewAnalyzer(vision.AnalyzerConfig{
 				Client: models, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: appPolicy.VisionAIAllowed, Log: log,
 			}),
@@ -217,6 +228,14 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		AdminStatistics: admin.NewStatistics(pool),
 		AdminInsights:   admin.NewInsights(pool),
 		AdminSettings:   adminSettings,
+		Subscriptions:   subs,
+		Stores:          storeService,
+		Payments: payments.New(pool, payments.Keys{
+			ClickServiceID: cfg.Payments.ClickServiceID, ClickMerchantID: cfg.Payments.ClickMerchantID, ClickSecretKey: cfg.Payments.ClickSecretKey,
+			ClickCheckoutURL: cfg.Payments.ClickCheckoutURL, PaymeMerchantID: cfg.Payments.PaymeMerchantID, PaymeKey: cfg.Payments.PaymeKey,
+			PaymeCheckoutURL: cfg.Payments.PaymeCheckoutURL, PublicBaseURL: cfg.PublicBaseURL,
+		}, subs, log),
+		BillingLimiter: limiter,
 		AdminStatus: admin.NewSystemStatus(admin.SystemStatusConfig{
 			Pool: pool, Storage: storage.CheckOf(images), Jobs: jobs.Scheduled(),
 			Version: version, StartedAt: time.Now(), MinAppVersion: minAppVersionText(cfg.MinAppVersion), Log: log,
@@ -233,6 +252,33 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		Tokens: tokens, Sessions: sessions, Consent: consent, Users: users, Admins: admins, TrustProxy: cfg.TrustProxy, HTTPSOnly: cfg.CookieSecure,
 		MinAppVersion: cfg.MinAppVersion, Policy: appPolicy,
 	}), nil
+}
+
+// storeTimeout bounds one call to a store's API.
+const storeTimeout = 10 * time.Second
+
+// newStores is the stores' service over the configured stores: a store
+// whose keys are not set is not configured, and its calls are refused.
+func newStores(cfg config.Config, subs *subscriptions.Service, log *slog.Logger) (*stores.Service, error) {
+	client := &http.Client{Timeout: storeTimeout}
+	var (
+		google *stores.GooglePlay
+		push   *stores.PushVerifier
+		apple  *stores.AppleVerifier
+	)
+	p := cfg.Payments
+	if account := p.GooglePlayServiceAccount; account != nil {
+		var err error
+		google, err = stores.NewGooglePlay(account.ClientEmail, account.PrivateKey, account.TokenURI, p.GooglePlayPackage, stores.GooglePlayAPI, client, time.Now)
+		if err != nil {
+			return nil, err
+		}
+		push = stores.NewPushVerifier(p.GoogleRTDNAudience, p.GoogleRTDNServiceAccount, stores.GoogleCerts, client, time.Now)
+	}
+	if p.AppleRootCA != nil {
+		apple = stores.NewAppleVerifier(p.AppleRootCA, p.AppleBundleID, p.AppleEnvironment, p.AppleAppID)
+	}
+	return stores.NewService(subs, google, push, apple, time.Now, log), nil
 }
 
 // minAppVersionText is the oldest app version served, "" for every one.
@@ -432,8 +478,9 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 		return exitFailure
 	}
 	policy := apppolicy.New(apppolicy.Config{Loader: settings, Log: log})
+	workerQuotas := quota.New(pool, monitor, log, quota.WithTiers(subscriptions.Tiers{S: subscriptions.New(pool, policy, log)}))
 	analyzer := vision.NewAnalyzer(vision.AnalyzerConfig{
-		Client: models, Quotas: quota.New(pool, monitor, log), Pictures: imaging.NewProcessor(jobs.AnalysisWorkers), Monitor: monitor,
+		Client: models, Quotas: workerQuotas, Pictures: imaging.NewProcessor(jobs.AnalysisWorkers), Monitor: monitor,
 		Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Log: log,
 	})
 	analyses := wardrobe.NewAnalyses(wardrobe.AnalysesConfig{

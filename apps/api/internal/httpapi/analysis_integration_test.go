@@ -50,7 +50,7 @@ func testAI(t *testing.T) config.AI {
 
 // aiParts are the AI of a test server: settings nil is testAI; at is where
 // a real provider is asked.
-func aiParts(t *testing.T, pool *pgxpool.Pool, log *slog.Logger, settings *config.AI, at ai.Addresses) (config.AI, *ai.Client, *quota.Service, *ai.Monitor) {
+func aiParts(t *testing.T, pool *pgxpool.Pool, log *slog.Logger, settings *config.AI, at ai.Addresses, tiers quota.Tiers) (config.AI, *ai.Client, *quota.Service, *ai.Monitor) {
 	t.Helper()
 	cfg := testAI(t)
 	if settings != nil {
@@ -62,13 +62,13 @@ func aiParts(t *testing.T, pool *pgxpool.Pool, log *slog.Logger, settings *confi
 	if err != nil {
 		t.Fatal(err)
 	}
-	return cfg, client, quota.New(pool, monitor, log), monitor
+	return cfg, client, quota.New(pool, monitor, log, quota.WithTiers(tiers)), monitor
 }
 
 // newAnalyzer is the garment analysis of a test server.
-func newAnalyzer(t *testing.T, pool *pgxpool.Pool, pictures *imaging.Processor, log *slog.Logger, settings *config.AI, at ai.Addresses) *vision.Analyzer {
+func newAnalyzer(t *testing.T, pool *pgxpool.Pool, pictures *imaging.Processor, log *slog.Logger, settings *config.AI, at ai.Addresses, tiers quota.Tiers) *vision.Analyzer {
 	t.Helper()
-	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at)
+	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at, tiers)
 	return vision.NewAnalyzer(vision.AnalyzerConfig{
 		Client: client, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.Vision, Rollout: cfg.Rollout, Log: log,
 	})
@@ -79,9 +79,9 @@ func newAnalyzer(t *testing.T, pool *pgxpool.Pool, pictures *imaging.Processor, 
 // api.pickAll); budget and attempt replace the time limits when not zero,
 // allowed is the admin panel's switch.
 func newPicker(t *testing.T, pool *pgxpool.Pool, log *slog.Logger, settings *config.AI, at ai.Addresses, budget, attempt time.Duration,
-	queue outfits.PickQueue, allowed func(context.Context) bool) *outfits.Picker {
+	queue outfits.PickQueue, allowed func(context.Context) bool, tiers quota.Tiers) *outfits.Picker {
 	t.Helper()
-	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at)
+	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at, tiers)
 	return outfits.NewPicker(outfits.PickerConfig{
 		Pool: pool, Client: client, Quotas: quotas, Monitor: monitor, Route: cfg.Outfit, Rollout: cfg.Rollout, Log: log, Budget: budget, Attempt: attempt,
 		Queue: queue, Allowed: allowed, Events: monitor,
@@ -93,9 +93,9 @@ func newPicker(t *testing.T, pool *pgxpool.Pool, log *slog.Logger, settings *con
 // api.answerAll); deadline replaces its time limit when not zero, allowed
 // is the admin panel's switch as the worker reads it.
 func newStylist(t *testing.T, pool *pgxpool.Pool, keys *idempotency.Service, log *slog.Logger, settings *config.AI, at ai.Addresses, deadline time.Duration,
-	queue stylist.Queue, allowed func(context.Context) bool) *stylist.Service {
+	queue stylist.Queue, allowed func(context.Context) bool, tiers quota.Tiers) *stylist.Service {
 	t.Helper()
-	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at)
+	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at, tiers)
 	return stylist.New(stylist.Config{
 		Pool: pool, Keys: keys, Client: client, Quotas: quotas, Monitor: monitor, Route: cfg.Stylist, Rollout: cfg.Rollout, Log: log, Deadline: deadline,
 		Queue: queue, Allowed: allowed, Events: monitor,

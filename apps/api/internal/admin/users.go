@@ -162,8 +162,12 @@ func (s *Service) ListUsers(ctx context.Context, f UserFilter) (UserPage, error)
 // UserCard is a user's card, and the audit entry that the admin opened it,
 // written in the same transaction: a card is never shown unrecorded.
 func (s *Service) UserCard(ctx context.Context, who Identity, userID string) (UserCard, error) {
+	limits, err := s.dailyLimits(ctx, userID)
+	if err != nil {
+		return UserCard{}, err
+	}
 	var card UserCard
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		row, err := q.AdminUserCard(ctx, userID)
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -179,7 +183,7 @@ func (s *Service) UserCard(ctx context.Context, who Identity, userID string) (Us
 		card = UserCard{
 			ID: row.ID, Email: row.Email, Phone: row.Phone, Name: row.Name, CreatedAt: row.CreatedAt, LastActiveAt: lastActive(row.LastUsedAt, row.LastSessionAt),
 			Items: int(row.Items), SavedOutfits: int(row.SavedOutfits), CandidatesShown: int(row.CandidatesShown), Conversations: int(row.Conversations),
-			ColorProfile: row.ColorProfile, AIUse: aiUse(use),
+			ColorProfile: row.ColorProfile, AIUse: aiUse(use, limits),
 		}
 		if row.LastClient != nil && (*row.LastClient == "mobile" || *row.LastClient == "web") {
 			card.LastClient = *row.LastClient // the column has no CHECK: anything else is shown as unknown
@@ -208,10 +212,33 @@ func lastActive(refreshed, started *time.Time) *time.Time {
 	return started
 }
 
+// dailyLimits are the user's daily limits per limited feature: their
+// tier's while payments are on (B11), else quota's.
+func (s *Service) dailyLimits(ctx context.Context, userID string) (map[ai.Feature]int, error) {
+	out := map[ai.Feature]int{}
+	for _, f := range quota.Limited() {
+		limit, ok := quota.Limit(f)
+		if !ok {
+			continue // cannot happen: quota's test keeps Limited and the limits together
+		}
+		if s.tiers != nil {
+			tierLimit, tiered, err := s.tiers.DailyLimit(ctx, userID, f)
+			if err != nil {
+				return nil, fmt.Errorf("read the user's tier: %w", err)
+			}
+			if tiered {
+				limit = tierLimit
+			}
+		}
+		out[f] = limit
+	}
+	return out, nil
+}
+
 // aiUse is one entry per limited feature (quota.Limited, in its order),
 // with zeros for a feature the user never called. The days are the
 // database clock's, which charged the calls.
-func aiUse(rows []store.AdminUserAIUseRow) []AIUse {
+func aiUse(rows []store.AdminUserAIUseRow, limits map[ai.Feature]int) []AIUse {
 	counted := map[string]store.AdminUserAIUseRow{}
 	for _, r := range rows {
 		counted[r.Feature] = r
@@ -219,9 +246,9 @@ func aiUse(rows []store.AdminUserAIUseRow) []AIUse {
 	features := quota.Limited()
 	out := make([]AIUse, 0, len(features))
 	for _, f := range features {
-		limit, ok := quota.Limit(f)
+		limit, ok := limits[f]
 		if !ok {
-			continue // cannot happen: quota's test keeps Limited and the limits together
+			continue
 		}
 		r := counted[string(f)]
 		out = append(out, AIUse{Feature: f, Today: int(r.Today), DailyLimit: limit, Last30Days: int(r.Last30Days)})

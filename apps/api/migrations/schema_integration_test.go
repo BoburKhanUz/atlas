@@ -514,6 +514,114 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."AiReport"`:                                  `0`,
 		`table public."AiReport"`:                                 `r`,
 	})
+	// 00019_premium: subscriptions, store accounts, their history, the website's
+	// orders and the providers' transactions (B11, docs/plan/B11.md).
+	maps.Copy(want, map[string]string{
+		`column public."PaymentOrder"."amountTiyin"`:                                    `bigint not null`,
+		`column public."PaymentOrder"."cancelledAt"`:                                    `timestamp with time zone`,
+		`column public."PaymentOrder"."createdAt"`:                                      `timestamp with time zone not null`,
+		`column public."PaymentOrder"."expiresAt"`:                                      `timestamp with time zone not null`,
+		`column public."PaymentOrder"."paidAt"`:                                         `timestamp with time zone`,
+		`column public."PaymentOrder"."subscriptionId"`:                                 `text`,
+		`column public."PaymentOrder"."userId"`:                                         `text`,
+		`column public."PaymentOrder".id`:                                               `text not null`,
+		`column public."PaymentOrder".plan`:                                             `text not null`,
+		`column public."PaymentOrder".provider`:                                         `text not null`,
+		`column public."PaymentOrder".state`:                                            `text not null`,
+		`column public."PaymentTransaction"."amountTiyin"`:                              `bigint not null`,
+		`column public."PaymentTransaction"."cancelTime"`:                               `bigint`,
+		`column public."PaymentTransaction"."createTime"`:                               `bigint not null`,
+		`column public."PaymentTransaction"."externalId"`:                               `text not null`,
+		`column public."PaymentTransaction"."orderId"`:                                  `text not null`,
+		`column public."PaymentTransaction"."performTime"`:                              `bigint`,
+		`column public."PaymentTransaction"."providerTime"`:                             `bigint`,
+		`column public."PaymentTransaction".id`:                                         `bigint not null identity a`,
+		`column public."PaymentTransaction".provider`:                                   `text not null`,
+		`column public."PaymentTransaction".reason`:                                     `integer`,
+		`column public."PaymentTransaction".state`:                                      `smallint not null`,
+		`column public."Subscription"."autoRenew"`:                                      `boolean not null default false`,
+		`column public."Subscription"."createdAt"`:                                      `timestamp with time zone not null`,
+		`column public."Subscription"."endsAt"`:                                         `timestamp with time zone not null`,
+		`column public."Subscription"."externalId"`:                                     `text`,
+		`column public."Subscription"."productId"`:                                      `text`,
+		`column public."Subscription"."revokedAt"`:                                      `timestamp with time zone`,
+		`column public."Subscription"."startsAt"`:                                       `timestamp with time zone not null`,
+		`column public."Subscription"."storeSignedAt"`:                                  `timestamp with time zone`,
+		`column public."Subscription"."storeState"`:                                     `text`,
+		`column public."Subscription"."updatedAt"`:                                      `timestamp with time zone not null`,
+		`column public."Subscription"."userId"`:                                         `text not null`,
+		`column public."Subscription".id`:                                               `text not null`,
+		`column public."Subscription".plan`:                                             `text not null`,
+		`column public."Subscription".source`:                                           `text not null`,
+		`column public."Subscription".state`:                                            `text not null`,
+		`column public."SubscriptionAccount"."createdAt"`:                               `timestamp with time zone not null`,
+		`column public."SubscriptionAccount"."storeToken"`:                              `uuid not null`,
+		`column public."SubscriptionAccount"."userId"`:                                  `text not null`,
+		`column public."SubscriptionEvent"."endsAt"`:                                    `timestamp with time zone`,
+		`column public."SubscriptionEvent"."subscriptionId"`:                            `text`,
+		`column public."SubscriptionEvent"."userId"`:                                    `text not null`,
+		`column public."SubscriptionEvent".at`:                                          `timestamp with time zone not null`,
+		`column public."SubscriptionEvent".id`:                                          `text not null`,
+		`column public."SubscriptionEvent".kind`:                                        `text not null`,
+		`column public."SubscriptionEvent".source`:                                      `text not null`,
+		`constraint public."PaymentOrder"."PaymentOrder_amount_check"`:                  `CHECK (("amountTiyin" > 0))`,
+		`constraint public."PaymentOrder"."PaymentOrder_pkey"`:                          `PRIMARY KEY (id)`,
+		`constraint public."PaymentOrder"."PaymentOrder_plan_check"`:                    `CHECK ((plan = ANY (ARRAY['monthly'::text, 'yearly'::text])))`,
+		`constraint public."PaymentOrder"."PaymentOrder_provider_check"`:                `CHECK ((provider = ANY (ARRAY['click'::text, 'payme'::text])))`,
+		`constraint public."PaymentOrder"."PaymentOrder_state_check"`:                   `CHECK ((((state = 'pending'::text) AND ("paidAt" IS NULL) AND ("cancelledAt" IS NULL)) OR ((state = 'paid'::text) AND ("paidAt" IS NOT NULL) AND ("cancelledAt" IS NULL)) OR ((state = 'cancelled'::text) AND ("cancelledAt" IS NOT NULL))))`,
+		`constraint public."PaymentOrder"."PaymentOrder_subscriptionId_fkey"`:           `FOREIGN KEY ("subscriptionId") REFERENCES "Subscription"(id) ON UPDATE CASCADE ON DELETE SET NULL`,
+		`constraint public."PaymentOrder"."PaymentOrder_userId_fkey"`:                   `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE SET NULL`,
+		`constraint public."PaymentTransaction"."PaymentTransaction_amount_check"`:      `CHECK (("amountTiyin" > 0))`,
+		`constraint public."PaymentTransaction"."PaymentTransaction_externalId_check"`:  `CHECK (((char_length("externalId") >= 1) AND (char_length("externalId") <= 64)))`,
+		`constraint public."PaymentTransaction"."PaymentTransaction_orderId_fkey"`:      `FOREIGN KEY ("orderId") REFERENCES "PaymentOrder"(id) ON UPDATE CASCADE ON DELETE RESTRICT`,
+		`constraint public."PaymentTransaction"."PaymentTransaction_pkey"`:              `PRIMARY KEY (id)`,
+		`constraint public."PaymentTransaction"."PaymentTransaction_provider_check"`:    `CHECK ((provider = ANY (ARRAY['click'::text, 'payme'::text])))`,
+		`constraint public."PaymentTransaction"."PaymentTransaction_state_check"`:       `CHECK ((((state = 1) AND ("performTime" IS NULL) AND ("cancelTime" IS NULL)) OR ((state = 2) AND ("performTime" IS NOT NULL) AND ("cancelTime" IS NULL)) OR ((state = '-1'::integer) AND ("performTime" IS NULL) AND ("cancelTime" IS NOT NULL)) OR ((state = '-2'::integer) AND ("performTime" IS NOT NULL) AND ("cancelTime" IS NOT NULL))))`,
+		`constraint public."Subscription"."Subscription_externalId_check"`:              `CHECK ((((source = 'trial'::text) = ("externalId" IS NULL)) AND (("externalId" IS NULL) OR ((char_length("externalId") >= 1) AND (char_length("externalId") <= 512)))))`,
+		`constraint public."Subscription"."Subscription_period_check"`:                  `CHECK (("endsAt" > "startsAt"))`,
+		`constraint public."Subscription"."Subscription_pkey"`:                          `PRIMARY KEY (id)`,
+		`constraint public."Subscription"."Subscription_plan_check"`:                    `CHECK ((((source = 'trial'::text) = (plan = 'trial'::text)) AND (plan = ANY (ARRAY['trial'::text, 'monthly'::text, 'yearly'::text]))))`,
+		`constraint public."Subscription"."Subscription_source_check"`:                  `CHECK ((source = ANY (ARRAY['trial'::text, 'click'::text, 'payme'::text, 'google_play'::text, 'app_store'::text])))`,
+		`constraint public."Subscription"."Subscription_state_check"`:                   `CHECK (((state = ANY (ARRAY['active'::text, 'revoked'::text])) AND ((state = 'revoked'::text) = ("revokedAt" IS NOT NULL))))`,
+		`constraint public."Subscription"."Subscription_store_check"`:                   `CHECK (((source = ANY (ARRAY['google_play'::text, 'app_store'::text])) OR (("productId" IS NULL) AND ("storeState" IS NULL) AND ("storeSignedAt" IS NULL) AND (NOT "autoRenew"))))`,
+		`constraint public."Subscription"."Subscription_userId_fkey"`:                   `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."SubscriptionAccount"."SubscriptionAccount_pkey"`:            `PRIMARY KEY ("userId")`,
+		`constraint public."SubscriptionAccount"."SubscriptionAccount_userId_fkey"`:     `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."SubscriptionEvent"."SubscriptionEvent_kind_check"`:          `CHECK ((kind = ANY (ARRAY['trial_started'::text, 'purchased'::text, 'renewed'::text, 'expired'::text, 'refunded'::text, 'revoked'::text, 'restored'::text, 'renewal_off'::text, 'renewal_on'::text])))`,
+		`constraint public."SubscriptionEvent"."SubscriptionEvent_pkey"`:                `PRIMARY KEY (id)`,
+		`constraint public."SubscriptionEvent"."SubscriptionEvent_source_check"`:        `CHECK ((source = ANY (ARRAY['trial'::text, 'click'::text, 'payme'::text, 'google_play'::text, 'app_store'::text])))`,
+		`constraint public."SubscriptionEvent"."SubscriptionEvent_subscriptionId_fkey"`: `FOREIGN KEY ("subscriptionId") REFERENCES "Subscription"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`constraint public."SubscriptionEvent"."SubscriptionEvent_userId_fkey"`:         `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`index public."PaymentOrder_pending_createdAt_idx"`:                             `CREATE INDEX "PaymentOrder_pending_createdAt_idx" ON public."PaymentOrder" USING btree ("createdAt") WHERE (state = 'pending'::text)`,
+		`index public."PaymentOrder_pkey"`:                                              `CREATE UNIQUE INDEX "PaymentOrder_pkey" ON public."PaymentOrder" USING btree (id)`,
+		`index public."PaymentOrder_userId_createdAt_idx"`:                              `CREATE INDEX "PaymentOrder_userId_createdAt_idx" ON public."PaymentOrder" USING btree ("userId", "createdAt")`,
+		`index public."PaymentTransaction_live_orderId_key"`:                            `CREATE UNIQUE INDEX "PaymentTransaction_live_orderId_key" ON public."PaymentTransaction" USING btree ("orderId") WHERE (state = ANY (ARRAY[1, 2]))`,
+		`index public."PaymentTransaction_orderId_idx"`:                                 `CREATE INDEX "PaymentTransaction_orderId_idx" ON public."PaymentTransaction" USING btree ("orderId")`,
+		`index public."PaymentTransaction_payme_time_idx"`:                              `CREATE INDEX "PaymentTransaction_payme_time_idx" ON public."PaymentTransaction" USING btree ("providerTime") WHERE (provider = 'payme'::text)`,
+		`index public."PaymentTransaction_pkey"`:                                        `CREATE UNIQUE INDEX "PaymentTransaction_pkey" ON public."PaymentTransaction" USING btree (id)`,
+		`index public."PaymentTransaction_provider_externalId_key"`:                     `CREATE UNIQUE INDEX "PaymentTransaction_provider_externalId_key" ON public."PaymentTransaction" USING btree (provider, "externalId")`,
+		`index public."SubscriptionAccount_pkey"`:                                       `CREATE UNIQUE INDEX "SubscriptionAccount_pkey" ON public."SubscriptionAccount" USING btree ("userId")`,
+		`index public."SubscriptionAccount_storeToken_key"`:                             `CREATE UNIQUE INDEX "SubscriptionAccount_storeToken_key" ON public."SubscriptionAccount" USING btree ("storeToken")`,
+		`index public."SubscriptionEvent_pkey"`:                                         `CREATE UNIQUE INDEX "SubscriptionEvent_pkey" ON public."SubscriptionEvent" USING btree (id)`,
+		`index public."SubscriptionEvent_subscriptionId_idx"`:                           `CREATE INDEX "SubscriptionEvent_subscriptionId_idx" ON public."SubscriptionEvent" USING btree ("subscriptionId")`,
+		`index public."SubscriptionEvent_userId_at_idx"`:                                `CREATE INDEX "SubscriptionEvent_userId_at_idx" ON public."SubscriptionEvent" USING btree ("userId", at DESC, id DESC)`,
+		`index public."Subscription_pkey"`:                                              `CREATE UNIQUE INDEX "Subscription_pkey" ON public."Subscription" USING btree (id)`,
+		`index public."Subscription_source_externalId_key"`:                             `CREATE UNIQUE INDEX "Subscription_source_externalId_key" ON public."Subscription" USING btree (source, "externalId") WHERE ("externalId" IS NOT NULL)`,
+		`index public."Subscription_trial_key"`:                                         `CREATE UNIQUE INDEX "Subscription_trial_key" ON public."Subscription" USING btree ("userId") WHERE (source = 'trial'::text)`,
+		`index public."Subscription_updatedAt_id_idx"`:                                  `CREATE INDEX "Subscription_updatedAt_id_idx" ON public."Subscription" USING btree ("updatedAt" DESC, id DESC)`,
+		`index public."Subscription_userId_endsAt_idx"`:                                 `CREATE INDEX "Subscription_userId_endsAt_idx" ON public."Subscription" USING btree ("userId", "endsAt" DESC)`,
+		`rows public."PaymentOrder"`:                                                    `0`,
+		`rows public."PaymentTransaction"`:                                              `0`,
+		`rows public."Subscription"`:                                                    `0`,
+		`rows public."SubscriptionAccount"`:                                             `0`,
+		`rows public."SubscriptionEvent"`:                                               `0`,
+		`table public."PaymentOrder"`:                                                   `r`,
+		`table public."PaymentTransaction"`:                                             `r`,
+		`table public."PaymentTransaction_id_seq"`:                                      `S`,
+		`table public."Subscription"`:                                                   `r`,
+		`table public."SubscriptionAccount"`:                                            `r`,
+		`table public."SubscriptionEvent"`:                                              `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -1543,6 +1651,86 @@ func TestTheAiReportMigrationMarksOutfitsAndHoldsItsRulesAndRollsBack(t *testing
 		return catalog
 	}
 	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 17))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+}
+
+// 00019 adds Premium (B11, docs/plan/B11.md): the grants, the store
+// accounts, their history, the website's orders and the providers'
+// transactions. Each table holds its rules; a trial is taken once per
+// account; one purchase belongs to one grant; an order has at most one live
+// transaction; an account's grants and history go with it while its orders
+// and transactions stay (the providers' statements need them); rolling back
+// leaves the schema of 00018.
+func TestThePremiumMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 18)
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 19); err != nil {
+		t.Fatalf("migrate up to 19: %v", err)
+	}
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatalf("%v\n%s", err, sql)
+		}
+	}
+	exec(`INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'one@test.local', 'x', now()), ('u2', 'two@test.local', 'x', now())`)
+	exec(`INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "createdAt", "updatedAt")
+		VALUES ('t1', 'u1', 'trial', 'trial', 'active', now(), now() + interval '7 days', now(), now())`)
+	exec(`INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "externalId", "productId", "storeState", "storeSignedAt", "autoRenew", "createdAt", "updatedAt")
+		VALUES ('g1', 'u1', 'google_play', 'monthly', 'active', now(), now() + interval '1 month', 'token-1', 'lookly_premium', 'active', now(), true, now(), now())`)
+	exec(`INSERT INTO "SubscriptionAccount" ("userId", "storeToken", "createdAt") VALUES ('u1', gen_random_uuid(), now())`)
+	exec(`INSERT INTO "SubscriptionEvent" (id, "userId", "subscriptionId", kind, source, "endsAt", at) VALUES ('e1', 'u1', 'g1', 'purchased', 'google_play', now() + interval '1 month', now())`)
+	exec(`INSERT INTO "PaymentOrder" (id, "userId", plan, provider, "amountTiyin", state, "createdAt", "expiresAt") VALUES ('o1', 'u1', 'monthly', 'click', 4900000, 'pending', now(), now() + interval '1 day')`)
+	exec(`INSERT INTO "PaymentTransaction" (provider, "externalId", "orderId", "amountTiyin", state, "createTime") VALUES ('click', '1001', 'o1', 4900000, 1, 1)`)
+
+	for name, sql := range map[string]string{
+		"a second trial":                 `INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "createdAt", "updatedAt") VALUES ('t2', 'u1', 'trial', 'trial', 'active', now(), now() + interval '7 days', now(), now())`,
+		"a purchase for a second grant":  `INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "externalId", "createdAt", "updatedAt") VALUES ('g2', 'u2', 'google_play', 'monthly', 'active', now(), now() + interval '1 month', 'token-1', now(), now())`,
+		"a trial with a purchase":        `INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "externalId", "createdAt", "updatedAt") VALUES ('t3', 'u2', 'trial', 'trial', 'active', now(), now() + interval '7 days', 'x', now(), now())`,
+		"a paid grant without a payment": `INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "createdAt", "updatedAt") VALUES ('c1', 'u2', 'click', 'monthly', 'active', now(), now() + interval '1 month', now(), now())`,
+		"a paid grant on the trial plan": `INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "externalId", "createdAt", "updatedAt") VALUES ('c2', 'u2', 'click', 'trial', 'active', now(), now() + interval '1 month', 'o9', now(), now())`,
+		"an empty period":                `INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "createdAt", "updatedAt") VALUES ('t4', 'u2', 'trial', 'trial', 'active', now(), now(), now(), now())`,
+		"a revoked grant without a time": `UPDATE "Subscription" SET state = 'revoked' WHERE id = 'g1'`,
+		"store fields on a website one":  `INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "externalId", "autoRenew", "createdAt", "updatedAt") VALUES ('c3', 'u2', 'payme', 'yearly', 'active', now(), now() + interval '1 year', 'o8', true, now(), now())`,
+		"an unknown event":               `INSERT INTO "SubscriptionEvent" (id, "userId", kind, source, at) VALUES ('e2', 'u1', 'paused', 'trial', now())`,
+		"a free order":                   `INSERT INTO "PaymentOrder" (id, "userId", plan, provider, "amountTiyin", state, "createdAt", "expiresAt") VALUES ('o2', 'u1', 'monthly', 'click', 0, 'pending', now(), now())`,
+		"a paid order without a time":    `UPDATE "PaymentOrder" SET state = 'paid' WHERE id = 'o1'`,
+		"an unknown provider":            `INSERT INTO "PaymentOrder" (id, "userId", plan, provider, "amountTiyin", state, "createdAt", "expiresAt") VALUES ('o3', 'u1', 'monthly', 'uzcard', 100, 'pending', now(), now())`,
+		"a second live transaction":      `INSERT INTO "PaymentTransaction" (provider, "externalId", "orderId", "amountTiyin", state, "createTime") VALUES ('click', '1002', 'o1', 4900000, 1, 2)`,
+		"a provider's id twice":          `INSERT INTO "PaymentTransaction" (provider, "externalId", "orderId", "amountTiyin", state, "createTime", "cancelTime") VALUES ('click', '1001', 'o1', 4900000, -1, 2, 3)`,
+		"a performed one without a time": `UPDATE "PaymentTransaction" SET state = 2 WHERE "externalId" = '1001'`,
+		"an order with its transactions": `DELETE FROM "PaymentOrder" WHERE id = 'o1'`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	// A cancelled attempt leaves room for a new one; the same id at the other provider is another payment.
+	exec(`UPDATE "PaymentTransaction" SET state = -1, "cancelTime" = 5, reason = 2 WHERE "externalId" = '1001'`)
+	exec(`INSERT INTO "PaymentTransaction" (provider, "externalId", "orderId", "amountTiyin", state, "createTime") VALUES ('click', '1002', 'o1', 4900000, 1, 6)`)
+	exec(`INSERT INTO "PaymentTransaction" (provider, "externalId", "orderId", "amountTiyin", state, "createTime", "cancelTime") VALUES ('payme', '1001', 'o1', 4900000, -1, 7, 8)`)
+
+	exec(`DELETE FROM "User" WHERE id = 'u1'`)
+	var grants, accounts, events, orders, transactions int
+	if err := pool.QueryRow(ctx, `SELECT (SELECT count(*) FROM "Subscription"), (SELECT count(*) FROM "SubscriptionAccount"), (SELECT count(*) FROM "SubscriptionEvent"),
+		(SELECT count(*) FROM "PaymentOrder" WHERE "userId" IS NULL), (SELECT count(*) FROM "PaymentTransaction")`).Scan(&grants, &accounts, &events, &orders, &transactions); err != nil {
+		t.Fatal(err)
+	}
+	if grants != 0 || accounts != 0 || events != 0 || orders != 1 || transactions != 3 {
+		t.Errorf("after the account went: %d grants, %d accounts, %d events, %d orders without a user, %d transactions; want 0, 0, 0, 1, 3", grants, accounts, events, orders, transactions)
+	}
+
+	if _, err := p.DownTo(ctx, 18); err != nil {
+		t.Fatalf("roll back to 00018: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 18))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 }

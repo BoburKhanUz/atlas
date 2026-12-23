@@ -1,0 +1,1014 @@
+//go:build integration
+
+package httpapi_test
+
+import (
+	"context"
+	"crypto/md5" //nolint:gosec // Click's SHOP API signs with MD5; the test signs as Click does.
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"lookly/internal/ai"
+	"lookly/internal/contracttest"
+	"lookly/internal/golden"
+	"lookly/internal/httpapi"
+	"lookly/internal/idempotency"
+	"lookly/internal/payments"
+	"lookly/internal/quota"
+	"lookly/internal/stores/storestest"
+	"lookly/internal/subscriptions"
+	"lookly/internal/wardrobe"
+)
+
+// Premium (B11, docs/plan/B11.md): the payments switch, the trial, the
+// Premium-only features and limits, the website's checkout with Click and
+// Payme, the stores' purchases and notifications, and the admin panel's
+// page. Every request goes through the real router and gate, and every
+// answer is checked against the contract.
+
+const (
+	monthlyTiyin = 4_900_000  // 49 000 so‘m
+	yearlyTiyin  = 49_000_000 // 490 000 so‘m
+	clickPrepare = "/api/v1/payments/click/prepare"
+	clickDone    = "/api/v1/payments/click/complete"
+	paymePath    = "/api/v1/payments/payme"
+	rtdnPath     = "/api/v1/payments/google/rtdn"
+	applePath    = "/api/v1/payments/apple/notifications"
+)
+
+// paymentKeysNone: no website provider configured.
+var paymentKeysNone = payments.Keys{ClickCheckoutURL: "https://my.click.uz/services/pay", PaymeCheckoutURL: "https://checkout.test.paycom.uz", PublicBaseURL: testSiteOrigin}
+
+// premiumAdmin signs a Super Admin in.
+func (a *api) premiumAdmin() string {
+	a.t.Helper()
+	return a.signedInAdmin()
+}
+
+func (a *api) putPayments(token, part string, body any) answer {
+	a.t.Helper()
+	return a.do(call{method: http.MethodPut, path: "/api/admin/v1/payments/" + part, body: body, cookies: adminCookies(token), headers: a.adminHeaders()})
+}
+
+func (a *api) adminPayments(token string) answer {
+	a.t.Helper()
+	return a.do(call{method: http.MethodGet, path: "/api/admin/v1/payments", cookies: adminCookies(token), headers: a.adminHeaders()})
+}
+
+// paymentsOn saves both prices and turns payments on.
+func (a *api) paymentsOn(token string) {
+	a.t.Helper()
+	a.is(a.putPayments(token, "prices", map[string]any{"monthlyTiyin": monthlyTiyin, "yearlyTiyin": yearlyTiyin}), http.StatusOK, "")
+	a.is(a.putPayments(token, "switch", map[string]any{"enabled": true}), http.StatusOK, "")
+}
+
+func (a *api) features(token string, colorProfile, insights, unlimited, calendar bool) {
+	a.t.Helper()
+	a.is(a.putPayments(token, "features", map[string]any{
+		"colorProfile": colorProfile, "wardrobeInsights": insights, "unlimitedWardrobe": unlimited, "calendar": calendar,
+	}), http.StatusOK, "")
+}
+
+func tierLimits(chat, outfit, clothing, colour int) map[string]any {
+	return map[string]any{"stylistChat": chat, "outfitExplanation": outfit, "clothingAnalysis": clothing, "colorAnalysis": colour}
+}
+
+func (a *api) entitlement(m mobileSession) map[string]any {
+	a.t.Helper()
+	got := a.do(call{method: http.MethodGet, path: "/api/v1/subscription", mobile: true, bearer: m.accessToken})
+	a.is(got, http.StatusOK, "")
+	return got.body["subscription"].(map[string]any)
+}
+
+func (a *api) startTrial(m mobileSession) answer {
+	a.t.Helper()
+	return a.do(call{path: "/api/v1/subscription/trial", mobile: true, bearer: m.accessToken})
+}
+
+// webOf signs the mobile user in on the website too.
+func (a *api) webOf(m mobileSession) webSession {
+	a.t.Helper()
+	return a.webLoginAs(m.email)
+}
+
+func webCookies(w webSession) map[string]string {
+	return map[string]string{httpapi.AccessCookie: w.at}
+}
+
+func (a *api) checkout(w webSession, plan, provider string) answer {
+	a.t.Helper()
+	return a.do(call{path: "/api/v1/billing/checkout", cookies: webCookies(w), body: map[string]any{"plan": plan, "provider": provider}})
+}
+
+func (a *api) order(w webSession, id string) answer {
+	a.t.Helper()
+	return a.do(call{method: http.MethodGet, path: "/api/v1/billing/orders/" + id, contract: "/api/v1/billing/orders/{id}", cookies: webCookies(w)})
+}
+
+// fill puts n plain items in the user's wardrobe.
+func (a *api) fill(user string, n int) {
+	a.t.Helper()
+	a.exec(`INSERT INTO "WardrobeItem" ("id","userId","category","updatedAt")
+		SELECT 'cfill-' || $1 || '-' || n, $1, 'shirt', now() FROM generate_series(1, $2::int) n`, user, n)
+}
+
+func strs(v any) []string {
+	out := []string{}
+	for _, s := range v.([]any) {
+		out = append(out, s.(string))
+	}
+	return out
+}
+
+func sameStrings(t *testing.T, what string, got any, want ...string) {
+	t.Helper()
+	g := strs(got)
+	if strings.Join(g, ",") != strings.Join(want, ",") {
+		t.Errorf("%s %v, want %v", what, g, want)
+	}
+}
+
+// endsNear checks a time the server wrote is within a minute of want.
+func endsNear(t *testing.T, what string, got any, want time.Time) {
+	t.Helper()
+	s, _ := got.(string)
+	at, err := time.Parse(time.RFC3339Nano, s)
+	if err != nil || at.Sub(want).Abs() > time.Minute {
+		t.Errorf("%s %v, want about %s", what, got, want.Format(time.RFC3339))
+	}
+}
+
+// --- payments off ---
+
+// While payments are off nothing changes for anyone: no feature is locked,
+// the limits are the server's own, no trial or order can start, and the
+// website shows nothing to buy.
+func TestWhilePaymentsAreOffNothingChanges(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	m := a.mobileRegister(nil)
+	user := a.userID(m.email)
+
+	e := a.entitlement(m)
+	if e["paymentsEnabled"] != false || e["tier"] != "free" || e["state"] != "none" || e["trialAvailable"] != false || e["premiumLimits"] != nil {
+		t.Errorf("entitlement while off: %v", e)
+	}
+	sameStrings(t, "locked features", e["lockedFeatures"])
+	sameStrings(t, "premium features", e["premiumFeatures"])
+	limits := e["limits"].(map[string]any)
+	for kind, feature := range map[string]ai.Feature{"stylistChat": ai.StylistChat, "clothingAnalysis": ai.ClothingAnalysis, "colorAnalysis": ai.ColorAnalysis, "outfitExplanation": ai.OutfitExplanation} {
+		want, _ := quota.Limit(feature)
+		if limits[kind] != float64(want) {
+			t.Errorf("%s limit %v, want the server's own %d", kind, limits[kind], want)
+		}
+	}
+	if limits["wardrobeItems"] != nil {
+		t.Errorf("a wardrobe limit while off: %v", limits["wardrobeItems"])
+	}
+	products := e["storeProducts"].(map[string]any)
+	if products["googlePlaySubscriptionId"] != "premium" || products["appStoreProductIds"].(map[string]any)["monthly"] != "uz.lookly.premium.monthly" {
+		t.Errorf("store products %v", products)
+	}
+	token, _ := e["storeAccountToken"].(string)
+	if len(token) != 36 || a.entitlement(m)["storeAccountToken"] != token {
+		t.Errorf("the store account token %q is not kept", token)
+	}
+
+	// The Premium-only features stay open.
+	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/color-profile", mobile: true, bearer: m.accessToken}), http.StatusOK, "")
+	a.is(a.do(calendarRead(m, "2026-12-01", "2026-12-31")), http.StatusOK, "")
+	for i, row := range closet() {
+		row.ID = fmt.Sprintf("off-%d", i)
+		a.insertItem(user, row)
+	}
+	stats := a.do(statsCall(m))
+	a.is(stats, http.StatusOK, "")
+	if s := stats.body["stats"].(map[string]any); s["balance"] == nil || s["balanceLocked"] != false {
+		t.Errorf("stats while off: %s", stats.raw)
+	}
+	// A wardrobe far above the free limit still takes items.
+	a.fill(user, 150)
+	a.is(a.do(uploadCall(t, m, "", filePart("shirt.png", "image/png", picture(t, whiteShirt)))), http.StatusAccepted, "")
+
+	// No trial, no order, nothing to buy.
+	a.is(a.startTrial(m), http.StatusServiceUnavailable, "FEATURE_DISABLED")
+	plans := a.publicJSON("/api/v1/billing/plans")
+	if plans != `{"enabled":false,"monthlyTiyin":null,"premiumFeatures":[],"premiumLimits":null,"providers":[],"trialDays":7,"yearlyTiyin":null}` {
+		t.Errorf("plans while off: %s", plans)
+	}
+	a.is(a.checkout(a.webOf(m), "monthly", "click"), http.StatusServiceUnavailable, "FEATURE_DISABLED")
+	if n := query[int](a, `SELECT count(*)::int FROM "Subscription"`) + query[int](a, `SELECT count(*)::int FROM "PaymentOrder"`); n != 0 {
+		t.Errorf("%d rows written while off", n)
+	}
+}
+
+// --- the admin panel ---
+
+// The admin panel's page: the settings as saved, the payment ways the
+// server has keys for, the counts; payments are turned on only with both
+// prices saved; every change is audited.
+func TestTheAdminSeesAndChangesThePayments(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.premiumAdmin()
+
+	got := a.adminPayments(token)
+	a.is(got, http.StatusOK, "")
+	want := `{"counts":{"premiumUsers":0,"refunded":0,"trialUsers":0},"enabled":false,"freeWardrobeItems":100,` +
+		`"limits":{"free":{"clothingAnalysis":30,"colorAnalysis":10,"outfitExplanation":10,"stylistChat":10},"premium":{"clothingAnalysis":50,"colorAnalysis":10,"outfitExplanation":30,"stylistChat":50}},` +
+		`"monthlyTiyin":null,"policy":"ok","premiumOnly":{"calendar":false,"colorProfile":true,"unlimitedWardrobe":true,"wardrobeInsights":true},` +
+		`"providers":{"appStore":false,"click":true,"googlePlay":false,"payme":true},"switchStored":false,"trialDays":7,"yearlyTiyin":null}`
+	if section(t, got, "payments") != want {
+		t.Errorf("payments\n got %s\nwant %s", section(t, got, "payments"), want)
+	}
+
+	// Not on without prices.
+	refused := a.putPayments(token, "switch", map[string]any{"enabled": true})
+	a.is(refused, http.StatusBadRequest, "VALIDATION_ERROR")
+	if !strings.Contains(string(refused.raw), `"enabled"`) {
+		t.Errorf("the refusal does not name the switch: %s", refused.raw)
+	}
+	// Whole so‘m in range.
+	a.is(a.putPayments(token, "prices", map[string]any{"monthlyTiyin": 4_900_050, "yearlyTiyin": yearlyTiyin}), http.StatusBadRequest, "VALIDATION_ERROR")
+	a.is(a.putPayments(token, "prices", map[string]any{"monthlyTiyin": 50_000, "yearlyTiyin": yearlyTiyin}), http.StatusBadRequest, "VALIDATION_ERROR")
+	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(0, 1, 1, 1), "premium": tierLimits(1, 1, 1, 1), "freeWardrobeItems": 100}), http.StatusBadRequest, "VALIDATION_ERROR")
+	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(1, 1, 1, 1), "premium": tierLimits(1, 1, 1, 1), "freeWardrobeItems": 5}), http.StatusBadRequest, "VALIDATION_ERROR")
+
+	a.paymentsOn(token)
+	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(5, 20, 8, 3), "premium": tierLimits(60, 40, 70, 12), "freeWardrobeItems": 120}), http.StatusOK, "")
+	saved := a.putPayments(token, "features", map[string]any{"colorProfile": false, "wardrobeInsights": true, "unlimitedWardrobe": true, "calendar": true})
+	a.is(saved, http.StatusOK, "")
+	p := saved.body["payments"].(map[string]any)
+	if p["enabled"] != true || p["switchStored"] != true || p["monthlyTiyin"] != float64(monthlyTiyin) || p["freeWardrobeItems"] != 120.0 ||
+		p["limits"].(map[string]any)["premium"].(map[string]any)["stylistChat"] != 60.0 || p["premiumOnly"].(map[string]any)["calendar"] != true {
+		t.Errorf("after the saves: %s", saved.raw)
+	}
+	// The website sells at once.
+	plans := a.publicJSON("/api/v1/billing/plans")
+	if !strings.Contains(plans, `"enabled":true,"monthlyTiyin":4900000`) || !strings.Contains(plans, `"providers":["click","payme"]`) ||
+		!strings.Contains(plans, `"premiumFeatures":["wardrobeInsights","unlimitedWardrobe","calendar"]`) {
+		t.Errorf("plans: %s", plans)
+	}
+
+	audits := a.settingAudits()
+	seen := map[string]bool{}
+	for _, row := range audits {
+		seen[row[0].(string)] = true
+	}
+	for _, key := range []string{"payments.price.monthly", "payments.price.yearly", "payments.enabled", "tier.free.stylist_chat", "tier.premium.color_analysis", "tier.free.wardrobeItems", "premium.only.calendar"} {
+		if !seen[key] {
+			t.Errorf("%s is not in the audit log: %v", key, audits)
+		}
+	}
+
+	// Off again: nothing is sold, the prices stay.
+	a.is(a.putPayments(token, "switch", map[string]any{"enabled": false}), http.StatusOK, "")
+	if got := a.adminPayments(token).body["payments"].(map[string]any); got["enabled"] != false || got["monthlyTiyin"] != float64(monthlyTiyin) {
+		t.Errorf("after off: %v", got)
+	}
+}
+
+// The subscriptions list and the user card's section.
+func TestTheAdminSeesTheSubscriptions(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.premiumAdmin()
+	a.paymentsOn(token)
+	first, second := a.mobileRegister(nil), a.mobileRegister(nil)
+	a.is(a.startTrial(first), http.StatusCreated, "")
+	a.is(a.startTrial(second), http.StatusCreated, "")
+	// The second's trial has ended.
+	a.exec(`UPDATE "Subscription" SET "startsAt" = now() - interval '10 days', "endsAt" = now() - interval '3 days' WHERE "userId" = $1`, a.userID(second.email))
+
+	list := a.do(call{method: http.MethodGet, path: "/api/admin/v1/subscriptions", cookies: adminCookies(token)})
+	a.is(list, http.StatusOK, "")
+	if list.body["total"] != 2.0 || list.body["pageSize"] != 25.0 {
+		t.Errorf("list %s", list.raw)
+	}
+	trials := a.do(call{method: http.MethodGet, path: "/api/admin/v1/subscriptions?state=trial", contract: "/api/admin/v1/subscriptions", cookies: adminCookies(token)})
+	rows := trials.body["subscriptions"].([]any)
+	if len(rows) != 1 || rows[0].(map[string]any)["email"] != first.email || rows[0].(map[string]any)["source"] != "trial" {
+		t.Errorf("trials %s", trials.raw)
+	}
+	expired := a.do(call{method: http.MethodGet, path: "/api/admin/v1/subscriptions?state=expired", contract: "/api/admin/v1/subscriptions", cookies: adminCookies(token)})
+	if rows := expired.body["subscriptions"].([]any); len(rows) != 1 || rows[0].(map[string]any)["email"] != second.email {
+		t.Errorf("expired %s", expired.raw)
+	}
+	a.is(a.do(call{method: http.MethodGet, path: "/api/admin/v1/subscriptions?state=gone", contract: "/api/admin/v1/subscriptions", cookies: adminCookies(token)}), http.StatusBadRequest, "VALIDATION_ERROR")
+
+	counts := a.adminPayments(token).body["payments"].(map[string]any)["counts"].(map[string]any)
+	if counts["trialUsers"] != 1.0 || counts["premiumUsers"] != 1.0 {
+		t.Errorf("counts %v", counts)
+	}
+
+	card := a.do(call{method: http.MethodGet, path: "/api/admin/v1/users/" + a.userID(first.email) + "/subscription", contract: "/api/admin/v1/users/{id}/subscription", cookies: adminCookies(token)})
+	a.is(card, http.StatusOK, "")
+	s := card.body["subscription"].(map[string]any)
+	events := s["events"].([]any)
+	if s["premium"] != true || s["state"] != "trial" || s["trialUsed"] != true || len(events) != 1 || events[0].(map[string]any)["kind"] != "trial_started" {
+		t.Errorf("card %s", card.raw)
+	}
+	a.is(a.do(call{method: http.MethodGet, path: "/api/admin/v1/users/cnobody000000000000000000/subscription", contract: "/api/admin/v1/users/{id}/subscription", cookies: adminCookies(token)}), http.StatusNotFound, "NOT_FOUND")
+}
+
+// --- the trial and the features ---
+
+// The trial: seven days, once per account, only while payments are on.
+func TestTheTrialIsOncePerAccount(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	a.paymentsOn(a.premiumAdmin())
+	m := a.mobileRegister(nil)
+	if e := a.entitlement(m); e["trialAvailable"] != true || e["tier"] != "free" {
+		t.Fatalf("before the trial: %v", e)
+	}
+	started := a.startTrial(m)
+	a.is(started, http.StatusCreated, "")
+	e := started.body["subscription"].(map[string]any)
+	if e["tier"] != "premium" || e["state"] != "trial" || e["source"] != "trial" || e["trialAvailable"] != false || e["autoRenew"] != false {
+		t.Errorf("the trial: %s", started.raw)
+	}
+	endsNear(t, "the trial's end", e["endsAt"], time.Now().Add(7*24*time.Hour))
+	sameStrings(t, "locked during the trial", e["lockedFeatures"])
+
+	a.is(a.startTrial(m), http.StatusConflict, "SUBSCRIPTION_ACTIVE")
+	// Over: Premium is gone and the trial does not come back.
+	a.exec(`UPDATE "Subscription" SET "startsAt" = now() - interval '8 days', "endsAt" = now() - interval '1 day' WHERE "userId" = $1`, a.userID(m.email))
+	after := a.entitlement(m)
+	if after["tier"] != "free" || after["state"] != "expired" || after["trialAvailable"] != false {
+		t.Errorf("after the trial: %v", after)
+	}
+	again := a.startTrial(m)
+	a.is(again, http.StatusConflict, "TRIAL_ALREADY_USED")
+	if again.text("error") != "Bepul sinov muddatidan avval foydalangansiz." {
+		t.Errorf("message %q", again.text("error"))
+	}
+	if n := query[int](a, `SELECT count(*)::int FROM "SubscriptionEvent" WHERE kind = 'trial_started'`); n != 1 {
+		t.Errorf("%d trial events", n)
+	}
+}
+
+// The Premium-only features are refused to a free user with
+// PREMIUM_REQUIRED and open with Premium; the switches are the admin's.
+func TestPremiumOnlyFeaturesAreLockedForFreeUsers(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.premiumAdmin()
+	a.paymentsOn(token)
+	m := a.mobileRegister(nil)
+	user := a.userID(m.email)
+	for i, row := range closet() {
+		row.ID = fmt.Sprintf("lock-%d", i)
+		a.insertItem(user, row)
+	}
+
+	e := a.entitlement(m)
+	sameStrings(t, "locked", e["lockedFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe")
+	sameStrings(t, "premium", e["premiumFeatures"], "colorProfile", "wardrobeInsights", "unlimitedWardrobe")
+	if e["limits"].(map[string]any)["wardrobeItems"] != 100.0 || e["premiumLimits"].(map[string]any)["wardrobeItems"] != nil {
+		t.Errorf("limits %v / %v", e["limits"], e["premiumLimits"])
+	}
+
+	colour := a.do(call{method: http.MethodGet, path: "/api/v1/color-profile", mobile: true, bearer: m.accessToken})
+	a.is(colour, http.StatusForbidden, "PREMIUM_REQUIRED")
+	if colour.text("error") != "Bu imkoniyat Premium obunada mavjud." {
+		t.Errorf("message %q", colour.text("error"))
+	}
+	a.is(a.do(analyzeCall(t, m, filePart("selfie.png", "image/png", picture(t, whiteShirt)))), http.StatusForbidden, "PREMIUM_REQUIRED")
+	// The profile can always be deleted.
+	a.is(a.do(call{method: http.MethodDelete, path: "/api/v1/color-profile", mobile: true, bearer: m.accessToken}), http.StatusOK, "")
+	stats := a.do(statsCall(m))
+	a.is(stats, http.StatusOK, "")
+	if s := stats.body["stats"].(map[string]any); s["balance"] != nil || s["balanceLocked"] != true || s["itemCount"] != float64(len(closet())) {
+		t.Errorf("a free user's stats: %s", stats.raw)
+	}
+	// The calendar is free until the admin says otherwise.
+	a.is(a.do(calendarRead(m, "2026-12-01", "2026-12-31")), http.StatusOK, "")
+	a.features(token, true, true, true, true)
+	a.is(a.do(calendarRead(m, "2026-12-01", "2026-12-31")), http.StatusForbidden, "PREMIUM_REQUIRED")
+	a.is(a.do(calendarPut(m, "2026-12-05", dayBody("cnooutfit0000000000000000", false))), http.StatusForbidden, "PREMIUM_REQUIRED")
+
+	// Premium opens everything.
+	a.is(a.startTrial(m), http.StatusCreated, "")
+	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/color-profile", mobile: true, bearer: m.accessToken}), http.StatusOK, "")
+	a.is(a.do(calendarRead(m, "2026-12-01", "2026-12-31")), http.StatusOK, "")
+	if s := a.do(statsCall(m)).body["stats"].(map[string]any); s["balance"] == nil || s["balanceLocked"] != false {
+		t.Errorf("Premium's stats: %v", s)
+	}
+	// A switch off opens a feature for everyone.
+	other := a.mobileRegister(nil)
+	a.features(token, false, true, true, false)
+	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/color-profile", mobile: true, bearer: other.accessToken}), http.StatusOK, "")
+}
+
+// The free wardrobe's limit: adding is refused with
+// WARDROBE_LIMIT_REACHED; what is there stays; Premium lifts it.
+func TestTheFreeWardrobeIsLimited(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.premiumAdmin()
+	a.paymentsOn(token)
+	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(10, 30, 10, 10), "premium": tierLimits(50, 30, 50, 10), "freeWardrobeItems": 10}), http.StatusOK, "")
+	m := a.mobileRegister(nil)
+	user := a.userID(m.email)
+	a.fill(user, 9)
+	shirt := picture(t, whiteShirt)
+	a.is(a.do(uploadCall(t, m, "", filePart("shirt.png", "image/png", shirt))), http.StatusAccepted, "") // the tenth
+
+	full := a.do(uploadCall(t, m, "", filePart("shirt.png", "image/png", shirt)))
+	a.is(full, http.StatusForbidden, "WARDROBE_LIMIT_REACHED")
+	if full.text("error") != "Bepul garderobga 10 tagacha kiyim qo‘shish mumkin. Ko‘proq kiyim qo‘shish uchun Premium’ga o‘ting yoki keraksizlarini o‘chiring." {
+		t.Errorf("message %q", full.text("error"))
+	}
+	if n := query[int](a, `SELECT count(*)::int FROM "WardrobeUpload" WHERE "userId" = $1`, user); n != 1 {
+		t.Errorf("%d uploads kept", n)
+	}
+
+	a.is(a.startTrial(m), http.StatusCreated, "")
+	a.is(a.do(uploadCall(t, m, "", filePart("shirt.png", "image/png", shirt))), http.StatusAccepted, "")
+	// Premium over: the wardrobe keeps its eleven; adding is refused again.
+	a.exec(`UPDATE "Subscription" SET "startsAt" = now() - interval '8 days', "endsAt" = now() - interval '1 day' WHERE "userId" = $1`, user)
+	a.is(a.do(uploadCall(t, m, "", filePart("shirt.png", "image/png", shirt))), http.StatusForbidden, "WARDROBE_LIMIT_REACHED")
+	if n := query[int](a, `SELECT count(*)::int FROM "WardrobeItem" WHERE "userId" = $1`, user) + query[int](a, `SELECT count(*)::int FROM "WardrobeUpload" WHERE "userId" = $1`, user); n != 11 {
+		t.Errorf("the wardrobe holds %d", n)
+	}
+}
+
+// Uploads at the same time into a free wardrobe's last place: one gets it,
+// the others are refused with the tier's limit (taken under the same lock as
+// the wardrobe's own maximum).
+func TestConcurrentUploadsDoNotOverfillAFreeWardrobe(t *testing.T) {
+	t.Parallel()
+	w := newUploadWorld(t, apiOptions{})
+	token := w.premiumAdmin()
+	w.paymentsOn(token)
+	w.is(w.putPayments(token, "limits", map[string]any{"free": tierLimits(10, 30, 10, 10), "premium": tierLimits(50, 30, 50, 10), "freeWardrobeItems": 10}), http.StatusOK, "")
+	w.fill(w.user, 9)
+	good := picture(t, whiteShirt)
+	// More at a time than the API lets one user send: the use case itself.
+	uploads := wardrobe.NewUploads(wardrobe.UploadsConfig{
+		Pool: w.pool, Images: w.images, Processor: w.processor, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Queue: w.analysisQueue, Log: slog.New(slog.DiscardHandler),
+		Tiers: subscriptions.Tiers{S: w.subs},
+	})
+	const n = 5
+	var wg sync.WaitGroup
+	outcomes := make([]string, n)
+	for i := range n {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := uploads.Create(context.Background(), wardrobe.Upload{UserID: w.user, File: good, FileName: "shirt.png", HintName: "shirt.png", Fields: map[string]string{}})
+			var limit *wardrobe.TierLimitError
+			switch {
+			case err == nil:
+				outcomes[i] = "created"
+			case errors.As(err, &limit) && limit.Limit == 10:
+				outcomes[i] = "limit"
+			default:
+				outcomes[i] = err.Error()
+			}
+		}()
+	}
+	wg.Wait()
+	slices.Sort(outcomes)
+	if !slices.Equal(outcomes, []string{"created", "limit", "limit", "limit", "limit"}) {
+		t.Errorf("outcomes %v", outcomes)
+	}
+	if n := query[int](w.api, `SELECT count(*)::int FROM "WardrobeItem" WHERE "userId" = $1`, w.user) + query[int](w.api, `SELECT count(*)::int FROM "WardrobeUpload" WHERE "userId" = $1`, w.user); n != 10 {
+		t.Errorf("the wardrobe holds %d, want 10", n)
+	}
+}
+
+// The day's AI limits follow the tier while payments are on, and are the
+// server's own while they are off.
+func TestTheDaysLimitsFollowTheTier(t *testing.T) {
+	t.Parallel()
+	g := golden.LoadColor(t)
+	a := newAPI(t, apiOptions{})
+	token := a.premiumAdmin()
+	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(10, 30, 10, 2), "premium": tierLimits(50, 30, 50, 4), "freeWardrobeItems": 100}), http.StatusOK, "")
+	a.features(token, false, true, true, false)
+	m := a.mobileRegister(nil)
+	user := a.userID(m.email)
+	// Two of the day's colour analyses are done.
+	a.exec(`INSERT INTO "AiUsage" ("id","userId","feature","day","count","updatedAt") VALUES ('t1', $1, 'color_analysis', (atlas_now() + interval '5 hours')::date, 2, now())`, user)
+	selfie := func() answer {
+		return a.do(analyzeCall(t, m, filePart("selfie.png", "image/png", selfiePNG(t, g, "largest"))))
+	}
+	// Off: the saved free limit (2) does not hold; the server's (10) does,
+	// and the admin's card of the user says so.
+	a.is(selfie(), http.StatusOK, "")
+	colorLimit := func() any {
+		a.t.Helper()
+		card := a.adminCard(token, user)
+		a.is(card, http.StatusOK, "")
+		for _, u := range card.body["aiUse"].([]any) {
+			if use := u.(map[string]any); use["feature"] == "color_analysis" {
+				return use["dailyLimit"]
+			}
+		}
+		return nil
+	}
+	if got := colorLimit(); got != 10.0 {
+		t.Errorf("the card's colour limit while payments are off: %v, want 10", got)
+	}
+
+	a.paymentsOn(token)
+	if e := a.entitlement(m); e["limits"].(map[string]any)["colorAnalysis"] != 2.0 || e["premiumLimits"].(map[string]any)["colorAnalysis"] != 4.0 {
+		t.Errorf("limits %v / %v", e["limits"], e["premiumLimits"])
+	}
+	a.is(selfie(), http.StatusTooManyRequests, "AI_QUOTA_EXCEEDED")
+	if got := colorLimit(); got != 2.0 {
+		t.Errorf("the card's colour limit of a free user: %v, want 2", got)
+	}
+	a.is(a.startTrial(m), http.StatusCreated, "")
+	a.is(selfie(), http.StatusOK, "") // the fourth of Premium's four
+	a.is(selfie(), http.StatusTooManyRequests, "AI_QUOTA_EXCEEDED")
+	if got := colorLimit(); got != 4.0 {
+		t.Errorf("the card's colour limit of a Premium user: %v, want 4", got)
+	}
+}
+
+// --- the website's checkout ---
+
+// Orders are made on the website only (the cookie session), never by the
+// app; an order is its owner's.
+func TestTheCheckoutIsTheWebsites(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	a.paymentsOn(a.premiumAdmin())
+	m := a.mobileRegister(nil)
+	web := a.webOf(m)
+
+	// The app is refused, with its bearer token or the website's cookie.
+	a.is(a.do(call{path: "/api/v1/billing/checkout", mobile: true, bearer: m.accessToken, body: map[string]any{"plan": "monthly", "provider": "click"}}), http.StatusForbidden, "FORBIDDEN")
+	a.is(a.do(call{path: "/api/v1/billing/checkout", bearer: m.accessToken, body: map[string]any{"plan": "monthly", "provider": "click"}}), http.StatusForbidden, "FORBIDDEN")
+	a.is(a.do(call{path: "/api/v1/billing/checkout", mobile: true, cookies: webCookies(web), body: map[string]any{"plan": "monthly", "provider": "click"}}), http.StatusForbidden, "FORBIDDEN")
+	a.is(a.checkout(web, "weekly", "click"), http.StatusBadRequest, "VALIDATION_ERROR")
+	a.is(a.do(call{path: "/api/v1/billing/checkout", body: map[string]any{"plan": "monthly", "provider": "click"}}), http.StatusUnauthorized, "UNAUTHORIZED")
+
+	click := a.checkout(web, "monthly", "click")
+	a.is(click, http.StatusCreated, "")
+	order := click.body["order"].(map[string]any)
+	id := order["id"].(string)
+	if order["state"] != "pending" || order["amountTiyin"] != float64(monthlyTiyin) || order["provider"] != "click" {
+		t.Errorf("order %s", click.raw)
+	}
+	link, err := url.Parse(click.text("paymentUrl"))
+	if err != nil || link.Host != "my.click.uz" || link.Query().Get("service_id") != testClickServiceID || link.Query().Get("merchant_id") != testClickMerchant ||
+		link.Query().Get("amount") != "49000.00" || link.Query().Get("transaction_param") != id || link.Query().Get("return_url") != testSiteOrigin+"/premium/return?order="+id {
+		t.Errorf("Click link %q", click.text("paymentUrl"))
+	}
+
+	payme := a.checkout(web, "yearly", "payme")
+	a.is(payme, http.StatusCreated, "")
+	paymeID := payme.body["order"].(map[string]any)["id"].(string)
+	encoded, ok := strings.CutPrefix(payme.text("paymentUrl"), "https://checkout.test.paycom.uz/")
+	params, decodeErr := base64.StdEncoding.DecodeString(encoded)
+	if !ok || decodeErr != nil || string(params) != fmt.Sprintf("m=%s;ac.order_id=%s;a=%d;l=uz;c=%s/premium/return?order=%s", testPaymeMerchant, paymeID, yearlyTiyin, testSiteOrigin, paymeID) {
+		t.Errorf("Payme link %q (%s)", payme.text("paymentUrl"), params)
+	}
+
+	a.is(a.order(web, id), http.StatusOK, "")
+	// Ten orders an hour.
+	for range 8 {
+		a.is(a.checkout(web, "monthly", "click"), http.StatusCreated, "")
+	}
+	limited := a.checkout(web, "monthly", "click")
+	a.is(limited, http.StatusTooManyRequests, "RATE_LIMITED")
+	if limited.header.Get("Retry-After") == "" {
+		t.Errorf("no Retry-After: %v", limited.header)
+	}
+	stranger := a.webLogin()
+	a.is(a.order(stranger, id), http.StatusNotFound, "NOT_FOUND")
+	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/billing/orders/" + id, contract: "/api/v1/billing/orders/{id}", mobile: true, bearer: m.accessToken}), http.StatusForbidden, "FORBIDDEN")
+}
+
+// clickForm is Click's callback, signed as Click signs it.
+func clickForm(action, transID, orderID, prepareID, amount, clickError, secret string) string {
+	signTime := "2026-12-23 10:00:00"
+	signed := transID + testClickServiceID + secret + orderID
+	if action == "1" {
+		signed += prepareID
+	}
+	signed += amount + action + signTime
+	sum := md5.Sum([]byte(signed)) //nolint:gosec // Click's protocol
+	form := url.Values{
+		"click_trans_id": {transID}, "service_id": {testClickServiceID}, "click_paydoc_id": {"9" + transID}, "merchant_trans_id": {orderID},
+		"amount": {amount}, "action": {action}, "error": {clickError}, "error_note": {"Success"}, "sign_time": {signTime}, "sign_string": {hex.EncodeToString(sum[:])},
+	}
+	if action == "1" {
+		form.Set("merchant_prepare_id", prepareID)
+	}
+	return form.Encode()
+}
+
+func (a *api) click(path, form string) answer {
+	a.t.Helper()
+	got := a.do(call{path: path, body: form, headers: map[string]string{"Content-Type": "application/x-www-form-urlencoded"}})
+	if got.status != http.StatusOK {
+		a.t.Fatalf("%s: %d %s", path, got.status, got.raw)
+	}
+	return got
+}
+
+func clickError(t *testing.T, got answer, want int) {
+	t.Helper()
+	if got.body["error"] != float64(want) {
+		t.Errorf("Click error %v, want %d: %s", got.body["error"], want, got.raw)
+	}
+}
+
+// Click pays an order once: the signature, the amount and the order are
+// checked; repeated callbacks get the same answer; a failed payment gives
+// nothing.
+func TestClickPaysAnOrderOnce(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	a.paymentsOn(a.premiumAdmin())
+	m := a.mobileRegister(nil)
+	web := a.webOf(m)
+	id := a.checkout(web, "monthly", "click").body["order"].(map[string]any)["id"].(string)
+
+	clickError(t, a.click(clickPrepare, clickForm("0", "1001", id, "", "49000.00", "0", "wrong-secret")), -1)
+	clickError(t, a.click(clickPrepare, clickForm("1", "1001", id, "5", "49000.00", "0", testClickSecret)), -3)
+	clickError(t, a.click(clickPrepare, clickForm("0", "1001", id, "", "48000.00", "0", testClickSecret)), -2)
+	clickError(t, a.click(clickPrepare, clickForm("0", "1001", "cnoorder00000000000000000", "", "49000.00", "0", testClickSecret)), -5)
+	clickError(t, a.click(clickPrepare, "click_trans_id=1"), -8)
+
+	prepared := a.click(clickPrepare, clickForm("0", "1001", id, "", "49000.00", "0", testClickSecret))
+	clickError(t, prepared, 0)
+	prepareID := strconv.FormatFloat(prepared.body["merchant_prepare_id"].(float64), 'f', 0, 64)
+	if again := a.click(clickPrepare, clickForm("0", "1001", id, "", "49000.00", "0", testClickSecret)); again.body["merchant_prepare_id"] != prepared.body["merchant_prepare_id"] {
+		t.Errorf("a repeated prepare: %s", again.raw)
+	}
+	if e := a.entitlement(m); e["tier"] != "free" {
+		t.Errorf("Premium before the payment: %v", e)
+	}
+
+	clickError(t, a.click(clickDone, clickForm("1", "1001", id, prepareID, "49000.00", "0", "wrong-secret")), -1)
+	clickError(t, a.click(clickDone, clickForm("1", "1001", id, "999999", "49000.00", "0", testClickSecret)), -6)
+	done := a.click(clickDone, clickForm("1", "1001", id, prepareID, "49000.00", "0", testClickSecret))
+	clickError(t, done, 0)
+	if done.body["merchant_confirm_id"] == nil {
+		t.Errorf("no confirm id: %s", done.raw)
+	}
+	e := a.entitlement(m)
+	if e["tier"] != "premium" || e["state"] != "active" || e["source"] != "click" || e["plan"] != "monthly" {
+		t.Errorf("after the payment: %v", e)
+	}
+	endsNear(t, "Premium's end", e["endsAt"], time.Now().UTC().AddDate(0, 1, 0))
+	// Repeated: the same answer, nothing given twice.
+	if again := a.click(clickDone, clickForm("1", "1001", id, prepareID, "49000.00", "0", testClickSecret)); again.body["error"] != 0.0 || again.body["merchant_confirm_id"] != done.body["merchant_confirm_id"] {
+		t.Errorf("a repeated complete: %s", again.raw)
+	}
+	if n := query[int](a, `SELECT count(*)::int FROM "Subscription" WHERE "userId" = $1`, a.userID(m.email)); n != 1 {
+		t.Errorf("%d grants", n)
+	}
+	paid := a.order(web, id)
+	if o := paid.body["order"].(map[string]any); o["state"] != "paid" || o["paidAt"] == nil || o["premiumEndsAt"] == nil {
+		t.Errorf("the paid order: %s", paid.raw)
+	}
+	// Another Click payment of the paid order is refused.
+	clickError(t, a.click(clickPrepare, clickForm("0", "1002", id, "", "49000.00", "0", testClickSecret)), -4)
+
+	// A second order whose payment Click could not take gives nothing.
+	second := a.checkout(web, "yearly", "click").body["order"].(map[string]any)["id"].(string)
+	p2 := a.click(clickPrepare, clickForm("0", "2001", second, "", "490000", "0", testClickSecret))
+	clickError(t, p2, 0)
+	id2 := strconv.FormatFloat(p2.body["merchant_prepare_id"].(float64), 'f', 0, 64)
+	clickError(t, a.click(clickDone, clickForm("1", "2001", second, id2, "490000", "-5017", testClickSecret)), -9)
+	if o := a.order(web, second).body["order"].(map[string]any); o["state"] != "pending" {
+		t.Errorf("the failed order: %v", o)
+	}
+	if n := query[int](a, `SELECT count(*)::int FROM "Subscription" WHERE "userId" = $1`, a.userID(m.email)); n != 1 {
+		t.Errorf("%d grants after a failed payment", n)
+	}
+}
+
+func paymeAuth(key string) string {
+	return "Basic " + base64.StdEncoding.EncodeToString([]byte("Paycom:"+key))
+}
+
+func (a *api) payme(auth, method string, params map[string]any) answer {
+	a.t.Helper()
+	got := a.do(call{path: paymePath, body: map[string]any{"jsonrpc": "2.0", "id": 77, "method": method, "params": params}, headers: map[string]string{"Authorization": auth}})
+	if got.status != http.StatusOK || got.body["id"] != 77.0 {
+		a.t.Fatalf("Payme %s: %d %s", method, got.status, got.raw)
+	}
+	return got
+}
+
+func paymeCode(t *testing.T, got answer, want int) {
+	t.Helper()
+	e, _ := got.body["error"].(map[string]any)
+	if want == 0 {
+		if e != nil {
+			t.Errorf("Payme error %s", got.raw)
+		}
+		return
+	}
+	if e == nil || e["code"] != float64(want) {
+		t.Errorf("Payme code %v, want %d: %s", e, want, got.raw)
+	}
+}
+
+func result(got answer) map[string]any {
+	r, _ := got.body["result"].(map[string]any)
+	return r
+}
+
+// Payme's Merchant API: every method, the key, the amount, the timeout,
+// a refund after the payment.
+func TestPaymeMerchantAPI(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	a.paymentsOn(a.premiumAdmin())
+	m := a.mobileRegister(nil)
+	web := a.webOf(m)
+	user := a.userID(m.email)
+	id := a.checkout(web, "monthly", "payme").body["order"].(map[string]any)["id"].(string)
+	key := paymeAuth(testPaymeKey)
+	account := map[string]any{"order_id": id}
+	now := time.Now().UnixMilli()
+
+	paymeCode(t, a.payme(paymeAuth("wrong"), "CheckPerformTransaction", map[string]any{"amount": monthlyTiyin, "account": account}), -32504)
+	paymeCode(t, a.payme("", "CheckPerformTransaction", map[string]any{"amount": monthlyTiyin, "account": account}), -32504)
+	paymeCode(t, a.payme(key, "ChangePassword", map[string]any{"password": "new"}), -32601)
+	paymeCode(t, a.payme(key, "CheckPerformTransaction", map[string]any{"amount": monthlyTiyin - 100, "account": account}), -31001)
+	paymeCode(t, a.payme(key, "CheckPerformTransaction", map[string]any{"amount": monthlyTiyin, "account": map[string]any{"order_id": "cnoorder00000000000000000"}}), -31050)
+	allowed := a.payme(key, "CheckPerformTransaction", map[string]any{"amount": monthlyTiyin, "account": account})
+	paymeCode(t, allowed, 0)
+	if result(allowed)["allow"] != true {
+		t.Errorf("allow: %s", allowed.raw)
+	}
+
+	created := a.payme(key, "CreateTransaction", map[string]any{"id": "pm-1", "time": now, "amount": monthlyTiyin, "account": account})
+	paymeCode(t, created, 0)
+	if result(created)["state"] != 1.0 {
+		t.Errorf("created: %s", created.raw)
+	}
+	if again := a.payme(key, "CreateTransaction", map[string]any{"id": "pm-1", "time": now, "amount": monthlyTiyin, "account": account}); result(again)["transaction"] != result(created)["transaction"] {
+		t.Errorf("a repeated create: %s", again.raw)
+	}
+	paymeCode(t, a.payme(key, "CreateTransaction", map[string]any{"id": "pm-2", "time": now, "amount": monthlyTiyin, "account": account}), -31051)
+	paymeCode(t, a.payme(key, "PerformTransaction", map[string]any{"id": "pm-unknown"}), -31003)
+
+	performed := a.payme(key, "PerformTransaction", map[string]any{"id": "pm-1"})
+	paymeCode(t, performed, 0)
+	if result(performed)["state"] != 2.0 {
+		t.Errorf("performed: %s", performed.raw)
+	}
+	if e := a.entitlement(m); e["tier"] != "premium" || e["source"] != "payme" {
+		t.Errorf("after Payme: %v", e)
+	}
+	if again := a.payme(key, "PerformTransaction", map[string]any{"id": "pm-1"}); result(again)["perform_time"] != result(performed)["perform_time"] {
+		t.Errorf("a repeated perform: %s", again.raw)
+	}
+	checked := a.payme(key, "CheckTransaction", map[string]any{"id": "pm-1"})
+	if r := result(checked); r["state"] != 2.0 || r["perform_time"] != result(performed)["perform_time"] || r["cancel_time"] != 0.0 || r["reason"] != nil {
+		t.Errorf("check: %s", checked.raw)
+	}
+	statement := a.payme(key, "GetStatement", map[string]any{"from": now - 60_000, "to": now + 3_600_000})
+	if list := result(statement)["transactions"].([]any); len(list) != 1 || list[0].(map[string]any)["id"] != "pm-1" || list[0].(map[string]any)["account"].(map[string]any)["order_id"] != id {
+		t.Errorf("statement: %s", statement.raw)
+	}
+
+	// A refund after the payment takes the Premium back.
+	cancelled := a.payme(key, "CancelTransaction", map[string]any{"id": "pm-1", "reason": 5})
+	paymeCode(t, cancelled, 0)
+	if result(cancelled)["state"] != -2.0 {
+		t.Errorf("cancelled: %s", cancelled.raw)
+	}
+	if e := a.entitlement(m); e["tier"] != "free" || e["state"] != "refunded" {
+		t.Errorf("after the refund: %v", e)
+	}
+	if again := a.payme(key, "CancelTransaction", map[string]any{"id": "pm-1", "reason": 5}); result(again)["cancel_time"] != result(cancelled)["cancel_time"] {
+		t.Errorf("a repeated cancel: %s", again.raw)
+	}
+	if n := query[int](a, `SELECT count(*)::int FROM "SubscriptionEvent" WHERE "userId" = $1 AND kind = 'refunded'`, user); n != 1 {
+		t.Errorf("%d refund events", n)
+	}
+
+	// A transaction Payme does not perform within twelve hours is cancelled.
+	late := a.checkout(web, "yearly", "payme").body["order"].(map[string]any)["id"].(string)
+	paymeCode(t, a.payme(key, "CreateTransaction", map[string]any{"id": "pm-3", "time": now, "amount": yearlyTiyin, "account": map[string]any{"order_id": late}}), 0)
+	a.exec(`UPDATE "PaymentTransaction" SET "createTime" = "createTime" - 13*3600*1000 WHERE "externalId" = 'pm-3'`)
+	paymeCode(t, a.payme(key, "PerformTransaction", map[string]any{"id": "pm-3"}), -31008)
+	if r := result(a.payme(key, "CheckTransaction", map[string]any{"id": "pm-3"})); r["state"] != -1.0 || r["reason"] != 4.0 {
+		t.Errorf("the timed-out transaction: %v", r)
+	}
+}
+
+// --- the stores ---
+
+// rawPost is a request to a store's callback, its answer checked against
+// the contract.
+func (a *api) rawPost(path string, body []byte, headers map[string]string) *httptest.ResponseRecorder {
+	a.t.Helper()
+	r := httptest.NewRequest(http.MethodPost, "http://app.example.uz"+path, strings.NewReader(string(body)))
+	for k, v := range headers {
+		r.Header.Set(k, v)
+	}
+	w := httptest.NewRecorder()
+	a.handler.ServeHTTP(w, r)
+	contracttest.Response(a.t, http.MethodPost, path, w.Code, w.Header(), w.Body.Bytes())
+	if cc := w.Header().Get("Cache-Control"); cc != "no-store" {
+		a.t.Errorf("%s: Cache-Control %q", path, cc)
+	}
+	return w
+}
+
+func rtdn(token string, kind int) map[string]any {
+	return map[string]any{
+		"version": "1.0", "packageName": testBundleID, "eventTimeMillis": strconv.FormatInt(time.Now().UnixMilli(), 10),
+		"subscriptionNotification": map[string]any{"version": "1.0", "notificationType": kind, "purchaseToken": token, "subscriptionId": "premium"},
+	}
+}
+
+// Google Play: the server verifies the purchase with Google, ties it to
+// the account it was bought for, acknowledges it, and follows Google's
+// notifications.
+func TestGooglePlayPurchases(t *testing.T) {
+	t.Parallel()
+	google := storestest.NewGoogle(t)
+	a := newAPI(t, apiOptions{google: google})
+	token := a.premiumAdmin()
+	a.paymentsOn(token)
+	if p := a.adminPayments(token).body["payments"].(map[string]any)["providers"].(map[string]any); p["googlePlay"] != true || p["appStore"] != false {
+		t.Errorf("providers %v", p)
+	}
+	m := a.mobileRegister(nil)
+	account := a.entitlement(m)["storeAccountToken"].(string)
+	start := time.Now().Add(-time.Minute)
+	google.SetSubscription(testBundleID, "gp-token-1", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", account, start, start.AddDate(0, 1, 0), true))
+	submit := func(s mobileSession, token string) answer {
+		return a.do(call{path: "/api/v1/subscription/google", mobile: true, bearer: s.accessToken, body: map[string]any{"productId": "premium", "purchaseToken": token}})
+	}
+
+	a.is(a.do(call{path: "/api/v1/subscription/google", mobile: true, bearer: m.accessToken, body: map[string]any{"productId": "other", "purchaseToken": "gp-token-1"}}), http.StatusUnprocessableEntity, "PURCHASE_INVALID")
+	a.is(submit(m, "gp-unknown"), http.StatusUnprocessableEntity, "PURCHASE_INVALID")
+	google.SetDown(true)
+	a.is(submit(m, "gp-token-1"), http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE")
+	google.SetDown(false)
+
+	got := submit(m, "gp-token-1")
+	a.is(got, http.StatusOK, "")
+	e := got.body["subscription"].(map[string]any)
+	if e["tier"] != "premium" || e["source"] != "google_play" || e["plan"] != "monthly" || e["autoRenew"] != true {
+		t.Errorf("after the purchase: %s", got.raw)
+	}
+	if google.Acknowledged("gp-token-1") != 1 {
+		t.Errorf("acknowledged %d times", google.Acknowledged("gp-token-1"))
+	}
+	// The purchase is this account's: another account cannot claim it.
+	other := a.mobileRegister(nil)
+	a.is(submit(other, "gp-token-1"), http.StatusConflict, "PURCHASE_IN_USE")
+	// Restored on a new phone: the same grant, nothing doubled.
+	restored := a.do(call{path: "/api/v1/subscription/restore", mobile: true, bearer: m.accessToken, body: map[string]any{
+		"platform": "android", "purchases": []any{map[string]any{"productId": "premium", "purchaseToken": "gp-token-1"}},
+	}})
+	a.is(restored, http.StatusOK, "")
+	if restored.body["restored"] != 1.0 || query[int](a, `SELECT count(*)::int FROM "Subscription"`) != 1 {
+		t.Errorf("restore: %s", restored.raw)
+	}
+
+	// The notifications: only Pub/Sub's signed pushes are read.
+	push := storestest.Push(t, rtdn("gp-token-1", 12))
+	bearer := func(tok string) map[string]string {
+		return map[string]string{"Authorization": "Bearer " + tok, "Content-Type": "application/json"}
+	}
+	if w := a.rawPost(rtdnPath, push, nil); w.Code != http.StatusUnauthorized {
+		t.Errorf("an unsigned push: %d %s", w.Code, w.Body)
+	}
+	if w := a.rawPost(rtdnPath, push, bearer(google.PushToken(t, "https://elsewhere.test", testRTDNPusher, nil))); w.Code != http.StatusUnauthorized {
+		t.Errorf("another audience: %d", w.Code)
+	}
+	if w := a.rawPost(rtdnPath, push, bearer(google.PushToken(t, testRTDNAudience, "someone@else.test", nil))); w.Code != http.StatusUnauthorized {
+		t.Errorf("another sender: %d", w.Code)
+	}
+	if e := a.entitlement(m); e["tier"] != "premium" {
+		t.Fatalf("a refused push changed the grant: %v", e)
+	}
+	// Revoked (refunded) by Google: Premium is taken away.
+	google.SetSubscription(testBundleID, "gp-token-1", storestest.Subscription("SUBSCRIPTION_STATE_EXPIRED", "monthly", account, start, start.AddDate(0, 1, 0), false))
+	if w := a.rawPost(rtdnPath, push, bearer(google.PushToken(t, testRTDNAudience, testRTDNPusher, nil))); w.Code != http.StatusOK {
+		t.Fatalf("the revocation: %d %s", w.Code, w.Body)
+	}
+	if e := a.entitlement(m); e["tier"] != "free" || e["state"] != "refunded" {
+		t.Errorf("after the revocation: %v", e)
+	}
+	// A notification of a purchase Google does not know is taken (Google
+	// stops sending it) and changes nothing.
+	if w := a.rawPost(rtdnPath, storestest.Push(t, rtdn("gp-never", 4)), bearer(google.PushToken(t, testRTDNAudience, testRTDNPusher, nil))); w.Code != http.StatusOK {
+		t.Errorf("an unknown purchase: %d", w.Code)
+	}
+}
+
+// The App Store: the signed transaction is verified against the
+// configured root; the account token ties it to the user; a refund
+// notification takes Premium away.
+func TestAppStorePurchases(t *testing.T) {
+	t.Parallel()
+	chain := storestest.NewAppleChain(t, storestest.Options{})
+	a := newAPI(t, apiOptions{apple: chain})
+	a.paymentsOn(a.premiumAdmin())
+	m := a.mobileRegister(nil)
+	account := a.entitlement(m)["storeAccountToken"].(string)
+	start := time.Now().Add(-time.Minute)
+	tx := storestest.Transaction(testBundleID, "Sandbox", "uz.lookly.premium.yearly", "2000000111", account, start, start.AddDate(1, 0, 0))
+	submit := func(s mobileSession, jws string) answer {
+		return a.do(call{path: "/api/v1/subscription/apple", mobile: true, bearer: s.accessToken, body: map[string]any{"signedTransaction": jws}})
+	}
+
+	// Signed under another root: refused.
+	stranger := storestest.NewAppleChain(t, storestest.Options{})
+	a.is(submit(m, stranger.Sign(t, tx)), http.StatusUnprocessableEntity, "PURCHASE_INVALID")
+	a.is(submit(m, "not.a.jws"), http.StatusUnprocessableEntity, "PURCHASE_INVALID")
+	// Bought for another account: refused.
+	foreign := storestest.Transaction(testBundleID, "Sandbox", "uz.lookly.premium.yearly", "2000000222", "6f1c1c5e-9b7a-4f4e-8d22-3b1f0a9c7e11", start, start.AddDate(1, 0, 0))
+	a.is(submit(m, chain.Sign(t, foreign)), http.StatusUnprocessableEntity, "PURCHASE_INVALID")
+
+	got := submit(m, chain.Sign(t, tx))
+	a.is(got, http.StatusOK, "")
+	if e := got.body["subscription"].(map[string]any); e["tier"] != "premium" || e["source"] != "app_store" || e["plan"] != "yearly" {
+		t.Errorf("after the purchase: %s", got.raw)
+	}
+	a.is(submit(a.mobileRegister(nil), chain.Sign(t, tx)), http.StatusConflict, "PURCHASE_IN_USE")
+
+	// The refund, as App Store Server Notifications V2 send it.
+	refunded := tx
+	refunded["revocationDate"] = time.Now().UnixMilli()
+	refunded["revocationReason"] = 0
+	refunded["signedDate"] = time.Now().Add(time.Second).UnixMilli()
+	notification := map[string]any{
+		"notificationType": "REFUND", "notificationUUID": "0f3b1f0e-1111-4c4c-9e9e-0a0a0a0a0a0a", "signedDate": time.Now().UnixMilli(),
+		"data": map[string]any{"bundleId": testBundleID, "environment": "Sandbox", "signedTransactionInfo": chain.Sign(t, refunded)},
+	}
+	body, err := json.Marshal(map[string]any{"signedPayload": chain.Sign(t, notification)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Unsigned or signed by another chain: refused, nothing changes.
+	forged, _ := json.Marshal(map[string]any{"signedPayload": stranger.Sign(t, notification)})
+	if w := a.rawPost(applePath, forged, map[string]string{"Content-Type": "application/json"}); w.Code != http.StatusBadRequest {
+		t.Errorf("a forged notification: %d %s", w.Code, w.Body)
+	}
+	if e := a.entitlement(m); e["tier"] != "premium" {
+		t.Fatalf("a forged notification changed the grant: %v", e)
+	}
+	if w := a.rawPost(applePath, body, map[string]string{"Content-Type": "application/json"}); w.Code != http.StatusOK {
+		t.Fatalf("the refund: %d %s", w.Code, w.Body)
+	}
+	if e := a.entitlement(m); e["tier"] != "free" || e["state"] != "refunded" {
+		t.Errorf("after the refund: %v", e)
+	}
+	// The purchase sent again as it was before the refund (an older word
+	// from the store): nothing changes.
+	again := submit(m, chain.Sign(t, tx))
+	a.is(again, http.StatusOK, "")
+	if e := a.entitlement(m); e["tier"] != "free" || e["state"] != "refunded" {
+		t.Errorf("a replayed purchase undid the refund: %v (%s)", e, again.raw)
+	}
+}
+
+// A store that is not configured refuses its purchases plainly and its
+// notifications so that the store retries.
+func TestAStoreWithoutKeysIsUnavailable(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	m := a.mobileRegister(nil)
+	a.is(a.do(call{path: "/api/v1/subscription/google", mobile: true, bearer: m.accessToken, body: map[string]any{"productId": "premium", "purchaseToken": "t"}}), http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE")
+	a.is(a.do(call{path: "/api/v1/subscription/apple", mobile: true, bearer: m.accessToken, body: map[string]any{"signedTransaction": "a.b.c"}}), http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE")
+	a.is(a.do(call{path: "/api/v1/subscription/restore", mobile: true, bearer: m.accessToken, body: map[string]any{"platform": "ios", "purchases": []any{map[string]any{"signedTransaction": "a.b.c"}}}}), http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE")
+	if w := a.rawPost(rtdnPath, []byte(`{}`), nil); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("RTDN without keys: %d", w.Code)
+	}
+	if w := a.rawPost(applePath, []byte(`{"signedPayload":"a.b.c"}`), nil); w.Code != http.StatusServiceUnavailable {
+		t.Errorf("ASN without a root: %d", w.Code)
+	}
+	// The website providers without keys: no provider is offered and an
+	// order is refused.
+	b := newAPI(t, apiOptions{paymentKeys: &paymentKeysNone})
+	b.paymentsOn(b.premiumAdmin())
+	if plans := b.publicJSON("/api/v1/billing/plans"); !strings.Contains(plans, `"providers":[]`) {
+		t.Errorf("plans without keys: %s", plans)
+	}
+	u := b.mobileRegister(nil)
+	b.is(b.checkout(b.webOf(u), "monthly", "payme"), http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE")
+	clickError(t, b.click(clickPrepare, clickForm("0", "1", "x", "", "1000", "0", "")), -8)
+	paymeCode(t, b.payme(paymeAuth(""), "CheckTransaction", map[string]any{"id": "x"}), -32504)
+}

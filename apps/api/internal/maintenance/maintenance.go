@@ -46,6 +46,7 @@ type Report struct {
 	OldOutfitPicksCleared       int64
 	OldAiReports                int64
 	EndedAdminSessions          int64
+	StalePaymentOrders          int64
 }
 
 // LogValue writes the counts as one log group.
@@ -68,6 +69,7 @@ func (r Report) LogValue() slog.Value {
 		slog.Int64("oldOutfitPicksCleared", r.OldOutfitPicksCleared),
 		slog.Int64("oldAiReports", r.OldAiReports),
 		slog.Int64("endedAdminSessions", r.EndedAdminSessions),
+		slog.Int64("stalePaymentOrders", r.StalePaymentOrders),
 	)
 }
 
@@ -171,6 +173,10 @@ func (s *Service) Cleanup(ctx context.Context) (Report, error) {
 			}},
 			{"delete ended admin sessions", func() (err error) {
 				r.EndedAdminSessions, err = q.DeleteEndedAdminSessions(ctx)
+				return err
+			}},
+			{"delete stale payment orders", func() (err error) {
+				r.StalePaymentOrders, err = q.DeleteStalePaymentOrders(ctx)
 				return err
 			}},
 			// Last: the buckets it locks stay locked until the commit, and a

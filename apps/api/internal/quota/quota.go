@@ -55,17 +55,36 @@ type Recorder interface {
 	RecordQuota(ctx context.Context, feature ai.Feature, provider, action, reason string)
 }
 
+// Tiers is the user's daily limit of a feature by their tier (B11,
+// subscriptions.Service): the free tier's or Premium's while payments are
+// on; tiered is false while they are off, and the limits above hold.
+type Tiers interface {
+	DailyLimit(ctx context.Context, userID string, feature ai.Feature) (limit int, tiered bool, err error)
+}
+
 // Service charges and refunds.
 type Service struct {
 	pool    *pgxpool.Pool
 	queries *store.Queries
 	events  Recorder
 	log     *slog.Logger
+	tiers   Tiers
 }
 
+// Option configures a Service.
+type Option func(*Service)
+
+// WithTiers takes each user's limit from their tier; without it every user
+// has the limits above.
+func WithTiers(t Tiers) Option { return func(s *Service) { s.tiers = t } }
+
 // New returns the service.
-func New(pool *pgxpool.Pool, events Recorder, log *slog.Logger) *Service {
-	return &Service{pool: pool, queries: store.New(pool), events: events, log: log}
+func New(pool *pgxpool.Pool, events Recorder, log *slog.Logger, opts ...Option) *Service {
+	s := &Service{pool: pool, queries: store.New(pool), events: events, log: log}
+	for _, o := range opts {
+		o(s)
+	}
+	return s
 }
 
 // Charge is the answer to a charge. The zero value took nothing.
@@ -93,6 +112,16 @@ func (s *Service) Charge(ctx context.Context, userID string, feature ai.Feature,
 	limit, ok := limits[feature]
 	if !ok {
 		return Charge{}, fmt.Errorf("quota: no limit for feature %q", feature)
+	}
+	if s.tiers != nil {
+		tier, tiered, err := s.tiers.DailyLimit(ctx, userID, feature)
+		if err != nil {
+			s.events.RecordQuota(ctx, feature, provider, "store_error", "tier_failed")
+			return Charge{}, fmt.Errorf("quota: the tier's limit of %s: %w", feature, err)
+		}
+		if tiered {
+			limit = int32(tier)
+		}
 	}
 	row, err := s.queries.ChargeAIUsage(ctx, store.ChargeAIUsageParams{ID: platform.NewID(), UserID: userID, Feature: string(feature), DayLimit: limit})
 	if err != nil {

@@ -138,8 +138,39 @@ type Uploads struct {
 	limiter   *ratelimit.Limiter
 	keys      *idempotency.Service
 	log       *slog.Logger
+	tiers     TierLimits
 	// inTx runs the transaction that creates an upload's row.
 	inTx func(ctx context.Context, pool *pgxpool.Pool, options pgx.TxOptions, fn func(pgx.Tx) error) error
+}
+
+// TierLimits is the wardrobe limit of a user's tier (B11,
+// subscriptions.Service): ok is false when the user's tier has none (the
+// wardrobe's own MaxItems still holds).
+type TierLimits interface {
+	WardrobeLimit(ctx context.Context, userID string) (limit int, ok bool, err error)
+}
+
+// TierLimitError: the wardrobe holds the free tier's Limit items (B11);
+// what it holds stays, only adding is refused.
+type TierLimitError struct{ Limit int }
+
+func (e *TierLimitError) Error() string {
+	return fmt.Sprintf("wardrobe: the free wardrobe holds %d items", e.Limit)
+}
+
+// tierLimit refuses an upload to a wardrobe at its tier's limit.
+func (u *Uploads) tierLimit(ctx context.Context, userID string, count int64) error {
+	if u.tiers == nil {
+		return nil
+	}
+	limit, ok, err := u.tiers.WardrobeLimit(ctx, userID)
+	if err != nil {
+		return fmt.Errorf("wardrobe: the tier's limit: %w", err)
+	}
+	if ok && count >= int64(limit) {
+		return &TierLimitError{Limit: limit}
+	}
+	return nil
 }
 
 // UploadsConfig is what Uploads works with.
@@ -152,12 +183,15 @@ type UploadsConfig struct {
 	Limiter   *ratelimit.Limiter
 	Keys      *idempotency.Service
 	Log       *slog.Logger
+	// Tiers is the wardrobe limit of each user's tier; nil: none.
+	Tiers TierLimits
 }
 
 // NewUploads returns the upload use case.
 func NewUploads(c UploadsConfig) *Uploads {
 	return &Uploads{
 		pool: c.Pool, images: c.Images, processor: c.Processor, analyzer: c.Analyzer, queue: c.Queue, limiter: c.Limiter, keys: c.Keys, log: c.Log,
+		tiers: c.Tiers,
 		inTx: func(ctx context.Context, pool *pgxpool.Pool, options pgx.TxOptions, fn func(pgx.Tx) error) error {
 			return pgx.BeginTxFunc(ctx, pool, options, fn)
 		},
@@ -317,6 +351,9 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 	if count >= MaxItems {
 		return Created{}, undo, ErrWardrobeFull
 	}
+	if err := u.tierLimit(ctx, up.UserID, count); err != nil {
+		return Created{}, undo, err
+	}
 	// So are too many analyses at once; taken again under the lock too.
 	if err := tooManyAnalysing(ctx, q, up.UserID); err != nil {
 		return Created{}, undo, err
@@ -400,6 +437,9 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		if count >= MaxItems {
 			return ErrWardrobeFull
 		}
+		if err := u.tierLimit(ctx, up.UserID, count); err != nil {
+			return err
+		}
 		if err := tooManyAnalysing(ctx, q, up.UserID); err != nil {
 			return err
 		}
@@ -426,6 +466,9 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 			if errors.Is(err, refusal) {
 				return Created{}, undo, err
 			}
+		}
+		if tier := (*TierLimitError)(nil); errors.As(err, &tier) {
+			return Created{}, undo, err
 		}
 		if !written {
 			// A failure before the commit: rolled back for certain.

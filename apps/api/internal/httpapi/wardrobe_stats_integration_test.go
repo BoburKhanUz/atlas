@@ -84,7 +84,7 @@ func TestWardrobeStats(t *testing.T) {
 	}
 	var want map[string]any
 	if err := json.Unmarshal([]byte(`{"stats": {
-		"itemCount": 6, "savedOutfitCount": 2, "balanceMinItems": 5,
+		"itemCount": 6, "savedOutfitCount": 2, "balanceMinItems": 5, "balanceLocked": false,
 		"categories": [
 			{"category": "outerwear", "items": 1}, {"category": "shirt", "items": 1}, {"category": "pants", "items": 1},
 			{"category": "dress", "items": 1}, {"category": "shoes", "items": 1}, {"category": "bag", "items": 1},

@@ -243,6 +243,25 @@ var routes = map[string]routeRule{
 	"GET /api/v1/app/support":                   {access: public, maintenanceExempt: true},                      // the "About and help" contacts: the same for everyone
 	"GET /api/v1/app/landing":                   {access: public, versionExempt: true, maintenanceExempt: true}, // the website's store links
 
+	// Premium (B11). The app's subscription routes are the app's; the
+	// billing routes are the website's (the cookies only: the handlers
+	// refuse the app) and the payment callbacks the providers', which no
+	// app version or maintenance concerns. Each callback checks its
+	// provider's signature or key itself.
+	"GET /api/v1/subscription":          {},
+	"POST /api/v1/subscription/trial":   {},
+	"POST /api/v1/subscription/google":  {body: GooglePurchaseBody},
+	"POST /api/v1/subscription/apple":   {body: ApplePurchaseBody},
+	"POST /api/v1/subscription/restore": {body: RestorePurchasesBody, bodyLimit: RestoreBodyLimit},
+	"GET /api/v1/billing/plans":         {access: public, versionExempt: true, maintenanceExempt: true},
+	"POST /api/v1/billing/checkout":     {body: CheckoutBody, versionExempt: true, maintenanceExempt: true},
+	"GET /api/v1/billing/orders/{id}":   {itemID: true, versionExempt: true, maintenanceExempt: true},
+	clickPrepareRoute:                   {access: public, versionExempt: true, maintenanceExempt: true},
+	clickCompleteRoute:                  {access: public, versionExempt: true, maintenanceExempt: true},
+	paymeRoute:                          {access: public, versionExempt: true, maintenanceExempt: true},
+	googleRTDNRoute:                     {access: public, versionExempt: true, maintenanceExempt: true},
+	appleNotifyRoute:                    {access: public, versionExempt: true, maintenanceExempt: true},
+
 	// The admin panel (B8): its sign-in is public, the rest needs the admin
 	// cookie of a signed-in admin. The panel is a web page, not the mobile
 	// app: no route of it is refused to an old app version.
@@ -284,6 +303,13 @@ var routes = map[string]routeRule{
 	"POST /api/admin/v1/admins/{id}/enable":         {access: superAdminSession, itemID: true, versionExempt: true},
 	"POST /api/admin/v1/admins/{id}/2fa-reset":      {access: superAdminSession, itemID: true, versionExempt: true},
 	"POST /api/admin/v1/admins/{id}/invite":         {access: superAdminSession, itemID: true, versionExempt: true},
+	"GET /api/admin/v1/payments":                    {access: adminSession, versionExempt: true},
+	"PUT /api/admin/v1/payments/switch":             {access: superAdminSession, body: AdminPaymentsSwitchBody, versionExempt: true},
+	"PUT /api/admin/v1/payments/prices":             {access: superAdminSession, body: AdminPaymentsPricesBody, versionExempt: true},
+	"PUT /api/admin/v1/payments/limits":             {access: superAdminSession, body: AdminPaymentsLimitsBody, versionExempt: true},
+	"PUT /api/admin/v1/payments/features":           {access: superAdminSession, body: AdminPaymentsFeaturesBody, versionExempt: true},
+	"GET /api/admin/v1/subscriptions":               {access: adminSession, query: AdminSubscriptionsQuery, versionExempt: true},
+	"GET /api/admin/v1/users/{id}/subscription":     {access: adminSession, itemID: true, versionExempt: true},
 }
 
 type adminKey struct{}

@@ -21,10 +21,14 @@ import (
 	"lookly/internal/legal"
 	"lookly/internal/media"
 	"lookly/internal/outfits"
+	"lookly/internal/payments"
 	"lookly/internal/profile"
+	"lookly/internal/ratelimit"
 	"lookly/internal/session"
 	"lookly/internal/storage"
+	"lookly/internal/stores"
 	"lookly/internal/stylist"
+	"lookly/internal/subscriptions"
 	"lookly/internal/wardrobe"
 	"lookly/internal/weather"
 )
@@ -72,6 +76,15 @@ type Services struct {
 	AdminStatus *admin.SystemStatus
 	// AdminAccounts lists the admins and changes them for a Super Admin.
 	AdminAccounts *admin.Accounts
+	// Subscriptions keeps the users' Premium (B11); Stores verifies the
+	// app stores' purchases and notifications; Payments takes the
+	// website's Click and Payme payments.
+	Subscriptions *subscriptions.Service
+	Stores        *stores.Service
+	Payments      *payments.Service
+	// BillingLimiter counts the store submissions and the website orders
+	// (ratelimit.Limiter; nil: not counted).
+	BillingLimiter BillingLimiter
 	// Media signs and checks the image links; Images holds the images.
 	Media  *media.Signer
 	Images storage.Store
@@ -93,6 +106,11 @@ type Services struct {
 	// AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), shown read only beside the
 	// admin panel's feature switches (P1.4).
 	ServerAI ServerAI
+}
+
+// BillingLimiter counts attempts (ratelimit.Limiter).
+type BillingLimiter interface {
+	Take(ctx context.Context, hits ...ratelimit.Hit) (ratelimit.Decision, error)
 }
 
 // Server implements the generated contract interface. Each method decodes

@@ -20,6 +20,7 @@ import (
 
 	"lookly/internal/auth"
 	"lookly/internal/platform"
+	"lookly/internal/quota"
 	"lookly/internal/store"
 )
 
@@ -85,13 +86,17 @@ type Service struct {
 	pool   *pgxpool.Pool
 	hasher Hasher
 	now    func() time.Time
+	tiers  quota.Tiers
 }
 
 // Config is what a Service needs. Now is the clock (time.Now when nil).
+// Tiers gives a user card the user's own daily limits while payments are
+// on (B11); without it the card shows quota's limits.
 type Config struct {
 	Pool   *pgxpool.Pool
 	Hasher Hasher
 	Now    func() time.Time
+	Tiers  quota.Tiers
 }
 
 // New is a Service.
@@ -100,7 +105,7 @@ func New(cfg Config) *Service {
 	if now == nil {
 		now = time.Now
 	}
-	return &Service{pool: cfg.Pool, hasher: cfg.Hasher, now: now}
+	return &Service{pool: cfg.Pool, hasher: cfg.Hasher, now: now, tiers: cfg.Tiers}
 }
 
 // Entry is one line of the audit log. AdminID is empty for an action no

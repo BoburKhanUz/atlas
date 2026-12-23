@@ -89,6 +89,7 @@ func PolicyKeys() []string {
 		KeyMaintenanceEnabled, KeyMaintenanceMessage, KeyMaintenanceStartsAt, KeyMaintenanceEndsAt,
 		KeyGooglePlayURL, KeyAppStoreURL}
 	keys = append(keys, FeatureKeys...)
+	keys = append(keys, BillingKeys()...)
 	for _, p := range Platforms {
 		keys = append(keys, KeyMinimumVersion(p), KeyForceUpdate(p), KeyReleaseStatus(p))
 	}
@@ -99,6 +100,9 @@ func PolicyKeys() []string {
 // validPolicyValue is Valid for the keys of this file; known is false for
 // any other key.
 func validPolicyValue(key, value string) (valid, known bool) {
+	if valid, known := validBillingValue(key, value); known {
+		return valid, true
+	}
 	switch key {
 	case KeyLatestBuild:
 		return buildNumber.MatchString(value), true
@@ -222,7 +226,9 @@ type Policy struct {
 	Android, IOS  PlatformPolicy
 	Maintenance   Maintenance
 	Features      Features
-	Invalid       []string
+	// Billing is the payments' settings (B11).
+	Billing Billing
+	Invalid []string
 }
 
 // Platform is the policy of p.
@@ -292,6 +298,7 @@ func PolicyFrom(values map[string]string) Policy {
 			StartsAt: instant(KeyMaintenanceStartsAt), EndsAt: instant(KeyMaintenanceEndsAt),
 		},
 		Features: featuresFrom(text),
+		Billing:  billingFrom(text),
 	}
 	if v := text(KeyLatestBuild); v != nil {
 		n := 0

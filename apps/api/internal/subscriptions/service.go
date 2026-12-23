@@ -1,0 +1,589 @@
+package subscriptions
+
+import (
+	"context"
+	"crypto/rand"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"lookly/internal/ai"
+	"lookly/internal/apierr"
+	"lookly/internal/apppolicy"
+	"lookly/internal/appsettings"
+	"lookly/internal/platform"
+	"lookly/internal/store"
+)
+
+// PolicySource is the app's policy in force (apppolicy.Cache): the
+// payments' settings are read from it.
+type PolicySource interface {
+	Current(ctx context.Context) apppolicy.Snapshot
+}
+
+// Service reads and changes the users' Premium.
+type Service struct {
+	pool   *pgxpool.Pool
+	q      *store.Queries
+	policy PolicySource
+	log    *slog.Logger
+}
+
+// New returns the service.
+func New(pool *pgxpool.Pool, policy PolicySource, log *slog.Logger) *Service {
+	return &Service{pool: pool, q: store.New(pool), policy: policy, log: log}
+}
+
+// Billing is the payments' settings in force; while none could ever be
+// read, payments are off (nothing is sold, nothing is locked).
+func (s *Service) Billing(ctx context.Context) appsettings.Billing {
+	return s.policy.Current(ctx).Policy.Billing
+}
+
+// The messages of the refusals (Uzbek; the codes' own messages are in
+// apierr).
+const (
+	MsgWardrobeLimit = "Bepul garderobga %d tagacha kiyim qo‘shish mumkin. Ko‘proq kiyim qo‘shish uchun Premium’ga o‘ting yoki keraksizlarini o‘chiring."
+)
+
+// Access is what a user may use now: their tier's limits and features.
+type Access struct {
+	// PaymentsOn: the payments switch is on. While off, nothing below
+	// differs from before B11.
+	PaymentsOn bool
+	Premium    bool
+	billing    appsettings.Billing
+}
+
+// Access reads what the user may use now. The user's grants are read only
+// while payments are on.
+func (s *Service) Access(ctx context.Context, userID string) (Access, error) {
+	b := s.Billing(ctx)
+	if !b.Enabled {
+		return Access{billing: b}, nil
+	}
+	premium, err := s.q.UserIsPremium(ctx, userID)
+	if err != nil {
+		return Access{}, fmt.Errorf("subscriptions: is premium: %w", err)
+	}
+	return Access{PaymentsOn: true, Premium: premium, billing: b}, nil
+}
+
+// DailyLimit is the user's daily limit of an AI kind: the free defaults
+// (the limits of quota, today's) while payments are off, otherwise the
+// tier's.
+func (a Access) DailyLimit(kind string) int {
+	switch {
+	case !a.PaymentsOn:
+		return appsettings.Billing{}.Limit(appsettings.TierFree, kind)
+	case a.Premium:
+		return a.billing.Limit(appsettings.TierPremium, kind)
+	default:
+		return a.billing.Limit(appsettings.TierFree, kind)
+	}
+}
+
+// Tiers gives package quota each user's limits (quota.Tiers).
+type Tiers struct{ S *Service }
+
+// DailyLimit is the user's limit of the AI feature; tiered is false while
+// payments are off (quota's own limits hold).
+func (t Tiers) DailyLimit(ctx context.Context, userID string, feature ai.Feature) (int, bool, error) {
+	a, err := t.S.Access(ctx, userID)
+	if err != nil || !a.PaymentsOn {
+		return 0, false, err
+	}
+	return a.DailyLimit(string(feature)), true, nil
+}
+
+// WardrobeLimit is the user's wardrobe limit (wardrobe.TierLimits).
+func (t Tiers) WardrobeLimit(ctx context.Context, userID string) (int, bool, error) {
+	a, err := t.S.Access(ctx, userID)
+	if err != nil {
+		return 0, false, err
+	}
+	n, ok := a.WardrobeLimit()
+	return n, ok, nil
+}
+
+// Locked says whether the user is refused a Premium-only feature.
+func (a Access) Locked(feature string) bool {
+	return a.PaymentsOn && !a.Premium && a.billing.IsPremiumOnly(feature)
+}
+
+// WardrobeLimit is the free wardrobe's limit when it holds for the user;
+// ok is false when the user's wardrobe has no tier limit (the wardrobe's
+// own maximum still holds).
+func (a Access) WardrobeLimit() (limit int, ok bool) {
+	if !a.Locked(appsettings.PremiumUnlimitedWardrobe) {
+		return 0, false
+	}
+	return a.billing.FreeWardrobeItems, true
+}
+
+// Limits are the daily limits of the four AI kinds and the wardrobe's
+// tier limit (nil: none).
+type Limits struct {
+	StylistChat, OutfitExplanation, ClothingAnalysis, ColorAnalysis int
+	WardrobeItems                                                   *int
+}
+
+func (a Access) limits() Limits {
+	l := Limits{
+		StylistChat: a.DailyLimit(appsettings.LimitStylistChat), OutfitExplanation: a.DailyLimit(appsettings.LimitOutfitExplanation),
+		ClothingAnalysis: a.DailyLimit(appsettings.LimitClothingAnalysis), ColorAnalysis: a.DailyLimit(appsettings.LimitColorAnalysis),
+	}
+	if n, ok := a.WardrobeLimit(); ok {
+		l.WardrobeItems = &n
+	}
+	return l
+}
+
+// Entitlement is what the app reads: the user's state, limits and what
+// Premium adds. It holds no price and no website link (store rules).
+type Entitlement struct {
+	PaymentsEnabled bool
+	Status          Status
+	TrialAvailable  bool
+	Limits          Limits
+	// PremiumLimits is what Premium gives; nil while payments are off.
+	PremiumLimits   *Limits
+	LockedFeatures  []string
+	PremiumFeatures []string
+	StoreToken      string
+}
+
+// Entitlement reads the user's entitlement, making the user's store token
+// at the first read.
+func (s *Service) Entitlement(ctx context.Context, userID string) (Entitlement, error) {
+	if err := s.ensureStoreToken(ctx, userID); err != nil {
+		return Entitlement{}, err
+	}
+	token, err := s.q.StoreTokenOfUser(ctx, userID)
+	if err != nil {
+		return Entitlement{}, fmt.Errorf("subscriptions: store token: %w", err)
+	}
+	status, err := s.status(ctx, s.q, userID)
+	if err != nil {
+		return Entitlement{}, err
+	}
+	b := s.Billing(ctx)
+	access := Access{PaymentsOn: b.Enabled, Premium: status.Premium, billing: b}
+	e := Entitlement{
+		PaymentsEnabled: b.Enabled, Status: status, Limits: access.limits(), StoreToken: uuidText(token),
+		LockedFeatures: []string{}, PremiumFeatures: []string{},
+		TrialAvailable: b.Enabled && !status.TrialUsed && !status.Premium,
+	}
+	if b.Enabled {
+		premium := Access{PaymentsOn: true, Premium: true, billing: b}.limits()
+		e.PremiumLimits = &premium
+		for _, f := range appsettings.PremiumFeatureNames {
+			if b.IsPremiumOnly(f) {
+				e.PremiumFeatures = append(e.PremiumFeatures, f)
+			}
+			if access.Locked(f) {
+				e.LockedFeatures = append(e.LockedFeatures, f)
+			}
+		}
+	}
+	return e, nil
+}
+
+// PremiumFeatures are the features only Premium has now (the website's
+// plans); empty while payments are off.
+func PremiumFeatures(b appsettings.Billing) []string {
+	out := []string{}
+	if !b.Enabled {
+		return out
+	}
+	for _, f := range appsettings.PremiumFeatureNames {
+		if b.IsPremiumOnly(f) {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// PremiumLimits is what Premium gives while payments are on.
+func PremiumLimits(b appsettings.Billing) *Limits {
+	if !b.Enabled {
+		return nil
+	}
+	l := Access{PaymentsOn: true, Premium: true, billing: b}.limits()
+	return &l
+}
+
+func (s *Service) ensureStoreToken(ctx context.Context, userID string) error {
+	var u [16]byte
+	if _, err := rand.Read(u[:]); err != nil {
+		return fmt.Errorf("subscriptions: store token: %w", err)
+	}
+	u[6] = (u[6] & 0x0f) | 0x40 // version 4
+	u[8] = (u[8] & 0x3f) | 0x80 // RFC 4122 variant
+	err := s.q.EnsureSubscriptionAccount(ctx, store.EnsureSubscriptionAccountParams{UserID: userID, StoreToken: pgtype.UUID{Bytes: u, Valid: true}})
+	if err != nil {
+		return fmt.Errorf("subscriptions: make the store token: %w", err)
+	}
+	return nil
+}
+
+// UserOfStoreToken is the user a store token names; ok is false for none.
+func (s *Service) UserOfStoreToken(ctx context.Context, token string) (userID string, ok bool, err error) {
+	var u pgtype.UUID
+	if err := u.Scan(token); err != nil {
+		return "", false, nil
+	}
+	userID, err = s.q.UserOfStoreToken(ctx, u)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return "", false, nil
+	case err != nil:
+		return "", false, fmt.Errorf("subscriptions: user of a store token: %w", err)
+	}
+	return userID, true, nil
+}
+
+// StoreTokenOf is the user's store token (made when missing).
+func (s *Service) StoreTokenOf(ctx context.Context, userID string) (string, error) {
+	if err := s.ensureStoreToken(ctx, userID); err != nil {
+		return "", err
+	}
+	token, err := s.q.StoreTokenOfUser(ctx, userID)
+	if err != nil {
+		return "", fmt.Errorf("subscriptions: store token: %w", err)
+	}
+	return uuidText(token), nil
+}
+
+func uuidText(u pgtype.UUID) string {
+	b := u.Bytes
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+// status is the user's status now, on the database clock.
+func (s *Service) status(ctx context.Context, q *store.Queries, userID string) (Status, error) {
+	rows, err := q.SubscriptionsOfUser(ctx, userID)
+	if err != nil {
+		return Status{}, fmt.Errorf("subscriptions: read the grants: %w", err)
+	}
+	now, err := dbNow(ctx, q)
+	if err != nil {
+		return Status{}, err
+	}
+	return StatusOf(grantsOf(rows), now), nil
+}
+
+// StatusOfUser is the user's status now.
+func (s *Service) StatusOfUser(ctx context.Context, userID string) (Status, error) {
+	return s.status(ctx, s.q, userID)
+}
+
+func dbNow(ctx context.Context, q *store.Queries) (time.Time, error) {
+	now, err := q.SubscriptionNow(ctx)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("subscriptions: clock: %w", err)
+	}
+	return now.Time.UTC(), nil
+}
+
+func grantsOf(rows []store.Subscription) []Grant {
+	out := make([]Grant, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Grant{
+			ID: r.ID, Source: Source(r.Source), Plan: Plan(r.Plan), StartsAt: r.StartsAt.UTC(), EndsAt: r.EndsAt.UTC(),
+			AutoRenew: r.AutoRenew, RevokedAt: r.RevokedAt,
+		})
+	}
+	return out
+}
+
+// StartTrial starts the user's 7-day trial: once per account, while
+// payments are on, for an account that is not Premium now.
+func (s *Service) StartTrial(ctx context.Context, userID string) (Entitlement, error) {
+	if !s.Billing(ctx).Enabled {
+		return Entitlement{}, apierr.New(apierr.FeatureDisabled)
+	}
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		// The user's subscription changes go one at a time.
+		if _, err := q.LockUser(ctx, userID); err != nil {
+			return fmt.Errorf("subscriptions: lock the user: %w", err)
+		}
+		st, err := s.status(ctx, q, userID)
+		switch {
+		case err != nil:
+			return err
+		case st.Premium: // the trial running included: Premium is on already
+			return apierr.New(apierr.SubscriptionActive)
+		case st.TrialUsed:
+			return apierr.New(apierr.TrialAlreadyUsed)
+		}
+		now, err := dbNow(ctx, q)
+		if err != nil {
+			return err
+		}
+		row, err := q.InsertSubscription(ctx, store.InsertSubscriptionParams{
+			ID: platform.NewID(), UserID: userID, Source: string(Trial), Plan: string(PlanTrial), State: "active",
+			StartsAt: now, EndsAt: now.AddDate(0, 0, TrialDays),
+		})
+		if isUniqueViolation(err) {
+			return apierr.New(apierr.TrialAlreadyUsed)
+		}
+		if err != nil {
+			return fmt.Errorf("subscriptions: start the trial: %w", err)
+		}
+		return event(ctx, q, row, "trial_started")
+	})
+	if err != nil {
+		return Entitlement{}, err
+	}
+	return s.Entitlement(ctx, userID)
+}
+
+func isUniqueViolation(err error) bool {
+	var pgErr *pgconn.PgError
+	return errors.As(err, &pgErr) && pgErr.Code == "23505"
+}
+
+// event records a change of a grant in the user's history.
+func event(ctx context.Context, q *store.Queries, row store.Subscription, kind string) error {
+	endsAt := row.EndsAt
+	err := q.InsertSubscriptionEvent(ctx, store.InsertSubscriptionEventParams{
+		ID: platform.NewID(), UserID: row.UserId, SubscriptionID: &row.ID, Kind: kind, Source: row.Source, EndsAt: &endsAt,
+	})
+	if err != nil {
+		return fmt.Errorf("subscriptions: record %s: %w", kind, err)
+	}
+	return nil
+}
+
+// GrantPaid gives the user a paid period for a website order, inside the
+// caller's transaction (which holds the order). It starts now, or at the
+// end of the Premium the user already has (a trial included), so no paid
+// time is lost.
+func GrantPaid(ctx context.Context, q *store.Queries, userID string, source Source, plan Plan, orderID string) (store.Subscription, error) {
+	if _, err := q.LockUser(ctx, userID); err != nil {
+		return store.Subscription{}, fmt.Errorf("subscriptions: lock the user: %w", err)
+	}
+	now, err := dbNow(ctx, q)
+	if err != nil {
+		return store.Subscription{}, err
+	}
+	start := now
+	latest, err := q.LatestPremiumEnd(ctx, userID)
+	if err != nil {
+		return store.Subscription{}, fmt.Errorf("subscriptions: latest end: %w", err)
+	}
+	if latest.Valid && latest.Time.After(start) {
+		start = latest.Time.UTC()
+	}
+	row, err := q.InsertSubscription(ctx, store.InsertSubscriptionParams{
+		ID: platform.NewID(), UserID: userID, Source: string(source), Plan: string(plan), State: "active",
+		StartsAt: start, EndsAt: PeriodEnd(plan, start), ExternalID: &orderID,
+	})
+	if err != nil {
+		return store.Subscription{}, fmt.Errorf("subscriptions: grant the order %s: %w", orderID, err)
+	}
+	return row, event(ctx, q, row, "purchased")
+}
+
+// RevokePaid takes back the period a website order gave (a refund), inside
+// the caller's transaction; nothing when there is none or it was taken
+// back already.
+func RevokePaid(ctx context.Context, q *store.Queries, source Source, orderID string) error {
+	row, err := q.SubscriptionByExternal(ctx, store.SubscriptionByExternalParams{Source: string(source), ExternalID: &orderID})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil
+	case err != nil:
+		return fmt.Errorf("subscriptions: the order's grant: %w", err)
+	}
+	revoked, err := q.RevokeSubscription(ctx, row.ID)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return nil // taken back before
+	case err != nil:
+		return fmt.Errorf("subscriptions: take back %s: %w", row.ID, err)
+	}
+	return event(ctx, q, revoked, "refunded")
+}
+
+// StoreWord is what a store said about one of its subscriptions.
+type StoreWord struct {
+	Source Source
+	// ExternalID: the purchase token (Google Play) or the original
+	// transaction id (App Store).
+	ExternalID string
+	ProductID  string
+	Plan       Plan
+	StartsAt   time.Time
+	EndsAt     time.Time
+	AutoRenew  bool
+	// StoreState is the store's own word for the state (shown in logs).
+	StoreState string
+	// SignedAt is when the store said it: an older word changes nothing.
+	SignedAt time.Time
+	// RevokedAt is set when the store took the purchase back (a refund,
+	// a revocation).
+	RevokedAt *time.Time
+	// Lapsed: the store gives no access now although the period has not
+	// ended (on hold, paused): the period is cut at SignedAt.
+	Lapsed bool
+}
+
+// ErrPurchaseInUse: the purchase is another user's.
+var ErrPurchaseInUse = errors.New("subscriptions: the purchase belongs to another account")
+
+// ApplyStore records a store's word on a subscription for the user,
+// creating the grant the first time. A purchase already recorded for
+// another user is refused (ErrPurchaseInUse). restored marks the event of
+// a first record as a restore.
+func (s *Service) ApplyStore(ctx context.Context, userID string, w StoreWord, restored bool) (store.Subscription, error) {
+	var out store.Subscription
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		if _, err := q.LockUser(ctx, userID); err != nil {
+			return fmt.Errorf("subscriptions: lock the user: %w", err)
+		}
+		row, err := applyStore(ctx, q, userID, w, restored)
+		out = row
+		return err
+	})
+	return out, err
+}
+
+// ApplyStoreWord is ApplyStore for the stores' service: a purchase of
+// another user is ErrPurchaseInUse.
+func (s *Service) ApplyStoreWord(ctx context.Context, userID string, w StoreWord, restored bool) error {
+	_, err := s.ApplyStore(ctx, userID, w, restored)
+	return err
+}
+
+// ApplyStoreToKnown records a store notification's word on a grant that
+// exists; ok is false when no user has the purchase yet (the app sends it
+// when it can).
+func (s *Service) ApplyStoreToKnown(ctx context.Context, w StoreWord) (ok bool, err error) {
+	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		q := store.New(tx)
+		existing, err := q.SubscriptionByExternal(ctx, store.SubscriptionByExternalParams{Source: string(w.Source), ExternalID: &w.ExternalID})
+		switch {
+		case errors.Is(err, pgx.ErrNoRows):
+			return nil
+		case err != nil:
+			return fmt.Errorf("subscriptions: find the purchase: %w", err)
+		}
+		ok = true
+		_, err = applyStore(ctx, q, existing.UserId, w, false)
+		return err
+	})
+	return ok, err
+}
+
+func applyStore(ctx context.Context, q *store.Queries, userID string, w StoreWord, restored bool) (store.Subscription, error) {
+	start, end := w.StartsAt.UTC(), w.EndsAt.UTC()
+	if w.Lapsed && w.SignedAt.Before(end) {
+		end = w.SignedAt.UTC()
+	}
+	if !end.After(start) {
+		end = start.Add(time.Second) // a period the store ended at its start: never Premium now
+	}
+	state := "active"
+	if w.RevokedAt != nil {
+		state = "revoked"
+	}
+	signed := w.SignedAt.UTC()
+	existing, err := q.SubscriptionByExternal(ctx, store.SubscriptionByExternalParams{Source: string(w.Source), ExternalID: &w.ExternalID})
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		row, err := q.InsertSubscription(ctx, store.InsertSubscriptionParams{
+			ID: platform.NewID(), UserID: userID, Source: string(w.Source), Plan: string(w.Plan), State: state,
+			StartsAt: start, EndsAt: end, AutoRenew: w.AutoRenew && w.RevokedAt == nil, ExternalID: &w.ExternalID,
+			ProductID: &w.ProductID, StoreState: &w.StoreState, StoreSignedAt: &signed, RevokedAt: w.RevokedAt,
+		})
+		if isUniqueViolation(err) {
+			return store.Subscription{}, ErrPurchaseInUse // another user's, recorded meanwhile
+		}
+		if err != nil {
+			return store.Subscription{}, fmt.Errorf("subscriptions: record the purchase: %w", err)
+		}
+		kind := "purchased"
+		switch {
+		case w.RevokedAt != nil:
+			kind = "revoked"
+		case restored:
+			kind = "restored"
+		}
+		return row, event(ctx, q, row, kind)
+	case err != nil:
+		return store.Subscription{}, fmt.Errorf("subscriptions: find the purchase: %w", err)
+	}
+	if existing.UserId != userID {
+		return store.Subscription{}, ErrPurchaseInUse
+	}
+	if existing.StoreSignedAt != nil && signed.Before(existing.StoreSignedAt.UTC()) {
+		return existing, nil // an older word than the one recorded
+	}
+	row, err := q.UpdateStoreSubscription(ctx, store.UpdateStoreSubscriptionParams{
+		ID: existing.ID, Plan: string(w.Plan), State: state, StartsAt: start, EndsAt: end,
+		AutoRenew: w.AutoRenew && w.RevokedAt == nil, ProductID: &w.ProductID, StoreState: &w.StoreState,
+		StoreSignedAt: &signed, RevokedAt: w.RevokedAt,
+	})
+	if err != nil {
+		return store.Subscription{}, fmt.Errorf("subscriptions: update the purchase: %w", err)
+	}
+	for _, kind := range storeEvents(existing, row) {
+		if err := event(ctx, q, row, kind); err != nil {
+			return store.Subscription{}, err
+		}
+	}
+	return row, nil
+}
+
+// storeEvents are the history entries a store's word makes: what changed.
+func storeEvents(before, after store.Subscription) []string {
+	var kinds []string
+	switch {
+	case before.State == "active" && after.State == "revoked":
+		kinds = append(kinds, "refunded")
+	case after.State == "active" && after.EndsAt.After(before.EndsAt):
+		kinds = append(kinds, "renewed")
+	case after.State == "active" && after.EndsAt.Before(before.EndsAt):
+		kinds = append(kinds, "expired")
+	}
+	if after.State == "active" && before.AutoRenew != after.AutoRenew && !slices.Contains(kinds, "refunded") {
+		if after.AutoRenew {
+			kinds = append(kinds, "renewal_on")
+		} else {
+			kinds = append(kinds, "renewal_off")
+		}
+	}
+	return kinds
+}
+
+// Event is one entry of a user's history.
+type Event struct {
+	Kind   string
+	Source Source
+	EndsAt *time.Time
+	At     time.Time
+}
+
+// History is the user's latest events, newest first.
+func (s *Service) History(ctx context.Context, userID string, limit int32) ([]Event, error) {
+	rows, err := s.q.SubscriptionEventsOfUser(ctx, store.SubscriptionEventsOfUserParams{UserID: userID, RowLimit: limit})
+	if err != nil {
+		return nil, fmt.Errorf("subscriptions: history: %w", err)
+	}
+	out := make([]Event, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Event{Kind: r.Kind, Source: Source(r.Source), EndsAt: r.EndsAt, At: r.At})
+	}
+	return out, nil
+}

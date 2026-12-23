@@ -55,12 +55,16 @@ import (
 	"lookly/internal/legal"
 	"lookly/internal/media"
 	"lookly/internal/outfits"
+	"lookly/internal/payments"
 	"lookly/internal/profile"
 	"lookly/internal/quota"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
 	"lookly/internal/storage"
+	"lookly/internal/stores"
+	"lookly/internal/stores/storestest"
 	"lookly/internal/stylist"
+	"lookly/internal/subscriptions"
 	"lookly/internal/vision"
 	"lookly/internal/wardrobe"
 	"lookly/internal/weather"
@@ -173,6 +177,54 @@ type apiOptions struct {
 	// tracer sees every statement the server sends to its database (the
 	// performance measurement records the plans of what it ran).
 	tracer pgx.QueryTracer
+	// Premium (B11): google and apple stand in for the stores (nil: the
+	// store is not configured); paymentKeys replaces the website
+	// providers' keys (by default both configured with test keys).
+	google      *storestest.Google
+	apple       *storestest.AppleChain
+	paymentKeys *payments.Keys
+}
+
+// The website providers' keys of a test server.
+const (
+	testClickServiceID = "11111"
+	testClickMerchant  = "22222"
+	testClickSecret    = "click-test-secret"
+	testPaymeMerchant  = "5e730e8e0b852a417aa49ceb"
+	testPaymeKey       = "payme-test-key"
+	testSiteOrigin     = "https://lookly.test"
+	testBundleID       = "uz.lookly.app"
+	testRTDNAudience   = "https://lookly.test/api/v1/payments/google/rtdn"
+	testRTDNPusher     = "pubsub-push@lookly-test.iam.gserviceaccount.com"
+)
+
+func defaultPaymentKeys() payments.Keys {
+	return payments.Keys{
+		ClickServiceID: testClickServiceID, ClickMerchantID: testClickMerchant, ClickSecretKey: testClickSecret, ClickCheckoutURL: "https://my.click.uz/services/pay",
+		PaymeMerchantID: testPaymeMerchant, PaymeKey: testPaymeKey, PaymeCheckoutURL: "https://checkout.test.paycom.uz", PublicBaseURL: testSiteOrigin,
+	}
+}
+
+// testStores is the stores' service of a test server over the fakes.
+func testStores(t *testing.T, subs *subscriptions.Service, o apiOptions, log *slog.Logger) *stores.Service {
+	t.Helper()
+	var (
+		google *stores.GooglePlay
+		push   *stores.PushVerifier
+		apple  *stores.AppleVerifier
+	)
+	if g := o.google; g != nil {
+		var err error
+		google, err = stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), testBundleID, g.APIURL(), g.Server.Client(), time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		push = stores.NewPushVerifier(testRTDNAudience, testRTDNPusher, g.CertsURL(), g.Server.Client(), time.Now)
+	}
+	if o.apple != nil {
+		apple = stores.NewAppleVerifier(o.apple.Root, testBundleID, "Sandbox", 0)
+	}
+	return stores.NewService(subs, google, push, apple, time.Now, log)
 }
 
 // api is the server on its own database.
@@ -194,7 +246,9 @@ type api struct {
 	// stylist admits the chat's messages and answers them (answerAll).
 	stylist *stylist.Service
 	// picker asks for the stylist's outfit choices and makes them (pickAll).
-	picker   *outfits.Picker
+	picker *outfits.Picker
+	// subs keeps the users' Premium (B11).
+	subs     *subscriptions.Service
 	sessions *session.Service
 	gate     *httpapi.Gate
 	// policy is the app's policy in force; appSettings saves the settings.
@@ -294,7 +348,13 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		forecasts = o.weather
 	}
 	weatherService := weather.New(pool, forecasts, limiter, log)
-	a.analyzer = newAnalyzer(t, pool, a.processor, log, o.ai, o.aiAt)
+	// The app's policy as the server keeps it (docs/plan/P0-app-policy.md),
+	// timed by a fixed clock: a save reads it again at once. Premium's
+	// tiers read the payments' settings from it (B11).
+	a.policy = apppolicy.New(apppolicy.Config{Loader: appsettings.New(pool, log), Now: func() time.Time { return statusStarted }, Log: log})
+	a.subs = subscriptions.New(pool, a.policy, log)
+	tiers := subscriptions.Tiers{S: a.subs}
+	a.analyzer = newAnalyzer(t, pool, a.processor, log, o.ai, o.aiAt, tiers)
 	a.analyses = wardrobe.NewAnalyses(wardrobe.AnalysesConfig{
 		Pool: pool, Images: a.images, Analyzer: a.analyzer, Events: ai.NewMonitor(log, "test"), Log: log,
 	})
@@ -311,28 +371,29 @@ func newAPI(t *testing.T, o apiOptions) *api {
 	colorMonitor := ai.NewMonitor(log, "test")
 	// The admin panel's clock runs a shift ahead of the real one (adminLater).
 	a.adminShift = new(atomic.Int64)
-	a.admins = admin.New(admin.Config{Pool: pool, Hasher: a.hasher, Now: a.adminNow})
+	a.admins = admin.New(admin.Config{Pool: pool, Hasher: a.hasher, Now: a.adminNow, Tiers: tiers})
 	inviteQueue, ok := queue.(admin.InviteQueue)
 	if !ok {
 		t.Fatalf("the queue %T does not queue invites", queue)
 	}
 	a.accounts = admin.NewAccounts(admin.AccountsConfig{Service: a.admins, Limiter: limiter, Queue: inviteQueue, MailEnabled: !o.mailDisabled})
 	a.admin = admin.NewAuth(admin.AuthConfig{Service: a.admins, Limiter: limiter, Keys: admin.Keys{Active: key}, Log: log})
-	// The app's policy as the server keeps it (docs/plan/P0-app-policy.md),
-	// timed by a fixed clock: a save reads it again at once.
-	a.policy = apppolicy.New(apppolicy.Config{Loader: appsettings.New(pool, log), Now: func() time.Time { return statusStarted }, Log: log})
 	a.appSettings = admin.NewSettings(a.admins, limiter, appsettings.New(pool, log))
 	a.appSettings.AfterSave(a.policy.Refresh)
 	answers, ok := queue.(stylist.Queue)
 	if !ok {
 		t.Fatalf("the queue %T does not queue answers", queue)
 	}
-	a.stylist = newStylist(t, pool, keys, log, o.ai, o.aiAt, o.stylistDeadline, answers, a.policy.StylistAllowed)
+	a.stylist = newStylist(t, pool, keys, log, o.ai, o.aiAt, o.stylistDeadline, answers, a.policy.StylistAllowed, tiers)
 	picks, ok := queue.(outfits.PickQueue)
 	if !ok {
 		t.Fatalf("the queue %T does not queue outfit choices", queue)
 	}
-	a.picker = newPicker(t, pool, log, o.ai, o.aiAt, o.rankingBudget, o.rankingAttempt, picks, a.policy.OutfitAIAllowed)
+	a.picker = newPicker(t, pool, log, o.ai, o.aiAt, o.rankingBudget, o.rankingAttempt, picks, a.policy.OutfitAIAllowed, tiers)
+	paymentKeys := defaultPaymentKeys()
+	if o.paymentKeys != nil {
+		paymentKeys = *o.paymentKeys
+	}
 	server := httpapi.NewServer(httpapi.Services{
 		AppPolicy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion),
 		Health: health.New(pool, "test", time.Second), Accounts: users, Sessions: a.sessions, Legal: consent, Profile: profile.New(pool),
@@ -340,9 +401,10 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Wardrobe: wardrobe.New(pool, a.images, log), Media: a.media, Images: a.images, Now: o.now,
 		Uploads: wardrobe.NewUploads(wardrobe.UploadsConfig{
 			Pool: pool, Images: a.images, Processor: a.processor, Analyzer: a.analyzer, Limiter: limiter, Keys: keys, Queue: uploadQueue, Log: log,
+			Tiers: tiers,
 		}),
 		Stylist:         a.stylist,
-		Colors:          color.NewService(pool, a.processor, colorMonitor, aicalls.New(pool, log), quota.New(pool, colorMonitor, log), log),
+		Colors:          color.NewService(pool, a.processor, colorMonitor, aicalls.New(pool, log), quota.New(pool, colorMonitor, log, quota.WithTiers(tiers)), log),
 		Reports:         clienterrors.NewService(limiter, log, clienterrors.NewRecords(pool, log)),
 		AiReports:       aireports.New(pool, log),
 		AdminAiReports:  admin.NewAiReports(a.admins, limiter),
@@ -357,6 +419,10 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		AdminStatus:     admin.NewSystemStatus(statusConfig(pool, a.images, log, o)),
 		Settings:        appsettings.New(pool, log),
 		CookieSecure:    o.cookieSecure, TrustProxy: o.trustProxy,
+		Subscriptions:  a.subs,
+		Stores:         testStores(t, a.subs, o, log),
+		Payments:       payments.New(pool, paymentKeys, a.subs, log),
+		BillingLimiter: limiter,
 	})
 	a.gate = &httpapi.Gate{Tokens: a.tokens, Sessions: a.sessions, Consent: consent, Users: users, Admins: a.admin, TrustProxy: o.trustProxy, HTTPSOnly: o.cookieSecure, Policy: a.policy, MinAppVersion: minAppVersionOf(t, o.minAppVersion)}
 	a.handler = httpapi.New(server, log, a.gate)
@@ -478,11 +544,14 @@ func (a *api) do(c call) answer {
 	if strings.HasPrefix(c.path, "/api/admin/") {
 		wantCache = "no-store" // nothing the admin API answers is kept
 	}
-	if (c.path == "/api/v1/app/support" || c.path == "/api/v1/app/landing" || c.path == "/api/v1/app/version") && w.Code == http.StatusOK {
+	if (c.path == "/api/v1/app/support" || c.path == "/api/v1/app/landing" || c.path == "/api/v1/app/version" || c.path == "/api/v1/billing/plans") && w.Code == http.StatusOK {
 		wantCache = "no-store" // a value the owner saves shows at once
 	}
 	if c.path == "/api/health" {
 		wantCache = "no-store" // the database's state now
+	}
+	if strings.HasPrefix(c.path, "/api/v1/payments/") {
+		wantCache = "no-store" // nothing a payment provider or a store reads is kept (B11)
 	}
 	if c.path == "/api/v1/openapi.json" && w.Code == http.StatusOK {
 		wantCache = "public, max-age=300" // the contract may be cached a while

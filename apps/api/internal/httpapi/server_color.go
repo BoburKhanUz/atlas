@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"lookly/internal/apierr"
+	"lookly/internal/appsettings"
 	"lookly/internal/color"
 	"lookly/internal/httpapi/contract"
 	"lookly/internal/imaging"
@@ -73,6 +74,9 @@ func (s *Server) AnalyzeColorProfile(ctx context.Context, request contract.Analy
 	// of the body is read.
 	if s.features(ctx).ColorProfileOff {
 		return nil, apierr.New(apierr.FeatureDisabled)
+	}
+	if err := s.premiumOnly(ctx, id.UserID, appsettings.PremiumColorProfile); err != nil {
+		return nil, err
 	}
 	// Before a byte of the body is read: a user's pictures one at a time.
 	leave, ok := s.uploads.enter(id.UserID)
@@ -144,6 +148,9 @@ func (s *Server) GetColorProfile(ctx context.Context, _ contract.GetColorProfile
 	id, ok := identityFrom(ctx)
 	if !ok {
 		return nil, apierr.New(apierr.Unauthorized)
+	}
+	if err := s.premiumOnly(ctx, id.UserID, appsettings.PremiumColorProfile); err != nil {
+		return nil, err
 	}
 	profile, err := s.s.Colors.Current(ctx, id.UserID)
 	if err != nil {

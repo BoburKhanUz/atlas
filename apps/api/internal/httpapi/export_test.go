@@ -68,11 +68,11 @@ func MaintenanceExemptRoutes() []string {
 }
 
 // ServedRoutes are the patterns the generated router registers, and the
-// media route served by hand.
+// routes served by hand (the media route, the payment callbacks).
 func ServedRoutes() []string {
 	m := &recordingMux{}
 	contract.HandlerWithOptions(contract.NewStrictHandler(nil, nil), contract.StdHTTPServerOptions{BaseRouter: m})
-	return append(m.patterns, mediaRoute)
+	return append(append(m.patterns, mediaRoute), paymentRoutes...)
 }
 
 type recordingMux struct{ patterns []string }

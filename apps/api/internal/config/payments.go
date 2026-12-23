@@ -1,0 +1,304 @@
+package config
+
+import (
+	"crypto/sha256"
+	"crypto/x509"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"log/slog"
+	"os"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// Payments are the keys of the payment ways (B11, docs/plan/B11.md): Click
+// and Payme on the website, Google Play and the App Store in the apps.
+// Each way is optional: a way whose variables are all unset is not
+// configured, and the server neither offers it nor accepts its calls. A way
+// set only in part stops the server: a half-set key is a mistake, never a
+// way to run without it. The keys come from the environment only and are
+// never printed.
+type Payments struct {
+	// Click (SHOP API): the service and merchant ids of the cabinet and
+	// the secret key that signs Click's callbacks.
+	ClickServiceID   string
+	ClickMerchantID  string
+	ClickSecretKey   string // secret
+	ClickCheckoutURL string
+
+	// Payme (Merchant API): the merchant id and the key Payme sends in
+	// its Basic authorization (the cabinet's test key on a test server).
+	PaymeMerchantID  string
+	PaymeKey         string // secret
+	PaymeCheckoutURL string
+
+	// Google Play: the app's package, the service account the server asks
+	// the Play Developer API as (its key file), and what the Pub/Sub push
+	// of the real-time notifications must carry: the OIDC token's audience
+	// and its service account.
+	GooglePlayPackage        string
+	GooglePlayServiceAccount *GoogleServiceAccount // secret: holds a private key
+	GoogleRTDNAudience       string
+	GoogleRTDNServiceAccount string
+
+	// App Store: the app's bundle id, Apple's root certificate (Apple Root
+	// CA - G3, the file from apple.com/certificateauthority), the
+	// environment the server takes purchases from, and the app's Apple id
+	// (checked on production notifications).
+	AppleBundleID    string
+	AppleRootCA      *x509.Certificate
+	AppleEnvironment string
+	AppleAppID       int64
+}
+
+// GoogleServiceAccount is what the server reads of a service account's key
+// file.
+type GoogleServiceAccount struct {
+	ClientEmail string
+	PrivateKey  string // secret: a PEM PKCS #8 key
+	TokenURI    string
+}
+
+// The ways' configured states.
+func (p Payments) ClickConfigured() bool      { return p.ClickSecretKey != "" }
+func (p Payments) PaymeConfigured() bool      { return p.PaymeKey != "" }
+func (p Payments) GooglePlayConfigured() bool { return p.GooglePlayServiceAccount != nil }
+func (p Payments) AppStoreConfigured() bool   { return p.AppleRootCA != nil }
+
+// The providers' own checkout addresses (their documentation's).
+const (
+	defaultClickCheckoutURL = "https://my.click.uz/services/pay"
+	defaultPaymeCheckoutURL = "https://checkout.paycom.uz"
+	// DefaultGooglePlayPackage is the app's id on Google Play (apps/mobile's
+	// applicationId).
+	DefaultGooglePlayPackage = "uz.lookly.app"
+	// DefaultAppleBundleID is the app's bundle id (apps/mobile's iOS
+	// PRODUCT_BUNDLE_IDENTIFIER).
+	DefaultAppleBundleID = "uz.lookly.app"
+	// The App Store's environments.
+	AppleProduction = "Production"
+	AppleSandbox    = "Sandbox"
+)
+
+// String keeps the keys out of fmt output.
+func (p Payments) String() string {
+	return fmt.Sprintf("Payments{Click:%s Payme:%s GooglePlay:%s AppStore:%s}",
+		setOrNot(p.ClickSecretKey), setOrNot(p.PaymeKey), configured(p.GooglePlayConfigured()), configured(p.AppStoreConfigured()))
+}
+
+// GoString keeps the keys out of %#v.
+func (p Payments) GoString() string { return p.String() }
+
+// LogValue keeps the keys out of logs.
+func (p Payments) LogValue() slog.Value {
+	attrs := []slog.Attr{
+		slog.String("click", setOrNot(p.ClickSecretKey)), slog.String("payme", setOrNot(p.PaymeKey)),
+		slog.String("googlePlay", configured(p.GooglePlayConfigured())), slog.String("appStore", configured(p.AppStoreConfigured())),
+	}
+	if p.AppleRootCA != nil {
+		// Compare with the fingerprint apple.com shows for Apple Root CA - G3.
+		sum := sha256.Sum256(p.AppleRootCA.Raw)
+		attrs = append(attrs, slog.String("appleRootSHA256", hex.EncodeToString(sum[:])), slog.String("appleEnvironment", p.AppleEnvironment))
+	}
+	return slog.GroupValue(attrs...)
+}
+
+func configured(ok bool) string {
+	if ok {
+		return "[set]"
+	}
+	return "[none]"
+}
+
+var (
+	clickID     = regexp.MustCompile(`^[0-9]{1,12}$`)
+	paymeID     = regexp.MustCompile(`^[0-9a-f]{24}$`)
+	packageName = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+$`)
+	emailLike   = regexp.MustCompile(`^[^@\s]+@[^@\s]+$`)
+)
+
+// loadPayments reads the payment ways. readFile reads a key file (os.ReadFile
+// outside tests).
+func loadPayments(env Env, value func(string) (string, bool), raw func(string) (string, bool), readFile func(string) ([]byte, error), fail func(variable, format string, args ...any)) Payments {
+	p := Payments{ClickCheckoutURL: defaultClickCheckoutURL, PaymeCheckoutURL: defaultPaymeCheckoutURL,
+		GooglePlayPackage: DefaultGooglePlayPackage, AppleBundleID: DefaultAppleBundleID}
+
+	// Click: the three together or none.
+	serviceID, hasService := value("LOOKLY_CLICK_SERVICE_ID")
+	merchantID, hasMerchant := value("LOOKLY_CLICK_MERCHANT_ID")
+	secret, hasSecret := raw("LOOKLY_CLICK_SECRET_KEY")
+	hasSecret = hasSecret && secret != ""
+	if hasService || hasMerchant || hasSecret {
+		switch {
+		case !hasService || !clickID.MatchString(serviceID):
+			fail("LOOKLY_CLICK_SERVICE_ID", "must be the service id of the Click cabinet (digits); Click is set only in part")
+		case !hasMerchant || !clickID.MatchString(merchantID):
+			fail("LOOKLY_CLICK_MERCHANT_ID", "must be the merchant id of the Click cabinet (digits); Click is set only in part")
+		case !hasSecret || !headerToken.MatchString(secret):
+			fail("LOOKLY_CLICK_SECRET_KEY", "must be the secret key of the Click cabinet exactly (no white space); Click is set only in part")
+		default:
+			p.ClickServiceID, p.ClickMerchantID, p.ClickSecretKey = serviceID, merchantID, secret
+		}
+	}
+	if v, ok := value("LOOKLY_CLICK_CHECKOUT_URL"); ok {
+		if origin, err := parseServiceOrigin(strings.TrimSuffix(v, "/services/pay"), env, "https://my.click.uz"); err != nil {
+			fail("LOOKLY_CLICK_CHECKOUT_URL", "%v", err)
+		} else {
+			p.ClickCheckoutURL = origin + "/services/pay"
+		}
+	}
+
+	// Payme: the merchant id and the key together or none.
+	merchant, hasPaymeMerchant := value("LOOKLY_PAYME_MERCHANT_ID")
+	key, hasKey := raw("LOOKLY_PAYME_KEY")
+	hasKey = hasKey && key != ""
+	if hasPaymeMerchant || hasKey {
+		switch {
+		case !hasPaymeMerchant || !paymeID.MatchString(merchant):
+			fail("LOOKLY_PAYME_MERCHANT_ID", "must be the merchant id of the Payme cabinet (24 hexadecimal characters); Payme is set only in part")
+		case !hasKey || !headerToken.MatchString(key):
+			fail("LOOKLY_PAYME_KEY", "must be the key of the Payme cabinet exactly (no white space); Payme is set only in part")
+		default:
+			p.PaymeMerchantID, p.PaymeKey = merchant, key
+		}
+	}
+	if v, ok := value("LOOKLY_PAYME_CHECKOUT_URL"); ok {
+		if origin, err := parseServiceOrigin(v, env, defaultPaymeCheckoutURL); err != nil {
+			fail("LOOKLY_PAYME_CHECKOUT_URL", "%v", err)
+		} else {
+			p.PaymeCheckoutURL = origin
+		}
+	}
+
+	// Google Play.
+	if v, ok := value("LOOKLY_GOOGLE_PLAY_PACKAGE"); ok {
+		if !packageName.MatchString(v) {
+			fail("LOOKLY_GOOGLE_PLAY_PACKAGE", "must be an application id such as %s", DefaultGooglePlayPackage)
+		} else {
+			p.GooglePlayPackage = v
+		}
+	}
+	file, hasFile := value("LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE")
+	audience, hasAudience := value("LOOKLY_GOOGLE_RTDN_AUDIENCE")
+	pusher, hasPusher := value("LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT")
+	if hasFile || hasAudience || hasPusher {
+		switch {
+		case !hasFile:
+			fail("LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE", "must name the service account's key file; Google Play is set only in part")
+		case !hasAudience:
+			fail("LOOKLY_GOOGLE_RTDN_AUDIENCE", "must be the audience the Pub/Sub push subscription puts in its token (the push address); Google Play is set only in part")
+		case !hasPusher || !emailLike.MatchString(pusher):
+			fail("LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT", "must be the e-mail of the service account the Pub/Sub push signs as; Google Play is set only in part")
+		default:
+			account, err := readServiceAccount(readFile, file)
+			if err != nil {
+				fail("LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE", "%v", err)
+				break
+			}
+			p.GooglePlayServiceAccount, p.GoogleRTDNAudience, p.GoogleRTDNServiceAccount = account, audience, pusher
+		}
+	}
+
+	// App Store.
+	if v, ok := value("LOOKLY_APPLE_BUNDLE_ID"); ok {
+		if !packageName.MatchString(v) {
+			fail("LOOKLY_APPLE_BUNDLE_ID", "must be a bundle id such as %s", DefaultAppleBundleID)
+		} else {
+			p.AppleBundleID = v
+		}
+	}
+	root, hasRoot := value("LOOKLY_APPLE_ROOT_CA_FILE")
+	environment, hasEnvironment := value("LOOKLY_APPLE_ENVIRONMENT")
+	appID, hasAppID := value("LOOKLY_APPLE_APP_ID")
+	if hasRoot || hasEnvironment || hasAppID {
+		switch {
+		case !hasRoot:
+			fail("LOOKLY_APPLE_ROOT_CA_FILE", "must name the file of Apple Root CA - G3; the App Store is set only in part")
+		case environment != AppleProduction && environment != AppleSandbox:
+			fail("LOOKLY_APPLE_ENVIRONMENT", "must be Production or Sandbox")
+		case environment == AppleSandbox && env == Production:
+			fail("LOOKLY_APPLE_ENVIRONMENT", "Sandbox takes test purchases: not in production")
+		case environment == AppleProduction && !hasAppID:
+			fail("LOOKLY_APPLE_APP_ID", "must be the app's Apple id (digits) in Production")
+		default:
+			cert, err := readAppleRoot(readFile, root)
+			if err != nil {
+				fail("LOOKLY_APPLE_ROOT_CA_FILE", "%v", err)
+				break
+			}
+			if hasAppID {
+				n, err := strconv.ParseInt(appID, 10, 64)
+				if err != nil || n <= 0 {
+					fail("LOOKLY_APPLE_APP_ID", "must be the app's Apple id (digits)")
+					break
+				}
+				p.AppleAppID = n
+			}
+			p.AppleRootCA, p.AppleEnvironment = cert, environment
+		}
+	}
+	return p
+}
+
+// readServiceAccount reads a Google service account key file (JSON). Errors
+// never include the file's contents.
+func readServiceAccount(readFile func(string) ([]byte, error), path string) (*GoogleServiceAccount, error) {
+	raw, err := readFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("cannot be read: %w", unwrapPath(err))
+	}
+	var f struct {
+		Type        string `json:"type"`
+		ClientEmail string `json:"client_email"`
+		PrivateKey  string `json:"private_key"`
+		TokenURI    string `json:"token_uri"`
+	}
+	if json.Unmarshal(raw, &f) != nil || f.Type != "service_account" || !emailLike.MatchString(f.ClientEmail) {
+		return nil, fmt.Errorf("is not a service account key file (JSON with type service_account)")
+	}
+	block, _ := pem.Decode([]byte(f.PrivateKey))
+	if block == nil {
+		return nil, fmt.Errorf("holds no PEM private key")
+	}
+	if _, err := x509.ParsePKCS8PrivateKey(block.Bytes); err != nil {
+		return nil, fmt.Errorf("holds a private key that is not PKCS #8")
+	}
+	if f.TokenURI == "" {
+		f.TokenURI = "https://oauth2.googleapis.com/token"
+	}
+	if !strings.HasPrefix(f.TokenURI, "https://") {
+		return nil, fmt.Errorf("names a token address that is not https")
+	}
+	return &GoogleServiceAccount{ClientEmail: f.ClientEmail, PrivateKey: f.PrivateKey, TokenURI: f.TokenURI}, nil
+}
+
+// readAppleRoot reads Apple's root certificate (DER, as Apple serves it, or
+// PEM): a self-signed CA named Apple Root CA - G3.
+func readAppleRoot(readFile func(string) ([]byte, error), path string) (*x509.Certificate, error) {
+	raw, err := readFile(path)
+	if err != nil {
+		return nil, fmt.Errorf("cannot be read: %w", unwrapPath(err))
+	}
+	if block, _ := pem.Decode(raw); block != nil {
+		raw = block.Bytes
+	}
+	cert, err := x509.ParseCertificate(raw)
+	if err != nil {
+		return nil, fmt.Errorf("is not a certificate")
+	}
+	if !cert.IsCA || cert.Subject.CommonName != "Apple Root CA - G3" || cert.CheckSignatureFrom(cert) != nil {
+		return nil, fmt.Errorf("is not Apple Root CA - G3 (a self-signed CA certificate of that name)")
+	}
+	return cert, nil
+}
+
+// unwrapPath drops the path from a file error (it is in the variable).
+func unwrapPath(err error) error {
+	if pe, ok := err.(*os.PathError); ok {
+		return pe.Err
+	}
+	return err
+}

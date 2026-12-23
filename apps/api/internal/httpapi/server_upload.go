@@ -16,6 +16,7 @@ import (
 	"lookly/internal/httpapi/contract"
 	"lookly/internal/idempotency"
 	"lookly/internal/imaging"
+	"lookly/internal/subscriptions"
 	"lookly/internal/vision"
 	"lookly/internal/wardrobe"
 )
@@ -324,7 +325,11 @@ func uploadError(err error) error {
 	var daily *wardrobe.DailyLimitError
 	var busy *idempotency.InProgressError
 	var failure *vision.Failure
+	var tier *wardrobe.TierLimitError
 	switch {
+	case errors.As(err, &tier):
+		// The free wardrobe is full (B11): what it holds stays.
+		return apierr.With(apierr.WardrobeLimitReached, fmt.Sprintf(subscriptions.MsgWardrobeLimit, tier.Limit))
 	case errors.As(err, &failure):
 		return analysisError(failure)
 	case errors.Is(err, imaging.ErrUnsupported):

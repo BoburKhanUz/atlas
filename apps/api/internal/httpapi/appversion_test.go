@@ -145,11 +145,21 @@ func TestTheContractDocumentsTheVersionRefusalWhereTheGateChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	exempt := httpapi.VersionExemptRoutes()
-	// The app's seven exempt routes and the website's store links; every route of the admin panel (a web
+	// The app's seven exempt routes and the website's store links; the
+	// website's checkout and the payment providers' and stores' callbacks
+	// (B11), which no app sends; every route of the admin panel (a web
 	// page, never the app) is exempt too.
 	app := slices.DeleteFunc(slices.Clone(exempt), func(p string) bool { return strings.Contains(p, " /api/admin/") })
-	if len(app) != 8 {
-		t.Errorf("the app's exempt routes %v", app)
+	slices.Sort(app)
+	want := []string{
+		"GET /api/health", "GET /api/v1/app/landing", "GET /api/v1/app/version", "GET /api/v1/billing/orders/{id}", "GET /api/v1/billing/plans",
+		"GET /api/v1/media/{key}", "GET /api/v1/openapi.json", "POST /api/v1/auth/logout", "POST /api/v1/auth/refresh",
+		"POST /api/v1/billing/checkout", "POST /api/v1/client-errors",
+		"POST /api/v1/payments/apple/notifications", "POST /api/v1/payments/click/complete", "POST /api/v1/payments/click/prepare",
+		"POST /api/v1/payments/google/rtdn", "POST /api/v1/payments/payme",
+	}
+	if !slices.Equal(app, want) {
+		t.Errorf("the app's exempt routes %v, want %v", app, want)
 	}
 	for _, pattern := range httpapi.ServedRoutes() {
 		if strings.Contains(pattern, " /api/admin/") && !slices.Contains(exempt, pattern) {

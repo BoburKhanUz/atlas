@@ -39,6 +39,14 @@ The server queues jobs too (password reset mail, the e-mail codes of B9, removal
 deleted account's images), so run `migrate` before using those. In development, mail is written to
 files (`MAIL_OUTBOX_DIR`, default `./storage/mail-outbox`); nothing is sent.
 
+Premium (B11, `docs/plan/B11.md`) is off until the admin panel's payments switch
+is turned on. Each payment way has its own variables (`LOOKLY_CLICK_*`,
+`LOOKLY_PAYME_*`, `LOOKLY_GOOGLE_*`, `LOOKLY_APPLE_*`, listed in
+`docs/architecture/backend.md`); a way without its keys is not offered and its
+callbacks are refused. Tests never call Click, Payme, Google or Apple: their
+requests are written by the tests and the stores are answered by local fakes
+(`internal/stores/storestest`).
+
 SMS sign-in (B9, `docs/plan/B9.md`) needs an SMS provider and the admin panel's
 "SMS orqali kirish" switch, which is off until turned on. For development, set
 `LOOKLY_SMS_PROVIDER=fake`: each code is written as a JSON file to

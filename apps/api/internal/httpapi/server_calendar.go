@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"lookly/internal/apierr"
+	"lookly/internal/appsettings"
 	"lookly/internal/httpapi/contract"
 	"lookly/internal/outfits"
 )
@@ -38,6 +39,9 @@ func (s *Server) GetCalendar(ctx context.Context, request contract.GetCalendarRe
 	if !ok {
 		return nil, apierr.New(apierr.Unauthorized)
 	}
+	if err := s.premiumOnly(ctx, id.UserID, appsettings.PremiumCalendar); err != nil {
+		return nil, err
+	}
 	first, refusal := CalendarDate(request.Params.From)
 	if refusal != nil {
 		return nil, refusal
@@ -67,6 +71,9 @@ func (s *Server) SetCalendarDay(ctx context.Context, request contract.SetCalenda
 	}
 	if request.Body == nil {
 		return nil, errors.New("calendar day: the gate's body rule left no body")
+	}
+	if err := s.premiumOnly(ctx, id.UserID, appsettings.PremiumCalendar); err != nil {
+		return nil, err
 	}
 	date, refusal := CalendarDate(request.Date)
 	if refusal != nil {

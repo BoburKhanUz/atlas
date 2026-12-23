@@ -843,6 +843,42 @@ func (e AdminOutfitStatisticsSeriesUnit) Valid() bool {
 	}
 }
 
+// Defines values for AdminPaymentsPolicy.
+const (
+	AdminPaymentsPolicyOk          AdminPaymentsPolicy = "ok"
+	AdminPaymentsPolicyStale       AdminPaymentsPolicy = "stale"
+	AdminPaymentsPolicyUnavailable AdminPaymentsPolicy = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the AdminPaymentsPolicy enum.
+func (e AdminPaymentsPolicy) Valid() bool {
+	switch e {
+	case AdminPaymentsPolicyOk:
+		return true
+	case AdminPaymentsPolicyStale:
+		return true
+	case AdminPaymentsPolicyUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminPaymentsTrialDays.
+const (
+	AdminPaymentsTrialDaysN7 AdminPaymentsTrialDays = 7
+)
+
+// Valid indicates whether the value is a known member of the AdminPaymentsTrialDays enum.
+func (e AdminPaymentsTrialDays) Valid() bool {
+	switch e {
+	case AdminPaymentsTrialDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminRole.
 const (
 	AdminRoleAdmin      AdminRole = "admin"
@@ -924,6 +960,84 @@ func (e AdminStatusState) Valid() bool {
 	case AdminStatusStateSlow:
 		return true
 	case AdminStatusStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminSubscriptionEventKind.
+const (
+	AdminSubscriptionEventKindExpired      AdminSubscriptionEventKind = "expired"
+	AdminSubscriptionEventKindPurchased    AdminSubscriptionEventKind = "purchased"
+	AdminSubscriptionEventKindRefunded     AdminSubscriptionEventKind = "refunded"
+	AdminSubscriptionEventKindRenewalOff   AdminSubscriptionEventKind = "renewal_off"
+	AdminSubscriptionEventKindRenewalOn    AdminSubscriptionEventKind = "renewal_on"
+	AdminSubscriptionEventKindRenewed      AdminSubscriptionEventKind = "renewed"
+	AdminSubscriptionEventKindRestored     AdminSubscriptionEventKind = "restored"
+	AdminSubscriptionEventKindRevoked      AdminSubscriptionEventKind = "revoked"
+	AdminSubscriptionEventKindTrialStarted AdminSubscriptionEventKind = "trial_started"
+)
+
+// Valid indicates whether the value is a known member of the AdminSubscriptionEventKind enum.
+func (e AdminSubscriptionEventKind) Valid() bool {
+	switch e {
+	case AdminSubscriptionEventKindExpired:
+		return true
+	case AdminSubscriptionEventKindPurchased:
+		return true
+	case AdminSubscriptionEventKindRefunded:
+		return true
+	case AdminSubscriptionEventKindRenewalOff:
+		return true
+	case AdminSubscriptionEventKindRenewalOn:
+		return true
+	case AdminSubscriptionEventKindRenewed:
+		return true
+	case AdminSubscriptionEventKindRestored:
+		return true
+	case AdminSubscriptionEventKindRevoked:
+		return true
+	case AdminSubscriptionEventKindTrialStarted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminSubscriptionListPageSize.
+const (
+	AdminSubscriptionListPageSizeN25 AdminSubscriptionListPageSize = 25
+)
+
+// Valid indicates whether the value is a known member of the AdminSubscriptionListPageSize enum.
+func (e AdminSubscriptionListPageSize) Valid() bool {
+	switch e {
+	case AdminSubscriptionListPageSizeN25:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminSubscriptionState.
+const (
+	AdminSubscriptionStateActive   AdminSubscriptionState = "active"
+	AdminSubscriptionStateExpired  AdminSubscriptionState = "expired"
+	AdminSubscriptionStateRefunded AdminSubscriptionState = "refunded"
+	AdminSubscriptionStateTrial    AdminSubscriptionState = "trial"
+)
+
+// Valid indicates whether the value is a known member of the AdminSubscriptionState enum.
+func (e AdminSubscriptionState) Valid() bool {
+	switch e {
+	case AdminSubscriptionStateActive:
+		return true
+	case AdminSubscriptionStateExpired:
+		return true
+	case AdminSubscriptionStateRefunded:
+		return true
+	case AdminSubscriptionStateTrial:
 		return true
 	default:
 		return false
@@ -1239,6 +1353,75 @@ func (e AiReportReason) Valid() bool {
 	}
 }
 
+// Defines values for BillingPlansResponseProviders.
+const (
+	BillingPlansResponseProvidersClick BillingPlansResponseProviders = "click"
+	BillingPlansResponseProvidersPayme BillingPlansResponseProviders = "payme"
+)
+
+// Valid indicates whether the value is a known member of the BillingPlansResponseProviders enum.
+func (e BillingPlansResponseProviders) Valid() bool {
+	switch e {
+	case BillingPlansResponseProvidersClick:
+		return true
+	case BillingPlansResponseProvidersPayme:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BillingPlansResponseTrialDays.
+const (
+	BillingPlansResponseTrialDaysN7 BillingPlansResponseTrialDays = 7
+)
+
+// Valid indicates whether the value is a known member of the BillingPlansResponseTrialDays enum.
+func (e BillingPlansResponseTrialDays) Valid() bool {
+	switch e {
+	case BillingPlansResponseTrialDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CheckoutRequestPlan.
+const (
+	CheckoutRequestPlanMonthly CheckoutRequestPlan = "monthly"
+	CheckoutRequestPlanYearly  CheckoutRequestPlan = "yearly"
+)
+
+// Valid indicates whether the value is a known member of the CheckoutRequestPlan enum.
+func (e CheckoutRequestPlan) Valid() bool {
+	switch e {
+	case CheckoutRequestPlanMonthly:
+		return true
+	case CheckoutRequestPlanYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CheckoutRequestProvider.
+const (
+	CheckoutRequestProviderClick CheckoutRequestProvider = "click"
+	CheckoutRequestProviderPayme CheckoutRequestProvider = "payme"
+)
+
+// Valid indicates whether the value is a known member of the CheckoutRequestProvider enum.
+func (e CheckoutRequestProvider) Valid() bool {
+	switch e {
+	case CheckoutRequestProviderClick:
+		return true
+	case CheckoutRequestProviderPayme:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ClientErrorReportKind.
 const (
 	ClientErrorReportKindAndroidAnr    ClientErrorReportKind = "android_anr"
@@ -1352,10 +1535,14 @@ const (
 	NOTFOUND                 ErrorResponseCode = "NOT_FOUND"
 	PASSWORDRESETUNAVAILABLE ErrorResponseCode = "PASSWORD_RESET_UNAVAILABLE"
 	PAYLOADTOOLARGE          ErrorResponseCode = "PAYLOAD_TOO_LARGE"
+	PAYMENTUNAVAILABLE       ErrorResponseCode = "PAYMENT_UNAVAILABLE"
 	PHONECODEEXPIRED         ErrorResponseCode = "PHONE_CODE_EXPIRED"
 	PHONECODEINVALID         ErrorResponseCode = "PHONE_CODE_INVALID"
 	PHONEINUSE               ErrorResponseCode = "PHONE_IN_USE"
 	PHOTOQUALITYTOOLOW       ErrorResponseCode = "PHOTO_QUALITY_TOO_LOW"
+	PREMIUMREQUIRED          ErrorResponseCode = "PREMIUM_REQUIRED"
+	PURCHASEINUSE            ErrorResponseCode = "PURCHASE_IN_USE"
+	PURCHASEINVALID          ErrorResponseCode = "PURCHASE_INVALID"
 	RATELIMITED              ErrorResponseCode = "RATE_LIMITED"
 	REFRESHREUSED            ErrorResponseCode = "REFRESH_REUSED"
 	RESETTOKENINVALID        ErrorResponseCode = "RESET_TOKEN_INVALID"
@@ -1365,10 +1552,13 @@ const (
 	SESSIONREVOKED           ErrorResponseCode = "SESSION_REVOKED"
 	SKINNOTVISIBLE           ErrorResponseCode = "SKIN_NOT_VISIBLE"
 	SMSUNAVAILABLE           ErrorResponseCode = "SMS_UNAVAILABLE"
+	SUBSCRIPTIONACTIVE       ErrorResponseCode = "SUBSCRIPTION_ACTIVE"
+	TRIALALREADYUSED         ErrorResponseCode = "TRIAL_ALREADY_USED"
 	UNAUTHORIZED             ErrorResponseCode = "UNAUTHORIZED"
 	UNSUPPORTEDIMAGEFORMAT   ErrorResponseCode = "UNSUPPORTED_IMAGE_FORMAT"
 	UNSUPPORTEDMEDIATYPE     ErrorResponseCode = "UNSUPPORTED_MEDIA_TYPE"
 	VALIDATIONERROR          ErrorResponseCode = "VALIDATION_ERROR"
+	WARDROBELIMITREACHED     ErrorResponseCode = "WARDROBE_LIMIT_REACHED"
 )
 
 // Valid indicates whether the value is a known member of the ErrorResponseCode enum.
@@ -1422,6 +1612,8 @@ func (e ErrorResponseCode) Valid() bool {
 		return true
 	case PAYLOADTOOLARGE:
 		return true
+	case PAYMENTUNAVAILABLE:
+		return true
 	case PHONECODEEXPIRED:
 		return true
 	case PHONECODEINVALID:
@@ -1429,6 +1621,12 @@ func (e ErrorResponseCode) Valid() bool {
 	case PHONEINUSE:
 		return true
 	case PHOTOQUALITYTOOLOW:
+		return true
+	case PREMIUMREQUIRED:
+		return true
+	case PURCHASEINUSE:
+		return true
+	case PURCHASEINVALID:
 		return true
 	case RATELIMITED:
 		return true
@@ -1448,6 +1646,10 @@ func (e ErrorResponseCode) Valid() bool {
 		return true
 	case SMSUNAVAILABLE:
 		return true
+	case SUBSCRIPTIONACTIVE:
+		return true
+	case TRIALALREADYUSED:
+		return true
 	case UNAUTHORIZED:
 		return true
 	case UNSUPPORTEDIMAGEFORMAT:
@@ -1455,6 +1657,8 @@ func (e ErrorResponseCode) Valid() bool {
 	case UNSUPPORTEDMEDIATYPE:
 		return true
 	case VALIDATIONERROR:
+		return true
+	case WARDROBELIMITREACHED:
 		return true
 	default:
 		return false
@@ -1695,6 +1899,90 @@ func (e OutfitSaveRequestOccasion) Valid() bool {
 	case OutfitSaveRequestOccasionWedding:
 		return true
 	case OutfitSaveRequestOccasionWork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaymentOrderPlan.
+const (
+	PaymentOrderPlanMonthly PaymentOrderPlan = "monthly"
+	PaymentOrderPlanYearly  PaymentOrderPlan = "yearly"
+)
+
+// Valid indicates whether the value is a known member of the PaymentOrderPlan enum.
+func (e PaymentOrderPlan) Valid() bool {
+	switch e {
+	case PaymentOrderPlanMonthly:
+		return true
+	case PaymentOrderPlanYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaymentOrderProvider.
+const (
+	PaymentOrderProviderClick PaymentOrderProvider = "click"
+	PaymentOrderProviderPayme PaymentOrderProvider = "payme"
+)
+
+// Valid indicates whether the value is a known member of the PaymentOrderProvider enum.
+func (e PaymentOrderProvider) Valid() bool {
+	switch e {
+	case PaymentOrderProviderClick:
+		return true
+	case PaymentOrderProviderPayme:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PaymentOrderState.
+const (
+	PaymentOrderStateCancelled PaymentOrderState = "cancelled"
+	PaymentOrderStateExpired   PaymentOrderState = "expired"
+	PaymentOrderStatePaid      PaymentOrderState = "paid"
+	PaymentOrderStatePending   PaymentOrderState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the PaymentOrderState enum.
+func (e PaymentOrderState) Valid() bool {
+	switch e {
+	case PaymentOrderStateCancelled:
+		return true
+	case PaymentOrderStateExpired:
+		return true
+	case PaymentOrderStatePaid:
+		return true
+	case PaymentOrderStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PremiumFeature.
+const (
+	PremiumFeatureCalendar          PremiumFeature = "calendar"
+	PremiumFeatureColorProfile      PremiumFeature = "colorProfile"
+	PremiumFeatureUnlimitedWardrobe PremiumFeature = "unlimitedWardrobe"
+	PremiumFeatureWardrobeInsights  PremiumFeature = "wardrobeInsights"
+)
+
+// Valid indicates whether the value is a known member of the PremiumFeature enum.
+func (e PremiumFeature) Valid() bool {
+	switch e {
+	case PremiumFeatureCalendar:
+		return true
+	case PremiumFeatureColorProfile:
+		return true
+	case PremiumFeatureUnlimitedWardrobe:
+		return true
+	case PremiumFeatureWardrobeInsights:
 		return true
 	default:
 		return false
@@ -2025,6 +2313,24 @@ func (e RegisterRequestGuardianConsent) Valid() bool {
 	}
 }
 
+// Defines values for RestorePurchasesRequestPlatform.
+const (
+	RestorePurchasesRequestPlatformAndroid RestorePurchasesRequestPlatform = "android"
+	RestorePurchasesRequestPlatformIos     RestorePurchasesRequestPlatform = "ios"
+)
+
+// Valid indicates whether the value is a known member of the RestorePurchasesRequestPlatform enum.
+func (e RestorePurchasesRequestPlatform) Valid() bool {
+	switch e {
+	case RestorePurchasesRequestPlatformAndroid:
+		return true
+	case RestorePurchasesRequestPlatformIos:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StylistConversationMessageReplyState.
 const (
 	StylistConversationMessageReplyStateAnswered  StylistConversationMessageReplyState = "answered"
@@ -2061,6 +2367,114 @@ func (e StylistReplyState) Valid() bool {
 	case StylistReplyStateAnswering:
 		return true
 	case StylistReplyStateFailed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubscriptionEntitlementTier.
+const (
+	Free    SubscriptionEntitlementTier = "free"
+	Premium SubscriptionEntitlementTier = "premium"
+)
+
+// Valid indicates whether the value is a known member of the SubscriptionEntitlementTier enum.
+func (e SubscriptionEntitlementTier) Valid() bool {
+	switch e {
+	case Free:
+		return true
+	case Premium:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubscriptionEntitlementTrialDays.
+const (
+	SubscriptionEntitlementTrialDaysN7 SubscriptionEntitlementTrialDays = 7
+)
+
+// Valid indicates whether the value is a known member of the SubscriptionEntitlementTrialDays enum.
+func (e SubscriptionEntitlementTrialDays) Valid() bool {
+	switch e {
+	case SubscriptionEntitlementTrialDaysN7:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubscriptionPlan.
+const (
+	SubscriptionPlanMonthly SubscriptionPlan = "monthly"
+	SubscriptionPlanTrial   SubscriptionPlan = "trial"
+	SubscriptionPlanYearly  SubscriptionPlan = "yearly"
+)
+
+// Valid indicates whether the value is a known member of the SubscriptionPlan enum.
+func (e SubscriptionPlan) Valid() bool {
+	switch e {
+	case SubscriptionPlanMonthly:
+		return true
+	case SubscriptionPlanTrial:
+		return true
+	case SubscriptionPlanYearly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubscriptionSource.
+const (
+	SubscriptionSourceAppStore   SubscriptionSource = "app_store"
+	SubscriptionSourceClick      SubscriptionSource = "click"
+	SubscriptionSourceGooglePlay SubscriptionSource = "google_play"
+	SubscriptionSourcePayme      SubscriptionSource = "payme"
+	SubscriptionSourceTrial      SubscriptionSource = "trial"
+)
+
+// Valid indicates whether the value is a known member of the SubscriptionSource enum.
+func (e SubscriptionSource) Valid() bool {
+	switch e {
+	case SubscriptionSourceAppStore:
+		return true
+	case SubscriptionSourceClick:
+		return true
+	case SubscriptionSourceGooglePlay:
+		return true
+	case SubscriptionSourcePayme:
+		return true
+	case SubscriptionSourceTrial:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SubscriptionState.
+const (
+	SubscriptionStateActive   SubscriptionState = "active"
+	SubscriptionStateExpired  SubscriptionState = "expired"
+	SubscriptionStateNone     SubscriptionState = "none"
+	SubscriptionStateRefunded SubscriptionState = "refunded"
+	SubscriptionStateTrial    SubscriptionState = "trial"
+)
+
+// Valid indicates whether the value is a known member of the SubscriptionState enum.
+func (e SubscriptionState) Valid() bool {
+	switch e {
+	case SubscriptionStateActive:
+		return true
+	case SubscriptionStateExpired:
+		return true
+	case SubscriptionStateNone:
+		return true
+	case SubscriptionStateRefunded:
+		return true
+	case SubscriptionStateTrial:
 		return true
 	default:
 		return false
@@ -4058,6 +4472,75 @@ type AdminPasswordRequest struct {
 	NewPassword string `json:"newPassword"`
 }
 
+// AdminPayments defines model for AdminPayments.
+type AdminPayments struct {
+	Counts struct {
+		PremiumUsers int `json:"premiumUsers"`
+		Refunded     int `json:"refunded"`
+		TrialUsers   int `json:"trialUsers"`
+	} `json:"counts"`
+
+	// Enabled Payments are on now (the switch is on and both prices are set).
+	Enabled           bool `json:"enabled"`
+	FreeWardrobeItems int  `json:"freeWardrobeItems"`
+	Limits            struct {
+		Free    AdminTierLimits `json:"free"`
+		Premium AdminTierLimits `json:"premium"`
+	} `json:"limits"`
+	MonthlyTiyin nullable.Nullable[int] `json:"monthlyTiyin"`
+
+	// Policy Whether the settings in force are the saved ones (as the app policy's state).
+	Policy AdminPaymentsPolicy `json:"policy"`
+
+	// PremiumOnly true: Premium-only; false: for everyone.
+	PremiumOnly AdminPremiumOnly `json:"premiumOnly"`
+
+	// Providers Which payment ways the server has its keys for (never the keys).
+	Providers struct {
+		AppStore   bool `json:"appStore"`
+		Click      bool `json:"click"`
+		GooglePlay bool `json:"googlePlay"`
+		Payme      bool `json:"payme"`
+	} `json:"providers"`
+
+	// SwitchStored The switch is saved on (it takes effect only with both prices).
+	SwitchStored bool                   `json:"switchStored"`
+	TrialDays    AdminPaymentsTrialDays `json:"trialDays"`
+	YearlyTiyin  nullable.Nullable[int] `json:"yearlyTiyin"`
+}
+
+// AdminPaymentsPolicy Whether the settings in force are the saved ones (as the app policy's state).
+type AdminPaymentsPolicy string
+
+// AdminPaymentsTrialDays defines model for AdminPayments.TrialDays.
+type AdminPaymentsTrialDays int
+
+// AdminPaymentsFeaturesRequest true: Premium-only; false: for everyone.
+type AdminPaymentsFeaturesRequest = AdminPremiumOnly
+
+// AdminPaymentsLimitsRequest defines model for AdminPaymentsLimitsRequest.
+type AdminPaymentsLimitsRequest struct {
+	Free              AdminTierLimits `json:"free"`
+	FreeWardrobeItems int             `json:"freeWardrobeItems"`
+	Premium           AdminTierLimits `json:"premium"`
+}
+
+// AdminPaymentsPricesRequest Whole so‘m from 1 000 to 10 000 000, in tiyin (a multiple of 100).
+type AdminPaymentsPricesRequest struct {
+	MonthlyTiyin int `json:"monthlyTiyin"`
+	YearlyTiyin  int `json:"yearlyTiyin"`
+}
+
+// AdminPaymentsResponse defines model for AdminPaymentsResponse.
+type AdminPaymentsResponse struct {
+	Payments AdminPayments `json:"payments"`
+}
+
+// AdminPaymentsSwitchRequest defines model for AdminPaymentsSwitchRequest.
+type AdminPaymentsSwitchRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
 // AdminPeriodCount A count of the period and of the period before it (as the AI centre counts the periods).
 type AdminPeriodCount struct {
 	// Current In the period.
@@ -4095,6 +4578,14 @@ type AdminPlatformPolicyRequest struct {
 
 	// Status A platform's release state of latestVersion: not_released (Chiqarilmagan), in_review (Ko‘rib chiqilmoqda), rolling_out (Bosqichma-bosqich chiqarilmoqda), released (Chiqarilgan).
 	Status AdminAppReleaseStatus `json:"status"`
+}
+
+// AdminPremiumOnly true: Premium-only; false: for everyone.
+type AdminPremiumOnly struct {
+	Calendar          bool `json:"calendar"`
+	ColorProfile      bool `json:"colorProfile"`
+	UnlimitedWardrobe bool `json:"unlimitedWardrobe"`
+	WardrobeInsights  bool `json:"wardrobeInsights"`
 }
 
 // AdminProfile defines model for AdminProfile.
@@ -4204,6 +4695,50 @@ type AdminStoreSettingsRequest struct {
 	GooglePlay nullable.Nullable[string] `json:"googlePlay"`
 }
 
+// AdminSubscriptionEvent defines model for AdminSubscriptionEvent.
+type AdminSubscriptionEvent struct {
+	At     time.Time                    `json:"at"`
+	EndsAt nullable.Nullable[time.Time] `json:"endsAt"`
+	Kind   AdminSubscriptionEventKind   `json:"kind"`
+
+	// Source What gave the Premium: the free trial, a website payment (Click, Payme) or a store subscription.
+	Source SubscriptionSource `json:"source"`
+}
+
+// AdminSubscriptionEventKind defines model for AdminSubscriptionEvent.Kind.
+type AdminSubscriptionEventKind string
+
+// AdminSubscriptionList defines model for AdminSubscriptionList.
+type AdminSubscriptionList struct {
+	Page          int                           `json:"page"`
+	PageSize      AdminSubscriptionListPageSize `json:"pageSize"`
+	Subscriptions []AdminSubscriptionRow        `json:"subscriptions"`
+	Total         int                           `json:"total"`
+}
+
+// AdminSubscriptionListPageSize defines model for AdminSubscriptionList.PageSize.
+type AdminSubscriptionListPageSize int
+
+// AdminSubscriptionRow defines model for AdminSubscriptionRow.
+type AdminSubscriptionRow struct {
+	AutoRenew bool                      `json:"autoRenew"`
+	Email     nullable.Nullable[string] `json:"email"`
+	EndsAt    time.Time                 `json:"endsAt"`
+	Id        string                    `json:"id"`
+	Phone     nullable.Nullable[string] `json:"phone"`
+	Plan      SubscriptionPlan          `json:"plan"`
+
+	// Source What gave the Premium: the free trial, a website payment (Click, Payme) or a store subscription.
+	Source    SubscriptionSource     `json:"source"`
+	StartsAt  time.Time              `json:"startsAt"`
+	State     AdminSubscriptionState `json:"state"`
+	UpdatedAt time.Time              `json:"updatedAt"`
+	UserId    string                 `json:"userId"`
+}
+
+// AdminSubscriptionState defines model for AdminSubscriptionState.
+type AdminSubscriptionState string
+
 // AdminSupportSettingsRequest All three contacts; each trimmed, and empty or null clears it. Checked as the app's reading checks them.
 type AdminSupportSettingsRequest struct {
 	// Email The support e-mail address.
@@ -4305,6 +4840,14 @@ type AdminSystemStatus struct {
 // AdminSystemStatusAppPolicyPolicy ok: the policy in force was read with the last read; stale: the last read failed and the last good policy is in force; unavailable: no policy could be read since the server started, so nothing is refused and maintenance is off.
 type AdminSystemStatusAppPolicyPolicy string
 
+// AdminTierLimits defines model for AdminTierLimits.
+type AdminTierLimits struct {
+	ClothingAnalysis  int `json:"clothingAnalysis"`
+	ColorAnalysis     int `json:"colorAnalysis"`
+	OutfitExplanation int `json:"outfitExplanation"`
+	StylistChat       int `json:"stylistChat"`
+}
+
 // AdminUserBlock defines model for AdminUserBlock.
 type AdminUserBlock struct {
 	At time.Time `json:"at"`
@@ -4400,6 +4943,27 @@ type AdminUserRow struct {
 
 // AdminUserStatus Faol (active) or Bloklangan (blocked).
 type AdminUserStatus string
+
+// AdminUserSubscription defines model for AdminUserSubscription.
+type AdminUserSubscription struct {
+	AutoRenew bool                         `json:"autoRenew"`
+	EndsAt    nullable.Nullable[time.Time] `json:"endsAt"`
+
+	// Events The latest 50, newest first.
+	Events  []AdminSubscriptionEvent              `json:"events"`
+	Plan    nullable.Nullable[SubscriptionPlan]   `json:"plan"`
+	Premium bool                                  `json:"premium"`
+	Source  nullable.Nullable[SubscriptionSource] `json:"source"`
+
+	// State none: never had Premium; trial: in the free trial; active: paid Premium running; expired: the last Premium ended by time; refunded: the last Premium was taken back (a refund or the store's revocation).
+	State     SubscriptionState `json:"state"`
+	TrialUsed bool              `json:"trialUsed"`
+}
+
+// AdminUserSubscriptionResponse defines model for AdminUserSubscriptionResponse.
+type AdminUserSubscriptionResponse struct {
+	Subscription AdminUserSubscription `json:"subscription"`
+}
 
 // AdminWardrobeBucket defines model for AdminWardrobeBucket.
 type AdminWardrobeBucket struct {
@@ -4628,10 +5192,37 @@ type AppVersionResponse struct {
 	StoreUrl nullable.Nullable[string] `json:"storeUrl,omitempty"`
 }
 
+// ApplePurchaseRequest defines model for ApplePurchaseRequest.
+type ApplePurchaseRequest struct {
+	// SignedTransaction StoreKit 2's jwsRepresentation of the transaction.
+	SignedTransaction string `json:"signedTransaction"`
+}
+
 // AuthResponse defines model for AuthResponse.
 type AuthResponse struct {
 	union json.RawMessage
 }
+
+// BillingPlansResponse What the website sells (B11). Never read by the app.
+type BillingPlansResponse struct {
+	Enabled bool `json:"enabled"`
+
+	// MonthlyTiyin The monthly price in tiyin (so‘m × 100); null while payments are off.
+	MonthlyTiyin    nullable.Nullable[int]                `json:"monthlyTiyin"`
+	PremiumFeatures []PremiumFeature                      `json:"premiumFeatures"`
+	PremiumLimits   nullable.Nullable[SubscriptionLimits] `json:"premiumLimits"`
+
+	// Providers The payment ways the server is configured for; empty while payments are off.
+	Providers   []BillingPlansResponseProviders `json:"providers"`
+	TrialDays   BillingPlansResponseTrialDays   `json:"trialDays"`
+	YearlyTiyin nullable.Nullable[int]          `json:"yearlyTiyin"`
+}
+
+// BillingPlansResponseProviders defines model for BillingPlansResponse.Providers.
+type BillingPlansResponseProviders string
+
+// BillingPlansResponseTrialDays defines model for BillingPlansResponse.TrialDays.
+type BillingPlansResponseTrialDays int
 
 // CalendarDay defines model for CalendarDay.
 type CalendarDay struct {
@@ -4659,6 +5250,26 @@ type CalendarDayResponse struct {
 // CalendarResponse defines model for CalendarResponse.
 type CalendarResponse struct {
 	Days []CalendarDay `json:"days"`
+}
+
+// CheckoutRequest defines model for CheckoutRequest.
+type CheckoutRequest struct {
+	Plan     CheckoutRequestPlan     `json:"plan"`
+	Provider CheckoutRequestProvider `json:"provider"`
+}
+
+// CheckoutRequestPlan defines model for CheckoutRequest.Plan.
+type CheckoutRequestPlan string
+
+// CheckoutRequestProvider defines model for CheckoutRequest.Provider.
+type CheckoutRequestProvider string
+
+// CheckoutResponse defines model for CheckoutResponse.
+type CheckoutResponse struct {
+	Order PaymentOrder `json:"order"`
+
+	// PaymentUrl Click's or Payme's checkout page; the website sends the browser there.
+	PaymentUrl string `json:"paymentUrl"`
 }
 
 // ClientErrorReport defines model for ClientErrorReport.
@@ -4825,6 +5436,13 @@ type ErrorResponse struct {
 
 // ErrorResponseCode defines model for ErrorResponse.Code.
 type ErrorResponseCode string
+
+// GooglePurchaseRequest defines model for GooglePurchaseRequest.
+type GooglePurchaseRequest struct {
+	// ProductId The subscription's product id (storeProducts.googlePlaySubscriptionId).
+	ProductId     string `json:"productId"`
+	PurchaseToken string `json:"purchaseToken"`
+}
 
 // HealthResponse defines model for HealthResponse.
 type HealthResponse struct {
@@ -5288,6 +5906,36 @@ type PasswordResetRequest struct {
 	Token string `json:"token"`
 }
 
+// PaymentOrder defines model for PaymentOrder.
+type PaymentOrder struct {
+	AmountTiyin int                          `json:"amountTiyin"`
+	CreatedAt   time.Time                    `json:"createdAt"`
+	Id          string                       `json:"id"`
+	PaidAt      nullable.Nullable[time.Time] `json:"paidAt"`
+	Plan        PaymentOrderPlan             `json:"plan"`
+
+	// PremiumEndsAt When the caller's Premium ends now (null: none).
+	PremiumEndsAt nullable.Nullable[time.Time] `json:"premiumEndsAt"`
+	Provider      PaymentOrderProvider         `json:"provider"`
+
+	// State expired: not paid in time (Click 24 hours, Payme 12).
+	State PaymentOrderState `json:"state"`
+}
+
+// PaymentOrderPlan defines model for PaymentOrder.Plan.
+type PaymentOrderPlan string
+
+// PaymentOrderProvider defines model for PaymentOrder.Provider.
+type PaymentOrderProvider string
+
+// PaymentOrderState expired: not paid in time (Click 24 hours, Payme 12).
+type PaymentOrderState string
+
+// PaymentOrderResponse defines model for PaymentOrderResponse.
+type PaymentOrderResponse struct {
+	Order PaymentOrder `json:"order"`
+}
+
 // PhoneCodeRequest defines model for PhoneCodeRequest.
 type PhoneCodeRequest struct {
 	// Phone An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: "Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting."
@@ -5336,6 +5984,9 @@ type PreferencesRow struct {
 	Language string `json:"language"`
 	UserId   string `json:"userId"`
 }
+
+// PremiumFeature A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar.
+type PremiumFeature string
 
 // ProfilePatchRequest defines model for ProfilePatchRequest.
 type ProfilePatchRequest struct {
@@ -5480,6 +6131,31 @@ type RegisterRequest struct {
 // RegisterRequestGuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
 type RegisterRequestGuardianConsent bool
 
+// RestorePurchase One purchase: productId and purchaseToken on Android, signedTransaction on iOS.
+type RestorePurchase struct {
+	ProductId         *string `json:"productId,omitempty"`
+	PurchaseToken     *string `json:"purchaseToken,omitempty"`
+	SignedTransaction *string `json:"signedTransaction,omitempty"`
+}
+
+// RestorePurchasesRequest defines model for RestorePurchasesRequest.
+type RestorePurchasesRequest struct {
+	Platform  RestorePurchasesRequestPlatform `json:"platform"`
+	Purchases []RestorePurchase               `json:"purchases"`
+}
+
+// RestorePurchasesRequestPlatform defines model for RestorePurchasesRequest.Platform.
+type RestorePurchasesRequestPlatform string
+
+// RestorePurchasesResponse defines model for RestorePurchasesResponse.
+type RestorePurchasesResponse struct {
+	// Restored Purchases that hold Premium now.
+	Restored int `json:"restored"`
+
+	// Subscription The caller's Premium (B11). While paymentsEnabled is false nothing differs from before: tier free, today's limits, nothing locked, nothing to sell. It names no price and no website link: the app sells only through its store.
+	Subscription SubscriptionEntitlement `json:"subscription"`
+}
+
 // SessionUser defines model for SessionUser.
 type SessionUser struct {
 	// Email null for an account made by phone sign-in (B9), which has no e-mail
@@ -5489,6 +6165,22 @@ type SessionUser struct {
 
 	// Phone The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner.
 	Phone nullable.Nullable[string] `json:"phone"`
+}
+
+// StorePlanIds A store's id for each plan: Google Play's base plan ids of the subscription, or the App Store's product ids.
+type StorePlanIds struct {
+	Monthly string `json:"monthly"`
+	Yearly  string `json:"yearly"`
+}
+
+// StoreProducts The store products the app sells Premium as (set up in the stores' consoles with these ids).
+type StoreProducts struct {
+	// AppStoreProductIds A store's id for each plan: Google Play's base plan ids of the subscription, or the App Store's product ids.
+	AppStoreProductIds StorePlanIds `json:"appStoreProductIds"`
+
+	// GooglePlayBasePlans A store's id for each plan: Google Play's base plan ids of the subscription, or the App Store's product ids.
+	GooglePlayBasePlans      StorePlanIds `json:"googlePlayBasePlans"`
+	GooglePlaySubscriptionId string       `json:"googlePlaySubscriptionId"`
 }
 
 // StylistChatRequest defines model for StylistChatRequest.
@@ -5576,6 +6268,78 @@ type StylistUserMessage struct {
 	// ReplyState The state of the answer to a user's message: answering (the stylist is preparing it; poll the conversation), answered (the answer follows the message), failed (the stylist could not answer after the worker's attempts; the day's unit was given back; POST /api/v1/stylist/messages/{id}/retry answers it again while it is the conversation's last message)
 	ReplyState StylistReplyState `json:"replyState"`
 }
+
+// SubscriptionEntitlement The caller's Premium (B11). While paymentsEnabled is false nothing differs from before: tier free, today's limits, nothing locked, nothing to sell. It names no price and no website link: the app sells only through its store.
+type SubscriptionEntitlement struct {
+	// AutoRenew A store subscription that will renew by itself.
+	AutoRenew bool `json:"autoRenew"`
+
+	// EndsAt When the Premium running now ends (queued paid periods included), or when the last one ended; null for none.
+	EndsAt nullable.Nullable[time.Time] `json:"endsAt"`
+
+	// Limits Daily AI limits per kind (calls a Tashkent day) and how many wardrobe items can be added.
+	Limits SubscriptionLimits `json:"limits"`
+
+	// LockedFeatures Features the caller cannot use now (each refused with PREMIUM_REQUIRED or, for the wardrobe, WARDROBE_LIMIT_REACHED).
+	LockedFeatures []PremiumFeature `json:"lockedFeatures"`
+
+	// PaymentsEnabled The admin panel's payments switch is on: show the paywall.
+	PaymentsEnabled bool                                `json:"paymentsEnabled"`
+	Plan            nullable.Nullable[SubscriptionPlan] `json:"plan"`
+
+	// PremiumFeatures Features only Premium has now; empty while payments are off.
+	PremiumFeatures []PremiumFeature `json:"premiumFeatures"`
+
+	// PremiumLimits What Premium gives (the paywall shows it); null while payments are off.
+	PremiumLimits nullable.Nullable[SubscriptionLimits] `json:"premiumLimits"`
+	Source        nullable.Nullable[SubscriptionSource] `json:"source"`
+
+	// State none: never had Premium; trial: in the free trial; active: paid Premium running; expired: the last Premium ended by time; refunded: the last Premium was taken back (a refund or the store's revocation).
+	State SubscriptionState `json:"state"`
+
+	// StoreAccountToken Give it to the store with every purchase: Google Play's obfuscatedAccountId, StoreKit's appAccountToken. A purchase made with another account's token is refused.
+	StoreAccountToken openapi_types.UUID `json:"storeAccountToken"`
+
+	// StoreProducts The store products the app sells Premium as (set up in the stores' consoles with these ids).
+	StoreProducts StoreProducts               `json:"storeProducts"`
+	Tier          SubscriptionEntitlementTier `json:"tier"`
+
+	// TrialAvailable POST /api/v1/subscription/trial would start the trial now.
+	TrialAvailable bool                             `json:"trialAvailable"`
+	TrialDays      SubscriptionEntitlementTrialDays `json:"trialDays"`
+}
+
+// SubscriptionEntitlementTier defines model for SubscriptionEntitlement.Tier.
+type SubscriptionEntitlementTier string
+
+// SubscriptionEntitlementTrialDays defines model for SubscriptionEntitlement.TrialDays.
+type SubscriptionEntitlementTrialDays int
+
+// SubscriptionLimits Daily AI limits per kind (calls a Tashkent day) and how many wardrobe items can be added.
+type SubscriptionLimits struct {
+	ClothingAnalysis  int `json:"clothingAnalysis"`
+	ColorAnalysis     int `json:"colorAnalysis"`
+	OutfitExplanation int `json:"outfitExplanation"`
+	StylistChat       int `json:"stylistChat"`
+
+	// WardrobeItems The tier's wardrobe limit; null when the tier has none (the wardrobe's own maximum of 1000 items still holds).
+	WardrobeItems nullable.Nullable[int] `json:"wardrobeItems"`
+}
+
+// SubscriptionPlan defines model for SubscriptionPlan.
+type SubscriptionPlan string
+
+// SubscriptionResponse defines model for SubscriptionResponse.
+type SubscriptionResponse struct {
+	// Subscription The caller's Premium (B11). While paymentsEnabled is false nothing differs from before: tier free, today's limits, nothing locked, nothing to sell. It names no price and no website link: the app sells only through its store.
+	Subscription SubscriptionEntitlement `json:"subscription"`
+}
+
+// SubscriptionSource What gave the Premium: the free trial, a website payment (Click, Payme) or a store subscription.
+type SubscriptionSource string
+
+// SubscriptionState none: never had Premium; trial: in the free trial; active: paid Premium running; expired: the last Premium ended by time; refunded: the last Premium was taken back (a refund or the store's revocation).
+type SubscriptionState string
 
 // WardrobeItem defines model for WardrobeItem.
 type WardrobeItem struct {
@@ -5671,8 +6435,11 @@ type WardrobePatchResponse struct {
 
 // WardrobeStats defines model for WardrobeStats.
 type WardrobeStats struct {
-	// Balance null below balanceMinItems items
+	// Balance null below balanceMinItems items, or while balanceLocked
 	Balance nullable.Nullable[WardrobeStatsBalance] `json:"balance"`
+
+	// BalanceLocked The balance and its tips are Premium-only for the caller (B11); balance is then null. Always sent by this server; optional so that a client generated before B11 still reads the answer (missing reads as false).
+	BalanceLocked *bool `json:"balanceLocked,omitempty"`
 
 	// BalanceMinItems The fewest items that get a balance score
 	BalanceMinItems int `json:"balanceMinItems"`
@@ -5888,6 +6655,16 @@ type GetAdminOutfitStatisticsParams struct {
 // GetAdminOutfitStatisticsParamsPeriod defines parameters for GetAdminOutfitStatistics.
 type GetAdminOutfitStatisticsParamsPeriod string
 
+// ListAdminSubscriptionsParams defines parameters for ListAdminSubscriptions.
+type ListAdminSubscriptionsParams struct {
+	// State Only grants in this state; leave it out for every state.
+	State *AdminSubscriptionState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Source Only grants from this source.
+	Source *SubscriptionSource `form:"source,omitempty" json:"source,omitempty"`
+	Page   *int                `form:"page,omitempty" json:"page,omitempty"`
+}
+
 // ListAdminUsersParams defines parameters for ListAdminUsers.
 type ListAdminUsersParams struct {
 	// Search Part of the e-mail, matched in any case and literally (no wildcards); at least 3 characters after surrounding spaces are trimmed. Leave it out for no search.
@@ -6034,6 +6811,18 @@ type AdminLoginJSONRequestBody = AdminLoginRequest
 // ChangeAdminPasswordJSONRequestBody defines body for ChangeAdminPassword for application/json ContentType.
 type ChangeAdminPasswordJSONRequestBody = AdminPasswordRequest
 
+// PutAdminPaymentsFeaturesJSONRequestBody defines body for PutAdminPaymentsFeatures for application/json ContentType.
+type PutAdminPaymentsFeaturesJSONRequestBody = AdminPaymentsFeaturesRequest
+
+// PutAdminPaymentsLimitsJSONRequestBody defines body for PutAdminPaymentsLimits for application/json ContentType.
+type PutAdminPaymentsLimitsJSONRequestBody = AdminPaymentsLimitsRequest
+
+// PutAdminPaymentsPricesJSONRequestBody defines body for PutAdminPaymentsPrices for application/json ContentType.
+type PutAdminPaymentsPricesJSONRequestBody = AdminPaymentsPricesRequest
+
+// PutAdminPaymentsSwitchJSONRequestBody defines body for PutAdminPaymentsSwitch for application/json ContentType.
+type PutAdminPaymentsSwitchJSONRequestBody = AdminPaymentsSwitchRequest
+
 // PutAdminAiBudgetSettingsJSONRequestBody defines body for PutAdminAiBudgetSettings for application/json ContentType.
 type PutAdminAiBudgetSettingsJSONRequestBody = AdminAiBudgetSettingsRequest
 
@@ -6100,6 +6889,9 @@ type RegisterJSONRequestBody = RegisterRequest
 // RequestRegisterCodeJSONRequestBody defines body for RequestRegisterCode for application/json ContentType.
 type RequestRegisterCodeJSONRequestBody = RegisterCodeRequest
 
+// StartBillingCheckoutJSONRequestBody defines body for StartBillingCheckout for application/json ContentType.
+type StartBillingCheckoutJSONRequestBody = CheckoutRequest
+
 // SetCalendarDayJSONRequestBody defines body for SetCalendarDay for application/json ContentType.
 type SetCalendarDayJSONRequestBody = CalendarDayRequest
 
@@ -6138,6 +6930,15 @@ type VerifyPhoneLinkJSONRequestBody = PhoneLinkVerifyRequest
 
 // StylistChatJSONRequestBody defines body for StylistChat for application/json ContentType.
 type StylistChatJSONRequestBody = StylistChatRequest
+
+// SubmitApplePurchaseJSONRequestBody defines body for SubmitApplePurchase for application/json ContentType.
+type SubmitApplePurchaseJSONRequestBody = ApplePurchaseRequest
+
+// SubmitGooglePurchaseJSONRequestBody defines body for SubmitGooglePurchase for application/json ContentType.
+type SubmitGooglePurchaseJSONRequestBody = GooglePurchaseRequest
+
+// RestorePurchasesJSONRequestBody defines body for RestorePurchases for application/json ContentType.
+type RestorePurchasesJSONRequestBody = RestorePurchasesRequest
 
 // CreateWardrobeItemMultipartRequestBody defines body for CreateWardrobeItem for multipart/form-data ContentType.
 type CreateWardrobeItemMultipartRequestBody CreateWardrobeItemMultipartBody
@@ -6451,6 +7252,21 @@ type ServerInterface interface {
 	// GetAdminOutfitStatistics Outfit statistics
 	// (GET /api/admin/v1/outfits)
 	GetAdminOutfitStatistics(w http.ResponseWriter, r *http.Request, params GetAdminOutfitStatisticsParams)
+	// GetAdminPayments The payments' settings, payment ways and counts
+	// (GET /api/admin/v1/payments)
+	GetAdminPayments(w http.ResponseWriter, r *http.Request)
+	// PutAdminPaymentsFeatures Save which features are Premium-only
+	// (PUT /api/admin/v1/payments/features)
+	PutAdminPaymentsFeatures(w http.ResponseWriter, r *http.Request)
+	// PutAdminPaymentsLimits Save the limits per tier
+	// (PUT /api/admin/v1/payments/limits)
+	PutAdminPaymentsLimits(w http.ResponseWriter, r *http.Request)
+	// PutAdminPaymentsPrices Save the website's prices
+	// (PUT /api/admin/v1/payments/prices)
+	PutAdminPaymentsPrices(w http.ResponseWriter, r *http.Request)
+	// PutAdminPaymentsSwitch Turn payments on or off
+	// (PUT /api/admin/v1/payments/switch)
+	PutAdminPaymentsSwitch(w http.ResponseWriter, r *http.Request)
 	// GetAdminSettings Settings
 	// (GET /api/admin/v1/settings)
 	GetAdminSettings(w http.ResponseWriter, r *http.Request)
@@ -6481,6 +7297,9 @@ type ServerInterface interface {
 	// GetAdminStatus The system status
 	// (GET /api/admin/v1/status)
 	GetAdminStatus(w http.ResponseWriter, r *http.Request)
+	// ListAdminSubscriptions The grants of Premium, newest change first, 25 a page
+	// (GET /api/admin/v1/subscriptions)
+	ListAdminSubscriptions(w http.ResponseWriter, r *http.Request, params ListAdminSubscriptionsParams)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams)
@@ -6493,6 +7312,9 @@ type ServerInterface interface {
 	// DeleteAdminUser Delete a user's account (Super Admin)
 	// (POST /api/admin/v1/users/{id}/delete)
 	DeleteAdminUser(w http.ResponseWriter, r *http.Request, id string)
+	// GetAdminUserSubscription A user's Premium and its history
+	// (GET /api/admin/v1/users/{id}/subscription)
+	GetAdminUserSubscription(w http.ResponseWriter, r *http.Request, id string)
 	// UnblockAdminUser Unblock a user
 	// (POST /api/admin/v1/users/{id}/unblock)
 	UnblockAdminUser(w http.ResponseWriter, r *http.Request, id string)
@@ -6553,6 +7375,15 @@ type ServerInterface interface {
 	// RequestRegisterCode E-mail a six-digit code to an address before registering with it
 	// (POST /api/v1/auth/register/code)
 	RequestRegisterCode(w http.ResponseWriter, r *http.Request)
+	// StartBillingCheckout Start a website payment
+	// (POST /api/v1/billing/checkout)
+	StartBillingCheckout(w http.ResponseWriter, r *http.Request)
+	// GetBillingOrder One of the caller's website orders
+	// (GET /api/v1/billing/orders/{id})
+	GetBillingOrder(w http.ResponseWriter, r *http.Request, id string)
+	// GetBillingPlans What the website sells: prices, trial, Premium features, payment ways
+	// (GET /api/v1/billing/plans)
+	GetBillingPlans(w http.ResponseWriter, r *http.Request)
 	// GetCalendar The caller's outfit calendar: the days with an outfit, planned or worn (docs/plan/G3.md)
 	// (GET /api/v1/calendar)
 	GetCalendar(w http.ResponseWriter, r *http.Request, params GetCalendarParams)
@@ -6637,6 +7468,21 @@ type ServerInterface interface {
 	// RetryStylistMessage Answer a failed message again: the conversation's last message whose answer failed; takes a unit of the day's stylist messages (none for the development mock). Nothing changes on a refusal.
 	// (POST /api/v1/stylist/messages/{id}/retry)
 	RetryStylistMessage(w http.ResponseWriter, r *http.Request, id string)
+	// GetSubscription The caller's Premium, limits and locked features
+	// (GET /api/v1/subscription)
+	GetSubscription(w http.ResponseWriter, r *http.Request)
+	// SubmitApplePurchase Verify an App Store subscription transaction and apply it
+	// (POST /api/v1/subscription/apple)
+	SubmitApplePurchase(w http.ResponseWriter, r *http.Request)
+	// SubmitGooglePurchase Verify a Google Play subscription purchase and apply it
+	// (POST /api/v1/subscription/google)
+	SubmitGooglePurchase(w http.ResponseWriter, r *http.Request)
+	// RestorePurchases Restore the store purchases on this phone
+	// (POST /api/v1/subscription/restore)
+	RestorePurchases(w http.ResponseWriter, r *http.Request)
+	// StartSubscriptionTrial Start the 7-day free trial
+	// (POST /api/v1/subscription/trial)
+	StartSubscriptionTrial(w http.ResponseWriter, r *http.Request)
 	// ListWardrobeItems Wardrobe items, newest first (cursor pagination)
 	// (GET /api/v1/wardrobe/items)
 	ListWardrobeItems(w http.ResponseWriter, r *http.Request, params ListWardrobeItemsParams)
@@ -7285,6 +8131,76 @@ func (siw *ServerInterfaceWrapper) GetAdminOutfitStatistics(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// GetAdminPayments operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminPayments(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminPayments(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminPaymentsFeatures operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminPaymentsFeatures(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminPaymentsFeatures(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminPaymentsLimits operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminPaymentsLimits(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminPaymentsLimits(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminPaymentsPrices operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminPaymentsPrices(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminPaymentsPrices(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutAdminPaymentsSwitch operation middleware
+func (siw *ServerInterfaceWrapper) PutAdminPaymentsSwitch(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutAdminPaymentsSwitch(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetAdminSettings operation middleware
 func (siw *ServerInterfaceWrapper) GetAdminSettings(w http.ResponseWriter, r *http.Request) {
 
@@ -7416,6 +8332,65 @@ func (siw *ServerInterfaceWrapper) GetAdminStatus(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAdminStatus(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminSubscriptions operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminSubscriptions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminSubscriptionsParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "source" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "source", r.URL.Query(), &params.Source, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "source"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminSubscriptions(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -7566,6 +8541,32 @@ func (siw *ServerInterfaceWrapper) DeleteAdminUser(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteAdminUser(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminUserSubscription operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminUserSubscription(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminUserSubscription(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8012,6 +9013,60 @@ func (siw *ServerInterfaceWrapper) RequestRegisterCode(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RequestRegisterCode(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartBillingCheckout operation middleware
+func (siw *ServerInterfaceWrapper) StartBillingCheckout(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartBillingCheckout(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBillingOrder operation middleware
+func (siw *ServerInterfaceWrapper) GetBillingOrder(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBillingOrder(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBillingPlans operation middleware
+func (siw *ServerInterfaceWrapper) GetBillingPlans(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBillingPlans(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8611,6 +9666,76 @@ func (siw *ServerInterfaceWrapper) RetryStylistMessage(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// GetSubscription operation middleware
+func (siw *ServerInterfaceWrapper) GetSubscription(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSubscription(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitApplePurchase operation middleware
+func (siw *ServerInterfaceWrapper) SubmitApplePurchase(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitApplePurchase(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SubmitGooglePurchase operation middleware
+func (siw *ServerInterfaceWrapper) SubmitGooglePurchase(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SubmitGooglePurchase(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestorePurchases operation middleware
+func (siw *ServerInterfaceWrapper) RestorePurchases(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestorePurchases(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartSubscriptionTrial operation middleware
+func (siw *ServerInterfaceWrapper) StartSubscriptionTrial(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartSubscriptionTrial(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWardrobeItems operation middleware
 func (siw *ServerInterfaceWrapper) ListWardrobeItems(w http.ResponseWriter, r *http.Request) {
 
@@ -9102,6 +10227,21 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai-reports", wrapper.ListAdminAiReports)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai-reports/{id}", wrapper.GetAdminAiReport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/ai-reports/{id}/review", wrapper.ReviewAdminAiReport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/subscription", wrapper.GetSubscription)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/subscription/trial", wrapper.StartSubscriptionTrial)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/subscription/google", wrapper.SubmitGooglePurchase)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/subscription/apple", wrapper.SubmitApplePurchase)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/subscription/restore", wrapper.RestorePurchases)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/billing/plans", wrapper.GetBillingPlans)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/billing/checkout", wrapper.StartBillingCheckout)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/billing/orders/{id}", wrapper.GetBillingOrder)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/payments", wrapper.GetAdminPayments)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/switch", wrapper.PutAdminPaymentsSwitch)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/prices", wrapper.PutAdminPaymentsPrices)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/limits", wrapper.PutAdminPaymentsLimits)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/features", wrapper.PutAdminPaymentsFeatures)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/subscriptions", wrapper.ListAdminSubscriptions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users/{id}/subscription", wrapper.GetAdminUserSubscription)
 
 	return m
 }
@@ -11193,6 +12333,519 @@ func (response GetAdminOutfitStatistics500JSONResponse) VisitGetAdminOutfitStati
 	return err
 }
 
+type GetAdminPaymentsRequestObject struct {
+}
+
+type GetAdminPaymentsResponseObject interface {
+	VisitGetAdminPaymentsResponse(w http.ResponseWriter) error
+}
+
+type GetAdminPayments200JSONResponse AdminPaymentsResponse
+
+func (response GetAdminPayments200JSONResponse) VisitGetAdminPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminPayments401JSONResponse ErrorResponse
+
+func (response GetAdminPayments401JSONResponse) VisitGetAdminPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminPayments500JSONResponse ErrorResponse
+
+func (response GetAdminPayments500JSONResponse) VisitGetAdminPaymentsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsFeaturesRequestObject struct {
+	Body *PutAdminPaymentsFeaturesJSONRequestBody
+}
+
+type PutAdminPaymentsFeaturesResponseObject interface {
+	VisitPutAdminPaymentsFeaturesResponse(w http.ResponseWriter) error
+}
+
+type PutAdminPaymentsFeatures200JSONResponse AdminPaymentsResponse
+
+func (response PutAdminPaymentsFeatures200JSONResponse) VisitPutAdminPaymentsFeaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsFeatures400JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsFeatures400JSONResponse) VisitPutAdminPaymentsFeaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsFeatures401JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsFeatures401JSONResponse) VisitPutAdminPaymentsFeaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsFeatures403JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsFeatures403JSONResponse) VisitPutAdminPaymentsFeaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsFeatures413JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsFeatures413JSONResponse) VisitPutAdminPaymentsFeaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsFeatures429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminPaymentsFeatures429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminPaymentsFeatures429ResponseHeaders
+}
+
+func (response PutAdminPaymentsFeatures429JSONResponse) VisitPutAdminPaymentsFeaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsFeatures500JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsFeatures500JSONResponse) VisitPutAdminPaymentsFeaturesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsLimitsRequestObject struct {
+	Body *PutAdminPaymentsLimitsJSONRequestBody
+}
+
+type PutAdminPaymentsLimitsResponseObject interface {
+	VisitPutAdminPaymentsLimitsResponse(w http.ResponseWriter) error
+}
+
+type PutAdminPaymentsLimits200JSONResponse AdminPaymentsResponse
+
+func (response PutAdminPaymentsLimits200JSONResponse) VisitPutAdminPaymentsLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsLimits400JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsLimits400JSONResponse) VisitPutAdminPaymentsLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsLimits401JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsLimits401JSONResponse) VisitPutAdminPaymentsLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsLimits403JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsLimits403JSONResponse) VisitPutAdminPaymentsLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsLimits413JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsLimits413JSONResponse) VisitPutAdminPaymentsLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsLimits429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminPaymentsLimits429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminPaymentsLimits429ResponseHeaders
+}
+
+func (response PutAdminPaymentsLimits429JSONResponse) VisitPutAdminPaymentsLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsLimits500JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsLimits500JSONResponse) VisitPutAdminPaymentsLimitsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsPricesRequestObject struct {
+	Body *PutAdminPaymentsPricesJSONRequestBody
+}
+
+type PutAdminPaymentsPricesResponseObject interface {
+	VisitPutAdminPaymentsPricesResponse(w http.ResponseWriter) error
+}
+
+type PutAdminPaymentsPrices200JSONResponse AdminPaymentsResponse
+
+func (response PutAdminPaymentsPrices200JSONResponse) VisitPutAdminPaymentsPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsPrices400JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsPrices400JSONResponse) VisitPutAdminPaymentsPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsPrices401JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsPrices401JSONResponse) VisitPutAdminPaymentsPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsPrices403JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsPrices403JSONResponse) VisitPutAdminPaymentsPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsPrices413JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsPrices413JSONResponse) VisitPutAdminPaymentsPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsPrices429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminPaymentsPrices429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminPaymentsPrices429ResponseHeaders
+}
+
+func (response PutAdminPaymentsPrices429JSONResponse) VisitPutAdminPaymentsPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsPrices500JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsPrices500JSONResponse) VisitPutAdminPaymentsPricesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsSwitchRequestObject struct {
+	Body *PutAdminPaymentsSwitchJSONRequestBody
+}
+
+type PutAdminPaymentsSwitchResponseObject interface {
+	VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error
+}
+
+type PutAdminPaymentsSwitch200JSONResponse AdminPaymentsResponse
+
+func (response PutAdminPaymentsSwitch200JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsSwitch400JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsSwitch400JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsSwitch401JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsSwitch401JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsSwitch403JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsSwitch403JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsSwitch413JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsSwitch413JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsSwitch429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type PutAdminPaymentsSwitch429JSONResponse struct {
+	Body    ErrorResponse
+	Headers PutAdminPaymentsSwitch429ResponseHeaders
+}
+
+func (response PutAdminPaymentsSwitch429JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutAdminPaymentsSwitch500JSONResponse ErrorResponse
+
+func (response PutAdminPaymentsSwitch500JSONResponse) VisitPutAdminPaymentsSwitchResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetAdminSettingsRequestObject struct {
 }
 
@@ -12219,6 +13872,70 @@ func (response GetAdminStatus500JSONResponse) VisitGetAdminStatusResponse(w http
 	return err
 }
 
+type ListAdminSubscriptionsRequestObject struct {
+	Params ListAdminSubscriptionsParams
+}
+
+type ListAdminSubscriptionsResponseObject interface {
+	VisitListAdminSubscriptionsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminSubscriptions200JSONResponse AdminSubscriptionList
+
+func (response ListAdminSubscriptions200JSONResponse) VisitListAdminSubscriptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminSubscriptions400JSONResponse ErrorResponse
+
+func (response ListAdminSubscriptions400JSONResponse) VisitListAdminSubscriptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminSubscriptions401JSONResponse ErrorResponse
+
+func (response ListAdminSubscriptions401JSONResponse) VisitListAdminSubscriptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminSubscriptions500JSONResponse ErrorResponse
+
+func (response ListAdminSubscriptions500JSONResponse) VisitListAdminSubscriptionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListAdminUsersRequestObject struct {
 	Params ListAdminUsersParams
 }
@@ -12681,6 +14398,84 @@ func (response DeleteAdminUser503JSONResponse) VisitDeleteAdminUserResponse(w ht
 		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
 	}
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUserSubscriptionRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetAdminUserSubscriptionResponseObject interface {
+	VisitGetAdminUserSubscriptionResponse(w http.ResponseWriter) error
+}
+
+type GetAdminUserSubscription200JSONResponse AdminUserSubscriptionResponse
+
+func (response GetAdminUserSubscription200JSONResponse) VisitGetAdminUserSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUserSubscription400JSONResponse ErrorResponse
+
+func (response GetAdminUserSubscription400JSONResponse) VisitGetAdminUserSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUserSubscription401JSONResponse ErrorResponse
+
+func (response GetAdminUserSubscription401JSONResponse) VisitGetAdminUserSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUserSubscription404JSONResponse ErrorResponse
+
+func (response GetAdminUserSubscription404JSONResponse) VisitGetAdminUserSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminUserSubscription500JSONResponse ErrorResponse
+
+func (response GetAdminUserSubscription500JSONResponse) VisitGetAdminUserSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -15044,6 +16839,263 @@ func (response RequestRegisterCode503JSONResponse) VisitRequestRegisterCodeRespo
 		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
 	}
 	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBillingCheckoutRequestObject struct {
+	Body *StartBillingCheckoutJSONRequestBody
+}
+
+type StartBillingCheckoutResponseObject interface {
+	VisitStartBillingCheckoutResponse(w http.ResponseWriter) error
+}
+
+type StartBillingCheckout201JSONResponse CheckoutResponse
+
+func (response StartBillingCheckout201JSONResponse) VisitStartBillingCheckoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBillingCheckout400JSONResponse ErrorResponse
+
+func (response StartBillingCheckout400JSONResponse) VisitStartBillingCheckoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBillingCheckout401JSONResponse ErrorResponse
+
+func (response StartBillingCheckout401JSONResponse) VisitStartBillingCheckoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBillingCheckout403JSONResponse ErrorResponse
+
+func (response StartBillingCheckout403JSONResponse) VisitStartBillingCheckoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBillingCheckout413JSONResponse ErrorResponse
+
+func (response StartBillingCheckout413JSONResponse) VisitStartBillingCheckoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBillingCheckout429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type StartBillingCheckout429JSONResponse struct {
+	Body    ErrorResponse
+	Headers StartBillingCheckout429ResponseHeaders
+}
+
+func (response StartBillingCheckout429JSONResponse) VisitStartBillingCheckoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBillingCheckout500JSONResponse ErrorResponse
+
+func (response StartBillingCheckout500JSONResponse) VisitStartBillingCheckoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartBillingCheckout503JSONResponse ErrorResponse
+
+func (response StartBillingCheckout503JSONResponse) VisitStartBillingCheckoutResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillingOrderRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetBillingOrderResponseObject interface {
+	VisitGetBillingOrderResponse(w http.ResponseWriter) error
+}
+
+type GetBillingOrder200JSONResponse PaymentOrderResponse
+
+func (response GetBillingOrder200JSONResponse) VisitGetBillingOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillingOrder400JSONResponse ErrorResponse
+
+func (response GetBillingOrder400JSONResponse) VisitGetBillingOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillingOrder401JSONResponse ErrorResponse
+
+func (response GetBillingOrder401JSONResponse) VisitGetBillingOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillingOrder403JSONResponse ErrorResponse
+
+func (response GetBillingOrder403JSONResponse) VisitGetBillingOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillingOrder404JSONResponse ErrorResponse
+
+func (response GetBillingOrder404JSONResponse) VisitGetBillingOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillingOrder500JSONResponse ErrorResponse
+
+func (response GetBillingOrder500JSONResponse) VisitGetBillingOrderResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillingPlansRequestObject struct {
+}
+
+type GetBillingPlansResponseObject interface {
+	VisitGetBillingPlansResponse(w http.ResponseWriter) error
+}
+
+type GetBillingPlans200JSONResponse BillingPlansResponse
+
+func (response GetBillingPlans200JSONResponse) VisitGetBillingPlansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillingPlans500JSONResponse ErrorResponse
+
+func (response GetBillingPlans500JSONResponse) VisitGetBillingPlansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -18704,6 +20756,768 @@ func (response RetryStylistMessage503JSONResponse) VisitRetryStylistMessageRespo
 	return err
 }
 
+type GetSubscriptionRequestObject struct {
+}
+
+type GetSubscriptionResponseObject interface {
+	VisitGetSubscriptionResponse(w http.ResponseWriter) error
+}
+
+type GetSubscription200JSONResponse SubscriptionResponse
+
+func (response GetSubscription200JSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubscription401JSONResponse ErrorResponse
+
+func (response GetSubscription401JSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubscription403JSONResponse ErrorResponse
+
+func (response GetSubscription403JSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubscription426JSONResponse ErrorResponse
+
+func (response GetSubscription426JSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubscription500JSONResponse ErrorResponse
+
+func (response GetSubscription500JSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetSubscription503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetSubscription503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetSubscription503ResponseHeaders
+}
+
+func (response GetSubscription503JSONResponse) VisitGetSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitApplePurchaseRequestObject struct {
+	Body *SubmitApplePurchaseJSONRequestBody
+}
+
+type SubmitApplePurchaseResponseObject interface {
+	VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error
+}
+
+type SubmitApplePurchase200JSONResponse SubscriptionResponse
+
+func (response SubmitApplePurchase200JSONResponse) VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitApplePurchase400JSONResponse ErrorResponse
+
+func (response SubmitApplePurchase400JSONResponse) VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitApplePurchase401JSONResponse ErrorResponse
+
+func (response SubmitApplePurchase401JSONResponse) VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitApplePurchase403JSONResponse ErrorResponse
+
+func (response SubmitApplePurchase403JSONResponse) VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitApplePurchase409JSONResponse ErrorResponse
+
+func (response SubmitApplePurchase409JSONResponse) VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitApplePurchase413JSONResponse ErrorResponse
+
+func (response SubmitApplePurchase413JSONResponse) VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitApplePurchase422JSONResponse ErrorResponse
+
+func (response SubmitApplePurchase422JSONResponse) VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitApplePurchase426JSONResponse ErrorResponse
+
+func (response SubmitApplePurchase426JSONResponse) VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitApplePurchase429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SubmitApplePurchase429JSONResponse struct {
+	Body    ErrorResponse
+	Headers SubmitApplePurchase429ResponseHeaders
+}
+
+func (response SubmitApplePurchase429JSONResponse) VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitApplePurchase500JSONResponse ErrorResponse
+
+func (response SubmitApplePurchase500JSONResponse) VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitApplePurchase503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SubmitApplePurchase503JSONResponse struct {
+	Body    ErrorResponse
+	Headers SubmitApplePurchase503ResponseHeaders
+}
+
+func (response SubmitApplePurchase503JSONResponse) VisitSubmitApplePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitGooglePurchaseRequestObject struct {
+	Body *SubmitGooglePurchaseJSONRequestBody
+}
+
+type SubmitGooglePurchaseResponseObject interface {
+	VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error
+}
+
+type SubmitGooglePurchase200JSONResponse SubscriptionResponse
+
+func (response SubmitGooglePurchase200JSONResponse) VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitGooglePurchase400JSONResponse ErrorResponse
+
+func (response SubmitGooglePurchase400JSONResponse) VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitGooglePurchase401JSONResponse ErrorResponse
+
+func (response SubmitGooglePurchase401JSONResponse) VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitGooglePurchase403JSONResponse ErrorResponse
+
+func (response SubmitGooglePurchase403JSONResponse) VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitGooglePurchase409JSONResponse ErrorResponse
+
+func (response SubmitGooglePurchase409JSONResponse) VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitGooglePurchase413JSONResponse ErrorResponse
+
+func (response SubmitGooglePurchase413JSONResponse) VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitGooglePurchase422JSONResponse ErrorResponse
+
+func (response SubmitGooglePurchase422JSONResponse) VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitGooglePurchase426JSONResponse ErrorResponse
+
+func (response SubmitGooglePurchase426JSONResponse) VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitGooglePurchase429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SubmitGooglePurchase429JSONResponse struct {
+	Body    ErrorResponse
+	Headers SubmitGooglePurchase429ResponseHeaders
+}
+
+func (response SubmitGooglePurchase429JSONResponse) VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitGooglePurchase500JSONResponse ErrorResponse
+
+func (response SubmitGooglePurchase500JSONResponse) VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SubmitGooglePurchase503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type SubmitGooglePurchase503JSONResponse struct {
+	Body    ErrorResponse
+	Headers SubmitGooglePurchase503ResponseHeaders
+}
+
+func (response SubmitGooglePurchase503JSONResponse) VisitSubmitGooglePurchaseResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestorePurchasesRequestObject struct {
+	Body *RestorePurchasesJSONRequestBody
+}
+
+type RestorePurchasesResponseObject interface {
+	VisitRestorePurchasesResponse(w http.ResponseWriter) error
+}
+
+type RestorePurchases200JSONResponse RestorePurchasesResponse
+
+func (response RestorePurchases200JSONResponse) VisitRestorePurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestorePurchases400JSONResponse ErrorResponse
+
+func (response RestorePurchases400JSONResponse) VisitRestorePurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestorePurchases401JSONResponse ErrorResponse
+
+func (response RestorePurchases401JSONResponse) VisitRestorePurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestorePurchases403JSONResponse ErrorResponse
+
+func (response RestorePurchases403JSONResponse) VisitRestorePurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestorePurchases409JSONResponse ErrorResponse
+
+func (response RestorePurchases409JSONResponse) VisitRestorePurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestorePurchases413JSONResponse ErrorResponse
+
+func (response RestorePurchases413JSONResponse) VisitRestorePurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestorePurchases422JSONResponse ErrorResponse
+
+func (response RestorePurchases422JSONResponse) VisitRestorePurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestorePurchases426JSONResponse ErrorResponse
+
+func (response RestorePurchases426JSONResponse) VisitRestorePurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestorePurchases429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RestorePurchases429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RestorePurchases429ResponseHeaders
+}
+
+func (response RestorePurchases429JSONResponse) VisitRestorePurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestorePurchases500JSONResponse ErrorResponse
+
+func (response RestorePurchases500JSONResponse) VisitRestorePurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RestorePurchases503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RestorePurchases503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RestorePurchases503ResponseHeaders
+}
+
+func (response RestorePurchases503JSONResponse) VisitRestorePurchasesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSubscriptionTrialRequestObject struct {
+}
+
+type StartSubscriptionTrialResponseObject interface {
+	VisitStartSubscriptionTrialResponse(w http.ResponseWriter) error
+}
+
+type StartSubscriptionTrial201JSONResponse SubscriptionResponse
+
+func (response StartSubscriptionTrial201JSONResponse) VisitStartSubscriptionTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSubscriptionTrial401JSONResponse ErrorResponse
+
+func (response StartSubscriptionTrial401JSONResponse) VisitStartSubscriptionTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSubscriptionTrial403JSONResponse ErrorResponse
+
+func (response StartSubscriptionTrial403JSONResponse) VisitStartSubscriptionTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSubscriptionTrial409JSONResponse ErrorResponse
+
+func (response StartSubscriptionTrial409JSONResponse) VisitStartSubscriptionTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSubscriptionTrial426JSONResponse ErrorResponse
+
+func (response StartSubscriptionTrial426JSONResponse) VisitStartSubscriptionTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSubscriptionTrial500JSONResponse ErrorResponse
+
+func (response StartSubscriptionTrial500JSONResponse) VisitStartSubscriptionTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSubscriptionTrial503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type StartSubscriptionTrial503JSONResponse struct {
+	Body    ErrorResponse
+	Headers StartSubscriptionTrial503ResponseHeaders
+}
+
+func (response StartSubscriptionTrial503JSONResponse) VisitStartSubscriptionTrialResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type ListWardrobeItemsRequestObject struct {
 	Params ListWardrobeItemsParams
 }
@@ -20034,6 +22848,21 @@ type StrictServerInterface interface {
 	// GetAdminOutfitStatistics Outfit statistics
 	// (GET /api/admin/v1/outfits)
 	GetAdminOutfitStatistics(ctx context.Context, request GetAdminOutfitStatisticsRequestObject) (GetAdminOutfitStatisticsResponseObject, error)
+	// GetAdminPayments The payments' settings, payment ways and counts
+	// (GET /api/admin/v1/payments)
+	GetAdminPayments(ctx context.Context, request GetAdminPaymentsRequestObject) (GetAdminPaymentsResponseObject, error)
+	// PutAdminPaymentsFeatures Save which features are Premium-only
+	// (PUT /api/admin/v1/payments/features)
+	PutAdminPaymentsFeatures(ctx context.Context, request PutAdminPaymentsFeaturesRequestObject) (PutAdminPaymentsFeaturesResponseObject, error)
+	// PutAdminPaymentsLimits Save the limits per tier
+	// (PUT /api/admin/v1/payments/limits)
+	PutAdminPaymentsLimits(ctx context.Context, request PutAdminPaymentsLimitsRequestObject) (PutAdminPaymentsLimitsResponseObject, error)
+	// PutAdminPaymentsPrices Save the website's prices
+	// (PUT /api/admin/v1/payments/prices)
+	PutAdminPaymentsPrices(ctx context.Context, request PutAdminPaymentsPricesRequestObject) (PutAdminPaymentsPricesResponseObject, error)
+	// PutAdminPaymentsSwitch Turn payments on or off
+	// (PUT /api/admin/v1/payments/switch)
+	PutAdminPaymentsSwitch(ctx context.Context, request PutAdminPaymentsSwitchRequestObject) (PutAdminPaymentsSwitchResponseObject, error)
 	// GetAdminSettings Settings
 	// (GET /api/admin/v1/settings)
 	GetAdminSettings(ctx context.Context, request GetAdminSettingsRequestObject) (GetAdminSettingsResponseObject, error)
@@ -20064,6 +22893,9 @@ type StrictServerInterface interface {
 	// GetAdminStatus The system status
 	// (GET /api/admin/v1/status)
 	GetAdminStatus(ctx context.Context, request GetAdminStatusRequestObject) (GetAdminStatusResponseObject, error)
+	// ListAdminSubscriptions The grants of Premium, newest change first, 25 a page
+	// (GET /api/admin/v1/subscriptions)
+	ListAdminSubscriptions(ctx context.Context, request ListAdminSubscriptionsRequestObject) (ListAdminSubscriptionsResponseObject, error)
 	// ListAdminUsers Users, newest first, 25 a page
 	// (GET /api/admin/v1/users)
 	ListAdminUsers(ctx context.Context, request ListAdminUsersRequestObject) (ListAdminUsersResponseObject, error)
@@ -20076,6 +22908,9 @@ type StrictServerInterface interface {
 	// DeleteAdminUser Delete a user's account (Super Admin)
 	// (POST /api/admin/v1/users/{id}/delete)
 	DeleteAdminUser(ctx context.Context, request DeleteAdminUserRequestObject) (DeleteAdminUserResponseObject, error)
+	// GetAdminUserSubscription A user's Premium and its history
+	// (GET /api/admin/v1/users/{id}/subscription)
+	GetAdminUserSubscription(ctx context.Context, request GetAdminUserSubscriptionRequestObject) (GetAdminUserSubscriptionResponseObject, error)
 	// UnblockAdminUser Unblock a user
 	// (POST /api/admin/v1/users/{id}/unblock)
 	UnblockAdminUser(ctx context.Context, request UnblockAdminUserRequestObject) (UnblockAdminUserResponseObject, error)
@@ -20136,6 +22971,15 @@ type StrictServerInterface interface {
 	// RequestRegisterCode E-mail a six-digit code to an address before registering with it
 	// (POST /api/v1/auth/register/code)
 	RequestRegisterCode(ctx context.Context, request RequestRegisterCodeRequestObject) (RequestRegisterCodeResponseObject, error)
+	// StartBillingCheckout Start a website payment
+	// (POST /api/v1/billing/checkout)
+	StartBillingCheckout(ctx context.Context, request StartBillingCheckoutRequestObject) (StartBillingCheckoutResponseObject, error)
+	// GetBillingOrder One of the caller's website orders
+	// (GET /api/v1/billing/orders/{id})
+	GetBillingOrder(ctx context.Context, request GetBillingOrderRequestObject) (GetBillingOrderResponseObject, error)
+	// GetBillingPlans What the website sells: prices, trial, Premium features, payment ways
+	// (GET /api/v1/billing/plans)
+	GetBillingPlans(ctx context.Context, request GetBillingPlansRequestObject) (GetBillingPlansResponseObject, error)
 	// GetCalendar The caller's outfit calendar: the days with an outfit, planned or worn (docs/plan/G3.md)
 	// (GET /api/v1/calendar)
 	GetCalendar(ctx context.Context, request GetCalendarRequestObject) (GetCalendarResponseObject, error)
@@ -20220,6 +23064,21 @@ type StrictServerInterface interface {
 	// RetryStylistMessage Answer a failed message again: the conversation's last message whose answer failed; takes a unit of the day's stylist messages (none for the development mock). Nothing changes on a refusal.
 	// (POST /api/v1/stylist/messages/{id}/retry)
 	RetryStylistMessage(ctx context.Context, request RetryStylistMessageRequestObject) (RetryStylistMessageResponseObject, error)
+	// GetSubscription The caller's Premium, limits and locked features
+	// (GET /api/v1/subscription)
+	GetSubscription(ctx context.Context, request GetSubscriptionRequestObject) (GetSubscriptionResponseObject, error)
+	// SubmitApplePurchase Verify an App Store subscription transaction and apply it
+	// (POST /api/v1/subscription/apple)
+	SubmitApplePurchase(ctx context.Context, request SubmitApplePurchaseRequestObject) (SubmitApplePurchaseResponseObject, error)
+	// SubmitGooglePurchase Verify a Google Play subscription purchase and apply it
+	// (POST /api/v1/subscription/google)
+	SubmitGooglePurchase(ctx context.Context, request SubmitGooglePurchaseRequestObject) (SubmitGooglePurchaseResponseObject, error)
+	// RestorePurchases Restore the store purchases on this phone
+	// (POST /api/v1/subscription/restore)
+	RestorePurchases(ctx context.Context, request RestorePurchasesRequestObject) (RestorePurchasesResponseObject, error)
+	// StartSubscriptionTrial Start the 7-day free trial
+	// (POST /api/v1/subscription/trial)
+	StartSubscriptionTrial(ctx context.Context, request StartSubscriptionTrialRequestObject) (StartSubscriptionTrialResponseObject, error)
 	// ListWardrobeItems Wardrobe items, newest first (cursor pagination)
 	// (GET /api/v1/wardrobe/items)
 	ListWardrobeItems(ctx context.Context, request ListWardrobeItemsRequestObject) (ListWardrobeItemsResponseObject, error)
@@ -20884,6 +23743,154 @@ func (sh *strictHandler) GetAdminOutfitStatistics(w http.ResponseWriter, r *http
 	}
 }
 
+// GetAdminPayments operation middleware
+func (sh *strictHandler) GetAdminPayments(w http.ResponseWriter, r *http.Request) {
+	var request GetAdminPaymentsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminPayments(ctx, request.(GetAdminPaymentsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminPayments")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminPaymentsResponseObject); ok {
+		if err := validResponse.VisitGetAdminPaymentsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminPaymentsFeatures operation middleware
+func (sh *strictHandler) PutAdminPaymentsFeatures(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminPaymentsFeaturesRequestObject
+
+	var body PutAdminPaymentsFeaturesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminPaymentsFeatures(ctx, request.(PutAdminPaymentsFeaturesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminPaymentsFeatures")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminPaymentsFeaturesResponseObject); ok {
+		if err := validResponse.VisitPutAdminPaymentsFeaturesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminPaymentsLimits operation middleware
+func (sh *strictHandler) PutAdminPaymentsLimits(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminPaymentsLimitsRequestObject
+
+	var body PutAdminPaymentsLimitsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminPaymentsLimits(ctx, request.(PutAdminPaymentsLimitsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminPaymentsLimits")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminPaymentsLimitsResponseObject); ok {
+		if err := validResponse.VisitPutAdminPaymentsLimitsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminPaymentsPrices operation middleware
+func (sh *strictHandler) PutAdminPaymentsPrices(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminPaymentsPricesRequestObject
+
+	var body PutAdminPaymentsPricesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminPaymentsPrices(ctx, request.(PutAdminPaymentsPricesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminPaymentsPrices")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminPaymentsPricesResponseObject); ok {
+		if err := validResponse.VisitPutAdminPaymentsPricesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutAdminPaymentsSwitch operation middleware
+func (sh *strictHandler) PutAdminPaymentsSwitch(w http.ResponseWriter, r *http.Request) {
+	var request PutAdminPaymentsSwitchRequestObject
+
+	var body PutAdminPaymentsSwitchJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.PutAdminPaymentsSwitch(ctx, request.(PutAdminPaymentsSwitchRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutAdminPaymentsSwitch")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutAdminPaymentsSwitchResponseObject); ok {
+		if err := validResponse.VisitPutAdminPaymentsSwitchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetAdminSettings operation middleware
 func (sh *strictHandler) GetAdminSettings(w http.ResponseWriter, r *http.Request) {
 	var request GetAdminSettingsRequestObject
@@ -21180,6 +24187,32 @@ func (sh *strictHandler) GetAdminStatus(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
+// ListAdminSubscriptions operation middleware
+func (sh *strictHandler) ListAdminSubscriptions(w http.ResponseWriter, r *http.Request, params ListAdminSubscriptionsParams) {
+	var request ListAdminSubscriptionsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminSubscriptions(ctx, request.(ListAdminSubscriptionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminSubscriptions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminSubscriptionsResponseObject); ok {
+		if err := validResponse.VisitListAdminSubscriptionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // ListAdminUsers operation middleware
 func (sh *strictHandler) ListAdminUsers(w http.ResponseWriter, r *http.Request, params ListAdminUsersParams) {
 	var request ListAdminUsersRequestObject
@@ -21291,6 +24324,32 @@ func (sh *strictHandler) DeleteAdminUser(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteAdminUserResponseObject); ok {
 		if err := validResponse.VisitDeleteAdminUserResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminUserSubscription operation middleware
+func (sh *strictHandler) GetAdminUserSubscription(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetAdminUserSubscriptionRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminUserSubscription(ctx, request.(GetAdminUserSubscriptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminUserSubscription")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminUserSubscriptionResponseObject); ok {
+		if err := validResponse.VisitGetAdminUserSubscriptionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -21875,6 +24934,87 @@ func (sh *strictHandler) RequestRegisterCode(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RequestRegisterCodeResponseObject); ok {
 		if err := validResponse.VisitRequestRegisterCodeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartBillingCheckout operation middleware
+func (sh *strictHandler) StartBillingCheckout(w http.ResponseWriter, r *http.Request) {
+	var request StartBillingCheckoutRequestObject
+
+	var body StartBillingCheckoutJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartBillingCheckout(ctx, request.(StartBillingCheckoutRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartBillingCheckout")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartBillingCheckoutResponseObject); ok {
+		if err := validResponse.VisitStartBillingCheckoutResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBillingOrder operation middleware
+func (sh *strictHandler) GetBillingOrder(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetBillingOrderRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetBillingOrder(ctx, request.(GetBillingOrderRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBillingOrder")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBillingOrderResponseObject); ok {
+		if err := validResponse.VisitGetBillingOrderResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBillingPlans operation middleware
+func (sh *strictHandler) GetBillingPlans(w http.ResponseWriter, r *http.Request) {
+	var request GetBillingPlansRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetBillingPlans(ctx, request.(GetBillingPlansRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBillingPlans")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBillingPlansResponseObject); ok {
+		if err := validResponse.VisitGetBillingPlansResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -22664,6 +25804,147 @@ func (sh *strictHandler) RetryStylistMessage(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RetryStylistMessageResponseObject); ok {
 		if err := validResponse.VisitRetryStylistMessageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetSubscription operation middleware
+func (sh *strictHandler) GetSubscription(w http.ResponseWriter, r *http.Request) {
+	var request GetSubscriptionRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetSubscription(ctx, request.(GetSubscriptionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetSubscription")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetSubscriptionResponseObject); ok {
+		if err := validResponse.VisitGetSubscriptionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitApplePurchase operation middleware
+func (sh *strictHandler) SubmitApplePurchase(w http.ResponseWriter, r *http.Request) {
+	var request SubmitApplePurchaseRequestObject
+
+	var body SubmitApplePurchaseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SubmitApplePurchase(ctx, request.(SubmitApplePurchaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitApplePurchase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitApplePurchaseResponseObject); ok {
+		if err := validResponse.VisitSubmitApplePurchaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SubmitGooglePurchase operation middleware
+func (sh *strictHandler) SubmitGooglePurchase(w http.ResponseWriter, r *http.Request) {
+	var request SubmitGooglePurchaseRequestObject
+
+	var body SubmitGooglePurchaseJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.SubmitGooglePurchase(ctx, request.(SubmitGooglePurchaseRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SubmitGooglePurchase")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SubmitGooglePurchaseResponseObject); ok {
+		if err := validResponse.VisitSubmitGooglePurchaseResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RestorePurchases operation middleware
+func (sh *strictHandler) RestorePurchases(w http.ResponseWriter, r *http.Request) {
+	var request RestorePurchasesRequestObject
+
+	var body RestorePurchasesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RestorePurchases(ctx, request.(RestorePurchasesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RestorePurchases")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RestorePurchasesResponseObject); ok {
+		if err := validResponse.VisitRestorePurchasesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartSubscriptionTrial operation middleware
+func (sh *strictHandler) StartSubscriptionTrial(w http.ResponseWriter, r *http.Request) {
+	var request StartSubscriptionTrialRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.StartSubscriptionTrial(ctx, request.(StartSubscriptionTrialRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartSubscriptionTrial")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartSubscriptionTrialResponseObject); ok {
+		if err := validResponse.VisitStartSubscriptionTrialResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

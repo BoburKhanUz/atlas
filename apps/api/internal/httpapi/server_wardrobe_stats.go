@@ -6,6 +6,7 @@ import (
 	"github.com/oapi-codegen/nullable"
 
 	"lookly/internal/apierr"
+	"lookly/internal/appsettings"
 	"lookly/internal/httpapi/contract"
 	"lookly/internal/wardrobestats"
 )
@@ -20,7 +21,18 @@ func (s *Server) GetWardrobeStats(ctx context.Context, _ contract.GetWardrobeSta
 	if err != nil {
 		return nil, err
 	}
-	return contract.GetWardrobeStats200JSONResponse{Stats: wardrobeStatsBody(stats)}, nil
+	access, err := s.access(ctx, id.UserID)
+	if err != nil {
+		return nil, err
+	}
+	body := wardrobeStatsBody(stats)
+	// The balance and its tips may be Premium's (B11); the counts stay free.
+	locked := access.Locked(appsettings.PremiumWardrobeInsights)
+	body.BalanceLocked = &locked
+	if locked {
+		body.Balance = nullable.NewNullNullable[contract.WardrobeStatsBalance]()
+	}
+	return contract.GetWardrobeStats200JSONResponse{Stats: body}, nil
 }
 
 func wardrobeStatsBody(st wardrobestats.Stats) contract.WardrobeStats {

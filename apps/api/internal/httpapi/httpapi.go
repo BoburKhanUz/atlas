@@ -31,8 +31,9 @@ import (
 const DefaultBodyLimit = 64 << 10
 
 // New builds the server's handler: the routes generated from the contract
-// over server and the media route served by hand (when server is the
-// Server), each behind the gate, all wrapped in the middleware (Wrap).
+// over server, and the media route and the payment callbacks served by hand
+// (when server is the Server), each behind the gate, all wrapped in the
+// middleware (Wrap).
 func New(server contract.StrictServerInterface, log *slog.Logger, gate *Gate) http.Handler {
 	mux := http.NewServeMux()
 	strict := contract.NewStrictHandlerWithOptions(server, nil, contract.StrictHTTPServerOptions{
@@ -44,10 +45,15 @@ func New(server contract.StrictServerInterface, log *slog.Logger, gate *Gate) ht
 		ErrorHandlerFunc: RequestError,
 	})
 	var mediaHandler http.Handler
+	hand := http.NewServeMux()
 	if s, ok := server.(*Server); ok {
 		mediaHandler = http.HandlerFunc(s.serveMedia)
+		s.handPayments(hand)
 	}
-	return wrap(routed(mux, mediaHandler, gate), log, func(r *http.Request) budget {
+	return wrap(routed(mux, mediaHandler, hand, gate), log, func(r *http.Request) budget {
+		if _, pattern := hand.Handler(r); pattern != "" {
+			return budgetOf(pattern)
+		}
 		_, pattern := mux.Handler(r)
 		return budgetOf(pattern)
 	})
@@ -78,8 +84,9 @@ func budgetOf(pattern string) budget {
 // method is 404 in the envelope (the contract has no method-not-allowed
 // code). The gate runs before the generated code reads path or query
 // parameters, so a caller without a session learns nothing about them.
-func routed(mux *http.ServeMux, mediaHandler http.Handler, gate *Gate) http.Handler {
+func routed(mux *http.ServeMux, mediaHandler http.Handler, hand *http.ServeMux, gate *Gate) http.Handler {
 	gatedMux := gate.middleware(mux)
+	gatedHand := gate.middleware(hand)
 	var gatedMedia http.Handler
 	if mediaHandler != nil {
 		gatedMedia = gate.middleware(mediaHandler)
@@ -88,6 +95,8 @@ func routed(mux *http.ServeMux, mediaHandler http.Handler, gate *Gate) http.Hand
 		next, pattern := gatedMux, ""
 		if gatedMedia != nil && isMedia(r) {
 			next, pattern = gatedMedia, mediaRoute
+		} else if _, handPattern := hand.Handler(r); handPattern != "" {
+			next, pattern = gatedHand, handPattern
 		} else {
 			_, pattern = mux.Handler(r)
 		}

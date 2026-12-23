@@ -3217,7 +3217,14 @@
               "PHONE_IN_USE",
               "SMS_UNAVAILABLE",
               "EMAIL_CODE_INVALID",
-              "EMAIL_CODE_EXPIRED"
+              "EMAIL_CODE_EXPIRED",
+              "PREMIUM_REQUIRED",
+              "WARDROBE_LIMIT_REACHED",
+              "TRIAL_ALREADY_USED",
+              "SUBSCRIPTION_ACTIVE",
+              "PURCHASE_INVALID",
+              "PURCHASE_IN_USE",
+              "PAYMENT_UNAVAILABLE"
             ],
             "type": "string"
           },
@@ -6252,7 +6259,7 @@
                 "type": "null"
               }
             ],
-            "description": "null below balanceMinItems items"
+            "description": "null below balanceMinItems items, or while balanceLocked"
           },
           "balanceMinItems": {
             "description": "The fewest items that get a balance score",
@@ -6283,6 +6290,10 @@
           },
           "season": {
             "$ref": "#/components/schemas/WardrobeStatsSeason"
+          },
+          "balanceLocked": {
+            "type": "boolean",
+            "description": "The balance and its tips are Premium-only for the caller (B11); balance is then null. Always sent by this server; optional so that a client generated before B11 still reads the answer (missing reads as false)."
           }
         },
         "required": [
@@ -9090,6 +9101,1282 @@
           "review"
         ],
         "type": "object"
+      },
+      "PremiumFeature": {
+        "type": "string",
+        "enum": [
+          "colorProfile",
+          "wardrobeInsights",
+          "unlimitedWardrobe",
+          "calendar"
+        ],
+        "description": "A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar."
+      },
+      "SubscriptionSource": {
+        "type": "string",
+        "enum": [
+          "trial",
+          "click",
+          "payme",
+          "google_play",
+          "app_store"
+        ],
+        "description": "What gave the Premium: the free trial, a website payment (Click, Payme) or a store subscription."
+      },
+      "SubscriptionPlan": {
+        "type": "string",
+        "enum": [
+          "trial",
+          "monthly",
+          "yearly"
+        ]
+      },
+      "SubscriptionState": {
+        "type": "string",
+        "enum": [
+          "none",
+          "trial",
+          "active",
+          "expired",
+          "refunded"
+        ],
+        "description": "none: never had Premium; trial: in the free trial; active: paid Premium running; expired: the last Premium ended by time; refunded: the last Premium was taken back (a refund or the store's revocation)."
+      },
+      "SubscriptionLimits": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Daily AI limits per kind (calls a Tashkent day) and how many wardrobe items can be added.",
+        "required": [
+          "stylistChat",
+          "outfitExplanation",
+          "clothingAnalysis",
+          "colorAnalysis",
+          "wardrobeItems"
+        ],
+        "properties": {
+          "stylistChat": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "outfitExplanation": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "clothingAnalysis": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "colorAnalysis": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "wardrobeItems": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The tier's wardrobe limit; null when the tier has none (the wardrobe's own maximum of 1000 items still holds)."
+          }
+        }
+      },
+      "StoreProducts": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The store products the app sells Premium as (set up in the stores' consoles with these ids).",
+        "required": [
+          "googlePlaySubscriptionId",
+          "googlePlayBasePlans",
+          "appStoreProductIds"
+        ],
+        "properties": {
+          "googlePlaySubscriptionId": {
+            "type": "string"
+          },
+          "googlePlayBasePlans": {
+            "$ref": "#/components/schemas/StorePlanIds"
+          },
+          "appStoreProductIds": {
+            "$ref": "#/components/schemas/StorePlanIds"
+          }
+        }
+      },
+      "StorePlanIds": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A store's id for each plan: Google Play's base plan ids of the subscription, or the App Store's product ids.",
+        "required": [
+          "monthly",
+          "yearly"
+        ],
+        "properties": {
+          "monthly": {
+            "type": "string"
+          },
+          "yearly": {
+            "type": "string"
+          }
+        }
+      },
+      "SubscriptionEntitlement": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The caller's Premium (B11). While paymentsEnabled is false nothing differs from before: tier free, today's limits, nothing locked, nothing to sell. It names no price and no website link: the app sells only through its store.",
+        "required": [
+          "paymentsEnabled",
+          "tier",
+          "state",
+          "source",
+          "plan",
+          "endsAt",
+          "autoRenew",
+          "trialAvailable",
+          "trialDays",
+          "limits",
+          "premiumLimits",
+          "lockedFeatures",
+          "premiumFeatures",
+          "storeAccountToken",
+          "storeProducts"
+        ],
+        "properties": {
+          "paymentsEnabled": {
+            "type": "boolean",
+            "description": "The admin panel's payments switch is on: show the paywall."
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "free",
+              "premium"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/SubscriptionState"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the Premium running now ends (queued paid periods included), or when the last one ended; null for none."
+          },
+          "autoRenew": {
+            "type": "boolean",
+            "description": "A store subscription that will renew by itself."
+          },
+          "trialAvailable": {
+            "type": "boolean",
+            "description": "POST /api/v1/subscription/trial would start the trial now."
+          },
+          "trialDays": {
+            "type": "integer",
+            "enum": [
+              7
+            ]
+          },
+          "limits": {
+            "$ref": "#/components/schemas/SubscriptionLimits"
+          },
+          "premiumLimits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionLimits"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What Premium gives (the paywall shows it); null while payments are off."
+          },
+          "lockedFeatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PremiumFeature"
+            },
+            "description": "Features the caller cannot use now (each refused with PREMIUM_REQUIRED or, for the wardrobe, WARDROBE_LIMIT_REACHED)."
+          },
+          "premiumFeatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PremiumFeature"
+            },
+            "description": "Features only Premium has now; empty while payments are off."
+          },
+          "storeAccountToken": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Give it to the store with every purchase: Google Play's obfuscatedAccountId, StoreKit's appAccountToken. A purchase made with another account's token is refused."
+          },
+          "storeProducts": {
+            "$ref": "#/components/schemas/StoreProducts"
+          }
+        }
+      },
+      "SubscriptionResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subscription"
+        ],
+        "properties": {
+          "subscription": {
+            "$ref": "#/components/schemas/SubscriptionEntitlement"
+          }
+        }
+      },
+      "GooglePurchaseRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "productId",
+          "purchaseToken"
+        ],
+        "properties": {
+          "productId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "description": "The subscription's product id (storeProducts.googlePlaySubscriptionId)."
+          },
+          "purchaseToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          }
+        }
+      },
+      "ApplePurchaseRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "signedTransaction"
+        ],
+        "properties": {
+          "signedTransaction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000,
+            "description": "StoreKit 2's jwsRepresentation of the transaction."
+          }
+        }
+      },
+      "RestorePurchase": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One purchase: productId and purchaseToken on Android, signedTransaction on iOS.",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "purchaseToken": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512
+          },
+          "signedTransaction": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20000
+          }
+        }
+      },
+      "RestorePurchasesRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "platform",
+          "purchases"
+        ],
+        "properties": {
+          "platform": {
+            "type": "string",
+            "enum": [
+              "android",
+              "ios"
+            ]
+          },
+          "purchases": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": {
+              "$ref": "#/components/schemas/RestorePurchase"
+            }
+          }
+        }
+      },
+      "RestorePurchasesResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subscription",
+          "restored"
+        ],
+        "properties": {
+          "subscription": {
+            "$ref": "#/components/schemas/SubscriptionEntitlement"
+          },
+          "restored": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Purchases that hold Premium now."
+          }
+        }
+      },
+      "BillingPlansResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "monthlyTiyin",
+          "yearlyTiyin",
+          "trialDays",
+          "premiumFeatures",
+          "premiumLimits",
+          "providers"
+        ],
+        "description": "What the website sells (B11). Never read by the app.",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "monthlyTiyin": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The monthly price in tiyin (so\u2018m \u00d7 100); null while payments are off."
+          },
+          "yearlyTiyin": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trialDays": {
+            "type": "integer",
+            "enum": [
+              7
+            ]
+          },
+          "premiumFeatures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PremiumFeature"
+            }
+          },
+          "premiumLimits": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionLimits"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "providers": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "click",
+                "payme"
+              ]
+            },
+            "description": "The payment ways the server is configured for; empty while payments are off."
+          }
+        }
+      },
+      "CheckoutRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "plan",
+          "provider"
+        ],
+        "properties": {
+          "plan": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "yearly"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "click",
+              "payme"
+            ]
+          }
+        }
+      },
+      "PaymentOrder": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "plan",
+          "provider",
+          "amountTiyin",
+          "state",
+          "createdAt",
+          "paidAt",
+          "premiumEndsAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "plan": {
+            "type": "string",
+            "enum": [
+              "monthly",
+              "yearly"
+            ]
+          },
+          "provider": {
+            "type": "string",
+            "enum": [
+              "click",
+              "payme"
+            ]
+          },
+          "amountTiyin": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "paid",
+              "cancelled",
+              "expired"
+            ],
+            "description": "expired: not paid in time (Click 24 hours, Payme 12)."
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "paidAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "premiumEndsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the caller's Premium ends now (null: none)."
+          }
+        }
+      },
+      "CheckoutResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order",
+          "paymentUrl"
+        ],
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/PaymentOrder"
+          },
+          "paymentUrl": {
+            "type": "string",
+            "format": "uri",
+            "description": "Click's or Payme's checkout page; the website sends the browser there."
+          }
+        }
+      },
+      "PaymentOrderResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "order"
+        ],
+        "properties": {
+          "order": {
+            "$ref": "#/components/schemas/PaymentOrder"
+          }
+        }
+      },
+      "ClickCallbackRequest": {
+        "type": "object",
+        "description": "Click SHOP API: the form Click posts to prepare (action 0) and complete (action 1). sign_string = md5(click_trans_id + service_id + SECRET_KEY + merchant_trans_id + [merchant_prepare_id, on complete] + amount + action + sign_time).",
+        "required": [
+          "click_trans_id",
+          "service_id",
+          "merchant_trans_id",
+          "amount",
+          "action",
+          "error",
+          "sign_time",
+          "sign_string"
+        ],
+        "properties": {
+          "click_trans_id": {
+            "type": "string"
+          },
+          "service_id": {
+            "type": "string"
+          },
+          "click_paydoc_id": {
+            "type": "string"
+          },
+          "merchant_trans_id": {
+            "type": "string",
+            "description": "Our order id."
+          },
+          "merchant_prepare_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "string",
+            "description": "So\u2018m, as Click writes it (1000 or 1000.00)."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "0",
+              "1"
+            ]
+          },
+          "error": {
+            "type": "string"
+          },
+          "error_note": {
+            "type": "string"
+          },
+          "sign_time": {
+            "type": "string"
+          },
+          "sign_string": {
+            "type": "string"
+          }
+        }
+      },
+      "ClickCallbackResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Always HTTP 200. error: 0 success, -1 sign check failed, -2 incorrect amount, -3 action not found, -4 already paid, -5 order not found, -6 transaction not found, -7 failed to update the order, -8 error in the request, -9 transaction cancelled.",
+        "required": [
+          "click_trans_id",
+          "merchant_trans_id",
+          "error",
+          "error_note"
+        ],
+        "properties": {
+          "click_trans_id": {
+            "type": "integer"
+          },
+          "merchant_trans_id": {
+            "type": "string"
+          },
+          "merchant_prepare_id": {
+            "type": "integer"
+          },
+          "merchant_confirm_id": {
+            "type": "integer"
+          },
+          "error": {
+            "type": "integer",
+            "minimum": -9,
+            "maximum": 0
+          },
+          "error_note": {
+            "type": "string"
+          }
+        }
+      },
+      "PaymeRequest": {
+        "type": "object",
+        "description": "Payme Merchant API: JSON-RPC 2.0. Methods: CheckPerformTransaction, CreateTransaction, PerformTransaction, CancelTransaction, CheckTransaction, GetStatement. Authorization: Basic base64(Paycom:<merchant key>).",
+        "required": [
+          "method",
+          "params"
+        ],
+        "properties": {
+          "jsonrpc": {
+            "type": "string"
+          },
+          "id": {},
+          "method": {
+            "type": "string"
+          },
+          "params": {
+            "type": "object"
+          }
+        }
+      },
+      "PaymeResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Always HTTP 200: result, or error with Payme's code (-32504 insufficient privileges, -32700 parse error, -32600 invalid request, -32601 method not found, -32400 system error, -31001 wrong amount, -31003 transaction not found, -31008 cannot perform, -31050 order not found, -31051 order already paid or being paid, -31052 order expired or cancelled) and a message in Russian, Uzbek and English.",
+        "required": [
+          "jsonrpc",
+          "id"
+        ],
+        "properties": {
+          "jsonrpc": {
+            "type": "string",
+            "enum": [
+              "2.0"
+            ]
+          },
+          "id": {},
+          "result": {
+            "type": "object"
+          },
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "message"
+            ],
+            "properties": {
+              "code": {
+                "type": "integer"
+              },
+              "message": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "ru",
+                  "uz",
+                  "en"
+                ],
+                "properties": {
+                  "ru": {
+                    "type": "string"
+                  },
+                  "uz": {
+                    "type": "string"
+                  },
+                  "en": {
+                    "type": "string"
+                  }
+                }
+              },
+              "data": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "PubSubPushRequest": {
+        "type": "object",
+        "description": "A Pub/Sub push of a Google Play real-time developer notification; message.data is the notification's JSON, base64.",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "object",
+            "required": [
+              "data"
+            ],
+            "properties": {
+              "data": {
+                "type": "string"
+              },
+              "messageId": {
+                "type": "string"
+              },
+              "publishTime": {
+                "type": "string"
+              },
+              "attributes": {
+                "type": "object"
+              }
+            }
+          },
+          "subscription": {
+            "type": "string"
+          }
+        }
+      },
+      "AppleNotificationRequest": {
+        "type": "object",
+        "required": [
+          "signedPayload"
+        ],
+        "description": "An App Store Server Notification V2: the notification as a JWS signed by Apple (x5c chain to Apple Root CA - G3).",
+        "properties": {
+          "signedPayload": {
+            "type": "string"
+          }
+        }
+      },
+      "WebhookError": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "description": "A store webhook's refusal: the store retries it.",
+        "properties": {
+          "error": {
+            "type": "string",
+            "enum": [
+              "unauthorized",
+              "bad_request",
+              "unavailable"
+            ]
+          }
+        }
+      },
+      "AdminTierLimits": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stylistChat",
+          "outfitExplanation",
+          "clothingAnalysis",
+          "colorAnalysis"
+        ],
+        "properties": {
+          "stylistChat": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "outfitExplanation": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "clothingAnalysis": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "colorAnalysis": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "AdminPremiumOnly": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "colorProfile",
+          "wardrobeInsights",
+          "unlimitedWardrobe",
+          "calendar"
+        ],
+        "description": "true: Premium-only; false: for everyone.",
+        "properties": {
+          "colorProfile": {
+            "type": "boolean"
+          },
+          "wardrobeInsights": {
+            "type": "boolean"
+          },
+          "unlimitedWardrobe": {
+            "type": "boolean"
+          },
+          "calendar": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AdminPayments": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled",
+          "switchStored",
+          "monthlyTiyin",
+          "yearlyTiyin",
+          "trialDays",
+          "limits",
+          "freeWardrobeItems",
+          "premiumOnly",
+          "providers",
+          "counts",
+          "policy"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Payments are on now (the switch is on and both prices are set)."
+          },
+          "switchStored": {
+            "type": "boolean",
+            "description": "The switch is saved on (it takes effect only with both prices)."
+          },
+          "monthlyTiyin": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 100000,
+                "maximum": 1000000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "yearlyTiyin": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 100000,
+                "maximum": 1000000000
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trialDays": {
+            "type": "integer",
+            "enum": [
+              7
+            ]
+          },
+          "limits": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "free",
+              "premium"
+            ],
+            "properties": {
+              "free": {
+                "$ref": "#/components/schemas/AdminTierLimits"
+              },
+              "premium": {
+                "$ref": "#/components/schemas/AdminTierLimits"
+              }
+            }
+          },
+          "freeWardrobeItems": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1000
+          },
+          "premiumOnly": {
+            "$ref": "#/components/schemas/AdminPremiumOnly"
+          },
+          "providers": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "click",
+              "payme",
+              "googlePlay",
+              "appStore"
+            ],
+            "description": "Which payment ways the server has its keys for (never the keys).",
+            "properties": {
+              "click": {
+                "type": "boolean"
+              },
+              "payme": {
+                "type": "boolean"
+              },
+              "googlePlay": {
+                "type": "boolean"
+              },
+              "appStore": {
+                "type": "boolean"
+              }
+            }
+          },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "premiumUsers",
+              "trialUsers",
+              "refunded"
+            ],
+            "properties": {
+              "premiumUsers": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "trialUsers": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "refunded": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          },
+          "policy": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "stale",
+              "unavailable"
+            ],
+            "description": "Whether the settings in force are the saved ones (as the app policy's state)."
+          }
+        }
+      },
+      "AdminPaymentsResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "payments"
+        ],
+        "properties": {
+          "payments": {
+            "$ref": "#/components/schemas/AdminPayments"
+          }
+        }
+      },
+      "AdminPaymentsSwitchRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "enabled"
+        ],
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AdminPaymentsPricesRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "monthlyTiyin",
+          "yearlyTiyin"
+        ],
+        "description": "Whole so\u2018m from 1 000 to 10 000 000, in tiyin (a multiple of 100).",
+        "properties": {
+          "monthlyTiyin": {
+            "type": "integer",
+            "minimum": 100000,
+            "maximum": 1000000000,
+            "multipleOf": 100
+          },
+          "yearlyTiyin": {
+            "type": "integer",
+            "minimum": 100000,
+            "maximum": 1000000000,
+            "multipleOf": 100
+          }
+        }
+      },
+      "AdminPaymentsLimitsRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "free",
+          "premium",
+          "freeWardrobeItems"
+        ],
+        "properties": {
+          "free": {
+            "$ref": "#/components/schemas/AdminTierLimits"
+          },
+          "premium": {
+            "$ref": "#/components/schemas/AdminTierLimits"
+          },
+          "freeWardrobeItems": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 1000
+          }
+        }
+      },
+      "AdminPaymentsFeaturesRequest": {
+        "$ref": "#/components/schemas/AdminPremiumOnly"
+      },
+      "AdminSubscriptionState": {
+        "type": "string",
+        "enum": [
+          "trial",
+          "active",
+          "expired",
+          "refunded"
+        ]
+      },
+      "AdminSubscriptionRow": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "userId",
+          "email",
+          "phone",
+          "source",
+          "plan",
+          "state",
+          "startsAt",
+          "endsAt",
+          "autoRenew",
+          "updatedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string"
+          },
+          "email": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phone": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SubscriptionSource"
+          },
+          "plan": {
+            "$ref": "#/components/schemas/SubscriptionPlan"
+          },
+          "state": {
+            "$ref": "#/components/schemas/AdminSubscriptionState"
+          },
+          "startsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "endsAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "autoRenew": {
+            "type": "boolean"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdminSubscriptionList": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subscriptions",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "properties": {
+          "subscriptions": {
+            "type": "array",
+            "maxItems": 25,
+            "items": {
+              "$ref": "#/components/schemas/AdminSubscriptionRow"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "pageSize": {
+            "type": "integer",
+            "enum": [
+              25
+            ]
+          },
+          "total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "AdminSubscriptionEvent": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "source",
+          "endsAt",
+          "at"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "trial_started",
+              "purchased",
+              "renewed",
+              "expired",
+              "refunded",
+              "revoked",
+              "restored",
+              "renewal_off",
+              "renewal_on"
+            ]
+          },
+          "source": {
+            "$ref": "#/components/schemas/SubscriptionSource"
+          },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "AdminUserSubscription": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "premium",
+          "state",
+          "source",
+          "plan",
+          "endsAt",
+          "autoRenew",
+          "trialUsed",
+          "events"
+        ],
+        "properties": {
+          "premium": {
+            "type": "boolean"
+          },
+          "state": {
+            "$ref": "#/components/schemas/SubscriptionState"
+          },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "plan": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SubscriptionPlan"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "endsAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "autoRenew": {
+            "type": "boolean"
+          },
+          "trialUsed": {
+            "type": "boolean"
+          },
+          "events": {
+            "type": "array",
+            "maxItems": 50,
+            "items": {
+              "$ref": "#/components/schemas/AdminSubscriptionEvent"
+            },
+            "description": "The latest 50, newest first."
+          }
+        }
+      },
+      "AdminUserSubscriptionResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "subscription"
+        ],
+        "properties": {
+          "subscription": {
+            "$ref": "#/components/schemas/AdminUserSubscription"
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -9116,7 +10403,7 @@
   "info": {
     "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked.",
     "title": "ATLAS API",
-    "version": "0.2.3"
+    "version": "0.3.0"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -14113,10 +15400,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED | PREMIUM_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "PREMIUM_REQUIRED"
             ]
           },
           "426": {
@@ -14379,11 +15667,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | PREMIUM_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "PREMIUM_REQUIRED"
             ]
           },
           "404": {
@@ -14718,10 +16007,11 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED | PREMIUM_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "PREMIUM_REQUIRED"
             ]
           },
           "426": {
@@ -14855,11 +16145,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | PREMIUM_REQUIRED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "PREMIUM_REQUIRED"
             ]
           },
           "413": {
@@ -17988,11 +19279,12 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | WARDROBE_LIMIT_REACHED",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",
-              "ACCOUNT_BLOCKED"
+              "ACCOUNT_BLOCKED",
+              "WARDROBE_LIMIT_REACHED"
             ]
           },
           "404": {
@@ -21145,6 +22437,2039 @@
         ],
         "x-admin-role": "admin"
       }
+    },
+    "/api/v1/subscription": {
+      "get": {
+        "operationId": "getSubscription",
+        "tags": [
+          "subscription"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "The caller's Premium, limits and locked features",
+        "description": "What the caller may use now and what Premium would add. While the payments switch is off, nothing is locked and the limits are today's for everyone.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponse"
+                }
+              }
+            },
+            "description": "The caller's entitlement"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "x-error-codes": [
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subscription/trial": {
+      "post": {
+        "operationId": "startSubscriptionTrial",
+        "tags": [
+          "subscription"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Start the 7-day free trial",
+        "description": "Once per account, while payments are on, for an account that is not Premium now. No body.",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponse"
+                }
+              }
+            },
+            "description": "The trial started"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: TRIAL_ALREADY_USED | SUBSCRIPTION_ACTIVE",
+            "x-error-codes": [
+              "TRIAL_ALREADY_USED",
+              "SUBSCRIPTION_ACTIVE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED (FEATURE_DISABLED: payments are off)",
+            "x-error-codes": [
+              "MAINTENANCE",
+              "FEATURE_DISABLED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subscription/google": {
+      "post": {
+        "operationId": "submitGooglePurchase",
+        "tags": [
+          "subscription"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Verify a Google Play subscription purchase and apply it",
+        "description": "The server asks the Play Developer API for the purchase (purchases.subscriptionsv2), checks the package, the product and the account token, acknowledges it and records it. Idempotent.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GooglePurchaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponse"
+                }
+              }
+            },
+            "description": "The purchase verified and applied (also when it was already)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PURCHASE_IN_USE (the purchase belongs to another Lookly account)",
+            "x-error-codes": [
+              "PURCHASE_IN_USE"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PURCHASE_INVALID (not a purchase of ours the store confirms: wrong product, pending, bad signature, another app or environment)",
+            "x-error-codes": [
+              "PURCHASE_INVALID"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (30 store submissions an hour)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE | PAYMENT_UNAVAILABLE (PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
+            "x-error-codes": [
+              "MAINTENANCE",
+              "PAYMENT_UNAVAILABLE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subscription/apple": {
+      "post": {
+        "operationId": "submitApplePurchase",
+        "tags": [
+          "subscription"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Verify an App Store subscription transaction and apply it",
+        "description": "The server verifies the signed transaction (its certificate chain to Apple Root CA - G3, the signature, the bundle id, the environment, the product and the account token) and records it. Idempotent; an older transaction than the one recorded changes nothing.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplePurchaseRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubscriptionResponse"
+                }
+              }
+            },
+            "description": "The purchase verified and applied (also when it was already)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PURCHASE_IN_USE (the purchase belongs to another Lookly account)",
+            "x-error-codes": [
+              "PURCHASE_IN_USE"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PURCHASE_INVALID (not a purchase of ours the store confirms: wrong product, pending, bad signature, another app or environment)",
+            "x-error-codes": [
+              "PURCHASE_INVALID"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (30 store submissions an hour)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE | PAYMENT_UNAVAILABLE (PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
+            "x-error-codes": [
+              "MAINTENANCE",
+              "PAYMENT_UNAVAILABLE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/subscription/restore": {
+      "post": {
+        "operationId": "restorePurchases",
+        "tags": [
+          "subscription"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Restore the store purchases on this phone",
+        "description": "Up to 10 purchases from the store (Android: productId and purchaseToken; iOS: signedTransaction), each verified as on purchase. One that fails is refused with its code and nothing after it is applied.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RestorePurchasesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RestorePurchasesResponse"
+                }
+              }
+            },
+            "description": "Each purchase verified and applied"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PURCHASE_IN_USE (the purchase belongs to another Lookly account)",
+            "x-error-codes": [
+              "PURCHASE_IN_USE"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PURCHASE_INVALID (not a purchase of ours the store confirms: wrong product, pending, bad signature, another app or environment)",
+            "x-error-codes": [
+              "PURCHASE_INVALID"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (30 store submissions an hour)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE | PAYMENT_UNAVAILABLE (PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
+            "x-error-codes": [
+              "MAINTENANCE",
+              "PAYMENT_UNAVAILABLE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/billing/plans": {
+      "get": {
+        "operationId": "getBillingPlans",
+        "tags": [
+          "billing"
+        ],
+        "security": [],
+        "summary": "What the website sells: prices, trial, Premium features, payment ways",
+        "description": "Public; never cached (the owner's changes show at once). Not used by the mobile app.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BillingPlansResponse"
+                }
+              }
+            },
+            "description": "The plans"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/billing/checkout": {
+      "post": {
+        "operationId": "startBillingCheckout",
+        "tags": [
+          "billing"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Start a website payment",
+        "description": "Signed in with the web cookies only: a mobile client or a bearer token is refused with FORBIDDEN (the apps sell only through their stores). Creates an order for the plan at the current price and answers the provider's checkout address. 10 orders an hour per user.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResponse"
+                }
+              }
+            },
+            "description": "The order and where to pay it"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (10 orders an hour)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off; PAYMENT_UNAVAILABLE: the provider is not configured)",
+            "x-error-codes": [
+              "FEATURE_DISABLED",
+              "PAYMENT_UNAVAILABLE"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/billing/orders/{id}": {
+      "get": {
+        "operationId": "getBillingOrder",
+        "tags": [
+          "billing"
+        ],
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "One of the caller's website orders",
+        "description": "The return page reads it until the order is paid. Web cookies only, as the checkout.",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymentOrderResponse"
+                }
+              }
+            },
+            "description": "The order"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        }
+      }
+    },
+    "/api/v1/payments/click/prepare": {
+      "post": {
+        "operationId": "clickPrepare",
+        "tags": [
+          "payments"
+        ],
+        "security": [],
+        "summary": "Click SHOP API: prepare",
+        "description": "Checks the signature (MD5 sign_string with the secret key, compared in constant time), the order and the amount, and records Click's transaction (merchant_prepare_id). Served by hand.",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ClickCallbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClickCallbackResponse"
+                }
+              }
+            },
+            "description": "Click's answer, success or Click's error code"
+          }
+        }
+      }
+    },
+    "/api/v1/payments/click/complete": {
+      "post": {
+        "operationId": "clickComplete",
+        "tags": [
+          "payments"
+        ],
+        "security": [],
+        "summary": "Click SHOP API: complete",
+        "description": "Checks the signature and the prepared transaction; Click's error < 0 cancels it (-9); success pays the order and gives the Premium once (a repeated complete answers the same and changes nothing). Served by hand.",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/ClickCallbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ClickCallbackResponse"
+                }
+              }
+            },
+            "description": "Click's answer, success or Click's error code"
+          }
+        }
+      }
+    },
+    "/api/v1/payments/payme": {
+      "post": {
+        "operationId": "paymeMerchantApi",
+        "tags": [
+          "payments"
+        ],
+        "security": [],
+        "summary": "Payme Merchant API (JSON-RPC 2.0)",
+        "description": "Authorization: Basic with the login Paycom and the merchant key (compared in constant time). Served by hand: every answer is HTTP 200 with result or error.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PaymeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PaymeResponse"
+                }
+              }
+            },
+            "description": "Payme's JSON-RPC answer"
+          }
+        }
+      }
+    },
+    "/api/v1/payments/google/rtdn": {
+      "post": {
+        "operationId": "googlePlayNotification",
+        "tags": [
+          "payments"
+        ],
+        "security": [],
+        "summary": "Google Play real-time developer notifications (Pub/Sub push)",
+        "description": "Authorization: Bearer with Google's OIDC token for the configured audience and service account. The notification is a hint: the server asks the Play Developer API for the purchase's state. Served by hand.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PubSubPushRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "Handled (or not ours to handle): Pub/Sub takes any 2xx as the acknowledgement"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookError"
+                }
+              }
+            },
+            "description": "Not a notification"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookError"
+                }
+              }
+            },
+            "description": "Not Google's token for us"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookError"
+                }
+              }
+            },
+            "description": "Not configured, or the Play Developer API did not answer: Pub/Sub retries"
+          }
+        }
+      }
+    },
+    "/api/v1/payments/apple/notifications": {
+      "post": {
+        "operationId": "appStoreNotification",
+        "tags": [
+          "payments"
+        ],
+        "security": [],
+        "summary": "App Store Server Notifications V2",
+        "description": "The signedPayload is verified (the certificate chain to Apple Root CA - G3, the signature, the bundle id, the environment) before anything is read from it. Served by hand.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppleNotificationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "Handled (or not ours to handle)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookError"
+                }
+              }
+            },
+            "description": "Not a valid notification for us"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookError"
+                }
+              }
+            },
+            "description": "Not configured: Apple retries"
+          }
+        }
+      }
+    },
+    "/api/admin/v1/payments": {
+      "get": {
+        "operationId": "getAdminPayments",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "x-admin-role": "admin",
+        "summary": "The payments' settings, payment ways and counts",
+        "description": "Obuna va to\u2018lovlar (B11): the switch, the prices, the limits per tier, which features are Premium-only, which payment ways the server is configured for (never a key) and the Premium counts. Either role.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentsResponse"
+                }
+              }
+            },
+            "description": "The payments' settings"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        }
+      }
+    },
+    "/api/admin/v1/payments/switch": {
+      "put": {
+        "operationId": "putAdminPaymentsSwitch",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "x-admin-role": "super_admin",
+        "summary": "Turn payments on or off",
+        "description": "Turning on is refused (VALIDATION_ERROR on enabled) until both prices are saved. Takes effect within 15 seconds on every server. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPaymentsSwitchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentsResponse"
+                }
+              }
+            },
+            "description": "Saved: the payments' settings as now in force"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        }
+      }
+    },
+    "/api/admin/v1/payments/prices": {
+      "put": {
+        "operationId": "putAdminPaymentsPrices",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "x-admin-role": "super_admin",
+        "summary": "Save the website's prices",
+        "description": "The monthly and yearly price in tiyin, whole so\u2018m. Orders already made keep their amount. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPaymentsPricesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentsResponse"
+                }
+              }
+            },
+            "description": "Saved: the payments' settings as now in force"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        }
+      }
+    },
+    "/api/admin/v1/payments/limits": {
+      "put": {
+        "operationId": "putAdminPaymentsLimits",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "x-admin-role": "super_admin",
+        "summary": "Save the limits per tier",
+        "description": "The daily AI limits of the free and the Premium tier and the free wardrobe's limit; they apply while payments are on. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPaymentsLimitsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentsResponse"
+                }
+              }
+            },
+            "description": "Saved: the payments' settings as now in force"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        }
+      }
+    },
+    "/api/admin/v1/payments/features": {
+      "put": {
+        "operationId": "putAdminPaymentsFeatures",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "x-admin-role": "super_admin",
+        "summary": "Save which features are Premium-only",
+        "description": "The four tier switches; they apply while payments are on. A Super Admin's; an Admin is refused with 403. Settings and admin changes together are limited to 60 an hour per admin (429). Each value that changes writes an audit entry (setting.changed) with the old and the new value.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminPaymentsFeaturesRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminPaymentsResponse"
+                }
+              }
+            },
+            "description": "Saved: the payments' settings as now in force"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        }
+      }
+    },
+    "/api/admin/v1/subscriptions": {
+      "get": {
+        "operationId": "listAdminSubscriptions",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "x-admin-role": "admin",
+        "summary": "The grants of Premium, newest change first, 25 a page",
+        "description": "Every trial, website payment and store subscription with whose it is. Either role.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSubscriptionList"
+                }
+              }
+            },
+            "description": "A page of subscriptions"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: VALIDATION_ERROR",
+            "x-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "parameters": [
+          {
+            "in": "query",
+            "name": "state",
+            "required": false,
+            "description": "Only grants in this state; leave it out for every state.",
+            "schema": {
+              "$ref": "#/components/schemas/AdminSubscriptionState"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "description": "Only grants from this source.",
+            "schema": {
+              "$ref": "#/components/schemas/SubscriptionSource"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 1
+            }
+          }
+        ]
+      }
+    },
+    "/api/admin/v1/users/{id}/subscription": {
+      "get": {
+        "operationId": "getAdminUserSubscription",
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "x-admin-role": "admin",
+        "summary": "A user's Premium and its history",
+        "description": "The user card's Obuna section: the state and the latest 50 events. Either role.",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserSubscriptionResponse"
+                }
+              }
+            },
+            "description": "The user's subscription"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64
+            }
+          }
+        ]
+      }
     }
   },
   "tags": [
@@ -21185,6 +24510,18 @@
     },
     {
       "name": "weather"
+    },
+    {
+      "name": "subscription",
+      "description": "Premium (B11, docs/plan/B11.md): the caller's entitlement, the trial and the store purchases. The app never sells through the website."
+    },
+    {
+      "name": "billing",
+      "description": "The website's Premium checkout (B11): signed in with the web cookies only; Click and Payme. Not part of the mobile app's client."
+    },
+    {
+      "name": "payments",
+      "description": "Callbacks of the payment providers and the stores (B11), each in its own protocol, never the error envelope. Not part of the mobile app's client."
     }
   ]
 }

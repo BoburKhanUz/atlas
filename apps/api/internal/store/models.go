@@ -269,6 +269,34 @@ type PasswordResetToken struct {
 	ExpiresAt time.Time
 }
 
+type PaymentOrder struct {
+	ID             string
+	UserId         *string
+	Plan           string
+	Provider       string
+	AmountTiyin    int64
+	State          string
+	SubscriptionId *string
+	CreatedAt      time.Time
+	ExpiresAt      time.Time
+	PaidAt         *time.Time
+	CancelledAt    *time.Time
+}
+
+type PaymentTransaction struct {
+	ID           int64
+	Provider     string
+	ExternalId   string
+	OrderId      string
+	AmountTiyin  int64
+	State        int16
+	ProviderTime *int64
+	CreateTime   int64
+	PerformTime  *int64
+	CancelTime   *int64
+	Reason       *int32
+}
+
 type PhoneCode struct {
 	ID        string
 	Purpose   string
@@ -325,6 +353,40 @@ type SessionFamily struct {
 	AbsoluteExpiresAt time.Time
 	RevokedAt         *time.Time
 	RevokeReason      *string
+}
+
+type Subscription struct {
+	ID            string
+	UserId        string
+	Source        string
+	Plan          string
+	State         string
+	StartsAt      time.Time
+	EndsAt        time.Time
+	AutoRenew     bool
+	ExternalId    *string
+	ProductId     *string
+	StoreState    *string
+	StoreSignedAt *time.Time
+	RevokedAt     *time.Time
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+type SubscriptionAccount struct {
+	UserId     string
+	StoreToken pgtype.UUID
+	CreatedAt  time.Time
+}
+
+type SubscriptionEvent struct {
+	ID             string
+	UserId         string
+	SubscriptionId *string
+	Kind           string
+	Source         string
+	EndsAt         *time.Time
+	At             time.Time
 }
 
 type SystemMarker struct {
