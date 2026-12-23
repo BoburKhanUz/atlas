@@ -4,13 +4,13 @@
  * catalog ids stay internal. Also pins what the policy must NOT change: the
  * conservative premise rule, grounding, isolation and the script/alphabet
  * checks. Texts marked "bake-off" are stored synthetic outputs. No provider,
- * no network.
+ * no network. The Flutter labels are read from the app's Dart id → localization
+ * getter mappings joined with apps/mobile/lib/l10n/app_uz.arb.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { GarmentAttributes } from '../../../scripts/ai-eval/protocol'
 import { CATEGORIES, COLORS, CONFIDENCE_KEYS, FITS, FORMALITIES, MATERIALS, PATTERNS, SLEEVE_LENGTHS, STYLES, SUBCATEGORIES } from '../../../scripts/ai-eval/catalog'
-import { readFileSync } from 'fs'
-import path from 'path'
+import { dartEnumLabels, dartSwitchLabels, readMobile } from '../../flutter-labels'
 import { MOBILE_LABELS } from '../../../scripts/ai-eval/client-labels'
 import { CATALOG_TERMS, catalogWording, uzbekCheck } from '../../../scripts/ai-eval/eval-common'
 import { stylistRubricFor } from '../../../scripts/ai-eval/eval-rubric'
@@ -62,30 +62,17 @@ describe('policy table is derived from the catalog (no invented translations)', 
   })
 
   it('the Flutter label copy matches the Dart sources exactly (read-only; drift fails this test)', () => {
-    const mobile = path.resolve(__dirname, '../../../../mobile/lib')
-    const read = (f: string) => readFileSync(path.join(mobile, f), 'utf8')
-    const mapBlock = (src: string, name: string) => {
-      const start = src.indexOf(`${name} = {`)
-      expect(start, name).toBeGreaterThan(-1)
-      return src.slice(start, src.indexOf('}', start))
-    }
-    const enumBlock = (src: string, name: string) => {
-      const start = src.indexOf(`enum ${name} {`)
-      expect(start, name).toBeGreaterThan(-1)
-      return src.slice(start, src.indexOf(';', start))
-    }
+    // The labels the app shows in Uzbek: each Dart id → getter mapping joined with app_uz.arb (tests/flutter-labels.ts).
     const parsed = new Map<string, Set<string>>()
-    const add = (block: string, re: RegExp) => {
-      for (const [, id, label] of block.matchAll(re)) parsed.set(id, new Set([...(parsed.get(id) ?? []), label]))
+    const add = (domain: string, labels: [string, string][]) => {
+      expect(labels.length, domain).toBeGreaterThan(0)
+      for (const [id, label] of labels) parsed.set(id, new Set([...(parsed.get(id) ?? []), label]))
     }
-    const entry = /'([a-z_]+)':\s*'([^']+)'/g
-    const option = /\w+\('([a-z_]+)',\s*'([^']+)'/g
-    const wardrobe = read('core/catalog/wardrobe_labels.dart')
-    for (const m of ['categories', '_subcategories', '_patterns', '_materials', '_sleeves', '_fits', '_formality']) add(mapBlock(wardrobe, m), entry)
-    const options = read('core/profile/options.dart')
-    for (const e of ['StyleOption', 'ColorOption', 'FitOption']) add(enumBlock(options, e), option)
-    const occasions = [...mapBlock(read('core/catalog/outfit_labels.dart'), '_occasions').matchAll(entry)].filter(([, id]) => id === 'casual')
-    for (const [, id, label] of occasions) parsed.set(id, new Set([...(parsed.get(id) ?? []), label]))
+    const wardrobe = readMobile('core/catalog/wardrobe_labels.dart')
+    for (const fn of ['category', 'subcategory', 'pattern', 'material', 'sleeve', 'fit', 'formality']) add(fn, Object.entries(dartSwitchLabels(wardrobe, fn)))
+    const options = readMobile('core/profile/options.dart')
+    for (const e of ['StyleOption', 'ColorOption', 'FitOption']) add(e, dartEnumLabels(options, e).map((o): [string, string] => [o.id, o.label]))
+    add('occasion', Object.entries(dartSwitchLabels(readMobile('core/catalog/outfit_labels.dart'), 'occasion')).filter(([id]) => id === 'casual'))
     parsed.delete('all') // the "Hammasi" filter tab is not a catalog id
     expect(new Set(Object.keys(MOBILE_LABELS))).toEqual(new Set(parsed.keys()))
     for (const [id, labels] of parsed) expect(new Set(MOBILE_LABELS[id]), id).toEqual(labels)

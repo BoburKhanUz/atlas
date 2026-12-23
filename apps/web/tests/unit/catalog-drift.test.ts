@@ -1,7 +1,10 @@
 /**
  * Catalog drift between the server's catalog (apps/api/internal/catalog/
  * catalog.json, the source of the API ids, read through scripts/ai-eval/catalog.ts)
- * and the mobile app's own Dart copies. Entries are keyed by
+ * and the mobile app's Uzbek labels: the Dart id → localization getter
+ * mappings (WardrobeLabels, OutfitLabels, the StyleOption/ColorOption/
+ * FitOption label switches) joined with the template apps/mobile/lib/l10n/
+ * app_uz.arb, read through tests/flutter-labels.ts. Entries are keyed by
  * domain + id: the same id may exist in several domains (knit is a
  * subcategory and a material, casual a style, formality and occasion).
  *
@@ -11,8 +14,6 @@
  *   one that no longer holds (remove it once the clients agree). The open
  *   terminology decisions are in docs/ai/uzbek-output-policy.md.
  */
-import { readFileSync } from 'fs'
-import path from 'path'
 import { describe, expect, it } from 'vitest'
 import {
   CATEGORIES,
@@ -29,51 +30,31 @@ import {
   SUBCATEGORIES,
   type CatalogEntry,
 } from '../../scripts/ai-eval/catalog'
+import { dartEnumLabels, dartSwitchLabels, readMobile } from '../flutter-labels'
 
-const mobile = path.resolve(__dirname, '../../../mobile/lib')
-const read = (f: string) => readFileSync(path.join(mobile, f), 'utf8')
+const wardrobeLabels = readMobile('core/catalog/wardrobe_labels.dart')
+const options = readMobile('core/profile/options.dart')
+const outfitLabels = readMobile('core/catalog/outfit_labels.dart')
 
-/** Text from `start` to the first closing brace (the Dart maps and enums here have no nested braces). */
-function block(src: string, start: string): string {
-  const i = src.indexOf(start)
-  if (i < 0) throw new Error(`"${start}" not found`)
-  return src.slice(i, src.indexOf('}', i))
-}
-
-function dartMap(src: string, name: string): Record<string, string> {
-  return Object.fromEntries([...block(src, `static const ${name} = {`).matchAll(/'(\w+)':\s*'([^']*)'/g)].map((m) => [m[1], m[2]]))
-}
-
-/** Enum values `name('wire', 'label'[, Color(0xAARRGGBB)])`. */
-function dartEnum(src: string, name: string): { id: string; label: string; hex?: string }[] {
-  return [...block(src, `enum ${name} {`).matchAll(/\w+\('(\w+)', '([^']*)'(?:, Color\(0x[0-9A-Fa-f]{2}([0-9A-Fa-f]{6})\))?\)/g)].map(
-    (m) => ({ id: m[1], label: m[2], hex: m[3]?.toLowerCase() }),
-  )
-}
-
-const wardrobeLabels = read('core/catalog/wardrobe_labels.dart')
-const options = read('core/profile/options.dart')
-const outfitLabels = read('core/catalog/outfit_labels.dart')
-
-const { all: _allTab, ...mobileCategories } = dartMap(wardrobeLabels, 'categories')
-const colorOptions = dartEnum(options, 'ColorOption')
+const { all: _allTab, ...mobileCategories } = dartSwitchLabels(wardrobeLabels, 'category')
+const colorOptions = dartEnumLabels(options, 'ColorOption')
 const byId = (entries: { id: string; label: string }[]) => Object.fromEntries(entries.map((e) => [e.id, e.label]))
 
 /** Domain → [web entries, mobile id → label]. */
 const DOMAINS: Record<string, [readonly CatalogEntry[], Record<string, string>]> = {
   category: [CATEGORIES, mobileCategories],
-  subcategory: [Object.values(SUBCATEGORIES).flat(), dartMap(wardrobeLabels, '_subcategories')],
-  pattern: [PATTERNS, dartMap(wardrobeLabels, '_patterns')],
-  material: [MATERIALS, dartMap(wardrobeLabels, '_materials')],
-  sleeve: [SLEEVE_LENGTHS, dartMap(wardrobeLabels, '_sleeves')],
-  fit: [FITS, dartMap(wardrobeLabels, '_fits')],
-  'fit.onboarding': [FITS, byId(dartEnum(options, 'FitOption'))],
-  formality: [FORMALITIES, dartMap(wardrobeLabels, '_formality')],
-  season: [SEASONS, dartMap(wardrobeLabels, '_seasons')],
-  gender: [GENDERS, dartMap(wardrobeLabels, '_genders')],
-  style: [STYLES, byId(dartEnum(options, 'StyleOption'))],
+  subcategory: [Object.values(SUBCATEGORIES).flat(), dartSwitchLabels(wardrobeLabels, 'subcategory')],
+  pattern: [PATTERNS, dartSwitchLabels(wardrobeLabels, 'pattern')],
+  material: [MATERIALS, dartSwitchLabels(wardrobeLabels, 'material')],
+  sleeve: [SLEEVE_LENGTHS, dartSwitchLabels(wardrobeLabels, 'sleeve')],
+  fit: [FITS, dartSwitchLabels(wardrobeLabels, 'fit')],
+  'fit.onboarding': [FITS, byId(dartEnumLabels(options, 'FitOption'))],
+  formality: [FORMALITIES, dartSwitchLabels(wardrobeLabels, 'formality')],
+  season: [SEASONS, dartSwitchLabels(wardrobeLabels, 'season')],
+  gender: [GENDERS, dartSwitchLabels(wardrobeLabels, 'gender')],
+  style: [STYLES, byId(dartEnumLabels(options, 'StyleOption'))],
   color: [COLORS, byId(colorOptions)],
-  occasion: [OCCASIONS, dartMap(outfitLabels, '_occasions')],
+  occasion: [OCCASIONS, dartSwitchLabels(outfitLabels, 'occasion')],
 }
 
 /** `domain:id` → [web label, mobile label], as they are today. */
@@ -240,7 +221,7 @@ describe('catalog drift check itself', () => {
     expect(compareRecorded({}, recorded).stale).toEqual(['color:navy: web="Ko‘k (navy)" mobile="To‘q ko‘k" (now equal)'])
   })
 
-  it('parses every Dart source it reads (no domain is empty)', () => {
+  it('parses every Dart mapping it reads (no domain is empty)', () => {
     for (const [domain, [, mob]] of Object.entries(DOMAINS)) expect(Object.keys(mob).length, domain).toBeGreaterThan(0)
     expect(colorOptions.every((o) => /^[0-9a-f]{6}$/.test(o.hex ?? ''))).toBe(true)
   })
