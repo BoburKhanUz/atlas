@@ -935,5 +935,7 @@
   "wardrobeCardNeedsReview": "{item}, проверьте",
   "calendarSpokenToday": "сегодня",
   "calendarSpokenWorn": "надет",
-  "calendarSpokenPlanned": "запланирован"
+  "calendarSpokenPlanned": "запланирован",
+  "statsPartSpoken": "{label}: {value} из {most}",
+  "statsCategorySpoken": "{category}: {count, plural, one{{count} вещь} few{{count} вещи} many{{count} вещей} other{{count} вещи}}, {percent, plural, one{{percent} процент} few{{percent} процента} many{{percent} процентов} other{{percent} процента}}"
 }

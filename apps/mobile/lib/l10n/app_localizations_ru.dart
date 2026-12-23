@@ -3191,4 +3191,30 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get calendarSpokenPlanned => 'запланирован';
+
+  @override
+  String statsPartSpoken(String label, int most, int value) {
+    return '$label: $value из $most';
+  }
+
+  @override
+  String statsCategorySpoken(String category, int count, int percent) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count вещи',
+      many: '$count вещей',
+      few: '$count вещи',
+      one: '$count вещь',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      percent,
+      locale: localeName,
+      other: '$percent процента',
+      many: '$percent процентов',
+      few: '$percent процента',
+      one: '$percent процент',
+    );
+    return '$category: $_temp0, $_temp1';
+  }
 }

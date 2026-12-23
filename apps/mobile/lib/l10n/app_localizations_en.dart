@@ -3111,4 +3111,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calendarSpokenPlanned => 'planned';
+
+  @override
+  String statsPartSpoken(String label, int most, int value) {
+    return '$label: $value of $most';
+  }
+
+  @override
+  String statsCategorySpoken(String category, int count, int percent) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$count items', one: '$count item');
+    return '$category: $_temp0, $percent percent';
+  }
 }

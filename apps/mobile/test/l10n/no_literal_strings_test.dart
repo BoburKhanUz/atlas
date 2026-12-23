@@ -20,7 +20,16 @@ const notUserText = <String, Set<String>>{
   // HTTP header names and values, and the redaction marker of crash reports.
   'lib/core/config/client_platform.dart': {'X-Lookly-Platform'},
   'lib/core/network/interceptors.dart': {'Accept', r'Bearer $'},
-  'lib/core/logging/crash_reporter.dart': {'Bearer [REDACTED]'},
+  // The X-Atlas-Client header's value and the generated operation's
+  // security entry (wire values in maps).
+  'lib/core/network/api_client.dart': {'mobile'},
+  'lib/core/session/session_controller.dart': {'mobile'},
+  'lib/core/logging/crash_reporter.dart': {'mobile', 'Bearer [REDACTED]'},
+  'lib/core/profile/profile_repository.dart': {'http', 'bearer', 'bearerAuth'},
+  // An occasion's id to its picture's file name.
+  'lib/app/home/presentation/home_screen.dart': {'work', 'meeting', 'wedding', 'travel', 'casual', 'other'},
+  // A wire value the generated parser needs and the app never shows.
+  'lib/features/outfits/data/generated_outfits.dart': {'placeholder'},
   // A byte signature in a photo's header.
   'lib/core/media/image_probe.dart': {'Exif'},
   // The font family's name.
@@ -122,7 +131,16 @@ void main() {
       expect(texts(r"x = 'a ${f('Ichki matn')} b';"), ['Ichki matn'], reason: 'a string inside an interpolation');
       expect(texts("x = '''Ko‘p\nqatorli''';"), ['Ko‘p\nqatorli']);
       expect(texts("x = c ? 'Ha' : 'Yo‘q';"), ['Ha', 'Yo‘q'], reason: 'a ternary is not a map');
-      expect(texts("x = 'Bir ' 'ikki';"), ['Bir ']);
+      expect(texts("x = 'Bir ' 'ikki';"), ['Bir ikki'], reason: 'adjacent literals are one string');
+      expect(texts("x = 'bir '\n    // a comment\n    r'ikki';"), ['bir ikki']);
+      expect(texts(r"x = 'Saqlab bo\u2018lmadi';"), ['Saqlab bo‘lmadi'], reason: 'an escape is its character');
+      expect(texts(r"x = '\u0432\u0445\u043e\u0434';"), ['вход'], reason: 'escapes that make Cyrillic');
+      expect(texts(r"x = 'caf\u{E9}';"), ['café']);
+      expect(texts(r"Row(spoken: '$a: $b dan $c')"), [r'$: $ dan $'], reason: 'a screen reader’s text');
+      expect(texts("Bar(caption: 'rasm')"), ['rasm']);
+      expect(texts("Semantics(semanticsValue: 'yoqilgan')"), ['yoqilgan']);
+      expect(texts("Empty(actionLabel: 'ochish')"), ['ochish'], reason: 'a name ending in Label');
+      expect(texts("const m = {'work': 'ish', 'date': 'uchrashuv'};"), ['ish', 'uchrashuv'], reason: 'map values');
       expect(texts("Semantics(value: busy ? 'bajarilmoqda' : null)"), ['bajarilmoqda'], reason: 'a ternary value');
       expect(texts("f(label: g('id'), x: 'y')"), isEmpty, reason: 'only the named argument’s own value');
     });
@@ -142,6 +160,8 @@ void main() {
       expect(texts("String toString() => 'ProfileData';"), isEmpty, reason: 'toString');
       expect(texts(r"String describe() => 'session ended ($r)'; final x = 'Ikki so‘z';"), ['Ikki so‘z']);
       expect(texts("headers['Accept-Language'] = v;"), isEmpty, reason: 'a subscript');
+      expect(texts("const m = {'work': x, 'date': y};"), isEmpty, reason: 'map keys');
+      expect(texts(r"f(a ? 'image/png' : 'jpeg')"), isEmpty, reason: 'a ternary of wire values');
       expect(texts("x = ['Bir'];"), ['Bir'], reason: 'a list, not a subscript');
     });
   });

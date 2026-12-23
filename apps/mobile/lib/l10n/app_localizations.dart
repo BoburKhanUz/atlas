@@ -5708,6 +5708,18 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'rejalashtirilgan'**
   String get calendarSpokenPlanned;
+
+  /// Read by a screen reader for a meter: value out of most.
+  ///
+  /// In uz, this message translates to:
+  /// **'{label}: {most} dan {value}'**
+  String statsPartSpoken(String label, int most, int value);
+
+  /// Read by a screen reader for a category: its item count and its share of the wardrobe.
+  ///
+  /// In uz, this message translates to:
+  /// **'{category}: {count} ta, {percent} foiz'**
+  String statsCategorySpoken(String category, int count, int percent);
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

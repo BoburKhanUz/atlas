@@ -1687,5 +1687,35 @@
     "description": "Read by a screen reader in a calendar day's name."
   },
   "calendarSpokenWorn": "kiyildi",
-  "calendarSpokenPlanned": "rejalashtirilgan"
+  "calendarSpokenPlanned": "rejalashtirilgan",
+  "statsPartSpoken": "{label}: {most} dan {value}",
+  "@statsPartSpoken": {
+    "description": "Read by a screen reader for a meter: value out of most.",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "most": {
+        "type": "int"
+      },
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "statsCategorySpoken": "{category}: {count} ta, {percent} foiz",
+  "@statsCategorySpoken": {
+    "description": "Read by a screen reader for a category: its item count and its share of the wardrobe.",
+    "placeholders": {
+      "category": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      },
+      "percent": {
+        "type": "int"
+      }
+    }
+  }
 }

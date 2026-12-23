@@ -935,5 +935,7 @@
   "wardrobeCardNeedsReview": "{item}, check it",
   "calendarSpokenToday": "today",
   "calendarSpokenWorn": "worn",
-  "calendarSpokenPlanned": "planned"
+  "calendarSpokenPlanned": "planned",
+  "statsPartSpoken": "{label}: {value} of {most}",
+  "statsCategorySpoken": "{category}: {count, plural, one{{count} item} other{{count} items}}, {percent} percent"
 }

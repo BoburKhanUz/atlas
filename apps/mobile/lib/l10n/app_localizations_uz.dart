@@ -3028,4 +3028,14 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get calendarSpokenPlanned => 'rejalashtirilgan';
+
+  @override
+  String statsPartSpoken(String label, int most, int value) {
+    return '$label: $most dan $value';
+  }
+
+  @override
+  String statsCategorySpoken(String category, int count, int percent) {
+    return '$category: $count ta, $percent foiz';
+  }
 }

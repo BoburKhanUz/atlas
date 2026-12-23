@@ -86,10 +86,30 @@ const textPlaces = {
   'value',
   'hint',
   'subject',
+  'spoken',
+  'caption',
+  'semanticsValue',
+  'semanticsHint',
+  'placeholder',
+  'description',
+  'heading',
+  'note',
+  'notice',
 };
 
+/// A named argument whose name ends in one of these shows its string too
+/// (`actionLabel`, `confirmLabel`, `emptyText`, `sheetTitle`).
+final _textPlaceName = RegExp(r'(Label|Text|Title|Message|Hint|Caption|Tooltip)$');
+
 class StringLiteral {
-  StringLiteral({required this.text, required this.line, required this.calls, this.namedArgument, this.mapKey = false});
+  StringLiteral({
+    required this.text,
+    required this.line,
+    required this.calls,
+    this.namedArgument,
+    this.mapKey = false,
+    this.mapValue = false,
+  });
 
   /// The literal's own characters; each interpolation is one `$`.
   final String text;
@@ -105,10 +125,15 @@ class StringLiteral {
   /// (`headers['Accept']`).
   final bool mapKey;
 
+  /// It is the value of a map literal under a string key (`'work': '…'`): a
+  /// table of labels, unless the call or the allow-list says otherwise.
+  final bool mapValue;
+
   bool get _quiet => calls.any(quietCalls.contains);
 
   bool get _inTextPlace =>
-      (namedArgument != null && textPlaces.contains(namedArgument)) ||
+      mapValue ||
+      (namedArgument != null && (textPlaces.contains(namedArgument) || _textPlaceName.hasMatch(namedArgument!))) ||
       (namedArgument == null && calls.isNotEmpty && textPlaces.contains(calls.last));
 
   static final _nonAsciiLetter = RegExp('[\u00C0-\u024F\u02BB\u02BC\u0400-\u04FF\u2018\u2019]');
@@ -282,20 +307,110 @@ class _Scanner {
     }
   }
 
+  /// Where the last map key literal ended, for the value after its `:`.
+  int _mapKeyEnd = -1;
+
   void _string({required bool raw}) {
     final startLine = line;
+    final startIndex = i - (raw ? 1 : 0);
     final before = lastSignificant;
     final named = stack.length == namedDepth ? pendingNamed : null;
     final calls = [for (final f in stack) f.name];
+    final mapValue =
+        before == ':' &&
+        _mapKeyEnd >= 0 &&
+        s.substring(_mapKeyEnd, startIndex).trim() == ':' &&
+        stack.isNotEmpty &&
+        stack.last.closer == '}';
+    final text = StringBuffer();
+    // Adjacent literals ('a ' 'b') are one string.
+    for (bool? partRaw = raw; partRaw != null; partRaw = _adjacentPart()) {
+      _part(text, raw: partRaw);
+    }
+    // A map key: the next significant character is ':' inside braces.
+    var j = i;
+    while (j < s.length && ' \t\r\n'.contains(s[j])) {
+      j++;
+    }
+    final mapKey =
+        (j < s.length &&
+            s[j] == ':' &&
+            (before == '{' || before == ',') &&
+            stack.isNotEmpty &&
+            stack.last.closer == '}') ||
+        (j < s.length && s[j] == ']' && before == '[' && stack.isNotEmpty && stack.last.name == '[]');
+    if (mapKey) _mapKeyEnd = i;
+    out.add(
+      StringLiteral(
+        text: text.toString(),
+        line: startLine,
+        calls: calls,
+        namedArgument: named,
+        mapKey: mapKey,
+        mapValue: mapValue,
+      ),
+    );
+    lastSignificant = "'";
+  }
+
+  /// After a literal: when another one follows (only spaces and comments
+  /// between), moves to its quote and says whether it is raw; else null.
+  bool? _adjacentPart() {
+    var j = i;
+    while (j < s.length) {
+      if (' \t\r\n'.contains(s[j])) {
+        j++;
+      } else if (s.startsWith('//', j)) {
+        while (j < s.length && s[j] != '\n') {
+          j++;
+        }
+      } else if (s.startsWith('/*', j)) {
+        final close = s.indexOf('*/', j + 2);
+        j = close < 0 ? s.length : close + 2;
+      } else {
+        break;
+      }
+    }
+    bool? raw;
+    if (j < s.length && (s[j] == "'" || s[j] == '"')) {
+      raw = false;
+    } else if (j + 1 < s.length && s[j] == 'r' && (s[j + 1] == "'" || s[j + 1] == '"')) {
+      raw = true;
+    }
+    if (raw == null) return null;
+    while (i < j) {
+      _advance();
+    }
+    if (raw) i++;
+    return raw;
+  }
+
+  /// One literal's characters into [text], from its opening quote at `i`.
+  void _part(StringBuffer text, {required bool raw}) {
     final quote = s[i];
     final triple = s.startsWith(quote * 3, i);
     final end = triple ? quote * 3 : quote;
     i += end.length;
-    final text = StringBuffer();
     while (i < s.length && !s.startsWith(end, i)) {
       final c = s[i];
       if (!raw && c == r'\') {
         i++;
+        if (i < s.length && (s[i] == 'u' || s[i] == 'x')) {
+          // \u0041, \u{1F600}, \x41: the character itself.
+          final short = s[i] == 'x' ? 2 : 4;
+          i++;
+          final String hex;
+          if (i < s.length && s[i] == '{') {
+            final close = s.indexOf('}', i);
+            hex = s.substring(i + 1, close);
+            i = close + 1;
+          } else {
+            hex = s.substring(i, i + short);
+            i += short;
+          }
+          text.writeCharCode(int.parse(hex, radix: 16));
+          continue;
+        }
         if (i < s.length) {
           text.write(switch (s[i]) {
             'n' => '\n',
@@ -331,19 +446,5 @@ class _Scanner {
       _advance();
     }
     i += end.length;
-    // A map key: the next significant character is ':' inside braces.
-    var j = i;
-    while (j < s.length && ' \t\r\n'.contains(s[j])) {
-      j++;
-    }
-    final mapKey =
-        (j < s.length &&
-            s[j] == ':' &&
-            (before == '{' || before == ',') &&
-            stack.isNotEmpty &&
-            stack.last.closer == '}') ||
-        (j < s.length && s[j] == ']' && before == '[' && stack.isNotEmpty && stack.last.name == '[]');
-    out.add(StringLiteral(text: text.toString(), line: startLine, calls: calls, namedArgument: named, mapKey: mapKey));
-    lastSignificant = "'";
   }
 }
