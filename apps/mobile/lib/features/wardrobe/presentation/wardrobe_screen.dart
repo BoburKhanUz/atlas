@@ -239,7 +239,8 @@ class _ItemTile extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       if (thumb == null)
-                        Center(child: LucideIcon(LucideGlyph.shirt, color: context.palette.textSecondary))
+                        // On the light studio tile in both looks.
+                        const Center(child: LucideIcon(LucideGlyph.shirt, color: AtlasColors.textSecondary))
                       else
                         Padding(
                           padding: const EdgeInsets.all(AtlasSpacing.xxs),

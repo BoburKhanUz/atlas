@@ -124,7 +124,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                               ),
                               focusedBorder: OutlineInputBorder(
                                 borderRadius: AtlasRadii.control,
-                                borderSide: BorderSide(color: context.palette.accentBright, width: 1.5),
+                                borderSide: BorderSide(color: context.palette.accentVivid, width: 1.5),
                               ),
                               errorMaxLines: 2,
                               errorText: problem == ProfileProblem.nameEmpty

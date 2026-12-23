@@ -750,7 +750,7 @@ class _Occasions extends ConsumerWidget {
           color: selected ? context.palette.accentSoft : context.palette.lilac.withValues(alpha: 0.7),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AtlasCards.inner),
-            side: BorderSide(color: selected ? context.palette.accentBright : context.palette.surface, width: 1.5),
+            side: BorderSide(color: selected ? context.palette.accentVivid : context.palette.surface, width: 1.5),
           ),
           child: InkWell(
             key: Key('home.occasion.$o'),

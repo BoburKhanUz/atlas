@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../logging/app_log.dart';
 import '../session/providers.dart';
+import '../session/token_store.dart';
 
 /// The look the user chose in the profile (stage M4).
 enum ThemePreference {
@@ -26,14 +27,34 @@ enum ThemePreference {
   }
 }
 
+/// The stored choice as `main()` read it before the first frame, so the app
+/// opens in the chosen look rather than in the phone's first; null when it
+/// could not be read in time (the controller then reads it itself).
+final startupThemePreferenceProvider = Provider<ThemePreference?>((ref) => null);
+
+/// Reads the stored choice for [startupThemePreferenceProvider]: nothing
+/// stored follows the phone; a failure or no answer within [timeout] is null.
+Future<ThemePreference?> readStartupThemePreference(
+  SecureKeyValueStore store, {
+  Duration timeout = const Duration(milliseconds: 500),
+}) async {
+  try {
+    final raw = await store.read(ThemePreferenceController.storageKey).timeout(timeout);
+    return ThemePreference.decode(raw) ?? ThemePreference.system;
+  } on Object catch (e) {
+    AppLog.warn('theme choice not read at start (${e.runtimeType})');
+    return null;
+  }
+}
+
 /// The theme choice, kept on this phone in the app's key-value store (a
 /// phone setting, not an account's: it stays after signing out and is not
 /// sent to the server).
 ///
-/// It starts by following the phone and applies the stored choice once it is
-/// read; a choice the user makes meanwhile wins. A value that cannot be read
-/// follows the phone; one that cannot be saved still applies until the app
-/// closes.
+/// It starts with the choice read at start-up; without one it follows the
+/// phone and applies the stored choice once it is read, a choice the user
+/// makes meanwhile winning. A value that cannot be read follows the phone;
+/// one that cannot be saved still applies until the app closes.
 class ThemePreferenceController extends Notifier<ThemePreference> {
   static const storageKey = 'atlas.theme.v1';
 
@@ -41,6 +62,8 @@ class ThemePreferenceController extends Notifier<ThemePreference> {
 
   @override
   ThemePreference build() {
+    final known = ref.read(startupThemePreferenceProvider);
+    if (known != null) return known;
     unawaited(_load());
     return ThemePreference.system;
   }

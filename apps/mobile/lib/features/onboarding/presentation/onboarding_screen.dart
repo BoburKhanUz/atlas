@@ -145,7 +145,7 @@ class _Header extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: n / total,
                         minHeight: 6,
-                        color: context.palette.accentBright,
+                        color: context.palette.accentVivid,
                         backgroundColor: context.palette.surface,
                       ),
                     ),

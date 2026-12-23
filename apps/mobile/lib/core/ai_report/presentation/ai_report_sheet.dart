@@ -215,7 +215,7 @@ class _AiReportSheetState extends ConsumerState<AiReportSheet> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: AtlasRadii.control,
-                      borderSide: BorderSide(color: context.palette.accentBright, width: 1.5),
+                      borderSide: BorderSide(color: context.palette.accentVivid, width: 1.5),
                     ),
                     errorBorder: OutlineInputBorder(
                       borderRadius: AtlasRadii.control,
@@ -289,7 +289,7 @@ class _ReasonRow extends StatelessWidget {
                 color: selected ? context.palette.accentSoft : context.palette.surface,
                 borderRadius: AtlasRadii.control,
                 border: Border.all(
-                  color: selected ? context.palette.accentBright : context.palette.hairline,
+                  color: selected ? context.palette.accentVivid : context.palette.hairline,
                   width: 1.5,
                 ),
               ),

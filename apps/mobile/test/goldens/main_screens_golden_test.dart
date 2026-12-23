@@ -11,6 +11,8 @@ import '../support/screens_app.dart';
 /// `flutter test --update-goldens test/goldens` only for an intended change,
 /// and look at each new picture before committing it.
 void main() {
+  setUpAll(requireUtc);
+
   for (final screen in mainScreens) {
     for (final brightness in Brightness.values) {
       for (final scale in [1.0, 2.0]) {

@@ -14,8 +14,11 @@ import 'tokens.dart';
 /// Contrast rules (tested for both palettes in
 /// test/core/design/palette_test.dart): text on [background]/[surface] uses
 /// [textPrimary], [ink] or [textSecondary]; [accent] is for text and icons on
-/// those; [accentFill], [accentBright], [violetCard], [violetPill] and
-/// [dangerCard] carry [onAccent] text.
+/// those; [accentVivid] is the brighter violet for icons, numbers, focus
+/// outlines and selection rings on those; [accentFill], [accentBright],
+/// [violetCard], [violetPill] and [dangerCard] are fills that carry
+/// [onAccent] text, never a foreground (the brand violet is too dark on the
+/// dark cards).
 ///
 /// Fixed in both themes: the photo backdrop [cutout] (StudioCutout bakes it
 /// into the photo, so a tile of another colour would show a box) and what
@@ -34,6 +37,7 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     required this.accentFill,
     required this.accentStrong,
     required this.accentBright,
+    required this.accentVivid,
     required this.accentSoft,
     required this.onAccent,
     required this.onInkMuted,
@@ -94,8 +98,13 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
   /// Pressed accent; text on [accentSoft].
   final Color accentStrong;
 
-  /// The bright end of the violet gradients (white text on it).
+  /// The bright end of the violet gradients (white text on it): a fill.
   final Color accentBright;
+
+  /// The bright violet as a foreground (icons, numbers, focus outlines,
+  /// selection rings): the brand's bright violet in light, the light violet
+  /// [accent] in dark.
+  final Color accentVivid;
 
   /// Selected-state fills and the tiles behind accent icons.
   final Color accentSoft;
@@ -177,6 +186,7 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     accentFill: AtlasColors.accent,
     accentStrong: AtlasColors.accentStrong,
     accentBright: AtlasColors.accentBright,
+    accentVivid: AtlasColors.accentBright,
     accentSoft: AtlasColors.accentSoft,
     onAccent: AtlasColors.onAccent,
     onInkMuted: AtlasColors.onInkMuted,
@@ -227,6 +237,7 @@ final class AtlasPalette extends ThemeExtension<AtlasPalette> {
     accentFill: AtlasColors.accent,
     accentStrong: AtlasDarkColors.accentStrong,
     accentBright: AtlasColors.accentBright,
+    accentVivid: AtlasDarkColors.accent,
     accentSoft: AtlasDarkColors.accentSoft,
     onAccent: AtlasColors.onAccent,
     onInkMuted: AtlasColors.onInkMuted,

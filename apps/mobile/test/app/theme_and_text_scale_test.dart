@@ -88,6 +88,30 @@ void main() {
     expect(h.kv.values[ThemePreferenceController.storageKey], 'system');
   });
 
+  for (final (startup, first) in [(null, Brightness.light), (ThemePreference.dark, Brightness.dark)]) {
+    testWidgets(
+      'a stored dark look ${startup == null ? 'read after start shows the phone\'s light look first' : 'read before the first frame is the first frame'}',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800) * 3;
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
+        addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+        final h = SessionHarness(stored: pair(1));
+        h.kv.values[ThemePreferenceController.storageKey] = 'dark';
+        final container = ProviderContainer(
+          overrides: [...appOverrides(h), startupThemePreferenceProvider.overrideWithValue(startup)],
+        );
+        addTearDown(container.dispose);
+        unawaited(h.session.restore());
+        await tester.pumpWidget(UncontrolledProviderScope(container: container, child: const AtlasApp()));
+        expect(Theme.of(tester.element(find.byType(Navigator).first)).brightness, first);
+        await _settle(tester);
+        expect(paletteOnScreen(tester), AtlasPalette.dark);
+      },
+    );
+  }
+
   testWidgets('a screen reader can open the setting and pick a look', (tester) async {
     final semantics = tester.ensureSemantics();
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;

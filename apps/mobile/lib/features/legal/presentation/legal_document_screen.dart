@@ -109,7 +109,7 @@ class _Document extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),
               child: Row(
                 children: [
-                  LucideIcon(LucideGlyph.calendar, size: 26, color: context.palette.accentBright),
+                  LucideIcon(LucideGlyph.calendar, size: 26, color: context.palette.accentVivid),
                   const SizedBox(width: AtlasSpacing.sm),
                   Expanded(
                     child: Text(
@@ -163,7 +163,7 @@ class _Section extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
     final number = '${index + 1}';
-    final numberStyle = text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.accentBright);
+    final numberStyle = text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.accentVivid);
     // 28 pt at text 1.0, growing with the number's own line.
     final badge = math.max(28.0, _lineHeight(numberStyle, scaler) + 10);
     final headingStyle = text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink);
@@ -237,7 +237,7 @@ class _Section extends StatelessWidget {
                               key: const Key('legal.bullet'),
                               dimension: 6,
                               child: DecoratedBox(
-                                decoration: BoxDecoration(color: context.palette.accentBright, shape: BoxShape.circle),
+                                decoration: BoxDecoration(color: context.palette.accentVivid, shape: BoxShape.circle),
                               ),
                             ),
                           ),

@@ -39,7 +39,7 @@ class PhoneSignInArt extends StatelessWidget {
             Positioned(
               left: centre.dx - s * 0.1,
               top: s * 0.41,
-              child: LucideIcon(LucideGlyph.phoneFilled, size: s * 0.2, color: context.palette.accentBright),
+              child: LucideIcon(LucideGlyph.phoneFilled, size: s * 0.2, color: context.palette.accentVivid),
             ),
             for (final (x, y, r) in _stars)
               Positioned(
@@ -47,7 +47,7 @@ class PhoneSignInArt extends StatelessWidget {
                 top: centre.dy + (y - r) * s,
                 child: SparkleCluster(
                   size: 2 * r * s,
-                  color: context.palette.accentBright,
+                  color: context.palette.accentVivid,
                   stars: const [(0.5, 0.5, 0.5)],
                 ),
               ),
@@ -73,7 +73,7 @@ class _PhonePainter extends CustomPainter {
     final left = (size.width - w) / 2;
     final top = s * 0.18;
     final body = RRect.fromRectAndRadius(Rect.fromLTWH(left, top, w, s), Radius.circular(s * 0.09));
-    final line = palette.accentBright.withValues(alpha: 0.55);
+    final line = palette.accentVivid.withValues(alpha: 0.55);
     canvas
       ..drawRRect(
         body,

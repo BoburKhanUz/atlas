@@ -357,7 +357,7 @@ class _ItemCard extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(AtlasCards.inner),
                   child: thumb == null
-                      ? Center(child: LucideIcon(LucideGlyph.shirt, color: context.palette.textSecondary))
+                      ? const Center(child: LucideIcon(LucideGlyph.shirt, color: AtlasColors.textSecondary))
                       : Padding(
                           padding: const EdgeInsets.all(AtlasSpacing.xxs),
                           child: SignedImage(image: thumb, fit: BoxFit.contain),

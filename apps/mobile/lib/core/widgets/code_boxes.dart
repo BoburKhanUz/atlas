@@ -111,7 +111,7 @@ class _Box extends StatelessWidget {
     final border = rejected
         ? context.palette.error
         : current
-        ? context.palette.accentBright
+        ? context.palette.accentVivid
         : digit != null
         ? context.palette.authFieldLine
         : context.palette.hairline;

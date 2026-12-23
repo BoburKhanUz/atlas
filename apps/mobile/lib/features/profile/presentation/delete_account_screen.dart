@@ -133,7 +133,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                     padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
                     child: Row(
                       children: [
-                        LucideIcon(glyph, size: 22, color: context.palette.accentBright),
+                        LucideIcon(glyph, size: 22, color: context.palette.accentVivid),
                         const SizedBox(width: AtlasSpacing.sm),
                         Expanded(
                           child: Text(label, style: text.bodyMedium?.copyWith(color: context.palette.ink)),
@@ -187,7 +187,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                   ? edge
                   : OutlineInputBorder(
                       borderRadius: AtlasRadii.control,
-                      borderSide: BorderSide(color: context.palette.accentBright, width: 1.5),
+                      borderSide: BorderSide(color: context.palette.accentVivid, width: 1.5),
                     ),
             ),
           ),

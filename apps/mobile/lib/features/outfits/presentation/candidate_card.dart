@@ -353,7 +353,7 @@ class _ChosenLabel extends StatelessWidget {
         decoration: BoxDecoration(
           color: context.palette.accentSoft,
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
-          border: Border.all(color: context.palette.accentBright),
+          border: Border.all(color: context.palette.accentVivid),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,

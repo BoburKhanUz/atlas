@@ -1,4 +1,5 @@
-import 'package:atlas_mobile/core/design/page_transitions.dart';
+import 'dart:async';
+
 import 'package:atlas_mobile/core/design/theme.dart';
 import 'package:atlas_mobile/core/widgets/lookly_choice_pill.dart';
 import 'package:atlas_mobile/core/widgets/lookly_confirm_dialog.dart';
@@ -37,12 +38,53 @@ void main() {
     home: Scaffold(body: Center(child: child)),
   );
 
-  testWidgets('a choice pill ticks when chosen', (tester) async {
-    var taps = 0;
-    await tester.pumpWidget(app(LooklyChoicePill(label: 'Kundalik', selected: false, onTap: () => taps++)));
+  // Two pills in one row, chosen as the caller decides ([single]: one at a
+  // time, tapping the chosen one again keeps it; else each toggles).
+  Widget pills({required bool single}) {
+    final chosen = <String>{};
+    return StatefulBuilder(
+      builder: (context, setState) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final o in ['Kundalik', 'Rasmiy'])
+            LooklyChoicePill(
+              label: o,
+              selected: chosen.contains(o),
+              onTap: () => setState(() {
+                if (single) {
+                  chosen
+                    ..clear()
+                    ..add(o);
+                } else if (!chosen.remove(o)) {
+                  chosen.add(o);
+                }
+              }),
+            ),
+        ],
+      ),
+    );
+  }
+
+  testWidgets('a single-choice pill ticks when it is chosen, not when the chosen one is tapped again', (tester) async {
+    await tester.pumpWidget(app(pills(single: true)));
     await tester.tap(find.text('Kundalik'));
-    expect(taps, 1);
+    await tester.pump();
     expect(haptics, ['HapticFeedbackType.selectionClick']);
+    await tester.tap(find.text('Kundalik'));
+    await tester.pump();
+    expect(haptics, hasLength(1), reason: 'nothing changed');
+    await tester.tap(find.text('Rasmiy'));
+    await tester.pump();
+    expect(haptics, hasLength(2), reason: 'one tick for the new choice, none for the one let go');
+  });
+
+  testWidgets('a multiple-choice pill ticks when chosen and when unchosen', (tester) async {
+    await tester.pumpWidget(app(pills(single: false)));
+    await tester.tap(find.text('Kundalik'));
+    await tester.pump();
+    await tester.tap(find.text('Kundalik'));
+    await tester.pump();
+    expect(haptics, ['HapticFeedbackType.selectionClick', 'HapticFeedbackType.selectionClick']);
   });
 
   testWidgets('a pill row ticks on another choice, not on the one already chosen', (tester) async {
@@ -160,10 +202,64 @@ void main() {
       expect(reduced, isA<FadeTransition>());
     });
 
-    testWidgets('iPhone: its own transition (the edge swipe back lives in it) either way', (tester) async {
-      final builder = atlasPageTransitions.builders[TargetPlatform.iOS];
-      expect(builder, same(const PageTransitionsTheme().builders[TargetPlatform.iOS]));
-      expect(atlasPageTransitions.builders[TargetPlatform.android], isA<ReducedMotionPageTransitionsBuilder>());
+    // A real push on the iPhone: where the new page is midway, and whether
+    // the edge swipe still takes it back.
+    Future<void> pushOnIPhone(WidgetTester tester, {required bool reduced}) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final nav = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(size: const Size(390, 844), disableAnimations: reduced),
+          child: MaterialApp(
+            navigatorKey: nav,
+            theme: AtlasTheme.light().copyWith(platform: TargetPlatform.iOS),
+            home: const Scaffold(body: Center(child: Text('first'))),
+          ),
+        ),
+      );
+      unawaited(
+        nav.currentState!.push(
+          MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Center(child: Text('second'))),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 150));
+    }
+
+    double opacityOf(WidgetTester tester, Finder f) {
+      var opacity = 1.0;
+      for (final o in tester.widgetList<FadeTransition>(find.ancestor(of: f, matching: find.byType(FadeTransition)))) {
+        opacity *= o.opacity.value;
+      }
+      return opacity;
+    }
+
+    testWidgets('iPhone: the page slides in from the right', (tester) async {
+      await pushOnIPhone(tester, reduced: false);
+      final second = find.byType(Scaffold).last;
+      expect(tester.getTopLeft(second).dx, greaterThan(20), reason: 'midway through the slide');
+      await tester.pumpAndSettle();
+      expect(tester.getTopLeft(second).dx, 0);
+    });
+
+    testWidgets('iPhone, reduced motion: no slide, a fade; the edge swipe still goes back', (tester) async {
+      await pushOnIPhone(tester, reduced: true);
+      final second = find.byType(Scaffold).last;
+      expect(tester.getTopLeft(second).dx, 0, reason: 'in place at once');
+      expect(tester.getTopLeft(find.byType(Scaffold).first).dx, 0, reason: 'the page below is not pushed aside');
+      final midway = opacityOf(tester, find.text('second'));
+      expect(midway, inExclusiveRange(0, 1), reason: 'fading in');
+      await tester.pumpAndSettle();
+      expect(opacityOf(tester, find.text('second')), 1);
+
+      await tester.dragFrom(const Offset(5, 400), const Offset(300, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('second'), findsNothing, reason: 'the back swipe popped the page');
+      expect(find.text('first'), findsOneWidget);
     });
   });
 }

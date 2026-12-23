@@ -125,4 +125,66 @@ void main() {
     expect(c.read(themePreferenceProvider), ThemePreference.dark);
     expect(inner.values[ThemePreferenceController.storageKey], 'dark');
   });
+
+  group('read before the first frame (main)', () {
+    test('a stored choice, an unknown one or nothing', () async {
+      final store = MemorySecureStore();
+      expect(await readStartupThemePreference(store), ThemePreference.system);
+      store.values[ThemePreferenceController.storageKey] = 'dark';
+      expect(await readStartupThemePreference(store), ThemePreference.dark);
+      store.values[ThemePreferenceController.storageKey] = 'sepia';
+      expect(await readStartupThemePreference(store), ThemePreference.system);
+    });
+
+    test('a store that fails or does not answer in time gives no answer', () async {
+      expect(await readStartupThemePreference(_FailingStore()), isNull);
+      final slow = _HeldStore(MemorySecureStore()..values[ThemePreferenceController.storageKey] = 'dark');
+      expect(await readStartupThemePreference(slow, timeout: const Duration(milliseconds: 20)), isNull);
+    });
+
+    test('the choice read at start is the first look, without reading again', () async {
+      final store = _CountingStore();
+      final c = ProviderContainer(
+        overrides: [
+          secureKeyValueStoreProvider.overrideWithValue(store),
+          startupThemePreferenceProvider.overrideWithValue(ThemePreference.dark),
+        ],
+      );
+      addTearDown(c.dispose);
+      expect(c.read(themePreferenceProvider), ThemePreference.dark);
+      await settle();
+      expect(c.read(themePreferenceProvider), ThemePreference.dark);
+      expect(store.reads, 0);
+    });
+
+    test('without one the controller reads the store itself', () async {
+      final store = _CountingStore()..values[ThemePreferenceController.storageKey] = 'light';
+      final c = containerWith(store);
+      expect(c.read(themePreferenceProvider), ThemePreference.system);
+      await settle();
+      expect(c.read(themePreferenceProvider), ThemePreference.light);
+      expect(store.reads, 1);
+    });
+  });
+}
+
+class _FailingStore implements SecureKeyValueStore {
+  @override
+  Future<String?> read(String key) async => throw StateError('keystore');
+
+  @override
+  Future<void> write(String key, String value) async => throw StateError('keystore');
+
+  @override
+  Future<void> delete(String key) async {}
+}
+
+class _CountingStore extends MemorySecureStore {
+  var reads = 0;
+
+  @override
+  Future<String?> read(String key) {
+    reads++;
+    return super.read(key);
+  }
 }

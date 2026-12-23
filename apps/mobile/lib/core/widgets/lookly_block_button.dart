@@ -42,7 +42,7 @@ class LooklyBlockButton extends StatelessWidget {
           )
         : glyph == null
         ? null
-        : LucideIcon(glyph!, size: 24, color: context.palette.accentBright);
+        : LucideIcon(glyph!, size: 24, color: context.palette.accentVivid);
     return Semantics(
       button: true,
       enabled: enabled,
@@ -54,7 +54,7 @@ class LooklyBlockButton extends StatelessWidget {
       child: Opacity(
         opacity: onPressed == null && !loading ? 0.5 : 1,
         child: Material(
-          color: outlined ? context.palette.surface : context.palette.accent,
+          color: outlined ? context.palette.surface : context.palette.accentFill,
           shape: RoundedRectangleBorder(
             borderRadius: AtlasRadii.control,
             side: outlined ? BorderSide(color: context.palette.lavenderLine, width: 1.5) : BorderSide.none,

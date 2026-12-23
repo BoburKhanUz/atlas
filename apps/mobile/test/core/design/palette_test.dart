@@ -56,6 +56,16 @@ Map<String, (Color, Color, double)> pairsOf(AtlasPalette p) {
     'snack bar text on its inverse ground': (p.isDark ? p.background : p.surface, p.textPrimary, 7),
     'disabled icons on surface (3:1 in dark; decorative in light)': (p.textDisabled, p.surface, p.isDark ? 3 : 1),
     'violet focus outline on surface (3:1)': (p.accent, p.surface, 3),
+    'the vivid violet (icons, numbers) on surface': (p.accentVivid, p.surface, 4.5),
+    'the vivid violet on background': (p.accentVivid, p.background, 4.5),
+    'the vivid violet on accent-soft (the legal numbers)': (p.accentVivid, p.accentSoft, 4.5),
+    'the vivid violet as a focus ring on the sign-in fields': (p.accentVivid, p.authFieldFill, 3),
+    'warning on surface': (p.warning, p.surface, 4.5),
+    'warning on background': (p.warning, p.background, 4.5),
+    'accent-strong on surface': (p.accentStrong, p.surface, 4.5),
+    'accent-strong on success-soft': (p.accentStrong, p.successSoft, 4.5),
+    'success on background': (p.success, p.background, 4.5),
+    'disabled icons on background (3:1 in dark; decorative in light)': (p.textDisabled, p.background, p.isDark ? 3 : 1),
     'the ring around a colour swatch on surface (3:1 in dark; the approved light ring is decorative)': (
       p.swatchRing,
       p.surface,
@@ -96,6 +106,24 @@ void main() {
     expect(p.violetCard, AtlasColors.violetCard);
     expect(p.violetPill, AtlasColors.violetPill);
     expect(p.onAccent, AtlasColors.onAccent);
+  });
+
+  test('the bright violet is a fill only: on the dark cards it is too dark to read', () {
+    const p = AtlasPalette.dark;
+    expect(contrast(p.accentBright, p.surface), lessThan(3));
+    expect(contrast(p.accentBright, p.accentSoft), lessThan(3));
+    // So the screens paint text, icons and outlines in the vivid violet and
+    // keep the bright violet for fills under white (the calendar's worn badge).
+    final uses = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
+      if (!f.path.endsWith('.dart') || f.path.startsWith('lib/core/design/')) continue;
+      for (final (i, line) in f.readAsLinesSync().indexed) {
+        if (line.contains('palette.accentBright')) uses.add('${f.path}:${i + 1}');
+      }
+    }
+    expect(uses.map((u) => u.substring(0, u.lastIndexOf(':'))), [
+      'lib/features/outfits/presentation/calendar_view.dart',
+    ]);
   });
 
   test('photos keep their light studio backdrop in both palettes (baked into cut-outs)', () {
@@ -159,6 +187,19 @@ void main() {
     final xml = File('android/app/src/main/res/values-night/colors.xml').readAsStringSync();
     String hex(Color c) => '#${(c.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0').toUpperCase()}';
     expect(xml, contains('<color name="brand_background">${hex(AtlasDarkColors.background)}</color>'));
+  });
+
+  test('Android 12 and later: the splash screen takes the brand background of each look', () {
+    for (final dir in ['values-v31', 'values-night-v31']) {
+      final xml = File('android/app/src/main/res/$dir/styles.xml').readAsStringSync();
+      expect(
+        xml,
+        contains('<item name="android:windowSplashScreenBackground">@color/brand_background</item>'),
+        reason: dir,
+      );
+    }
+    // The colour itself per look: values/colors.xml and values-night/colors.xml (tested above).
+    expect(File('android/app/src/main/res/values/colors.xml').readAsStringSync(), contains('name="brand_background"'));
   });
 
   test('the iPhone launch screen: white on a light phone, the dark background on a dark one', () {

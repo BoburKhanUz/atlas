@@ -80,8 +80,7 @@ class ThemeSetting extends ConsumerWidget {
   }
 
   Future<void> _choose(BuildContext context, WidgetRef ref) async {
-    unawaited(HapticFeedback.selectionClick());
-    final current = ref.read(themePreferenceProvider);
+    // Opening the choices is not a choice: no haptic here.
     final chosen = await showModalBottomSheet<ThemePreference>(
       context: context,
       useRootNavigator: true,
@@ -91,10 +90,11 @@ class ThemeSetting extends ConsumerWidget {
       backgroundColor: context.palette.surface,
       barrierColor: context.palette.scrim,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
-      builder: (context) => _ThemeSheet(current: current),
+      builder: (context) => _ThemeSheet(current: ref.read(themePreferenceProvider)),
     );
-    if (chosen == null || chosen == current || !context.mounted) return;
-    unawaited(HapticFeedback.lightImpact());
+    // Compared with the look as it is now, not as it was when the sheet opened.
+    if (chosen == null || !context.mounted || chosen == ref.read(themePreferenceProvider)) return;
+    unawaited(HapticFeedback.selectionClick());
     await ref.read(themePreferenceProvider.notifier).choose(chosen);
   }
 }

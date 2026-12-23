@@ -55,7 +55,7 @@ class LooklyPillRow extends StatelessWidget {
                 gradient: on ? context.palette.violetCard : null,
                 color: on ? null : context.palette.surface.withValues(alpha: 0.86),
                 borderRadius: BorderRadius.circular(AtlasRadii.pill),
-                border: Border.all(color: on ? context.palette.accentBright : context.palette.surface, width: 1.5),
+                border: Border.all(color: on ? context.palette.accentVivid : context.palette.surface, width: 1.5),
                 boxShadow: on ? context.shadows.lift : context.shadows.tile,
               ),
               child: SizedBox(

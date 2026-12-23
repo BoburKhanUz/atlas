@@ -676,7 +676,7 @@ class _Typing extends StatelessWidget {
                           width: 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: context.palette.accentBright.withValues(alpha: 0.35 + 0.2 * i),
+                            color: context.palette.accentVivid.withValues(alpha: 0.35 + 0.2 * i),
                             shape: BoxShape.circle,
                           ),
                         ),

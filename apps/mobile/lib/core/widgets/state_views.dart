@@ -104,7 +104,7 @@ class EmptyStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _MessageView(
     glyph: glyph,
-    iconColor: context.palette.accentBright,
+    iconColor: context.palette.accentVivid,
     iconBackground: context.palette.accentSoft,
     title: title,
     message: message,

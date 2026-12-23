@@ -8,7 +8,9 @@ import 'package:atlas_mobile/app/reminder/reminder_controller.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/design/theme_preference.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
+import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -21,9 +23,21 @@ import 'app_fonts.dart';
 import 'fake_http.dart';
 import 'fake_session.dart';
 
-/// The fixed moment of every screen picture: 2026-10-05 15:00 in Tashkent,
-/// the day the fixtures were made.
+/// The fixed moment of every screen picture: 2026-10-05 10:00 UTC (15:00 in
+/// Tashkent), the day the fixtures were made. The screens show times in the
+/// test machine's own zone (`toLocal`), so the pictures are made in UTC
+/// ([requireUtc]).
 final screensNow = DateTime.utc(2026, 10, 5, 10);
+
+/// The golden pictures show local times (a message's hour, "oktabridan
+/// beri"), and Dart reads the zone from the machine once, at start: they hold
+/// only where the machine runs in UTC, as the CI runners and these cloud
+/// machines do. Elsewhere run them with `TZ=UTC flutter test test/goldens`.
+void requireUtc() {
+  if (screensNow.toLocal().timeZoneOffset != Duration.zero) {
+    fail('the golden pictures are made in UTC; run with TZ=UTC (this machine is ${screensNow.toLocal().timeZoneName})');
+  }
+}
 
 /// The wardrobe of the pictures: (id, category, subcategory, colours).
 const screensWardrobe = [
@@ -146,7 +160,9 @@ class ScreensApp {
   late final SessionHarness h;
   late final ProviderContainer container;
 
-  Future<void> start({bool signedIn = true}) async {
+  /// [showIntro]: a first launch (the intro slides); [emptyOutfits]: no
+  /// outfits yet.
+  Future<void> start({bool signedIn = true, bool showIntro = false, bool emptyOutfits = false}) async {
     await loadAppFonts();
     tester.view.physicalSize = size * pixelRatio;
     tester.view.devicePixelRatio = pixelRatio;
@@ -170,8 +186,15 @@ class ScreensApp {
     b.handlers[P.outfits] = (_) => JsonReply(
       200,
       listJson([
-        summaryJson('o1', name: 'Ofis kuni', occasion: 'work', weatherSnapshot: weatherUsedJson()),
-        summaryJson('o2', name: 'Dam olish', occasion: 'casual', items: const [('top1', 'top'), ('bottom1', 'bottom')]),
+        if (!emptyOutfits) ...[
+          summaryJson('o1', name: 'Ofis kuni', occasion: 'work', weatherSnapshot: weatherUsedJson()),
+          summaryJson(
+            'o2',
+            name: 'Dam olish',
+            occasion: 'casual',
+            items: const [('top1', 'top'), ('bottom1', 'bottom')],
+          ),
+        ],
       ]),
     );
     b.handlers['${P.outfits}/o1'] = (_) => JsonReply(200, detailJson('o1', name: 'Ofis kuni', byStylist: true));
@@ -220,11 +243,12 @@ class ScreensApp {
 
     container = ProviderContainer(
       overrides: [
-        ...appOverrides(h),
+        ...appOverrides(h, showIntro: showIntro),
         homeClockProvider.overrideWithValue(() => screensNow),
         calendarClockProvider.overrideWithValue(() => screensNow),
         outfitPickClockProvider.overrideWithValue(() => screensNow),
         reminderClockProvider.overrideWithValue(() => screensNow),
+        weatherClockProvider.overrideWithValue(() => screensNow),
       ],
     );
     addTearDown(container.dispose);
@@ -248,13 +272,31 @@ class ScreensApp {
     await settle();
   }
 
-  /// Lets requests answer, pictures decode and transitions end.
+  /// Lets requests answer, pictures decode and transitions end: a few frames,
+  /// then until no picture is still loading or decoding (and fails rather
+  /// than drawing a screen with a picture missing).
   Future<void> settle() async {
-    for (var i = 0; i < 25; i++) {
+    Future<void> frame() async {
       await tester.pump(const Duration(milliseconds: 40));
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 4)));
     }
+
+    for (var i = 0; i < 25; i++) {
+      await frame();
+    }
+    for (var i = 0; _picturesLoading; i++) {
+      if (i == 500) fail('pictures still loading after ${i * 40} ms of frames');
+      await frame();
+    }
+    await tester.pump();
   }
+
+  // A picture in the cache still loading or decoding, or an image on screen
+  // still without its first frame (a failed one shows its error builder
+  // instead, with no image box).
+  bool get _picturesLoading =>
+      PaintingBinding.instance.imageCache.pendingImageCount > 0 ||
+      tester.allRenderObjects.whereType<RenderImage>().any((r) => r.image == null);
 
   ThemePreference get preference => container.read(themePreferenceProvider);
 }

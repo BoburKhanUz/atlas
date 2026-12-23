@@ -419,7 +419,7 @@ class _Details extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        LucideIcon(LucideGlyph.check, size: 22, color: context.palette.accentBright),
+                        LucideIcon(LucideGlyph.check, size: 22, color: context.palette.accentVivid),
                         const SizedBox(width: AtlasSpacing.sm),
                         Expanded(
                           child: Text(r, style: text.bodyLarge?.copyWith(color: context.palette.ink)),
@@ -679,7 +679,7 @@ class _RenameSheetState extends State<_RenameSheet> {
                   ),
                   focusedBorder: OutlineInputBorder(
                     borderRadius: AtlasRadii.control,
-                    borderSide: BorderSide(color: context.palette.accentBright, width: 1.5),
+                    borderSide: BorderSide(color: context.palette.accentVivid, width: 1.5),
                   ),
                 ),
               ),

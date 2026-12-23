@@ -298,7 +298,7 @@ class _CountryCode extends StatelessWidget {
                   child: LucideIcon(
                     LucideGlyph.chevronDown,
                     size: PhoneNumberField._chevron,
-                    color: enabled ? context.palette.accentBright : context.palette.textSecondary,
+                    color: enabled ? context.palette.accentVivid : context.palette.textSecondary,
                   ),
                 ),
                 const SizedBox(width: AtlasSpacing.sm),

@@ -65,8 +65,10 @@ class Illustration extends StatelessWidget {
                         // Part of the picture: it scales with it, not with the text size.
                         textScaler: TextScaler.noScaling,
                         maxLines: 1,
+                        // On the picture's own light pill or bubble: the
+                        // light look's ink in both looks, like the picture.
                         style: AtlasType.title.copyWith(
-                          color: context.palette.ink,
+                          color: AtlasColors.ink,
                           fontWeight: FontWeight.w700,
                           fontSize: 64,
                         ),

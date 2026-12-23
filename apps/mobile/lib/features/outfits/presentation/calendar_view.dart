@@ -241,7 +241,8 @@ class _DayCell extends StatelessWidget {
           ? context.palette.accent
           : open || entry != null
           ? context.palette.ink
-          : context.palette.textDisabled,
+          // A day that cannot be changed: still information, so read at 4.5:1.
+          : context.palette.textSecondary,
       fontSize: 13,
     );
     final spoken = [
@@ -264,7 +265,7 @@ class _DayCell extends StatelessWidget {
             decoration: BoxDecoration(
               color: entry == null ? null : context.palette.lilac,
               borderRadius: AtlasRadii.field,
-              border: isToday ? Border.all(color: context.palette.accentBright, width: 2) : null,
+              border: isToday ? Border.all(color: context.palette.accentVivid, width: 2) : null,
             ),
             child: ConstrainedBox(
               // At least a 48 pt tap target, whatever the column width.
@@ -629,7 +630,7 @@ class _OutfitTile extends StatelessWidget {
               ),
             ),
             if (selected)
-              LucideIcon(LucideGlyph.circleCheck, color: context.palette.accentBright)
+              LucideIcon(LucideGlyph.circleCheck, color: context.palette.accentVivid)
             else if (trailing case final g?)
               LucideIcon(g, color: context.palette.textSecondary),
           ],
