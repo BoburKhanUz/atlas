@@ -52,7 +52,7 @@ func (l *Locator) Close() error {
 // unspecified: none is looked up), and when the database does not know
 // it. An error is a database that cannot be read.
 func (l *Locator) Country(addr netip.Addr) (string, bool, error) {
-	if l == nil || !Public(addr) {
+	if l == nil || !public(addr) {
 		return "", false, nil
 	}
 	var code string
@@ -65,9 +65,9 @@ func (l *Locator) Country(addr netip.Addr) (string, bool, error) {
 	return code, true, nil
 }
 
-// Public reports whether addr is worth looking up: a global unicast
+// public reports whether addr is worth looking up: a global unicast
 // address outside the private ranges.
-func Public(addr netip.Addr) bool {
+func public(addr netip.Addr) bool {
 	addr = addr.Unmap()
 	return addr.IsValid() && addr.IsGlobalUnicast() && !addr.IsPrivate()
 }

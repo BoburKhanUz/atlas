@@ -12,6 +12,7 @@ package i18n
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -30,8 +31,7 @@ func Langs() []Lang { return []Lang{Uzbek, English, Russian} }
 
 // Parse reads a stored or requested language: exactly "uz", "en" or "ru".
 func Parse(s string) (Lang, bool) {
-	switch l := Lang(s); l {
-	case Uzbek, English, Russian:
+	if l := Lang(s); slices.Contains(Langs(), l) {
 		return l, true
 	}
 	return "", false
