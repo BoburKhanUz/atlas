@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'lookly_pill_button.dart';
 import 'lucide_icon.dart';
@@ -50,7 +51,7 @@ class LooklyNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AtlasColors.warningSoft,
+        color: context.palette.warningSoft,
         borderRadius: compact ? const BorderRadius.all(Radius.circular(AtlasCards.inner)) : AtlasRadii.card,
       ),
       child: Padding(
@@ -61,14 +62,14 @@ class LooklyNotice extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                LucideIcon(glyph, size: compact ? 20 : 22, color: AtlasColors.warning),
+                LucideIcon(glyph, size: compact ? 20 : 22, color: context.palette.warning),
                 SizedBox(width: compact ? AtlasSpacing.xs : AtlasSpacing.sm),
                 Expanded(
                   child: Semantics(
                     liveRegion: liveRegion,
                     child: Text(
                       message,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.warning),
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.warning),
                     ),
                   ),
                 ),

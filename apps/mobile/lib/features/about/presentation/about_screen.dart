@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/config/app_version.dart';
 import '../../../core/config/build_info.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/legal_document_kind.dart';
@@ -36,9 +37,9 @@ class AboutScreen extends ConsumerWidget {
     Future<void> open(Uri link) => openSupportLink(context, ref, link);
 
     return Scaffold(
-      backgroundColor: AtlasColors.background,
+      backgroundColor: context.palette.background,
       body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
         child: SafeArea(
           bottom: false,
           child: Column(
@@ -72,7 +73,7 @@ class AboutScreen extends ConsumerWidget {
                         ].join(' '),
                         key: const Key('about.version'),
                         textAlign: TextAlign.center,
-                        style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                        style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
                       ),
                       const SizedBox(height: AtlasSpacing.lg),
                       switch (support) {
@@ -102,7 +103,7 @@ class AboutScreen extends ConsumerWidget {
                       Text(
                         '© ${DateTime.now().year} Lookly',
                         textAlign: TextAlign.center,
-                        style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                        style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                       ),
                     ],
                   ),
@@ -230,7 +231,7 @@ class _Section extends StatelessWidget {
               child: Text(
                 title,
                 style: Theme.of(context).textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+                    ?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 20),
               ),
             ),
           ),

@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../l10n/l10n.dart';
 import 'legal_document_kind.dart';
@@ -59,7 +60,7 @@ class ConsentCheckboxField extends FormField<bool> {
                        child: Padding(
                          padding: const EdgeInsets.only(top: 12, bottom: AtlasSpacing.xs),
                          child: DefaultTextStyle.merge(
-                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.ink),
+                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.ink),
                            child: title ?? ExcludeSemantics(child: Text(label)),
                          ),
                        ),
@@ -70,7 +71,10 @@ class ConsentCheckboxField extends FormField<bool> {
                if (field.errorText case final error?)
                  Padding(
                    padding: const EdgeInsets.only(left: 48, bottom: AtlasSpacing.xs),
-                   child: Text(error, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AtlasColors.error)),
+                   child: Text(
+                     error,
+                     style: Theme.of(context).textTheme.bodySmall?.copyWith(color: context.palette.error),
+                   ),
                  ),
              ],
            );
@@ -111,10 +115,10 @@ class _LegalConsentLabelState extends State<LegalConsentLabel> {
       text: kind.link,
       recognizer: _taps[kind],
       style: style.copyWith(
-        color: AtlasColors.accent,
+        color: context.palette.accent,
         fontWeight: FontWeight.w700,
         decoration: TextDecoration.underline,
-        decorationColor: AtlasColors.accent.withValues(alpha: 0.4),
+        decorationColor: context.palette.accent.withValues(alpha: 0.4),
       ),
     );
     return Text.rich(

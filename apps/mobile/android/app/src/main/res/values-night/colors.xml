@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launch screen's background on a phone set to dark: AtlasDarkColors.background
+     (apps/mobile/lib/core/design/palette.dart; palette_test.dart keeps them equal). -->
+<resources>
+    <color name="brand_background">#131019</color>
+</resources>

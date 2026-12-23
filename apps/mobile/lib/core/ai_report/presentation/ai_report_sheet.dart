@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../design/palette.dart';
 import '../../design/tokens.dart';
 import '../../l10n/l10n.dart';
 import '../../widgets/form_scaffold.dart' show AuthNotice;
@@ -47,8 +48,8 @@ Future<AiReportOutcome?> showAiReportSheet(BuildContext context, AiReportTarget 
     // the route without asking the sheet); "Bekor qilish" is the way out.
     enableDrag: false,
     showDragHandle: false,
-    backgroundColor: AtlasColors.surface,
-    barrierColor: AtlasColors.scrim,
+    backgroundColor: context.palette.surface,
+    barrierColor: context.palette.scrim,
     shape: const RoundedRectangleBorder(borderRadius: AtlasRadii.sheet),
     builder: (_) => AiReportSheet(target: target),
   );
@@ -144,7 +145,7 @@ class _AiReportSheetState extends ConsumerState<AiReportSheet> {
                     textAlign: TextAlign.center,
                     style: text.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: AtlasColors.ink,
+                      color: context.palette.ink,
                       fontSize: 22,
                     ),
                   ),
@@ -153,7 +154,7 @@ class _AiReportSheetState extends ConsumerState<AiReportSheet> {
                 Text(
                   context.l10n.aiReportBody,
                   textAlign: TextAlign.center,
-                  style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                  style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                 ),
                 const SizedBox(height: AtlasSpacing.md),
                 if (s.error case final error?)
@@ -197,7 +198,7 @@ class _AiReportSheetState extends ConsumerState<AiReportSheet> {
                     child: Text(
                       '${AiReportNote.lengthOf(_note.text)}/${AiReportNote.maxLength}',
                       key: const Key('aiReport.noteCount'),
-                      style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
+                      style: text.bodySmall?.copyWith(color: context.palette.textSecondary),
                     ),
                   ),
                   decoration: InputDecoration(
@@ -207,23 +208,23 @@ class _AiReportSheetState extends ConsumerState<AiReportSheet> {
                     errorMaxLines: 3,
                     alignLabelWithHint: true,
                     filled: true,
-                    fillColor: AtlasColors.lilac,
+                    fillColor: context.palette.lilac,
                     border: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
                     enabledBorder: const OutlineInputBorder(
                       borderRadius: AtlasRadii.control,
                       borderSide: BorderSide.none,
                     ),
-                    focusedBorder: const OutlineInputBorder(
+                    focusedBorder: OutlineInputBorder(
                       borderRadius: AtlasRadii.control,
-                      borderSide: BorderSide(color: AtlasColors.accentBright, width: 1.5),
+                      borderSide: BorderSide(color: context.palette.accentVivid, width: 1.5),
                     ),
-                    errorBorder: const OutlineInputBorder(
+                    errorBorder: OutlineInputBorder(
                       borderRadius: AtlasRadii.control,
-                      borderSide: BorderSide(color: AtlasColors.error, width: 1.5),
+                      borderSide: BorderSide(color: context.palette.error, width: 1.5),
                     ),
-                    focusedErrorBorder: const OutlineInputBorder(
+                    focusedErrorBorder: OutlineInputBorder(
                       borderRadius: AtlasRadii.control,
-                      borderSide: BorderSide(color: AtlasColors.error, width: 1.5),
+                      borderSide: BorderSide(color: context.palette.error, width: 1.5),
                     ),
                   ),
                 ),
@@ -286,9 +287,12 @@ class _ReasonRow extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: kAtlasMinTouchTarget + AtlasSpacing.xs),
               padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),
               decoration: BoxDecoration(
-                color: selected ? AtlasColors.accentSoft : AtlasColors.surface,
+                color: selected ? context.palette.accentSoft : context.palette.surface,
                 borderRadius: AtlasRadii.control,
-                border: Border.all(color: selected ? AtlasColors.accentBright : AtlasColors.hairline, width: 1.5),
+                border: Border.all(
+                  color: selected ? context.palette.accentVivid : context.palette.hairline,
+                  width: 1.5,
+                ),
               ),
               child: Row(
                 children: [
@@ -299,7 +303,7 @@ class _ReasonRow extends StatelessWidget {
                       label,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-                        color: selected ? AtlasColors.accentStrong : AtlasColors.ink,
+                        color: selected ? context.palette.accentStrong : context.palette.ink,
                         fontSize: 16,
                       ),
                     ),
@@ -328,15 +332,15 @@ class _RoundMark extends StatelessWidget {
       height: _size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: AtlasColors.surface,
-        border: Border.all(color: selected ? AtlasColors.accent : AtlasColors.textSecondary, width: 2),
+        color: context.palette.surface,
+        border: Border.all(color: selected ? context.palette.accent : context.palette.textSecondary, width: 2),
       ),
       alignment: Alignment.center,
       child: selected
           ? Container(
               width: _size / 2,
               height: _size / 2,
-              decoration: const BoxDecoration(shape: BoxShape.circle, color: AtlasColors.accent),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: context.palette.accent),
             )
           : null,
     );

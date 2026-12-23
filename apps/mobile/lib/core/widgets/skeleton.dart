@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../l10n/l10n.dart';
 
@@ -52,7 +53,10 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
         child: Container(
           width: widget.width,
           height: widget.height,
-          decoration: BoxDecoration(color: AtlasColors.skeleton, borderRadius: BorderRadius.circular(widget.radius)),
+          decoration: BoxDecoration(
+            color: context.palette.skeleton,
+            borderRadius: BorderRadius.circular(widget.radius),
+          ),
         ),
       ),
     );

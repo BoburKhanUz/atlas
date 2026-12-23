@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/links/link_launcher.dart';
@@ -69,8 +70,8 @@ class _OptionalUpdatePromptState extends ConsumerState<OptionalUpdatePrompt> {
       context: context,
       useRootNavigator: true,
       showDragHandle: true,
-      backgroundColor: AtlasColors.surface,
-      barrierColor: AtlasColors.scrim,
+      backgroundColor: context.palette.surface,
+      barrierColor: context.palette.scrim,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       isScrollControlled: true,
       builder: (_) => OptionalUpdateSheet(
@@ -174,12 +175,12 @@ class _OptionalUpdateSheetState extends ConsumerState<OptionalUpdateSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Center(
+            Center(
               child: SizedBox.square(
                 dimension: 64,
                 child: DecoratedBox(
-                  decoration: BoxDecoration(color: AtlasColors.accentSoft, shape: BoxShape.circle),
-                  child: Center(child: LucideIcon(LucideGlyph.smartphone, size: 28, color: AtlasColors.accent)),
+                  decoration: BoxDecoration(color: context.palette.accentSoft, shape: BoxShape.circle),
+                  child: Center(child: LucideIcon(LucideGlyph.smartphone, size: 28, color: context.palette.accent)),
                 ),
               ),
             ),
@@ -190,7 +191,11 @@ class _OptionalUpdateSheetState extends ConsumerState<OptionalUpdateSheet> {
                 context.l10n.updateReady,
                 key: const Key('update.offer.title'),
                 textAlign: TextAlign.center,
-                style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 22),
+                style: text.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: context.palette.ink,
+                  fontSize: 22,
+                ),
               ),
             ),
             const SizedBox(height: AtlasSpacing.xxs),
@@ -200,14 +205,14 @@ class _OptionalUpdateSheetState extends ConsumerState<OptionalUpdateSheet> {
                   : context.l10n.updateVersionTo(current, widget.version),
               key: const Key('update.offer.version'),
               textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+              style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
             ),
             const SizedBox(height: AtlasSpacing.sm),
             Text(
               widget.notes ?? context.l10n.updateNotes,
               key: const Key('update.offer.notes'),
               textAlign: TextAlign.center,
-              style: text.bodyLarge?.copyWith(color: AtlasColors.ink),
+              style: text.bodyLarge?.copyWith(color: context.palette.ink),
             ),
             const SizedBox(height: AtlasSpacing.lg),
             if (_error != null) ...[

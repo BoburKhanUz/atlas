@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'lucide_icon.dart';
 
@@ -42,9 +46,9 @@ class LooklyTabBar extends StatelessWidget {
       height: height,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: opaque ? AtlasColors.surface : AtlasColors.surface.withValues(alpha: 0.72),
+        color: opaque ? context.palette.surface : context.palette.surface.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(AtlasRadii.pill),
-        border: Border.all(color: AtlasColors.surface.withValues(alpha: 0.8)),
+        border: Border.all(color: context.palette.surface.withValues(alpha: 0.8)),
       ),
       child: Row(
         children: [
@@ -54,7 +58,15 @@ class LooklyTabBar extends StatelessWidget {
           for (final (i, width) in _labelWidths(context).indexed)
             Expanded(
               flex: width.ceil(),
-              child: _TabButton(tab: items[i], selected: i == selectedIndex, onTap: () => onSelected(i)),
+              child: _TabButton(
+                tab: items[i],
+                selected: i == selectedIndex,
+                onTap: () {
+                  // Another tab: the selection tick; the open one scrolls to its top.
+                  if (i != selectedIndex) unawaited(HapticFeedback.selectionClick());
+                  onSelected(i);
+                },
+              ),
             ),
         ],
       ),
@@ -64,7 +76,7 @@ class LooklyTabBar extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
-          boxShadow: AtlasShadows.floating,
+          boxShadow: context.shadows.floating,
         ),
         child: ClipRRect(borderRadius: BorderRadius.circular(AtlasRadii.pill), child: capsule),
       ),
@@ -105,7 +117,7 @@ class _TabButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? AtlasColors.accent : AtlasColors.tabInactive;
+    final color = selected ? context.palette.accent : context.palette.tabInactive;
     return Semantics(
       button: true,
       selected: selected,
@@ -119,7 +131,7 @@ class _TabButton extends StatelessWidget {
           duration: AtlasMotion.of(context, AtlasMotion.normal),
           curve: AtlasMotion.curve,
           decoration: BoxDecoration(
-            color: selected ? AtlasColors.accentSoft : null,
+            color: selected ? context.palette.accentSoft : null,
             borderRadius: BorderRadius.circular(AtlasRadii.pill),
           ),
           child: Column(

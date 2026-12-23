@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/widgets/atlas_brand.dart';
@@ -24,10 +25,10 @@ class SplashScreen extends StatelessWidget {
               const SizedBox(height: AtlasSpacing.md),
               Text(
                 AtlasLogo.name,
-                style: text.displaySmall?.copyWith(fontSize: 40, letterSpacing: -1.6, color: AtlasColors.ink),
+                style: text.displaySmall?.copyWith(fontSize: 40, letterSpacing: -1.6, color: context.palette.ink),
               ),
               const SizedBox(height: AtlasSpacing.xxs),
-              Text(context.l10n.aboutTagline, style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
+              Text(context.l10n.aboutTagline, style: text.bodyLarge?.copyWith(color: context.palette.textSecondary)),
               const SizedBox(height: AtlasSpacing.xl),
               const SizedBox.square(dimension: 24, child: CircularProgressIndicator(strokeWidth: 2.4)),
             ],

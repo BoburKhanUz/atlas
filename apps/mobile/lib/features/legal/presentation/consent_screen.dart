@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/consent_checkbox_field.dart';
@@ -92,7 +93,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
         TextButton(
           key: const Key('consent.delete'),
           onPressed: busy ? null : () => context.push(AtlasRoutes.profileDelete),
-          style: TextButton.styleFrom(foregroundColor: AtlasColors.error),
+          style: TextButton.styleFrom(foregroundColor: context.palette.error),
           child: Text(context.l10n.consentDecline),
         ),
       ],

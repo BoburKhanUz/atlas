@@ -154,7 +154,7 @@ void main() {
     });
 
     for (final size in const [Size(320, 568), Size(360, 800)]) {
-      for (final scale in const [1.0, 1.6]) {
+      for (final scale in const [1.0, 1.6, 2.0]) {
         for (final language in AppLanguage.values) {
           testWidgets('${language.name} at ${size.width.toInt()}×${size.height.toInt()}, text $scale: '
               'nothing overflows, "Davom etish" is whole on screen, every choice can be reached', (tester) async {
@@ -240,12 +240,15 @@ void main() {
     });
 
     for (final size in const [Size(320, 568), Size(360, 800)]) {
-      for (final language in AppLanguage.values) {
-        testWidgets('the picker in ${language.name} at ${size.width.toInt()}×${size.height.toInt()}, text 1.6: '
+      for (final (language, scale) in [
+        for (final l in AppLanguage.values)
+          for (final s in const [1.6, 2.0]) (l, s),
+      ]) {
+        testWidgets('the picker in ${language.name} at ${size.width.toInt()}×${size.height.toInt()}, text $scale: '
             'nothing overflows, every choice can be reached', (tester) async {
           tester.view.physicalSize = size * 3;
           tester.view.devicePixelRatio = 3;
-          tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.view.reset);
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           final (_, c) = await pumpApp(tester, signedIn: true, chosen: language);

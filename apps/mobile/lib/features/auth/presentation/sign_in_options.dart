@@ -1,6 +1,7 @@
 import 'package:flutter/gestures.dart' show TapGestureRecognizer;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/legal_document_kind.dart';
@@ -23,7 +24,7 @@ class SignInOrDivider extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
           child: Text(
             context.l10n.authOr,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textSecondary),
           ),
         ),
         const Expanded(child: Divider()),
@@ -61,15 +62,15 @@ class _PhoneSignInLegalLineState extends State<PhoneSignInLegalLine> {
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.signInQuiet, fontSize: 12.75);
+    final style = Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.signInQuiet, fontSize: 12.75);
     TextSpan link(LegalDocumentKind kind) => TextSpan(
       text: kind.link,
       recognizer: _taps[kind],
       style: style?.copyWith(
-        color: AtlasColors.accent,
+        color: context.palette.accent,
         fontWeight: FontWeight.w600,
         decoration: TextDecoration.underline,
-        decorationColor: AtlasColors.accent,
+        decorationColor: context.palette.accent,
       ),
     );
     return Text.rich(

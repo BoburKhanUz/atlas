@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/media/item_thumbnail.dart';
@@ -10,6 +11,7 @@ import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/atlas_page.dart';
 import '../../../core/widgets/fitted_title.dart';
+import '../../../core/widgets/illustrated_page.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
 import '../../../core/widgets/lookly_header_card.dart';
@@ -84,7 +86,7 @@ class WardrobeScreen extends ConsumerWidget {
 
     return AtlasPage(
       title: context.l10n.wardrobeTitle,
-      backdrop: AtlasColors.homeBackdrop,
+      backdrop: context.palette.homeBackdrop,
       header: LooklyHeaderCard(
         title: context.l10n.wardrobeMine,
         subtitle: s.overview == null
@@ -231,7 +233,7 @@ class _ItemTile extends StatelessWidget {
               aspectRatio: 1.3,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AtlasColors.cutout,
+                  color: context.palette.cutout,
                   borderRadius: BorderRadius.circular(AtlasCards.inner),
                 ),
                 child: ClipRRect(
@@ -240,6 +242,7 @@ class _ItemTile extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       if (thumb == null)
+                        // On the light studio tile in both looks.
                         const Center(child: LucideIcon(LucideGlyph.shirt, color: AtlasColors.textSecondary))
                       else
                         Padding(
@@ -257,7 +260,7 @@ class _ItemTile extends StatelessWidget {
                               key: Key('wardrobe.review.${item.id}'),
                               padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs, vertical: 3),
                               decoration: BoxDecoration(
-                                color: AtlasColors.reviewBadge,
+                                color: context.palette.reviewBadge,
                                 borderRadius: BorderRadius.circular(AtlasRadii.pill),
                               ),
                               child: FittedBox(
@@ -265,7 +268,10 @@ class _ItemTile extends StatelessWidget {
                                 child: Text(
                                   context.l10n.wardrobeCheck,
                                   maxLines: 1,
-                                  style: text.labelSmall?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w700),
+                                  style: text.labelSmall?.copyWith(
+                                    color: context.palette.onReviewBadge,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
@@ -282,7 +288,7 @@ class _ItemTile extends StatelessWidget {
                 label,
                 style: text.labelLarge?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: AtlasColors.ink,
+                  color: context.palette.ink,
                   fontSize: 15,
                   height: 1.2,
                 ),
@@ -301,7 +307,7 @@ class _ItemTile extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: c,
                           shape: BoxShape.circle,
-                          border: Border.all(color: AtlasColors.hairline),
+                          border: Border.all(color: context.palette.swatchRing),
                         ),
                       ),
                   ],
@@ -354,7 +360,7 @@ class _UploadTile extends ConsumerWidget {
     Future<void> delete() async {
       final confirmed = await showDialog<bool>(
         context: context,
-        barrierColor: AtlasColors.scrim,
+        barrierColor: context.palette.scrim,
         builder: (_) => LooklyConfirmDialog(
           title: context.l10n.wardrobePhotoDeleteTitle,
           message: context.l10n.wardrobePhotoDeleteMessage,
@@ -380,7 +386,7 @@ class _UploadTile extends ConsumerWidget {
             aspectRatio: 1.3,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: AtlasColors.cutout,
+                color: context.palette.cutout,
                 borderRadius: BorderRadius.circular(AtlasCards.inner),
               ),
               child: ClipRRect(
@@ -402,11 +408,11 @@ class _UploadTile extends ConsumerWidget {
                       child: ExcludeSemantics(
                         child: Container(
                           padding: const EdgeInsets.all(AtlasSpacing.xxs),
-                          decoration: const BoxDecoration(color: AtlasColors.surface, shape: BoxShape.circle),
+                          decoration: BoxDecoration(color: context.palette.surface, shape: BoxShape.circle),
                           child: LucideIcon(
                             failed ? LucideGlyph.circleAlert : LucideGlyph.sparkles,
                             size: 18,
-                            color: failed ? AtlasColors.error : AtlasColors.accent,
+                            color: failed ? context.palette.error : context.palette.accent,
                           ),
                         ),
                       ),
@@ -418,7 +424,7 @@ class _UploadTile extends ConsumerWidget {
                         key: Key('wardrobe.upload.delete.${upload.id}'),
                         glyph: LucideGlyph.trash,
                         label: context.l10n.wardrobePhotoDelete,
-                        color: AtlasColors.error,
+                        color: context.palette.error,
                         onPressed: working ? null : delete,
                       ),
                     ),
@@ -441,7 +447,7 @@ class _UploadTile extends ConsumerWidget {
                 width: width - 2 * (_padding + _textPadding),
                 style: text.labelLarge?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: failed ? AtlasColors.error : AtlasColors.ink,
+                  color: failed ? context.palette.error : context.palette.ink,
                   fontSize: 15,
                   height: 1.2,
                 ),
@@ -451,7 +457,7 @@ class _UploadTile extends ConsumerWidget {
           if (failed) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs),
-              child: Text(message, style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary)),
+              child: Text(message, style: text.bodySmall?.copyWith(color: context.palette.textSecondary)),
             ),
             const SizedBox(height: AtlasSpacing.xs),
             PillWholeWords(
@@ -527,18 +533,24 @@ class _Empty extends StatelessWidget {
       padding: const EdgeInsets.all(AtlasSpacing.lg),
       child: Column(
         children: [
-          Image.asset('assets/illustrations/intro_photo.webp', height: 220, excludeFromSemantics: true),
+          const IllustrationTile(
+            child: Image(
+              image: AssetImage('assets/illustrations/intro_photo.webp'),
+              height: 220,
+              excludeFromSemantics: true,
+            ),
+          ),
           const SizedBox(height: AtlasSpacing.md),
           Text(
             all ? context.l10n.wardrobeEmpty : context.l10n.wardrobeEmptyCategory,
             textAlign: TextAlign.center,
-            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 26),
+            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 26),
           ),
           const SizedBox(height: AtlasSpacing.xs),
           Text(
             context.l10n.wardrobeEmptyBody,
             textAlign: TextAlign.center,
-            style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
           ),
           const SizedBox(height: AtlasSpacing.lg),
           LooklyPillButton(

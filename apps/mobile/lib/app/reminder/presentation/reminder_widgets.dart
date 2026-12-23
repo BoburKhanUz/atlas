@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -21,8 +22,8 @@ class _BellTile extends StatelessWidget {
   Widget build(BuildContext context) => Container(
     width: 44,
     height: 44,
-    decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(AtlasRadii.md)),
-    child: const Center(child: LucideIcon(LucideGlyph.bell, size: 22, color: AtlasColors.accent)),
+    decoration: BoxDecoration(color: context.palette.accentSoft, borderRadius: BorderRadius.circular(AtlasRadii.md)),
+    child: Center(child: LucideIcon(LucideGlyph.bell, size: 22, color: context.palette.accent)),
   );
 }
 
@@ -70,12 +71,12 @@ class ReminderCard extends ConsumerWidget {
                     children: [
                       Text(
                         context.l10n.reminderAsk(s.settings.time.label),
-                        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
                       ),
                       const SizedBox(height: AtlasSpacing.xxs),
                       Text(
                         context.l10n.reminderAskBody,
-                        style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                        style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                       ),
                     ],
                   ),
@@ -123,7 +124,7 @@ class ReminderSetting extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final c = ref.read(reminderControllerProvider.notifier);
     final on = s.settings.enabled;
-    final rowLabel = text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 17);
+    final rowLabel = text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink, fontSize: 17);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: AtlasCards.gap),
@@ -144,7 +145,7 @@ class ReminderSetting extends ConsumerWidget {
                     Switch(
                       key: const Key('reminder.switch'),
                       value: on,
-                      activeTrackColor: AtlasColors.accent,
+                      activeTrackColor: context.palette.accent,
                       onChanged: s.busy
                           ? null
                           : (v) {
@@ -157,7 +158,7 @@ class ReminderSetting extends ConsumerWidget {
               ),
             ),
             if (on) ...[
-              const Divider(height: 1, thickness: 1, color: AtlasColors.hairline, indent: 56),
+              Divider(height: 1, thickness: 1, color: context.palette.hairline, indent: 56),
               Semantics(
                 button: true,
                 label: context.l10n.reminderTimeLabel(s.settings.time.label),
@@ -170,18 +171,18 @@ class ReminderSetting extends ConsumerWidget {
                     constraints: const BoxConstraints(minHeight: 60),
                     child: Row(
                       children: [
-                        const SizedBox(
+                        SizedBox(
                           width: 44,
-                          child: Center(child: LucideIcon(LucideGlyph.clock, size: 22, color: AtlasColors.accent)),
+                          child: Center(child: LucideIcon(LucideGlyph.clock, size: 22, color: context.palette.accent)),
                         ),
                         const SizedBox(width: AtlasSpacing.sm),
                         Expanded(child: Text(context.l10n.reminderTime, style: rowLabel)),
                         Text(
                           s.settings.time.label,
-                          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.accent),
+                          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.accent),
                         ),
                         const SizedBox(width: AtlasSpacing.xxs),
-                        const LucideIcon(LucideGlyph.chevronRight, color: AtlasColors.ink),
+                        LucideIcon(LucideGlyph.chevronRight, color: context.palette.ink),
                       ],
                     ),
                   ),
@@ -219,8 +220,8 @@ class ReminderSetting extends ConsumerWidget {
       useSafeArea: true,
       showDragHandle: true,
       isScrollControlled: true,
-      backgroundColor: AtlasColors.surface,
-      barrierColor: AtlasColors.scrim,
+      backgroundColor: context.palette.surface,
+      barrierColor: context.palette.scrim,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (context) => _TimeSheet(current: current),
     );
@@ -247,7 +248,7 @@ class _TimeSheet extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.xs),
             child: Text(
               context.l10n.reminderTimeTitle,
-              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
             ),
           ),
           Flexible(
@@ -274,11 +275,11 @@ class _TimeSheet extends StatelessWidget {
                                 t.label,
                                 style: text.titleMedium?.copyWith(
                                   fontWeight: t == current ? FontWeight.w800 : FontWeight.w600,
-                                  color: t == current ? AtlasColors.accent : AtlasColors.ink,
+                                  color: t == current ? context.palette.accent : context.palette.ink,
                                 ),
                               ),
                             ),
-                            if (t == current) const LucideIcon(LucideGlyph.check, color: AtlasColors.accent),
+                            if (t == current) LucideIcon(LucideGlyph.check, color: context.palette.accent),
                           ],
                         ),
                       ),

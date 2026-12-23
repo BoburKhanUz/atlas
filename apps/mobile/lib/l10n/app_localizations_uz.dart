@@ -1296,6 +1296,23 @@ class AppLocalizationsUz extends AppLocalizations {
       'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.';
 
   @override
+  String get themeTitle => 'Mavzu';
+
+  @override
+  String themeRowSpoken(String value) {
+    return 'Mavzu, $value';
+  }
+
+  @override
+  String get themeSystem => 'Tizim';
+
+  @override
+  String get themeLight => 'Yorug‘';
+
+  @override
+  String get themeDark => 'Qorong‘i';
+
+  @override
   String get profileNotChosen => 'Hali tanlanmagan — tanlash';
 
   @override

@@ -1322,6 +1322,23 @@ class AppLocalizationsRu extends AppLocalizations {
       'Укажите имя, дату рождения, стиль, цвета и цветотип. Стиль, цвета и цветотип помогают точнее подбирать образы.';
 
   @override
+  String get themeTitle => 'Тема';
+
+  @override
+  String themeRowSpoken(String value) {
+    return 'Тема, $value';
+  }
+
+  @override
+  String get themeSystem => 'Системная';
+
+  @override
+  String get themeLight => 'Светлая';
+
+  @override
+  String get themeDark => 'Тёмная';
+
+  @override
   String get profileNotChosen => 'Пока не выбрано — выбрать';
 
   @override

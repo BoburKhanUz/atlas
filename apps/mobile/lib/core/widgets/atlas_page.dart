@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'tab_reselect.dart';
 
@@ -138,7 +139,7 @@ class _AtlasPageState extends State<AtlasPage> {
                 right: 0,
                 bottom: 0,
                 height: media.padding.bottom + AtlasPage.fabRoom,
-                child: const Column(
+                child: Column(
                   children: [
                     // The fade lets touches through to the page; the solid
                     // part does not, so no hidden row can be opened.
@@ -151,7 +152,7 @@ class _AtlasPageState extends State<AtlasPage> {
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: [AtlasColors.backgroundClear, AtlasColors.background],
+                              colors: [context.palette.backgroundClear, context.palette.background],
                             ),
                           ),
                         ),
@@ -160,7 +161,7 @@ class _AtlasPageState extends State<AtlasPage> {
                     Expanded(
                       child: SizedBox(
                         width: double.infinity,
-                        child: ColoredBox(color: AtlasColors.background),
+                        child: ColoredBox(color: context.palette.background),
                       ),
                     ),
                   ],

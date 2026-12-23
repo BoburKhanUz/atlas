@@ -1,5 +1,9 @@
+import 'dart:async';
+
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../l10n/l10n.dart';
 import 'lookly_pill_button.dart';
@@ -35,7 +39,7 @@ class LooklyConfirmDialog extends StatelessWidget {
       explicitChildNodes: true,
       label: title,
       child: Dialog(
-        backgroundColor: AtlasColors.surface,
+        backgroundColor: context.palette.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         insetPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen, vertical: AtlasSpacing.lg),
         child: Padding(
@@ -50,7 +54,7 @@ class LooklyConfirmDialog extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: text.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: AtlasColors.ink,
+                    color: context.palette.ink,
                     fontSize: 22,
                   ),
                 ),
@@ -59,7 +63,7 @@ class LooklyConfirmDialog extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
               ),
               const SizedBox(height: AtlasSpacing.md),
               // Side by side when both labels fit, otherwise one under the other.
@@ -71,14 +75,15 @@ class LooklyConfirmDialog extends StatelessWidget {
                     expand: true,
                     onPressed: () => Navigator.pop(context, false),
                   );
+                  // A confirmed action: a firmer tap for one that cannot be undone.
+                  void confirmed() {
+                    unawaited(destructive ? HapticFeedback.mediumImpact() : HapticFeedback.lightImpact());
+                    Navigator.pop(context, true);
+                  }
+
                   final confirm = destructive
-                      ? _DangerPill(key: confirmKey, label: confirmLabel, onPressed: () => Navigator.pop(context, true))
-                      : LooklyPillButton(
-                          tapKey: confirmKey,
-                          label: confirmLabel,
-                          expand: true,
-                          onPressed: () => Navigator.pop(context, true),
-                        );
+                      ? _DangerPill(key: confirmKey, label: confirmLabel, onPressed: confirmed)
+                      : LooklyPillButton(tapKey: confirmKey, label: confirmLabel, expand: true, onPressed: confirmed);
                   if ((box.maxWidth - AtlasSpacing.xs) / 2 >= _choiceWidth(context)) {
                     return Row(
                       children: [
@@ -142,7 +147,7 @@ class _DangerPill extends StatelessWidget {
       onTap: onPressed,
       excludeSemantics: true,
       child: Material(
-        color: AtlasColors.errorSoft,
+        color: context.palette.errorSoft,
         borderRadius: radius,
         child: InkWell(
           borderRadius: radius,
@@ -156,7 +161,7 @@ class _DangerPill extends StatelessWidget {
                   label,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w800, fontSize: 16),
+                      ?.copyWith(color: context.palette.error, fontWeight: FontWeight.w800, fontSize: 16),
                 ),
               ),
             ),

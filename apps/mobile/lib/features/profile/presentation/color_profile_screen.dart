@@ -9,6 +9,7 @@ import '../../../core/ai_report/domain/ai_report.dart';
 import '../../../core/ai_report/presentation/ai_report_action.dart';
 import '../../../core/analysis/confidence_rules.dart';
 import '../../../core/app_policy/providers.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
@@ -104,9 +105,9 @@ class ColorProfileScreen extends ConsumerWidget {
     return PopScope(
       canPop: !s.deleting,
       child: Scaffold(
-        backgroundColor: AtlasColors.background,
+        backgroundColor: context.palette.background,
         body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
           child: SafeArea(
             bottom: false,
             child: Column(
@@ -121,7 +122,7 @@ class ColorProfileScreen extends ConsumerWidget {
                         key: const Key('color.delete'),
                         glyph: LucideGlyph.trash,
                         label: context.l10n.colorProfileDeleteLabel,
-                        color: AtlasColors.error,
+                        color: context.palette.error,
                         loading: s.deleting,
                         onPressed: s.status == ColorProfileStatus.ready ? () => _confirmDelete(context, c) : null,
                       ),
@@ -140,7 +141,7 @@ class ColorProfileScreen extends ConsumerWidget {
 Future<void> _confirmDelete(BuildContext context, ColorProfileController c) async {
   final ok = await showDialog<bool>(
     context: context,
-    barrierColor: AtlasColors.scrim,
+    barrierColor: context.palette.scrim,
     builder: (_) => LooklyConfirmDialog(
       title: context.l10n.colorProfileDeleteTitle,
       message: context.l10n.colorProfileDeleteMessage,
@@ -192,7 +193,7 @@ class _NotAnalysed extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: text.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: AtlasColors.ink,
+                          color: context.palette.ink,
                           fontSize: 30,
                           height: 1.15,
                         ),
@@ -201,7 +202,7 @@ class _NotAnalysed extends StatelessWidget {
                       Text(
                         context.l10n.colorProfileEmptyBody,
                         textAlign: TextAlign.center,
-                        style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 17),
+                        style: text.bodyLarge?.copyWith(color: context.palette.textSecondary, fontSize: 17),
                       ),
                     ],
                   ),
@@ -317,7 +318,7 @@ class ColorProfileView extends StatelessWidget {
                 ('hair', LucideGlyph.wind, context.l10n.colorProfileHair, ProfileLabels.color(p.hairColor)),
                 ('eyes', LucideGlyph.eye, context.l10n.colorProfileEyes, ProfileLabels.color(p.eyeColor)),
               ].indexed) ...[
-                if (i > 0) const Divider(height: 1, thickness: 1, color: AtlasColors.hairline),
+                if (i > 0) Divider(height: 1, thickness: 1, color: context.palette.hairline),
                 _Attribute(key: Key('color.attr.$key'), glyph: glyph, label: label, value: value),
               ],
             ],
@@ -330,7 +331,7 @@ class ColorProfileView extends StatelessWidget {
               : context.l10n.colorProfileAnalysedConfidence(date, (confidence * 100).round()),
           key: const Key('color.date'),
           textAlign: TextAlign.center,
-          style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+          style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
         ),
         for (final (key, glyph, title, colors) in [
           ('color.recommended', LucideGlyph.sparkles, context.l10n.colorProfileRecommended, p.recommendedColors),
@@ -345,16 +346,16 @@ class ColorProfileView extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Padding(
-              padding: EdgeInsets.only(top: 1),
-              child: LucideIcon(LucideGlyph.info, size: 20, color: AtlasColors.accent),
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: LucideIcon(LucideGlyph.info, size: 20, color: context.palette.accent),
             ),
             const SizedBox(width: AtlasSpacing.xs),
             Expanded(
               child: Text(
                 analysed.disclaimer,
                 key: const Key('color.disclaimer'),
-                style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
               ),
             ),
           ],
@@ -391,7 +392,7 @@ class _SeasonCard extends StatelessWidget {
           children: [
             Text(
               context.l10n.colorProfileYourSeason,
-              style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 17),
+              style: text.bodyLarge?.copyWith(color: context.palette.textSecondary, fontSize: 17),
             ),
             const SizedBox(height: AtlasSpacing.xxs),
             Row(
@@ -407,7 +408,7 @@ class _SeasonCard extends StatelessWidget {
                       maxLines: 1,
                       style: text.displaySmall?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: AtlasColors.ink,
+                        color: context.palette.ink,
                         fontSize: season == null ? 34 : 48,
                         height: 1.1,
                       ),
@@ -422,19 +423,19 @@ class _SeasonCard extends StatelessWidget {
               Text(
                 context.l10n.colorProfileSeasonUnsure,
                 key: const Key('color.noSeason'),
-                style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
               ),
             ] else if (secondary != null) ...[
               const SizedBox(height: AtlasSpacing.sm),
               DecoratedBox(
                 // A pill on one line; a rounded box when large text wraps it.
-                decoration: const BoxDecoration(color: AtlasColors.lilac, borderRadius: AtlasRadii.card),
+                decoration: BoxDecoration(color: context.palette.lilac, borderRadius: AtlasRadii.card),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: AtlasSpacing.xs),
                   child: Text(
                     context.l10n.colorProfileCloseSeason(ProfileLabels.season(secondary)),
                     key: const Key('color.secondary'),
-                    style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                    style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
                   ),
                 ),
               ),
@@ -472,9 +473,9 @@ class _Dots extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: c,
                     shape: BoxShape.circle,
-                    border: Border.all(color: AtlasColors.surface, width: 2),
+                    border: Border.all(color: context.palette.surface, width: 2),
                     // A thin outer ring, so a white or cream dot shows on the white card.
-                    boxShadow: const [BoxShadow(color: AtlasColors.hairline, spreadRadius: 1)],
+                    boxShadow: [BoxShadow(color: context.palette.swatchRing, spreadRadius: 1)],
                   ),
                 ),
               ),
@@ -504,7 +505,7 @@ class _Attribute extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Row(
           children: [
-            LucideIcon(glyph, size: 24, color: AtlasColors.accent),
+            LucideIcon(glyph, size: 24, color: context.palette.accent),
             const SizedBox(width: AtlasSpacing.sm),
             // The value at the right; under the label when large text leaves no room.
             Expanded(
@@ -513,12 +514,12 @@ class _Attribute extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 spacing: AtlasSpacing.sm,
                 children: [
-                  Text(label, style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 17)),
+                  Text(label, style: text.bodyLarge?.copyWith(color: context.palette.textSecondary, fontSize: 17)),
                   Text(
                     value,
                     style: text.titleMedium?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: AtlasColors.ink,
+                      color: context.palette.ink,
                       fontSize: 17,
                     ),
                   ),
@@ -546,7 +547,7 @@ class _Palette extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final labelStyle = text.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: AtlasColors.ink, fontSize: 13);
+    final labelStyle = text.bodyMedium?.copyWith(fontWeight: FontWeight.w600, color: context.palette.ink, fontSize: 13);
     final scaler = MediaQuery.textScalerOf(context);
     return LooklyCard(
       padding: const EdgeInsets.all(20),
@@ -555,14 +556,18 @@ class _Palette extends StatelessWidget {
         children: [
           Row(
             children: [
-              LucideIcon(glyph, size: 26, color: AtlasColors.accent),
+              LucideIcon(glyph, size: 26, color: context.palette.accent),
               const SizedBox(width: AtlasSpacing.sm),
               Expanded(
                 child: Semantics(
                   header: true,
                   child: Text(
                     title,
-                    style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+                    style: text.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w800,
+                      color: context.palette.ink,
+                      fontSize: 20,
+                    ),
                   ),
                 ),
               ),
@@ -601,9 +606,9 @@ class _Palette extends StatelessWidget {
                               width: _circle,
                               height: _circle,
                               decoration: BoxDecoration(
-                                color: ProfileLabels.option(c)?.swatch ?? AtlasColors.skeleton,
+                                color: ProfileLabels.option(c)?.swatch ?? context.palette.skeleton,
                                 shape: BoxShape.circle,
-                                border: Border.all(color: AtlasColors.hairline),
+                                border: Border.all(color: context.palette.swatchRing),
                               ),
                             ),
                           ),

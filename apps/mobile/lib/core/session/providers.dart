@@ -13,11 +13,17 @@ import 'token_store.dart';
 /// Platform secure storage (Keystore / Keychain). On the iPhone it is
 /// emptied on the first run after an install, because the Keychain outlives
 /// the app (`fresh_install.dart`). Tests override it.
-final secureKeyValueStoreProvider = Provider<SecureKeyValueStore>((ref) {
+final secureKeyValueStoreProvider = Provider<SecureKeyValueStore>((ref) => platformSecureKeyValueStore());
+
+/// The platform store as [secureKeyValueStoreProvider] gives it. `main()`
+/// makes the one instance of a run (to read the theme choice before the
+/// first frame) and hands it to the provider, so the fresh-install check runs
+/// once.
+SecureKeyValueStore platformSecureKeyValueStore() {
   final platform = PlatformSecureKeyValueStore();
   if (!needsFreshInstallGuard(defaultTargetPlatform)) return platform;
   return FreshInstallGuardedStore(inner: platform, marker: const FileInstallMarker(), wipeAll: platform.deleteAll);
-});
+}
 
 final tokenStoreProvider = Provider<TokenStore>((ref) => TokenStore(ref.watch(secureKeyValueStoreProvider)));
 

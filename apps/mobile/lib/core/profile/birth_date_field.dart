@@ -5,6 +5,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../format/app_date.dart';
 import '../l10n/l10n.dart';
@@ -84,7 +85,7 @@ class BirthDateField extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (titled)
-            Text(context.l10n.birthLabel, style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary))
+            Text(context.l10n.birthLabel, style: text.bodyLarge?.copyWith(color: context.palette.textSecondary))
           else
             AuthFieldLabel(_label),
           const SizedBox(height: AtlasSpacing.xs),
@@ -100,11 +101,11 @@ class BirthDateField extends ConsumerWidget {
         : IconButton(
             key: Key('$keyPrefix.birthDate.clear'),
             tooltip: context.l10n.birthClear,
-            icon: const LucideIcon(LucideGlyph.x, size: 22, color: AtlasColors.textSecondary),
+            icon: LucideIcon(LucideGlyph.x, size: 22, color: context.palette.textSecondary),
             onPressed: () => onChanged(null),
           );
     final decoration = titled
-        ? _titledDecoration(clear, empty: value == null)
+        ? _titledDecoration(context, clear, empty: value == null)
         : authFieldDecoration(
             glyph: LucideGlyph.calendar,
             // Only while empty: hidden behind a date it would still be laid
@@ -127,7 +128,7 @@ class BirthDateField extends ConsumerWidget {
         child: Text(
           value == null ? '' : fullDate(value),
           style: titled
-              ? text.bodyLarge?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w600)
+              ? text.bodyLarge?.copyWith(color: context.palette.ink, fontWeight: FontWeight.w600)
               : text.bodyLarge,
         ),
       ),
@@ -139,26 +140,27 @@ class BirthDateField extends ConsumerWidget {
   /// The profile editor's field: lilac, no border, as its name field.
   /// The hint only while empty: hidden behind a date it would still be laid
   /// out (and split) beside the clear button at a large text size.
-  static InputDecoration _titledDecoration(Widget? clear, {required bool empty}) => InputDecoration(
-    hintText: empty ? AppStrings.current.birthNotChosen : null,
-    helperText: _helper,
-    helperMaxLines: 3,
-    filled: true,
-    fillColor: AtlasColors.lilac,
-    border: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
-    enabledBorder: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
-    disabledBorder: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
-    prefixIcon: const Align(
-      widthFactor: 1,
-      heightFactor: 1,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
-        child: LucideIcon(LucideGlyph.calendar, size: 22, color: AtlasColors.textSecondary),
-      ),
-    ),
-    prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-    suffixIcon: clear,
-  );
+  static InputDecoration _titledDecoration(BuildContext context, Widget? clear, {required bool empty}) =>
+      InputDecoration(
+        hintText: empty ? AppStrings.current.birthNotChosen : null,
+        helperText: _helper,
+        helperMaxLines: 3,
+        filled: true,
+        fillColor: context.palette.lilac,
+        border: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
+        enabledBorder: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
+        disabledBorder: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
+        prefixIcon: Align(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
+            child: LucideIcon(LucideGlyph.calendar, size: 22, color: context.palette.textSecondary),
+          ),
+        ),
+        prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        suffixIcon: clear,
+      );
 }
 
 /// The picker sheet: the date it shows on top, day / month / year wheels,
@@ -169,7 +171,7 @@ Future<DateTime?> showBirthDatePicker(BuildContext context, {required DateTime? 
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: AtlasColors.background,
+      backgroundColor: context.palette.background,
       builder: (context) => _BirthDateSheet(
         initial: initial ?? DateTime(today.year - 20),
         today: DateTime(today.year, today.month, today.day),
@@ -253,7 +255,7 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
       Widget item(int i) => Center(
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(label(i), style: text.titleMedium?.copyWith(color: AtlasColors.ink)),
+          child: Text(label(i), style: text.titleMedium?.copyWith(color: context.palette.ink)),
         ),
       );
       void step(int by) {
@@ -308,7 +310,7 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
             Text(
               context.l10n.birthLabel,
               textAlign: TextAlign.center,
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
             ),
             const SizedBox(height: AtlasSpacing.xxs),
             Semantics(
@@ -317,7 +319,7 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
                 fullDate(_date),
                 key: const Key('birthDate.value'),
                 textAlign: TextAlign.center,
-                style: text.bodyLarge?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w700),
+                style: text.bodyLarge?.copyWith(color: context.palette.accent, fontWeight: FontWeight.w700),
               ),
             ),
             const SizedBox(height: AtlasSpacing.sm),
@@ -330,7 +332,7 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
                     child: Container(
                       height: extent,
                       decoration: BoxDecoration(
-                        color: AtlasColors.accentSoft,
+                        color: context.palette.accentSoft,
                         borderRadius: BorderRadius.circular(AtlasRadii.md),
                       ),
                     ),

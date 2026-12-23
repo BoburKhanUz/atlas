@@ -18,7 +18,8 @@ import '../support/fake_http.dart';
 import '../support/fake_session.dart';
 
 /// The five tabs in each of the app's languages on the smallest phone with
-/// the largest text (320×568, text 1.6, docs/plan/M3.md): English and
+/// the largest text (320×568, text 1.6 and the cap 2.0, docs/plan/M3.md and
+/// M4.md): English and
 /// Russian words are longer than Uzbek ones, and nothing may overflow or be
 /// cut, empty or with content, scrolled from top to end.
 void main() {
@@ -31,7 +32,7 @@ void main() {
   };
 
   for (final language in AppLanguage.values) {
-    for (final content in [false, true]) {
+    for (final (scale, content) in [(1.6, false), (1.6, true), (2.0, false), (2.0, true)]) {
       for (final (i, route) in [
         AtlasRoutes.home,
         AtlasRoutes.wardrobe,
@@ -39,12 +40,12 @@ void main() {
         AtlasRoutes.stylist,
         AtlasRoutes.profile,
       ].indexed) {
-        testWidgets('${language.name}, ${content ? 'with content' : 'empty'}: $route fits 320×568 at text 1.6', (
+        testWidgets('${language.name}, ${content ? 'with content' : 'empty'}: $route fits 320×568 at text $scale', (
           tester,
         ) async {
           tester.view.physicalSize = const Size(320, 568) * 3;
           tester.view.devicePixelRatio = 3;
-          tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.view.reset);
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
           final h = SessionHarness(stored: pair(1));

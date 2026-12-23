@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../l10n/l10n.dart';
 import 'lookly_pill_button.dart';
@@ -57,7 +58,7 @@ class _MessageView extends StatelessWidget {
                   child: Text(
                     title,
                     textAlign: TextAlign.center,
-                    style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                    style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
                   ),
                 ),
                 if (message != null) ...[
@@ -65,7 +66,7 @@ class _MessageView extends StatelessWidget {
                   Text(
                     message!,
                     textAlign: TextAlign.center,
-                    style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                    style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                   ),
                 ],
                 if (action != null) ...[
@@ -104,8 +105,8 @@ class EmptyStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _MessageView(
     glyph: glyph,
-    iconColor: AtlasColors.accentBright,
-    iconBackground: AtlasColors.accentSoft,
+    iconColor: context.palette.accentVivid,
+    iconBackground: context.palette.accentSoft,
     title: title,
     message: message,
     action: actionLabel != null && onAction != null
@@ -130,8 +131,8 @@ class ErrorStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _MessageView(
     glyph: LucideGlyph.circleAlert,
-    iconColor: AtlasColors.error,
-    iconBackground: AtlasColors.errorSoft,
+    iconColor: context.palette.error,
+    iconBackground: context.palette.errorSoft,
     title: title ?? context.l10n.errorTitle,
     message: message ?? context.l10n.errorMessage,
     action: onRetry == null
@@ -154,8 +155,8 @@ class OfflineStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _MessageView(
     glyph: LucideGlyph.wifiOff,
-    iconColor: AtlasColors.warning,
-    iconBackground: AtlasColors.warningSoft,
+    iconColor: context.palette.warning,
+    iconBackground: context.palette.warningSoft,
     title: context.l10n.offlineTitle,
     message: context.l10n.offlineMessage,
     action: onRetry == null
@@ -187,19 +188,19 @@ class RefreshFailedBanner extends StatelessWidget {
       child: Container(
         margin: const EdgeInsets.only(bottom: AtlasSpacing.md),
         padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.md, AtlasSpacing.md, AtlasSpacing.sm),
-        decoration: const BoxDecoration(color: AtlasColors.errorSoft, borderRadius: AtlasRadii.card),
+        decoration: BoxDecoration(color: context.palette.errorSoft, borderRadius: AtlasRadii.card),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const LucideIcon(LucideGlyph.circleAlert, size: 22, color: AtlasColors.error),
+                LucideIcon(LucideGlyph.circleAlert, size: 22, color: context.palette.error),
                 const SizedBox(width: AtlasSpacing.sm),
                 Expanded(
                   child: Text(
                     context.l10n.staleRefreshFailed(message),
-                    style: text.bodyMedium?.copyWith(color: AtlasColors.ink),
+                    style: text.bodyMedium?.copyWith(color: context.palette.ink),
                   ),
                 ),
               ],

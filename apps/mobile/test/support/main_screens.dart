@@ -1,0 +1,30 @@
+import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'screens_app.dart';
+
+/// A main screen of the app: its name, whether it is seen signed in, and
+/// how to open it.
+typedef MainScreen = ({String name, bool signedIn, Future<void> Function(ScreensApp app) open});
+
+/// The main screens (M4): the ones the golden tests keep a picture of and
+/// the large-text test lays out on a small phone.
+final mainScreens = <MainScreen>[
+  (name: 'home', signedIn: true, open: (a) => a.go(AtlasRoutes.home)),
+  (name: 'wardrobe', signedIn: true, open: (a) => a.go(AtlasRoutes.wardrobe)),
+  (name: 'item', signedIn: true, open: (a) => a.go(AtlasRoutes.wardrobeItem('top1'))),
+  (name: 'outfits', signedIn: true, open: (a) => a.go(AtlasRoutes.outfits)),
+  (name: 'outfit', signedIn: true, open: (a) => a.go(AtlasRoutes.outfitDetail('o1'))),
+  (name: 'chat', signedIn: true, open: (a) => a.go(AtlasRoutes.stylistChat('c1'))),
+  (
+    name: 'calendar',
+    signedIn: true,
+    open: (a) async {
+      await a.go(AtlasRoutes.outfits);
+      await a.tap(find.text('Kalendar'));
+    },
+  ),
+  (name: 'profile', signedIn: true, open: (a) => a.go(AtlasRoutes.profile)),
+  (name: 'color_profile', signedIn: true, open: (a) => a.go(AtlasRoutes.profileColor)),
+  (name: 'sign_in', signedIn: false, open: (a) => a.go(AtlasRoutes.login)),
+];

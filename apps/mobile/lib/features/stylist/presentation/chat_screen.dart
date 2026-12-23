@@ -9,6 +9,7 @@ import '../../../core/ai_report/presentation/ai_report_action.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/app_date.dart' show clockTime;
 import '../../../core/l10n/l10n.dart';
@@ -68,7 +69,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     if (result == SendResult.needsConfirmation && mounted) {
       final ok = await showDialog<bool>(
         context: context,
-        barrierColor: AtlasColors.scrim,
+        barrierColor: context.palette.scrim,
         builder: (_) => LooklyConfirmDialog(
           title: context.l10n.chatResendTitle,
           message: context.l10n.chatResendMessage,
@@ -128,9 +129,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     final title = s.title ?? (s.conversationId == null ? context.l10n.chatNewTitle : context.l10n.chatTitle);
     return Scaffold(
-      backgroundColor: AtlasColors.background,
+      backgroundColor: context.palette.background,
       body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
         child: SafeArea(
           child: Column(
             children: [
@@ -164,7 +165,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: text.titleLarge?.copyWith(
                               fontWeight: FontWeight.w800,
-                              color: AtlasColors.ink,
+                              color: context.palette.ink,
                               fontSize: 21,
                             ),
                           ),
@@ -202,7 +203,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           _Notice(
                             key: const Key('chat.newConversation'),
                             text: context.l10n.chatRestarted,
-                            color: AtlasColors.textSecondary,
+                            color: context.palette.textSecondary,
                           ),
                         if (!on)
                           Padding(
@@ -224,13 +225,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                           _Notice(
                             key: const Key('chat.failed'),
                             text: context.l10n.chatDraftKept(s.failure?.userMessage ?? context.l10n.chatNotSent),
-                            color: AtlasColors.error,
+                            color: context.palette.error,
                           ),
                         if (s.retryFailure case final f?)
                           _Notice(
                             key: const Key('chat.retryFailed'),
                             text: f.userMessage,
-                            color: AtlasColors.error,
+                            color: context.palette.error,
                             liveRegion: true,
                           ),
                         if (s.followFailure != null && s.answering)
@@ -396,7 +397,7 @@ class _Messages extends StatelessWidget {
             textAlign: TextAlign.center,
             style: text.headlineMedium?.copyWith(
               fontWeight: FontWeight.w800,
-              color: AtlasColors.ink,
+              color: context.palette.ink,
               fontSize: 28,
               height: 1.15,
             ),
@@ -407,7 +408,7 @@ class _Messages extends StatelessWidget {
             child: Text(
               context.l10n.chatEmptyBody,
               textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+              style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
             ),
           ),
           const SizedBox(height: AtlasSpacing.lg),
@@ -467,18 +468,18 @@ class _Suggestion extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(12)),
-              child: Center(child: LucideIcon(glyph, size: 22, color: AtlasColors.accent)),
+              decoration: BoxDecoration(color: context.palette.accentSoft, borderRadius: BorderRadius.circular(12)),
+              child: Center(child: LucideIcon(glyph, size: 22, color: context.palette.accent)),
             ),
             const SizedBox(width: AtlasSpacing.sm),
             Expanded(
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.titleMedium
-                    ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 16),
+                    ?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink, fontSize: 16),
               ),
             ),
-            const LucideIcon(LucideGlyph.chevronRight, size: 22, color: AtlasColors.ink),
+            LucideIcon(LucideGlyph.chevronRight, size: 22, color: context.palette.ink),
           ],
         ),
       ),
@@ -505,7 +506,7 @@ class _Bubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final mine = message.fromUser;
     final text = Theme.of(context).textTheme;
-    final fg = mine ? AtlasColors.onAccent : AtlasColors.ink;
+    final fg = mine ? context.palette.onAccent : context.palette.ink;
     final time = message.createdAt;
     const big = Radius.circular(22);
     const small = Radius.circular(6);
@@ -520,8 +521,8 @@ class _Bubble extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.sm, AtlasSpacing.md, AtlasSpacing.xs),
             constraints: const BoxConstraints(minHeight: 48),
             decoration: BoxDecoration(
-              gradient: mine ? AtlasColors.violetCard : null,
-              color: mine ? null : AtlasColors.surface.withValues(alpha: 0.92),
+              gradient: mine ? context.palette.violetCard : null,
+              color: mine ? null : context.palette.surface.withValues(alpha: 0.92),
               // The tail corner on the speaker's side (start/end, so RTL too).
               borderRadius: BorderRadiusDirectional.only(
                 topStart: mine ? big : small,
@@ -529,8 +530,8 @@ class _Bubble extends StatelessWidget {
                 bottomStart: big,
                 bottomEnd: mine ? small : big,
               ),
-              border: mine ? null : Border.all(color: AtlasColors.surface, width: 1.5),
-              boxShadow: mine ? AtlasShadows.lift : AtlasShadows.tile,
+              border: mine ? null : Border.all(color: context.palette.surface, width: 1.5),
+              boxShadow: mine ? context.shadows.lift : context.shadows.tile,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -549,7 +550,7 @@ class _Bubble extends StatelessWidget {
                   Text(
                     pending ? context.l10n.chatSending : clockTime(time!),
                     style: text.labelSmall?.copyWith(
-                      color: mine ? AtlasColors.onAccent : AtlasColors.textSecondary,
+                      color: mine ? context.palette.onAccent : context.palette.textSecondary,
                       fontWeight: FontWeight.w500,
                     ),
                   ),
@@ -607,12 +608,12 @@ class _Unanswered extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const LucideIcon(LucideGlyph.info, size: 16, color: AtlasColors.error),
+                  LucideIcon(LucideGlyph.info, size: 16, color: context.palette.error),
                   const SizedBox(width: AtlasSpacing.xxs),
                   Flexible(
                     child: Text(
                       context.l10n.chatNoReply,
-                      style: text.bodySmall?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
+                      style: text.bodySmall?.copyWith(color: context.palette.error, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],
@@ -660,15 +661,15 @@ class _Typing extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: 14),
                   decoration: BoxDecoration(
-                    color: AtlasColors.surface.withValues(alpha: 0.92),
+                    color: context.palette.surface.withValues(alpha: 0.92),
                     borderRadius: const BorderRadiusDirectional.only(
                       topStart: Radius.circular(6),
                       topEnd: Radius.circular(22),
                       bottomStart: Radius.circular(22),
                       bottomEnd: Radius.circular(22),
                     ),
-                    border: Border.all(color: AtlasColors.surface, width: 1.5),
-                    boxShadow: AtlasShadows.tile,
+                    border: Border.all(color: context.palette.surface, width: 1.5),
+                    boxShadow: context.shadows.tile,
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -679,7 +680,7 @@ class _Typing extends StatelessWidget {
                           width: 8,
                           height: 8,
                           decoration: BoxDecoration(
-                            color: AtlasColors.accentBright.withValues(alpha: 0.35 + 0.2 * i),
+                            color: context.palette.accentVivid.withValues(alpha: 0.35 + 0.2 * i),
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -688,7 +689,7 @@ class _Typing extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AtlasSpacing.xxs),
-                Text(context.l10n.chatTyping, style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary)),
+                Text(context.l10n.chatTyping, style: text.bodySmall?.copyWith(color: context.palette.textSecondary)),
               ],
             ),
           ),
@@ -852,7 +853,7 @@ class _Composer extends ConsumerWidget {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               if (!compact) ...[
-                                const LucideIcon(LucideGlyph.pencil, size: 20, color: AtlasColors.textSecondary),
+                                LucideIcon(LucideGlyph.pencil, size: 20, color: context.palette.textSecondary),
                                 const SizedBox(width: AtlasSpacing.xs),
                               ],
                               Expanded(
@@ -866,7 +867,7 @@ class _Composer extends ConsumerWidget {
                                   minLines: 1,
                                   maxLines: 5,
                                   textInputAction: TextInputAction.newline,
-                                  style: text.bodyLarge?.copyWith(color: AtlasColors.ink),
+                                  style: text.bodyLarge?.copyWith(color: context.palette.ink),
                                   decoration: InputDecoration(
                                     // Shrinks rather than ending in "…" (a narrow phone, large text).
                                     hint: FittedBox(
@@ -875,7 +876,7 @@ class _Composer extends ConsumerWidget {
                                       child: Text(
                                         context.l10n.chatHint,
                                         maxLines: 1,
-                                        style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                                        style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
                                       ),
                                     ),
                                     filled: false,
@@ -890,7 +891,7 @@ class _Composer extends ConsumerWidget {
                                         ? '$length / ${StylistLimits.maxMessage}'
                                         : '',
                                     counterStyle: length > StylistLimits.maxMessage
-                                        ? text.labelSmall?.copyWith(color: AtlasColors.error)
+                                        ? text.labelSmall?.copyWith(color: context.palette.error)
                                         : text.labelSmall,
                                   ),
                                 ),
@@ -939,9 +940,9 @@ class _DisclosureState extends State<_Disclosure> {
     final row = Row(
       crossAxisAlignment: folded ? CrossAxisAlignment.center : CrossAxisAlignment.start,
       children: [
-        const Padding(
-          padding: EdgeInsets.only(top: 1),
-          child: LucideIcon(LucideGlyph.info, size: 16, color: AtlasColors.textSecondary),
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: LucideIcon(LucideGlyph.info, size: 16, color: context.palette.textSecondary),
         ),
         const SizedBox(width: AtlasSpacing.xs),
         Expanded(
@@ -951,7 +952,7 @@ class _DisclosureState extends State<_Disclosure> {
             maxLines: folded ? 1 : null,
             overflow: folded ? TextOverflow.ellipsis : null,
             style: Theme.of(context).textTheme.labelSmall
-                ?.copyWith(color: AtlasColors.textSecondary, fontWeight: FontWeight.w500),
+                ?.copyWith(color: context.palette.textSecondary, fontWeight: FontWeight.w500),
           ),
         ),
         if (widget.foldable) ...[
@@ -959,7 +960,7 @@ class _DisclosureState extends State<_Disclosure> {
           LucideIcon(
             _open ? LucideGlyph.chevronUp : LucideGlyph.chevronDown,
             size: 16,
-            color: AtlasColors.textSecondary,
+            color: context.palette.textSecondary,
           ),
         ],
       ],
@@ -1019,9 +1020,9 @@ class _SendButton extends StatelessWidget {
           opacity: enabled || sending ? 1 : 0.6,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              gradient: AtlasColors.violetCard,
+              gradient: context.palette.violetCard,
               shape: BoxShape.circle,
-              boxShadow: enabled ? AtlasShadows.lift : null,
+              boxShadow: enabled ? context.shadows.lift : null,
             ),
             child: Material(
               type: MaterialType.transparency,
@@ -1034,11 +1035,11 @@ class _SendButton extends StatelessWidget {
                   dimension: 52,
                   child: Center(
                     child: sending
-                        ? const SizedBox.square(
+                        ? SizedBox.square(
                             dimension: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: AtlasColors.onAccent),
+                            child: CircularProgressIndicator(strokeWidth: 2, color: context.palette.onAccent),
                           )
-                        : const LucideIcon(LucideGlyph.arrowRight, color: AtlasColors.onAccent),
+                        : LucideIcon(LucideGlyph.arrowRight, color: context.palette.onAccent),
                   ),
                 ),
               ),
@@ -1123,7 +1124,7 @@ class _AnswerClothes extends StatelessWidget {
                 child: Text(
                   failure.userMessage,
                   key: Key('chat.saveFailed.${message.id}'),
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: AtlasColors.error),
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(color: context.palette.error),
                 ),
               ),
             ),
@@ -1163,14 +1164,14 @@ class _ClothTile extends StatelessWidget {
             Container(
               width: width,
               height: width * 5 / 4,
-              decoration: const BoxDecoration(
-                color: AtlasColors.surface,
+              decoration: BoxDecoration(
+                color: context.palette.surface,
                 borderRadius: AtlasRadii.control,
-                boxShadow: AtlasShadows.thumbnail,
+                boxShadow: context.shadows.thumbnail,
               ),
               clipBehavior: Clip.antiAlias,
               child: image == null
-                  ? const Center(child: LucideIcon(LucideGlyph.shirt, size: 28, color: AtlasColors.textSecondary))
+                  ? Center(child: LucideIcon(LucideGlyph.shirt, size: 28, color: context.palette.textSecondary))
                   : SignedImage(
                       image: thumbnailRef(
                         imageId: image.id,
@@ -1186,7 +1187,7 @@ class _ClothTile extends StatelessWidget {
               name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: text.labelMedium?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w700),
+              style: text.labelMedium?.copyWith(color: context.palette.ink, fontWeight: FontWeight.w700),
             ),
           ],
         ),

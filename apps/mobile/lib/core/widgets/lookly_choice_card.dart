@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'lookly_card.dart';
 import 'lookly_choice_pill.dart';
@@ -86,14 +87,14 @@ class ChoiceCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              LucideIcon(glyph, size: _iconSize, color: AtlasColors.accent),
+              LucideIcon(glyph, size: _iconSize, color: context.palette.accent),
               const SizedBox(width: AtlasSpacing.xs),
               Expanded(
                 child: Semantics(
                   header: true,
                   child: Text(
                     title,
-                    style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                    style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
                   ),
                 ),
               ),
@@ -102,7 +103,7 @@ class ChoiceCard extends StatelessWidget {
           if (subtitle != null)
             Padding(
               padding: const EdgeInsets.only(left: _iconSize + AtlasSpacing.xs),
-              child: Text(subtitle!, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+              child: Text(subtitle!, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
             ),
           const SizedBox(height: AtlasSpacing.xxs),
           child,
@@ -112,10 +113,10 @@ class ChoiceCard extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const LucideIcon(LucideGlyph.info, size: 20, color: AtlasColors.accent),
+                  LucideIcon(LucideGlyph.info, size: 20, color: context.palette.accent),
                   const SizedBox(width: AtlasSpacing.sm),
                   Expanded(
-                    child: Text(note!, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                    child: Text(note!, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
                   ),
                 ],
               ),

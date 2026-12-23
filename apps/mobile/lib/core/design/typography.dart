@@ -102,18 +102,21 @@ abstract final class AtlasType {
     color: AtlasColors.textSecondary,
   );
 
-  static TextTheme textTheme() => const TextTheme(
-    displaySmall: display,
-    headlineMedium: headline,
-    headlineSmall: headline,
-    titleLarge: title,
-    titleMedium: subtitle,
-    titleSmall: label,
-    bodyLarge: body,
-    bodyMedium: bodySecondary,
-    bodySmall: caption,
-    labelLarge: label,
-    labelMedium: caption,
-    labelSmall: small,
-  );
+  /// The theme's text styles in [primary] (titles, body) and [secondary]
+  /// (secondary body, captions) of the palette in use.
+  static TextTheme textTheme({Color primary = AtlasColors.textPrimary, Color secondary = AtlasColors.textSecondary}) =>
+      TextTheme(
+        displaySmall: display.copyWith(color: primary),
+        headlineMedium: headline.copyWith(color: primary),
+        headlineSmall: headline.copyWith(color: primary),
+        titleLarge: title.copyWith(color: primary),
+        titleMedium: subtitle.copyWith(color: primary),
+        titleSmall: label.copyWith(color: primary),
+        bodyLarge: body.copyWith(color: primary),
+        bodyMedium: bodySecondary.copyWith(color: secondary),
+        bodySmall: caption.copyWith(color: secondary),
+        labelLarge: label.copyWith(color: primary),
+        labelMedium: caption.copyWith(color: secondary),
+        labelSmall: small.copyWith(color: secondary),
+      );
 }

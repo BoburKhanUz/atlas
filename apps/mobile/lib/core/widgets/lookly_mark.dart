@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'atlas_brand.dart';
 
@@ -38,7 +39,7 @@ class LooklyMark extends StatelessWidget {
               textScaler: TextScaler.noScaling,
               style: Theme.of(context).textTheme.displaySmall?.copyWith(
                 fontWeight: FontWeight.w800,
-                color: AtlasColors.ink,
+                color: context.palette.ink,
                 fontSize: size * 0.55,
                 letterSpacing: -size * 0.02,
                 height: 1,
@@ -68,7 +69,7 @@ class _HeavyWordmark extends StatelessWidget {
       ..style = PaintingStyle.stroke
       ..strokeWidth = fontSize * 0.025
       ..strokeJoin = StrokeJoin.round
-      ..color = AtlasColors.ink;
+      ..color = context.palette.ink;
     return Stack(
       children: [
         Text(
@@ -79,7 +80,7 @@ class _HeavyWordmark extends StatelessWidget {
         Text(
           AtlasLogo.name,
           textScaler: TextScaler.noScaling,
-          style: style?.copyWith(color: AtlasColors.ink),
+          style: style?.copyWith(color: context.palette.ink),
         ),
       ],
     );

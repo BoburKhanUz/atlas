@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
+import '../../../core/design/theme.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
@@ -52,14 +54,14 @@ class _Page extends StatelessWidget {
     final compact = AuthFormScaffold.compact(context);
     final bottom = MediaQuery.paddingOf(context).bottom;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
+      value: AtlasTheme.overlayOf(context.palette),
       child: Scaffold(
-        backgroundColor: AtlasColors.signInGround,
+        backgroundColor: context.palette.signInGround,
         // The backdrop fills the screen, however short the page is.
         body: SizedBox.expand(
           child: DecoratedBox(
             key: const Key('phone.backdrop'),
-            decoration: const BoxDecoration(color: AtlasColors.signInGround),
+            decoration: BoxDecoration(color: context.palette.signInGround),
             child: SafeArea(
               bottom: false,
               child: SingleChildScrollView(
@@ -85,7 +87,7 @@ class _Page extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: text.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: AtlasColors.textPrimary,
+                            color: context.palette.textPrimary,
                             fontSize: 27,
                             letterSpacing: -0.6,
                             height: 1.2,
@@ -95,7 +97,7 @@ class _Page extends StatelessWidget {
                         Text(
                           context.l10n.phoneSmsCode,
                           textAlign: TextAlign.center,
-                          style: text.bodyLarge?.copyWith(color: AtlasColors.signInQuiet, fontSize: 15),
+                          style: text.bodyLarge?.copyWith(color: context.palette.signInQuiet, fontSize: 15),
                         ),
                         const SizedBox(height: AtlasSpacing.lg),
                         ?parts.notice,

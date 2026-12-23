@@ -1309,6 +1309,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add your name, date of birth, style, colours and colour profile. Your style, colours and colour profile help us pick outfits that suit you.';
 
   @override
+  String get themeTitle => 'Theme';
+
+  @override
+  String themeRowSpoken(String value) {
+    return 'Theme, $value';
+  }
+
+  @override
+  String get themeSystem => 'System';
+
+  @override
+  String get themeLight => 'Light';
+
+  @override
+  String get themeDark => 'Dark';
+
+  @override
   String get profileNotChosen => 'Not chosen yet — choose';
 
   @override

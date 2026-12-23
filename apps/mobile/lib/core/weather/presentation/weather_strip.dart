@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../design/palette.dart';
 import '../../design/tokens.dart';
 import '../../design/weather_visuals.dart';
 import '../../l10n/l10n.dart';
@@ -46,7 +47,7 @@ class WeatherStrip extends ConsumerWidget {
               width: 1,
               height: 40,
               margin: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md),
-              color: AtlasColors.hairline,
+              color: context.palette.hairline,
             ),
             Expanded(
               child: Column(
@@ -58,7 +59,7 @@ class WeatherStrip extends ConsumerWidget {
                     semanticsLabel: spokenTemperature(w.temperature),
                     style: text.displaySmall?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: AtlasColors.ink,
+                      color: context.palette.ink,
                       fontSize: 32,
                       letterSpacing: -1,
                       height: 1.1,
@@ -74,19 +75,19 @@ class WeatherStrip extends ConsumerWidget {
                     Text(
                       context.l10n.homeStale,
                       key: const Key('weather.stale'),
-                      style: text.bodySmall?.copyWith(color: AtlasColors.warning),
+                      style: text.bodySmall?.copyWith(color: context.palette.warning),
                     ),
                 ],
               ),
             ),
             if (busy)
-              const SizedBox.square(
+              SizedBox.square(
                 dimension: 16,
-                child: CircularProgressIndicator(strokeWidth: 2, color: AtlasColors.accent),
+                child: CircularProgressIndicator(strokeWidth: 2, color: context.palette.accent),
               )
             else
               // A cue that the card opens: the city and the location live there.
-              const LucideIcon(LucideGlyph.chevronRight, color: AtlasColors.textSecondary),
+              LucideIcon(LucideGlyph.chevronRight, color: context.palette.textSecondary),
           ],
         ),
       ),

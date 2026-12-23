@@ -4,6 +4,7 @@ import 'package:flutter/semantics.dart' show AttributedString, LocaleStringAttri
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/language/app_language.dart';
@@ -77,11 +78,11 @@ class LanguageOption extends StatelessWidget {
       onTap: onTap == null ? null : _tap,
       excludeSemantics: true,
       child: Material(
-        color: selected ? AtlasColors.accentSoft : AtlasColors.surface,
+        color: selected ? context.palette.accentSoft : context.palette.surface,
         shape: RoundedRectangleBorder(
           borderRadius: radius,
           side: BorderSide(
-            color: selected ? AtlasColors.accentBright : AtlasColors.hairline,
+            color: selected ? context.palette.accentVivid : context.palette.hairline,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -105,12 +106,12 @@ class LanguageOption extends StatelessWidget {
                           name,
                           style: text.titleLarge?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: AtlasColors.ink,
+                            color: context.palette.ink,
                             fontSize: 20,
                           ),
                         ),
                         if (line case final line?)
-                          Text(line, style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
+                          Text(line, style: text.bodyLarge?.copyWith(color: context.palette.textSecondary)),
                       ],
                     ),
                   ),
@@ -146,7 +147,7 @@ class _Badge extends StatelessWidget {
       // A white stripe (Russia's) keeps its edge on a white card.
       foregroundDecoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(color: AtlasColors.hairline),
+        border: Border.all(color: context.palette.hairline),
       ),
       child: Image.asset(language.flagAsset, width: size, height: size, filterQuality: FilterQuality.medium),
     ),
@@ -154,13 +155,13 @@ class _Badge extends StatelessWidget {
       width: size,
       height: size,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(color: AtlasColors.lilac, shape: BoxShape.circle),
+      decoration: BoxDecoration(color: context.palette.lilac, shape: BoxShape.circle),
       child: Text(
         language.name.toUpperCase(),
         // Part of the badge: it keeps its size with large text.
         textScaler: TextScaler.noScaling,
         style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.accent, fontSize: 18),
+            ?.copyWith(fontWeight: FontWeight.w800, color: context.palette.accent, fontSize: 18),
       ),
     ),
   };
@@ -176,9 +177,9 @@ class _Mark extends StatelessWidget {
     height: 28,
     decoration: BoxDecoration(
       shape: BoxShape.circle,
-      color: selected ? AtlasColors.accent : AtlasColors.surface,
-      border: selected ? null : Border.all(color: AtlasColors.lavenderLine, width: 1.5),
+      color: selected ? context.palette.accent : context.palette.surface,
+      border: selected ? null : Border.all(color: context.palette.lavenderLine, width: 1.5),
     ),
-    child: selected ? const Center(child: LucideIcon(LucideGlyph.check, size: 18, color: AtlasColors.onAccent)) : null,
+    child: selected ? Center(child: LucideIcon(LucideGlyph.check, size: 18, color: context.palette.onAccent)) : null,
   );
 }

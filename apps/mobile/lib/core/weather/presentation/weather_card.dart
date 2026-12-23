@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../design/palette.dart';
 import '../../design/tokens.dart';
 import '../../design/weather_visuals.dart';
 import '../../format/app_date.dart' show clockTime;
@@ -32,9 +33,9 @@ class WeatherCard extends ConsumerWidget {
     final where = s.source == LocationSource.city
         ? s.city?.name
         : (s.source == LocationSource.device ? context.l10n.weatherYourLocation : null);
-    const spinner = SizedBox.square(
+    final spinner = SizedBox.square(
       dimension: 18,
-      child: CircularProgressIndicator(strokeWidth: 2, color: AtlasColors.accent),
+      child: CircularProgressIndicator(strokeWidth: 2, color: context.palette.accent),
     );
 
     Widget body;
@@ -67,7 +68,7 @@ class WeatherCard extends ConsumerWidget {
                     semanticsLabel: spokenTemperature(weather.temperature),
                     style: text.displaySmall?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: AtlasColors.ink,
+                      color: context.palette.ink,
                       fontSize: 36,
                       letterSpacing: -1,
                       height: 1,
@@ -83,7 +84,7 @@ class WeatherCard extends ConsumerWidget {
                   Text(
                     weather.conditionLabel,
                     key: const Key('weather.condition'),
-                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
                   ),
                   Text(
                     context.l10n.weatherDetails(
@@ -95,7 +96,7 @@ class WeatherCard extends ConsumerWidget {
                       spokenTemperature(weather.feelsLike),
                       weather.precipitationProbability.round(),
                     ),
-                    style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
+                    style: text.bodySmall?.copyWith(color: context.palette.textSecondary),
                   ),
                 ],
               ),
@@ -107,7 +108,7 @@ class WeatherCard extends ConsumerWidget {
               child: Text(
                 context.l10n.weatherStale(clockTime(weather.fetchedAt)),
                 key: const Key('weather.stale'),
-                style: text.bodySmall?.copyWith(color: AtlasColors.warning),
+                style: text.bodySmall?.copyWith(color: context.palette.warning),
               ),
             ),
         ],
@@ -120,7 +121,7 @@ class WeatherCard extends ConsumerWidget {
           Expanded(
             child: Text(
               s.status == WeatherStatus.locating ? context.l10n.weatherLocating : context.l10n.weatherLoading,
-              style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+              style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
             ),
           ),
         ],
@@ -129,7 +130,7 @@ class WeatherCard extends ConsumerWidget {
       body = Text(
         _prompt(s),
         key: const Key('weather.message'),
-        style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+        style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
       );
     }
 
@@ -180,7 +181,7 @@ class WeatherCard extends ConsumerWidget {
           header: true,
           child: Text(
             context.l10n.weatherTitle,
-            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
           ),
         ),
         if (where != null)
@@ -188,10 +189,10 @@ class WeatherCard extends ConsumerWidget {
             padding: const EdgeInsets.only(top: 2),
             child: Row(
               children: [
-                const LucideIcon(LucideGlyph.mapPin, size: 16, color: AtlasColors.textSecondary),
+                LucideIcon(LucideGlyph.mapPin, size: 16, color: context.palette.textSecondary),
                 const SizedBox(width: AtlasSpacing.xxs),
                 Expanded(
-                  child: Text(where, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                  child: Text(where, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
                 ),
               ],
             ),
@@ -234,8 +235,8 @@ Future<void> showCityPicker(BuildContext context, WidgetRef ref) async {
     useRootNavigator: true,
     isScrollControlled: true,
     showDragHandle: true,
-    backgroundColor: AtlasColors.surface,
-    barrierColor: AtlasColors.scrim,
+    backgroundColor: context.palette.surface,
+    barrierColor: context.palette.scrim,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (context) => _CityList(chosen: chosen),
   );
@@ -266,7 +267,7 @@ class _CityList extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: text.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: AtlasColors.ink,
+                    color: context.palette.ink,
                     fontSize: 22,
                   ),
                 ),
@@ -277,7 +278,7 @@ class _CityList extends StatelessWidget {
                 shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.md),
                 itemCount: Cities.all.length,
-                separatorBuilder: (_, _) => const Divider(height: 1, thickness: 1, color: AtlasColors.hairline),
+                separatorBuilder: (_, _) => Divider(height: 1, thickness: 1, color: context.palette.hairline),
                 itemBuilder: (context, i) {
                   final c = Cities.all[i];
                   final selected = c.id == chosen;
@@ -302,11 +303,11 @@ class _CityList extends StatelessWidget {
                                   c.name,
                                   style: text.titleMedium?.copyWith(
                                     fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                                    color: selected ? AtlasColors.accentStrong : AtlasColors.ink,
+                                    color: selected ? context.palette.accentStrong : context.palette.ink,
                                   ),
                                 ),
                               ),
-                              if (selected) const LucideIcon(LucideGlyph.check, size: 22, color: AtlasColors.accent),
+                              if (selected) LucideIcon(LucideGlyph.check, size: 22, color: context.palette.accent),
                             ],
                           ),
                         ),
@@ -330,8 +331,8 @@ Future<void> showWeatherSheet(BuildContext context) => showModalBottomSheet<void
   context: context,
   useRootNavigator: true,
   showDragHandle: true,
-  backgroundColor: AtlasColors.surface,
-  barrierColor: AtlasColors.scrim,
+  backgroundColor: context.palette.surface,
+  barrierColor: context.palette.scrim,
   shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
   isScrollControlled: true,
   builder: (_) => const SafeArea(
