@@ -30,9 +30,9 @@ tool/openapi/generate_api.sh --check  # fail if the committed client is out of d
 ## Checks
 
 ```bash
-dart format --output=none --set-exit-if-changed lib test tool
+dart format --output=none --set-exit-if-changed lib test tool integration_test
 flutter analyze
-flutter test
+TZ=UTC flutter test   # the golden tests require UTC
 flutter build apk --debug --dart-define-from-file=config/development.json
 tool/check_release_signing_guard.sh   # after a build: release signing fails closed
 ```

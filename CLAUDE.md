@@ -79,7 +79,7 @@ security gates: `static-analysis`, `sharp-edges`, `insecure-defaults`,
 # Flutter (apps/mobile). In cloud sessions: export PATH=/opt/flutter/bin:$PATH
 dart format --output=none --set-exit-if-changed lib test tool integration_test
 flutter analyze
-env -u GEMINI_API_KEY -u OPENAI_API_KEY flutter test
+TZ=UTC env -u GEMINI_API_KEY -u OPENAI_API_KEY flutter test   # goldens need UTC
 tool/openapi/generate_api.sh --check            # generated client matches the contract
 # Device journeys (emulator, simulator): tool/device_journeys/server.sh, then
 #   flutter test integration_test/journeys_test.dart -d <device>; steps in docs/plan/M6.md
