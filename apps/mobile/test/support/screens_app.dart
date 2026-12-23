@@ -8,6 +8,7 @@ import 'package:atlas_mobile/app/reminder/reminder_controller.dart';
 import 'package:atlas_mobile/app/router.dart';
 import 'package:atlas_mobile/core/design/theme_preference.dart';
 import 'package:atlas_mobile/core/design/tokens.dart';
+import 'package:atlas_mobile/core/language/app_language.dart';
 import 'package:atlas_mobile/core/weather/providers.dart';
 import 'package:atlas_mobile/features/outfits/providers.dart';
 import 'package:flutter/rendering.dart';
@@ -162,7 +163,16 @@ class ScreensApp {
 
   /// [showIntro]: a first launch (the intro slides); [emptyOutfits]: no
   /// outfits yet.
-  Future<void> start({bool signedIn = true, bool showIntro = false, bool emptyOutfits = false}) async {
+  /// [language] is the app's language, chosen already; null leaves it
+  /// unchosen, so the first-launch language screen comes first, proposing
+  /// the phone's ([deviceLocale]).
+  Future<void> start({
+    bool signedIn = true,
+    bool showIntro = false,
+    bool emptyOutfits = false,
+    AppLanguage? language = AppLanguage.uz,
+    Locale deviceLocale = const Locale('uz'),
+  }) async {
     await loadAppFonts();
     tester.view.physicalSize = size * pixelRatio;
     tester.view.devicePixelRatio = pixelRatio;
@@ -243,7 +253,7 @@ class ScreensApp {
 
     container = ProviderContainer(
       overrides: [
-        ...appOverrides(h, showIntro: showIntro),
+        ...appOverrides(h, showIntro: showIntro, language: language, deviceLocale: deviceLocale),
         homeClockProvider.overrideWithValue(() => screensNow),
         calendarClockProvider.overrideWithValue(() => screensNow),
         outfitPickClockProvider.overrideWithValue(() => screensNow),
