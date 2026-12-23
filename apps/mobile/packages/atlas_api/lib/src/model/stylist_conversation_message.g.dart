@@ -93,6 +93,8 @@ class _$StylistConversationMessage extends StylistConversationMessage {
   final String role;
   @override
   final StylistConversationMessageReplyStateEnum? replyState;
+  @override
+  final bool reported;
 
   factory _$StylistConversationMessage([void Function(StylistConversationMessageBuilder)? updates]) =>
       (StylistConversationMessageBuilder()..update(updates))._build();
@@ -105,6 +107,7 @@ class _$StylistConversationMessage extends StylistConversationMessage {
     required this.outfit,
     required this.role,
     this.replyState,
+    required this.reported,
   }) : super._();
   @override
   StylistConversationMessage rebuild(void Function(StylistConversationMessageBuilder) updates) =>
@@ -123,7 +126,8 @@ class _$StylistConversationMessage extends StylistConversationMessage {
         items == other.items &&
         outfit == other.outfit &&
         role == other.role &&
-        replyState == other.replyState;
+        replyState == other.replyState &&
+        reported == other.reported;
   }
 
   @override
@@ -136,6 +140,7 @@ class _$StylistConversationMessage extends StylistConversationMessage {
     _$hash = $jc(_$hash, outfit.hashCode);
     _$hash = $jc(_$hash, role.hashCode);
     _$hash = $jc(_$hash, replyState.hashCode);
+    _$hash = $jc(_$hash, reported.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -149,7 +154,8 @@ class _$StylistConversationMessage extends StylistConversationMessage {
           ..add('items', items)
           ..add('outfit', outfit)
           ..add('role', role)
-          ..add('replyState', replyState))
+          ..add('replyState', replyState)
+          ..add('reported', reported))
         .toString();
   }
 }
@@ -186,6 +192,10 @@ class StylistConversationMessageBuilder
   StylistConversationMessageReplyStateEnum? get replyState => _$this._replyState;
   set replyState(StylistConversationMessageReplyStateEnum? replyState) => _$this._replyState = replyState;
 
+  bool? _reported;
+  bool? get reported => _$this._reported;
+  set reported(bool? reported) => _$this._reported = reported;
+
   StylistConversationMessageBuilder() {
     StylistConversationMessage._defaults(this);
   }
@@ -200,6 +210,7 @@ class StylistConversationMessageBuilder
       _outfit = $v.outfit.toBuilder();
       _role = $v.role;
       _replyState = $v.replyState;
+      _reported = $v.reported;
       _$v = null;
     }
     return this;
@@ -231,6 +242,7 @@ class StylistConversationMessageBuilder
             outfit: outfit.build(),
             role: BuiltValueNullFieldError.checkNotNull(role, r'StylistConversationMessage', 'role'),
             replyState: replyState,
+            reported: BuiltValueNullFieldError.checkNotNull(reported, r'StylistConversationMessage', 'reported'),
           );
     } catch (_) {
       late String _$failedField;

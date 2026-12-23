@@ -22,6 +22,7 @@ part 'outfit_save_request.g.dart';
 /// * [reasons]
 /// * [score]
 /// * [weather]
+/// * [pickId]
 @BuiltValue()
 abstract class OutfitSaveRequest implements Built<OutfitSaveRequest, OutfitSaveRequestBuilder> {
   @BuiltValueField(wireName: r'explanation')
@@ -48,6 +49,9 @@ abstract class OutfitSaveRequest implements Built<OutfitSaveRequest, OutfitSaveR
 
   @BuiltValueField(wireName: r'weather')
   OutfitGenerateRequestWeather? get weather;
+
+  @BuiltValueField(wireName: r'pickId')
+  String? get pickId;
 
   OutfitSaveRequest._();
 
@@ -107,6 +111,10 @@ class _$OutfitSaveRequestSerializer implements PrimitiveSerializer<OutfitSaveReq
     if (object.weather != null) {
       yield r'weather';
       yield serializers.serialize(object.weather, specifiedType: const FullType.nullable(OutfitGenerateRequestWeather));
+    }
+    if (object.pickId != null) {
+      yield r'pickId';
+      yield serializers.serialize(object.pickId, specifiedType: const FullType.nullable(String));
     }
   }
 
@@ -175,6 +183,11 @@ class _$OutfitSaveRequestSerializer implements PrimitiveSerializer<OutfitSaveReq
           ) as OutfitGenerateRequestWeather?;
           if (valueDes == null) continue;
           result.weather.replace(valueDes);
+          break;
+        case r'pickId':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
+          if (valueDes == null) continue;
+          result.pickId = valueDes;
           break;
         default:
           unhandled.add(key);

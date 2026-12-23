@@ -91,7 +91,9 @@ func sameProfile(t *testing.T, what string, got any, want map[string]any) {
 			t.Errorf("%s: %s = %v, want %v", what, k, p[k], v)
 		}
 	}
-	if p["id"] == "" || p["analyzedAt"] == "" || len(p) != len(want)+2 {
+	// Beside the analysis: the id, the time and whether the user reported
+	// it (never, in these tests).
+	if p["id"] == "" || p["analyzedAt"] == "" || p["reported"] != false || len(p) != len(want)+3 {
 		t.Errorf("%s: %v", what, p)
 	}
 }

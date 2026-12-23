@@ -8,6 +8,11 @@ part of 'serializers.dart';
 
 Serializers _$serializers =
     (Serializers().toBuilder()
+          ..add(AiReport.serializer)
+          ..add(AiReportKind.serializer)
+          ..add(AiReportReason.serializer)
+          ..add(AiReportRequest.serializer)
+          ..add(AiReportResponse.serializer)
           ..add(AppFeatures.serializer)
           ..add(AppLandingResponse.serializer)
           ..add(AppMaintenance.serializer)

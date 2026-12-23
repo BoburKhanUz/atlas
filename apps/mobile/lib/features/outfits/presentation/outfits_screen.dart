@@ -323,6 +323,7 @@ class _Suggestions extends ConsumerWidget {
                   index: i + 1,
                   chosen: o.tempId == result.chosenTempId,
                   cold: used != null && used.temperature < 12,
+                  choicePickId: result.showsChoiceText(o.tempId) ? result.pickId : null,
                 ),
               ),
               const SizedBox(height: AtlasCards.gap),

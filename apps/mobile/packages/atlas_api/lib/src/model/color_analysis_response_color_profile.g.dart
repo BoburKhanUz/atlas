@@ -37,6 +37,8 @@ class _$ColorAnalysisResponseColorProfile extends ColorAnalysisResponseColorProf
   final ColorAnalysisResponseColorProfileContrastLevel? undertone;
   @override
   final ColorAnalysisResponseColorProfileSecondaryConfidence? undertoneConfidence;
+  @override
+  final bool reported;
 
   factory _$ColorAnalysisResponseColorProfile([void Function(ColorAnalysisResponseColorProfileBuilder)? updates]) =>
       (ColorAnalysisResponseColorProfileBuilder()..update(updates))._build();
@@ -57,6 +59,7 @@ class _$ColorAnalysisResponseColorProfile extends ColorAnalysisResponseColorProf
     this.skinTone,
     this.undertone,
     this.undertoneConfidence,
+    required this.reported,
   }) : super._();
   @override
   ColorAnalysisResponseColorProfile rebuild(void Function(ColorAnalysisResponseColorProfileBuilder) updates) =>
@@ -83,7 +86,8 @@ class _$ColorAnalysisResponseColorProfile extends ColorAnalysisResponseColorProf
         secondarySeason == other.secondarySeason &&
         skinTone == other.skinTone &&
         undertone == other.undertone &&
-        undertoneConfidence == other.undertoneConfidence;
+        undertoneConfidence == other.undertoneConfidence &&
+        reported == other.reported;
   }
 
   @override
@@ -104,6 +108,7 @@ class _$ColorAnalysisResponseColorProfile extends ColorAnalysisResponseColorProf
     _$hash = $jc(_$hash, skinTone.hashCode);
     _$hash = $jc(_$hash, undertone.hashCode);
     _$hash = $jc(_$hash, undertoneConfidence.hashCode);
+    _$hash = $jc(_$hash, reported.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -125,7 +130,8 @@ class _$ColorAnalysisResponseColorProfile extends ColorAnalysisResponseColorProf
           ..add('secondarySeason', secondarySeason)
           ..add('skinTone', skinTone)
           ..add('undertone', undertone)
-          ..add('undertoneConfidence', undertoneConfidence))
+          ..add('undertoneConfidence', undertoneConfidence)
+          ..add('reported', reported))
         .toString();
   }
 }
@@ -207,6 +213,10 @@ class ColorAnalysisResponseColorProfileBuilder
   set undertoneConfidence(ColorAnalysisResponseColorProfileSecondaryConfidenceBuilder? undertoneConfidence) =>
       _$this._undertoneConfidence = undertoneConfidence;
 
+  bool? _reported;
+  bool? get reported => _$this._reported;
+  set reported(bool? reported) => _$this._reported = reported;
+
   ColorAnalysisResponseColorProfileBuilder() {
     ColorAnalysisResponseColorProfile._defaults(this);
   }
@@ -229,6 +239,7 @@ class ColorAnalysisResponseColorProfileBuilder
       _skinTone = $v.skinTone?.toBuilder();
       _undertone = $v.undertone?.toBuilder();
       _undertoneConfidence = $v.undertoneConfidence?.toBuilder();
+      _reported = $v.reported;
       _$v = null;
     }
     return this;
@@ -276,6 +287,7 @@ class ColorAnalysisResponseColorProfileBuilder
             skinTone: _skinTone?.build(),
             undertone: _undertone?.build(),
             undertoneConfidence: _undertoneConfidence?.build(),
+            reported: BuiltValueNullFieldError.checkNotNull(reported, r'ColorAnalysisResponseColorProfile', 'reported'),
           );
     } catch (_) {
       late String _$failedField;

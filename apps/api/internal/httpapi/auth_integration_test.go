@@ -34,6 +34,7 @@ import (
 	"lookly/internal/admin"
 	"lookly/internal/ai"
 	"lookly/internal/aicalls"
+	"lookly/internal/aireports"
 	"lookly/internal/apierr"
 	"lookly/internal/app"
 	"lookly/internal/apppolicy"
@@ -343,6 +344,8 @@ func newAPI(t *testing.T, o apiOptions) *api {
 		Stylist:         a.stylist,
 		Colors:          color.NewService(pool, a.processor, colorMonitor, aicalls.New(pool, log), quota.New(pool, colorMonitor, log), log),
 		Reports:         clienterrors.NewService(limiter, log, clienterrors.NewRecords(pool, log)),
+		AiReports:       aireports.New(pool, log),
+		AdminAiReports:  admin.NewAiReports(a.admins, limiter),
 		Admin:           a.admin,
 		AdminAccounts:   a.accounts,
 		AdminUsers:      admin.NewUserActions(admin.UserActionsConfig{Service: a.admins, Limiter: limiter, Sessions: a.sessions, Accounts: users, Codes: a.admin}),

@@ -24,6 +24,7 @@ class ChatMessage {
     this.items = const [],
     this.outfit = AnswerOutfit.none,
     this.replyState,
+    this.reported = false,
   });
 
   final String? id;
@@ -44,7 +45,15 @@ class ChatMessage {
   /// answers.
   final ReplyState? replyState;
 
+  /// A stylist answer the user reported ("Shikoyat yuborildi"); never on
+  /// the user's own messages.
+  final bool reported;
+
   bool get fromUser => role == 'user';
+
+  /// A stored answer of the stylist: AI-written text the user may report
+  /// (not the user's own message, not one being sent).
+  bool get reportable => role == 'assistant' && id != null;
 
   bool get answering => replyState == ReplyState.answering;
 
@@ -60,6 +69,19 @@ class ChatMessage {
     items: items,
     outfit: outfit,
     replyState: replyState,
+    reported: reported,
+  );
+
+  /// This message marked as reported by the user.
+  ChatMessage withReported() => ChatMessage(
+    role: role,
+    content: content,
+    id: id,
+    createdAt: createdAt,
+    items: items,
+    outfit: outfit,
+    replyState: replyState,
+    reported: true,
   );
 
   @override
@@ -71,10 +93,11 @@ class ChatMessage {
       other.createdAt == createdAt &&
       sameList(other.items, items) &&
       other.outfit == outfit &&
-      other.replyState == replyState;
+      other.replyState == replyState &&
+      other.reported == reported;
 
   @override
-  int get hashCode => Object.hash(id, role, content, createdAt, Object.hashAll(items), outfit, replyState);
+  int get hashCode => Object.hash(id, role, content, createdAt, Object.hashAll(items), outfit, replyState, reported);
 
   /// Never prints the content.
   @override

@@ -85,6 +85,8 @@ type Profile struct {
 	RecommendedColors, NeutralColors, Caution  []string
 	SkinTone, HairColor, EyeColor              *string
 	AnalyzedAt                                 time.Time
+	// Reported: the user reported this analysis (docs/plan/R4.md).
+	Reported bool
 }
 
 // Analyze analyses a selfie and makes the result the user's colour
@@ -160,6 +162,7 @@ func (s *Service) Analyze(ctx context.Context, userID string, file []byte) (prof
 	}
 	version, confidence, undertoneConfidence := Version, result.Confidence, result.UndertoneConfidence
 	var saved store.SaveColorProfileRow
+	var reported bool
 	err = pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		q := store.New(tx)
 		var err error
@@ -172,10 +175,16 @@ func (s *Service) Analyze(ctx context.Context, userID string, file []byte) (prof
 		if err != nil {
 			return err
 		}
-		return q.PointProfileAtColors(ctx, store.PointProfileAtColorsParams{
+		if err := q.PointProfileAtColors(ctx, store.PointProfileAtColorsParams{
 			ID: platform.NewID(), UserID: userID, SkinTone: &result.SkinTone, SkinUndertone: &result.Undertone,
 			HairColor: result.HairColor, EyeColor: result.EyeColor, ColorProfileID: &saved.ID,
-		})
+		}); err != nil {
+			return err
+		}
+		// A new analysis was reported only if an earlier one had its very
+		// time (the clock's millisecond): read, not assumed.
+		reported, err = q.ColorAnalysisReported(ctx, store.ColorAnalysisReportedParams{UserID: userID, ProfileID: saved.ID})
+		return err
 	})
 	var pgErr *pgconn.PgError
 	switch {
@@ -189,7 +198,7 @@ func (s *Service) Analyze(ctx context.Context, userID string, file []byte) (prof
 		SecondarySeason: result.SecondarySeason, Secondary: result.SecondaryConfidence, Confidence: &confidence,
 		ContrastLevel: result.ContrastLevel, RecommendedColors: result.RecommendedColors, NeutralColors: result.NeutralColors,
 		Caution: result.CautionColors, SkinTone: &result.SkinTone, HairColor: result.HairColor, EyeColor: result.EyeColor,
-		AnalyzedAt: saved.CreatedAt,
+		AnalyzedAt: saved.CreatedAt, Reported: reported,
 	}, nil
 }
 
@@ -231,34 +240,42 @@ func refusedPhoto(err error) bool {
 // at, when it is the user's; nil when there is none.
 func (s *Service) Current(ctx context.Context, userID string) (*Profile, error) {
 	var out *Profile
-	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
-		q := store.New(tx)
-		profile, err := q.UserProfileByUser(ctx, userID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		c, err := q.ColorProfileOfUser(ctx, userID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		out = &Profile{
-			ID: c.ID, Undertone: c.Undertone, UndertoneConfidence: c.UndertoneConfidence, Season: c.Season,
-			SecondarySeason: c.SecondarySeason, Secondary: c.SecondaryConfidence, Confidence: c.Confidence, ContrastLevel: c.ContrastLevel,
-			RecommendedColors: stringsOf(c.RecommendedColors), NeutralColors: stringsOf(c.NeutralColors), Caution: stringsOf(c.CautionColors),
-			SkinTone: profile.SkinTone, HairColor: profile.HairColor, EyeColor: profile.EyeColor, AnalyzedAt: c.CreatedAt,
-		}
-		return nil
+	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) (err error) {
+		out, err = CurrentIn(ctx, store.New(tx), userID)
+		return err
 	})
 	if err != nil {
 		return nil, fmt.Errorf("color: current: %w", err)
 	}
 	return out, nil
+}
+
+// CurrentIn is Current inside the caller's transaction.
+func CurrentIn(ctx context.Context, q *store.Queries, userID string) (*Profile, error) {
+	profile, err := q.UserProfileByUser(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("color: the user profile: %w", err)
+	}
+	c, err := q.ColorProfileOfUser(ctx, userID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("color: the colour profile: %w", err)
+	}
+	reported, err := q.ColorAnalysisReported(ctx, store.ColorAnalysisReportedParams{UserID: userID, ProfileID: c.ID})
+	if err != nil {
+		return nil, fmt.Errorf("color: its report: %w", err)
+	}
+	return &Profile{
+		ID: c.ID, Undertone: c.Undertone, UndertoneConfidence: c.UndertoneConfidence, Season: c.Season,
+		SecondarySeason: c.SecondarySeason, Secondary: c.SecondaryConfidence, Confidence: c.Confidence, ContrastLevel: c.ContrastLevel,
+		RecommendedColors: stringsOf(c.RecommendedColors), NeutralColors: stringsOf(c.NeutralColors), Caution: stringsOf(c.CautionColors),
+		SkinTone: profile.SkinTone, HairColor: profile.HairColor, EyeColor: profile.EyeColor, AnalyzedAt: c.CreatedAt, Reported: reported,
+	}, nil
 }
 
 // Delete removes the user's colour profile and what the selfie gave the

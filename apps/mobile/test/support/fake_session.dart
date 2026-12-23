@@ -288,6 +288,7 @@ abstract final class P {
   static String retry(String messageId) => '/api/v1/stylist/messages/$messageId/retry';
   static const profile = '/api/v1/profile';
   static const colorProfile = '/api/v1/color-profile';
+  static const aiReports = '/api/v1/ai-reports';
   static const analyze = '/api/v1/color-profile/analyze';
   static const account = '/api/v1/account';
   static const legal = '/api/v1/legal';

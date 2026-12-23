@@ -194,12 +194,14 @@ class OutfitsRepository {
   );
 }
 
-/// What saving a generated candidate stores.
+/// What saving a generated candidate stores; [pickId]: the stylist's choice
+/// of its generation, sent with every save of a generation that has one.
 NewOutfit newOutfitOf(
   OutfitCandidate candidate, {
   required String? occasion,
   required WeatherFields? weatherUsed,
   required bool isSaved,
+  String? pickId,
 }) => NewOutfit(
   items: List.unmodifiable([for (final i in candidate.items) (itemId: i.id, role: i.role)]),
   occasion: outfitOccasions.contains(occasion) ? occasion : null,
@@ -209,6 +211,7 @@ NewOutfit newOutfitOf(
   reasons: readableReasons(candidate),
   explanation: candidate.explanation,
   isSaved: isSaved,
+  pickId: pickId,
 );
 
 gen.OutfitSaveRequest _saveRequestOf(NewOutfit o) => gen.OutfitSaveRequest(
@@ -226,7 +229,8 @@ gen.OutfitSaveRequest _saveRequestOf(NewOutfit o) => gen.OutfitSaveRequest(
     ..score = o.score
     ..reasons = o.reasons == null ? null : ListBuilder(o.reasons!)
     ..explanation = o.explanation
-    ..isSaved = o.isSaved,
+    ..isSaved = o.isSaved
+    ..pickId = o.pickId,
 );
 
 /// The two fields of a stored `weatherSnapshot` the app reads (`{}` when the
@@ -284,6 +288,8 @@ OutfitDetail _detailOf(gen.OutfitDetail o) => OutfitDetail(
   occasion: o.occasion,
   score: o.score,
   explanation: o.explanation,
+  explanationByStylist: o.explanationByStylist,
+  reported: o.reported,
   isSaved: o.isSaved,
   createdAt: o.createdAt,
   updatedAt: o.updatedAt,

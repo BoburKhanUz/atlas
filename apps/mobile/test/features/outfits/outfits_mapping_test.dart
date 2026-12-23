@@ -415,6 +415,8 @@ void main() {
             'updatedAt': '2026-10-05T11:00:00.000Z',
             'reasons': ['Ob-havoga mos', 'Ranglar uyg‘un'],
             'weatherSnapshot': {'temperature': -3, 'condition': 'snow'},
+            'explanationByStylist': true,
+            'reported': true,
             'items': [
               {
                 'id': 'oi1',
@@ -462,6 +464,8 @@ void main() {
           occasion: 'work',
           score: 82,
           explanation: 'Bugun salqin.',
+          explanationByStylist: true,
+          reported: true,
           isSaved: true,
           createdAt: DateTime.utc(2026, 10, 5, 10),
           updatedAt: DateTime.utc(2026, 10, 5, 11),
@@ -514,6 +518,8 @@ void main() {
             'updatedAt': '2026-10-05T10:00:00.000Z',
             'reasons': <String>[],
             'weatherSnapshot': <String, Object?>{},
+            'explanationByStylist': false,
+            'reported': false,
             'items': [
               {
                 'id': 'oi2',

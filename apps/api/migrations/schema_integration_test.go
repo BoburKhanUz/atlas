@@ -476,6 +476,44 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."EmailCode"`:                                  `0`,
 		`table public."EmailCode"`:                                 `r`,
 	})
+	// 00018_ai_report: the AI content reports and the outfits' stylist mark
+	// (R4, docs/plan/R4.md).
+	maps.Copy(want, map[string]string{
+		`column public."Outfit"."stylistSource"`:                  `text`,
+		`column public."Outfit"."stylistSourceId"`:                `text`,
+		`constraint public."Outfit"."Outfit_stylistSource_check"`: `CHECK (((("stylistSource" IS NULL) AND ("stylistSourceId" IS NULL)) OR (("stylistSource" IS NOT NULL) AND ("stylistSource" = ANY (ARRAY['stylist_answer'::text, 'outfit_choice'::text])) AND ("stylistSourceId" IS NOT NULL) AND ((char_length("stylistSourceId") >= 1) AND (char_length("stylistSourceId") <= 64)))))`,
+		`column public."AiReport"."createdAt"`:                    `timestamp with time zone not null`,
+		`column public."AiReport"."objectId"`:                     `text not null`,
+		`column public."AiReport"."reviewedAt"`:                   `timestamp with time zone`,
+		`column public."AiReport"."reviewedBy"`:                   `text`,
+		`column public."AiReport"."subjectAt"`:                    `timestamp(3) without time zone`,
+		`column public."AiReport"."subjectId"`:                    `text not null`,
+		`column public."AiReport"."subjectKind"`:                  `text not null`,
+		`column public."AiReport"."userId"`:                       `text not null`,
+		`column public."AiReport".content`:                        `jsonb not null`,
+		`column public."AiReport".id`:                             `text not null`,
+		`column public."AiReport".kind`:                           `text not null`,
+		`column public."AiReport".note`:                           `text`,
+		`column public."AiReport".reason`:                         `text not null`,
+		`constraint public."AiReport"."AiReport_content_check"`:   `CHECK (((jsonb_typeof(content) = 'object'::text) AND ((content ->> 'kind'::text) = kind)))`,
+		`constraint public."AiReport"."AiReport_ids_check"`:       `CHECK ((((char_length("objectId") >= 1) AND (char_length("objectId") <= 64)) AND ((char_length("subjectId") >= 1) AND (char_length("subjectId") <= 64))))`,
+		`constraint public."AiReport"."AiReport_kind_check"`:      `CHECK ((((kind = 'stylist_answer'::text) AND ("subjectKind" = 'stylist_answer'::text)) OR ((kind = 'outfit_choice'::text) AND ("subjectKind" = 'outfit_choice'::text)) OR ((kind = 'saved_outfit'::text) AND ("subjectKind" = ANY (ARRAY['stylist_answer'::text, 'outfit_choice'::text]))) OR ((kind = 'color_profile'::text) AND ("subjectKind" = 'color_profile'::text))))`,
+		`constraint public."AiReport"."AiReport_note_check"`:      `CHECK (((note IS NULL) OR ((char_length(note) >= 1) AND (char_length(note) <= 500))))`,
+		`constraint public."AiReport"."AiReport_pkey"`:            `PRIMARY KEY (id)`,
+		`constraint public."AiReport"."AiReport_reason_check"`:    `CHECK ((reason = ANY (ARRAY['offensive'::text, 'dangerous'::text, 'wrong'::text, 'other'::text])))`,
+		`constraint public."AiReport"."AiReport_review_check"`:    `CHECK ((("reviewedAt" IS NOT NULL) OR ("reviewedBy" IS NULL)))`,
+		`constraint public."AiReport"."AiReport_reviewedBy_fkey"`: `FOREIGN KEY ("reviewedBy") REFERENCES "AdminUser"(id) ON UPDATE CASCADE ON DELETE SET NULL`,
+		`constraint public."AiReport"."AiReport_subjectAt_check"`: `CHECK ((("subjectKind" = 'color_profile'::text) = ("subjectAt" IS NOT NULL)))`,
+		`constraint public."AiReport"."AiReport_userId_fkey"`:     `FOREIGN KEY ("userId") REFERENCES "User"(id) ON UPDATE CASCADE ON DELETE CASCADE`,
+		`index public."AiReport_createdAt_id_idx"`:                `CREATE INDEX "AiReport_createdAt_id_idx" ON public."AiReport" USING btree ("createdAt" DESC, id DESC)`,
+		`index public."AiReport_open_createdAt_id_idx"`:           `CREATE INDEX "AiReport_open_createdAt_id_idx" ON public."AiReport" USING btree ("createdAt" DESC, id DESC) WHERE ("reviewedAt" IS NULL)`,
+		`index public."AiReport_pkey"`:                            `CREATE UNIQUE INDEX "AiReport_pkey" ON public."AiReport" USING btree (id)`,
+		`index public."AiReport_reviewedAt_idx"`:                  `CREATE INDEX "AiReport_reviewedAt_idx" ON public."AiReport" USING btree ("reviewedAt") WHERE ("reviewedAt" IS NOT NULL)`,
+		`index public."AiReport_subject_key"`:                     `CREATE UNIQUE INDEX "AiReport_subject_key" ON public."AiReport" USING btree ("userId", "subjectKind", "subjectId", "subjectAt") NULLS NOT DISTINCT`,
+		`index public."AiReport_userId_createdAt_idx"`:            `CREATE INDEX "AiReport_userId_createdAt_idx" ON public."AiReport" USING btree ("userId", "createdAt")`,
+		`rows public."AiReport"`:                                  `0`,
+		`table public."AiReport"`:                                 `r`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -1327,6 +1365,184 @@ func TestTheEmailCodeMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 		return catalog
 	}
 	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 16))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+}
+
+// 00018 adds the AI content reports and the outfits' stylist mark (R4,
+// docs/plan/R4.md): an outfit an answer names is marked as saved from it
+// when its explanation is the answer's text, whole or cut where the save
+// cut it (2000 UTF-16 units, whole characters), and only then; a report
+// row holds its rules, one per text and user, and goes with its account;
+// rolling back leaves the schema of 00017.
+func TestTheAiReportMigrationMarksOutfitsAndHoldsItsRulesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 17)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatalf("%v\n%s", err, sql)
+		}
+	}
+	exec(`INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ('u1', 'one@test.local', 'x', now()), ('u2', 'two@test.local', 'x', now());
+		INSERT INTO "AiConversation" (id, "userId", title, "contextJson", "updatedAt") VALUES ('c1', 'u1', 'Savol', '{}', now()), ('c2', 'u2', 'Savol', '{}', now())`)
+	// A character past U+FFFF is two UTF-16 units: a cut never splits it.
+	astral := strings.Repeat("a", 1999) + "😀" + " davomi"
+	exact := strings.Repeat("b", 2000) + "c"
+	type saved struct {
+		outfit, user, explanation   string
+		message, conversation, role string
+		content, metadata           string
+		marked                      bool
+	}
+	meta := func(outfit string) string { return `{"referencedItemIds":["x"],"savedOutfitId":"` + outfit + `"}` }
+	cases := []saved{
+		{"o-whole", "u1", "Oq futbolka va ko‘k jinsi.", "m1", "c1", "assistant", "Oq futbolka va ko‘k jinsi.", meta("o-whole"), true},
+		{"o-astral", "u1", strings.Repeat("a", 1999), "m2", "c1", "assistant", astral, meta("o-astral"), true},
+		{"o-exact", "u1", strings.Repeat("b", 2000), "m3", "c1", "assistant", exact, meta("o-exact"), true},
+		{"o-short", "u1", strings.Repeat("b", 1999), "m4", "c1", "assistant", exact, meta("o-short"), false},
+		{"o-prefix", "u1", "Oq futbolka", "m5", "c1", "assistant", "Oq futbolka va ko‘k jinsi.", meta("o-prefix"), false},
+		{"o-other-text", "u1", "Engine matni.", "m6", "c1", "assistant", "Stilist matni.", meta("o-other-text"), false},
+		{"o-other-user", "u1", "Bir xil matn.", "m7", "c2", "assistant", "Bir xil matn.", meta("o-other-user"), false},
+		{"o-user-message", "u1", "Mening savolim.", "m8", "c1", "user", "Mening savolim.", meta("o-user-message"), false},
+		{"o-unreadable", "u1", "Buzuq.", "m9", "c1", "assistant", "Buzuq.", `{"savedOutfitId":`, false},
+		{"o-no-explanation", "u1", "", "m10", "c1", "assistant", "Javob.", meta("o-no-explanation"), false},
+	}
+	for i, c := range cases {
+		var explanation any = c.explanation
+		if c.outfit == "o-no-explanation" {
+			explanation = nil
+		}
+		exec(`INSERT INTO "Outfit" (id, "userId", explanation, "isSaved", "savedAt", "updatedAt") VALUES ($1, $2, $3, true, now(), now())`, c.outfit, c.user, explanation)
+		replyState := any(nil)
+		if c.role == "user" {
+			replyState = "answered"
+		}
+		exec(`INSERT INTO "AiMessage" (id, "conversationId", role, content, "metadataJson", "replyState", "createdAt") VALUES ($1, $2, $3, $4, $5, $6, now() + $7 * interval '1 second')`,
+			c.message, c.conversation, c.role, c.content, c.metadata, replyState, i)
+	}
+	exec(`INSERT INTO "Outfit" (id, "userId", explanation, "isSaved", "savedAt", "updatedAt") VALUES ('o-unnamed', 'u1', 'Hech kim nomlamagan.', true, now(), now())`)
+
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 18); err != nil {
+		t.Fatalf("migrate up to 18: %v", err)
+	}
+	for _, c := range append(cases, saved{outfit: "o-unnamed"}) {
+		var source, sourceID *string
+		if err := pool.QueryRow(ctx, `SELECT "stylistSource", "stylistSourceId" FROM "Outfit" WHERE id = $1`, c.outfit).Scan(&source, &sourceID); err != nil {
+			t.Fatal(err)
+		}
+		switch {
+		case c.marked && (source == nil || *source != "stylist_answer" || sourceID == nil || *sourceID != c.message):
+			t.Errorf("%s: marked %v %v, want stylist_answer %s", c.outfit, source, sourceID, c.message)
+		case !c.marked && (source != nil || sourceID != nil):
+			t.Errorf("%s: marked %s %s, want none", c.outfit, *source, *sourceID)
+		}
+	}
+
+	for name, sql := range map[string]string{
+		"a mark without its source": `UPDATE "Outfit" SET "stylistSource" = 'stylist_answer' WHERE id = 'o-unnamed'`,
+		"a source without its kind": `UPDATE "Outfit" SET "stylistSourceId" = 'm1' WHERE id = 'o-unnamed'`,
+		"an unknown source kind":    `UPDATE "Outfit" SET "stylistSource" = 'engine', "stylistSourceId" = 'm1' WHERE id = 'o-unnamed'`,
+		"an empty source id":        `UPDATE "Outfit" SET "stylistSource" = 'outfit_choice', "stylistSourceId" = '' WHERE id = 'o-unnamed'`,
+	} {
+		if _, err := pool.Exec(ctx, sql); err == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE "Outfit" SET "stylistSource" = 'outfit_choice', "stylistSourceId" = 'pick-1' WHERE id = 'o-unnamed'`); err != nil {
+		t.Errorf("a choice's mark: %v", err)
+	}
+
+	type report struct {
+		user, kind, object, subjectKind, subject string
+		subjectAt, reason, note, content         any
+		reviewedAt, reviewedBy                   any
+	}
+	n := 0
+	insert := func(r report) error {
+		n++
+		if r.content == nil {
+			r.content = `{"kind":"` + r.kind + `"}`
+		}
+		_, err := pool.Exec(ctx, `INSERT INTO "AiReport" (id, "userId", kind, "objectId", "subjectKind", "subjectId", "subjectAt", reason, note, content, "createdAt", "reviewedAt", "reviewedBy")
+			VALUES ($1, $2, $3, $4, $5, $6, $7::timestamp, $8, $9, $10::jsonb, now(), $11::timestamptz, $12)`,
+			fmt.Sprintf("r%d", n), r.user, r.kind, r.object, r.subjectKind, r.subject, r.subjectAt, r.reason, r.note, r.content, r.reviewedAt, r.reviewedBy)
+		return err
+	}
+	at := "2026-12-23 09:00:00.123"
+	exec(`INSERT INTO "AdminUser" (id, email, name, role) VALUES ('a1', 'admin@lookly.uz', 'Admin', 'admin')`)
+	for name, r := range map[string]report{
+		"an answer":                       {"u1", "stylist_answer", "m1", "stylist_answer", "m1", nil, "offensive", nil, nil, nil, nil},
+		"a choice":                        {"u1", "outfit_choice", "pick-1", "outfit_choice", "pick-1", nil, "dangerous", "Izoh.", nil, nil, nil},
+		"an outfit saved from an answer":  {"u1", "saved_outfit", "o-whole", "stylist_answer", "m2", nil, "wrong", nil, nil, nil, nil},
+		"an outfit saved from a choice":   {"u1", "saved_outfit", "o-unnamed", "outfit_choice", "pick-2", nil, "other", nil, nil, nil, nil},
+		"a colour profile":                {"u1", "color_profile", "cp1", "color_profile", "cp1", at, "wrong", nil, nil, nil, nil},
+		"the same profile analysed again": {"u1", "color_profile", "cp1", "color_profile", "cp1", "2026-12-24 09:00:00", "wrong", nil, nil, nil, nil},
+		"the same answer by another user": {"u2", "stylist_answer", "m1", "stylist_answer", "m1", nil, "offensive", nil, nil, nil, nil},
+		"a reviewed report":               {"u2", "stylist_answer", "m7", "stylist_answer", "m7", nil, "offensive", nil, nil, "2026-12-23T10:00:00Z", "a1"},
+		"reviewed by an admin since gone": {"u2", "outfit_choice", "pick-9", "outfit_choice", "pick-9", nil, "other", nil, nil, "2026-12-23T10:00:00Z", nil},
+	} {
+		if err := insert(r); err != nil {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, r := range map[string]report{
+		"the same answer twice":                 {"u1", "stylist_answer", "m1", "stylist_answer", "m1", nil, "wrong", nil, nil, nil, nil},
+		"the same text through an outfit":       {"u1", "saved_outfit", "o-astral", "stylist_answer", "m1", nil, "wrong", nil, nil, nil, nil},
+		"the same analysis twice":               {"u1", "color_profile", "cp1", "color_profile", "cp1", at, "other", nil, nil, nil, nil},
+		"an unknown kind":                       {"u1", "engine_text", "x", "stylist_answer", "x", nil, "wrong", nil, nil, nil, nil},
+		"an answer naming a choice":             {"u1", "stylist_answer", "x", "outfit_choice", "x", nil, "wrong", nil, nil, nil, nil},
+		"an outfit naming a profile":            {"u1", "saved_outfit", "x", "color_profile", "x", at, "wrong", nil, nil, nil, nil},
+		"a profile without its time":            {"u1", "color_profile", "cp2", "color_profile", "cp2", nil, "wrong", nil, nil, nil, nil},
+		"an answer with a time":                 {"u1", "stylist_answer", "m3", "stylist_answer", "m3", at, "wrong", nil, nil, nil, nil},
+		"an unknown reason":                     {"u1", "stylist_answer", "m4", "stylist_answer", "m4", nil, "spam", nil, nil, nil, nil},
+		"an empty note":                         {"u1", "stylist_answer", "m4", "stylist_answer", "m4", nil, "wrong", "", nil, nil, nil},
+		"a note of 501 characters":              {"u1", "stylist_answer", "m4", "stylist_answer", "m4", nil, "wrong", strings.Repeat("x", 501), nil, nil, nil},
+		"content that is no object":             {"u1", "stylist_answer", "m4", "stylist_answer", "m4", nil, "wrong", nil, `["x"]`, nil, nil},
+		"content of another kind":               {"u1", "stylist_answer", "m4", "stylist_answer", "m4", nil, "wrong", nil, `{"kind":"outfit_choice"}`, nil, nil},
+		"a reviewer without a review":           {"u1", "stylist_answer", "m4", "stylist_answer", "m4", nil, "wrong", nil, nil, nil, "a1"},
+		"an empty object id":                    {"u1", "stylist_answer", "", "stylist_answer", "m4", nil, "wrong", nil, nil, nil, nil},
+		"a report of an unknown account":        {"nobody", "stylist_answer", "m4", "stylist_answer", "m4", nil, "wrong", nil, nil, nil, nil},
+		"a review by an unknown admin":          {"u1", "stylist_answer", "m5", "stylist_answer", "m5", nil, "wrong", nil, nil, "2026-12-23T10:00:00Z", "nobody"},
+		"an object id of 65 characters":         {"u1", "stylist_answer", strings.Repeat("i", 65), "stylist_answer", "m6", nil, "wrong", nil, nil, nil, nil},
+		"an outfit naming an unknown text kind": {"u1", "saved_outfit", "o-whole", "engine", "m6", nil, "wrong", nil, nil, nil, nil},
+	} {
+		if insert(r) == nil {
+			t.Errorf("stored %s", name)
+		}
+	}
+	exec(`DELETE FROM "AdminUser" WHERE id = 'a1'`)
+	var reviewed int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM "AiReport" WHERE "reviewedAt" IS NOT NULL AND "reviewedBy" IS NULL`).Scan(&reviewed); err != nil || reviewed != 2 {
+		t.Errorf("reviews left after their admin went: %d, %v", reviewed, err)
+	}
+	exec(`DELETE FROM "User" WHERE id = 'u1'`)
+	var left []string
+	rows, err := pool.Query(ctx, `SELECT "userId" FROM "AiReport" ORDER BY "userId"`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for rows.Next() {
+		var u string
+		if err := rows.Scan(&u); err != nil {
+			t.Fatal(err)
+		}
+		left = append(left, u)
+	}
+	if rows.Err() != nil || strings.Join(left, ",") != "u2,u2,u2" {
+		t.Errorf("reports left after u1's account went: %v, %v", left, rows.Err())
+	}
+
+	if _, err := p.DownTo(ctx, 17); err != nil {
+		t.Fatalf("roll back to 00017: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 17))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 }

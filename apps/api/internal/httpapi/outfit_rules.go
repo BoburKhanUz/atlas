@@ -243,6 +243,12 @@ func OutfitSaveBody(raw []byte) ([]byte, *apierr.Error) {
 		out["explanation"] = explanation
 	}
 	v.boolean(out, "isSaved")
+	// The generation's choice (docs/plan/R4.md): an id, trimmed, without U+0000, or null.
+	if isNull(v.members["pickId"]) {
+		out["pickId"] = nil
+	} else if pickID, ok := v.text("pickId", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(idMax, ""), noNUL}}); ok {
+		out["pickId"] = pickID
+	}
 	if items, ok := v.list("items", false); ok {
 		values := make([]map[string]any, 0, len(items))
 		for i, raw := range items {

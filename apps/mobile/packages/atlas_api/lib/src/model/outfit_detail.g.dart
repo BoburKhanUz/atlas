@@ -29,6 +29,10 @@ class _$OutfitDetail extends OutfitDetail {
   final DateTime updatedAt;
   @override
   final JsonObject weatherSnapshot;
+  @override
+  final bool explanationByStylist;
+  @override
+  final bool reported;
 
   factory _$OutfitDetail([void Function(OutfitDetailBuilder)? updates]) =>
       (OutfitDetailBuilder()..update(updates))._build();
@@ -45,6 +49,8 @@ class _$OutfitDetail extends OutfitDetail {
     this.score,
     required this.updatedAt,
     required this.weatherSnapshot,
+    required this.explanationByStylist,
+    required this.reported,
   }) : super._();
   @override
   OutfitDetail rebuild(void Function(OutfitDetailBuilder) updates) => (toBuilder()..update(updates)).build();
@@ -66,7 +72,9 @@ class _$OutfitDetail extends OutfitDetail {
         reasons == other.reasons &&
         score == other.score &&
         updatedAt == other.updatedAt &&
-        weatherSnapshot == other.weatherSnapshot;
+        weatherSnapshot == other.weatherSnapshot &&
+        explanationByStylist == other.explanationByStylist &&
+        reported == other.reported;
   }
 
   @override
@@ -83,6 +91,8 @@ class _$OutfitDetail extends OutfitDetail {
     _$hash = $jc(_$hash, score.hashCode);
     _$hash = $jc(_$hash, updatedAt.hashCode);
     _$hash = $jc(_$hash, weatherSnapshot.hashCode);
+    _$hash = $jc(_$hash, explanationByStylist.hashCode);
+    _$hash = $jc(_$hash, reported.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -100,7 +110,9 @@ class _$OutfitDetail extends OutfitDetail {
           ..add('reasons', reasons)
           ..add('score', score)
           ..add('updatedAt', updatedAt)
-          ..add('weatherSnapshot', weatherSnapshot))
+          ..add('weatherSnapshot', weatherSnapshot)
+          ..add('explanationByStylist', explanationByStylist)
+          ..add('reported', reported))
         .toString();
   }
 }
@@ -152,6 +164,14 @@ class OutfitDetailBuilder implements Builder<OutfitDetail, OutfitDetailBuilder> 
   JsonObject? get weatherSnapshot => _$this._weatherSnapshot;
   set weatherSnapshot(JsonObject? weatherSnapshot) => _$this._weatherSnapshot = weatherSnapshot;
 
+  bool? _explanationByStylist;
+  bool? get explanationByStylist => _$this._explanationByStylist;
+  set explanationByStylist(bool? explanationByStylist) => _$this._explanationByStylist = explanationByStylist;
+
+  bool? _reported;
+  bool? get reported => _$this._reported;
+  set reported(bool? reported) => _$this._reported = reported;
+
   OutfitDetailBuilder() {
     OutfitDetail._defaults(this);
   }
@@ -170,6 +190,8 @@ class OutfitDetailBuilder implements Builder<OutfitDetail, OutfitDetailBuilder> 
       _score = $v.score;
       _updatedAt = $v.updatedAt;
       _weatherSnapshot = $v.weatherSnapshot;
+      _explanationByStylist = $v.explanationByStylist;
+      _reported = $v.reported;
       _$v = null;
     }
     return this;
@@ -205,6 +227,12 @@ class OutfitDetailBuilder implements Builder<OutfitDetail, OutfitDetailBuilder> 
             score: score,
             updatedAt: BuiltValueNullFieldError.checkNotNull(updatedAt, r'OutfitDetail', 'updatedAt'),
             weatherSnapshot: BuiltValueNullFieldError.checkNotNull(weatherSnapshot, r'OutfitDetail', 'weatherSnapshot'),
+            explanationByStylist: BuiltValueNullFieldError.checkNotNull(
+              explanationByStylist,
+              r'OutfitDetail',
+              'explanationByStylist',
+            ),
+            reported: BuiltValueNullFieldError.checkNotNull(reported, r'OutfitDetail', 'reported'),
           );
     } catch (_) {
       late String _$failedField;

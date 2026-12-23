@@ -29,6 +29,7 @@ part 'color_analysis_response_color_profile.g.dart';
 /// * [skinTone]
 /// * [undertone]
 /// * [undertoneConfidence]
+/// * [reported] - True only if the caller has reported an analysis with this exact analyzedAt (POST /api/v1/ai-reports, kind color_profile).
 @BuiltValue()
 abstract class ColorAnalysisResponseColorProfile
     implements Built<ColorAnalysisResponseColorProfile, ColorAnalysisResponseColorProfileBuilder> {
@@ -77,6 +78,10 @@ abstract class ColorAnalysisResponseColorProfile
 
   @BuiltValueField(wireName: r'undertoneConfidence')
   ColorAnalysisResponseColorProfileSecondaryConfidence? get undertoneConfidence;
+
+  /// True only if the caller has reported an analysis with this exact analyzedAt (POST /api/v1/ai-reports, kind color_profile).
+  @BuiltValueField(wireName: r'reported')
+  bool get reported;
 
   ColorAnalysisResponseColorProfile._();
 
@@ -178,6 +183,8 @@ class _$ColorAnalysisResponseColorProfileSerializer implements PrimitiveSerializ
             object.undertoneConfidence,
             specifiedType: const FullType.nullable(ColorAnalysisResponseColorProfileSecondaryConfidence),
           );
+    yield r'reported';
+    yield serializers.serialize(object.reported, specifiedType: const FullType(bool));
   }
 
   @override
@@ -305,6 +312,10 @@ class _$ColorAnalysisResponseColorProfileSerializer implements PrimitiveSerializ
           ) as ColorAnalysisResponseColorProfileSecondaryConfidence?;
           if (valueDes == null) continue;
           result.undertoneConfidence.replace(valueDes);
+          break;
+        case r'reported':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.reported = valueDes;
           break;
         default:
           unhandled.add(key);

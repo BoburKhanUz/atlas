@@ -10,6 +10,7 @@ import 'package:atlas_api/src/auth/basic_auth.dart';
 import 'package:atlas_api/src/auth/bearer_auth.dart';
 import 'package:atlas_api/src/auth/oauth.dart';
 import 'package:atlas_api/src/api/account_api.dart';
+import 'package:atlas_api/src/api/ai_reports_api.dart';
 import 'package:atlas_api/src/api/auth_api.dart';
 import 'package:atlas_api/src/api/legal_api.dart';
 import 'package:atlas_api/src/api/media_api.dart';
@@ -81,6 +82,12 @@ class AtlasApi {
   /// by doing that all interceptors will not be executed
   AccountApi getAccountApi() {
     return AccountApi(dio, serializers);
+  }
+
+  /// Get AiReportsApi instance, base route and serializer can be overridden by a given but be careful,
+  /// by doing that all interceptors will not be executed
+  AiReportsApi getAiReportsApi() {
+    return AiReportsApi(dio, serializers);
   }
 
   /// Get AuthApi instance, base route and serializer can be overridden by a given but be careful,

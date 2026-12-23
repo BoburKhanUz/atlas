@@ -178,13 +178,23 @@ Map<String, Object?> calendarDayJson(String date, Map<String, Object?> outfit, {
 /// GET /api/v1/calendar body.
 Map<String, Object?> calendarJson(List<Map<String, Object?>> days) => {'days': days};
 
-Map<String, Object?> detailJson(String id, {String? name, bool isSaved = true}) => {
+/// GET /api/v1/outfits/{id}; [byStylist]: the server marked the
+/// explanation as the stylist's; [reported]: the user reported it.
+Map<String, Object?> detailJson(
+  String id, {
+  String? name,
+  bool isSaved = true,
+  bool byStylist = false,
+  bool reported = false,
+}) => {
   'outfit': {
     'id': id,
     'name': name,
     'occasion': 'work',
     'score': 82,
     'explanation': 'Bugun salqin.',
+    'explanationByStylist': byStylist,
+    'reported': reported,
     'isSaved': isSaved,
     'createdAt': '2026-10-05T10:00:00.000Z',
     'updatedAt': '2026-10-05T10:00:00.000Z',

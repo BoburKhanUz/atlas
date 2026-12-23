@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/ai_report/domain/ai_report.dart';
+import '../../../core/ai_report/presentation/ai_report_action.dart';
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
@@ -77,6 +79,8 @@ class OutfitDetailScreen extends ConsumerWidget {
       body = _Details(
         outfit: outfit,
         onExpired: c.refreshImages,
+        onReported: c.explanationReported,
+        onReportGone: () => unawaited(c.explanationGone()),
         // The item may be corrected or deleted on its page: the outfit is
         // read again on the way back (it stays on screen meanwhile).
         onOpenItem: busy
@@ -289,9 +293,21 @@ class _SaveButton extends StatelessWidget {
 }
 
 class _Details extends StatelessWidget {
-  const _Details({required this.outfit, required this.onExpired, required this.onOpenItem});
+  const _Details({
+    required this.outfit,
+    required this.onExpired,
+    required this.onOpenItem,
+    required this.onReported,
+    required this.onReportGone,
+  });
   final OutfitDetail outfit;
   final VoidCallback onExpired;
+
+  /// The user reported the stylist's explanation.
+  final VoidCallback onReported;
+
+  /// A report found the explanation gone: the outfit is read again.
+  final VoidCallback onReportGone;
 
   /// Null while a change is sent (the page stays as it is).
   final void Function(String itemId)? onOpenItem;
@@ -417,6 +433,21 @@ class _Details extends StatelessWidget {
                   ),
                 if (explanation != null)
                   Text(explanation, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                // Only the stylist's own text, as the server marked it at save.
+                if (explanation != null && outfit.explanationByStylist)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AtlasSpacing.xxs),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: AiReportAction(
+                        target: AiReportTarget.savedOutfit(outfit.id),
+                        reported: outfit.reported,
+                        keyPrefix: 'outfitDetail.why',
+                        onSent: onReported,
+                        onGone: onReportGone,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),

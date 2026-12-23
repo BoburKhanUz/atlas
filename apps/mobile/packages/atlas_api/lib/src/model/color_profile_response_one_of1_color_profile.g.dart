@@ -37,6 +37,8 @@ class _$ColorProfileResponseOneOf1ColorProfile extends ColorProfileResponseOneOf
   final String? undertone;
   @override
   final num? undertoneConfidence;
+  @override
+  final bool reported;
 
   factory _$ColorProfileResponseOneOf1ColorProfile([
     void Function(ColorProfileResponseOneOf1ColorProfileBuilder)? updates,
@@ -58,6 +60,7 @@ class _$ColorProfileResponseOneOf1ColorProfile extends ColorProfileResponseOneOf
     this.skinTone,
     this.undertone,
     this.undertoneConfidence,
+    required this.reported,
   }) : super._();
   @override
   ColorProfileResponseOneOf1ColorProfile rebuild(
@@ -86,7 +89,8 @@ class _$ColorProfileResponseOneOf1ColorProfile extends ColorProfileResponseOneOf
         secondarySeason == other.secondarySeason &&
         skinTone == other.skinTone &&
         undertone == other.undertone &&
-        undertoneConfidence == other.undertoneConfidence;
+        undertoneConfidence == other.undertoneConfidence &&
+        reported == other.reported;
   }
 
   @override
@@ -107,6 +111,7 @@ class _$ColorProfileResponseOneOf1ColorProfile extends ColorProfileResponseOneOf
     _$hash = $jc(_$hash, skinTone.hashCode);
     _$hash = $jc(_$hash, undertone.hashCode);
     _$hash = $jc(_$hash, undertoneConfidence.hashCode);
+    _$hash = $jc(_$hash, reported.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -128,7 +133,8 @@ class _$ColorProfileResponseOneOf1ColorProfile extends ColorProfileResponseOneOf
           ..add('secondarySeason', secondarySeason)
           ..add('skinTone', skinTone)
           ..add('undertone', undertone)
-          ..add('undertoneConfidence', undertoneConfidence))
+          ..add('undertoneConfidence', undertoneConfidence)
+          ..add('reported', reported))
         .toString();
   }
 }
@@ -197,6 +203,10 @@ class ColorProfileResponseOneOf1ColorProfileBuilder
   num? get undertoneConfidence => _$this._undertoneConfidence;
   set undertoneConfidence(num? undertoneConfidence) => _$this._undertoneConfidence = undertoneConfidence;
 
+  bool? _reported;
+  bool? get reported => _$this._reported;
+  set reported(bool? reported) => _$this._reported = reported;
+
   ColorProfileResponseOneOf1ColorProfileBuilder() {
     ColorProfileResponseOneOf1ColorProfile._defaults(this);
   }
@@ -219,6 +229,7 @@ class ColorProfileResponseOneOf1ColorProfileBuilder
       _skinTone = $v.skinTone;
       _undertone = $v.undertone;
       _undertoneConfidence = $v.undertoneConfidence;
+      _reported = $v.reported;
       _$v = null;
     }
     return this;
@@ -262,6 +273,11 @@ class ColorProfileResponseOneOf1ColorProfileBuilder
             skinTone: skinTone,
             undertone: undertone,
             undertoneConfidence: undertoneConfidence,
+            reported: BuiltValueNullFieldError.checkNotNull(
+              reported,
+              r'ColorProfileResponseOneOf1ColorProfile',
+              'reported',
+            ),
           );
     } catch (_) {
       late String _$failedField;

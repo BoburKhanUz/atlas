@@ -94,6 +94,12 @@ DELETE FROM "AiCall" WHERE at < (atlas_now() - interval '13 months') AT TIME ZON
 -- owner decision of 2026-12-06).
 DELETE FROM "ClientError" WHERE at < (atlas_now() - interval '90 days') AT TIME ZONE 'UTC';
 
+-- name: DeleteOldAiReports :execrows
+-- AI content reports a year after their review (docs/plan/R4.md, the
+-- default the privacy policy states); open reports stay until reviewed, and
+-- every report goes with its account.
+DELETE FROM "AiReport" WHERE "reviewedAt" < (atlas_now() - interval '1 year') AT TIME ZONE 'UTC';
+
 -- name: DeleteEndedAdminSessions :execrows
 -- Admin sessions 30 days after they ended: revoked, or expired, whichever
 -- came first (LEAST skips a NULL revocation; "sign out everywhere" also

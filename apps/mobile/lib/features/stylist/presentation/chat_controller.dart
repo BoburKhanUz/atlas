@@ -210,6 +210,10 @@ class ChatController extends Notifier<ChatState> {
   /// applied.
   int _version = 0;
 
+  /// The answers reported from this screen: a read the server answered
+  /// before a report was stored still shows their mark.
+  final _reported = <String>{};
+
   @override
   ChatState build() {
     ref.onDispose(_poll.stop);
@@ -223,7 +227,7 @@ class ChatController extends Notifier<ChatState> {
       final c = await _repo.conversation(id);
       if (!ref.mounted) return;
       _version++;
-      state = state.copyWith(status: ChatStatus.ready, title: () => c.title, messages: c.messages);
+      state = state.copyWith(status: ChatStatus.ready, title: () => c.title, messages: _marked(c.messages));
       _schedule();
     } catch (error, stack) {
       final f = failureOf(error, stack);
@@ -375,7 +379,7 @@ class ChatController extends Notifier<ChatState> {
           refreshing: false,
           status: ChatStatus.ready,
           title: () => c.title,
-          messages: c.messages,
+          messages: _marked(c.messages),
           send: state.send == SendStatus.unknown ? SendStatus.idle : state.send,
           pending: () => null,
           failure: () => null,
@@ -458,7 +462,7 @@ class ChatController extends Notifier<ChatState> {
             .where((m) => m.answering)
             .any((m) => !c.messages.any((n) => n.id == m.id && n.answering));
         state = _withRetryReason(
-          state.copyWith(title: () => c.title, messages: c.messages, answerSave: state._settledSave),
+          state.copyWith(title: () => c.title, messages: _marked(c.messages), answerSave: state._settledSave),
         );
         if (answered) ref.invalidate(conversationListProvider);
       }
@@ -514,6 +518,29 @@ class ChatController extends Notifier<ChatState> {
       return null;
     }
   }
+
+  /// The user reported the answer [messageId] ("Shikoyat yuborildi"): the
+  /// mark shows at once; the server's `reported` keeps it on every later
+  /// read, and so does this controller on a read the server answered
+  /// before the report was stored.
+  void answerReported(String messageId) {
+    if (!state.messages.any((m) => m.id == messageId && m.reportable)) return;
+    _reported.add(messageId);
+    // No change of [_version]: a read under way still applies, and
+    // [_marked] keeps the mark on what it brings.
+    state = state.copyWith(messages: [for (final m in state.messages) m.id == messageId ? m.withReported() : m]);
+  }
+
+  /// A report found the answer gone (NOT_FOUND: deleted, for example on
+  /// another device): the conversation is read again (unless a send, a
+  /// retry or a refresh runs, which shows the server's state anyway).
+  Future<void> answerGone() => refresh();
+
+  /// [messages] as the server sent them, with the answers reported here
+  /// marked.
+  List<ChatMessage> _marked(List<ChatMessage> messages) => _reported.isEmpty
+      ? messages
+      : [for (final m in messages) !m.reported && _reported.contains(m.id) && m.reportable ? m.withReported() : m];
 
   /// The messages shown with [message] in place of the one with its id, or
   /// after them when it is not shown yet.

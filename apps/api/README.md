@@ -50,6 +50,14 @@ The e-mail code at registration (B9, `docs/plan/B9-email.md`) needs mail
 switch, which is off until turned on. In development the codes arrive in the mail
 outbox like any other message.
 
+AI content reports (R4, `docs/plan/R4.md`: a user reports an AI text or the colour
+profile, admins review it in "Shikoyatlar") need no configuration and call no AI. They
+live in `AiReport`, which `migrate` creates. A user may make 10 new reports an hour and
+20 a Tashkent day, and an admin may make 120 reviews an hour. The worker's hourly
+cleanup deletes reports a year after their review. Opening a report in the admin panel
+shows what the user sent, the panel's one exception to its privacy rule, and every
+opening is audited: `docs/architecture/backend.md` (AI, the two "AI content reports" items).
+
 Configuration variables and their rules: `docs/architecture/backend.md#configuration`.
 Database, migrations, queries and jobs: `docs/architecture/backend.md#database`.
 

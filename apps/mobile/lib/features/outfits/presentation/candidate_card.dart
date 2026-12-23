@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/ai_report/domain/ai_report.dart';
+import '../../../core/ai_report/presentation/ai_report_action.dart';
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/tokens.dart';
@@ -22,10 +24,23 @@ import 'outfit_images.dart';
 /// One generated candidate (the Outfits mockup): the score, the clothes on
 /// cut-out tiles, the reasons, the explanation with "Nega aynan shu?", then
 /// like / dislike / save, with the honest save status (D4). The outfit the
-/// stylist chose carries a "Stilist tanlovi" label.
+/// stylist chose carries a "Stilist tanlovi" label; when it shows the
+/// stylist's own text, "Shikoyat qilish" ends the row of "Nega aynan shu?"
+/// (the engine's texts get none: no AI wrote them).
 class CandidateCard extends ConsumerStatefulWidget {
-  const CandidateCard({super.key, required this.candidate, this.index, this.chosen = false, this.cold = false});
+  const CandidateCard({
+    super.key,
+    required this.candidate,
+    this.index,
+    this.chosen = false,
+    this.cold = false,
+    this.choicePickId,
+  });
   final OutfitCandidate candidate;
+
+  /// The stylist's choice whose text this card shows (its pick id): the
+  /// card offers to report it. Null for a card showing the engine's text.
+  final String? choicePickId;
 
   /// Position among the candidates (1-based), read out as "1-variant".
   final int? index;
@@ -147,7 +162,14 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
               style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 15, height: 1.4),
             ),
           ),
-          _WhyLink(key: Key('candidate.$id.why'), open: _why, onTap: () => setState(() => _why = !_why)),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _WhyLink(key: Key('candidate.$id.why'), open: _why, onTap: () => setState(() => _why = !_why)),
+              if (widget.choicePickId case final pickId?) _ChoiceReport(tempId: id, pickId: pickId),
+            ],
+          ),
           _Status(tempId: id, state: c),
           LayoutBuilder(
             builder: (context, box) {
@@ -375,6 +397,31 @@ class _Reason extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "Shikoyat qilish" on the card showing the stylist's choice text, the
+/// mark once reported (kept in memory: the choice is not read again); gone
+/// when a report found the choice gone.
+class _ChoiceReport extends ConsumerWidget {
+  const _ChoiceReport({required this.tempId, required this.pickId});
+  final String tempId;
+  final String pickId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final (reported, gone) = ref.watch(
+      generateControllerProvider.select((s) => (s.reportedChoices.contains(pickId), s.goneChoices.contains(pickId))),
+    );
+    if (gone) return const SizedBox.shrink();
+    final ctl = ref.read(generateControllerProvider.notifier);
+    return AiReportAction(
+      target: AiReportTarget.outfitChoice(pickId),
+      reported: reported,
+      keyPrefix: 'candidate.$tempId',
+      onSent: () => ctl.choiceReported(pickId),
+      onGone: () => ctl.choiceGone(pickId),
     );
   }
 }

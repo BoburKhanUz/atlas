@@ -14,6 +14,11 @@ import 'package:built_value/iso_8601_date_time_serializer.dart';
 import 'package:atlas_api/src/date_serializer.dart';
 import 'package:atlas_api/src/model/date.dart';
 
+import 'package:atlas_api/src/model/ai_report.dart';
+import 'package:atlas_api/src/model/ai_report_kind.dart';
+import 'package:atlas_api/src/model/ai_report_reason.dart';
+import 'package:atlas_api/src/model/ai_report_request.dart';
+import 'package:atlas_api/src/model/ai_report_response.dart';
 import 'package:atlas_api/src/model/app_features.dart';
 import 'package:atlas_api/src/model/app_landing_response.dart';
 import 'package:atlas_api/src/model/app_maintenance.dart';
@@ -141,6 +146,11 @@ import 'package:atlas_api/src/model/web_auth_response.dart';
 part 'serializers.g.dart';
 
 @SerializersFor([
+  AiReport,
+  AiReportKind,
+  AiReportReason,
+  AiReportRequest,
+  AiReportResponse,
   AppFeatures,
   AppLandingResponse,
   AppMaintenance,

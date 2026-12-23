@@ -78,6 +78,8 @@ export const AUDIT_ACTION_LABELS = {
   'user.unblocked': 'Foydalanuvchi blokdan chiqarildi',
   'user.deleted': 'Foydalanuvchi hisobi o‘chirildi',
   'user.card_opened': 'Foydalanuvchi kartasi ochildi',
+  'ai_report.opened': 'Shikoyat ko‘rildi',
+  'ai_report.reviewed': 'Shikoyat ko‘rib chiqildi',
 } as const
 export type AuditAction = keyof typeof AUDIT_ACTION_LABELS
 
@@ -120,3 +122,45 @@ export const POLICY_STATE_LABELS = {
   unavailable: 'Sozlamalar o‘qilmadi: hech qanday siyosat qo‘llanmayapti',
 } as const
 export type PolicyState = keyof typeof POLICY_STATE_LABELS
+
+/** What an AI content report names (AiReportKind, docs/plan/R4.md), in the contract's order. */
+export const AI_REPORT_KIND_LABELS = {
+  stylist_answer: 'Stilist javobi',
+  outfit_choice: 'Stilist tanlovi',
+  saved_outfit: 'Saqlangan obraz',
+  color_profile: 'Rang profili',
+} as const
+export type AiReportKind = keyof typeof AI_REPORT_KIND_LABELS
+
+/** The reason the user picked (AiReportReason), in the app's sheet's order (owner decision 2). */
+export const AI_REPORT_REASON_LABELS = {
+  offensive: 'Haqoratli yoki noo‘rin',
+  dangerous: 'Xavfli maslahat',
+  wrong: 'Noto‘g‘ri yoki ma’nosiz',
+  other: 'Boshqa',
+} as const
+export type AiReportReason = keyof typeof AI_REPORT_REASON_LABELS
+
+/** A report's state (AdminAiReportStatus). */
+export const AI_REPORT_STATUS_LABELS = { open: 'Ochiq', reviewed: 'Ko‘rib chiqildi' } as const
+export type AiReportState = keyof typeof AI_REPORT_STATUS_LABELS
+
+/** Where a saved outfit's explanation came from (AdminAiReportSavedOutfit.source). */
+export const AI_REPORT_SOURCE_LABELS = { stylist_answer: 'Stilist javobidan', outfit_choice: 'Stilist tanlovidan' } as const
+export type AiReportSource = keyof typeof AI_REPORT_SOURCE_LABELS
+
+/**
+ * The colour profile's values as the app names them (apps/mobile, ProfileLabels; apps/api/internal/color). The report
+ * shows them; a value not listed here is shown as sent.
+ */
+export const SEASON_LABELS: Record<string, string> = { spring: 'Bahor', summer: 'Yoz', autumn: 'Kuz', winter: 'Qish' }
+export const UNDERTONE_LABELS: Record<string, string> = {
+  warm: 'Iliq',
+  neutral_warm: 'Neytral-iliq',
+  neutral: 'Neytral',
+  neutral_cool: 'Neytral-sovuq',
+  cool: 'Sovuq',
+  unknown: 'Aniqlanmadi',
+}
+export const CONTRAST_LABELS: Record<string, string> = { low: 'Past', medium: 'O‘rta', high: 'Yuqori' }
+export const SKIN_TONE_LABELS: Record<string, string> = { light: 'Och', medium: 'O‘rta', tan: 'Qoramtir', deep: 'To‘q' }

@@ -182,6 +182,54 @@ void main() {
     });
   }
 
+  // The stylist's choice with its own text: "Shikoyat qilish" beside
+  // "Nega aynan shu?", or under it when the row is too narrow.
+  for (final scale in [1.0, 1.6]) {
+    testWidgets('320×568 at text $scale: the stylist\'s choice card with "Shikoyat qilish" lays out whole', (
+      tester,
+    ) async {
+      await sized(tester, 320, 568, 20, 0, scale);
+      final (_, c) = await pumpHome(
+        tester,
+        deviceLocation: true,
+        before: (h) {
+          serve(h);
+          h.backend.handlers[P.generate] = (r) => JsonReply(
+            200,
+            generateJson(
+              weatherUsed: weatherUsedJson(temperature: 8),
+              outfits: [fourPiece('t1', 86), fourPiece('t2', 82)],
+              pickId: 'p1',
+            ),
+          );
+          h.backend.handlers[P.pick('p1')] = (_) => JsonReply(
+            200,
+            pickJson('done', tempId: 't2', explanation: 'Ikkinchi obraz kechki uchrashuvga mosroq va issiqroq.'),
+          );
+        },
+      );
+      c.read(routerProvider).go(AtlasRoutes.outfits);
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      final report = find.byKey(const Key('candidate.t2.report'));
+      await reveal(tester, report);
+      await tester.ensureVisible(report);
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      final card = tester.getRect(find.byKey(const Key('candidate.t2')));
+      final box = tester.getRect(report);
+      expect(box.height, greaterThanOrEqualTo(48));
+      expect(box.width, greaterThanOrEqualTo(48));
+      expect(box.left, greaterThanOrEqualTo(card.left), reason: 'inside its card');
+      expect(box.right, lessThanOrEqualTo(card.right + 0.5), reason: 'inside its card');
+      final why = tester.getRect(find.byKey(const Key('candidate.t2.why')));
+      expect(why.overlaps(box), isFalse, reason: 'beside or under "Nega aynan shu?", never over it');
+      expectWhole(tester, find.byKey(const Key('candidate.t2')), 'the chosen suggestion');
+      expect(find.byKey(const Key('candidate.t1.report')), findsNothing);
+    });
+  }
+
   testWidgets('tabs are read as tabs with their state and switch by a screen reader tap', (tester) async {
     final semantics = tester.ensureSemantics();
     final (_, c) = await pumpHome(tester, before: serve);

@@ -48,6 +48,8 @@ type colorProfileBody struct {
 	HairColor           *string  `json:"hairColor"`
 	EyeColor            *string  `json:"eyeColor"`
 	AnalyzedAt          string   `json:"analyzedAt"`
+	// Reported: the user reported this analysis (docs/plan/R4.md).
+	Reported bool `json:"reported"`
 }
 
 func colorProfileBodyOf(p color.Profile) colorProfileBody {
@@ -55,7 +57,7 @@ func colorProfileBodyOf(p color.Profile) colorProfileBody {
 		ID: p.ID, Undertone: p.Undertone, UndertoneConfidence: p.UndertoneConfidence, Season: p.Season, SecondarySeason: p.SecondarySeason,
 		SecondaryConfidence: p.Secondary, Confidence: p.Confidence, ContrastLevel: p.ContrastLevel, RecommendedColors: p.RecommendedColors,
 		NeutralColors: p.NeutralColors, CautionColors: p.Caution, SkinTone: p.SkinTone, HairColor: p.HairColor, EyeColor: p.EyeColor,
-		AnalyzedAt: isoMillis(p.AnalyzedAt),
+		AnalyzedAt: isoMillis(p.AnalyzedAt), Reported: p.Reported,
 	}
 }
 

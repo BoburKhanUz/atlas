@@ -280,9 +280,13 @@ func noPrivateData(t *testing.T, what string, got answer, more ...string) {
 
 // No admin answer carries a user's private value (B8.md Testing): a user
 // with one of everything private, blocked and unblocked once so the audit
-// holds entries about them; then every admin read in the contract, its
-// {id} the user's, is scanned with the block and unblock answers. The list
-// comes from the contract, so a new read is scanned when it is added.
+// holds entries about them, and with an AI content report of a private
+// text; then every admin read in the contract, its {id} the user's, is
+// scanned with the block and unblock answers. The list comes from the
+// contract, so a new read is scanned when it is added. The one named
+// exception (docs/plan/R4.md) is a single report's page, which shows what
+// the user sent for review: it is read with the report's id and must show
+// it, and nothing else is excepted.
 func TestNoAdminAnswerCarriesAUsersPrivateData(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{})
@@ -290,6 +294,8 @@ func TestNoAdminAnswerCarriesAUsersPrivateData(t *testing.T) {
 	phone := a.mobileRegister(nil)
 	id := a.userID(phone.email)
 	a.seedPrivateLife(id)
+	report := a.insertReport(id, "maxfiy-xabar-matni", "maxfiy-izoh", time.Now())
+	exceptions := map[string]string{"/api/admin/v1/ai-reports/{id}": report}
 	for _, step := range []struct {
 		action string
 		body   any
@@ -323,15 +329,33 @@ func TestNoAdminAnswerCarriesAUsersPrivateData(t *testing.T) {
 		if op.Role != "admin" && op.Role != "super_admin" {
 			continue // the sign-in's own steps
 		}
+		if reportID, excepted := exceptions[path]; excepted {
+			got := a.do(call{method: http.MethodGet, path: param.ReplaceAllString(path, url.PathEscape(reportID)), contract: path, cookies: adminCookies(token)})
+			if got.status != http.StatusOK || !strings.Contains(string(got.raw), "maxfiy-xabar-matni") || !strings.Contains(string(got.raw), "maxfiy-izoh") {
+				t.Errorf("GET %s, the named exception: %d %s, want the reported text and the note", path, got.status, got.raw)
+			}
+			// It shows what was reported (the text, its question, the note)
+			// and nothing else of the user's private life.
+			for _, m := range privateMarkers {
+				if m != "maxfiy-xabar-matni" && strings.Contains(string(got.raw), m) {
+					t.Errorf("GET %s, the named exception, carries the private value %q: %s", path, m, got.raw)
+				}
+			}
+			delete(exceptions, path)
+			continue
+		}
 		got := a.do(call{method: http.MethodGet, path: param.ReplaceAllString(path, url.PathEscape(id)), contract: path, cookies: adminCookies(token)})
 		if got.status != http.StatusOK {
 			t.Errorf("GET %s: %d %s, want 200 (an answer to scan)", path, got.status, got.raw)
 		}
-		noPrivateData(t, "GET "+path, got)
+		noPrivateData(t, "GET "+path, got, "maxfiy-izoh", "maxfiy-savol")
 		scanned++
 	}
 	if scanned < 10 {
 		t.Fatalf("only %d admin reads found in the contract", scanned)
+	}
+	if len(exceptions) != 0 {
+		t.Errorf("the named exception is not in the contract: %v", exceptions)
 	}
 }
 

@@ -497,6 +497,9 @@ type StoredMessage struct {
 	// ReplyState is a user message's answer state (ReplyAnswering,
 	// ReplyAnswered, ReplyFailed); nil for an answer.
 	ReplyState *string
+	// Reported: the user reported this answer, or an outfit saved from it
+	// (docs/plan/R4.md); never a message of the user's.
+	Reported bool
 }
 
 // Conversation is a conversation with its messages, the oldest first.
@@ -526,6 +529,7 @@ func (s *Service) Conversation(ctx context.Context, userID, id string) (Conversa
 		}
 		out = Conversation{ID: c.ID, Title: c.Title, CreatedAt: c.CreatedAt, UpdatedAt: c.UpdatedAt, Messages: make([]StoredMessage, len(rows))}
 		refs := make([]answerRefs, len(rows))
+		var answers []string
 		for i, m := range rows {
 			at := len(rows) - 1 - i
 			out.Messages[at] = StoredMessage{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: m.CreatedAt}
@@ -534,14 +538,26 @@ func (s *Service) Conversation(ctx context.Context, userID, id string) (Conversa
 			}
 			if m.Role == "assistant" {
 				refs[at] = refsOf(m.MetadataJson)
+				answers = append(answers, m.ID)
 			}
 		}
 		shown, err := s.shownFor(ctx, q, userID, refs)
 		if err != nil {
 			return err
 		}
+		reported := map[string]bool{}
+		if len(answers) > 0 {
+			ids, err := q.ReportedAnswersAmong(ctx, store.ReportedAnswersAmongParams{UserID: userID, Ids: answers})
+			if err != nil {
+				return fmt.Errorf("the reported answers: %w", err)
+			}
+			for _, id := range ids {
+				reported[id] = true
+			}
+		}
 		for i := range out.Messages {
 			out.Messages[i].Shown = shown[i]
+			out.Messages[i].Reported = out.Messages[i].Role == "assistant" && reported[out.Messages[i].ID]
 		}
 		return nil
 	})

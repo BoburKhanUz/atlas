@@ -19,7 +19,7 @@ import '../../../core/widgets/lucide_icon.dart';
 import '../domain/color_profile.dart';
 import '../domain/photo_rejection.dart';
 import '../providers.dart';
-import 'color_profile_screen.dart' show ColorProfileView;
+import 'color_profile_screen.dart' show ColorProfileReport, ColorProfileView;
 import 'selfie_analysis_controller.dart';
 
 /// Consent → camera (front) or gallery → analysis (the owner's mockup
@@ -188,7 +188,10 @@ class SelfieAnalysisScreen extends ConsumerWidget {
         key: const Key('selfie.done'),
         padding: padding,
         children: [
-          ColorProfileView(analysed: s.result!),
+          ColorProfileView(
+            analysed: s.result!,
+            footer: ColorProfileReport(profile: s.result!.profile, keyPrefix: 'selfie.result'),
+          ),
           const SizedBox(height: AtlasSpacing.md),
           LooklyPillButton(
             key: const Key('selfie.finish'),
@@ -252,7 +255,10 @@ class SelfieAnalysisScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AtlasSpacing.md),
           switch (s.serverCurrent) {
-            final Analysed a => ColorProfileView(analysed: a),
+            final Analysed a => ColorProfileView(
+              analysed: a,
+              footer: ColorProfileReport(profile: a.profile, keyPrefix: 'selfie.result'),
+            ),
             NotAnalysed() => const _Plain(key: Key('selfie.unknown.none'), text: 'Serverda hali rang profili yo‘q.'),
             null => const _Plain(key: Key('selfie.unknown.unread'), text: 'Serverdagi natijani tekshirib bo‘lmadi.'),
           },

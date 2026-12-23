@@ -34,6 +34,7 @@ import (
 	"lookly/internal/admin"
 	"lookly/internal/ai"
 	"lookly/internal/aicalls"
+	"lookly/internal/aireports"
 	"lookly/internal/apppolicy"
 	"lookly/internal/appsettings"
 	"lookly/internal/appversion"
@@ -205,6 +206,8 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		}),
 		Colors:          color.NewService(pool, pictures, monitor, records, quotas, log),
 		Reports:         clienterrors.NewService(limiter, log, clienterrors.NewRecords(pool, log)),
+		AiReports:       aireports.New(pool, log),
+		AdminAiReports:  admin.NewAiReports(adminAccounts, limiter),
 		Settings:        settings,
 		Admin:           admins,
 		AdminAccounts:   admin.NewAccounts(admin.AccountsConfig{Service: adminAccounts, Limiter: limiter, Queue: queue, MailEnabled: cfg.Mail.Enabled()}),

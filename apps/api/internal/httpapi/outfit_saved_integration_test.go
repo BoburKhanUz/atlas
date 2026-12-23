@@ -373,6 +373,8 @@ func TestAnOutfitIsReadChangedAndDeletedByItsOwnerOnly(t *testing.T) {
 		"createdAt": "2026-11-27T09:00:00.000Z", "updatedAt": "2026-11-27T09:00:00.000Z",
 		// The reasons decoded beside their stored text; the weather decoded.
 		"reasonsJson": reasonsText, "reasons": []any{"color_harmony", "occasion_fit"}, "weatherSnapshot": coldDay,
+		// Saved with the app's own text: not the stylist's, not reported (R4).
+		"explanationByStylist": false, "reported": false,
 		// In the order they were saved in, each with all its images in the order they were added.
 		"items": []any{
 			map[string]any{"id": linkID(0), "role": "bottom", "wardrobeItemId": "c-jeans", "item": map[string]any{

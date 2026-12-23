@@ -61,6 +61,10 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
   /// reload when the action ends.
   bool _imagesWanted = false;
 
+  /// The explanation was reported from this page: a read the server
+  /// answered before the report was stored still shows the mark.
+  bool _reportedHere = false;
+
   /// A reload ended while an action ran: its result was dropped (it would
   /// end the action early, and the action rebuilds from the outfit it began
   /// with). Read again when the action ends.
@@ -123,7 +127,8 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
         _reloadWanted = true;
         return;
       }
-      state = OutfitDetailState(status: OutfitDetailStatus.ready, outfit: outfit);
+      final marked = _reportedHere && outfit.explanationByStylist && !outfit.reported;
+      state = OutfitDetailState(status: OutfitDetailStatus.ready, outfit: marked ? outfit.withReported() : outfit);
     } catch (error, stack) {
       final f = failureOf(error, stack);
       // Deleted elsewhere: its days went with it (told even when the page is gone).
@@ -140,6 +145,20 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
       );
     }
   }
+
+  /// The user reported the outfit's explanation ("Shikoyat yuborildi"):
+  /// the mark shows at once; the server's `reported` keeps it on reloads.
+  void explanationReported() {
+    final outfit = state.outfit;
+    if (outfit == null || !outfit.explanationByStylist) return;
+    _reportedHere = true;
+    state = state.copyWith(outfit: outfit.withReported());
+  }
+
+  /// A report found the explanation no longer reportable (NOT_FOUND: the
+  /// outfit was deleted, for example on another device): the outfit is read
+  /// again, and its page closes if it is gone.
+  Future<void> explanationGone() => reload();
 
   /// False when [name] is not valid (nothing is sent).
   Future<bool> rename(String name) async {
@@ -212,7 +231,8 @@ class OutfitDetailController extends Notifier<OutfitDetailState> {
       if (action == OutfitAction.rename) changes.changed();
       if (!ref.mounted) return;
       ref.invalidate(outfitListProvider);
-      state = OutfitDetailState(status: OutfitDetailStatus.ready, outfit: outfit.withUpdate(row));
+      // From the outfit as shown now: a report sent meanwhile keeps its mark.
+      state = OutfitDetailState(status: OutfitDetailStatus.ready, outfit: (state.outfit ?? outfit).withUpdate(row));
     } catch (error, stack) {
       final f = failureOf(error, stack);
       // Deleted elsewhere: its days went with it.

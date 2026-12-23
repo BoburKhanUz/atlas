@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 @immutable
 class ColorProfile {
   const ColorProfile({
+    required this.id,
     required this.analyzedAt,
     required this.recommendedColors,
     required this.neutralColors,
@@ -18,8 +19,14 @@ class ColorProfile {
     this.undertoneConfidence,
     this.secondarySeason,
     this.secondaryConfidence,
+    this.reported = false,
   });
 
+  /// The profile's id: it stays when the user analyses again.
+  final String id;
+
+  /// When this result was analysed; with [id] it names the result a report
+  /// is about.
   final DateTime analyzedAt;
 
   /// null when the photo did not support any season.
@@ -42,6 +49,30 @@ class ColorProfile {
   /// The next closest season (null when unknown).
   final String? secondarySeason;
   final num? secondaryConfidence;
+
+  /// The user reported this analysis ("Shikoyat yuborildi"); a new analysis
+  /// starts unreported.
+  final bool reported;
+
+  /// This result marked as reported by the user.
+  ColorProfile withReported() => ColorProfile(
+    id: id,
+    analyzedAt: analyzedAt,
+    recommendedColors: recommendedColors,
+    neutralColors: neutralColors,
+    cautionColors: cautionColors,
+    season: season,
+    undertone: undertone,
+    contrastLevel: contrastLevel,
+    skinTone: skinTone,
+    hairColor: hairColor,
+    eyeColor: eyeColor,
+    confidence: confidence,
+    undertoneConfidence: undertoneConfidence,
+    secondarySeason: secondarySeason,
+    secondaryConfidence: secondaryConfidence,
+    reported: true,
+  );
 
   /// Never prints colour results.
   @override

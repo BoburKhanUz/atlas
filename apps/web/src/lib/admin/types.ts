@@ -4,7 +4,7 @@
  * answer the pages receive against the contract (e2e/fixtures.ts).
  */
 import type { CatalogColor, Category, Occasion } from './catalog'
-import type { AiPart, AdminRole, AdminStatus, AuditAction, BlockReason, ClientKind, JobKind, MaintenanceState, PolicyState, ReleaseStatus, StatusState, TwoFactorState, UserStatus } from './labels'
+import type { AiPart, AiReportKind, AiReportReason, AiReportSource, AiReportState, AdminRole, AdminStatus, AuditAction, BlockReason, ClientKind, JobKind, MaintenanceState, PolicyState, ReleaseStatus, StatusState, TwoFactorState, UserStatus } from './labels'
 
 export type Period = 'today' | '7d' | '30d'
 
@@ -231,3 +231,49 @@ export type AdminClientErrors = {
   series: { unit: 'hour' | 'day'; buckets: { start: string; reports: number }[] }
   groups: { platform: ClientPlatform; kind: string; errorType: string; message: string; reports: number; fatal: number; lastAt: string; appVersion: string }[]
 }
+
+/** The reporting user of an AI content report (docs/plan/R4.md): a phone-only account has no e-mail. */
+export type AdminAiReportUser = { id: string; email: string | null; phone: string | null }
+
+/** A report in Shikoyatlar (GET /ai-reports): no content and no note. */
+export type AdminAiReportRow = {
+  id: string
+  kind: AiReportKind
+  reason: AiReportReason
+  hasNote: boolean
+  createdAt: string
+  status: AiReportState
+  reviewedAt: string | null
+  user: AdminAiReportUser
+}
+
+export type AdminAiReportList = { reports: AdminAiReportRow[]; page: number; pageSize: 25; total: number }
+
+export type AdminAiReportReview = { at: string; by: string | null }
+
+/** What the user reported, copied by the server when the report was stored: one shape per kind. */
+export type AdminAiReportContent =
+  | { kind: 'stylist_answer'; answer: string; answeredAt: string; question: string | null }
+  | { kind: 'outfit_choice'; explanation: string; occasion: string | null; generatedAt: string }
+  | { kind: 'saved_outfit'; explanation: string; name: string | null; source: AiReportSource; question: string | null }
+  | {
+      kind: 'color_profile'
+      season: string | null
+      secondarySeason: string | null
+      undertone: string | null
+      contrastLevel: string | null
+      skinTone: string | null
+      hairColor: string | null
+      eyeColor: string | null
+      recommendedColors: string[]
+      neutralColors: string[]
+      cautionColors: string[]
+      confidence: number | null
+      analyzedAt: string
+    }
+
+/** One report with its content (GET /ai-reports/{id}, audited). */
+export type AdminAiReport = AdminAiReportRow & { note: string | null; content: AdminAiReportContent; review: AdminAiReportReview | null }
+
+/** The answer of "Ko‘rib chiqildi" (POST /ai-reports/{id}/review): the row and the first review, no content. */
+export type AdminAiReportReviewResponse = { report: AdminAiReportRow; review: AdminAiReportReview }

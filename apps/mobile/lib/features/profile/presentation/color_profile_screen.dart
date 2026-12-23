@@ -1,9 +1,12 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/ai_report/domain/ai_report.dart';
+import '../../../core/ai_report/presentation/ai_report_action.dart';
 import '../../../core/analysis/confidence_rules.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
@@ -73,7 +76,12 @@ class ColorProfileScreen extends ConsumerWidget {
               AtlasSpacing.md + MediaQuery.paddingOf(context).bottom,
             ),
             children: [
-              ColorProfileView(analysed: a),
+              ColorProfileView(
+                analysed: a,
+                // The owner's decision 1: the result can be reported, under
+                // the disclaimer.
+                footer: ColorProfileReport(profile: a.profile, keyPrefix: 'color'),
+              ),
               const SizedBox(height: AtlasSpacing.md),
               if (!on) ...[disabled, const SizedBox(height: AtlasSpacing.sm)],
               LooklyPillButton(
@@ -229,9 +237,47 @@ class _NotAnalysed extends StatelessWidget {
 /// One colour profile (the server's current one, or an analysis result): a
 /// warning when it is unsure, the season, the attributes, the palettes and
 /// the server's note.
+/// "Shikoyat qilish" on a colour profile result [profile] (the colour
+/// profile page and the selfie analysis's result), or "Shikoyat yuborildi"
+/// once reported. The mark is kept by the one colour profile state, so both
+/// pages show it. Offered only while [profile] is the server's current
+/// result as this app knows it: a result replaced or deleted cannot be
+/// reported (the server would answer NOT_FOUND).
+class ColorProfileReport extends ConsumerWidget {
+  const ColorProfileReport({super.key, required this.profile, required this.keyPrefix});
+  final ColorProfile profile;
+  final String keyPrefix;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final current = ref.watch(colorProfileProvider.select((s) => s.current));
+    final ColorProfile shown;
+    switch (current) {
+      case Analysed(:final profile) when profile.id == this.profile.id && profile.analyzedAt == this.profile.analyzedAt:
+        shown = profile;
+      case null:
+        shown = profile;
+      case _:
+        return const SizedBox.shrink();
+    }
+    final c = ref.read(colorProfileProvider.notifier);
+    return AiReportAction(
+      target: AiReportTarget.colorProfile(shown.id, shown.analyzedAt),
+      reported: shown.reported || profile.reported,
+      keyPrefix: keyPrefix,
+      onSent: () => c.reported(shown.analyzedAt),
+      onGone: () => unawaited(c.reportGone()),
+    );
+  }
+}
+
 class ColorProfileView extends StatelessWidget {
-  const ColorProfileView({super.key, required this.analysed});
+  const ColorProfileView({super.key, required this.analysed, this.footer});
   final Analysed analysed;
+
+  /// Under the disclaimer, at its start ("Shikoyat qilish" on the colour
+  /// profile page).
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context) {
@@ -308,6 +354,11 @@ class ColorProfileView extends StatelessWidget {
             ),
           ],
         ),
+        if (footer case final f?)
+          Padding(
+            padding: const EdgeInsets.only(top: AtlasSpacing.xxs),
+            child: Align(alignment: AlignmentDirectional.centerStart, child: f),
+          ),
       ],
     );
   }

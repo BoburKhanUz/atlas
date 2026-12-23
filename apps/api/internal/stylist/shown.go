@@ -179,7 +179,8 @@ func cut(text string, max int) string {
 }
 
 // SaveOutfit saves the items of one of the user's answers as an outfit:
-// each with the role of its kind, the answer's text as the explanation.
+// each with the role of its kind, the answer's text as the explanation,
+// marked as the stylist's text from this answer (docs/plan/R4.md).
 // created is false when the answer was saved before and that outfit still
 // exists (an outfit no longer saved is saved again, while its items are
 // still one outfit). The refusals: ErrAnswerNotFound and *NotAnOutfitError.
@@ -226,7 +227,7 @@ func (s *Service) SaveOutfit(ctx context.Context, userID, messageID string) (sav
 			}
 		}
 		explanation := cut(answer.Content, explanationMax)
-		saved, err = outfits.SaveIn(ctx, q, userID, outfits.SaveRequest{Items: items, Explanation: &explanation, IsSaved: true})
+		saved, err = outfits.SaveIn(ctx, q, userID, outfits.SaveRequest{Items: items, Explanation: &explanation, IsSaved: true, FromAnswer: answer.ID})
 		if err != nil {
 			return err
 		}

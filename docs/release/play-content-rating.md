@@ -58,13 +58,14 @@ audience" below and in the terms.
 
 ## Points for the owner
 
-- **AI content reporting — egasi tekshirsin, possibly blocking.** From memory, Google
-  Play's policy on AI-generated content asks apps that generate content with AI to let
-  users report or flag offensive AI output **inside the app**. The stylist chat and the
-  outfit explanations have no such button today (checked in `lib/features/stylist/` and
-  `lib/features/outfits/`). The release readiness list already has the open item
-  "AI-generated content labelled in the app". If the policy applies, a "report this
-  answer" action is a code change to plan before submission.
+- **AI content reporting — built in R4 (`docs/plan/R4.md`).** Google Play's policy on
+  AI-generated content asks apps that generate content with AI to let users report or flag
+  offensive AI output **inside the app**. Every AI text the app shows has a "Shikoyat
+  qilish" action: stylist answers, the stylist's outfit choice, a saved outfit with the
+  stylist's explanation, and also the colour profile result (an automatic analysis, not
+  AI, reportable by owner decision). The user picks one of four reasons and may add a
+  note; the admin panel's "Shikoyatlar" page shows the reports. **egasi tekshirsin** the
+  current wording of the policy before submission (this note was written from memory).
 - **Change the answers when:** subscriptions ship (digital purchases: Yes); any feature
   lets users see each other's content; ads are ever added.
 - The demo account for reviewers (`lookly demo-seed`) should show ordinary clothing

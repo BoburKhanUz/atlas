@@ -207,6 +207,21 @@ func (q *Queries) DeleteOldAdminAuditEntries(ctx context.Context) (int64, error)
 	return result.RowsAffected(), nil
 }
 
+const deleteOldAiReports = `-- name: DeleteOldAiReports :execrows
+DELETE FROM "AiReport" WHERE "reviewedAt" < (atlas_now() - interval '1 year') AT TIME ZONE 'UTC'
+`
+
+// AI content reports a year after their review (docs/plan/R4.md, the
+// default the privacy policy states); open reports stay until reviewed, and
+// every report goes with its account.
+func (q *Queries) DeleteOldAiReports(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteOldAiReports)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const deleteOldClientErrors = `-- name: DeleteOldClientErrors :execrows
 DELETE FROM "ClientError" WHERE at < (atlas_now() - interval '90 days') AT TIME ZONE 'UTC'
 `

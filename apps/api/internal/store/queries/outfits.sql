@@ -39,11 +39,14 @@ SELECT "id", "category" FROM "WardrobeItem"
  WHERE "id" = ANY(sqlc.arg(ids)::text[]) AND "userId" = sqlc.arg(user_id) FOR SHARE;
 
 -- name: InsertOutfit :one
+-- stylist_source and stylist_source_id: the mark that the explanation is
+-- the stylist's own text (docs/plan/R4.md), set by the server only.
 INSERT INTO "Outfit" ("id", "userId", "name", "occasion", "weatherSnapshot", "score", "reasonsJson", "explanation", "isSaved",
-                      "savedAt", "createdAt", "updatedAt")
+                      "savedAt", "createdAt", "updatedAt", "stylistSource", "stylistSourceId")
 VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.narg(name), sqlc.narg(occasion), sqlc.arg(weather_snapshot), sqlc.narg(score),
         sqlc.arg(reasons_json), sqlc.narg(explanation), sqlc.arg(is_saved),
-        CASE WHEN sqlc.arg(is_saved)::boolean THEN atlas_now() AT TIME ZONE 'UTC' END, atlas_now(), atlas_now())
+        CASE WHEN sqlc.arg(is_saved)::boolean THEN atlas_now() AT TIME ZONE 'UTC' END, atlas_now(), atlas_now(),
+        sqlc.narg(stylist_source), sqlc.narg(stylist_source_id))
 RETURNING *;
 
 -- name: InsertOutfitItem :one

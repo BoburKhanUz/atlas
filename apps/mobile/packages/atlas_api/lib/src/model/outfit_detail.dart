@@ -25,6 +25,8 @@ part 'outfit_detail.g.dart';
 /// * [score]
 /// * [updatedAt] - ISO 8601, UTC
 /// * [weatherSnapshot]
+/// * [explanationByStylist] - The explanation is the stylist's own text, marked by the server when the outfit was saved (from a stylist answer, or with a pickId whose done choice's explanation it is): only then may it be reported (kind saved_outfit).
+/// * [reported] - The caller reported this outfit's explanation, or the stylist answer or choice it was saved from; false when explanationByStylist is false.
 @BuiltValue()
 abstract class OutfitDetail implements Built<OutfitDetail, OutfitDetailBuilder> {
   /// ISO 8601, UTC
@@ -61,6 +63,14 @@ abstract class OutfitDetail implements Built<OutfitDetail, OutfitDetailBuilder> 
 
   @BuiltValueField(wireName: r'weatherSnapshot')
   JsonObject get weatherSnapshot;
+
+  /// The explanation is the stylist's own text, marked by the server when the outfit was saved (from a stylist answer, or with a pickId whose done choice's explanation it is): only then may it be reported (kind saved_outfit).
+  @BuiltValueField(wireName: r'explanationByStylist')
+  bool get explanationByStylist;
+
+  /// The caller reported this outfit's explanation, or the stylist answer or choice it was saved from; false when explanationByStylist is false.
+  @BuiltValueField(wireName: r'reported')
+  bool get reported;
 
   OutfitDetail._();
 
@@ -115,6 +125,10 @@ class _$OutfitDetailSerializer implements PrimitiveSerializer<OutfitDetail> {
     yield serializers.serialize(object.updatedAt, specifiedType: const FullType(DateTime));
     yield r'weatherSnapshot';
     yield serializers.serialize(object.weatherSnapshot, specifiedType: const FullType(JsonObject));
+    yield r'explanationByStylist';
+    yield serializers.serialize(object.explanationByStylist, specifiedType: const FullType(bool));
+    yield r'reported';
+    yield serializers.serialize(object.reported, specifiedType: const FullType(bool));
   }
 
   @override
@@ -187,6 +201,14 @@ class _$OutfitDetailSerializer implements PrimitiveSerializer<OutfitDetail> {
         case r'weatherSnapshot':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(JsonObject)) as JsonObject;
           result.weatherSnapshot = valueDes;
+          break;
+        case r'explanationByStylist':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.explanationByStylist = valueDes;
+          break;
+        case r'reported':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.reported = valueDes;
           break;
         default:
           unhandled.add(key);

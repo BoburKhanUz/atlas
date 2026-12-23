@@ -11,6 +11,7 @@ class GeneratedOutfits {
     required this.wardrobeItemCount,
     this.pickId,
     this.chosenTempId,
+    this.choiceTextShown = false,
     this.message,
   });
 
@@ -34,6 +35,12 @@ class GeneratedOutfits {
   /// null until the choice arrives, and when none comes.
   final String? chosenTempId;
 
+  /// The chosen outfit shows the stylist's own explanation (the choice's
+  /// text replaced the engine's): only that card may be reported. False
+  /// while no choice is here, when the choice had no text, and when the
+  /// chosen outfit kept the text it was stored with.
+  final bool choiceTextShown;
+
   /// Why there are no candidates (e.g. the wardrobe is empty).
   final String? message;
 
@@ -46,11 +53,24 @@ class GeneratedOutfits {
       other.wardrobeItemCount == wardrobeItemCount &&
       other.pickId == pickId &&
       other.chosenTempId == chosenTempId &&
+      other.choiceTextShown == choiceTextShown &&
       other.message == message;
 
   @override
-  int get hashCode =>
-      Object.hash(Object.hashAll(outfits), weatherUsed, occasion, wardrobeItemCount, pickId, chosenTempId, message);
+  int get hashCode => Object.hash(
+    Object.hashAll(outfits),
+    weatherUsed,
+    occasion,
+    wardrobeItemCount,
+    pickId,
+    chosenTempId,
+    choiceTextShown,
+    message,
+  );
+
+  /// The outfit [tempId] shows the stylist's choice text: the one card
+  /// whose explanation an AI wrote.
+  bool showsChoiceText(String tempId) => choiceTextShown && pickId != null && tempId == chosenTempId;
 
   /// The outfit to show when only one is shown (Home): the stylist's choice
   /// once it is here, else the first.
@@ -71,6 +91,7 @@ class GeneratedOutfits {
       wardrobeItemCount: wardrobeItemCount,
       pickId: pickId,
       chosenTempId: tempId,
+      choiceTextShown: text != null,
       message: message,
     );
   }

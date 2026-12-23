@@ -105,6 +105,8 @@ class GenerateState {
     this.failure,
     this.automatic = false,
     this.candidates = const {},
+    this.reportedChoices = const {},
+    this.goneChoices = const {},
   });
 
   final GeneratePhase phase;
@@ -124,6 +126,15 @@ class GenerateState {
   /// By `tempId`.
   final Map<String, CandidateState> candidates;
 
+  /// The stylist's choices (by pick id) the user reported: their card shows
+  /// "Shikoyat yuborildi". Kept here only: the choice is not read again
+  /// once done, and reporting it again gives back the same report.
+  final Set<String> reportedChoices;
+
+  /// The choices (by pick id) a report found gone (a day old): their card
+  /// offers no report any more.
+  final Set<String> goneChoices;
+
   CandidateState candidate(String tempId) => candidates[tempId] ?? const CandidateState();
 
   GenerateState copyWith({
@@ -134,6 +145,8 @@ class GenerateState {
     ApiFailure? Function()? failure,
     bool? automatic,
     Map<String, CandidateState>? candidates,
+    Set<String>? reportedChoices,
+    Set<String>? goneChoices,
   }) => GenerateState(
     phase: phase ?? this.phase,
     occasion: occasion == null ? this.occasion : occasion(),
@@ -142,6 +155,8 @@ class GenerateState {
     failure: failure == null ? this.failure : failure(),
     automatic: automatic ?? this.automatic,
     candidates: candidates ?? this.candidates,
+    reportedChoices: reportedChoices ?? this.reportedChoices,
+    goneChoices: goneChoices ?? this.goneChoices,
   );
 }
 
@@ -387,6 +402,20 @@ class GenerateController extends Notifier<GenerateState> {
     });
   }
 
+  /// The user reported the stylist's choice [pickId]: its card shows the
+  /// mark from now on.
+  void choiceReported(String pickId) {
+    if (state.reportedChoices.contains(pickId)) return;
+    state = state.copyWith(reportedChoices: {...state.reportedChoices, pickId});
+  }
+
+  /// A report found the choice [pickId] gone (NOT_FOUND: a day old): its
+  /// card drops the button; the outfits stay as they are.
+  void choiceGone(String pickId) {
+    if (state.goneChoices.contains(pickId)) return;
+    state = state.copyWith(goneChoices: {...state.goneChoices, pickId});
+  }
+
   OutfitCandidate? _find(String tempId) => state.result?.outfits.where((o) => o.tempId == tempId).firstOrNull;
 
   void _put(String tempId, CandidateState c) {
@@ -464,6 +493,7 @@ class GenerateController extends Notifier<GenerateState> {
       occasion: state.result?.occasion,
       weatherUsed: state.result?.weatherUsed,
       isSaved: isSaved,
+      pickId: state.result?.pickId,
     );
     _put(tempId, state.candidate(tempId).copyWith(save: SaveStatus.saving, failure: () => null));
     final attempt = Stopwatch()..start();

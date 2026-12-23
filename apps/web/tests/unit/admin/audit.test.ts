@@ -24,6 +24,12 @@ describe('an audit entry’s details', () => {
   it('a budget warning: the month, the threshold, the cost against the budget', () => {
     expect(auditDetails('ai.budget_warning_sent', { month: '2026-12', threshold: 70, costUsd: 35.5, budgetUsd: 50 })).toEqual(['Dekabr: 70% ($35,50 / $50,00)'])
   })
+  it('a report opened or marked reviewed: its kind in Uzbek and its id (docs/plan/R4.md: Audit); an unknown kind as sent', () => {
+    // the details apps/api/internal/admin/aireports.go records: the report's id and kind
+    expect(auditDetails('ai_report.opened', { id: 'r42', kind: 'stylist_answer' })).toEqual(['Turi: Stilist javobi', 'Shikoyat: r42'])
+    expect(auditDetails('ai_report.reviewed', { id: 'r43', kind: 'color_profile' })).toEqual(['Turi: Rang profili', 'Shikoyat: r43'])
+    expect(auditDetails('ai_report.opened', { id: 'r44', kind: 'new_kind' })).toEqual(['Turi: new_kind', 'Shikoyat: r44'])
+  })
   it('nothing recorded: nothing shown; a key the panel does not know yet: as sent', () => {
     expect(auditDetails('admin.signed_in', {})).toEqual([])
     expect(auditDetails('user.deleted', { files: 3, mode: 'purge' })).toEqual(['files: 3', 'mode: purge'])

@@ -237,6 +237,117 @@ func (e AdminAiPeriodKey) Valid() bool {
 	}
 }
 
+// Defines values for AdminAiReportColorProfileKind.
+const (
+	AdminAiReportColorProfileKindColorProfile AdminAiReportColorProfileKind = "color_profile"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiReportColorProfileKind enum.
+func (e AdminAiReportColorProfileKind) Valid() bool {
+	switch e {
+	case AdminAiReportColorProfileKindColorProfile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiReportListPageSize.
+const (
+	AdminAiReportListPageSizeN25 AdminAiReportListPageSize = 25
+)
+
+// Valid indicates whether the value is a known member of the AdminAiReportListPageSize enum.
+func (e AdminAiReportListPageSize) Valid() bool {
+	switch e {
+	case AdminAiReportListPageSizeN25:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiReportOutfitChoiceKind.
+const (
+	AdminAiReportOutfitChoiceKindOutfitChoice AdminAiReportOutfitChoiceKind = "outfit_choice"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiReportOutfitChoiceKind enum.
+func (e AdminAiReportOutfitChoiceKind) Valid() bool {
+	switch e {
+	case AdminAiReportOutfitChoiceKindOutfitChoice:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiReportSavedOutfitKind.
+const (
+	AdminAiReportSavedOutfitKindSavedOutfit AdminAiReportSavedOutfitKind = "saved_outfit"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiReportSavedOutfitKind enum.
+func (e AdminAiReportSavedOutfitKind) Valid() bool {
+	switch e {
+	case AdminAiReportSavedOutfitKindSavedOutfit:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiReportSavedOutfitSource.
+const (
+	AdminAiReportSavedOutfitSourceOutfitChoice  AdminAiReportSavedOutfitSource = "outfit_choice"
+	AdminAiReportSavedOutfitSourceStylistAnswer AdminAiReportSavedOutfitSource = "stylist_answer"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiReportSavedOutfitSource enum.
+func (e AdminAiReportSavedOutfitSource) Valid() bool {
+	switch e {
+	case AdminAiReportSavedOutfitSourceOutfitChoice:
+		return true
+	case AdminAiReportSavedOutfitSourceStylistAnswer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiReportStatus.
+const (
+	AdminAiReportStatusOpen     AdminAiReportStatus = "open"
+	AdminAiReportStatusReviewed AdminAiReportStatus = "reviewed"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiReportStatus enum.
+func (e AdminAiReportStatus) Valid() bool {
+	switch e {
+	case AdminAiReportStatusOpen:
+		return true
+	case AdminAiReportStatusReviewed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AdminAiReportStylistAnswerKind.
+const (
+	AdminAiReportStylistAnswerKindStylistAnswer AdminAiReportStylistAnswerKind = "stylist_answer"
+)
+
+// Valid indicates whether the value is a known member of the AdminAiReportStylistAnswerKind enum.
+func (e AdminAiReportStylistAnswerKind) Valid() bool {
+	switch e {
+	case AdminAiReportStylistAnswerKindStylistAnswer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AdminAiRouteFeature.
 const (
 	AdminAiRouteFeatureClothingAnalysis  AdminAiRouteFeature = "clothing_analysis"
@@ -347,6 +458,8 @@ const (
 	AdminSignedIn         AdminAuditAction = "admin.signed_in"
 	AdminSignedOut        AdminAuditAction = "admin.signed_out"
 	AiBudgetWarningSent   AdminAuditAction = "ai.budget_warning_sent"
+	AiReportOpened        AdminAuditAction = "ai_report.opened"
+	AiReportReviewed      AdminAuditAction = "ai_report.reviewed"
 	SettingChanged        AdminAuditAction = "setting.changed"
 	UserBlocked           AdminAuditAction = "user.blocked"
 	UserCardOpened        AdminAuditAction = "user.card_opened"
@@ -386,6 +499,10 @@ func (e AdminAuditAction) Valid() bool {
 	case AdminSignedOut:
 		return true
 	case AiBudgetWarningSent:
+		return true
+	case AiReportOpened:
+		return true
+	case AiReportReviewed:
 		return true
 	case SettingChanged:
 		return true
@@ -878,13 +995,13 @@ func (e AdminUserCardUserLastClient) Valid() bool {
 
 // Defines values for AdminUserListPageSize.
 const (
-	N25 AdminUserListPageSize = 25
+	AdminUserListPageSizeN25 AdminUserListPageSize = 25
 )
 
 // Valid indicates whether the value is a known member of the AdminUserListPageSize enum.
 func (e AdminUserListPageSize) Valid() bool {
 	switch e {
-	case N25:
+	case AdminUserListPageSizeN25:
 		return true
 	default:
 		return false
@@ -1068,6 +1185,54 @@ func (e AdminWardrobeStatisticsSeriesUnit) Valid() bool {
 	case AdminWardrobeStatisticsSeriesUnitDay:
 		return true
 	case AdminWardrobeStatisticsSeriesUnitHour:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiReportKind.
+const (
+	AiReportKindColorProfile  AiReportKind = "color_profile"
+	AiReportKindOutfitChoice  AiReportKind = "outfit_choice"
+	AiReportKindSavedOutfit   AiReportKind = "saved_outfit"
+	AiReportKindStylistAnswer AiReportKind = "stylist_answer"
+)
+
+// Valid indicates whether the value is a known member of the AiReportKind enum.
+func (e AiReportKind) Valid() bool {
+	switch e {
+	case AiReportKindColorProfile:
+		return true
+	case AiReportKindOutfitChoice:
+		return true
+	case AiReportKindSavedOutfit:
+		return true
+	case AiReportKindStylistAnswer:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AiReportReason.
+const (
+	AiReportReasonDangerous AiReportReason = "dangerous"
+	AiReportReasonOffensive AiReportReason = "offensive"
+	AiReportReasonOther     AiReportReason = "other"
+	AiReportReasonWrong     AiReportReason = "wrong"
+)
+
+// Valid indicates whether the value is a known member of the AiReportReason enum.
+func (e AiReportReason) Valid() bool {
+	switch e {
+	case AiReportReasonDangerous:
+		return true
+	case AiReportReasonOffensive:
+		return true
+	case AiReportReasonOther:
+		return true
+	case AiReportReasonWrong:
 		return true
 	default:
 		return false
@@ -2565,6 +2730,27 @@ func (e GetAdminAiCentreParamsPeriod) Valid() bool {
 	}
 }
 
+// Defines values for ListAdminAiReportsParamsStatus.
+const (
+	ListAdminAiReportsParamsStatusAll      ListAdminAiReportsParamsStatus = "all"
+	ListAdminAiReportsParamsStatusOpen     ListAdminAiReportsParamsStatus = "open"
+	ListAdminAiReportsParamsStatusReviewed ListAdminAiReportsParamsStatus = "reviewed"
+)
+
+// Valid indicates whether the value is a known member of the ListAdminAiReportsParamsStatus enum.
+func (e ListAdminAiReportsParamsStatus) Valid() bool {
+	switch e {
+	case ListAdminAiReportsParamsStatusAll:
+		return true
+	case ListAdminAiReportsParamsStatusOpen:
+		return true
+	case ListAdminAiReportsParamsStatusReviewed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAdminAuditParamsPeriod.
 const (
 	ListAdminAuditParamsPeriodAll    ListAdminAuditParamsPeriod = "all"
@@ -3073,6 +3259,182 @@ type AdminAiPeriod struct {
 
 // AdminAiPeriodKey defines model for AdminAiPeriod.Key.
 type AdminAiPeriodKey string
+
+// AdminAiReport One report with what the user reported: the one named exception to the panel's rule that no admin answer carries a user's messages, colour profile or other private content (B8). Every text is plain text, never HTML, markdown or links.
+type AdminAiReport struct {
+	// Content The reported content, copied by the server when the report was stored; its kind is the report's.
+	Content   AdminAiReportContent `json:"content"`
+	CreatedAt time.Time            `json:"createdAt"`
+
+	// HasNote The user wrote a note (the list never carries it).
+	HasNote bool   `json:"hasNote"`
+	Id      string `json:"id"`
+
+	// Kind What an AI content report (Shikoyat, docs/plan/R4.md) names: stylist_answer (a stylist answer in a conversation, by the message's id), outfit_choice (the stylist's choice among a generation's outfits, by its pickId), saved_outfit (a saved outfit whose explanation the server marked as the stylist's, by the outfit's id), color_profile (the colour profile's current analysis, by the profile's id and its analyzedAt).
+	Kind AiReportKind `json:"kind"`
+
+	// Note The user's note; null for none.
+	Note nullable.Nullable[string] `json:"note"`
+
+	// Reason The reason the user picked, in the sheet's order: offensive (Haqoratli yoki noo‘rin), dangerous (Xavfli maslahat), wrong (Noto‘g‘ri yoki ma’nosiz), other (Boshqa).
+	Reason AiReportReason `json:"reason"`
+
+	// Review Set once it is reviewed; null while open.
+	Review nullable.Nullable[AdminAiReportReview] `json:"review"`
+
+	// ReviewedAt When it was marked reviewed; null while open.
+	ReviewedAt nullable.Nullable[time.Time] `json:"reviewedAt"`
+
+	// Status open (Ochiq) until an admin marks it reviewed (Ko‘rib chiqildi).
+	Status AdminAiReportStatus `json:"status"`
+
+	// User The reporting user; a report is deleted with its account.
+	User AdminAiReportUser `json:"user"`
+}
+
+// AdminAiReportColorProfile Rang profili, as the user saw it: catalog values, as the app answers them. An automatic analysis, not an AI.
+type AdminAiReportColorProfile struct {
+	AnalyzedAt        time.Time                     `json:"analyzedAt"`
+	CautionColors     []string                      `json:"cautionColors"`
+	Confidence        nullable.Nullable[float64]    `json:"confidence"`
+	ContrastLevel     nullable.Nullable[string]     `json:"contrastLevel"`
+	EyeColor          nullable.Nullable[string]     `json:"eyeColor"`
+	HairColor         nullable.Nullable[string]     `json:"hairColor"`
+	Kind              AdminAiReportColorProfileKind `json:"kind"`
+	NeutralColors     []string                      `json:"neutralColors"`
+	RecommendedColors []string                      `json:"recommendedColors"`
+	Season            nullable.Nullable[string]     `json:"season"`
+	SecondarySeason   nullable.Nullable[string]     `json:"secondarySeason"`
+	SkinTone          nullable.Nullable[string]     `json:"skinTone"`
+	Undertone         nullable.Nullable[string]     `json:"undertone"`
+}
+
+// AdminAiReportColorProfileKind defines model for AdminAiReportColorProfile.Kind.
+type AdminAiReportColorProfileKind string
+
+// AdminAiReportContent The reported content, copied by the server when the report was stored; its kind is the report's.
+type AdminAiReportContent struct {
+	union json.RawMessage
+}
+
+// AdminAiReportList defines model for AdminAiReportList.
+type AdminAiReportList struct {
+	Page     int                       `json:"page"`
+	PageSize AdminAiReportListPageSize `json:"pageSize"`
+	Reports  []AdminAiReportRow        `json:"reports"`
+
+	// Total Reports that match the filters, on every page.
+	Total int `json:"total"`
+}
+
+// AdminAiReportListPageSize defines model for AdminAiReportList.PageSize.
+type AdminAiReportListPageSize int
+
+// AdminAiReportOutfitChoice Stilist tanlovi, as it was when reported.
+type AdminAiReportOutfitChoice struct {
+	// Explanation The stylist's explanation of its choice.
+	Explanation string `json:"explanation"`
+
+	// GeneratedAt When the outfits were generated.
+	GeneratedAt time.Time                     `json:"generatedAt"`
+	Kind        AdminAiReportOutfitChoiceKind `json:"kind"`
+
+	// Occasion The generation's occasion (work, wedding, date, travel, casual, other); null for none.
+	Occasion nullable.Nullable[string] `json:"occasion"`
+}
+
+// AdminAiReportOutfitChoiceKind defines model for AdminAiReportOutfitChoice.Kind.
+type AdminAiReportOutfitChoiceKind string
+
+// AdminAiReportReview The first (and only) review of a report.
+type AdminAiReportReview struct {
+	At time.Time `json:"at"`
+
+	// By The e-mail of the admin who marked it; null if that admin's record no longer exists.
+	By nullable.Nullable[string] `json:"by"`
+}
+
+// AdminAiReportReviewResponse The report after the review: no content (only opening a report shows it).
+type AdminAiReportReviewResponse struct {
+	// Report A report in the list: no content and no note.
+	Report AdminAiReportRow `json:"report"`
+
+	// Review The first (and only) review of a report.
+	Review AdminAiReportReview `json:"review"`
+}
+
+// AdminAiReportRow A report in the list: no content and no note.
+type AdminAiReportRow struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// HasNote The user wrote a note (the list never carries it).
+	HasNote bool   `json:"hasNote"`
+	Id      string `json:"id"`
+
+	// Kind What an AI content report (Shikoyat, docs/plan/R4.md) names: stylist_answer (a stylist answer in a conversation, by the message's id), outfit_choice (the stylist's choice among a generation's outfits, by its pickId), saved_outfit (a saved outfit whose explanation the server marked as the stylist's, by the outfit's id), color_profile (the colour profile's current analysis, by the profile's id and its analyzedAt).
+	Kind AiReportKind `json:"kind"`
+
+	// Reason The reason the user picked, in the sheet's order: offensive (Haqoratli yoki noo‘rin), dangerous (Xavfli maslahat), wrong (Noto‘g‘ri yoki ma’nosiz), other (Boshqa).
+	Reason AiReportReason `json:"reason"`
+
+	// ReviewedAt When it was marked reviewed; null while open.
+	ReviewedAt nullable.Nullable[time.Time] `json:"reviewedAt"`
+
+	// Status open (Ochiq) until an admin marks it reviewed (Ko‘rib chiqildi).
+	Status AdminAiReportStatus `json:"status"`
+
+	// User The reporting user; a report is deleted with its account.
+	User AdminAiReportUser `json:"user"`
+}
+
+// AdminAiReportSavedOutfit Saqlangan obraz, as it was when reported.
+type AdminAiReportSavedOutfit struct {
+	// Explanation The outfit's stored explanation.
+	Explanation string                       `json:"explanation"`
+	Kind        AdminAiReportSavedOutfitKind `json:"kind"`
+
+	// Name The outfit's name; null for none.
+	Name nullable.Nullable[string] `json:"name"`
+
+	// Question For an outfit saved from a stylist answer that still existed when reported: the user's message it answered; null otherwise.
+	Question nullable.Nullable[string] `json:"question"`
+
+	// Source Where the explanation came from: stylist_answer (Stilist javobidan) or outfit_choice (Stilist tanlovidan).
+	Source AdminAiReportSavedOutfitSource `json:"source"`
+}
+
+// AdminAiReportSavedOutfitKind defines model for AdminAiReportSavedOutfit.Kind.
+type AdminAiReportSavedOutfitKind string
+
+// AdminAiReportSavedOutfitSource Where the explanation came from: stylist_answer (Stilist javobidan) or outfit_choice (Stilist tanlovidan).
+type AdminAiReportSavedOutfitSource string
+
+// AdminAiReportStatus open (Ochiq) until an admin marks it reviewed (Ko‘rib chiqildi).
+type AdminAiReportStatus string
+
+// AdminAiReportStylistAnswer Stilist javobi, as it was when reported.
+type AdminAiReportStylistAnswer struct {
+	// Answer The stylist answer's text.
+	Answer     string                         `json:"answer"`
+	AnsweredAt time.Time                      `json:"answeredAt"`
+	Kind       AdminAiReportStylistAnswerKind `json:"kind"`
+
+	// Question The user's message the answer answered: the latest message of the user before it in the conversation; null if none.
+	Question nullable.Nullable[string] `json:"question"`
+}
+
+// AdminAiReportStylistAnswerKind defines model for AdminAiReportStylistAnswer.Kind.
+type AdminAiReportStylistAnswerKind string
+
+// AdminAiReportUser The reporting user; a report is deleted with its account.
+type AdminAiReportUser struct {
+	// Email null for an account made by phone sign-in (B9), which has no e-mail
+	Email nullable.Nullable[string] `json:"email"`
+	Id    string                    `json:"id"`
+
+	// Phone The phone number, +998 and 9 digits; null when none.
+	Phone nullable.Nullable[string] `json:"phone"`
+}
 
 // AdminAiRoute defines model for AdminAiRoute.
 type AdminAiRoute struct {
@@ -4148,6 +4510,49 @@ type AdminWardrobeStatistics struct {
 // AdminWardrobeStatisticsSeriesUnit hour for today, day for 7d and 30d.
 type AdminWardrobeStatisticsSeriesUnit string
 
+// AiReport A stored report, as its author sees it.
+type AiReport struct {
+	// CreatedAt ISO 8601, UTC
+	CreatedAt time.Time `json:"createdAt"`
+	Id        string    `json:"id"`
+
+	// Kind What an AI content report (Shikoyat, docs/plan/R4.md) names: stylist_answer (a stylist answer in a conversation, by the message's id), outfit_choice (the stylist's choice among a generation's outfits, by its pickId), saved_outfit (a saved outfit whose explanation the server marked as the stylist's, by the outfit's id), color_profile (the colour profile's current analysis, by the profile's id and its analyzedAt).
+	Kind AiReportKind `json:"kind"`
+
+	// Reason The reason the user picked, in the sheet's order: offensive (Haqoratli yoki noo‘rin), dangerous (Xavfli maslahat), wrong (Noto‘g‘ri yoki ma’nosiz), other (Boshqa).
+	Reason AiReportReason `json:"reason"`
+}
+
+// AiReportKind What an AI content report (Shikoyat, docs/plan/R4.md) names: stylist_answer (a stylist answer in a conversation, by the message's id), outfit_choice (the stylist's choice among a generation's outfits, by its pickId), saved_outfit (a saved outfit whose explanation the server marked as the stylist's, by the outfit's id), color_profile (the colour profile's current analysis, by the profile's id and its analyzedAt).
+type AiReportKind string
+
+// AiReportReason The reason the user picked, in the sheet's order: offensive (Haqoratli yoki noo‘rin), dangerous (Xavfli maslahat), wrong (Noto‘g‘ri yoki ma’nosiz), other (Boshqa).
+type AiReportReason string
+
+// AiReportRequest A report names a server-side object; it never carries the reported text, which the server copies itself.
+type AiReportRequest struct {
+	// AnalyzedAt color_profile only, and required there: the analyzedAt of the result the user saw, as the server answered it. Any other kind refuses a value (VALIDATION_ERROR); absent or null is none.
+	AnalyzedAt nullable.Nullable[time.Time] `json:"analyzedAt,omitempty"`
+
+	// Id The reported object's id: the stylist message's id, the pickId, the saved outfit's id or the colour profile's id.
+	Id string `json:"id"`
+
+	// Kind What an AI content report (Shikoyat, docs/plan/R4.md) names: stylist_answer (a stylist answer in a conversation, by the message's id), outfit_choice (the stylist's choice among a generation's outfits, by its pickId), saved_outfit (a saved outfit whose explanation the server marked as the stylist's, by the outfit's id), color_profile (the colour profile's current analysis, by the profile's id and its analyzedAt).
+	Kind AiReportKind `json:"kind"`
+
+	// Note The user's optional note: at most 500 UTF-16 code units after trimming. Empty or null for none. A control character other than a line break is refused (VALIDATION_ERROR, “Izohda ruxsat etilmagan belgi bor.”).
+	Note nullable.Nullable[string] `json:"note,omitempty"`
+
+	// Reason The reason the user picked, in the sheet's order: offensive (Haqoratli yoki noo‘rin), dangerous (Xavfli maslahat), wrong (Noto‘g‘ri yoki ma’nosiz), other (Boshqa).
+	Reason AiReportReason `json:"reason"`
+}
+
+// AiReportResponse defines model for AiReportResponse.
+type AiReportResponse struct {
+	// Report A stored report, as its author sees it.
+	Report AiReport `json:"report"`
+}
+
 // AppFeatures The sections the owner has switched on (P1.4). An app shows a switched-off section in place with the message “Bu bo‘lim vaqtincha ishlamayapti” and its action disabled.
 type AppFeatures struct {
 	// ColorProfile The colour profile takes a new analysis.
@@ -4294,15 +4699,18 @@ type ClientErrorsRequest struct {
 type ColorAnalysisResponse struct {
 	ColorProfile struct {
 		// AnalyzedAt ISO 8601, UTC
-		AnalyzedAt          time.Time                  `json:"analyzedAt"`
-		CautionColors       []string                   `json:"cautionColors"`
-		Confidence          float64                    `json:"confidence"`
-		ContrastLevel       nullable.Nullable[string]  `json:"contrastLevel"`
-		EyeColor            nullable.Nullable[string]  `json:"eyeColor"`
-		HairColor           nullable.Nullable[string]  `json:"hairColor"`
-		Id                  string                     `json:"id"`
-		NeutralColors       []string                   `json:"neutralColors"`
-		RecommendedColors   []string                   `json:"recommendedColors"`
+		AnalyzedAt        time.Time                 `json:"analyzedAt"`
+		CautionColors     []string                  `json:"cautionColors"`
+		Confidence        float64                   `json:"confidence"`
+		ContrastLevel     nullable.Nullable[string] `json:"contrastLevel"`
+		EyeColor          nullable.Nullable[string] `json:"eyeColor"`
+		HairColor         nullable.Nullable[string] `json:"hairColor"`
+		Id                string                    `json:"id"`
+		NeutralColors     []string                  `json:"neutralColors"`
+		RecommendedColors []string                  `json:"recommendedColors"`
+
+		// Reported True only if the caller has reported an analysis with this exact analyzedAt (POST /api/v1/ai-reports, kind color_profile).
+		Reported            bool                       `json:"reported"`
 		Season              nullable.Nullable[string]  `json:"season"`
 		SecondaryConfidence nullable.Nullable[float64] `json:"secondaryConfidence"`
 		SecondarySeason     nullable.Nullable[string]  `json:"secondarySeason"`
@@ -4332,15 +4740,18 @@ type ColorProfileResponse0Status string
 type ColorProfileResponse1 struct {
 	ColorProfile struct {
 		// AnalyzedAt ISO 8601, UTC
-		AnalyzedAt          time.Time                  `json:"analyzedAt"`
-		CautionColors       []string                   `json:"cautionColors"`
-		Confidence          nullable.Nullable[float64] `json:"confidence"`
-		ContrastLevel       nullable.Nullable[string]  `json:"contrastLevel"`
-		EyeColor            nullable.Nullable[string]  `json:"eyeColor"`
-		HairColor           nullable.Nullable[string]  `json:"hairColor"`
-		Id                  string                     `json:"id"`
-		NeutralColors       []string                   `json:"neutralColors"`
-		RecommendedColors   []string                   `json:"recommendedColors"`
+		AnalyzedAt        time.Time                  `json:"analyzedAt"`
+		CautionColors     []string                   `json:"cautionColors"`
+		Confidence        nullable.Nullable[float64] `json:"confidence"`
+		ContrastLevel     nullable.Nullable[string]  `json:"contrastLevel"`
+		EyeColor          nullable.Nullable[string]  `json:"eyeColor"`
+		HairColor         nullable.Nullable[string]  `json:"hairColor"`
+		Id                string                     `json:"id"`
+		NeutralColors     []string                   `json:"neutralColors"`
+		RecommendedColors []string                   `json:"recommendedColors"`
+
+		// Reported True only if the caller has reported an analysis with this exact analyzedAt (POST /api/v1/ai-reports, kind color_profile).
+		Reported            bool                       `json:"reported"`
 		Season              nullable.Nullable[string]  `json:"season"`
 		SecondaryConfidence nullable.Nullable[float64] `json:"secondaryConfidence"`
 		SecondarySeason     nullable.Nullable[string]  `json:"secondarySeason"`
@@ -4563,13 +4974,19 @@ type OutfitDetail struct {
 	// CreatedAt ISO 8601, UTC
 	CreatedAt   time.Time                 `json:"createdAt"`
 	Explanation nullable.Nullable[string] `json:"explanation"`
-	Id          string                    `json:"id"`
-	IsSaved     bool                      `json:"isSaved"`
-	Items       []OutfitDetailItem        `json:"items"`
-	Name        nullable.Nullable[string] `json:"name"`
-	Occasion    nullable.Nullable[string] `json:"occasion"`
-	Reasons     []string                  `json:"reasons"`
-	Score       nullable.Nullable[int]    `json:"score"`
+
+	// ExplanationByStylist The explanation is the stylist's own text, marked by the server when the outfit was saved (from a stylist answer, or with a pickId whose done choice's explanation it is): only then may it be reported (kind saved_outfit).
+	ExplanationByStylist bool                      `json:"explanationByStylist"`
+	Id                   string                    `json:"id"`
+	IsSaved              bool                      `json:"isSaved"`
+	Items                []OutfitDetailItem        `json:"items"`
+	Name                 nullable.Nullable[string] `json:"name"`
+	Occasion             nullable.Nullable[string] `json:"occasion"`
+	Reasons              []string                  `json:"reasons"`
+
+	// Reported The caller reported this outfit's explanation, or the stylist answer or choice it was saved from; false when explanationByStylist is false.
+	Reported bool                   `json:"reported"`
+	Score    nullable.Nullable[int] `json:"score"`
 
 	// UpdatedAt ISO 8601, UTC
 	UpdatedAt       time.Time              `json:"updatedAt"`
@@ -4767,9 +5184,12 @@ type OutfitSaveRequest struct {
 	} `json:"items"`
 	Name     nullable.Nullable[string]                    `json:"name,omitempty"`
 	Occasion nullable.Nullable[OutfitSaveRequestOccasion] `json:"occasion,omitempty"`
-	Reasons  *[]string                                    `json:"reasons,omitempty"`
-	Score    nullable.Nullable[float64]                   `json:"score,omitempty"`
-	Weather  nullable.Nullable[struct {
+
+	// PickId The pickId of the generation the outfit comes from, when it has one. The server marks the explanation as the stylist's (explanationByStylist) only when that choice is the caller's, of the last day, done, with an explanation, and the explanation sent is exactly it; otherwise the outfit is saved unmarked. Never fails the save.
+	PickId  nullable.Nullable[string]  `json:"pickId,omitempty"`
+	Reasons *[]string                  `json:"reasons,omitempty"`
+	Score   nullable.Nullable[float64] `json:"score,omitempty"`
+	Weather nullable.Nullable[struct {
 		Condition                string  `json:"condition"`
 		FeelsLike                float64 `json:"feelsLike"`
 		Humidity                 float64 `json:"humidity"`
@@ -5107,7 +5527,10 @@ type StylistConversationMessage struct {
 
 	// ReplyState A user's message: the state of its answer; null for the stylist's answers
 	ReplyState nullable.Nullable[StylistConversationMessageReplyState] `json:"replyState"`
-	Role       string                                                  `json:"role"`
+
+	// Reported The caller reported this stylist answer (POST /api/v1/ai-reports), or an outfit saved from it; always false on the user's own messages.
+	Reported bool   `json:"reported"`
+	Role     string `json:"role"`
 }
 
 // StylistConversationMessageReplyState defines model for StylistConversationMessage.ReplyState.
@@ -5406,6 +5829,18 @@ type GetAdminAiCentreParams struct {
 // GetAdminAiCentreParamsPeriod defines parameters for GetAdminAiCentre.
 type GetAdminAiCentreParamsPeriod string
 
+// ListAdminAiReportsParams defines parameters for ListAdminAiReports.
+type ListAdminAiReportsParams struct {
+	Status *ListAdminAiReportsParamsStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Kind Only reports of this kind; leave it out for every kind.
+	Kind *AiReportKind `form:"kind,omitempty" json:"kind,omitempty"`
+	Page *int          `form:"page,omitempty" json:"page,omitempty"`
+}
+
+// ListAdminAiReportsParamsStatus defines parameters for ListAdminAiReports.
+type ListAdminAiReportsParamsStatus string
+
 // ListAdminAuditParams defines parameters for ListAdminAudit.
 type ListAdminAuditParams struct {
 	// Admin An admin's id: only that admin's entries.
@@ -5629,6 +6064,9 @@ type BlockAdminUserJSONRequestBody = AdminBlockRequest
 // DeleteAdminUserJSONRequestBody defines body for DeleteAdminUser for application/json ContentType.
 type DeleteAdminUserJSONRequestBody = AdminDeleteUserRequest
 
+// ReportAiContentJSONRequestBody defines body for ReportAiContent for application/json ContentType.
+type ReportAiContentJSONRequestBody = AiReportRequest
+
 // LoginJSONRequestBody defines body for Login for application/json ContentType.
 type LoginJSONRequestBody = LoginRequest
 
@@ -5706,6 +6144,120 @@ type CreateWardrobeItemMultipartRequestBody CreateWardrobeItemMultipartBody
 
 // UpdateWardrobeItemJSONRequestBody defines body for UpdateWardrobeItem for application/json ContentType.
 type UpdateWardrobeItemJSONRequestBody = WardrobeItemPatchRequest
+
+// AsAdminAiReportStylistAnswer returns the union data inside the AdminAiReportContent as a AdminAiReportStylistAnswer
+func (t AdminAiReportContent) AsAdminAiReportStylistAnswer() (AdminAiReportStylistAnswer, error) {
+	var body AdminAiReportStylistAnswer
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAdminAiReportStylistAnswer overwrites any union data inside the AdminAiReportContent as the provided AdminAiReportStylistAnswer
+func (t *AdminAiReportContent) FromAdminAiReportStylistAnswer(v AdminAiReportStylistAnswer) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAdminAiReportStylistAnswer performs a merge with any union data inside the AdminAiReportContent, using the provided AdminAiReportStylistAnswer
+func (t *AdminAiReportContent) MergeAdminAiReportStylistAnswer(v AdminAiReportStylistAnswer) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAdminAiReportOutfitChoice returns the union data inside the AdminAiReportContent as a AdminAiReportOutfitChoice
+func (t AdminAiReportContent) AsAdminAiReportOutfitChoice() (AdminAiReportOutfitChoice, error) {
+	var body AdminAiReportOutfitChoice
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAdminAiReportOutfitChoice overwrites any union data inside the AdminAiReportContent as the provided AdminAiReportOutfitChoice
+func (t *AdminAiReportContent) FromAdminAiReportOutfitChoice(v AdminAiReportOutfitChoice) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAdminAiReportOutfitChoice performs a merge with any union data inside the AdminAiReportContent, using the provided AdminAiReportOutfitChoice
+func (t *AdminAiReportContent) MergeAdminAiReportOutfitChoice(v AdminAiReportOutfitChoice) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAdminAiReportSavedOutfit returns the union data inside the AdminAiReportContent as a AdminAiReportSavedOutfit
+func (t AdminAiReportContent) AsAdminAiReportSavedOutfit() (AdminAiReportSavedOutfit, error) {
+	var body AdminAiReportSavedOutfit
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAdminAiReportSavedOutfit overwrites any union data inside the AdminAiReportContent as the provided AdminAiReportSavedOutfit
+func (t *AdminAiReportContent) FromAdminAiReportSavedOutfit(v AdminAiReportSavedOutfit) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAdminAiReportSavedOutfit performs a merge with any union data inside the AdminAiReportContent, using the provided AdminAiReportSavedOutfit
+func (t *AdminAiReportContent) MergeAdminAiReportSavedOutfit(v AdminAiReportSavedOutfit) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsAdminAiReportColorProfile returns the union data inside the AdminAiReportContent as a AdminAiReportColorProfile
+func (t AdminAiReportContent) AsAdminAiReportColorProfile() (AdminAiReportColorProfile, error) {
+	var body AdminAiReportColorProfile
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromAdminAiReportColorProfile overwrites any union data inside the AdminAiReportContent as the provided AdminAiReportColorProfile
+func (t *AdminAiReportContent) FromAdminAiReportColorProfile(v AdminAiReportColorProfile) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeAdminAiReportColorProfile performs a merge with any union data inside the AdminAiReportContent, using the provided AdminAiReportColorProfile
+func (t *AdminAiReportContent) MergeAdminAiReportColorProfile(v AdminAiReportColorProfile) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t AdminAiReportContent) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *AdminAiReportContent) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
 
 // AsMobileAuthResponse returns the union data inside the AuthResponse as a MobileAuthResponse
 func (t AuthResponse) AsMobileAuthResponse() (MobileAuthResponse, error) {
@@ -5857,6 +6409,15 @@ type ServerInterface interface {
 	// GetAdminAiCentre AI centre
 	// (GET /api/admin/v1/ai)
 	GetAdminAiCentre(w http.ResponseWriter, r *http.Request, params GetAdminAiCentreParams)
+	// ListAdminAiReports AI content reports, newest first, 25 a page
+	// (GET /api/admin/v1/ai-reports)
+	ListAdminAiReports(w http.ResponseWriter, r *http.Request, params ListAdminAiReportsParams)
+	// GetAdminAiReport One AI content report with its content (audited)
+	// (GET /api/admin/v1/ai-reports/{id})
+	GetAdminAiReport(w http.ResponseWriter, r *http.Request, id string)
+	// ReviewAdminAiReport Mark an AI content report reviewed
+	// (POST /api/admin/v1/ai-reports/{id}/review)
+	ReviewAdminAiReport(w http.ResponseWriter, r *http.Request, id string)
 	// GetAdminAnalytics User analytics
 	// (GET /api/admin/v1/analytics)
 	GetAdminAnalytics(w http.ResponseWriter, r *http.Request)
@@ -5944,6 +6505,9 @@ type ServerInterface interface {
 	// DeleteAccount Delete the account and all its data and images
 	// (DELETE /api/v1/account)
 	DeleteAccount(w http.ResponseWriter, r *http.Request)
+	// ReportAiContent Report an AI answer, outfit explanation or colour profile result
+	// (POST /api/v1/ai-reports)
+	ReportAiContent(w http.ResponseWriter, r *http.Request)
 	// GetAppLanding The store links the landing page shows
 	// (GET /api/v1/app/landing)
 	GetAppLanding(w http.ResponseWriter, r *http.Request)
@@ -6293,6 +6857,117 @@ func (siw *ServerInterfaceWrapper) GetAdminAiCentre(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAdminAiCentre(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAdminAiReports operation middleware
+func (siw *ServerInterfaceWrapper) ListAdminAiReports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAdminAiReportsParams
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "page" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "page", r.URL.Query(), &params.Page, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "page"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "page", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAdminAiReports(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAdminAiReport operation middleware
+func (siw *ServerInterfaceWrapper) GetAdminAiReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAdminAiReport(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReviewAdminAiReport operation middleware
+func (siw *ServerInterfaceWrapper) ReviewAdminAiReport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReviewAdminAiReport(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6978,6 +7653,20 @@ func (siw *ServerInterfaceWrapper) DeleteAccount(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteAccount(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReportAiContent operation middleware
+func (siw *ServerInterfaceWrapper) ReportAiContent(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReportAiContent(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8409,6 +9098,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/phone/verify", wrapper.VerifyPhoneCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/code", wrapper.RequestPhoneLinkCode)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/profile/phone/verify", wrapper.VerifyPhoneLink)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/ai-reports", wrapper.ReportAiContent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai-reports", wrapper.ListAdminAiReports)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/ai-reports/{id}", wrapper.GetAdminAiReport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/ai-reports/{id}/review", wrapper.ReviewAdminAiReport)
 
 	return m
 }
@@ -9324,6 +10017,264 @@ func (response GetAdminAiCentre401JSONResponse) VisitGetAdminAiCentreResponse(w 
 type GetAdminAiCentre500JSONResponse ErrorResponse
 
 func (response GetAdminAiCentre500JSONResponse) VisitGetAdminAiCentreResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAiReportsRequestObject struct {
+	Params ListAdminAiReportsParams
+}
+
+type ListAdminAiReportsResponseObject interface {
+	VisitListAdminAiReportsResponse(w http.ResponseWriter) error
+}
+
+type ListAdminAiReports200JSONResponse AdminAiReportList
+
+func (response ListAdminAiReports200JSONResponse) VisitListAdminAiReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAiReports400JSONResponse ErrorResponse
+
+func (response ListAdminAiReports400JSONResponse) VisitListAdminAiReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAiReports401JSONResponse ErrorResponse
+
+func (response ListAdminAiReports401JSONResponse) VisitListAdminAiReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListAdminAiReports500JSONResponse ErrorResponse
+
+func (response ListAdminAiReports500JSONResponse) VisitListAdminAiReportsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAiReportRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetAdminAiReportResponseObject interface {
+	VisitGetAdminAiReportResponse(w http.ResponseWriter) error
+}
+
+type GetAdminAiReport200JSONResponse AdminAiReport
+
+func (response GetAdminAiReport200JSONResponse) VisitGetAdminAiReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAiReport400JSONResponse ErrorResponse
+
+func (response GetAdminAiReport400JSONResponse) VisitGetAdminAiReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAiReport401JSONResponse ErrorResponse
+
+func (response GetAdminAiReport401JSONResponse) VisitGetAdminAiReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAiReport404JSONResponse ErrorResponse
+
+func (response GetAdminAiReport404JSONResponse) VisitGetAdminAiReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAdminAiReport500JSONResponse ErrorResponse
+
+func (response GetAdminAiReport500JSONResponse) VisitGetAdminAiReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewAdminAiReportRequestObject struct {
+	Id string `json:"id"`
+}
+
+type ReviewAdminAiReportResponseObject interface {
+	VisitReviewAdminAiReportResponse(w http.ResponseWriter) error
+}
+
+type ReviewAdminAiReport200JSONResponse AdminAiReportReviewResponse
+
+func (response ReviewAdminAiReport200JSONResponse) VisitReviewAdminAiReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewAdminAiReport400JSONResponse ErrorResponse
+
+func (response ReviewAdminAiReport400JSONResponse) VisitReviewAdminAiReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewAdminAiReport401JSONResponse ErrorResponse
+
+func (response ReviewAdminAiReport401JSONResponse) VisitReviewAdminAiReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewAdminAiReport403JSONResponse ErrorResponse
+
+func (response ReviewAdminAiReport403JSONResponse) VisitReviewAdminAiReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewAdminAiReport404JSONResponse ErrorResponse
+
+func (response ReviewAdminAiReport404JSONResponse) VisitReviewAdminAiReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewAdminAiReport429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ReviewAdminAiReport429JSONResponse struct {
+	Body    ErrorResponse
+	Headers ReviewAdminAiReport429ResponseHeaders
+}
+
+func (response ReviewAdminAiReport429JSONResponse) VisitReviewAdminAiReportResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReviewAdminAiReport500JSONResponse ErrorResponse
+
+func (response ReviewAdminAiReport500JSONResponse) VisitReviewAdminAiReportResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -12078,6 +13029,188 @@ type DeleteAccount503JSONResponse struct {
 }
 
 func (response DeleteAccount503JSONResponse) VisitDeleteAccountResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportAiContentRequestObject struct {
+	Body *ReportAiContentJSONRequestBody
+}
+
+type ReportAiContentResponseObject interface {
+	VisitReportAiContentResponse(w http.ResponseWriter) error
+}
+
+type ReportAiContent200JSONResponse AiReportResponse
+
+func (response ReportAiContent200JSONResponse) VisitReportAiContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportAiContent201JSONResponse AiReportResponse
+
+func (response ReportAiContent201JSONResponse) VisitReportAiContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportAiContent400JSONResponse ErrorResponse
+
+func (response ReportAiContent400JSONResponse) VisitReportAiContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportAiContent401JSONResponse ErrorResponse
+
+func (response ReportAiContent401JSONResponse) VisitReportAiContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportAiContent403JSONResponse ErrorResponse
+
+func (response ReportAiContent403JSONResponse) VisitReportAiContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportAiContent404JSONResponse ErrorResponse
+
+func (response ReportAiContent404JSONResponse) VisitReportAiContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportAiContent413JSONResponse ErrorResponse
+
+func (response ReportAiContent413JSONResponse) VisitReportAiContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportAiContent426JSONResponse ErrorResponse
+
+func (response ReportAiContent426JSONResponse) VisitReportAiContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportAiContent429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ReportAiContent429JSONResponse struct {
+	Body    ErrorResponse
+	Headers ReportAiContent429ResponseHeaders
+}
+
+func (response ReportAiContent429JSONResponse) VisitReportAiContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportAiContent500JSONResponse ErrorResponse
+
+func (response ReportAiContent500JSONResponse) VisitReportAiContentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ReportAiContent503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ReportAiContent503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ReportAiContent503ResponseHeaders
+}
+
+func (response ReportAiContent503JSONResponse) VisitReportAiContentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
@@ -18859,6 +19992,15 @@ type StrictServerInterface interface {
 	// GetAdminAiCentre AI centre
 	// (GET /api/admin/v1/ai)
 	GetAdminAiCentre(ctx context.Context, request GetAdminAiCentreRequestObject) (GetAdminAiCentreResponseObject, error)
+	// ListAdminAiReports AI content reports, newest first, 25 a page
+	// (GET /api/admin/v1/ai-reports)
+	ListAdminAiReports(ctx context.Context, request ListAdminAiReportsRequestObject) (ListAdminAiReportsResponseObject, error)
+	// GetAdminAiReport One AI content report with its content (audited)
+	// (GET /api/admin/v1/ai-reports/{id})
+	GetAdminAiReport(ctx context.Context, request GetAdminAiReportRequestObject) (GetAdminAiReportResponseObject, error)
+	// ReviewAdminAiReport Mark an AI content report reviewed
+	// (POST /api/admin/v1/ai-reports/{id}/review)
+	ReviewAdminAiReport(ctx context.Context, request ReviewAdminAiReportRequestObject) (ReviewAdminAiReportResponseObject, error)
 	// GetAdminAnalytics User analytics
 	// (GET /api/admin/v1/analytics)
 	GetAdminAnalytics(ctx context.Context, request GetAdminAnalyticsRequestObject) (GetAdminAnalyticsResponseObject, error)
@@ -18946,6 +20088,9 @@ type StrictServerInterface interface {
 	// DeleteAccount Delete the account and all its data and images
 	// (DELETE /api/v1/account)
 	DeleteAccount(ctx context.Context, request DeleteAccountRequestObject) (DeleteAccountResponseObject, error)
+	// ReportAiContent Report an AI answer, outfit explanation or colour profile result
+	// (POST /api/v1/ai-reports)
+	ReportAiContent(ctx context.Context, request ReportAiContentRequestObject) (ReportAiContentResponseObject, error)
 	// GetAppLanding The store links the landing page shows
 	// (GET /api/v1/app/landing)
 	GetAppLanding(ctx context.Context, request GetAppLandingRequestObject) (GetAppLandingResponseObject, error)
@@ -19354,6 +20499,84 @@ func (sh *strictHandler) GetAdminAiCentre(w http.ResponseWriter, r *http.Request
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAdminAiCentreResponseObject); ok {
 		if err := validResponse.VisitGetAdminAiCentreResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListAdminAiReports operation middleware
+func (sh *strictHandler) ListAdminAiReports(w http.ResponseWriter, r *http.Request, params ListAdminAiReportsParams) {
+	var request ListAdminAiReportsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListAdminAiReports(ctx, request.(ListAdminAiReportsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListAdminAiReports")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListAdminAiReportsResponseObject); ok {
+		if err := validResponse.VisitListAdminAiReportsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAdminAiReport operation middleware
+func (sh *strictHandler) GetAdminAiReport(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetAdminAiReportRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAdminAiReport(ctx, request.(GetAdminAiReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAdminAiReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAdminAiReportResponseObject); ok {
+		if err := validResponse.VisitGetAdminAiReportResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReviewAdminAiReport operation middleware
+func (sh *strictHandler) ReviewAdminAiReport(w http.ResponseWriter, r *http.Request, id string) {
+	var request ReviewAdminAiReportRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReviewAdminAiReport(ctx, request.(ReviewAdminAiReportRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReviewAdminAiReport")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReviewAdminAiReportResponseObject); ok {
+		if err := validResponse.VisitReviewAdminAiReportResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -20168,6 +21391,37 @@ func (sh *strictHandler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(DeleteAccountResponseObject); ok {
 		if err := validResponse.VisitDeleteAccountResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ReportAiContent operation middleware
+func (sh *strictHandler) ReportAiContent(w http.ResponseWriter, r *http.Request) {
+	var request ReportAiContentRequestObject
+
+	var body ReportAiContentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ReportAiContent(ctx, request.(ReportAiContentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ReportAiContent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ReportAiContentResponseObject); ok {
+		if err := validResponse.VisitReportAiContentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

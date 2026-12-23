@@ -119,6 +119,8 @@ class _$OutfitSaveRequest extends OutfitSaveRequest {
   final num? score;
   @override
   final OutfitGenerateRequestWeather? weather;
+  @override
+  final String? pickId;
 
   factory _$OutfitSaveRequest([void Function(OutfitSaveRequestBuilder)? updates]) =>
       (OutfitSaveRequestBuilder()..update(updates))._build();
@@ -132,6 +134,7 @@ class _$OutfitSaveRequest extends OutfitSaveRequest {
     this.reasons,
     this.score,
     this.weather,
+    this.pickId,
   }) : super._();
   @override
   OutfitSaveRequest rebuild(void Function(OutfitSaveRequestBuilder) updates) => (toBuilder()..update(updates)).build();
@@ -150,7 +153,8 @@ class _$OutfitSaveRequest extends OutfitSaveRequest {
         occasion == other.occasion &&
         reasons == other.reasons &&
         score == other.score &&
-        weather == other.weather;
+        weather == other.weather &&
+        pickId == other.pickId;
   }
 
   @override
@@ -164,6 +168,7 @@ class _$OutfitSaveRequest extends OutfitSaveRequest {
     _$hash = $jc(_$hash, reasons.hashCode);
     _$hash = $jc(_$hash, score.hashCode);
     _$hash = $jc(_$hash, weather.hashCode);
+    _$hash = $jc(_$hash, pickId.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -178,7 +183,8 @@ class _$OutfitSaveRequest extends OutfitSaveRequest {
           ..add('occasion', occasion)
           ..add('reasons', reasons)
           ..add('score', score)
-          ..add('weather', weather))
+          ..add('weather', weather)
+          ..add('pickId', pickId))
         .toString();
   }
 }
@@ -218,6 +224,10 @@ class OutfitSaveRequestBuilder implements Builder<OutfitSaveRequest, OutfitSaveR
   OutfitGenerateRequestWeatherBuilder get weather => _$this._weather ??= OutfitGenerateRequestWeatherBuilder();
   set weather(OutfitGenerateRequestWeatherBuilder? weather) => _$this._weather = weather;
 
+  String? _pickId;
+  String? get pickId => _$this._pickId;
+  set pickId(String? pickId) => _$this._pickId = pickId;
+
   OutfitSaveRequestBuilder() {
     OutfitSaveRequest._defaults(this);
   }
@@ -233,6 +243,7 @@ class OutfitSaveRequestBuilder implements Builder<OutfitSaveRequest, OutfitSaveR
       _reasons = $v.reasons?.toBuilder();
       _score = $v.score;
       _weather = $v.weather?.toBuilder();
+      _pickId = $v.pickId;
       _$v = null;
     }
     return this;
@@ -265,6 +276,7 @@ class OutfitSaveRequestBuilder implements Builder<OutfitSaveRequest, OutfitSaveR
             reasons: _reasons?.build(),
             score: score,
             weather: _weather?.build(),
+            pickId: pickId,
           );
     } catch (_) {
       late String _$failedField;

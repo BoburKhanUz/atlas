@@ -56,6 +56,8 @@ Map<String, Object?> outfitJson({
   String? explanation = 'Bugun salqin — palto va trikotaj issiq tutadi, to‘q ko‘k shim bilan uyg‘un.',
   Map<String, Object?>? weather,
   bool photos = true,
+  bool byStylist = false,
+  bool reported = false,
 }) => {
   'outfit': {
     'id': 'o1',
@@ -63,6 +65,8 @@ Map<String, Object?> outfitJson({
     'occasion': occasion,
     'score': score,
     'explanation': explanation,
+    'explanationByStylist': byStylist,
+    'reported': reported,
     'isSaved': isSaved,
     'createdAt': '2026-12-02T10:00:00.000Z',
     'updatedAt': '2026-12-02T10:00:00.000Z',

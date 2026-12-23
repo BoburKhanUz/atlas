@@ -172,6 +172,20 @@ void main() {
     }
   });
 
+  group('the AI content report icon (R4)', () {
+    test('flag-triangle-right sits where the SVG puts it', () {
+      // Worked out by hand from the path (Lucide 1.87.0): the pole at x 6
+      // from y 22 up; the top corner's radius-0.8 arc around (6.8, 2.8)
+      // passes its top at y 2; the tip's radius-0.8 arc around (18.2, 8.5)
+      // reaches x 19.
+      final bounds = tight(LucideGlyph.flagTriangleRight.outline);
+      expect(bounds.left, moreOrLessEquals(6, epsilon: 0.3), reason: '$bounds');
+      expect(bounds.top, moreOrLessEquals(2, epsilon: 0.3), reason: '$bounds');
+      expect(bounds.right, moreOrLessEquals(19, epsilon: 0.3), reason: '$bounds');
+      expect(bounds.bottom, moreOrLessEquals(22, epsilon: 0.3), reason: '$bounds');
+    });
+  });
+
   group('the icons that replace the last Material ones (M5.20)', () {
     // Measured on the official SVGs (Lucide 1.87.0) with the browser's getBBox.
     final expected = {

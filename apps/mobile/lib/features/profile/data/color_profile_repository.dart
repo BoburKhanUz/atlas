@@ -32,6 +32,7 @@ class ColorProfileRepository {
   }
 
   static ColorProfile _ofCurrent(ColorProfileResponseOneOf1ColorProfile c) => ColorProfile(
+    id: c.id,
     analyzedAt: c.analyzedAt,
     season: c.season,
     undertone: c.undertone,
@@ -46,6 +47,7 @@ class ColorProfileRepository {
     undertoneConfidence: c.undertoneConfidence,
     secondarySeason: c.secondarySeason,
     secondaryConfidence: c.secondaryConfidence,
+    reported: c.reported,
   );
 
   /// The prepared (JPEG, metadata-free) selfie bytes go up once; the server
@@ -63,6 +65,7 @@ class ColorProfileRepository {
     final c = r.colorProfile;
     return Analysed(
       ColorProfile(
+        id: c.id,
         analyzedAt: c.analyzedAt,
         season: c.season.text,
         undertone: c.undertone.text,
@@ -77,6 +80,7 @@ class ColorProfileRepository {
         undertoneConfidence: c.undertoneConfidence.number,
         secondarySeason: c.secondarySeason.text,
         secondaryConfidence: c.secondaryConfidence.number,
+        reported: c.reported,
       ),
       r.disclaimer,
     );

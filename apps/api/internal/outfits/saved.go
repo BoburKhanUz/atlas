@@ -71,7 +71,20 @@ type SaveRequest struct {
 	Reasons     []string
 	Explanation *string
 	IsSaved     bool
+	// PickID is the generation's choice the app names (docs/plan/R4.md):
+	// the explanation is marked as the stylist's when it is exactly that
+	// choice's text (StylistChoice); anything else saves it unmarked.
+	PickID *string
+	// FromAnswer is the stylist answer whose text the server itself wrote
+	// as the explanation ("Obraz sifatida saqlash"); it marks the outfit.
+	FromAnswer string
 }
+
+// The sources of a saved explanation the server marked as the stylist's.
+const (
+	SourceStylistAnswer = "stylist_answer"
+	SourceOutfitChoice  = "outfit_choice"
+)
 
 // Row is a stored outfit without its items, as the database row holds it.
 type Row struct {
@@ -87,12 +100,16 @@ type Row struct {
 	IsSaved         bool
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+	// StylistSource and StylistSourceID: the server marked the explanation
+	// as the stylist's own text, from that answer or choice; nil otherwise.
+	StylistSource, StylistSourceID *string
 }
 
 func rowOf(o store.Outfit) Row {
 	return Row{
 		ID: o.ID, UserID: o.UserId, Name: o.Name, Occasion: o.Occasion, WeatherSnapshot: o.WeatherSnapshot, Score: o.Score,
 		ReasonsJSON: o.ReasonsJson, Explanation: o.Explanation, IsSaved: o.IsSaved, CreatedAt: o.CreatedAt, UpdatedAt: o.UpdatedAt,
+		StylistSource: o.StylistSource, StylistSourceID: o.StylistSourceId,
 	}
 }
 
@@ -131,6 +148,9 @@ type Stored struct {
 	// Weather is the weather snapshot, a JSON object ("{}" when none).
 	Weather  json.RawMessage
 	Garments []Garment
+	// Reported: the user reported the stylist's text the outfit's
+	// explanation is (Get only; docs/plan/R4.md).
+	Reported bool
 }
 
 // jsText is the JSON text of a value as JSON.stringify writes it: Go's
@@ -202,6 +222,9 @@ func SaveIn(ctx context.Context, q *store.Queries, userID string, request SaveRe
 		score := int32(platform.RoundHalfUp(*request.Score))
 		insert.Score = &score
 	}
+	if err := markStylistText(ctx, q, userID, request, &insert); err != nil {
+		return Saved{}, err
+	}
 
 	owned, err := q.LockItemsForOutfit(ctx, store.LockItemsForOutfitParams{Ids: ids, UserID: userID})
 	if err != nil {
@@ -244,6 +267,32 @@ func SaveIn(ctx context.Context, q *store.Queries, userID string, request SaveRe
 		})
 	}
 	return saved, nil
+}
+
+// markStylistText marks the outfit to insert as holding the stylist's own
+// text: the answer the server copied, or the choice whose text the app sent
+// exactly. A choice that is not the user's, not done, older than a day,
+// without an explanation or with another text leaves it unmarked, and
+// never fails the save.
+func markStylistText(ctx context.Context, q *store.Queries, userID string, request SaveRequest, insert *store.InsertOutfitParams) error {
+	switch {
+	case request.FromAnswer != "":
+		source, id := SourceStylistAnswer, request.FromAnswer
+		insert.StylistSource, insert.StylistSourceID = &source, &id
+	case request.PickID != nil && request.Explanation != nil:
+		choice, err := q.StylistChoice(ctx, store.StylistChoiceParams{PickID: *request.PickID, UserID: userID})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		if err != nil {
+			return fmt.Errorf("the choice: %w", err)
+		}
+		if choice.Explanation == *request.Explanation {
+			source, id := SourceOutfitChoice, *request.PickID
+			insert.StylistSource, insert.StylistSourceID = &source, &id
+		}
+	}
+	return nil
 }
 
 // Resave is an outfit of the user's saved again, inside the caller's
@@ -334,6 +383,12 @@ func (s *Service) Get(ctx context.Context, userID, id string) (Stored, error) {
 			return err
 		}
 		outfits, err = withGarments(ctx, q, userID, []store.Outfit{row})
+		if err != nil || row.StylistSource == nil || row.StylistSourceId == nil {
+			return err
+		}
+		outfits[0].Reported, err = q.AiTextReported(ctx, store.AiTextReportedParams{
+			UserID: userID, SubjectKind: *row.StylistSource, SubjectID: *row.StylistSourceId,
+		})
 		return err
 	})
 	if err != nil {

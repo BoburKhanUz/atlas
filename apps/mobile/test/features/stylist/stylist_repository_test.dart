@@ -152,6 +152,7 @@ void main() {
               'outfit': {'canSave': false, 'savedOutfitId': null},
               'createdAt': '2026-10-05T10:00:00.000Z',
               'replyState': 'answered',
+              'reported': false,
             },
             {
               'id': 'm2',
@@ -161,6 +162,7 @@ void main() {
               'outfit': {'canSave': false, 'savedOutfitId': null},
               'createdAt': '2026-10-05T10:01:00.000Z',
               'replyState': null,
+              'reported': true,
             },
             {
               'id': 'm3',
@@ -170,6 +172,7 @@ void main() {
               'outfit': {'canSave': false, 'savedOutfitId': null},
               'createdAt': '2026-10-05T10:02:00.000Z',
               'replyState': null,
+              'reported': false,
             },
           ],
         },
@@ -189,7 +192,14 @@ void main() {
             createdAt: DateTime.utc(2026, 10, 5, 10),
             replyState: ReplyState.answered,
           ),
-          ChatMessage(id: 'm2', role: 'assistant', content: 'Oq ko‘ylak.', createdAt: DateTime.utc(2026, 10, 5, 10, 1)),
+          // The answer the user reported keeps its mark.
+          ChatMessage(
+            id: 'm2',
+            role: 'assistant',
+            content: 'Oq ko‘ylak.',
+            createdAt: DateTime.utc(2026, 10, 5, 10, 1),
+            reported: true,
+          ),
           ChatMessage(id: 'm3', role: 'system', content: 'Eslatma.', createdAt: DateTime.utc(2026, 10, 5, 10, 2)),
         ],
       ),

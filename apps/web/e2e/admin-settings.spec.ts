@@ -60,7 +60,7 @@ test.describe('admin settings', () => {
     await openSettings(page, 'settings-menu')
     const menu = page.getByRole('navigation', { name: 'Asosiy menyu' })
     await expect(menu.getByRole('link', { name: 'Tizim sozlamalari' })).toHaveAttribute('aria-current', 'page')
-    await expect(menu.getByRole('listitem')).toHaveText(['Boshqaruv paneli', 'Analitika', 'Foydalanuvchilar', 'Garderob statistikasi', 'Obrazlar statistikasi', 'AI markazi', 'Xatoliklar', 'Tizim sozlamalari', 'Tizim holati', 'Audit jurnali', 'Adminlar'])
+    await expect(menu.getByRole('listitem')).toHaveText(['Boshqaruv paneli', 'Analitika', 'Foydalanuvchilar', 'Garderob statistikasi', 'Obrazlar statistikasi', 'AI markazi', 'Shikoyatlar', 'Xatoliklar', 'Tizim sozlamalari', 'Tizim holati', 'Audit jurnali', 'Adminlar'])
     await expect(menu.getByText('Tez kunda')).toHaveCount(0)
     await expect(page.getByRole('button', { name: 'Chiqish' })).toBeInViewport()
 

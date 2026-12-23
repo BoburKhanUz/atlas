@@ -275,7 +275,7 @@ func (s *Server) GetConversation(ctx context.Context, request contract.GetConver
 	}
 	now := s.now()
 	for i, m := range c.Messages {
-		body.Messages[i] = messageBody{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: isoMillis(m.CreatedAt), ReplyState: m.ReplyState}
+		body.Messages[i] = messageBody{ID: m.ID, Role: m.Role, Content: m.Content, CreatedAt: isoMillis(m.CreatedAt), ReplyState: m.ReplyState, Reported: m.Reported}
 		body.Messages[i].Items, body.Messages[i].Outfit = s.shown(m.Shown, now)
 	}
 	return conversationResponse{conversationEnvelope{body}}, nil
@@ -300,6 +300,8 @@ type messageBody struct {
 	Outfit    stylistOutfitBody `json:"outfit"`
 	// ReplyState is a user message's answer state; nil for an answer.
 	ReplyState *string `json:"replyState"`
+	// Reported: the user reported this answer (docs/plan/R4.md).
+	Reported bool `json:"reported"`
 }
 
 type conversationEnvelope struct {

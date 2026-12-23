@@ -76,6 +76,7 @@ Map<String, Object?> messageJson(
   List<Map<String, Object?>> items = const [],
   Map<String, Object?>? outfit,
   String createdAt = '2026-10-05T10:00:00.000Z',
+  bool reported = false,
 }) => {
   'id': id,
   'role': role,
@@ -84,6 +85,7 @@ Map<String, Object?> messageJson(
   'items': items,
   'outfit': outfit ?? answerOutfitJson(),
   'replyState': role == 'user' ? state ?? 'answered' : null,
+  'reported': reported,
 };
 
 /// A conversation as `GET /stylist/conversations/{id}` answers it.
@@ -101,7 +103,8 @@ Map<String, Object?> conversationOf(String id, List<Map<String, Object?>> messag
 /// [shown] gives the messages (by their index) that show clothes, with
 /// their items and outfit; [states] the answer states of user messages (by
 /// their index; the others are `answered`). [ids] replaces the messages'
-/// ids (by their index; the others are `m<index>`).
+/// ids (by their index; the others are `m<index>`). [reported] gives the answers
+/// the user reported (by their index).
 Map<String, Object?> conversationJson(
   String id,
   List<(String, String)> messages, {
@@ -109,6 +112,7 @@ Map<String, Object?> conversationJson(
   Map<int, (List<Map<String, Object?>>, Map<String, Object?>)> shown = const {},
   Map<int, String> states = const {},
   Map<int, String> ids = const {},
+  Set<int> reported = const {},
 }) => conversationOf(id, title: title, [
   for (final (i, (role, content)) in messages.indexed)
     messageJson(
@@ -119,6 +123,7 @@ Map<String, Object?> conversationJson(
       items: shown[i]?.$1 ?? const [],
       outfit: shown[i]?.$2,
       createdAt: '2026-10-05T10:${i.toString().padLeft(2, '0')}:00.000Z',
+      reported: reported.contains(i),
     ),
 ]);
 

@@ -21,6 +21,7 @@ part 'stylist_conversation_message.g.dart';
 /// * [outfit]
 /// * [role]
 /// * [replyState]
+/// * [reported] - The caller reported this stylist answer (POST /api/v1/ai-reports), or an outfit saved from it; always false on the user's own messages.
 @BuiltValue()
 abstract class StylistConversationMessage
     implements Built<StylistConversationMessage, StylistConversationMessageBuilder> {
@@ -47,6 +48,10 @@ abstract class StylistConversationMessage
   @BuiltValueField(wireName: r'replyState')
   StylistConversationMessageReplyStateEnum? get replyState;
   // enum replyStateEnum {  answering,  answered,  failed,  };
+
+  /// The caller reported this stylist answer (POST /api/v1/ai-reports), or an outfit saved from it; always false on the user's own messages.
+  @BuiltValueField(wireName: r'reported')
+  bool get reported;
 
   StylistConversationMessage._();
 
@@ -91,6 +96,8 @@ class _$StylistConversationMessageSerializer implements PrimitiveSerializer<Styl
             object.replyState,
             specifiedType: const FullType.nullable(StylistConversationMessageReplyStateEnum),
           );
+    yield r'reported';
+    yield serializers.serialize(object.reported, specifiedType: const FullType(bool));
   }
 
   @override
@@ -149,6 +156,10 @@ class _$StylistConversationMessageSerializer implements PrimitiveSerializer<Styl
           ) as StylistConversationMessageReplyStateEnum?;
           if (valueDes == null) continue;
           result.replyState = valueDes;
+          break;
+        case r'reported':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.reported = valueDes;
           break;
         default:
           unhandled.add(key);

@@ -38,6 +38,7 @@ apps/mobile/
       support/                 support contacts and links
       analysis/ format/ text/  confidence bands; date and phone formats; Uzbek text normalisation
       time/ links/ domain/     refresh throttle; link launching; list equality
+      ai_report/     (R4)      "Shikoyat qilish": the report of an AI text, its sheet, button and mark
       session/       (3.3)     token store (secure storage), refresh coordinator (recovery vectors),
                                the per-user local keys removed on account deletion
     features/
@@ -485,6 +486,20 @@ Three distinct situations:
   - A flag on the stored AI fallback answer.
   - Delete/rename and pagination for conversations.
   - Streaming.
+
+## Reporting AI content: "Shikoyat qilish" (R4, implemented)
+
+The user can report a text the AI wrote (`docs/plan/R4.md`; the owner's decisions: four reasons and a note, the text stays with a mark, on every AI surface).
+
+- **Where (`lib/core/ai_report/`, shared by three features):** a small "Shikoyat qilish" text button with the Lucide `flag-triangle-right` glyph (Lucide's `flag` needs path commands the icon parser refuses), at least 48 dp, read as "Bu javob haqida shikoyat qilish" (`AiReportAction`, `AiReportButton`). It shows only under text the AI wrote:
+  - every stylist answer the server stored (`ChatMessage.reportable`: an `assistant` message with an id), never the user's messages, the typing bubble or a failed message;
+  - the generated outfit card whose text is the stylist's choice (`GeneratedOutfits.showsChoiceText`): not the engine's texts, not a chosen card that kept the engine's text because it was already saved (`keepText`), and not Home, which shows no text;
+  - a saved outfit's "Nega mos?", only when the server marked the explanation as the stylist's (`explanationByStylist`);
+  - the colour profile result, under the note (`ColorProfileView.footer` with `ColorProfileReport`): on the colour profile page and on the selfie analysis's result (the result just analysed, or the server's result after a lost answer). Both read the one colour profile state, so a mark set on one shows on the other; a result that is no longer the current one (analysed again elsewhere) offers no button.
+- **The sheet (`AiReportSheet`):** "Shikoyat qilish", the four reasons in the owner's order as a one-choice group ("Haqoratli yoki noo‘rin", "Xavfli maslahat", "Noto‘g‘ri yoki ma’nosiz", "Boshqa"; none picked at first), an optional note with its counter that stops at 500 counted as the server counts (the trimmed text's UTF-16 code units: an emoji counts two, so 250 emoji fill it; a paste that would pass the limit keeps as much of the pasted text as fits, never half of an emoji, and the rest of the note, the cursor and the composing range stay where they were). The field has no `maxLength`, because Flutter's counts what people see as characters; a screen reader hears the limit, "Ko‘pi bilan 500 ta belgi", "Yuborish" (on once a reason is picked; a spinner while sending, the reasons, the note and "Bekor qilish" locked) and "Bekor qilish" (nothing sent). It opens over the whole app on the root navigator, the tab bar included. While a report is sent it cannot be closed: `PopScope` holds the scrim and the back button, and the sheet is never dragged closed (a drag pops the route without asking `PopScope`), so "Bekor qilish" is the visible way out. An error appears at the top of the sheet and is scrolled into view, also when the keyboard is up.
+- **Sending (`AiReportController`, one autoDispose notifier per reported object):** `POST /api/v1/ai-reports` with the kind, the id (the message, the choice's `pickId`, the outfit, or the colour profile with the `analyzedAt` the user saw), the reason and the trimmed note (none when empty). It names the object, never its text. A second press while sending sends nothing; every failure is caught (not only `ApiFailure`), and the state is checked as still alive after the await. 201 and 200 (the report the server already had) both end in "Shikoyatingiz yuborildi. Rahmat!", with a light haptic. Errors keep the sheet, the reason and the note: no network and the other failures say the app's usual words; `RATE_LIMITED` says how long to wait from `Retry-After` (`waitText`); a `VALIDATION_ERROR` on `note` shows under the field until it is edited; `NOT_FOUND` (the text is gone, a day-old choice, or a result analysed again) closes the sheet, says "Bu natija endi mavjud emas yoki yangilangan." and the surface reads its content again (a generated card only drops its button). The log line holds the kind and the failure, never the note.
+- **The mark:** after a report the button gives way to "Shikoyat yuborildi" (a check, not a button). It survives reloads through the server's `reported` (on stylist messages, saved outfits and the colour profile); a read that the server answered before the report was stored keeps the mark too (each controller remembers what was reported from it). A generated choice is not read again once done, so its mark lives in `GenerateState.reportedChoices`.
+- **Saving a generated outfit** sends the generation's `pickId` with every save, and with every feedback that stores the outfit (`NewOutfit.pickId`); the server alone decides whether to mark the explanation as the stylist's.
 
 ## Profile, colour profile, settings (3.9, implemented)
 

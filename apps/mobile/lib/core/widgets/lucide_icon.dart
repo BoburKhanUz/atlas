@@ -361,6 +361,11 @@ class LucideGlyph {
 
   static const circleCheck = LucideGlyph._('circle-check', ['m9 12 2 2 4-4'], [(12, 12, 10)]);
 
+  /// "Shikoyat qilish" (R4): a pennant on its pole.
+  static const flagTriangleRight = LucideGlyph._('flag-triangle-right', [
+    'M6 22V2.8a.8.8 0 0 1 1.17-.71l11.38 5.69a.8.8 0 0 1 0 1.44L6 15.5',
+  ]);
+
   static const pencil = LucideGlyph._('pencil', [
     'M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32'
         'a2 2 0 0 0 .83-.497z',

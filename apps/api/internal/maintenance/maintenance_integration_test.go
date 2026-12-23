@@ -762,3 +762,30 @@ func TestOldOutfitChoicesAreCleared(t *testing.T) {
 		t.Errorf("records:\n got %s\nwant %s", got, want)
 	}
 }
+
+// A reviewed AI content report is deleted a year after its review
+// (docs/plan/R4.md); one reviewed exactly a year ago, a fresher one and an
+// open one, however old, are kept.
+func TestReportsReviewedAYearAgoAreDeleted(t *testing.T) {
+	t.Parallel()
+	d := newDB(t)
+	now := time.Date(2026, 12, 23, 12, 0, 0, 0, time.UTC)
+	yearAgo := now.AddDate(-1, 0, 0)
+	d.exec(`INSERT INTO "AiReport" (id, "userId", kind, "objectId", "subjectKind", "subjectId", reason, content, "createdAt", "reviewedAt") VALUES
+		('r_old', 'mu', 'stylist_answer', 'm1', 'stylist_answer', 'm1', 'wrong', '{"kind":"stylist_answer"}', $1, $2),
+		('r_year', 'mu', 'stylist_answer', 'm2', 'stylist_answer', 'm2', 'wrong', '{"kind":"stylist_answer"}', $1, $3),
+		('r_fresh', 'mu', 'stylist_answer', 'm3', 'stylist_answer', 'm3', 'wrong', '{"kind":"stylist_answer"}', $1, $4),
+		('r_open', 'mu', 'stylist_answer', 'm4', 'stylist_answer', 'm4', 'wrong', '{"kind":"stylist_answer"}', $1, NULL)`,
+		yearAgo.AddDate(-1, 0, 0), yearAgo.Add(-time.Second), yearAgo, now.Add(-time.Hour))
+	dbtest.SetClock(t, d.pool, now)
+	report, err := maintenance.New(d.inZone("America/Los_Angeles")).Cleanup(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.OldAiReports != 1 {
+		t.Errorf("report %+v", report)
+	}
+	if got := d.ids(`SELECT string_agg(id, ',' ORDER BY id) FROM "AiReport"`); got != "r_fresh,r_open,r_year" {
+		t.Errorf("reports left: %s", got)
+	}
+}

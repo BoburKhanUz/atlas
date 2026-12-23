@@ -43,7 +43,11 @@ Map<String, Object?> notAnalysedJson() => {
   'message': 'Rang tahlilisi hali amalga oshirilmadi. Selfie yuklang.',
 };
 
-Map<String, Object?> colorCore({String season = 'autumn', String analyzedAt = '2026-10-05T10:00:00.000Z'}) => {
+Map<String, Object?> colorCore({
+  String season = 'autumn',
+  String analyzedAt = '2026-10-05T10:00:00.000Z',
+  bool reported = false,
+}) => {
   'id': 'cp1',
   'undertone': 'warm',
   'season': season,
@@ -55,19 +59,29 @@ Map<String, Object?> colorCore({String season = 'autumn', String analyzedAt = '2
   'hairColor': 'brown',
   'eyeColor': 'brown',
   'analyzedAt': analyzedAt,
+  'reported': reported,
 };
 
 /// The server's text (`apps/api/internal/color/service.go`).
 const disclaimer =
     'Bu taxminiy styling tavsiyasi — tibbiy yoki ilmiy xulosa emas. Natija yorug‘lik va kameraga bog‘liq.';
 
-Map<String, Object?> analysedJson({String season = 'autumn', String analyzedAt = '2026-10-05T10:00:00.000Z'}) => {
+Map<String, Object?> analysedJson({
+  String season = 'autumn',
+  String analyzedAt = '2026-10-05T10:00:00.000Z',
+  bool reported = false,
+}) => {
   'status': 'analyzed',
-  'colorProfile': colorCore(season: season, analyzedAt: analyzedAt),
+  'colorProfile': colorCore(season: season, analyzedAt: analyzedAt, reported: reported),
   'disclaimer': disclaimer,
 };
 
-Map<String, Object?> analysisJson({num confidence = 0.82, String season = 'spring'}) => {
-  'colorProfile': {...colorCore(season: season), 'confidence': confidence},
+Map<String, Object?> analysisJson({
+  num confidence = 0.82,
+  String season = 'spring',
+  String analyzedAt = '2026-10-05T10:00:00.000Z',
+  bool reported = false,
+}) => {
+  'colorProfile': {...colorCore(season: season, analyzedAt: analyzedAt, reported: reported), 'confidence': confidence},
   'disclaimer': disclaimer,
 };

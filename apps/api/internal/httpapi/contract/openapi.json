@@ -665,7 +665,9 @@
           "user.blocked",
           "user.unblocked",
           "user.deleted",
-          "user.card_opened"
+          "user.card_opened",
+          "ai_report.opened",
+          "ai_report.reviewed"
         ],
         "description": "An action the audit log records."
       },
@@ -2797,6 +2799,10 @@
                     "type": "null"
                   }
                 ]
+              },
+              "reported": {
+                "description": "True only if the caller has reported an analysis with this exact analyzedAt (POST /api/v1/ai-reports, kind color_profile).",
+                "type": "boolean"
               }
             },
             "required": [
@@ -2814,7 +2820,8 @@
               "skinTone",
               "hairColor",
               "eyeColor",
-              "analyzedAt"
+              "analyzedAt",
+              "reported"
             ],
             "type": "object"
           },
@@ -2982,6 +2989,10 @@
                         "type": "null"
                       }
                     ]
+                  },
+                  "reported": {
+                    "description": "True only if the caller has reported an analysis with this exact analyzedAt (POST /api/v1/ai-reports, kind color_profile).",
+                    "type": "boolean"
                   }
                 },
                 "required": [
@@ -2999,7 +3010,8 @@
                   "skinTone",
                   "hairColor",
                   "eyeColor",
-                  "analyzedAt"
+                  "analyzedAt",
+                  "reported"
                 ],
                 "type": "object"
               },
@@ -3698,6 +3710,14 @@
               "type": "string"
             },
             "type": "object"
+          },
+          "explanationByStylist": {
+            "description": "The explanation is the stylist's own text, marked by the server when the outfit was saved (from a stylist answer, or with a pickId whose done choice's explanation it is): only then may it be reported (kind saved_outfit).",
+            "type": "boolean"
+          },
+          "reported": {
+            "description": "The caller reported this outfit's explanation, or the stylist answer or choice it was saved from; false when explanationByStylist is false.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3711,7 +3731,9 @@
           "updatedAt",
           "reasons",
           "weatherSnapshot",
-          "items"
+          "items",
+          "explanationByStylist",
+          "reported"
         ],
         "type": "object"
       },
@@ -4558,6 +4580,19 @@
                 "type": "null"
               }
             ]
+          },
+          "pickId": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The pickId of the generation the outfit comes from, when it has one. The server marks the explanation as the stylist's (explanationByStylist) only when that choice is the caller's, of the last day, done, with an explanation, and the explanation sent is exactly it; otherwise the outfit is saved unmarked. Never fails the save."
           }
         },
         "required": [
@@ -8251,6 +8286,10 @@
               }
             ],
             "description": "A user's message: the state of its answer; null for the stylist's answers"
+          },
+          "reported": {
+            "description": "The caller reported this stylist answer (POST /api/v1/ai-reports), or an outfit saved from it; always false on the user's own messages.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -8260,7 +8299,8 @@
           "createdAt",
           "items",
           "outfit",
-          "replyState"
+          "replyState",
+          "reported"
         ],
         "type": "object"
       },
@@ -8417,6 +8457,639 @@
           "currentPassword",
           "newPassword"
         ]
+      },
+      "AiReportKind": {
+        "description": "What an AI content report (Shikoyat, docs/plan/R4.md) names: stylist_answer (a stylist answer in a conversation, by the message's id), outfit_choice (the stylist's choice among a generation's outfits, by its pickId), saved_outfit (a saved outfit whose explanation the server marked as the stylist's, by the outfit's id), color_profile (the colour profile's current analysis, by the profile's id and its analyzedAt).",
+        "enum": [
+          "stylist_answer",
+          "outfit_choice",
+          "saved_outfit",
+          "color_profile"
+        ],
+        "type": "string"
+      },
+      "AiReportReason": {
+        "description": "The reason the user picked, in the sheet's order: offensive (Haqoratli yoki noo\u2018rin), dangerous (Xavfli maslahat), wrong (Noto\u2018g\u2018ri yoki ma\u2019nosiz), other (Boshqa).",
+        "enum": [
+          "offensive",
+          "dangerous",
+          "wrong",
+          "other"
+        ],
+        "type": "string"
+      },
+      "AiReportRequest": {
+        "additionalProperties": false,
+        "description": "A report names a server-side object; it never carries the reported text, which the server copies itself.",
+        "properties": {
+          "analyzedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "color_profile only, and required there: the analyzedAt of the result the user saw, as the server answered it. Any other kind refuses a value (VALIDATION_ERROR); absent or null is none."
+          },
+          "id": {
+            "description": "The reported object's id: the stylist message's id, the pickId, the saved outfit's id or the colour profile's id.",
+            "maxLength": 64,
+            "minLength": 1,
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AiReportKind"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user's optional note: at most 500 UTF-16 code units after trimming. Empty or null for none. A control character other than a line break is refused (VALIDATION_ERROR, \u201cIzohda ruxsat etilmagan belgi bor.\u201d)."
+          },
+          "reason": {
+            "$ref": "#/components/schemas/AiReportReason"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "AiReport": {
+        "additionalProperties": false,
+        "description": "A stored report, as its author sees it.",
+        "properties": {
+          "createdAt": {
+            "description": "ISO 8601, UTC",
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AiReportKind"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/AiReportReason"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "reason",
+          "createdAt"
+        ],
+        "type": "object"
+      },
+      "AiReportResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "report": {
+            "$ref": "#/components/schemas/AiReport"
+          }
+        },
+        "required": [
+          "report"
+        ],
+        "type": "object"
+      },
+      "AdminAiReportStatus": {
+        "description": "open (Ochiq) until an admin marks it reviewed (Ko\u2018rib chiqildi).",
+        "enum": [
+          "open",
+          "reviewed"
+        ],
+        "type": "string"
+      },
+      "AdminAiReportUser": {
+        "additionalProperties": false,
+        "description": "The reporting user; a report is deleted with its account.",
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null for an account made by phone sign-in (B9), which has no e-mail"
+          },
+          "id": {
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "pattern": "^\\+998[0-9]{9}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The phone number, +998 and 9 digits; null when none."
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "phone"
+        ],
+        "type": "object"
+      },
+      "AdminAiReportRow": {
+        "additionalProperties": false,
+        "description": "A report in the list: no content and no note.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hasNote": {
+            "description": "The user wrote a note (the list never carries it).",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AiReportKind"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/AiReportReason"
+          },
+          "reviewedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was marked reviewed; null while open."
+          },
+          "status": {
+            "$ref": "#/components/schemas/AdminAiReportStatus"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AdminAiReportUser"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "reason",
+          "hasNote",
+          "createdAt",
+          "status",
+          "reviewedAt",
+          "user"
+        ],
+        "type": "object"
+      },
+      "AdminAiReportList": {
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "minimum": 1,
+            "type": "integer"
+          },
+          "pageSize": {
+            "enum": [
+              25
+            ],
+            "type": "integer"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/AdminAiReportRow"
+            },
+            "maxItems": 25,
+            "type": "array"
+          },
+          "total": {
+            "description": "Reports that match the filters, on every page.",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reports",
+          "page",
+          "pageSize",
+          "total"
+        ],
+        "type": "object"
+      },
+      "AdminAiReportReview": {
+        "additionalProperties": false,
+        "description": "The first (and only) review of a report.",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The e-mail of the admin who marked it; null if that admin's record no longer exists."
+          }
+        },
+        "required": [
+          "at",
+          "by"
+        ],
+        "type": "object"
+      },
+      "AdminAiReportStylistAnswer": {
+        "additionalProperties": false,
+        "description": "Stilist javobi, as it was when reported.",
+        "properties": {
+          "answer": {
+            "description": "The stylist answer's text.",
+            "type": "string"
+          },
+          "answeredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "kind": {
+            "const": "stylist_answer",
+            "type": "string"
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user's message the answer answered: the latest message of the user before it in the conversation; null if none."
+          }
+        },
+        "required": [
+          "kind",
+          "answer",
+          "answeredAt",
+          "question"
+        ],
+        "type": "object"
+      },
+      "AdminAiReportOutfitChoice": {
+        "additionalProperties": false,
+        "description": "Stilist tanlovi, as it was when reported.",
+        "properties": {
+          "explanation": {
+            "description": "The stylist's explanation of its choice.",
+            "type": "string"
+          },
+          "generatedAt": {
+            "description": "When the outfits were generated.",
+            "format": "date-time",
+            "type": "string"
+          },
+          "kind": {
+            "const": "outfit_choice",
+            "type": "string"
+          },
+          "occasion": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The generation's occasion (work, wedding, date, travel, casual, other); null for none."
+          }
+        },
+        "required": [
+          "kind",
+          "explanation",
+          "occasion",
+          "generatedAt"
+        ],
+        "type": "object"
+      },
+      "AdminAiReportSavedOutfit": {
+        "additionalProperties": false,
+        "description": "Saqlangan obraz, as it was when reported.",
+        "properties": {
+          "explanation": {
+            "description": "The outfit's stored explanation.",
+            "type": "string"
+          },
+          "kind": {
+            "const": "saved_outfit",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The outfit's name; null for none."
+          },
+          "question": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an outfit saved from a stylist answer that still existed when reported: the user's message it answered; null otherwise."
+          },
+          "source": {
+            "description": "Where the explanation came from: stylist_answer (Stilist javobidan) or outfit_choice (Stilist tanlovidan).",
+            "enum": [
+              "stylist_answer",
+              "outfit_choice"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "explanation",
+          "name",
+          "source",
+          "question"
+        ],
+        "type": "object"
+      },
+      "AdminAiReportColorProfile": {
+        "additionalProperties": false,
+        "description": "Rang profili, as the user saw it: catalog values, as the app answers them. An automatic analysis, not an AI.",
+        "properties": {
+          "analyzedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "cautionColors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "contrastLevel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eyeColor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "hairColor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "kind": {
+            "const": "color_profile",
+            "type": "string"
+          },
+          "neutralColors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "recommendedColors": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "season": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "secondarySeason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "skinTone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "undertone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "season",
+          "secondarySeason",
+          "undertone",
+          "contrastLevel",
+          "skinTone",
+          "hairColor",
+          "eyeColor",
+          "recommendedColors",
+          "neutralColors",
+          "cautionColors",
+          "confidence",
+          "analyzedAt"
+        ],
+        "type": "object"
+      },
+      "AdminAiReportContent": {
+        "description": "The reported content, copied by the server when the report was stored; its kind is the report's.",
+        "oneOf": [
+          {
+            "$ref": "#/components/schemas/AdminAiReportStylistAnswer"
+          },
+          {
+            "$ref": "#/components/schemas/AdminAiReportOutfitChoice"
+          },
+          {
+            "$ref": "#/components/schemas/AdminAiReportSavedOutfit"
+          },
+          {
+            "$ref": "#/components/schemas/AdminAiReportColorProfile"
+          }
+        ]
+      },
+      "AdminAiReport": {
+        "additionalProperties": false,
+        "description": "One report with what the user reported: the one named exception to the panel's rule that no admin answer carries a user's messages, colour profile or other private content (B8). Every text is plain text, never HTML, markdown or links.",
+        "properties": {
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hasNote": {
+            "description": "The user wrote a note (the list never carries it).",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/AiReportKind"
+          },
+          "reason": {
+            "$ref": "#/components/schemas/AiReportReason"
+          },
+          "reviewedAt": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When it was marked reviewed; null while open."
+          },
+          "status": {
+            "$ref": "#/components/schemas/AdminAiReportStatus"
+          },
+          "user": {
+            "$ref": "#/components/schemas/AdminAiReportUser"
+          },
+          "content": {
+            "$ref": "#/components/schemas/AdminAiReportContent"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user's note; null for none."
+          },
+          "review": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AdminAiReportReview"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set once it is reviewed; null while open."
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "reason",
+          "hasNote",
+          "createdAt",
+          "status",
+          "reviewedAt",
+          "user",
+          "note",
+          "content",
+          "review"
+        ],
+        "type": "object"
+      },
+      "AdminAiReportReviewResponse": {
+        "additionalProperties": false,
+        "description": "The report after the review: no content (only opening a report shows it).",
+        "properties": {
+          "report": {
+            "$ref": "#/components/schemas/AdminAiReportRow"
+          },
+          "review": {
+            "$ref": "#/components/schemas/AdminAiReportReview"
+          }
+        },
+        "required": [
+          "report",
+          "review"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -8443,7 +9116,7 @@
   "info": {
     "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked.",
     "title": "ATLAS API",
-    "version": "0.2.2"
+    "version": "0.2.3"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -19963,6 +20636,515 @@
           }
         }
       }
+    },
+    "/api/v1/ai-reports": {
+      "post": {
+        "description": "Reports an AI text the caller was shown (Shikoyat qilish, docs/plan/R4.md); the server copies what was reported in the same transaction, so the report outlives the object. Reportable: one of the caller's stylist answers (not their own messages); the caller's outfit choice when it is done, of the last day and has an explanation; the caller's saved outfit when explanationByStylist is true; the caller's colour profile when analyzedAt is its current analysis. Anything else (missing, another user's, not reportable, an older analyzedAt) is 404 NOT_FOUND, the same for each. A report of an AI text the caller already reported answers 200 with that report and changes nothing, whatever its reason and note; a saved outfit's explanation is the same AI text as the answer or choice it was saved from, both ways. A new report (201) counts against 10 an hour and 20 a Tashkent day per user (429 RATE_LIMITED); repeats and refusals do not count. Needs no AI: accepted while the AI switches are off and beyond the AI quotas.",
+        "operationId": "reportAiContent",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AiReportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiReportResponse"
+                }
+              }
+            },
+            "description": "The caller's earlier report of the same AI text; nothing changed"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AiReportResponse"
+                }
+              }
+            },
+            "description": "The report, stored now"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND (\u201cShikoyat qilinadigan javob topilmadi.\u201d: not one of the caller's reportable AI texts now)",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED (10 new reports an hour or 20 a Tashkent day)",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "x-error-codes": [
+              "MAINTENANCE"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Report an AI answer, outfit explanation or colour profile result",
+        "tags": [
+          "aiReports"
+        ]
+      }
+    },
+    "/api/admin/v1/ai-reports": {
+      "get": {
+        "description": "The users' AI content reports (Shikoyatlar, docs/plan/R4.md), filtered by status and kind. The rows carry no content and no note: open one report to see them. Either role.",
+        "operationId": "listAdminAiReports",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "enum": [
+                "open",
+                "reviewed",
+                "all"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only reports of this kind; leave it out for every kind.",
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/AiReportKind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAiReportList"
+                }
+              }
+            },
+            "description": "A page of reports"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: VALIDATION_ERROR",
+            "x-error-codes": [
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "AI content reports, newest first, 25 a page",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
+    },
+    "/api/admin/v1/ai-reports/{id}": {
+      "get": {
+        "description": "The report with the content the user reported, as it was when reported. Each opening is audited (ai_report.opened, the user as the target, the report's id and kind as details) in the same transaction. Either role.",
+        "operationId": "getAdminAiReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAiReport"
+                }
+              }
+            },
+            "description": "The report"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "One AI content report with its content (audited)",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
+    },
+    "/api/admin/v1/ai-reports/{id}/review": {
+      "post": {
+        "description": "Marks the report reviewed (Ko\u2018rib chiqildi) and audits it (ai_report.reviewed, the user as the target, the report's id and kind as details). A report already reviewed, by this or another admin, answers 200 with that first review and nothing is written; there is no reopening. Limited to 120 an hour per admin (429); every attempt that reaches a report counts (404 and repeats included), the gate's own refusals (400 for a malformed request, 403) do not. Either role.",
+        "operationId": "reviewAdminAiReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminAiReportReviewResponse"
+                }
+              }
+            },
+            "description": "The report, reviewed"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "Mark an AI content report reviewed",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "admin"
+      }
     }
   },
   "tags": [
@@ -19972,6 +21154,10 @@
     {
       "name": "admin",
       "description": "The admin panel's API (docs/plan/B8.md): its own accounts and sessions, never a user's. Not part of the mobile app's client."
+    },
+    {
+      "description": "AI content reports (Shikoyat, docs/plan/R4.md): a user reports a stylist answer, the stylist's outfit choice, a saved outfit's stylist explanation or the colour profile result.",
+      "name": "aiReports"
     },
     {
       "name": "auth"

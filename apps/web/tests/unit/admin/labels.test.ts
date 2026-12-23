@@ -3,6 +3,10 @@ import path from 'path'
 import { describe, expect, it } from 'vitest'
 import {
   ADMIN_STATUS_LABELS,
+  AI_REPORT_KIND_LABELS,
+  AI_REPORT_REASON_LABELS,
+  AI_REPORT_SOURCE_LABELS,
+  AI_REPORT_STATUS_LABELS,
   AUDIT_ACTION_LABELS,
   AI_ERROR_LABELS,
   AI_PART_LABELS,
@@ -65,6 +69,21 @@ describe('the panel names every value the contract sends', () => {
   })
   it('audit actions', () => {
     expect(Object.keys(AUDIT_ACTION_LABELS).sort()).toEqual([...enumOf('AdminAuditAction')].sort())
+    // Shikoyatlar (docs/plan/R4.md: Audit)
+    expect(AUDIT_ACTION_LABELS['ai_report.opened']).toBe('Shikoyat ko‘rildi')
+    expect(AUDIT_ACTION_LABELS['ai_report.reviewed']).toBe('Shikoyat ko‘rib chiqildi')
+  })
+  it('AI content reports: kinds, reasons (in the sheet’s order), statuses and a saved outfit’s source (docs/plan/R4.md)', () => {
+    expect(AI_REPORT_KIND_LABELS).toEqual({ stylist_answer: 'Stilist javobi', outfit_choice: 'Stilist tanlovi', saved_outfit: 'Saqlangan obraz', color_profile: 'Rang profili' })
+    expect(Object.keys(AI_REPORT_KIND_LABELS)).toEqual(enumOf('AiReportKind'))
+    expect(Object.values(AI_REPORT_REASON_LABELS)).toEqual(['Haqoratli yoki noo‘rin', 'Xavfli maslahat', 'Noto‘g‘ri yoki ma’nosiz', 'Boshqa'])
+    expect(Object.keys(AI_REPORT_REASON_LABELS)).toEqual(enumOf('AiReportReason'))
+    expect(AI_REPORT_STATUS_LABELS).toEqual({ open: 'Ochiq', reviewed: 'Ko‘rib chiqildi' })
+    expect(Object.keys(AI_REPORT_STATUS_LABELS)).toEqual(enumOf('AdminAiReportStatus'))
+    expect(AI_REPORT_SOURCE_LABELS).toEqual({ stylist_answer: 'Stilist javobidan', outfit_choice: 'Stilist tanlovidan' })
+    expect(Object.keys(AI_REPORT_SOURCE_LABELS)).toEqual(schemas.AdminAiReportSavedOutfit.properties.source.enum)
+    // the content's shapes are one per kind, in the kinds' order
+    expect(schemas.AdminAiReportContent.oneOf.map((s: { $ref: string }) => schemas[s.$ref.split('/').pop()!].properties.kind.const)).toEqual(enumOf('AiReportKind'))
   })
   it('AI parts, in the order of the charts', () => {
     expect(Object.keys(AI_PART_LABELS)).toEqual(schemas.AdminAiPart.properties.feature.enum)

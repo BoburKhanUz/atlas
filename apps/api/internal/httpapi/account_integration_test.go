@@ -1762,7 +1762,7 @@ func TestEveryTableThatReferencesAUserIsDeletedWithIt(t *testing.T) {
 			t.Errorf("%s (%s) would block or outlive the deletion of its user: ON DELETE %q", r.Table, r.Name, r.OnDelete)
 		}
 	}
-	for _, table := range []string{`"WardrobeItem"`, `"WardrobeImage"`, `"Outfit"`, `"AiConversation"`, `"AiMessage"`, `"ColorProfile"`, `"Session"`, `"LegalConsent"`, `"PasswordResetToken"`} {
+	for _, table := range []string{`"WardrobeItem"`, `"WardrobeImage"`, `"Outfit"`, `"AiConversation"`, `"AiMessage"`, `"ColorProfile"`, `"Session"`, `"LegalConsent"`, `"PasswordResetToken"`, `"AiReport"`} {
 		if !tables[table] {
 			t.Errorf("%s is not among the tables deleted with a user: %v", table, tables)
 		}

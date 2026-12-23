@@ -11,6 +11,7 @@ export 'package:atlas_api/src/serializers.dart';
 export 'package:atlas_api/src/model/date.dart';
 
 export 'package:atlas_api/src/api/account_api.dart';
+export 'package:atlas_api/src/api/ai_reports_api.dart';
 export 'package:atlas_api/src/api/auth_api.dart';
 export 'package:atlas_api/src/api/legal_api.dart';
 export 'package:atlas_api/src/api/media_api.dart';
@@ -21,6 +22,11 @@ export 'package:atlas_api/src/api/stylist_api.dart';
 export 'package:atlas_api/src/api/wardrobe_api.dart';
 export 'package:atlas_api/src/api/weather_api.dart';
 
+export 'package:atlas_api/src/model/ai_report.dart';
+export 'package:atlas_api/src/model/ai_report_kind.dart';
+export 'package:atlas_api/src/model/ai_report_reason.dart';
+export 'package:atlas_api/src/model/ai_report_request.dart';
+export 'package:atlas_api/src/model/ai_report_response.dart';
 export 'package:atlas_api/src/model/app_features.dart';
 export 'package:atlas_api/src/model/app_landing_response.dart';
 export 'package:atlas_api/src/model/app_maintenance.dart';

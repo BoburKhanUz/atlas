@@ -85,7 +85,7 @@ func (q *Queries) LockCalendarDayOutfit(ctx context.Context, arg LockCalendarDay
 }
 
 const outfitsOfUserByID = `-- name: OutfitsOfUserByID :many
-SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt" FROM "Outfit" WHERE "userId" = $1 AND "id" = ANY($2::text[])
+SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt", "stylistSource", "stylistSourceId" FROM "Outfit" WHERE "userId" = $1 AND "id" = ANY($2::text[])
 `
 
 type OutfitsOfUserByIDParams struct {
@@ -116,6 +116,8 @@ func (q *Queries) OutfitsOfUserByID(ctx context.Context, arg OutfitsOfUserByIDPa
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.SavedAt,
+			&i.StylistSource,
+			&i.StylistSourceId,
 		); err != nil {
 			return nil, err
 		}

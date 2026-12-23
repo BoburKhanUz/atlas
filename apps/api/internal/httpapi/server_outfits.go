@@ -266,6 +266,9 @@ func (s *Server) SaveOutfit(ctx context.Context, request contract.SaveOutfitRequ
 	if explanation, err := body.Explanation.Get(); err == nil {
 		in.Explanation = &explanation
 	}
+	if pickID, err := body.PickId.Get(); err == nil {
+		in.PickID = &pickID
+	}
 	saved, err := s.s.Outfits.Save(ctx, id.UserID, in)
 	if err != nil {
 		return nil, outfitError(err)
@@ -341,6 +344,7 @@ func (s *Server) GetOutfit(ctx context.Context, request contract.GetOutfitReques
 		ID: row.ID, UserID: row.UserID, Name: row.Name, Occasion: row.Occasion, WeatherSnapshot: outfit.Weather, Score: row.Score,
 		ReasonsJSON: row.ReasonsJSON, Explanation: row.Explanation, IsSaved: row.IsSaved, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
 		Reasons: outfit.Reasons, Items: make([]outfitDetailItemBody, 0, len(outfit.Garments)),
+		ExplanationByStylist: outfit.StylistSource != nil, Reported: outfit.Reported,
 	}
 	for _, g := range outfit.Garments {
 		item := outfitDetailItemBody{ID: g.ID, Role: g.Role, WardrobeItemID: g.WardrobeItemID}
@@ -488,6 +492,11 @@ type outfitDetailBody struct {
 	UpdatedAt       string                 `json:"updatedAt"`
 	Reasons         []string               `json:"reasons"`
 	Items           []outfitDetailItemBody `json:"items"`
+	// ExplanationByStylist: the server marked the explanation as the
+	// stylist's own text; Reported: the user reported that text
+	// (docs/plan/R4.md).
+	ExplanationByStylist bool `json:"explanationByStylist"`
+	Reported             bool `json:"reported"`
 }
 
 type outfitDetailItemBody struct {

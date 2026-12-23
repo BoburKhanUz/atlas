@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/ai_report/domain/ai_report.dart';
+import '../../../core/ai_report/presentation/ai_report_action.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
@@ -113,6 +115,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
           if (mounted) unawaited(c.refresh());
         },
         onImageExpired: s.conversationId == null ? null : () => unawaited(c.refresh()),
+        onReported: c.answerReported,
+        onReportGone: () => unawaited(c.answerGone()),
         onRetry: on ? (id) => unawaited(c.retry(id)) : null,
         onSuggest: on
             ? (q) => _draft.value = TextEditingValue(
@@ -288,10 +292,18 @@ class _Messages extends StatelessWidget {
     required this.onSave,
     required this.onOpenOutfit,
     required this.onImageExpired,
+    required this.onReported,
+    required this.onReportGone,
     required this.onRetry,
     required this.onSuggest,
   });
   final ChatState state;
+
+  /// The user reported the answer (by its id): it shows the mark.
+  final ValueChanged<String> onReported;
+
+  /// A report found its answer gone: the conversation is read again.
+  final VoidCallback onReportGone;
 
   /// "Qayta urinish" on the failed last message (by its id). Null:
   /// disabled (the stylist is switched off).
@@ -341,6 +353,23 @@ class _Messages extends StatelessWidget {
             onSave: (s.answerSave?.running ?? false) && s.answerSave?.messageId != m.id ? null : () => onSave(m.id!),
             onOpen: onOpenOutfit,
             onImageExpired: onImageExpired,
+          ),
+        // Every stored answer of the stylist, after its clothes; never the
+        // user's own messages, the typing state or "Javob olinmadi".
+        if (m.reportable)
+          () => Padding(
+            // Lined up with the bubble, past the sparkle.
+            padding: const EdgeInsetsDirectional.only(start: _avatar + AtlasSpacing.xs, bottom: AtlasSpacing.xs),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: AiReportAction(
+                target: AiReportTarget.stylistAnswer(m.id!),
+                reported: m.reported,
+                keyPrefix: 'chat.answer.${m.id}',
+                onSent: () => onReported(m.id!),
+                onGone: onReportGone,
+              ),
+            ),
           ),
       ],
       if (s.pending case final pending?)

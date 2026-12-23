@@ -31,6 +31,11 @@ class ColorProfileViewState {
 }
 
 class ColorProfileController extends Notifier<ColorProfileViewState> {
+  /// The analyses (by `analyzedAt`) reported from this run of the app: a
+  /// read the server answered before a report was stored still shows the
+  /// mark.
+  final _reported = <DateTime>{};
+
   @override
   ColorProfileViewState build() {
     ref.watch(authStateProvider.select((s) => s.user?.id));
@@ -64,19 +69,44 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
       final f = failureOf(error, stack);
       if (!ref.mounted) return;
       AppLog.info('colour profile not deleted: ${f.describe()}');
-      state = ColorProfileViewState(status: ColorProfileStatus.ready, current: before, failure: f);
+      // Marked again: a report may have been sent while it ran.
+      state = ColorProfileViewState(status: ColorProfileStatus.ready, current: _marked(before), failure: f);
     }
   }
 
   /// The server's current state (after an analysis or a check).
   void replace(ColorProfileState current) =>
-      state = ColorProfileViewState(status: ColorProfileStatus.ready, current: current);
+      state = ColorProfileViewState(status: ColorProfileStatus.ready, current: _marked(current));
+
+  /// The user reported the result analysed at [analyzedAt] ("Shikoyat
+  /// yuborildi"): the mark shows while that result is the current one.
+  void reported(DateTime analyzedAt) {
+    _reported.add(analyzedAt);
+    final s = state;
+    state = ColorProfileViewState(
+      status: s.status,
+      current: _marked(s.current),
+      failure: s.failure,
+      deleting: s.deleting,
+    );
+  }
+
+  /// A report found the result gone or replaced (NOT_FOUND: deleted or
+  /// analysed again, for example on another phone): it is read again.
+  Future<void> reportGone() => refresh();
+
+  /// [current] with the analysis reported here marked.
+  ColorProfileState? _marked(ColorProfileState? current) => switch (current) {
+    Analysed(:final profile, :final disclaimer) when !profile.reported && _reported.contains(profile.analyzedAt) =>
+      Analysed(profile.withReported(), disclaimer),
+    _ => current,
+  };
 
   Future<void> _load() async {
     try {
       final c = await ref.read(colorProfileRepositoryProvider).current();
       if (!ref.mounted) return;
-      state = ColorProfileViewState(status: ColorProfileStatus.ready, current: c);
+      state = ColorProfileViewState(status: ColorProfileStatus.ready, current: _marked(c));
     } catch (error, stack) {
       final f = failureOf(error, stack);
       if (!ref.mounted) return;

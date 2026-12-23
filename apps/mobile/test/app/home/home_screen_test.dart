@@ -232,6 +232,29 @@ void main() {
       expect(c.read(generateControllerProvider).today!.outfits.first.tempId, 't1', reason: 'no reordering');
     });
 
+    // Home's card shows the outfit's pictures, never a text: nothing the AI
+    // wrote is there to report (docs/plan/R4.md).
+    testWidgets('Home never offers "Shikoyat qilish", before or after the stylist\'s choice', (tester) async {
+      final (h, c) = await pumpHome(
+        tester,
+        before: (h) {
+          h.backend.script(homeGenerate, [JsonReply(200, generateJson()), JsonReply(200, generateJson(pickId: 'p1'))]);
+          h.backend.script(P.pick('p1'), [
+            JsonReply(200, pickJson('done', tempId: 't2', explanation: 'Ikkinchisi mosroq.')),
+          ]);
+        },
+      );
+      expect(find.byKey(const Key('home.today')), findsOneWidget);
+      expect(find.text('Shikoyat qilish', skipOffstage: false), findsNothing, reason: 'Home\'s own outfit');
+      unawaited(c.read(generateControllerProvider.notifier).generate());
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 2));
+      await settle(tester);
+      expect(h.backend.calls(P.pick('p1')), 1);
+      expect(c.read(generateControllerProvider).today!.chosenTempId, 't2', reason: 'the choice is on Home');
+      expect(find.text('Shikoyat qilish', skipOffstage: false), findsNothing, reason: 'with the stylist\'s choice');
+    });
+
     testWidgets('an occasion chosen earlier is not sent with today\'s outfit', (tester) async {
       final (h, c) = await pumpHome(tester, items: 0);
       c.read(generateControllerProvider.notifier).chooseOccasion('wedding');

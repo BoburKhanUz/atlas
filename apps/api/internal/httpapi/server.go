@@ -9,6 +9,7 @@ import (
 
 	"lookly/internal/accounts"
 	"lookly/internal/admin"
+	"lookly/internal/aireports"
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
 	"lookly/internal/appversion"
@@ -43,6 +44,8 @@ type Services struct {
 	Stylist  *stylist.Service
 	Colors   *color.Service
 	Reports  *clienterrors.Service
+	// AiReports takes the users' reports of AI content (Shikoyat qilish).
+	AiReports *aireports.Service
 	// Settings reads the values the owner edits in the admin panel: the
 	// support contacts (GetAppSupport), the store links (GetAppLanding) and
 	// the monthly AI budget.
@@ -51,6 +54,9 @@ type Services struct {
 	Admin *admin.Auth
 	// AdminUsers blocks, unblocks and deletes users for the admin panel.
 	AdminUsers *admin.UserActions
+	// AdminAiReports lists, opens and reviews the AI content reports
+	// (Shikoyatlar).
+	AdminAiReports *admin.AiReports
 	// AdminAI computes the admin panel's AI centre.
 	AdminAI *admin.AICentreService
 	// AdminDashboard computes the admin panel's dashboard.

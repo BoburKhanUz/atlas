@@ -64,7 +64,7 @@ without giving it. Encryption in transit applies to all rows (see the end).
 | Audio, Files and docs, Contacts | No | — | — | — | No such permissions or features |
 | Calendar → Calendar events | No | — | — | — | The outfit calendar is the app's own data, not the phone's calendar. **egasi tekshirsin** |
 | **App activity → App interactions** | Yes | No | Analytics | Required | Active days (one row per day used, kept 62 days); outfit requests (time, occasion, number of variants) |
-| **App activity → Other user-generated content** | Yes | Catalog attributes of clothes go to OpenAI: per the decision above | App functionality | Optional | Wardrobe attributes (AI-found and corrected), saved outfits and their names, calendar plans and "Kiydim" marks |
+| **App activity → Other user-generated content** | Yes | Catalog attributes of clothes go to OpenAI: per the decision above | App functionality | Optional | Wardrobe attributes (AI-found and corrected), saved outfits and their names, calendar plans and "Kiydim" marks; AI content reports ("Shikoyat qilish", R4): the reason, the optional note and a copy of the reported AI text or colour result, sent to no AI provider or third party, deleted with the account or a year after review |
 | App activity → In-app search history, Installed apps, Other actions | No | — | — | — | |
 | Web browsing | No | — | — | — | |
 | **App info and performance → Crash logs** | Yes | No | Analytics (app stability) | Required (no switch in the app) | Dart errors and Android crashes/ANRs to our server only (`POST /api/v1/client-errors`); scrubbed (e-mails, tokens, URL queries removed), no user id; stored without the stack for 90 days |

@@ -98,6 +98,22 @@ type AiMessage struct {
 	AskedAt        *time.Time
 }
 
+type AiReport struct {
+	ID          string
+	UserId      string
+	Kind        string
+	ObjectId    string
+	SubjectKind string
+	SubjectId   string
+	SubjectAt   *time.Time
+	Reason      string
+	Note        *string
+	Content     []byte
+	CreatedAt   time.Time
+	ReviewedAt  *time.Time
+	ReviewedBy  *string
+}
+
 type AiUsage struct {
 	ID        string
 	UserId    string
@@ -201,6 +217,8 @@ type Outfit struct {
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
 	SavedAt         *time.Time
+	StylistSource   *string
+	StylistSourceId *string
 }
 
 type OutfitDay struct {

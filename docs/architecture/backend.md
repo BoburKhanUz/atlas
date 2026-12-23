@@ -720,6 +720,33 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   tone, undertone, hair and eye colour, in one transaction. Refusals:
   `PHOTO_QUALITY_TOO_LOW` (with the reason), `SKIN_NOT_VISIBLE`, `INVALID_IMAGE`,
   `IMAGE_DIMENSIONS`. DELETE removes the profile and those values.
+- **AI content reports** (`aireports.Service`, `POST /api/v1/ai-reports`, R4,
+  `docs/plan/R4.md`): a user reports a stylist answer, the stylist's choice, a saved
+  outfit whose explanation is the stylist's, or the colour profile, with one of four
+  reasons and a note of at most 500 UTF-16 code units (trimmed; only spaces is none; no
+  control character but the line break). The report names a server object, never text
+  from the app: the server finds the object among the user's own (one `NOT_FOUND`
+  message for anything else) and stores a copy of what the user saw in `AiReport.content`
+  (the answer and the question before it; the choice's text, occasion and time; the
+  outfit's explanation, name, source and question; the colour result's 12 values), so
+  the admin's view outlives the day-old choice text and a deleted outfit or profile.
+  - *One report per AI text per user*: the subject key (`AiReport_subject_key`, user,
+    subject kind, subject id and, for the colour profile, the analysis time, `NULLS NOT
+    DISTINCT`). A saved outfit's subject is the answer or choice its text came from, so
+    both share one report. A repeat answers 200 with the stored report and counts
+    nothing.
+  - *Limits*: 10 new reports an hour and 20 a Tashkent day per user, counted from the
+    user's own rows under the user's row lock (so two reports at once are counted
+    once); past either, `RATE_LIMITED` with `Retry-After` until the earliest moment a
+    new one would pass. Repeats and refusals do not count. No AI is called and the AI
+    switches do not apply.
+  - *Marks*: the save marks an outfit's explanation as the stylist's
+    (`Outfit."stylistSource"`, `"stylistSourceId"`) when it comes from "Obraz sifatida
+    saqlash" or names a done choice (`pickId`) whose text it equals; the migration marked
+    the earlier ones saved from answers. Conversation messages, the outfit page and the
+    colour profile carry `reported`; the outfit page carries `explanationByStylist`.
+  - The log line `ai content reported` holds the report's id and kind only.
+  - The body's `id`, like a save's `pickId`, may not hold U+0000 (`VALIDATION_ERROR`).
 - **Client error reports** (`clienterrors.Service`, `POST /api/v1/client-errors`, no
   session): 1 to 10 reports per request, each one `client error` line in the log at
   level ERROR, its texts scrubbed (e-mail addresses, Bearer values, JWTs, URL queries,
@@ -780,6 +807,20 @@ Built in stage B6 (`docs/plan/B6.md`). No AI provider is called inside a request
   checked in the deletion's transaction with the admin's row locked (which must still
   be an enabled Super Admin's), and reuses the account deletion. Each action counts
   against `UserActionsPerAdmin` and is audited in its own transaction.
+- **AI content reports** (`admin.AiReports`, `/api/admin/v1/ai-reports...`, both roles,
+  R4): the list (25 a page, newest first, open by default, reviewed or all, by kind,
+  with the total, read in one snapshot) carries the user's e-mail or number, the
+  reason and whether there is a note, never the note or the content. Opening one report
+  (`GET .../{id}`) is the panel's **one named exception to its privacy rule**: it shows
+  the note and the copy of what the user sent for review, and is audited
+  (`ai_report.opened`) in the read's transaction, so a report whose opening cannot be
+  written is not shown; the privacy scan of every admin read names this operation as
+  its only exception. The review (`POST .../{id}/review`) marks the report once
+  (`ai_report.reviewed`), at the database clock; a repeat by any admin keeps the first
+  mark and writes nothing, and its answer is the row and the mark without content. Reviews count
+  against `AiReportReviewsPerAdmin` (120 an hour per admin, a 404 and a repeat
+  included). The entries' target is the user and their details the report's id and
+  kind only. The reviewer's e-mail shows while their admin record exists.
 - **Dashboard and statistics** (`admin.DashboardService`, `admin.StatisticsService`,
   B8.5): counts per period (today, 7 or 30 Tashkent days) with the period before, from
   the rows' creation times, `UserActiveDay` and `OutfitGeneration`; wardrobe and outfit
@@ -965,7 +1006,10 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
     when, whose, the occasion and how many candidates; no text),
     `00007_dashboard_indexes.sql` (the period counts), `00008_active_days_saved_at.sql`
     (`UserActiveDay`, one row per user and Tashkent day; `Outfit."savedAt"`) and
-    `00009_feedback_index.sql`. Each migration's header says what it adds and why.
+    `00009_feedback_index.sql`. R4 adds `00018_ai_report.sql` (`AiReport`, deleted
+    with its user; the outfit's stylist mark and its backfill). Accepted: `Outfit` is
+    locked during the backfill (ACCESS EXCLUSIVE until the commit); fine at today's data
+    size. Each migration's header says what it adds and why.
 - **Schema equality**: `migrations/schema_integration_test.go` applies Prisma's
   migrations (the test data above; `prisma_history_test.go` holds them to
   `PrismaHistory`) and the Go baseline to two fresh databases and compares their catalogs:
@@ -1007,7 +1051,8 @@ migrations. Prisma changed the schema until then; its migrations are kept as tes
 
   It also deletes active days older than 62 Tashkent days (B8.5, the dashboard's
   active users), the admin panel's old records (B8.7: audit entries after 2 years, AI
-  call records after 13 months, client error reports after 90 days (P1.3), admin
+  call records after 13 months, client error reports after 90 days (P1.3), AI content
+  reports a year after their review (R4; open ones stay until reviewed), admin
   sessions 30 days after they were revoked or
   expired, the sessions with `SKIP LOCKED`, every cutoff on the UTC clock), clears the
   stylist's ended outfit choice from generation records older than a day (B12 part 2,

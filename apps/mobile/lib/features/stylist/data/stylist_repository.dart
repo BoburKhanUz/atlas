@@ -96,6 +96,7 @@ class StylistRepository {
               _ when m.replyState != null => ReplyState.answered,
               _ => null,
             },
+            reported: m.reported,
           ),
       ],
     );

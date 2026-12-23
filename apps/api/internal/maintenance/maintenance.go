@@ -2,8 +2,9 @@
 // (the worker runs Cleanup hourly). The rules are the manual Node script's
 // (docs/architecture/sessions.md "Operations"), plus expired idempotency keys,
 // weather cache rows, rate-limit windows, old active days, SMS and e-mail
-// codes a day after they expired (docs/plan/B9.md, B9-email.md) and the admin panel's old records
-// (docs/plan/B8.md); the queries are in
+// codes a day after they expired (docs/plan/B9.md, B9-email.md), the admin panel's old records
+// (docs/plan/B8.md) and AI content reports a year after their review
+// (docs/plan/R4.md); the queries are in
 // internal/store/queries.
 package maintenance
 
@@ -43,6 +44,7 @@ type Report struct {
 	OldAICalls                  int64
 	OldClientErrors             int64
 	OldOutfitPicksCleared       int64
+	OldAiReports                int64
 	EndedAdminSessions          int64
 }
 
@@ -64,6 +66,7 @@ func (r Report) LogValue() slog.Value {
 		slog.Int64("oldAICalls", r.OldAICalls),
 		slog.Int64("oldClientErrors", r.OldClientErrors),
 		slog.Int64("oldOutfitPicksCleared", r.OldOutfitPicksCleared),
+		slog.Int64("oldAiReports", r.OldAiReports),
 		slog.Int64("endedAdminSessions", r.EndedAdminSessions),
 	)
 }
@@ -160,6 +163,10 @@ func (s *Service) Cleanup(ctx context.Context) (Report, error) {
 			}},
 			{"clear old outfit choices", func() (err error) {
 				r.OldOutfitPicksCleared, err = q.ClearOldOutfitPicks(ctx)
+				return err
+			}},
+			{"delete old AI content reports", func() (err error) {
+				r.OldAiReports, err = q.DeleteOldAiReports(ctx)
 				return err
 			}},
 			{"delete ended admin sessions", func() (err error) {

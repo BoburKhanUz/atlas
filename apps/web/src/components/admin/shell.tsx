@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useRef, useState, type FormEvent,
 import Link from 'next/link'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useTranslations } from 'next-intl'
-import { Activity, ArrowLeft, Bot, Bug, ChartLine, UserCog, FileText, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
+import { Activity, ArrowLeft, Bot, Bug, ChartLine, UserCog, FileText, Flag, Settings, Images, KeyRound, LayoutGrid, LogOut, Menu, Search, ShieldCheck, Shirt, Users, X, type LucideIcon } from 'lucide-react'
 import { adminMe, adminSend, onSessionEnded, errorText } from '@/lib/admin/api'
 import { mayLeave } from '@/lib/admin/leave-guard'
 import { ROLE_LABELS } from '@/lib/admin/labels'
@@ -30,6 +30,7 @@ const NAV: NavItem[] = [
   { href: '/admin/wardrobe', key: 'wardrobe', icon: Shirt },
   { href: '/admin/outfits', key: 'outfits', icon: Images },
   { href: '/admin/ai', key: 'ai', icon: Bot },
+  { href: '/admin/reports', key: 'reports', icon: Flag },
   { href: '/admin/errors', key: 'clientErrors', icon: Bug },
 ]
 // Obuna va to‘lovlar comes here with B11; until then it is not shown (docs/plan/W3.md).

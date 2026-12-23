@@ -162,6 +162,8 @@ class OutfitDetail {
     required this.reasons,
     required this.weatherSnapshot,
     required this.items,
+    this.explanationByStylist = false,
+    this.reported = false,
   });
 
   final String id;
@@ -173,6 +175,15 @@ class OutfitDetail {
   /// 0–100, rounded by the server.
   final int? score;
   final String? explanation;
+
+  /// The server marked [explanation] as the stylist's own text when the
+  /// outfit was saved (from a stylist answer, or from the stylist's choice
+  /// with its exact text): only then may the user report it.
+  final bool explanationByStylist;
+
+  /// The user reported this explanation, or the answer or choice it came
+  /// from ("Shikoyat yuborildi").
+  final bool reported;
   final bool isSaved;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -196,6 +207,25 @@ class OutfitDetail {
     reasons: reasons,
     weatherSnapshot: weatherSnapshot,
     items: items,
+    explanationByStylist: explanationByStylist,
+    reported: reported,
+  );
+
+  /// This outfit with its explanation reported by the user.
+  OutfitDetail withReported() => OutfitDetail(
+    id: id,
+    name: name,
+    occasion: occasion,
+    score: score,
+    explanation: explanation,
+    isSaved: isSaved,
+    createdAt: createdAt,
+    updatedAt: updatedAt,
+    reasons: reasons,
+    weatherSnapshot: weatherSnapshot,
+    items: items,
+    explanationByStylist: explanationByStylist,
+    reported: true,
   );
 
   @override
@@ -206,6 +236,8 @@ class OutfitDetail {
       other.occasion == occasion &&
       other.score == score &&
       other.explanation == explanation &&
+      other.explanationByStylist == explanationByStylist &&
+      other.reported == reported &&
       other.isSaved == isSaved &&
       other.createdAt == createdAt &&
       other.updatedAt == updatedAt &&
@@ -220,6 +252,8 @@ class OutfitDetail {
     occasion,
     score,
     explanation,
+    explanationByStylist,
+    reported,
     isSaved,
     createdAt,
     updatedAt,
@@ -330,6 +364,7 @@ class NewOutfit {
     this.reasons,
     this.explanation,
     this.isSaved,
+    this.pickId,
   });
 
   /// The wardrobe items with their roles.
@@ -343,6 +378,11 @@ class NewOutfit {
   final String? explanation;
   final bool? isSaved;
 
+  /// The stylist's choice of the generation the outfit comes from, when it
+  /// has one: the server then marks [explanation] as the stylist's when it
+  /// is exactly the choice's text (never failing the save otherwise).
+  final String? pickId;
+
   @override
   bool operator ==(Object other) =>
       other is NewOutfit &&
@@ -352,7 +392,8 @@ class NewOutfit {
       other.score == score &&
       sameList(other.reasons, reasons) &&
       other.explanation == explanation &&
-      other.isSaved == isSaved;
+      other.isSaved == isSaved &&
+      other.pickId == pickId;
 
   @override
   int get hashCode => Object.hash(
@@ -363,6 +404,7 @@ class NewOutfit {
     reasons == null ? null : Object.hashAll(reasons!),
     explanation,
     isSaved,
+    pickId,
   );
 
   @override

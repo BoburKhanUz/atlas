@@ -23,6 +23,7 @@ func AuditActions() []string {
 		ActionAdded, ActionInviteResent, ActionInviteAccepted,
 		ActionBudgetWarningSent, ActionSettingChanged,
 		ActionUserBlocked, ActionUserUnblocked, ActionUserDeleted, ActionUserCardOpened,
+		ActionAiReportOpened, ActionAiReportReviewed,
 	}
 }
 

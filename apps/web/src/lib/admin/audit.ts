@@ -1,7 +1,7 @@
 import { createTranslator } from 'next-intl'
 import uzMessages from '../../../messages/uz.json'
 import { formatUsd, monthName } from './format'
-import { BLOCK_REASON_LABELS, ROLE_LABELS, type AuditAction } from './labels'
+import { AI_REPORT_KIND_LABELS, BLOCK_REASON_LABELS, ROLE_LABELS, type AuditAction } from './labels'
 import type { AuditEntry } from './types'
 
 /**
@@ -98,6 +98,10 @@ export function auditDetails(action: AuditAction, details: Record<string, unknow
 
   if (action === 'admin.sign_in_failed' && 'reason' in rest) lines.push(label(SIGN_IN_FAILURE, take('reason')))
   if (action === 'user.blocked' && 'reason' in rest) lines.push(`Sabab: ${label(BLOCK_REASON_LABELS, take('reason'))}`)
+  if (action === 'ai_report.opened' || action === 'ai_report.reviewed') {
+    if ('kind' in rest) lines.push(`Turi: ${label(AI_REPORT_KIND_LABELS, take('kind'))}`)
+    if ('id' in rest) lines.push(`Shikoyat: ${shown(take('id'))}`)
+  }
   if ('note' in rest) {
     const note = take('note')
     if (note !== null) lines.push(`Izoh: ${shown(note)}`)

@@ -132,11 +132,12 @@ func (q *Queries) GarmentsOfOutfits(ctx context.Context, arg GarmentsOfOutfitsPa
 
 const insertOutfit = `-- name: InsertOutfit :one
 INSERT INTO "Outfit" ("id", "userId", "name", "occasion", "weatherSnapshot", "score", "reasonsJson", "explanation", "isSaved",
-                      "savedAt", "createdAt", "updatedAt")
+                      "savedAt", "createdAt", "updatedAt", "stylistSource", "stylistSourceId")
 VALUES ($1, $2, $3, $4, $5, $6,
         $7, $8, $9,
-        CASE WHEN $9::boolean THEN atlas_now() AT TIME ZONE 'UTC' END, atlas_now(), atlas_now())
-RETURNING id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt"
+        CASE WHEN $9::boolean THEN atlas_now() AT TIME ZONE 'UTC' END, atlas_now(), atlas_now(),
+        $10, $11)
+RETURNING id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt", "stylistSource", "stylistSourceId"
 `
 
 type InsertOutfitParams struct {
@@ -149,8 +150,12 @@ type InsertOutfitParams struct {
 	ReasonsJson     string
 	Explanation     *string
 	IsSaved         bool
+	StylistSource   *string
+	StylistSourceID *string
 }
 
+// stylist_source and stylist_source_id: the mark that the explanation is
+// the stylist's own text (docs/plan/R4.md), set by the server only.
 func (q *Queries) InsertOutfit(ctx context.Context, arg InsertOutfitParams) (Outfit, error) {
 	row := q.db.QueryRow(ctx, insertOutfit,
 		arg.ID,
@@ -162,6 +167,8 @@ func (q *Queries) InsertOutfit(ctx context.Context, arg InsertOutfitParams) (Out
 		arg.ReasonsJson,
 		arg.Explanation,
 		arg.IsSaved,
+		arg.StylistSource,
+		arg.StylistSourceID,
 	)
 	var i Outfit
 	err := row.Scan(
@@ -177,6 +184,8 @@ func (q *Queries) InsertOutfit(ctx context.Context, arg InsertOutfitParams) (Out
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SavedAt,
+		&i.StylistSource,
+		&i.StylistSourceId,
 	)
 	return i, err
 }
@@ -352,7 +361,7 @@ func (q *Queries) LinksOfOutfit(ctx context.Context, arg LinksOfOutfitParams) ([
 }
 
 const listOutfits = `-- name: ListOutfits :many
-SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt" FROM "Outfit"
+SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt", "stylistSource", "stylistSourceId" FROM "Outfit"
  WHERE "userId" = $1 AND (NOT $2::boolean OR "isSaved")
  ORDER BY "createdAt" DESC, "id" DESC LIMIT $3
 `
@@ -386,6 +395,8 @@ func (q *Queries) ListOutfits(ctx context.Context, arg ListOutfitsParams) ([]Out
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.SavedAt,
+			&i.StylistSource,
+			&i.StylistSourceId,
 		); err != nil {
 			return nil, err
 		}
@@ -435,7 +446,7 @@ func (q *Queries) LockItemsForOutfit(ctx context.Context, arg LockItemsForOutfit
 }
 
 const lockOutfitOfUser = `-- name: LockOutfitOfUser :one
-SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt" FROM "Outfit" WHERE "id" = $1 AND "userId" = $2 FOR UPDATE
+SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt", "stylistSource", "stylistSourceId" FROM "Outfit" WHERE "id" = $1 AND "userId" = $2 FOR UPDATE
 `
 
 type LockOutfitOfUserParams struct {
@@ -460,12 +471,14 @@ func (q *Queries) LockOutfitOfUser(ctx context.Context, arg LockOutfitOfUserPara
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SavedAt,
+		&i.StylistSource,
+		&i.StylistSourceId,
 	)
 	return i, err
 }
 
 const outfitOfUser = `-- name: OutfitOfUser :one
-SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt" FROM "Outfit" WHERE "id" = $1 AND "userId" = $2
+SELECT id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt", "stylistSource", "stylistSourceId" FROM "Outfit" WHERE "id" = $1 AND "userId" = $2
 `
 
 type OutfitOfUserParams struct {
@@ -489,6 +502,8 @@ func (q *Queries) OutfitOfUser(ctx context.Context, arg OutfitOfUserParams) (Out
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SavedAt,
+		&i.StylistSource,
+		&i.StylistSourceId,
 	)
 	return i, err
 }
@@ -564,7 +579,7 @@ UPDATE "Outfit"
        "name"      = CASE WHEN $2::boolean THEN $3 ELSE "name" END,
        "updatedAt" = atlas_now()
  WHERE "id" = $4 AND "userId" = $5
-RETURNING id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt"
+RETURNING id, "userId", name, occasion, "weatherSnapshot", score, "reasonsJson", explanation, "isSaved", "createdAt", "updatedAt", "savedAt", "stylistSource", "stylistSourceId"
 `
 
 type UpdateOutfitParams struct {
@@ -601,6 +616,8 @@ func (q *Queries) UpdateOutfit(ctx context.Context, arg UpdateOutfitParams) (Out
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.SavedAt,
+		&i.StylistSource,
+		&i.StylistSourceId,
 	)
 	return i, err
 }
