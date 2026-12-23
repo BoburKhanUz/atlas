@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
 import '../design/tokens.dart';
+import '../l10n/l10n.dart';
 import 'lookly_pill_button.dart';
 import 'lucide_icon.dart';
 
@@ -117,16 +118,13 @@ class EmptyStateView extends StatelessWidget {
 /// User-facing error. [message] must already be a friendly text — never a
 /// raw exception or backend error string.
 class ErrorStateView extends StatelessWidget {
-  const ErrorStateView({
-    super.key,
-    this.title = 'Nimadir xato ketdi',
-    this.message = 'Qayta urinib ko‘ring. Muammo takrorlansa, birozdan so‘ng yana kiring.',
-    this.onRetry,
-    this.retrying = false,
-  });
+  const ErrorStateView({super.key, this.title, this.message, this.onRetry, this.retrying = false});
 
-  final String title;
-  final String message;
+  /// Default: "Nimadir xato ketdi".
+  final String? title;
+
+  /// Default: "Qayta urinib ko‘ring…".
+  final String? message;
   final VoidCallback? onRetry;
   final bool retrying;
 
@@ -135,12 +133,12 @@ class ErrorStateView extends StatelessWidget {
     glyph: LucideGlyph.circleAlert,
     iconColor: context.palette.error,
     iconBackground: context.palette.errorSoft,
-    title: title,
-    message: message,
+    title: title ?? context.l10n.errorTitle,
+    message: message ?? context.l10n.errorMessage,
     action: onRetry == null
         ? null
         : LooklyPillButton(
-            label: 'Qayta urinish',
+            label: context.l10n.commonRetry,
             glyph: LucideGlyph.refresh,
             expand: true,
             loading: retrying,
@@ -159,11 +157,16 @@ class OfflineStateView extends StatelessWidget {
     glyph: LucideGlyph.wifiOff,
     iconColor: context.palette.warning,
     iconBackground: context.palette.warningSoft,
-    title: 'Internet aloqasi yo‘q',
-    message: 'Ulanish tiklanganda ma’lumotlar yangilanadi.',
+    title: context.l10n.offlineTitle,
+    message: context.l10n.offlineMessage,
     action: onRetry == null
         ? null
-        : LooklyPillButton(label: 'Qayta urinish', glyph: LucideGlyph.refresh, expand: true, onPressed: onRetry),
+        : LooklyPillButton(
+            label: context.l10n.commonRetry,
+            glyph: LucideGlyph.refresh,
+            expand: true,
+            onPressed: onRetry,
+          ),
   );
 }
 
@@ -196,7 +199,7 @@ class RefreshFailedBanner extends StatelessWidget {
                 const SizedBox(width: AtlasSpacing.sm),
                 Expanded(
                   child: Text(
-                    'Yangilab bo‘lmadi. $message',
+                    context.l10n.staleRefreshFailed(message),
                     style: text.bodyMedium?.copyWith(color: context.palette.ink),
                   ),
                 ),
@@ -207,7 +210,7 @@ class RefreshFailedBanner extends StatelessWidget {
               alignment: AlignmentDirectional.centerEnd,
               child: LooklyPillButton(
                 key: const Key('refreshFailed.retry'),
-                label: 'Qayta urinish',
+                label: context.l10n.commonRetry,
                 glyph: LucideGlyph.refresh,
                 filled: false,
                 onPressed: onRetry,

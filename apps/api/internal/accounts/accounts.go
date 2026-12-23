@@ -18,6 +18,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/auth"
+	"lookly/internal/i18n"
 	"lookly/internal/legal"
 	"lookly/internal/platform"
 	"lookly/internal/ratelimit"
@@ -37,16 +38,18 @@ var (
 	RegisterShared = ratelimit.Rule{Name: "register:shared", Limit: 100, Window: time.Hour}
 )
 
-// Messages of the account operations (the Next.js API's).
-const (
+// Messages of the account operations (the Next.js API's Uzbek).
+var (
 	// MsgInvalidCredentials answers a wrong email and a wrong password alike.
-	MsgInvalidCredentials = "Email yoki parol noto‘g‘ri"
-	msgEmailTaken         = "Bu email allaqachon ro‘yxatdan o‘tgan"
+	MsgInvalidCredentials = i18n.T("Email yoki parol noto‘g‘ri", "Incorrect email or password", "Неверный email или пароль")
+	msgEmailTaken         = i18n.T("Bu email allaqachon ro‘yxatdan o‘tgan", "This email is already registered", "Этот email уже зарегистрирован")
 	// MsgUserNotFound answers for an account that is gone.
-	MsgUserNotFound = "Foydalanuvchi topilmadi"
+	MsgUserNotFound = i18n.T("Foydalanuvchi topilmadi", "User not found", "Пользователь не найден")
 	// MsgPasswordTooLong: bcrypt reads 72 bytes; a longer password would be
 	// cut silently, so it is refused when it is set.
-	MsgPasswordTooLong = "Parol juda uzun. Qisqaroq parol tanlang: lotin harflarida ko‘pi bilan 72 ta, kirill harflarida 36 ta belgi."
+	MsgPasswordTooLong = i18n.T("Parol juda uzun. Qisqaroq parol tanlang: lotin harflarida ko‘pi bilan 72 ta, kirill harflarida 36 ta belgi.",
+		"The password is too long. Choose a shorter one: at most 72 Latin or 36 Cyrillic characters.",
+		"Пароль слишком длинный. Выберите пароль короче: не более 72 латинских или 36 кириллических символов.")
 )
 
 // Hasher hashes and verifies passwords (auth.Bcrypt on the server).
@@ -66,9 +69,9 @@ type Queue interface {
 	// does nothing: the request costs the same either way).
 	ResetMail(ctx context.Context, userID string) error
 	// RegisterCodeMailTx queues, inside tx, the making and sending of the
-	// registration code of the code row codeID (B9): the job exists if and
-	// only if tx commits.
-	RegisterCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string) error
+	// registration code of the code row codeID (B9) in lang (B10): the job
+	// exists if and only if tx commits.
+	RegisterCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string, lang i18n.Lang) error
 	// ResetCodeMail queues the making and sending of a password reset code
 	// for the user; userID is "" when the address has no account (the job
 	// then does nothing).
@@ -194,6 +197,8 @@ type RegisterInput struct {
 	// While the code is off it is ignored.
 	EmailCodeRequired bool
 	EmailCode         *string
+	// Language is the one the user chose in the app (B10).
+	Language i18n.Lang
 }
 
 // Register creates an account (user, profile, preferences and the consent,
@@ -274,7 +279,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (ses
 		if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
 			return fmt.Errorf("create the profile: %w", err)
 		}
-		if err := q.CreateUserPreferences(ctx, store.CreateUserPreferencesParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
+		if err := q.CreateUserPreferences(ctx, store.CreateUserPreferencesParams{ID: platform.NewID(), UserID: user.ID, Language: string(storedLang(in.Language))}); err != nil {
 			return fmt.Errorf("create the preferences: %w", err)
 		}
 		if err := q.CreateLegalConsent(ctx, store.CreateLegalConsentParams{
@@ -489,4 +494,13 @@ func storable(name *string) *string {
 
 func passwordTooLong() *apierr.Error {
 	return apierr.Validation(MsgPasswordTooLong, apierr.Detail{Path: "password", Message: MsgPasswordTooLong})
+}
+
+// storedLang is a language as a new account stores it: one of the three,
+// Uzbek for none.
+func storedLang(l i18n.Lang) i18n.Lang {
+	if parsed, ok := i18n.Parse(string(l)); ok {
+		return parsed
+	}
+	return i18n.Uzbek
 }

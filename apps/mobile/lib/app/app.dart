@@ -6,6 +6,9 @@ import '../core/design/palette.dart';
 import '../core/design/theme.dart';
 import '../core/design/theme_preference.dart';
 import '../core/design/tokens.dart';
+import '../core/l10n/l10n.dart';
+import '../core/l10n/language_rebuild.dart';
+import '../core/language/providers.dart';
 import '../core/session/signed_out_cleanup.dart';
 import 'reminder/reminder_controller.dart';
 import 'router.dart';
@@ -21,8 +24,13 @@ class AtlasApp extends ConsumerWidget {
     // At every sign-out the pictures of that account leave memory.
     ref.listen(signedOutCleanupProvider, (_, _) {});
     return MaterialApp.router(
-      title: 'Lookly',
+      onGenerateTitle: (context) => context.l10n.appTitle,
       debugShowCheckedModeBanner: false,
+      // The app's own language (M3), never the phone's directly: it is
+      // chosen on the first screen or in the profile.
+      locale: ref.watch(appLanguageProvider).locale,
+      supportedLocales: AppLocalizations.supportedLocales,
+      localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
       theme: AtlasTheme.light(),
       darkTheme: AtlasTheme.dark(),
       // The phone's appearance unless the user chose a look in the profile.
@@ -38,7 +46,8 @@ class AtlasApp extends ConsumerWidget {
           value: AtlasTheme.overlayOf(context.palette),
           child: MediaQuery(
             data: media.copyWith(textScaler: media.textScaler.clamp(maxScaleFactor: kAtlasMaxTextScale)),
-            child: child!,
+            // Every screen follows a language change at once (docs/plan/M3.md).
+            child: LanguageRebuild(child: child!),
           ),
         );
       },

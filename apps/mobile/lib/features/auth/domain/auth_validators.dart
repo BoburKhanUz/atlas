@@ -1,3 +1,4 @@
+import '../../../core/l10n/l10n.dart';
 import '../../../core/password/new_password_rules.dart';
 
 /// Client-side checks matching the contract (LoginRequest / RegisterRequest).
@@ -6,15 +7,15 @@ abstract final class AuthValidators {
 
   static String? email(String? value) {
     final v = value?.trim() ?? '';
-    if (v.isEmpty) return 'Emailni kiriting';
-    if (!_email.hasMatch(v)) return 'Email noto‘g‘ri ko‘rinishda';
+    if (v.isEmpty) return AppStrings.current.authEmailRequired;
+    if (!_email.hasMatch(v)) return AppStrings.current.authEmailInvalid;
     return null;
   }
 
   static String? loginPassword(String? value) {
     final v = value ?? '';
-    if (v.isEmpty) return 'Parolni kiriting';
-    if (v.length > 200) return 'Parol juda uzun';
+    if (v.isEmpty) return AppStrings.current.authPasswordRequired;
+    if (v.length > 200) return AppStrings.current.authPasswordTooLong;
     return null;
   }
 

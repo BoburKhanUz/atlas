@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../format/uz_phone.dart';
+import '../l10n/l10n.dart';
 import '../widgets/auth_illustration.dart';
 import '../widgets/form_scaffold.dart';
 import '../widgets/lookly_pill_button.dart';
@@ -131,7 +132,7 @@ class _PhoneEntryViewState extends ConsumerState<PhoneEntryView> {
                 const SizedBox(height: AtlasSpacing.md),
                 LooklyPillButton(
                   key: const Key('phone.submit'),
-                  label: 'Kod olish',
+                  label: context.l10n.phoneGetCode,
                   large: true,
                   expand: true,
                   loading: busy,
@@ -232,7 +233,7 @@ class PhoneNumberField extends StatelessWidget {
           borderSide: BorderSide(color: context.palette.lavenderLine, width: 2),
         );
         return Semantics(
-          label: 'Telefon raqami',
+          label: context.l10n.profilePhone,
           child: TextFormField(
             key: const Key('phone.number'),
             controller: controller,
@@ -275,7 +276,7 @@ class _CountryCode extends StatelessWidget {
     final button = Semantics(
       button: true,
       enabled: enabled,
-      label: 'Davlat kodi: +998, O‘zbekiston',
+      label: context.l10n.phoneCountryCodeLabel,
       excludeSemantics: true,
       onTap: enabled ? () => showCountryCodes(context) : null,
       // Its own see-through Material, so the ripple shows above the field's fill.
@@ -339,7 +340,7 @@ Future<void> showCountryCodes(BuildContext context) => showModalBottomSheet<void
             Semantics(
               header: true,
               child: Text(
-                'Davlat kodi',
+                context.l10n.phoneCountryCode,
                 style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
               ),
             ),
@@ -365,7 +366,7 @@ Future<void> showCountryCodes(BuildContext context) => showModalBottomSheet<void
                       children: [
                         Expanded(
                           child: Text(
-                            'O‘zbekiston',
+                            context.l10n.phoneUzbekistan,
                             style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
                           ),
                         ),
@@ -382,10 +383,7 @@ Future<void> showCountryCodes(BuildContext context) => showModalBottomSheet<void
               ),
             ),
             const SizedBox(height: AtlasSpacing.sm),
-            Text(
-              'Hozircha faqat O‘zbekiston raqamlari qabul qilinadi.',
-              style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
-            ),
+            Text(context.l10n.phoneOnlyUz, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
           ],
         ),
       ),

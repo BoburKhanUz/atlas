@@ -12,16 +12,17 @@ import (
 	"lookly/internal/admin"
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
+	"lookly/internal/i18n"
 )
 
 // The admin panel's request bodies (B8). Like the app's bodies, a member
 // the contract does not name is ignored, and the canonical form the
 // generated decoder reads holds the named ones only.
 
-const msgAdminCode = "Kod 6 ta raqamdan iborat bo‘lsin"
+var msgAdminCode = i18n.T("Kod 6 ta raqamdan iborat bo‘lsin", "The code must be 6 digits", "Код должен состоять из 6 цифр")
 
 // adminCodeCheck: exactly six ASCII digits.
-func adminCodeCheck(s string) string {
+func adminCodeCheck(s string) i18n.Text {
 	if len(s) != 6 {
 		return msgAdminCode
 	}
@@ -30,7 +31,7 @@ func adminCodeCheck(s string) string {
 			return msgAdminCode
 		}
 	}
-	return ""
+	return noIssue
 }
 
 var adminCodeRule = textRule{typeMessage: msgAdminCode, checks: []check{adminCodeCheck}}
@@ -77,7 +78,7 @@ func AdminPasswordBody(raw []byte) ([]byte, *apierr.Error) {
 		NewPassword     string `json:"newPassword"`
 		Code            string `json:"code"`
 	}
-	out.CurrentPassword, _ = v.text("currentPassword", textRule{checks: []check{minLength(1, admin.MsgWrongPassword), maxLength(200, "")}})
+	out.CurrentPassword, _ = v.text("currentPassword", textRule{checks: []check{minLength(1, admin.MsgWrongPassword), maxLength(200)}})
 	out.NewPassword, _ = v.text("newPassword", textRule{checks: []check{minLength(1, admin.MsgNewPassword), maxLength(200, admin.MsgNewPassword)}})
 	out.Code, _ = v.text("code", adminCodeRule)
 	return v.result(out)
@@ -106,7 +107,7 @@ func AdminPeriodQuery(query url.Values) (url.Values, *apierr.Error) {
 
 // msgAdminSearch: a search shorter than three characters would list
 // almost everyone by a fragment of their address.
-const msgAdminSearch = "Qidirish uchun kamida 3 ta belgi kiriting"
+var msgAdminSearch = i18n.T("Qidirish uchun kamida 3 ta belgi kiriting", "Enter at least 3 characters to search", "Для поиска введите не менее 3 символов")
 
 // AdminUsersQuery is the query of GET /api/admin/v1/users: the search
 // (trimmed, at least 3 and at most 254 characters), the status, the sign-up
@@ -120,7 +121,7 @@ func AdminUsersQuery(query url.Values) (url.Values, *apierr.Error) {
 		}
 	}
 	out := url.Values{}
-	if search, present := v.text("search", textRule{optional: true, dropNUL: true, trim: true, checks: []check{minLength(3, msgAdminSearch), maxLength(254, "")}}); present {
+	if search, present := v.text("search", textRule{optional: true, dropNUL: true, trim: true, checks: []check{minLength(3, msgAdminSearch), maxLength(254)}}); present {
 		out.Set("search", search)
 	}
 	section := map[string]any{}
@@ -147,11 +148,15 @@ func AdminUsersQuery(query url.Values) (url.Values, *apierr.Error) {
 }
 
 // The audit log's query messages.
-const (
-	msgAuditCustomDates = "O‘z davri uchun boshlanish va tugash sanasini kiriting"
-	msgAuditDatesAlone  = "Sanalar faqat o‘z davri bilan beriladi"
-	msgAuditDate        = "Sanani YYYY-MM-DD ko‘rinishida kiriting"
-	msgAuditRange       = "Tugash sanasi boshlanishidan oldin bo‘lmasin va undan 731 kundan oshmasin"
+var (
+	msgAuditCustomDates = i18n.T("O‘z davri uchun boshlanish va tugash sanasini kiriting",
+		"For a custom period, enter the start and end dates", "Для своего периода укажите даты начала и окончания")
+	msgAuditDatesAlone = i18n.T("Sanalar faqat o‘z davri bilan beriladi",
+		"Dates are given only with a custom period", "Даты указываются только для своего периода")
+	msgAuditDate  = i18n.T("Sanani YYYY-MM-DD ko‘rinishida kiriting", "Enter the date as YYYY-MM-DD", "Укажите дату в формате YYYY-MM-DD")
+	msgAuditRange = i18n.T("Tugash sanasi boshlanishidan oldin bo‘lmasin va undan 731 kundan oshmasin",
+		"The end date must not be before the start date or more than 731 days after it",
+		"Дата окончания не должна быть раньше даты начала или позже неё более чем на 731 день")
 )
 
 // auditMaxDays is how far a custom period's last day may be from its first:
@@ -171,10 +176,10 @@ func AdminAuditQuery(query url.Values) (url.Values, *apierr.Error) {
 		}
 	}
 	out := url.Values{}
-	if id, present := v.text("admin", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(64, ""), noNUL}}); present {
+	if id, present := v.text("admin", textRule{optional: true, trim: true, checks: []check{minLength(1), maxLength(64), noNUL}}); present {
 		out.Set("admin", id)
 	}
-	if target, present := v.text("target", textRule{optional: true, dropNUL: true, trim: true, checks: []check{minLength(3, msgAdminSearch), maxLength(254, "")}}); present {
+	if target, present := v.text("target", textRule{optional: true, dropNUL: true, trim: true, checks: []check{minLength(3, msgAdminSearch), maxLength(254)}}); present {
 		out.Set("target", strings.ToLower(target))
 	}
 	section := map[string]any{}
@@ -318,19 +323,24 @@ func AdminDeleteUserBody(raw []byte) ([]byte, *apierr.Error) {
 }
 
 // Messages of the settings' values (Tizim sozlamalari).
-const (
-	msgSettingEmail      = "E-mail manzili noto‘g‘ri"
-	msgSettingTelegram   = "Telegram nomi 5–32 ta lotin harfi, raqam yoki _ dan iborat bo‘lsin"
-	msgSettingURL        = "Havola https:// bilan boshlanadigan to‘liq manzil bo‘lsin"
-	msgSettingGooglePlay = "Faqat Google Play havolasi qabul qilinadi (https://play.google.com/...)"
-	msgSettingAppStore   = "Faqat App Store havolasi qabul qilinadi (https://apps.apple.com/...)"
-	msgSettingBudget     = "Byudjet 1 dan 100 000 gacha butun son (dollar) bo‘lsin"
+var (
+	msgSettingEmail    = i18n.T("E-mail manzili noto‘g‘ri", "The e-mail address is not valid", "Неверный адрес e-mail")
+	msgSettingTelegram = i18n.T("Telegram nomi 5–32 ta lotin harfi, raqam yoki _ dan iborat bo‘lsin",
+		"The Telegram name must be 5–32 Latin letters, digits or _", "Имя в Telegram должно состоять из 5–32 латинских букв, цифр или _")
+	msgSettingURL = i18n.T("Havola https:// bilan boshlanadigan to‘liq manzil bo‘lsin",
+		"The link must be a full address starting with https://", "Ссылка должна быть полным адресом, начинающимся с https://")
+	msgSettingGooglePlay = i18n.T("Faqat Google Play havolasi qabul qilinadi (https://play.google.com/...)",
+		"Only a Google Play link is accepted (https://play.google.com/...)", "Принимается только ссылка на Google Play (https://play.google.com/...)")
+	msgSettingAppStore = i18n.T("Faqat App Store havolasi qabul qilinadi (https://apps.apple.com/...)",
+		"Only an App Store link is accepted (https://apps.apple.com/...)", "Принимается только ссылка на App Store (https://apps.apple.com/...)")
+	msgSettingBudget = i18n.T("Byudjet 1 dan 100 000 gacha butun son (dollar) bo‘lsin",
+		"The budget must be a whole number of dollars from 1 to 100 000", "Бюджет должен быть целым числом долларов от 1 до 100 000")
 )
 
 // setting reads a required member that is a string or null into out as
 // the value to store under key: trimmed; empty or null clears it (nil);
 // otherwise normalize (when given) and appsettings.Valid must take it.
-func (v *validation) setting(out map[string]any, name, key string, max int, message string, normalize func(string) string) {
+func (v *validation) setting(out map[string]any, name, key string, max int, message i18n.Text, normalize func(string) string) {
 	raw, has := v.members[name]
 	if !has || isNull(raw) {
 		if !has {

@@ -10,6 +10,7 @@ import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_confirm_dialog.dart';
@@ -73,7 +74,7 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
     final canFeedback = !(c.busy || c.save == SaveStatus.unknown);
     final like = _feedback(
       key: Key('candidate.$id.like'),
-      label: 'Yoqdi',
+      label: context.l10n.candidateLike,
       glyph: LucideGlyph.thumbsUp,
       selectedGlyph: LucideGlyph.thumbsUpFilled,
       selected: c.feedback == OutfitFeedback.liked,
@@ -81,7 +82,7 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
     );
     final dislike = _feedback(
       key: Key('candidate.$id.dislike'),
-      label: 'Yoqmadi',
+      label: context.l10n.candidateDislike,
       glyph: LucideGlyph.thumbsDown,
       selectedGlyph: LucideGlyph.thumbsDownFilled,
       selected: c.feedback == OutfitFeedback.disliked,
@@ -90,8 +91,8 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
     final Widget? save = c.isSaved && c.outfitId != null
         ? LooklyPillButton(
             tapKey: Key('candidate.$id.open'),
-            label: 'Ochish',
-            semanticLabel: 'Saqlangan obrazni ochish',
+            label: context.l10n.candidateOpen,
+            semanticLabel: context.l10n.candidateOpenSaved,
             glyph: LucideGlyph.bookmarkFilled,
             filled: false,
             dense: true,
@@ -102,14 +103,18 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
         ? null
         : LooklyPillButton(
             tapKey: Key('candidate.$id.save'),
-            label: c.save == SaveStatus.failed ? 'Qayta saqlash' : 'Saqlash',
+            label: c.save == SaveStatus.failed ? context.l10n.candidateSaveAgain : context.l10n.commonSave,
             glyph: LucideGlyph.bookmark,
             loading: c.save == SaveStatus.saving || c.save == SaveStatus.checking,
             dense: true,
             expand: true,
             onPressed: c.busy ? null : () => ctl.save(id),
           );
-    final labels = ['Yoqdi', 'Yoqmadi', c.save == SaveStatus.failed ? 'Qayta saqlash' : 'Saqlash'];
+    final labels = [
+      context.l10n.candidateLike,
+      context.l10n.candidateDislike,
+      c.save == SaveStatus.failed ? context.l10n.candidateSaveAgain : context.l10n.commonSave,
+    ];
 
     return LooklyCard(
       key: Key('candidate.$id'),
@@ -156,7 +161,7 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs),
             child: Text(
-              explanation ?? 'Bu obraz ob-havo, tadbir va uslubingizga qarab tanlandi.',
+              explanation ?? context.l10n.candidateExplanation,
               key: Key('candidate.$id.explanation'),
               maxLines: _why ? null : 3,
               overflow: _why ? null : TextOverflow.ellipsis,
@@ -316,9 +321,18 @@ class _ScoreBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final title = [if (index != null) '$index-variant', if (chosen) _chosenLabel.toLowerCase()];
+    final title = [
+      if (index case final i?) context.l10n.candidateVariant(i),
+      if (chosen) context.l10n.candidateChosen.toLowerCase(),
+    ];
     return Semantics(
-      label: [...title, if (title.isEmpty) 'Moslik $score foiz' else 'moslik $score foiz'].join(', '),
+      label: [
+        ...title,
+        if (title.isEmpty)
+          _capitalised(context.l10n.candidateMatchSpoken(score))
+        else
+          context.l10n.candidateMatchSpoken(score),
+      ].join(', '),
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 3),
@@ -328,7 +342,7 @@ class _ScoreBadge extends StatelessWidget {
           boxShadow: context.shadows.lift,
         ),
         child: Text(
-          '$score% mos',
+          context.l10n.candidateMatch(score),
           style: Theme.of(context).textTheme.titleSmall
               ?.copyWith(color: context.palette.onAccent, fontWeight: FontWeight.w700, fontSize: 14),
         ),
@@ -337,7 +351,7 @@ class _ScoreBadge extends StatelessWidget {
   }
 }
 
-const _chosenLabel = 'Stilist tanlovi';
+String _capitalised(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
 /// "Stilist tanlovi": the outfit the stylist chose. Screen readers hear it
 /// with the card's title (the score badge) and once when it arrives (the
@@ -362,7 +376,7 @@ class _ChosenLabel extends StatelessWidget {
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                _chosenLabel,
+                context.l10n.candidateChosen,
                 style: Theme.of(context).textTheme.titleSmall
                     ?.copyWith(color: context.palette.accentStrong, fontWeight: FontWeight.w700, fontSize: 14),
               ),
@@ -439,7 +453,7 @@ class _WhyLink extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = open ? 'Qisqaroq' : 'Nega aynan shu?';
+    final label = open ? context.l10n.candidateLess : context.l10n.candidateWhy;
     return Semantics(
       button: true,
       expanded: open,
@@ -485,7 +499,7 @@ class _Status extends ConsumerWidget {
     final ctl = ref.read(generateControllerProvider.notifier);
     final c = state;
     if (c.save == SaveStatus.checking) {
-      return Text('Saqlanganligi tekshirilmoqda…', key: Key('candidate.$tempId.status'), style: text.bodySmall);
+      return Text(context.l10n.candidateChecking, key: Key('candidate.$tempId.status'), style: text.bodySmall);
     }
     if (c.save == SaveStatus.unknown) {
       return Padding(
@@ -495,25 +509,23 @@ class _Status extends ConsumerWidget {
           glyph: LucideGlyph.circleHelp,
           liveRegion: true,
           compact: true,
-          message:
-              'Saqlash holati noma’lum: javob kelmadi, server uni saqlagan bo‘lishi mumkin. '
-              '“Saqlanganlar”ni tekshiring.',
+          message: context.l10n.candidateSaveUnknown,
           actions: [
             LooklyNoticeAction(
               key: Key('candidate.$tempId.recheck'),
-              label: 'Qayta tekshirish',
+              label: context.l10n.candidateCheckAgain,
               glyph: LucideGlyph.refresh,
               onPressed: () => ctl.recheck(tempId),
             ),
             LooklyNoticeAction(
               key: Key('candidate.$tempId.openSaved'),
-              label: 'Saqlanganlar',
+              label: context.l10n.candidateSavedList,
               glyph: LucideGlyph.bookmark,
               onPressed: () => ref.read(outfitsTabProvider.notifier).show(OutfitsTab.saved),
             ),
             LooklyNoticeAction(
               key: Key('candidate.$tempId.saveAgain'),
-              label: 'Yana saqlash',
+              label: context.l10n.candidateSaveOnceMore,
               glyph: LucideGlyph.bookmarkPlus,
               onPressed: () => _confirmSaveAgain(context, ctl),
             ),
@@ -522,13 +534,11 @@ class _Status extends ConsumerWidget {
       );
     }
     final message = switch (c) {
-      CandidateState(save: SaveStatus.failed) => c.failure?.userMessage ?? 'Saqlab bo‘lmadi.',
-      CandidateState(feedbackFailed: true) => 'Fikr yuborilmadi. Qayta bosib ko‘ring.',
-      CandidateState(feedback: OutfitFeedback.liked) =>
-        'Fikringiz saqlandi — shunga o‘xshashlarni ko‘proq tavsiya qilamiz.',
-      CandidateState(feedback: OutfitFeedback.disliked) =>
-        'Fikringiz saqlandi — bunday kombinatsiyani kamroq tavsiya qilamiz.',
-      CandidateState(isSaved: true) => 'Saqlandi.',
+      CandidateState(save: SaveStatus.failed) => c.failure?.userMessage ?? context.l10n.candidateSaveFailed,
+      CandidateState(feedbackFailed: true) => context.l10n.candidateFeedbackFailed,
+      CandidateState(feedback: OutfitFeedback.liked) => context.l10n.candidateFeedbackLiked,
+      CandidateState(feedback: OutfitFeedback.disliked) => context.l10n.candidateFeedbackDisliked,
+      CandidateState(isSaved: true) => context.l10n.candidateSaved,
       _ => null,
     };
     if (message == null) return const SizedBox.shrink();
@@ -547,11 +557,11 @@ class _Status extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       barrierColor: context.palette.scrim,
-      builder: (_) => const LooklyConfirmDialog(
-        title: 'Yana saqlaysizmi?',
-        message: 'Oldingi saqlash serverda bajarilgan bo‘lishi mumkin. Yana saqlash ikkinchi nusxani yaratishi mumkin.',
-        confirmLabel: 'Yana saqlash',
-        confirmKey: Key('candidate.confirmSaveAgain'),
+      builder: (_) => LooklyConfirmDialog(
+        title: context.l10n.candidateSaveAgainTitle,
+        message: context.l10n.candidateSaveAgainMessage,
+        confirmLabel: context.l10n.candidateSaveOnceMore,
+        confirmKey: const Key('candidate.confirmSaveAgain'),
       ),
     );
     if (ok == true) await ctl.saveAgain(tempId);

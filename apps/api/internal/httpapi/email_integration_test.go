@@ -23,6 +23,7 @@ import (
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
 	"lookly/internal/dbtest"
+	"lookly/internal/i18n"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
 )
@@ -120,7 +121,7 @@ func (a *api) registerCode(email string) string {
 	a.t.Helper()
 	a.is(a.askRegisterCode(email, ""), http.StatusOK, "")
 	box := &outbox{}
-	if err := a.codeMailer(box).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], time.Now()); err != nil {
+	if err := a.codeMailer(box).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], i18n.Uzbek, time.Now()); err != nil {
 		a.t.Fatal(err)
 	}
 	return codeOf(a.t, box, email, "Lookly: tasdiqlash kodi")
@@ -187,16 +188,17 @@ func TestRegistrationNeedsTheEmailedCodeWhileTheSwitchIsOn(t *testing.T) {
 	if asked.body["email"] != email || asked.body["expiresInSeconds"] != 600.0 || asked.body["resendAfterSeconds"] != 60.0 {
 		t.Errorf("the answer: %s", asked.raw)
 	}
-	// The job carries the code row's id only: no address, no code.
+	// The job carries the code row's id and the request's language only:
+	// no address, no code.
 	jobs := a.queued("register_code_mail")
-	if len(jobs) != 1 || strings.Contains(jobs[0], "@") || len(a.lastJob("register_code_mail")) != 1 || a.lastJob("register_code_mail")["codeId"] == "" {
+	if args := a.lastJob("register_code_mail"); len(jobs) != 1 || strings.Contains(jobs[0], "@") || len(args) != 2 || args["codeId"] == "" || args["language"] != "uz" {
 		t.Fatalf("jobs %v", jobs)
 	}
 	if n := query[int](a, `SELECT count(*)::int FROM "EmailCode" WHERE "codeHash" IS NULL AND email = $1 AND purpose = 'register'`, email); n != 1 {
 		t.Errorf("%d pending code rows", n)
 	}
 	box := &outbox{}
-	if err := a.codeMailer(box).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], time.Now()); err != nil {
+	if err := a.codeMailer(box).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], i18n.Uzbek, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	code := codeOf(t, box, email, "Lookly: tasdiqlash kodi")
@@ -358,14 +360,14 @@ func TestTheEarlierCodeWorksUntilTheNewerIsMailedAndAFailedSendEndsTheCode(t *te
 	clock.add(61 * time.Second)
 	a.is(a.askRegisterCode(email, ""), http.StatusOK, "")
 	failing := &outbox{fail: errSendFailed}
-	if err := a.codeMailer(failing).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], time.Now()); err == nil {
+	if err := a.codeMailer(failing).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], i18n.Uzbek, time.Now()); err == nil {
 		t.Fatal("a failed send reported success")
 	}
 	a.is(a.registerWithCode(email, code), http.StatusBadRequest, apierr.EmailCodeExpired)
 
 	// Its retry mails a new code, which works.
 	box := &outbox{}
-	if err := a.codeMailer(box).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], time.Now()); err != nil {
+	if err := a.codeMailer(box).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], i18n.Uzbek, time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	retried := codeOf(t, box, email, "Lookly: tasdiqlash kodi")
@@ -376,12 +378,12 @@ func TestTheEarlierCodeWorksUntilTheNewerIsMailedAndAFailedSendEndsTheCode(t *te
 	a.is(a.registerWithCode(email, retried), http.StatusCreated, "")
 	// The job of that request then does nothing: the address has an account.
 	late := &outbox{}
-	if err := a.codeMailer(late).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], time.Now()); err != nil || len(late.messages) != 0 {
+	if err := a.codeMailer(late).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], i18n.Uzbek, time.Now()); err != nil || len(late.messages) != 0 {
 		t.Errorf("the late job: %v, %d messages", err, len(late.messages))
 	}
 	// A request older than a code's life is not answered.
 	stale := &outbox{}
-	if err := a.codeMailer(stale).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], time.Now().Add(-11*time.Minute)); err != nil || len(stale.messages) != 0 {
+	if err := a.codeMailer(stale).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], i18n.Uzbek, time.Now().Add(-11*time.Minute)); err != nil || len(stale.messages) != 0 {
 		t.Errorf("the stale job: %v, %d messages", err, len(stale.messages))
 	}
 }
@@ -429,7 +431,7 @@ func TestEmailCodeRequestsAreLimitedPerAddressPerDayAndPerClient(t *testing.T) {
 	}
 	full := a.askRegisterCode("last@test.local", "10.9.9.9")
 	a.is(full, http.StatusTooManyRequests, apierr.RateLimited)
-	if full.body["error"] != apierr.RateLimited.Message() || full.header.Get("Retry-After") == "" {
+	if full.body["error"] != apierr.RateLimited.Message().String() || full.header.Get("Retry-After") == "" {
 		t.Errorf("the address's 21st: %s", full.raw)
 	}
 	a.is(a.askRegisterCode("last@test.local", "10.9.9.8"), http.StatusOK, "")
@@ -632,7 +634,7 @@ func TestChangingThePasswordKeepsThisDeviceAndSignsTheOthersOut(t *testing.T) {
 
 	// The rules of the body.
 	refusedOnly(t, change(password, "faqatharflar"), "newPassword", "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.")
-	refusedOnly(t, change(password, strings.Repeat("я", 36)+"1"), "newPassword", accounts.MsgPasswordTooLong)
+	refusedOnly(t, change(password, strings.Repeat("я", 36)+"1"), "newPassword", accounts.MsgPasswordTooLong.String())
 	// Without a session.
 	a.is(a.do(call{path: passwordPath, mobile: true, body: map[string]any{"currentPassword": password, "newPassword": nextPassword}}), http.StatusUnauthorized, apierr.Unauthorized)
 
@@ -1055,7 +1057,7 @@ func TestASendFailureNeverCarriesTheAddress(t *testing.T) {
 	quoting := func(address string) *outbox {
 		return &outbox{fail: errors.New("550 5.1.1 <" + strings.ToUpper(address) + ">: no such mailbox " + address)}
 	}
-	err := a.codeMailer(quoting(email)).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], time.Now())
+	err := a.codeMailer(quoting(email)).SendRegisterCode(context.Background(), a.lastJob("register_code_mail")["codeId"], i18n.Uzbek, time.Now())
 	if err == nil || strings.Contains(strings.ToLower(err.Error()), email) || !strings.Contains(err.Error(), "[recipient]") {
 		t.Errorf("the registration code's error: %v", err)
 	}

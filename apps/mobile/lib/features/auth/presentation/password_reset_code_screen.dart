@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/breakable.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/password/new_password_rules.dart';
 import '../../../core/widgets/auth_illustration.dart';
@@ -85,21 +86,22 @@ class _PasswordResetCodeScreenState extends ConsumerState<PasswordResetCodeScree
       },
       child: AuthFormScaffold(
         header: AuthTitleHeader(
-          title: 'Parolni tiklash',
+          title: context.l10n.forgotTitle,
           titleKey: const Key('resetCode.title'),
           onBack: busy ? null : _back,
         ),
         leading: const AuthIllustration(AuthIllustration.resetEnvelope, pictureKey: Key('resetCode.illustration')),
         subtitleKey: const Key('resetCode.sentTo'),
         subtitleSpan: TextSpan(
-          children: [
+          // The words around the address, the address itself in bold.
+          children: spansAround(
+            context.l10n.resetCodeSent,
             TextSpan(
               text: breakableEmail(step.email),
               semanticsLabel: step.email,
               style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.ink),
             ),
-            const TextSpan(text: ' manziliga kod yubordik. Kodni va yangi parolni kiriting.'),
-          ],
+          ),
         ),
         notice: message == null ? null : AuthNotice(key: const Key('resetCode.error'), message: message),
         formKey: _form,
@@ -114,7 +116,7 @@ class _PasswordResetCodeScreenState extends ConsumerState<PasswordResetCodeScree
           ),
           const SizedBox(height: AtlasSpacing.md),
           AuthLabelledField(
-            label: 'Yangi parol',
+            label: context.l10n.passwordNew,
             child: PasswordFormField(
               key: const Key('resetCode.password'),
               controller: _password,
@@ -129,7 +131,7 @@ class _PasswordResetCodeScreenState extends ConsumerState<PasswordResetCodeScree
           ),
           const SizedBox(height: AtlasSpacing.md),
           AuthLabelledField(
-            label: 'Yangi parolni takrorlang',
+            label: context.l10n.passwordRepeat,
             child: PasswordFormField(
               key: const Key('resetCode.repeat'),
               controller: _repeat,
@@ -143,7 +145,7 @@ class _PasswordResetCodeScreenState extends ConsumerState<PasswordResetCodeScree
           const SizedBox(height: AtlasSpacing.lg),
           LooklyPillButton(
             key: const Key('resetCode.submit'),
-            label: 'Parolni saqlash',
+            label: context.l10n.resetSave,
             large: true,
             expand: true,
             loading: busy,

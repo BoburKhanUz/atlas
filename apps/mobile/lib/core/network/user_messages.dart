@@ -1,95 +1,91 @@
+import '../l10n/l10n.dart';
 import '../session/signed_out_reason.dart';
 import 'api_error_code.dart';
 import 'api_failure.dart';
 
-/// User-facing texts (Uzbek) for failures. Never contains exception text,
-/// URLs or tokens.
+/// User-facing texts for failures, in the app's language. Never contains
+/// exception text, URLs or tokens.
 abstract final class UserMessages {
-  static const noNetwork = 'Internet aloqasi yo‘q. Ulanishni tekshirib, qayta urinib ko‘ring.';
-  static const apiUnreachable = 'Lookly serveriga ulanib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';
-  static const timeout = 'Server javobi kechikdi. Qayta urinib ko‘ring.';
-  static const insecure = 'Xavfsiz ulanish o‘rnatilmadi. Boshqa tarmoqdan urinib ko‘ring.';
-  static const cancelled = 'So‘rov bekor qilindi.';
-  static const unexpected = 'Kutilmagan javob olindi. Qayta urinib ko‘ring.';
-  static const unexpectedError = 'Nimadir noto‘g‘ri ketdi. Qayta urinib ko‘ring.';
-  static const generic = 'Nimadir xato ketdi. Qayta urinib ko‘ring.';
-  static const signInRequired = 'Davom etish uchun tizimga kiring.';
+  static AppLocalizations get _l => AppStrings.current;
 
-  static const maintenance = 'Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring.';
+  static String get noNetwork => _l.errorNoNetwork;
+  static String get apiUnreachable => _l.errorApiUnreachable;
+  static String get timeout => _l.errorTimeout;
+  static String get insecure => _l.errorInsecure;
+  static String get cancelled => _l.errorCancelled;
+  static String get unexpected => _l.errorUnexpected;
+  static String get unexpectedError => _l.errorUnexpectedError;
+  static String get generic => _l.errorGeneric;
+  static String get signInRequired => _l.errorSignInRequired;
+
+  static String get maintenance => _l.errorMaintenance;
 
   /// The owner switched the section off (FEATURE_DISABLED); the section's
   /// screen shows it in place of its action.
-  static const featureDisabled = 'Bu bo‘lim vaqtincha ishlamayapti.';
+  static String get featureDisabled => _l.errorFeatureDisabled;
 
   /// An admin blocked the account (docs/plan/B8.md, D5); the sign-in screen
   /// shows the support contacts with it.
-  static const accountBlocked = 'Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing.';
-  static const secureStorage =
-      'Sessiyani qurilmada xavfsiz saqlab bo‘lmadi. Qayta urinib ko‘ring yoki qurilmani qayta ishga tushiring.';
+  static String get accountBlocked => _l.errorAccountBlocked;
+  static String get secureStorage => _l.errorSecureStorage;
 
   /// Explanation shown on the sign-in screen, or null when none is needed.
   static String? forSignedOut(SignedOutReason reason) => switch (reason) {
     SignedOutReason.none || SignedOutReason.loggedOut => null,
-    SignedOutReason.expired => 'Sessiya muddati tugadi. Iltimos, qayta kiring.',
-    SignedOutReason.revoked => 'Sessiya yakunlangan. Iltimos, qayta kiring.',
-    SignedOutReason.reused => 'Xavfsizlik uchun sessiya yakunlandi. Iltimos, qayta kiring.',
-    SignedOutReason.clientMismatch ||
-    SignedOutReason.raced ||
-    SignedOutReason.rejected => 'Sessiya tugadi. Iltimos, qayta kiring.',
-    SignedOutReason.storageUnavailable => 'Saqlangan sessiyani o‘qib bo‘lmadi. Iltimos, qayta kiring.',
-    SignedOutReason.accountDeleted => 'Hisobingiz o‘chirildi.',
+    SignedOutReason.expired => _l.signedOutExpired,
+    SignedOutReason.revoked => _l.signedOutRevoked,
+    SignedOutReason.reused => _l.signedOutReused,
+    SignedOutReason.clientMismatch || SignedOutReason.raced || SignedOutReason.rejected => _l.signedOutEnded,
+    SignedOutReason.storageUnavailable => _l.signedOutStorage,
+    SignedOutReason.accountDeleted => _l.signedOutAccountDeleted,
     SignedOutReason.blocked => accountBlocked,
     SignedOutReason.passwordReset => passwordReset,
   };
 
   /// After the password was reset with an e-mailed code (B9).
-  static const passwordReset = 'Parol yangilandi. Yangi parol bilan kiring.';
+  static String get passwordReset => _l.signedOutPasswordReset;
 
   static String forHttp(ApiHttpFailure f) {
     final specific = switch (f.code) {
       ApiErrorCode.badRequest || ApiErrorCode.validationError => null,
-      ApiErrorCode.unauthorized => 'Sessiya muddati tugadi. Iltimos, qayta kiring.',
-      ApiErrorCode.forbidden => 'Bu amalga ruxsat yo‘q.',
-      ApiErrorCode.notFound => 'Ma’lumot topilmadi. U o‘chirilgan bo‘lishi mumkin.',
+      ApiErrorCode.unauthorized => _l.signedOutExpired,
+      ApiErrorCode.forbidden => _l.errorForbidden,
+      ApiErrorCode.notFound => _l.errorNotFound,
       ApiErrorCode.conflict => null,
-      ApiErrorCode.payloadTooLarge => 'Rasm juda katta. 8 MB dan kichik rasm tanlang.',
-      ApiErrorCode.unsupportedMediaType ||
-      ApiErrorCode.unsupportedImageFormat => 'Bu rasm formati qo‘llab-quvvatlanmaydi — JPEG, PNG yoki WebP tanlang.',
-      ApiErrorCode.invalidImage => 'Rasmni o‘qib bo‘lmadi. Boshqa rasm tanlang.',
-      ApiErrorCode.imageDimensions =>
-        'Rasm o‘lchami mos emas: qisqa tomoni kamida 256 px, tomonlari 8000 px dan oshmasin.',
-      ApiErrorCode.idempotencyKeyMismatch => 'Yuklash qayta boshlanishi kerak. Rasmni yana bir bor tanlang.',
-      ApiErrorCode.idempotencyInProgress => 'Rasm hali qayta ishlanmoqda. Bir necha soniyadan so‘ng tekshiring.',
-      ApiErrorCode.rateLimited => 'Juda ko‘p urinish. Birozdan so‘ng qayta urinib ko‘ring.',
-      ApiErrorCode.internal => 'Serverda xatolik yuz berdi. Birozdan so‘ng qayta urinib ko‘ring.',
+      ApiErrorCode.payloadTooLarge => _l.errorPayloadTooLarge,
+      ApiErrorCode.unsupportedMediaType || ApiErrorCode.unsupportedImageFormat => _l.errorUnsupportedImage,
+      ApiErrorCode.invalidImage => _l.errorInvalidImage,
+      ApiErrorCode.imageDimensions => _l.errorImageDimensions,
+      ApiErrorCode.idempotencyKeyMismatch => _l.errorIdempotencyMismatch,
+      ApiErrorCode.idempotencyInProgress => _l.errorIdempotencyInProgress,
+      ApiErrorCode.rateLimited => _l.errorRateLimited,
+      ApiErrorCode.internal => _l.errorInternal,
       ApiErrorCode.invalidToken ||
       ApiErrorCode.sessionExpired ||
       ApiErrorCode.sessionRevoked ||
       ApiErrorCode.refreshReused ||
-      ApiErrorCode.clientMismatch => 'Sessiya tugadi. Iltimos, qayta kiring.',
-      ApiErrorCode.sessionRace => 'Sessiya yangilanmoqda. Bir lahzadan so‘ng qayta urinib ko‘ring.',
-      ApiErrorCode.sessionBusy => 'Server band. Bir necha soniyadan so‘ng qayta urinib ko‘ring.',
-      ApiErrorCode.notAGarment => 'Rasmda bitta kiyim aniq ko‘rinmadi. Bitta kiyimni yorug‘ joyda suratga oling.',
-      ApiErrorCode.aiQuotaExceeded => 'Bugungi AI limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.',
-      ApiErrorCode.aiUnavailable => 'AI xizmati hozir ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.',
-      ApiErrorCode.photoQualityTooLow =>
-        'Rasm sifati tahlil uchun yetarli emas. Kunduzgi yorug‘likda, aniq selfi oling.',
-      ApiErrorCode.skinNotVisible =>
-        'Rasmda yuz terisi yetarlicha ko‘rinmadi. Yuzingiz to‘liq ko‘rinadigan selfi oling.',
-      ApiErrorCode.analysisUnavailable => 'Rang tahlili hozir bajarilmadi. Birozdan so‘ng qayta urinib ko‘ring.',
-      ApiErrorCode.resetTokenInvalid => 'Havola yaroqsiz yoki muddati tugagan. Parolni tiklashni qaytadan so‘rang.',
-      ApiErrorCode.passwordResetUnavailable => 'Parolni tiklash hozircha ishlamayapti. Keyinroq qayta urinib ko‘ring.',
-      ApiErrorCode.consentRequired => 'Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling.',
-      ApiErrorCode.appUpdateRequired => 'Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang.',
+      ApiErrorCode.clientMismatch => _l.signedOutEnded,
+      ApiErrorCode.sessionRace => _l.errorSessionRace,
+      ApiErrorCode.sessionBusy => _l.errorSessionBusy,
+      ApiErrorCode.notAGarment => _l.errorNotAGarment,
+      ApiErrorCode.aiQuotaExceeded => _l.errorAiQuota,
+      ApiErrorCode.aiUnavailable => _l.errorAiUnavailable,
+      ApiErrorCode.photoQualityTooLow => _l.errorPhotoQuality,
+      ApiErrorCode.skinNotVisible => _l.errorSkinNotVisible,
+      ApiErrorCode.analysisUnavailable => _l.errorAnalysisUnavailable,
+      ApiErrorCode.resetTokenInvalid => _l.errorResetTokenInvalid,
+      ApiErrorCode.passwordResetUnavailable => _l.errorPasswordResetUnavailable,
+      ApiErrorCode.consentRequired => _l.errorConsentRequired,
+      ApiErrorCode.appUpdateRequired => _l.errorAppUpdateRequired,
       ApiErrorCode.accountBlocked => accountBlocked,
       ApiErrorCode.maintenance => maintenance,
       ApiErrorCode.featureDisabled => featureDisabled,
-      ApiErrorCode.phoneCodeInvalid => 'Kod noto‘g‘ri. Qayta urinib ko‘ring.',
-      ApiErrorCode.phoneCodeExpired => 'Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.',
-      ApiErrorCode.phoneInUse => 'Bu telefon raqami boshqa hisobga bog‘langan.',
-      ApiErrorCode.smsUnavailable => 'SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.',
-      ApiErrorCode.emailCodeInvalid => 'Kod noto‘g‘ri. Qayta urinib ko‘ring.',
-      ApiErrorCode.emailCodeExpired => 'Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang.',
+      ApiErrorCode.phoneCodeInvalid => _l.errorPhoneCodeInvalid,
+      ApiErrorCode.phoneCodeExpired => _l.errorPhoneCodeExpired,
+      ApiErrorCode.phoneInUse => _l.errorPhoneInUse,
+      ApiErrorCode.smsUnavailable => _l.errorSmsUnavailable,
+      ApiErrorCode.emailCodeInvalid => _l.errorPhoneCodeInvalid,
+      ApiErrorCode.emailCodeExpired => _l.errorEmailCodeExpired,
       ApiErrorCode.unknown => null,
     };
     if (specific != null) return specific;

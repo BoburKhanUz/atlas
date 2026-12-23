@@ -5,6 +5,8 @@ import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/l10n.dart';
+
 /// The Lucide icons of the tab bar (owner, 2026-12-02) and the small SVG
 /// path reader that draws them. Expected bounds are worked out by hand from
 /// the path data.
@@ -117,6 +119,8 @@ void main() {
       LucideGlyph.snowflake: const Rect.fromLTRB(2, 3, 22, 21),
       LucideGlyph.cloudFog: const Rect.fromLTRB(2, 3, 22, 21),
       LucideGlyph.thermometer: const Rect.fromLTRB(8, 2, 16, 22),
+      // The profile's language row (M3).
+      LucideGlyph.languages: const Rect.fromLTRB(2, 2, 22, 22),
     };
     for (final MapEntry(key: glyph, value: rect) in expected.entries) {
       test('${glyph.name} sits where the SVG puts it', () {
@@ -408,6 +412,9 @@ void main() {
   ) async {
     await tester.pumpWidget(
       MaterialApp(
+        locale: testLocale,
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
         home: Scaffold(
           bottomNavigationBar: LooklyTabBar(
             items: const [

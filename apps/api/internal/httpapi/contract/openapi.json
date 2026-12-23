@@ -2380,6 +2380,39 @@
         ],
         "type": "object"
       },
+      "AppLanguageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The country of the request's address (ISO 3166-1 alpha-2, e.g. UZ), from the server's own GeoIP database; null when the server has no database, the address is private or local, or the database does not know it."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The language the app suggests on its first screen: uz for UZ; ru for RU, KZ, KG, TJ and BY; en for any other known country; null when country is null. Only a suggestion: the user chooses, and the app keeps the choice."
+          }
+        },
+        "required": [
+          "country",
+          "language"
+        ],
+        "type": "object"
+      },
       "AppSupportResponse": {
         "additionalProperties": false,
         "properties": {
@@ -3173,7 +3206,7 @@
       },
       "ErrorResponse": {
         "additionalProperties": false,
-        "description": "Every error response. Clients branch on `code`, never on `error`.",
+        "description": "Every error response. Clients branch on `code`, never on `error`. The texts (`error`, `details[].message`) are in the request's language (Accept-Language: uz, en or ru; Uzbek otherwise); `code`, `path` and the status are the same in every language.",
         "properties": {
           "code": {
             "enum": [
@@ -3241,7 +3274,7 @@
             "type": "array"
           },
           "error": {
-            "description": "User-facing message (Uzbek)",
+            "description": "User-facing message in the request's language (uz, en or ru; Uzbek by default)",
             "type": "string"
           },
           "requestId": {
@@ -4203,7 +4236,7 @@
                   "type": "array"
                 },
                 "reasonLabels": {
-                  "description": "User-facing reason labels (Uzbek), same order as reasons",
+                  "description": "User-facing reason labels in the request's language (Accept-Language), same order as reasons",
                   "items": {
                     "type": "string"
                   },
@@ -5218,6 +5251,10 @@
               }
             ],
             "description": "The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: \"Tug\u2018ilgan sana noto\u2018g\u2018ri.\" A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: \"Lookly\u2019dan 13 yoshdan boshlab foydalanish mumkin.\" Never sent to an AI provider."
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language",
+            "description": "The user's language (B10); the same as preferences.language, which keeps working. A request that sends both with different values is refused with VALIDATION_ERROR on field `language`, and nothing is saved."
           }
         },
         "type": "object"
@@ -5294,6 +5331,10 @@
                   }
                 ],
                 "description": "The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner."
+              },
+              "language": {
+                "$ref": "#/components/schemas/Language",
+                "description": "The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown."
               }
             },
             "required": [
@@ -5476,6 +5517,10 @@
               }
             ],
             "description": "The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner."
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language",
+            "description": "The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown."
           }
         },
         "required": [
@@ -5538,6 +5583,10 @@
             "type": "string",
             "pattern": "^[0-9]{6}$",
             "description": "The six digits e-mailed by POST /api/v1/auth/register/code to this address. Required while the e-mail code is on (GET /api/v1/app/version features.emailVerification): missing, VALIDATION_ERROR on field `emailCode`, \"Emailga yuborilgan kodni kiriting.\"; wrong, EMAIL_CODE_INVALID (the message counts the tries left; the fifth wrong try ends the code); expired, used, ended or never sent, EMAIL_CODE_EXPIRED. Not needed while the e-mail code is off, and then its value is not checked against any code; but whenever it is sent, anything but six digits is refused on field `emailCode`: \"Kod 6 ta raqamdan iborat bo\u2018lishi kerak.\""
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language",
+            "description": "The language the user chose in the app, stored with the new account (B10); uz when absent. Another value is refused with VALIDATION_ERROR on field `language`."
           }
         },
         "required": [
@@ -6456,7 +6505,7 @@
                 "type": "null"
               }
             ],
-            "description": "What to tell the user about a failed or rejected upload, in Uzbek; null otherwise"
+            "description": "What to tell the user about a failed or rejected upload, in the request's language (Accept-Language); null otherwise"
           },
           "reason": {
             "anyOf": [
@@ -8168,6 +8217,10 @@
             "maxLength": 100,
             "minLength": 1,
             "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Language",
+            "description": "The language the user chose in the app, stored when this verification creates the account (B10); an existing account keeps its own. uz when absent. Another value is refused with VALIDATION_ERROR on field `language`."
           }
         },
         "required": [
@@ -9090,6 +9143,15 @@
           "review"
         ],
         "type": "object"
+      },
+      "Language": {
+        "type": "string",
+        "enum": [
+          "uz",
+          "en",
+          "ru"
+        ],
+        "description": "A language of the app: uz (Uzbek, Latin script), en (English), ru (Russian)."
       }
     },
     "securitySchemes": {
@@ -9114,9 +9176,9 @@
     }
   },
   "info": {
-    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked.",
+    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the suggested language, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the suggested language, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked. Every text the server writes for the user (error messages, the outfit engine's explanations, reason labels and refusals, the weather's conditionLabel, the colour profile's disclaimer, the wardrobe upload's failure message) is in the language the request's Accept-Language asks for: uz, en or ru, by RFC 9110 weights and the primary subtag; Uzbek when it asks for none of them or is absent. Codes, statuses and every machine value stay the same in every language. The admin API answers in Uzbek whatever Accept-Language says. The AI's own texts (the stylist, the AI outfit explanation, the analyses) and the legal documents are Uzbek in every language for now (docs/plan/B10.md).",
     "title": "ATLAS API",
-    "version": "0.2.3"
+    "version": "0.4.0"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -12481,6 +12543,42 @@
         },
         "security": [],
         "summary": "The store links the landing page shows",
+        "tags": [
+          "service"
+        ]
+      }
+    },
+    "/api/v1/app/language": {
+      "get": {
+        "description": "The country of the request's address and the language it suggests, for the app's first screen (B10). Looked up in a GeoIP database file on the server (LOOKLY_GEOIP_DB); no outside service is asked, and the address is neither stored nor logged. Behind a reverse proxy the address is the one the proxy reports (TRUST_PROXY). Answers every app, also an old one and during maintenance: the route is exempt from the version check and from maintenance. Never cached.",
+        "operationId": "getAppLanguage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppLanguageResponse"
+                }
+              }
+            },
+            "description": "The country and the suggested language, both null when unknown"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "The language the app suggests for the request's country (the app asks on its first screen)",
         "tags": [
           "service"
         ]

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
+import '../l10n/l10n.dart';
 import 'lucide_icon.dart';
 
 /// A round frosted button with a Lucide icon (the item mockup's back, edit
@@ -36,7 +37,7 @@ class RoundIconButton extends StatelessWidget {
       button: true,
       enabled: enabled,
       label: label,
-      value: loading ? 'bajarilmoqda' : null,
+      value: loading ? context.l10n.commonBusy : null,
       onTap: onPressed,
       excludeSemantics: true,
       child: Tooltip(

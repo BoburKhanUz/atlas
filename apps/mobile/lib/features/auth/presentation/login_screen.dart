@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/session/auth_state.dart';
 import '../../../core/session/providers.dart';
@@ -67,8 +68,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           size: AuthFormScaffold.markSize(context),
           nameSize: AuthFormScaffold.markSize(context) * 0.375,
         ),
-        title: 'Xush kelibsiz',
-        subtitle: 'Hisobingizga kiring — garderobingiz va obrazlaringiz sizni kutmoqda.',
+        title: context.l10n.loginTitle,
+        subtitle: context.l10n.loginSubtitle,
         notice: form.error != null
             ? AuthNotice(message: form.error!, footer: form.blocked ? supportContacts('login.support') : null)
             : signedOut,
@@ -82,7 +83,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             autofillHints: const [AutofillHints.email],
             autocorrect: false,
             textInputAction: TextInputAction.next,
-            decoration: authFieldDecoration(label: 'Email', glyph: LucideGlyph.mail),
+            decoration: authFieldDecoration(label: context.l10n.authEmail, glyph: LucideGlyph.mail),
             validator: AuthValidators.email,
           ),
           PasswordFormField(
@@ -100,14 +101,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             alignment: Alignment.centerRight,
             child: AuthTextLink(
               key: const Key('login.forgot'),
-              label: 'Parolni unutdingizmi?',
+              label: context.l10n.authForgot,
               onPressed: busy ? null : () => context.push(AtlasRoutes.forgotPassword),
             ),
           ),
           const SizedBox(height: AtlasSpacing.xs + AtlasSpacing.sm),
           LooklyPillButton(
             key: const Key('login.submit'),
-            label: 'Kirish',
+            label: context.l10n.authSignIn,
             large: true,
             expand: true,
             loading: busy,
@@ -117,7 +118,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             const SignInOrDivider(),
             LooklyPillButton(
               key: const Key('login.phone'),
-              label: 'Telefon raqam bilan kirish',
+              label: context.l10n.loginWithPhone,
               glyph: LucideGlyph.smartphone,
               filled: false,
               large: true,
@@ -128,8 +129,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           const SizedBox(height: AtlasSpacing.md),
           AuthSwitchLink(
             actionKey: const Key('login.toRegister'),
-            question: 'Hisobingiz yo‘qmi?',
-            action: 'Ro‘yxatdan o‘ting',
+            question: context.l10n.loginNoAccount,
+            action: context.l10n.loginSignUp,
             onPressed: busy ? null : () => context.go(AtlasRoutes.register),
           ),
         ],

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:atlas_mobile/core/config/environment_config.dart';
+import 'package:atlas_mobile/core/language/app_language_controller.dart';
 import 'package:atlas_mobile/core/logging/app_log.dart';
 import 'package:atlas_mobile/core/session/local_user_data.dart';
 import 'package:atlas_mobile/core/weather/data/cities.dart';
@@ -359,7 +360,10 @@ void main() {
             !e.key.startsWith('atlas.session') &&
             !e.key.startsWith('atlas.onboarding') &&
             // The reminder's card, answered by the harness.
-            e.key != LocalUserData.reminderKey('u1'),
+            e.key != LocalUserData.reminderKey('u1') &&
+            // The language, chosen by the harness.
+            e.key != AppLanguageController.storageKey &&
+            e.key != LocalUserData.languageSyncedKey('u1'),
       );
       expect(Map.fromEntries(stored), {'atlas.weather.city.u1': 'termez'});
     });

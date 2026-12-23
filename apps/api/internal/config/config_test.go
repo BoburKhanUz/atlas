@@ -448,3 +448,22 @@ func TestTheOldestAppVersionServed(t *testing.T) {
 		}
 	}
 }
+
+func TestTheGeoIPDatabase(t *testing.T) {
+	t.Parallel()
+	c, err := config.Load(env(valid()))
+	if err != nil || c.GeoIPDB != "" {
+		t.Fatalf("unset: %q, %v; want none", c.GeoIPDB, err)
+	}
+	c, err = config.Load(env(with(map[string]string{"LOOKLY_GEOIP_DB": "/srv/geoip/./GeoLite2-Country.mmdb"})))
+	if err != nil || c.GeoIPDB != "/srv/geoip/GeoLite2-Country.mmdb" {
+		t.Fatalf("set: %q, %v", c.GeoIPDB, err)
+	}
+	c, err = config.Load(env(with(map[string]string{"LOOKLY_GEOIP_DB": ""})))
+	if err != nil || c.GeoIPDB != "" {
+		t.Fatalf("empty: %q, %v; want none", c.GeoIPDB, err)
+	}
+	if _, err := config.Load(env(with(map[string]string{"LOOKLY_GEOIP_DB": "geoip/country.mmdb"}))); err == nil || !strings.Contains(err.Error(), "LOOKLY_GEOIP_DB") {
+		t.Errorf("a relative path: %v, want refused", err)
+	}
+}

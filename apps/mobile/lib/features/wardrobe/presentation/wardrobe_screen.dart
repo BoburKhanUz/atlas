@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/media/item_thumbnail.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
@@ -84,11 +85,13 @@ class WardrobeScreen extends ConsumerWidget {
         : _ItemTile(item: s.items[i - uploads.uploads.length], onExpired: list.refreshUrls);
 
     return AtlasPage(
-      title: 'Garderob',
+      title: context.l10n.wardrobeTitle,
       backdrop: context.palette.homeBackdrop,
       header: LooklyHeaderCard(
-        title: 'Garderobim',
-        subtitle: s.overview == null ? null : '${s.overview!.count}${s.overview!.more ? '+' : ''} ta kiyim',
+        title: context.l10n.wardrobeMine,
+        subtitle: s.overview == null
+            ? null
+            : context.l10n.wardrobeCount(s.overview!.count, '${s.overview!.count}${s.overview!.more ? '+' : ''}'),
         subtitleKey: const Key('wardrobe.count'),
       ),
       onRefresh: () => Future.wait([list.refresh(), uploadsNotifier.refresh()]),
@@ -100,8 +103,8 @@ class WardrobeScreen extends ConsumerWidget {
           ? null
           : LooklyPillButton(
               tapKey: const Key('wardrobe.add'),
-              label: 'Qo‘shish',
-              semanticLabel: 'Kiyim qo‘shish',
+              label: context.l10n.wardrobeAdd,
+              semanticLabel: context.l10n.wardrobeAddItem,
               glyph: LucideGlyph.camera,
               iconOnly: MediaQuery.sizeOf(context).width < 360 || MediaQuery.textScalerOf(context).scale(10) > 13,
               onPressed: add,
@@ -215,7 +218,7 @@ class _ItemTile extends StatelessWidget {
     return Semantics(
       button: true,
       // The badge is read too: "…, tekshiring".
-      label: needsReview(item) ? '$label, tekshiring' : label,
+      label: needsReview(item) ? context.l10n.wardrobeCardNeedsReview(label) : label,
       onTap: open,
       excludeSemantics: true,
       child: LooklyCard(
@@ -263,7 +266,7 @@ class _ItemTile extends StatelessWidget {
                               child: FittedBox(
                                 fit: BoxFit.scaleDown,
                                 child: Text(
-                                  'Tekshiring',
+                                  context.l10n.wardrobeCheck,
                                   maxLines: 1,
                                   style: text.labelSmall?.copyWith(
                                     color: context.palette.onReviewBadge,
@@ -345,7 +348,7 @@ class _UploadTile extends ConsumerWidget {
       thumbnailUrl: image.thumbnailUrl,
       expiresAt: image.urlExpiresAt,
     );
-    final status = failed ? 'Tahlil qilinmadi' : 'Tahlil qilinmoqda…';
+    final status = failed ? context.l10n.wardrobeAnalysisFailed : context.l10n.wardrobeAnalysing;
     final message = upload.message ?? WardrobeMessages.analysisFailed;
 
     Future<void> retry() async {
@@ -358,18 +361,19 @@ class _UploadTile extends ConsumerWidget {
       final confirmed = await showDialog<bool>(
         context: context,
         barrierColor: context.palette.scrim,
-        builder: (_) => const LooklyConfirmDialog(
-          title: 'Rasmni o‘chirasizmi?',
-          message: 'Rasm garderobga qo‘shilmaydi va butunlay o‘chiriladi.',
-          confirmLabel: 'O‘chirish',
-          confirmKey: Key('wardrobe.upload.confirmDelete'),
+        builder: (_) => LooklyConfirmDialog(
+          title: context.l10n.wardrobePhotoDeleteTitle,
+          message: context.l10n.wardrobePhotoDeleteMessage,
+          confirmLabel: context.l10n.commonDelete,
+          confirmKey: const Key('wardrobe.upload.confirmDelete'),
           destructive: true,
         ),
       );
       if (confirmed != true || !context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
+      final deleted = context.l10n.wardrobePhotoDeleted;
       final failure = await uploads.delete(upload.id);
-      messenger.showSnackBar(SnackBar(content: Text(failure?.userMessage ?? 'Rasm o‘chirildi')));
+      messenger.showSnackBar(SnackBar(content: Text(failure?.userMessage ?? deleted)));
     }
 
     return LooklyCard(
@@ -419,7 +423,7 @@ class _UploadTile extends ConsumerWidget {
                       child: RoundIconButton(
                         key: Key('wardrobe.upload.delete.${upload.id}'),
                         glyph: LucideGlyph.trash,
-                        label: 'Rasmni o‘chirish',
+                        label: context.l10n.wardrobePhotoDelete,
                         color: context.palette.error,
                         onPressed: working ? null : delete,
                       ),
@@ -457,11 +461,11 @@ class _UploadTile extends ConsumerWidget {
             ),
             const SizedBox(height: AtlasSpacing.xs),
             PillWholeWords(
-              label: 'Qayta urinish',
+              label: context.l10n.commonRetry,
               width: width - 2 * _padding,
               child: LooklyPillButton(
                 tapKey: Key('wardrobe.upload.retry.${upload.id}'),
-                label: 'Qayta urinish',
+                label: context.l10n.commonRetry,
                 glyph: LucideGlyph.refresh,
                 filled: false,
                 expand: true,
@@ -493,17 +497,17 @@ class _RejectedNotice extends StatelessWidget {
         compact: true,
         liveRegion: true,
         glyph: LucideGlyph.imageOff,
-        message: 'Rasm garderobga qo‘shilmadi. ${WardrobeMessages.reject(reason)}',
+        message: context.l10n.wardrobeNotAdded(WardrobeMessages.reject(reason)),
         actions: [
           LooklyNoticeAction(
             key: const Key('wardrobe.rejected.dismiss'),
-            label: 'Yopish',
+            label: context.l10n.commonClose,
             glyph: LucideGlyph.x,
             onPressed: onDismiss,
           ),
           LooklyNoticeAction(
             key: const Key('wardrobe.rejected.add'),
-            label: 'Qaytadan suratga olish',
+            label: context.l10n.wardrobeRetake,
             glyph: LucideGlyph.camera,
             onPressed: onAddAgain,
           ),
@@ -538,20 +542,20 @@ class _Empty extends StatelessWidget {
           ),
           const SizedBox(height: AtlasSpacing.md),
           Text(
-            all ? 'Garderob bo‘sh' : 'Bu toifada kiyim yo‘q',
+            all ? context.l10n.wardrobeEmpty : context.l10n.wardrobeEmptyCategory,
             textAlign: TextAlign.center,
             style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 26),
           ),
           const SizedBox(height: AtlasSpacing.xs),
           Text(
-            'Kiyimingizni suratga oling — Lookly uni tahlil qilib, garderobingizga qo‘shadi.',
+            context.l10n.wardrobeEmptyBody,
             textAlign: TextAlign.center,
             style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
           ),
           const SizedBox(height: AtlasSpacing.lg),
           LooklyPillButton(
             tapKey: const Key('wardrobe.emptyAdd'),
-            label: 'Kiyim qo‘shish',
+            label: context.l10n.wardrobeAddItem,
             onPressed: onAdd,
             expand: true,
           ),
@@ -569,7 +573,7 @@ class _LoadingGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: 'Yuklanmoqda',
+      label: context.l10n.wardrobeLoading,
       liveRegion: true,
       child: ExcludeSemantics(
         child: Column(
@@ -616,7 +620,7 @@ class _Footer extends StatelessWidget {
             const SizedBox(height: AtlasSpacing.xs),
             LooklyPillButton(
               key: const Key('wardrobe.loadMoreRetry'),
-              label: 'Qayta urinish',
+              label: context.l10n.commonRetry,
               glyph: LucideGlyph.refresh,
               filled: false,
               onPressed: onRetry,
@@ -644,19 +648,17 @@ class _InterruptedNotice extends StatelessWidget {
       child: LooklyNotice(
         key: const Key('wardrobe.interrupted'),
         compact: true,
-        message:
-            'Oldingi yuklash yakunlanmay qoldi. Garderob yangilandi: kiyim ro‘yxatda bo‘lmasa, '
-            'o‘sha rasmni qayta qo‘shing — takror qo‘shilmaydi.',
+        message: context.l10n.wardrobeInterrupted,
         actions: [
           LooklyNoticeAction(
             key: const Key('wardrobe.interrupted.dismiss'),
-            label: 'Yopish',
+            label: context.l10n.commonClose,
             glyph: LucideGlyph.x,
             onPressed: onDismiss,
           ),
           LooklyNoticeAction(
             key: const Key('wardrobe.interrupted.add'),
-            label: 'Rasmni qayta qo‘shish',
+            label: context.l10n.wardrobeReAdd,
             glyph: LucideGlyph.camera,
             onPressed: onAddAgain,
           ),

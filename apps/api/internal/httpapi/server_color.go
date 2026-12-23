@@ -8,27 +8,45 @@ import (
 	"lookly/internal/apierr"
 	"lookly/internal/color"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 	"lookly/internal/imaging"
 )
 
 // The Next.js routes' messages of the colour profile.
-const (
-	msgNotAnImageType   = "Faqat JPG, PNG yoki WEBP qo‘llab-quvvatlanadi"
-	msgSelfieTooLarge   = "Rasm 8 MB dan oshmasligi kerak"
-	msgColorNotAnalyzed = "Rang tahlilisi hali amalga oshirilmadi. Selfie yuklang."
+var (
+	msgNotAnImageType = i18n.T("Faqat JPG, PNG yoki WEBP qo‘llab-quvvatlanadi",
+		"Only JPG, PNG or WEBP is supported", "Поддерживаются только JPG, PNG или WEBP")
+	msgSelfieTooLarge   = i18n.T("Rasm 8 MB dan oshmasligi kerak", "The photo must not exceed 8 MB", "Фото не должно превышать 8 МБ")
+	msgColorNotAnalyzed = i18n.T("Rang tahlilisi hali amalga oshirilmadi. Selfie yuklang.",
+		"No colour analysis has been done yet. Upload a selfie.", "Анализ цвета ещё не проводился. Загрузите селфи.")
 	// The day's analyses (a Go-only answer: the Next.js route had no limit).
-	msgColorQuota       = "Bugungi rang tahlili limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi."
+	msgColorQuota = i18n.T("Bugungi rang tahlili limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.",
+		"Today's colour analysis limit has been reached. It resets at midnight Tashkent time.",
+		"Дневной лимит анализа цвета исчерпан. Он обновится в полночь по ташкентскому времени.")
+)
+
+const (
 	colorStatusAnalyzed = "analyzed"
 	colorStatusNotYet   = "not_analyzed"
 )
 
 // qualityMessages say how to take a better selfie.
-var qualityMessages = map[color.QualityProblem]string{
-	color.TooDark:     "Rasm juda qorong‘i. Yorug‘roq joyda, yuzingizga yorug‘lik tushadigan selfi oling.",
-	color.Overexposed: "Rasm juda yorug‘ (oqarib ketgan). To‘g‘ridan-to‘g‘ri quyosh yoki chiroqqa qaramasdan qayta oling.",
-	color.Blurry:      "Rasm xira chiqdi. Telefonni qimirlatmasdan, aniq selfi oling.",
-	color.LowDetail:   "Rasmda tahlil uchun yetarli tafsilot yo‘q. Yuzingiz aniq ko‘rinadigan selfi oling.",
-	color.Background:  "Yuz va fonni ajratib bo‘lmadi. Teriga o‘xshamagan, oddiy fon oldida suratga oling.",
+var qualityMessages = map[color.QualityProblem]i18n.Text{
+	color.TooDark: i18n.T("Rasm juda qorong‘i. Yorug‘roq joyda, yuzingizga yorug‘lik tushadigan selfi oling.",
+		"The photo is too dark. Take a selfie somewhere brighter, with light on your face.",
+		"Фото слишком тёмное. Сделайте селфи в более светлом месте, чтобы свет падал на лицо."),
+	color.Overexposed: i18n.T("Rasm juda yorug‘ (oqarib ketgan). To‘g‘ridan-to‘g‘ri quyosh yoki chiroqqa qaramasdan qayta oling.",
+		"The photo is too bright (washed out). Take it again without facing direct sunlight or a lamp.",
+		"Фото слишком светлое (засвечено). Переснимите, не глядя прямо на солнце или лампу."),
+	color.Blurry: i18n.T("Rasm xira chiqdi. Telefonni qimirlatmasdan, aniq selfi oling.",
+		"The photo came out blurry. Hold the phone still and take a sharp selfie.",
+		"Фото получилось размытым. Держите телефон неподвижно и сделайте чёткое селфи."),
+	color.LowDetail: i18n.T("Rasmda tahlil uchun yetarli tafsilot yo‘q. Yuzingiz aniq ko‘rinadigan selfi oling.",
+		"The photo does not have enough detail to analyse. Take a selfie where your face is clearly visible.",
+		"На фото недостаточно деталей для анализа. Сделайте селфи, на котором лицо хорошо видно."),
+	color.Background: i18n.T("Yuz va fonni ajratib bo‘lmadi. Teriga o‘xshamagan, oddiy fon oldida suratga oling.",
+		"Your face could not be told apart from the background. Take the photo against a plain background that does not look like skin.",
+		"Не удалось отделить лицо от фона. Сфотографируйтесь на простом фоне, не похожем по цвету на кожу."),
 }
 
 // colorProfileBody is a colour profile as the Next.js routes answer it.
@@ -96,7 +114,7 @@ func (s *Server) AnalyzeColorProfile(ctx context.Context, request contract.Analy
 	if err != nil {
 		return nil, colorError(err)
 	}
-	return colorAnalyzedResponse{colorAnalyzedBody{ColorProfile: colorProfileBodyOf(profile), Disclaimer: color.Disclaimer}}, nil
+	return colorAnalyzedResponse{colorAnalyzedBody{ColorProfile: colorProfileBodyOf(profile), Disclaimer: color.Disclaimer.In(i18n.FromContext(ctx))}}, nil
 }
 
 func colorError(err error) error {
@@ -109,7 +127,7 @@ func colorError(err error) error {
 		return e
 	case errors.As(err, &quality):
 		e := apierr.With(apierr.PhotoQualityTooLow, qualityMessages[quality.Reason])
-		e.Details = []apierr.Detail{{Path: "reason", Message: string(quality.Reason)}}
+		e.Details = []apierr.Detail{{Path: "reason", Message: i18n.Same(string(quality.Reason))}}
 		return e
 	case errors.Is(err, color.ErrSkinNotVisible):
 		return apierr.New(apierr.SkinNotVisible)
@@ -150,9 +168,9 @@ func (s *Server) GetColorProfile(ctx context.Context, _ contract.GetColorProfile
 		return nil, err
 	}
 	if profile == nil {
-		return colorCurrentResponse{colorNotYetBody{ColorProfile: nil, Status: colorStatusNotYet, Message: msgColorNotAnalyzed}}, nil
+		return colorCurrentResponse{colorNotYetBody{ColorProfile: nil, Status: colorStatusNotYet, Message: msgColorNotAnalyzed.In(i18n.FromContext(ctx))}}, nil
 	}
-	return colorCurrentResponse{colorCurrentBody{ColorProfile: colorProfileBodyOf(*profile), Status: colorStatusAnalyzed, Disclaimer: color.Disclaimer}}, nil
+	return colorCurrentResponse{colorCurrentBody{ColorProfile: colorProfileBodyOf(*profile), Status: colorStatusAnalyzed, Disclaimer: color.Disclaimer.In(i18n.FromContext(ctx))}}, nil
 }
 
 type colorNotYetBody struct {

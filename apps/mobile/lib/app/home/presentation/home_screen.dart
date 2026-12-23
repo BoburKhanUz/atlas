@@ -9,7 +9,8 @@ import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
 import '../../../core/design/weather_visuals.dart';
-import '../../../core/format/uzbek_date.dart';
+import '../../../core/format/app_date.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/session/providers.dart';
 import '../../../core/weather/presentation/weather_card.dart';
@@ -107,7 +108,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     ref.watch(homeControllerProvider); // its decisions run while Home is open
     final weatherKnown = ref.watch(weatherControllerProvider.select((s) => s.weather != null));
     return AtlasPage(
-      title: 'Bugun',
+      title: context.l10n.homeTitle,
       backdrop: context.palette.homeBackdrop,
       header: _Header(now: _now),
       onRefresh: () => ref.read(weatherControllerProvider.notifier).refresh(),
@@ -162,10 +163,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
 /// "Xayrli tong" … by the hour of the day.
 String greetingFor(int hour) => switch (hour) {
-  >= 5 && < 12 => 'Xayrli tong',
-  >= 12 && < 18 => 'Xayrli kun',
-  >= 18 && < 23 => 'Xayrli kech',
-  _ => 'Xayrli tun',
+  >= 5 && < 12 => AppStrings.current.homeMorning,
+  >= 12 && < 18 => AppStrings.current.homeAfternoon,
+  >= 18 && < 23 => AppStrings.current.homeEvening,
+  _ => AppStrings.current.homeNight,
 };
 
 class _Header extends ConsumerWidget {
@@ -187,7 +188,7 @@ class _Header extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(uzbekDate(now), key: const Key('home.date'), style: text.bodySmall),
+                  Text(weekdayDate(now), key: const Key('home.date'), style: text.bodySmall),
                   const SizedBox(height: 2),
                   Text(
                     first == null ? '${greetingFor(now.hour)}!' : '${greetingFor(now.hour)}, $first!',
@@ -200,7 +201,7 @@ class _Header extends ConsumerWidget {
             const SizedBox(width: AtlasSpacing.sm),
             Semantics(
               button: true,
-              label: 'Profil',
+              label: context.l10n.profileTitle,
               excludeSemantics: true,
               child: InkWell(
                 key: const Key('home.profile'),
@@ -262,11 +263,11 @@ class _TodayCard extends ConsumerWidget {
     final failed = !empty && shown == null && generate.automatic && generate.failure != null && !busy;
     final String line;
     if (empty) {
-      line = 'Kiyimlaringizni qo‘shing — obrazlar shulardan tuziladi.';
+      line = context.l10n.homeAddClothesLine;
     } else if (failed) {
-      line = 'Bugungi obraz tayyorlanmadi. Obrazlar bo‘limida qayta urinib ko‘ring.';
+      line = context.l10n.homeOutfitFailedLine;
     } else if (shown == null && !busy) {
-      line = 'Garderobingizdagi kiyimlardan ob-havo va vaziyatga mos obrazlar.';
+      line = context.l10n.homeOutfitLine;
     } else {
       line = '';
     }
@@ -286,7 +287,7 @@ class _TodayCard extends ConsumerWidget {
         ? Semantics(
             container: true,
             liveRegion: true,
-            label: 'Bugungi obraz tayyorlanmoqda',
+            label: context.l10n.homeOutfitPreparing,
             child: ExcludeSemantics(
               child: _Platform(
                 children: [for (var i = 0; i < 3; i++) const Skeleton(height: double.infinity, radius: AtlasRadii.lg)],
@@ -307,7 +308,7 @@ class _TodayCard extends ConsumerWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Flexible(child: Text(empty ? 'Kiyim qo‘shish' : 'Obrazni ko‘rish')),
+          Flexible(child: Text(empty ? context.l10n.wardrobeAddItem : context.l10n.homeSeeOutfit)),
           const SizedBox(width: AtlasSpacing.xs),
           LucideIcon(empty ? LucideGlyph.camera : LucideGlyph.chevronRight, size: 22, color: context.palette.accent),
         ],
@@ -355,7 +356,7 @@ class _TodayCard extends ConsumerWidget {
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          'BUGUNGI OBRAZ',
+                          context.l10n.homeTodayOverline,
                           style: AtlasType.overline.copyWith(color: context.palette.onAccent),
                         ),
                       ),
@@ -364,7 +365,7 @@ class _TodayCard extends ConsumerWidget {
                 ),
                 const SizedBox(height: AtlasSpacing.sm),
                 Text(
-                  'Bugun nima kiyamiz?',
+                  context.l10n.homeWhatToWear,
                   style: text.headlineMedium?.copyWith(
                     color: context.palette.onAccent,
                     fontWeight: FontWeight.w800,
@@ -503,7 +504,9 @@ class _WeatherTile extends ConsumerWidget {
     final c = ref.read(weatherControllerProvider.notifier);
     final w = s.weather!;
     final icon = weatherIconCondition(w.condition);
-    final place = s.source == LocationSource.city ? (s.city?.name ?? 'Shahar') : 'Joylashuvingiz';
+    final place = s.source == LocationSource.city
+        ? (s.city?.name ?? context.l10n.homeCity)
+        : context.l10n.weatherYourLocation;
     final busy = s.status == WeatherStatus.locating || s.status == WeatherStatus.loading;
     return LooklyCard(
       key: const Key('home.weather'),
@@ -550,7 +553,7 @@ class _WeatherTile extends ConsumerWidget {
           Text('$place · ${w.conditionLabel}', style: text.bodySmall, maxLines: 2, overflow: TextOverflow.ellipsis),
           if (c.isStale || s.status == WeatherStatus.failed)
             Text(
-              'Eskirgan ma’lumot',
+              context.l10n.homeStale,
               key: const Key('weather.stale'),
               style: text.bodySmall?.copyWith(color: context.palette.warning),
             ),
@@ -608,7 +611,7 @@ class _WardrobeTile extends ConsumerWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            'Garderobim',
+            context.l10n.wardrobeMine,
             key: const Key('home.wardrobe.title'),
             style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
           ),
@@ -633,19 +636,19 @@ class _WardrobeTile extends ConsumerWidget {
                 ),
               ),
               const SizedBox(width: AtlasSpacing.xxs),
-              Flexible(child: Text('ta kiyim', style: text.bodySmall, maxLines: 1)),
+              Flexible(child: Text(context.l10n.homeItemsUnit(count ?? 0), style: text.bodySmall, maxLines: 1)),
             ],
           ),
           if (thumbs.isNotEmpty) _Thumbnails(images: thumbs),
           if (failed) ...[
             const SizedBox(height: AtlasSpacing.xs),
-            Text('Garderob yuklanmadi.', style: text.bodySmall?.copyWith(color: context.palette.error)),
+            Text(context.l10n.homeWardrobeFailed, style: text.bodySmall?.copyWith(color: context.palette.error)),
             const SizedBox(height: AtlasSpacing.xs),
             // Full width and without an icon: the tile beside the weather is
             // narrow, and each word stays whole.
             LooklyPillButton(
               key: const Key('home.wardrobe.retry'),
-              label: 'Qayta urinish',
+              label: context.l10n.commonRetry,
               filled: false,
               expand: true,
               onPressed: () => ref.read(wardrobeListProvider.notifier).refresh(),
@@ -657,7 +660,7 @@ class _WardrobeTile extends ConsumerWidget {
             // narrow, and each word stays whole.
             LooklyPillButton(
               key: const Key('home.addItem'),
-              label: 'Qo‘shish',
+              label: context.l10n.wardrobeAdd,
               filled: false,
               expand: true,
               onPressed: () => context.push(AtlasRoutes.wardrobeAdd),
@@ -783,7 +786,7 @@ class _Occasions extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Qayerga borasiz?', style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
+          Text(context.l10n.homeWhereTo, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
           const SizedBox(height: AtlasSpacing.sm),
           // A grid of equal chips, as many to a row as fit: nothing is cut at
           // the edge of a narrow phone or with large text (no sideways scroll).
@@ -834,7 +837,7 @@ class _StylistCard extends StatelessWidget {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        'Stilistdan so‘rang',
+                        context.l10n.homeAskStylist,
                         style: text.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                           color: context.palette.ink,
@@ -842,7 +845,7 @@ class _StylistCard extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: AtlasSpacing.xxs),
-                      Text('Bugun nima kiyay?', style: text.bodyMedium?.copyWith(height: 1.2)),
+                      Text(context.l10n.homeWhatShouldIWear, style: text.bodyMedium?.copyWith(height: 1.2)),
                     ],
                   ),
                 ),

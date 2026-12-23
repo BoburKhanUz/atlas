@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:atlas_mobile/core/language/app_language_controller.dart';
 import 'package:atlas_mobile/core/media/image_preparer.dart';
 import 'package:atlas_mobile/core/media/jpeg_sanitizer.dart';
 import 'package:atlas_mobile/core/media/photo_picker.dart';
@@ -480,6 +481,7 @@ void main() {
         p.h.kv.values[PendingUploadStore.keyFor(u)] = 'r';
         p.h.kv.values[CityStore.keyFor(u)] = 'tashkent';
         p.h.kv.values[LocalUserData.reminderKey(u)] = '{"v":1,"enabled":true,"minutes":480,"cardDone":true}';
+        p.h.kv.values[LocalUserData.languageSyncedKey(u)] = 'uz';
       }
       p.c.listen(deleteAccountControllerProvider, (_, _) {});
       return (p, p.c.read(deleteAccountControllerProvider.notifier));
@@ -488,6 +490,10 @@ void main() {
     DeleteAccountState of(Profile p) => p.c.read(deleteAccountControllerProvider);
 
     Map<String, String> left(Profile p) => Map.of(p.h.kv.values);
+
+    /// What a deletion leaves: the other user's data and this phone's
+    /// language (it belongs to the install, not to an account).
+    Set<String> afterDeletion() => {...LocalUserData.keysFor('u2'), AppLanguageController.storageKey};
 
     test('the typed confirmation must match; otherwise nothing is sent', () async {
       final (p, d) = await start();
@@ -517,7 +523,7 @@ void main() {
         expect(p.h.backend.calls(P.logout), 0);
         expect(p.h.session.state, const Unauthenticated(SignedOutReason.accountDeleted));
         expect(p.h.kv.stored, isNull, reason: 'tokens gone');
-        expect(left(p).keys.toSet(), LocalUserData.keysFor('u2').toSet(), reason: 'only u2 data remains');
+        expect(left(p).keys.toSet(), afterDeletion(), reason: 'only u2 data (and the phone\'s language) remains');
       },
     );
 
@@ -526,7 +532,7 @@ void main() {
       p.h.backend.script(P.account, [JsonReply(404, errorBody('NOT_FOUND'))]);
       await d.delete(typed: 'O‘CHIRISH');
       expect(p.h.session.state, const Unauthenticated(SignedOutReason.accountDeleted));
-      expect(left(p).keys.toSet(), LocalUserData.keysFor('u2').toSet());
+      expect(left(p).keys.toSet(), afterDeletion());
     });
 
     test('lost answer → UNKNOWN: nothing claimed or cleared; "Tekshirish" re-sends; 404 confirms', () async {

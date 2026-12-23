@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
 import '../design/tokens.dart';
+import '../l10n/l10n.dart';
 
 /// Placeholder block shown while content loads. Pulses gently; static when
 /// the platform asks for reduced motion. Hidden from screen readers (the
@@ -64,15 +65,17 @@ class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin
 
 /// A list of card-shaped skeletons with a single "loading" announcement.
 class LoadingView extends StatelessWidget {
-  const LoadingView({super.key, this.items = 3, this.semanticLabel = 'Yuklanmoqda'});
+  const LoadingView({super.key, this.items = 3, this.semanticLabel});
 
   final int items;
-  final String semanticLabel;
+
+  /// What a screen reader announces; "loading" in the app's language when null.
+  final String? semanticLabel;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: semanticLabel,
+      label: semanticLabel ?? context.l10n.wardrobeLoading,
       liveRegion: true,
       child: ListView.separated(
         padding: const EdgeInsets.all(AtlasSpacing.screen),

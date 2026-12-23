@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import '../../l10n/l10n.dart';
+
 /// What an AI content report ("Shikoyat", docs/plan/R4.md) names. Only
 /// text the server itself holds can be reported: the report carries the
 /// object's id, the reason and the note, never the text.
@@ -22,15 +24,18 @@ enum AiReportKind {
 /// The reasons the sheet offers, in the owner's order (decision 2,
 /// 2026-12-23).
 enum AiReportReason {
-  offensive('Haqoratli yoki noo‘rin'),
-  dangerous('Xavfli maslahat'),
-  wrong('Noto‘g‘ri yoki ma’nosiz'),
-  other('Boshqa');
-
-  const AiReportReason(this.label);
+  offensive,
+  dangerous,
+  wrong,
+  other;
 
   /// The words the sheet shows.
-  final String label;
+  String get label => switch (this) {
+    offensive => AppStrings.current.aiReasonOffensive,
+    dangerous => AppStrings.current.aiReasonDangerous,
+    wrong => AppStrings.current.aiReasonWrong,
+    other => AppStrings.current.aiReasonOther,
+  };
 }
 
 /// The reported object: its kind, its id and, for a colour profile, the

@@ -5,15 +5,17 @@ import (
 	"time"
 
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 	"lookly/internal/outfits"
 )
 
 // The calendar's request rules (docs/plan/G3.md).
-const (
-	msgCalendarDate  = "Sana YYYY-OO-KK ko‘rinishida bo‘lishi kerak"
-	msgCalendarOrder = "Boshlanish sanasi tugash sanasidan keyin bo‘lmasligi kerak"
-	msgCalendarSpan  = "Oraliq 62 kundan oshmasligi kerak"
-	msgCalendarWorn  = "worn: true yoki false bo‘lishi kerak"
+var (
+	msgCalendarDate  = i18n.T("Sana YYYY-OO-KK ko‘rinishida bo‘lishi kerak", "The date must be in the form YYYY-MM-DD", "Дата должна быть в формате ГГГГ-ММ-ДД")
+	msgCalendarOrder = i18n.T("Boshlanish sanasi tugash sanasidan keyin bo‘lmasligi kerak",
+		"The start date must not be after the end date", "Дата начала не должна быть позже даты окончания")
+	msgCalendarSpan = i18n.T("Oraliq 62 kundan oshmasligi kerak", "The range must not exceed 62 days", "Период не должен превышать 62 дня")
+	msgCalendarWorn = i18n.T("worn: true yoki false bo‘lishi kerak", "worn must be true or false", "worn должно быть true или false")
 )
 
 // CalendarDate reads a calendar day written YYYY-MM-DD, as midnight UTC; a
@@ -66,7 +68,7 @@ func CalendarDayBody(raw []byte) ([]byte, *apierr.Error) {
 		return nil, err
 	}
 	out := map[string]any{}
-	if id, ok := v.text("outfitId", textRule{trim: true, checks: []check{minLength(1, ""), maxLength(idMax, ""), noNUL}}); ok {
+	if id, ok := v.text("outfitId", textRule{trim: true, checks: []check{minLength(1), maxLength(idMax), noNUL}}); ok {
 		out["outfitId"] = id
 	}
 	v.requiredBoolean(out, "worn", msgCalendarWorn)

@@ -5,7 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/format/uzbek_date.dart';
+import '../../../core/format/app_date.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/network/user_messages.dart';
 import '../../../core/support/providers.dart';
 import '../../../core/support/support_contacts.dart';
@@ -93,7 +94,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                       Semantics(
                         header: true,
                         child: Text(
-                          'Texnik tanaffus',
+                          context.l10n.maintenanceTitle,
                           key: const Key('maintenance.title'),
                           textAlign: TextAlign.center,
                           style: text.headlineSmall?.copyWith(
@@ -113,7 +114,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                       if (gate.endsAt case final end?) ...[
                         const SizedBox(height: AtlasSpacing.md),
                         Text(
-                          'Taxminiy tugash vaqti: ${tashkentDayTime(end)} (Toshkent vaqti)',
+                          context.l10n.maintenanceEnd(tashkentDayTime(end)),
                           key: const Key('maintenance.end'),
                           textAlign: TextAlign.center,
                           style: text.bodyMedium?.copyWith(color: context.palette.ink, fontWeight: FontWeight.w700),
@@ -126,14 +127,14 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                           key: const Key('maintenance.result'),
                           tone: _result == MaintenanceCheck.failed ? AuthNoticeTone.error : AuthNoticeTone.info,
                           message: _result == MaintenanceCheck.failed
-                              ? 'Tekshirib bo‘lmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.'
-                              : 'Texnik ishlar hali davom etmoqda. Ilova ular tugashi bilan o‘zi ochiladi.',
+                              ? context.l10n.maintenanceCheckFailed
+                              : context.l10n.maintenanceOngoing,
                         ),
                         const SizedBox(height: AtlasSpacing.sm),
                       ],
                       LooklyPillButton(
                         key: const Key('maintenance.check'),
-                        label: 'Qayta tekshirish',
+                        label: context.l10n.candidateCheckAgain,
                         glyph: LucideGlyph.refresh,
                         expand: true,
                         loading: gate.checking,
@@ -142,7 +143,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                       if (showSupport) ...[
                         const SizedBox(height: AtlasSpacing.xl),
                         Text(
-                          'Savollaringiz bo‘lsa, biz bilan bog‘laning:',
+                          context.l10n.maintenanceContact,
                           textAlign: TextAlign.center,
                           style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                         ),

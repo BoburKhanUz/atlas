@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
 import '../design/tokens.dart';
+import '../l10n/l10n.dart';
 
 /// The six boxes of a code sent by SMS or e-mail (the owner's mockups
 /// `design/m8-sms-code-error.jpg`, `design/m8-email-code.jpg`). One real
@@ -19,13 +20,14 @@ class CodeBoxes extends StatelessWidget {
     this.onChanged,
     this.onSubmitted,
     this.fieldKey,
-    this.label = 'SMS kod',
+    this.label,
   });
 
   static const length = 6;
 
-  /// What a screen reader calls the field ("SMS kod", "Email kod").
-  final String label;
+  /// What a screen reader calls the field ("SMS kod", "Email kod"); the
+  /// SMS one when null.
+  final String? label;
 
   final TextEditingController controller;
   final bool rejected;
@@ -86,10 +88,10 @@ class CodeBoxes extends StatelessWidget {
               filled: false,
               counterText: '',
               contentPadding: EdgeInsets.zero,
-              labelText: label,
+              labelText: label ?? context.l10n.codeSmsLabel,
               floatingLabelBehavior: FloatingLabelBehavior.never,
               labelStyle: const TextStyle(color: Colors.transparent, fontSize: 1),
-              errorText: rejected ? 'Kod noto‘g‘ri' : null,
+              errorText: rejected ? context.l10n.codeWrong : null,
               errorStyle: const TextStyle(color: Colors.transparent, fontSize: 0, height: 0),
             ),
           ),

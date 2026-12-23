@@ -14,6 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/l10n.dart';
 
 /// A flow whose server calls are scripted by the test.
 class _ScriptedFlow extends PhoneCodeFlow {
@@ -70,6 +71,9 @@ void main() {
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
+          locale: testLocale,
+          localizationsDelegates: testLocalizationsDelegates,
+          supportedLocales: testSupportedLocales,
           theme: AtlasTheme.light(),
           home: MediaQuery.withClampedTextScaling(minScaleFactor: text, maxScaleFactor: text, child: view),
         ),

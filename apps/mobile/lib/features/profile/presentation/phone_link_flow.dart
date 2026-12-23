@@ -1,3 +1,4 @@
+import '../../../core/l10n/l10n.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/phone/phone_code_flow.dart';
@@ -44,4 +45,4 @@ class PhoneLinkFlow extends PhoneCodeFlow {
 }
 
 /// Told when the owner switched SMS off during the linking.
-const phoneLinkOffMessage = 'Telefon raqamni bog‘lash hozir ishlamayapti.';
+String get phoneLinkOffMessage => AppStrings.current.phoneLinkOff;

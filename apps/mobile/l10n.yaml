@@ -1,0 +1,10 @@
+# The app's texts (docs/plan/M3.md). Uzbek is the template: every key is
+# written there first; English and Russian carry the same keys and the same
+# placeholders (test/l10n/arb_parity_test.dart).
+arb-dir: lib/l10n
+template-arb-file: app_uz.arb
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false
+format: true
+required-resource-attributes: false

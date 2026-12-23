@@ -58,9 +58,17 @@ class AtlasUploadTimeoutInterceptor extends Interceptor {
 }
 
 /// Contract headers on every request: `X-Atlas-Client: mobile` (always),
-/// JSON accept, and never a Cookie (mobile authenticates with Bearer only).
-/// Rejects credentials in query parameters — a programming error.
+/// JSON accept, the app's language, and never a Cookie (mobile
+/// authenticates with Bearer only). Rejects credentials in query
+/// parameters — a programming error.
 class AtlasClientHeadersInterceptor extends Interceptor {
+  AtlasClientHeadersInterceptor({required String Function() acceptLanguage}) : _language = acceptLanguage;
+
+  /// `Accept-Language`: the app's language (`uz`, `en` or `ru`,
+  /// docs/plan/M3.md), so the server's texts (error messages, labels,
+  /// weather words) come in it. Read per request: a change applies at once.
+  final String Function() _language;
+
   static final _credentialParam = RegExp(r'token|password|secret|authorization|session', caseSensitive: false);
 
   @override
@@ -77,8 +85,15 @@ class AtlasClientHeadersInterceptor extends Interceptor {
       );
       return;
     }
-    _removeHeaders(options.headers, const {'cookie', 'x-atlas-client', 'x-lookly-app-version', 'x-lookly-platform'});
+    _removeHeaders(options.headers, const {
+      'cookie',
+      'x-atlas-client',
+      'x-lookly-app-version',
+      'x-lookly-platform',
+      'accept-language',
+    });
     options.headers['X-Atlas-Client'] = 'mobile';
+    options.headers['Accept-Language'] = _language();
     // The server sends an app older than it serves to the update screen
     // (426 APP_UPDATE_REQUIRED, docs/plan/M7.md), by its platform's policy
     // (docs/plan/P0-app-policy.md).

@@ -7,7 +7,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
 import '../design/tokens.dart';
-import '../format/uzbek_date.dart';
+import '../format/app_date.dart';
+import '../l10n/l10n.dart';
 import '../widgets/form_scaffold.dart';
 import '../widgets/lookly_pill_button.dart';
 import '../widgets/lucide_icon.dart';
@@ -16,7 +17,7 @@ import 'providers.dart';
 
 /// Lookly is for people of 13 or older (owner decision, 2026-12-03); the
 /// server refuses a younger birth date with the same words.
-const tooYoungMessage = 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
+String get tooYoungMessage => AppStrings.current.birthTooYoung;
 
 /// An optional birth date (registration, the profile): a field that opens a
 /// picker with day, month and year wheels in Uzbek; a cross clears it. The
@@ -55,7 +56,7 @@ class BirthDateField extends ConsumerWidget {
   /// date itself is old enough).
   final String? errorText;
 
-  static const _label = 'Tug‘ilgan sana (ixtiyoriy)';
+  static String get _label => AppStrings.current.birthLabelOptional;
 
   Future<void> _pick(BuildContext context, WidgetRef ref) async {
     final today = tashkentToday(ref.read(birthDateClockProvider)());
@@ -71,22 +72,22 @@ class BirthDateField extends ConsumerWidget {
     return Semantics(
       button: true,
       label: _label,
-      value: value == null ? 'tanlanmagan' : uzbekFullDate(value),
-      hint: tooYoung ? tooYoungMessage : errorText ?? 'Boshqalarga ko‘rinmaydi.',
+      value: value == null ? context.l10n.birthNotChosenValue : fullDate(value),
+      hint: tooYoung ? tooYoungMessage : errorText ?? context.l10n.birthHidden,
       enabled: enabled,
       excludeSemantics: true,
       onTap: enabled ? () => _pick(context, ref) : null,
       // The cross is inside the excluded part: its action is offered here.
       customSemanticsActions: value == null || !enabled
           ? null
-          : {const CustomSemanticsAction(label: 'Sanani olib tashlash'): () => onChanged(null)},
+          : {CustomSemanticsAction(label: context.l10n.birthClear): () => onChanged(null)},
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (titled)
-            Text('Tug‘ilgan sana', style: text.bodyLarge?.copyWith(color: context.palette.textSecondary))
+            Text(context.l10n.birthLabel, style: text.bodyLarge?.copyWith(color: context.palette.textSecondary))
           else
-            const AuthFieldLabel(_label),
+            AuthFieldLabel(_label),
           const SizedBox(height: AtlasSpacing.xs),
           _field(context, ref, value, tooYoung, text),
         ],
@@ -99,7 +100,7 @@ class BirthDateField extends ConsumerWidget {
         ? null
         : IconButton(
             key: Key('$keyPrefix.birthDate.clear'),
-            tooltip: 'Sanani olib tashlash',
+            tooltip: context.l10n.birthClear,
             icon: LucideIcon(LucideGlyph.x, size: 22, color: context.palette.textSecondary),
             onPressed: () => onChanged(null),
           );
@@ -109,8 +110,8 @@ class BirthDateField extends ConsumerWidget {
             glyph: LucideGlyph.calendar,
             // Only while empty: hidden behind a date it would still be laid
             // out (and split) beside the clear button at a large text size.
-            hintText: value == null ? 'Tug‘ilgan sanani tanlang' : null,
-            helperText: 'Boshqalarga ko‘rinmaydi.',
+            hintText: value == null ? context.l10n.birthPick : null,
+            helperText: context.l10n.birthHidden,
             suffixIcon: clear,
           );
     return InkWell(
@@ -125,7 +126,7 @@ class BirthDateField extends ConsumerWidget {
           errorMaxLines: 3,
         ),
         child: Text(
-          value == null ? '' : uzbekFullDate(value),
+          value == null ? '' : fullDate(value),
           style: titled
               ? text.bodyLarge?.copyWith(color: context.palette.ink, fontWeight: FontWeight.w600)
               : text.bodyLarge,
@@ -134,14 +135,14 @@ class BirthDateField extends ConsumerWidget {
     );
   }
 
-  static const _helper = 'Ixtiyoriy. Boshqalarga ko‘rinmaydi.';
+  static String get _helper => AppStrings.current.birthHelper;
 
   /// The profile editor's field: lilac, no border, as its name field.
   /// The hint only while empty: hidden behind a date it would still be laid
   /// out (and split) beside the clear button at a large text size.
   static InputDecoration _titledDecoration(BuildContext context, Widget? clear, {required bool empty}) =>
       InputDecoration(
-        hintText: empty ? 'Tanlanmagan' : null,
+        hintText: empty ? AppStrings.current.birthNotChosen : null,
         helperText: _helper,
         helperMaxLines: 3,
         filled: true,
@@ -307,7 +308,7 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Tug‘ilgan sana',
+              context.l10n.birthLabel,
               textAlign: TextAlign.center,
               style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
             ),
@@ -315,7 +316,7 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
             Semantics(
               liveRegion: true,
               child: Text(
-                uzbekFullDate(_date),
+                fullDate(_date),
                 key: const Key('birthDate.value'),
                 textAlign: TextAlign.center,
                 style: text.bodyLarge?.copyWith(color: context.palette.accent, fontWeight: FontWeight.w700),
@@ -340,7 +341,7 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
                     children: [
                       wheel(
                         key: const Key('birthDate.day'),
-                        name: 'Kun',
+                        name: context.l10n.birthDay,
                         controller: _days,
                         count: _dayCount,
                         loop: true,
@@ -351,18 +352,18 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
                       ),
                       wheel(
                         key: const Key('birthDate.month'),
-                        name: 'Oy',
+                        name: context.l10n.birthMonth,
                         controller: _months,
                         count: 12,
                         loop: true,
                         selected: _month - 1,
-                        label: (i) => uzbekMonthName(i + 1),
+                        label: (i) => monthName(i + 1),
                         onSelected: (i) => _changed(() => _month = i + 1),
                         flex: 4,
                       ),
                       wheel(
                         key: const Key('birthDate.year'),
-                        name: 'Yil',
+                        name: context.l10n.birthYear,
                         controller: _years,
                         count: _yearCount,
                         loop: false,
@@ -379,7 +380,7 @@ class _BirthDateSheetState extends State<_BirthDateSheet> {
             const SizedBox(height: AtlasSpacing.md),
             LooklyPillButton(
               key: const Key('birthDate.done'),
-              label: 'Tayyor',
+              label: context.l10n.commonDone,
               expand: true,
               onPressed: () => Navigator.pop(context, _date),
             ),

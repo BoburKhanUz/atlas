@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"slices"
 	"time"
+
+	"lookly/internal/i18n"
 )
 
 // Open-Meteo: https://open-meteo.com/en/docs.
@@ -31,44 +33,48 @@ const (
 		"&hourly=precipitation_probability&forecast_days=2&timezone=auto"
 )
 
-// condition is one of our weather conditions with its Uzbek label.
-type condition struct{ id, label string }
-
-// conditions maps the WMO weather codes Open-Meteo answers with; the texts
-// are the Next.js provider's, byte for byte (golden vectors). A code that
-// is not here is "cloudy".
-var conditions = map[float64]condition{
-	0:  {"clear", "Ochiq osmon"},
-	1:  {"partly_cloudy", "Qisman bulutli"},
-	2:  {"partly_cloudy", "Qisman bulutli"},
-	3:  {"cloudy", "Bulutli"},
-	45: {"fog", "Tuman"},
-	48: {"fog", "Tuman"},
-	51: {"rain", "Yengin yomg'ir"},
-	53: {"rain", "Yomg'ir"},
-	55: {"rain", "Yomg'ir"},
-	56: {"rain", "Yomg'ir (muz) "},
-	57: {"rain", "Yomg'ir (muz)"},
-	61: {"rain", "Yengin yomg'ir"},
-	63: {"rain", "Yomg'ir"},
-	65: {"rain", "Kuchli yomg'ir"},
-	66: {"rain", "Yomg'ir (muz)"},
-	67: {"rain", "Kuchli yomg'ir (muz)"},
-	71: {"snow", "Yengin qor"},
-	73: {"snow", "Qor"},
-	75: {"snow", "Kuchli qor"},
-	77: {"snow", "Donador qor"},
-	80: {"rain", "Yomg'ir yog'inlari"},
-	81: {"rain", "Yomg'ir"},
-	82: {"rain", "Kuchli yomg'ir"},
-	85: {"snow", "Qor yog'inlari"},
-	86: {"snow", "Kuchli qor yog'inlari"},
-	95: {"thunderstorm", "Momaqaldiroq"},
-	96: {"thunderstorm", "Momaqaldiroq (do'l) "},
-	99: {"thunderstorm", "Kuchli momaqaldiroq"},
+// condition is one of our weather conditions with its label. The cache
+// keeps the Uzbek label (the AI's context reads it); Label translates it.
+type condition struct {
+	id    string
+	label i18n.Text
 }
 
-var unknownCondition = condition{"cloudy", "Bulutli"}
+// conditions maps the WMO weather codes Open-Meteo answers with; the Uzbek
+// texts are the Next.js provider's, byte for byte (golden vectors), a
+// trailing space included. A code that is not here is "cloudy".
+var conditions = map[float64]condition{
+	0:  {"clear", i18n.T("Ochiq osmon", "Clear sky", "Ясно")},
+	1:  {"partly_cloudy", i18n.T("Qisman bulutli", "Partly cloudy", "Переменная облачность")},
+	2:  {"partly_cloudy", i18n.T("Qisman bulutli", "Partly cloudy", "Переменная облачность")},
+	3:  {"cloudy", i18n.T("Bulutli", "Cloudy", "Облачно")},
+	45: {"fog", i18n.T("Tuman", "Fog", "Туман")},
+	48: {"fog", i18n.T("Tuman", "Fog", "Туман")},
+	51: {"rain", i18n.T("Yengin yomg'ir", "Light rain", "Небольшой дождь")},
+	53: {"rain", i18n.T("Yomg'ir", "Rain", "Дождь")},
+	55: {"rain", i18n.T("Yomg'ir", "Rain", "Дождь")},
+	56: {"rain", i18n.T("Yomg'ir (muz) ", "Freezing rain", "Ледяной дождь")},
+	57: {"rain", i18n.T("Yomg'ir (muz)", "Freezing rain", "Ледяной дождь")},
+	61: {"rain", i18n.T("Yengin yomg'ir", "Light rain", "Небольшой дождь")},
+	63: {"rain", i18n.T("Yomg'ir", "Rain", "Дождь")},
+	65: {"rain", i18n.T("Kuchli yomg'ir", "Heavy rain", "Сильный дождь")},
+	66: {"rain", i18n.T("Yomg'ir (muz)", "Freezing rain", "Ледяной дождь")},
+	67: {"rain", i18n.T("Kuchli yomg'ir (muz)", "Heavy freezing rain", "Сильный ледяной дождь")},
+	71: {"snow", i18n.T("Yengin qor", "Light snow", "Небольшой снег")},
+	73: {"snow", i18n.T("Qor", "Snow", "Снег")},
+	75: {"snow", i18n.T("Kuchli qor", "Heavy snow", "Сильный снег")},
+	77: {"snow", i18n.T("Donador qor", "Snow grains", "Снежная крупа")},
+	80: {"rain", i18n.T("Yomg'ir yog'inlari", "Rain showers", "Ливень")},
+	81: {"rain", i18n.T("Yomg'ir", "Rain", "Дождь")},
+	82: {"rain", i18n.T("Kuchli yomg'ir", "Heavy rain", "Сильный дождь")},
+	85: {"snow", i18n.T("Qor yog'inlari", "Snow showers", "Снегопад")},
+	86: {"snow", i18n.T("Kuchli qor yog'inlari", "Heavy snow showers", "Сильный снегопад")},
+	95: {"thunderstorm", i18n.T("Momaqaldiroq", "Thunderstorm", "Гроза")},
+	96: {"thunderstorm", i18n.T("Momaqaldiroq (do'l) ", "Thunderstorm with hail", "Гроза с градом")},
+	99: {"thunderstorm", i18n.T("Kuchli momaqaldiroq", "Heavy thunderstorm", "Сильная гроза")},
+}
+
+var unknownCondition = condition{"cloudy", i18n.T("Bulutli", "Cloudy", "Облачно")}
 
 // OpenMeteo asks the Open-Meteo forecast service.
 type OpenMeteo struct {
@@ -193,7 +199,7 @@ func readOpenMeteo(body []byte) (Current, error) {
 		Temperature:              round(*now.Temperature),
 		FeelsLike:                round(*now.ApparentTemperature),
 		Condition:                sky.id,
-		ConditionLabel:           sky.label,
+		ConditionLabel:           sky.label.String(),
 		PrecipitationProbability: chance,
 		PrecipitationAmount:      *now.Precipitation,
 		Humidity:                 round(*now.Humidity),

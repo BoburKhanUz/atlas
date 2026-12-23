@@ -121,6 +121,5 @@ class AppFeatures {
 
   @override
   String toString() =>
-      'AppFeatures(stylist: $stylist, colorProfile: $colorProfile, smsSignIn: $smsSignIn, '
-      'emailVerification: $emailVerification)';
+      'AppFeatures(stylist: $stylist, colorProfile: $colorProfile, smsSignIn: $smsSignIn, emailVerification: $emailVerification)';
 }

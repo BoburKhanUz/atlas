@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../design/palette.dart';
 import '../../design/tokens.dart';
+import '../../l10n/l10n.dart';
 import '../../widgets/form_scaffold.dart' show AuthNotice;
 import '../../widgets/lookly_pill_button.dart';
 import '../../widgets/lucide_icon.dart';
@@ -14,10 +15,10 @@ import '../providers.dart';
 import 'ai_report_controller.dart';
 
 /// The notice after a report was sent (or the server already had it).
-const aiReportSentNotice = 'Shikoyatingiz yuborildi. Rahmat!';
+String get aiReportSentNotice => AppStrings.current.aiReportSent;
 
 /// The notice when the reported text is gone or was replaced.
-const aiReportGoneNotice = 'Bu natija endi mavjud emas yoki yangilangan.';
+String get aiReportGoneNotice => AppStrings.current.aiReportGone;
 
 /// How a report sheet ended; null: "Bekor qilish" (nothing was sent).
 enum AiReportOutcome {
@@ -54,9 +55,9 @@ Future<AiReportOutcome?> showAiReportSheet(BuildContext context, AiReportTarget 
   );
   switch (outcome) {
     case AiReportOutcome.sent:
-      messenger.showSnackBar(const SnackBar(key: Key('aiReport.sentNotice'), content: Text(aiReportSentNotice)));
+      messenger.showSnackBar(SnackBar(key: const Key('aiReport.sentNotice'), content: Text(aiReportSentNotice)));
     case AiReportOutcome.gone:
-      messenger.showSnackBar(const SnackBar(key: Key('aiReport.goneNotice'), content: Text(aiReportGoneNotice)));
+      messenger.showSnackBar(SnackBar(key: const Key('aiReport.goneNotice'), content: Text(aiReportGoneNotice)));
     case null:
       break;
   }
@@ -140,7 +141,7 @@ class _AiReportSheetState extends ConsumerState<AiReportSheet> {
                 Semantics(
                   header: true,
                   child: Text(
-                    'Shikoyat qilish',
+                    context.l10n.aiReportTitle,
                     textAlign: TextAlign.center,
                     style: text.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
@@ -151,7 +152,7 @@ class _AiReportSheetState extends ConsumerState<AiReportSheet> {
                 ),
                 const SizedBox(height: AtlasSpacing.xs),
                 Text(
-                  'Nima noto‘g‘ri? Shikoyatingizni jamoamiz ko‘rib chiqadi.',
+                  context.l10n.aiReportBody,
                   textAlign: TextAlign.center,
                   style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                 ),
@@ -192,7 +193,7 @@ class _AiReportSheetState extends ConsumerState<AiReportSheet> {
                   // Counted as the server counts. A screen reader hears the
                   // limit, not a number that changes on every keystroke.
                   buildCounter: (context, {required currentLength, required isFocused, maxLength}) => Semantics(
-                    label: 'Ko‘pi bilan ${AiReportNote.maxLength} ta belgi',
+                    label: context.l10n.profileEditNameMax(AiReportNote.maxLength),
                     excludeSemantics: true,
                     child: Text(
                       '${AiReportNote.lengthOf(_note.text)}/${AiReportNote.maxLength}',
@@ -201,8 +202,8 @@ class _AiReportSheetState extends ConsumerState<AiReportSheet> {
                     ),
                   ),
                   decoration: InputDecoration(
-                    labelText: 'Izoh (ixtiyoriy)',
-                    hintText: 'Qisqacha yozing',
+                    labelText: context.l10n.aiReportNote,
+                    hintText: context.l10n.aiReportNoteHint,
                     errorText: s.noteError,
                     errorMaxLines: 3,
                     alignLabelWithHint: true,
@@ -230,7 +231,7 @@ class _AiReportSheetState extends ConsumerState<AiReportSheet> {
                 const SizedBox(height: AtlasSpacing.sm),
                 LooklyPillButton(
                   tapKey: const Key('aiReport.send'),
-                  label: 'Yuborish',
+                  label: context.l10n.chatSend,
                   glyph: LucideGlyph.flagTriangleRight,
                   expand: true,
                   loading: s.sending,
@@ -239,7 +240,7 @@ class _AiReportSheetState extends ConsumerState<AiReportSheet> {
                 const SizedBox(height: AtlasSpacing.xs),
                 LooklyPillButton(
                   tapKey: const Key('aiReport.cancel'),
-                  label: 'Bekor qilish',
+                  label: context.l10n.commonCancel,
                   filled: false,
                   expand: true,
                   onPressed: s.sending ? null : () => Navigator.pop(context),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../format/wait_text.dart';
+import '../l10n/l10n.dart';
 
 /// "Kodni qayta yuborish" under the code boxes (the owner's mockup
 /// `design/m8-email-code.jpg`): while a new code may not yet be asked for,
@@ -23,7 +24,7 @@ class ResendCodeLink extends StatefulWidget {
 
   final VoidCallback? onResend;
 
-  static const label = 'Kodni qayta yuborish';
+  static String get label => AppStrings.current.codeResend;
 
   /// The time left as the mockup shows it: "1:00", "0:45" (rounded up, so
   /// it never shows 0:00 while the wait still runs).
@@ -88,7 +89,7 @@ class _ResendCodeLinkState extends State<ResendCodeLink> {
             ? Text.rich(
                 TextSpan(
                   children: [
-                    const TextSpan(text: '${ResendCodeLink.label} '),
+                    TextSpan(text: '${ResendCodeLink.label} '),
                     TextSpan(
                       text: ResendCodeLink.clock(wait),
                       style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.ink),
@@ -97,7 +98,7 @@ class _ResendCodeLinkState extends State<ResendCodeLink> {
                 ),
                 textAlign: TextAlign.center,
               )
-            : const Text(ResendCodeLink.label, textAlign: TextAlign.center),
+            : Text(ResendCodeLink.label, textAlign: TextAlign.center),
       ),
     );
   }

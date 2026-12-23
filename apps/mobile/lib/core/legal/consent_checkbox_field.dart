@@ -3,14 +3,15 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
 import '../design/tokens.dart';
+import '../l10n/l10n.dart';
 import 'legal_document_kind.dart';
 
 /// The consent of registration and of the changed texts (owner decision,
 /// 2026-12-03, from `design/m8-register-short.jpg`): the documents, and a
 /// parent's or guardian's consent for a user under 18. The box's accessible
 /// name; [LegalConsentLabel] draws it with the links.
-const consentSentence = 'Foydalanish shartlari va Maxfiylik siyosatiga$_consentTail';
-const _consentTail = ' roziman. 18 yoshdan kichik bo‘lsam, ota-onam yoki vasiyim rozi.';
+String get consentSentence =>
+    AppStrings.current.legalConsent(LegalDocumentKind.terms.link, LegalDocumentKind.privacy.link);
 
 /// A required checkbox of a consent form (registration, changed legal texts):
 /// validation fails until it is ticked. The box carries [label] as its
@@ -110,8 +111,8 @@ class _LegalConsentLabelState extends State<LegalConsentLabel> {
   @override
   Widget build(BuildContext context) {
     final style = DefaultTextStyle.of(context).style;
-    TextSpan link(LegalDocumentKind kind, [String ending = '']) => TextSpan(
-      text: '${kind.label}$ending',
+    TextSpan link(LegalDocumentKind kind) => TextSpan(
+      text: kind.link,
       recognizer: _taps[kind],
       style: style.copyWith(
         color: context.palette.accent,
@@ -122,13 +123,8 @@ class _LegalConsentLabelState extends State<LegalConsentLabel> {
     );
     return Text.rich(
       TextSpan(
-        children: [
-          link(LegalDocumentKind.terms),
-          const TextSpan(text: ' va '),
-          // The whole word is the link, ending included, as in the mockup.
-          link(LegalDocumentKind.privacy, 'ga'),
-          const TextSpan(text: _consentTail),
-        ],
+        // The whole word is the link, ending included, as in the mockup.
+        children: legalSentenceSpans(context.l10n.legalConsent, link),
       ),
     );
   }

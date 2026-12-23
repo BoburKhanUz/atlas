@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/l10n.dart';
 import '../logging/app_log.dart';
 import '../session/providers.dart';
 import '../session/token_store.dart';
@@ -10,14 +11,20 @@ import '../session/token_store.dart';
 /// The look the user chose in the profile (stage M4).
 enum ThemePreference {
   /// Follow the phone's light or dark appearance (the default).
-  system('Tizim', ThemeMode.system),
-  light('Yorug‘', ThemeMode.light),
-  dark('Qorong‘i', ThemeMode.dark);
+  system(ThemeMode.system),
+  light(ThemeMode.light),
+  dark(ThemeMode.dark);
 
-  const ThemePreference(this.label, this.mode);
+  const ThemePreference(this.mode);
 
-  final String label;
   final ThemeMode mode;
+
+  /// Its name in the app's language.
+  String get label => switch (this) {
+    system => AppStrings.current.themeSystem,
+    light => AppStrings.current.themeLight,
+    dark => AppStrings.current.themeDark,
+  };
 
   static ThemePreference? decode(String? raw) {
     for (final p in values) {

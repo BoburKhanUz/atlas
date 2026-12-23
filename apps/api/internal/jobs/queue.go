@@ -15,6 +15,7 @@ import (
 
 	"lookly/internal/accounts"
 	"lookly/internal/admin"
+	"lookly/internal/i18n"
 	"lookly/internal/mail"
 )
 
@@ -59,9 +60,11 @@ const codeMailMaxAttempts = 4
 // RegisterCodeMailArgs is the job that makes a registration code and
 // e-mails it (B9, docs/plan/B9-email.md). It carries the id of the
 // address's code row, never the address, and never the code: the job makes
-// the code and stores only its hash.
+// the code and stores only its hash. Language is the request's (B10); a
+// job queued before it has none and mails in Uzbek.
 type RegisterCodeMailArgs struct {
-	CodeID string `json:"codeId"`
+	CodeID   string `json:"codeId"`
+	Language string `json:"language,omitempty"`
 }
 
 // Kind names the job in River's tables.
@@ -80,7 +83,7 @@ type registerCodeMailWorker struct {
 // Work makes and sends one code. An error makes River retry it with
 // backoff, except a recipient the mail server refused for good.
 func (w *registerCodeMailWorker) Work(ctx context.Context, job *river.Job[RegisterCodeMailArgs]) error {
-	return codeMailOutcome(w.mailer.SendRegisterCode(ctx, job.Args.CodeID, job.CreatedAt))
+	return codeMailOutcome(w.mailer.SendRegisterCode(ctx, job.Args.CodeID, i18n.Lang(job.Args.Language), job.CreatedAt))
 }
 
 // codeMailOutcome cancels a code job whose recipient the mail server
@@ -222,10 +225,10 @@ func (q *Queue) ResetMail(ctx context.Context, userID string) error {
 }
 
 // RegisterCodeMailTx queues, inside tx, the making and sending of the
-// registration code of a code row: the job exists if and only if tx
-// commits.
-func (q *Queue) RegisterCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string) error {
-	_, err := q.client.InsertTx(ctx, tx, RegisterCodeMailArgs{CodeID: codeID}, nil)
+// registration code of a code row in lang: the job exists if and only if
+// tx commits.
+func (q *Queue) RegisterCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string, lang i18n.Lang) error {
+	_, err := q.client.InsertTx(ctx, tx, RegisterCodeMailArgs{CodeID: codeID, Language: string(lang)}, nil)
 	return explain(err)
 }
 

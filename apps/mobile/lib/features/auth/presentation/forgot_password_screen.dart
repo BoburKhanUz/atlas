@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/auth_illustration.dart';
 import '../../../core/widgets/form_scaffold.dart';
@@ -74,10 +75,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       // envelope of `design/m8-password-reset-code.jpg` (the owner's choice, 2026-12-22).
       header: AuthLogoHeader(logoKey: const Key('forgot.logo'), onBack: busy ? null : _back),
       leading: const AuthIllustration(AuthIllustration.resetEnvelope, pictureKey: Key('forgot.illustration')),
-      title: 'Parolni tiklash',
-      subtitle: widget.signedIn
-          ? 'Hisobingiz manziliga 6 xonali kod yuboramiz: u bilan yangi parol o‘rnatasiz.'
-          : 'Email manzilingizni kiriting: unga 6 xonali kod yuboramiz, u bilan yangi parol o‘rnatasiz.',
+      title: context.l10n.forgotTitle,
+      subtitle: widget.signedIn ? context.l10n.forgotBodyKnown : context.l10n.forgotBody,
       notice: error == null ? null : AuthNotice(key: const Key('forgot.error'), message: error),
       formKey: _form,
       fields: [
@@ -91,7 +90,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           autocorrect: false,
           textInputAction: TextInputAction.done,
           onFieldSubmitted: (_) => _submit(),
-          decoration: authFieldDecoration(label: 'Email', glyph: LucideGlyph.mail),
+          decoration: authFieldDecoration(label: context.l10n.authEmail, glyph: LucideGlyph.mail),
           validator: AuthValidators.email,
         ),
       ],
@@ -99,7 +98,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         const SizedBox(height: AtlasSpacing.md),
         LooklyPillButton(
           key: const Key('forgot.submit'),
-          label: 'Kod yuborish',
+          label: context.l10n.forgotSend,
           large: true,
           expand: true,
           loading: busy,
@@ -110,7 +109,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           Center(
             child: AuthTextLink(
               key: const Key('forgot.toLogin'),
-              label: 'Kirishga qaytish',
+              label: context.l10n.forgotBackToSignIn,
               onPressed: busy ? null : _back,
             ),
           ),

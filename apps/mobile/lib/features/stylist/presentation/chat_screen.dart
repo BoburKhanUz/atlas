@@ -11,7 +11,8 @@ import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
-import '../../../core/format/uzbek_date.dart' show clockTime;
+import '../../../core/format/app_date.dart' show clockTime;
+import '../../../core/l10n/l10n.dart';
 import '../../../core/media/item_thumbnail.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
@@ -69,13 +70,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       final ok = await showDialog<bool>(
         context: context,
         barrierColor: context.palette.scrim,
-        builder: (_) => const LooklyConfirmDialog(
-          title: 'Yana yuborasizmi?',
-          message:
-              'Oldingi xabar serverga yetib borgan bo‘lishi mumkin. Aynan shu matnni qayta yuborsangiz, server uni '
-              'ikki marta saqlamaydi; matnni o‘zgartirsangiz, u yangi xabar bo‘ladi. Avval suhbatni yangilab tekshirishingiz mumkin.',
-          confirmLabel: 'Yana yuborish',
-          confirmKey: Key('chat.confirmResend'),
+        builder: (_) => LooklyConfirmDialog(
+          title: context.l10n.chatResendTitle,
+          message: context.l10n.chatResendMessage,
+          confirmLabel: context.l10n.chatResendConfirm,
+          confirmKey: const Key('chat.confirmResend'),
         ),
       );
       if (ok == true) result = await c.send(_draft.text, occasion: _occasion, confirmResend: true);
@@ -97,16 +96,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final text = Theme.of(context).textTheme;
 
     final Widget body = switch (s.status) {
-      ChatStatus.loading => const LoadingView(items: 2, semanticLabel: 'Suhbat yuklanmoqda'),
-      ChatStatus.notFound => const EmptyStateView(
+      ChatStatus.loading => LoadingView(items: 2, semanticLabel: context.l10n.chatLoading),
+      ChatStatus.notFound => EmptyStateView(
         glyph: LucideGlyph.searchX,
-        title: 'Suhbat topilmadi',
-        message: 'U mavjud emas yoki sizga tegishli emas.',
+        title: context.l10n.chatNotFoundTitle,
+        message: context.l10n.chatNotFoundMessage,
       ),
       ChatStatus.loadFailed =>
         s.failure is NoNetworkFailure
             ? OfflineStateView(onRetry: c.retryLoad)
-            : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.retryLoad),
+            : ErrorStateView(message: s.failure?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.retryLoad),
       ChatStatus.ready => _Messages(
         state: s,
         onSave: (id) => unawaited(c.saveOutfit(id)),
@@ -128,7 +127,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
     };
 
-    final title = s.title ?? (s.conversationId == null ? 'Yangi suhbat' : 'Suhbat');
+    final title = s.title ?? (s.conversationId == null ? context.l10n.chatNewTitle : context.l10n.chatTitle);
     return Scaffold(
       backgroundColor: context.palette.background,
       body: DecoratedBox(
@@ -153,7 +152,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       RoundIconButton(
                         key: const Key('chat.back'),
                         glyph: LucideGlyph.chevronLeft,
-                        label: 'Orqaga',
+                        label: context.l10n.commonBack,
                         onPressed: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.stylist),
                       ),
                       const SizedBox(width: AtlasSpacing.xs),
@@ -176,7 +175,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         RoundIconButton(
                           key: const Key('chat.refresh'),
                           glyph: LucideGlyph.refresh,
-                          label: 'Yangilash',
+                          label: context.l10n.commonRefresh,
                           onPressed: s.busy ? null : c.refresh,
                         ),
                     ],
@@ -203,14 +202,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         if (s.startedNewConversation)
                           _Notice(
                             key: const Key('chat.newConversation'),
-                            text: 'Oldingi suhbat topilmadi — server yangi suhbat boshladi.',
+                            text: context.l10n.chatRestarted,
                             color: context.palette.textSecondary,
                           ),
                         if (!on)
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.xs, AtlasSpacing.screen, 0),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AtlasSpacing.screen,
+                              AtlasSpacing.xs,
+                              AtlasSpacing.screen,
+                              0,
+                            ),
                             child: LooklyNotice(
-                              key: Key('chat.disabled'),
+                              key: const Key('chat.disabled'),
                               message: UserMessages.featureDisabled,
                               liveRegion: true,
                               compact: true,
@@ -220,7 +224,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                         if (s.send == SendStatus.failed)
                           _Notice(
                             key: const Key('chat.failed'),
-                            text: '${s.failure?.userMessage ?? 'Xabar yuborilmadi.'} Matningiz saqlanib qoldi.',
+                            text: context.l10n.chatDraftKept(s.failure?.userMessage ?? context.l10n.chatNotSent),
                             color: context.palette.error,
                           ),
                         if (s.retryFailure case final f?)
@@ -243,11 +247,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               glyph: LucideGlyph.info,
                               liveRegion: true,
                               compact: true,
-                              message: 'Javob holatini bilib bo‘lmadi. Suhbatni yangilang.',
+                              message: context.l10n.chatReplyUnknown,
                               actions: [
                                 LooklyNoticeAction(
                                   key: const Key('chat.followRefresh'),
-                                  label: 'Suhbatni yangilash',
+                                  label: context.l10n.chatRefresh,
                                   glyph: LucideGlyph.refresh,
                                   onPressed: s.busy ? null : c.refresh,
                                 ),
@@ -324,11 +328,11 @@ class _Messages extends StatelessWidget {
   /// Null: disabled (the stylist is switched off).
   final ValueChanged<String>? onSuggest;
 
-  static const suggestions = [
-    ('Bugun ishga nima kiyay?', LucideGlyph.briefcase),
-    ('Qora shimga qaysi rang mos keladi?', LucideGlyph.shirt),
-    ('To‘yga garderobimdan obraz tuzib ber', LucideGlyph.calendar),
-    ('Qaysi kiyimlarim yetishmayapti?', LucideGlyph.search),
+  static List<(String, LucideGlyph)> suggestions(AppLocalizations l) => [
+    (l.chatSuggestWork, LucideGlyph.briefcase),
+    (l.chatSuggestBlackTrousers, LucideGlyph.shirt),
+    (l.chatSuggestWedding, LucideGlyph.calendar),
+    (l.chatSuggestMissing, LucideGlyph.search),
   ];
 
   @override
@@ -389,7 +393,7 @@ class _Messages extends StatelessWidget {
           const Center(child: StylistAvatar(size: 96)),
           const SizedBox(height: AtlasSpacing.md),
           FittedTitle(
-            'Nima haqida gaplashamiz?',
+            context.l10n.chatEmptyTitle,
             textAlign: TextAlign.center,
             style: text.headlineMedium?.copyWith(
               fontWeight: FontWeight.w800,
@@ -402,13 +406,13 @@ class _Messages extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs),
             child: Text(
-              'Garderobingiz, ob-havo yoki tadbir haqida so‘rang. Stilist javobni kiyimlaringizga qarab beradi.',
+              context.l10n.chatEmptyBody,
               textAlign: TextAlign.center,
               style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
             ),
           ),
           const SizedBox(height: AtlasSpacing.lg),
-          for (final (i, (q, glyph)) in suggestions.indexed)
+          for (final (i, (q, glyph)) in suggestions(context.l10n).indexed)
             Padding(
               padding: const EdgeInsets.only(bottom: AtlasSpacing.xs),
               child: _Suggestion(
@@ -544,7 +548,7 @@ class _Bubble extends StatelessWidget {
                 ),
                 if (pending || time != null)
                   Text(
-                    pending ? 'Yuborilmoqda…' : clockTime(time!),
+                    pending ? context.l10n.chatSending : clockTime(time!),
                     style: text.labelSmall?.copyWith(
                       color: mine ? context.palette.onAccent : context.palette.textSecondary,
                       fontWeight: FontWeight.w500,
@@ -608,7 +612,7 @@ class _Unanswered extends StatelessWidget {
                   const SizedBox(width: AtlasSpacing.xxs),
                   Flexible(
                     child: Text(
-                      'Javob olinmadi',
+                      context.l10n.chatNoReply,
                       style: text.bodySmall?.copyWith(color: context.palette.error, fontWeight: FontWeight.w600),
                     ),
                   ),
@@ -618,7 +622,7 @@ class _Unanswered extends StatelessWidget {
             if (offered)
               LooklyPillButton(
                 key: const Key('chat.retry'),
-                label: 'Qayta urinish',
+                label: context.l10n.commonRetry,
                 glyph: LucideGlyph.refresh,
                 filled: false,
                 dense: true,
@@ -649,7 +653,7 @@ class _Typing extends StatelessWidget {
           const SizedBox(width: AtlasSpacing.xs),
           Semantics(
             liveRegion: true,
-            label: 'Stilist yozmoqda…',
+            label: context.l10n.chatTyping,
             excludeSemantics: true,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -685,7 +689,7 @@ class _Typing extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AtlasSpacing.xxs),
-                Text('Stilist yozmoqda…', style: text.bodySmall?.copyWith(color: context.palette.textSecondary)),
+                Text(context.l10n.chatTyping, style: text.bodySmall?.copyWith(color: context.palette.textSecondary)),
               ],
             ),
           ),
@@ -746,19 +750,19 @@ class _UnknownBanner extends ConsumerWidget {
         glyph: LucideGlyph.info,
         liveRegion: true,
         compact: true,
-        message: 'Javob kelmadi. Xabar serverga yetib bordimi — noma’lum. Matningiz saqlanib qoldi.',
+        message: context.l10n.chatLost,
         actions: [
           if (state.conversationId != null)
             LooklyNoticeAction(
               key: const Key('chat.refreshFromServer'),
-              label: 'Suhbatni yangilash',
+              label: context.l10n.chatRefresh,
               glyph: LucideGlyph.refresh,
               onPressed: state.busy ? null : c.refresh,
             )
           else
             LooklyNoticeAction(
               key: const Key('chat.openList'),
-              label: 'Suhbatlar ro‘yxati',
+              label: context.l10n.chatList,
               glyph: LucideGlyph.messageCircle,
               onPressed: () {
                 ref.invalidate(conversationListProvider);
@@ -817,7 +821,7 @@ class _Composer extends ConsumerWidget {
               for (final o in choices)
                 LooklyPill(
                   key: Key('chat.occasion.${o ?? 'none'}'),
-                  label: o == null ? 'Tadbirsiz' : OutfitLabels.occasion(o),
+                  label: o == null ? context.l10n.chatNoOccasion : OutfitLabels.occasion(o),
                   selected: occasion == o,
                 ),
             ],
@@ -870,7 +874,7 @@ class _Composer extends ConsumerWidget {
                                       fit: BoxFit.scaleDown,
                                       alignment: Alignment.centerLeft,
                                       child: Text(
-                                        'Stilistga yozing…',
+                                        context.l10n.chatHint,
                                         maxLines: 1,
                                         style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
                                       ),
@@ -906,10 +910,7 @@ class _Composer extends ConsumerWidget {
           ),
           SizedBox(height: compact ? 0 : AtlasSpacing.xs),
           _Disclosure(
-            text: [
-              if (weather != null) 'Hozirgi ob-havo hisobga olinadi.',
-              'Stilist suhbatda aytgan afzalliklaringizni eslab qolishi mumkin.',
-            ].join(' '),
+            text: [if (weather != null) context.l10n.chatWeatherNote, context.l10n.chatMemoryNote].join(' '),
             foldable: compact,
           ),
         ],
@@ -1009,11 +1010,11 @@ class _SendButton extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      label: 'Yuborish',
+      label: context.l10n.chatSend,
       onTap: onPressed,
       excludeSemantics: true,
       child: Tooltip(
-        message: 'Yuborish',
+        message: context.l10n.chatSend,
         excludeFromSemantics: true,
         child: Opacity(
           opacity: enabled || sending ? 1 : 0.6,
@@ -1094,19 +1095,19 @@ class _AnswerClothes extends StatelessWidget {
             const SizedBox(height: AtlasSpacing.xs),
             LooklyPillButton(
               key: Key('chat.saved.${message.id}'),
-              label: 'Saqlandi',
+              label: context.l10n.chatSaved,
               expand: true,
               glyph: LucideGlyph.bookmarkFilled,
               filled: false,
               selected: true,
-              semanticLabel: 'Saqlandi. Obrazni ochish',
+              semanticLabel: context.l10n.chatSavedOpen,
               onPressed: () => onOpen(id),
             ),
           ] else if (outfit.canSave) ...[
             const SizedBox(height: AtlasSpacing.xs),
             LooklyPillButton(
               key: Key('chat.save.${message.id}'),
-              label: 'Obraz sifatida saqlash',
+              label: context.l10n.chatSaveOutfit,
               expand: true,
               glyph: LucideGlyph.bookmarkPlus,
               filled: false,
@@ -1203,16 +1204,17 @@ class _QuickReplies extends StatelessWidget {
   final bool draftEmpty;
   final ValueChanged<String> onReply;
 
-  static const replies = [
-    ('Boshqa variant', 'Boshqa variant taklif qiling'),
-    ('Rasmiyroq', 'Shuni rasmiyroq qilib bering'),
-    ('Aksessuar qo‘sh', 'Shu obrazga aksessuar qo‘shing'),
+  static List<(String, String)> replies(AppLocalizations l) => [
+    (l.chatReplyOther, l.chatReplyOtherMessage),
+    (l.chatReplyFormal, l.chatReplyFormalMessage),
+    (l.chatReplyAccessory, l.chatReplyAccessoryMessage),
   ];
 
   @override
   Widget build(BuildContext context) {
     final shown = draftEmpty && state.quickRepliesOffered;
     if (!shown) return const SizedBox.shrink();
+    final replies = _QuickReplies.replies(context.l10n);
     return Padding(
       key: const Key('chat.quickReplies'),
       padding: const EdgeInsets.only(bottom: AtlasSpacing.xxs),

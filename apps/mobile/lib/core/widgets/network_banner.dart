@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
 import '../design/tokens.dart';
+import '../l10n/l10n.dart';
 import '../network/connectivity.dart';
 import '../network/providers.dart';
 import 'lucide_icon.dart';
@@ -18,8 +19,8 @@ class NetworkBanner extends ConsumerWidget {
     final status = ref.watch(networkStatusProvider).value ?? NetworkStatus.online;
     final (glyph, message) = switch (status) {
       NetworkStatus.online => (null, null),
-      NetworkStatus.noNetwork => (LucideGlyph.wifiOff, 'Internet aloqasi yo‘q'),
-      NetworkStatus.apiUnreachable => (LucideGlyph.cloudOff, 'Serverga ulanib bo‘lmayapti'),
+      NetworkStatus.noNetwork => (LucideGlyph.wifiOff, context.l10n.offlineTitle),
+      NetworkStatus.apiUnreachable => (LucideGlyph.cloudOff, context.l10n.bannerUnreachable),
     };
     return AnimatedSize(
       duration: AtlasMotion.of(context, AtlasMotion.normal),

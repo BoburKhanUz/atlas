@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../design/palette.dart';
 import '../../design/tokens.dart';
 import '../../design/weather_visuals.dart';
+import '../../l10n/l10n.dart';
 import '../../widgets/lookly_card.dart';
 import '../../widgets/lucide_icon.dart';
 import '../providers.dart';
@@ -23,10 +24,12 @@ class WeatherStrip extends ConsumerWidget {
     final w = s.weather;
     if (w == null) return const WeatherCard();
     final text = Theme.of(context).textTheme;
-    final place = s.source == LocationSource.city ? (s.city?.name ?? 'Shahar') : 'Joylashuvingiz';
+    final place = s.source == LocationSource.city
+        ? (s.city?.name ?? context.l10n.homeCity)
+        : context.l10n.weatherYourLocation;
     final busy = s.status == WeatherStatus.locating || s.status == WeatherStatus.loading;
     return Semantics(
-      hint: 'Shahar yoki joylashuvni o‘zgartirish',
+      hint: context.l10n.weatherStripHint,
       child: LooklyCard(
         key: const Key('weather.strip'),
         padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.xxs, AtlasSpacing.sm, AtlasSpacing.xxs),
@@ -70,7 +73,7 @@ class WeatherStrip extends ConsumerWidget {
                   ),
                   if (c.isStale || s.status == WeatherStatus.failed)
                     Text(
-                      'Eskirgan ma’lumot',
+                      context.l10n.homeStale,
                       key: const Key('weather.stale'),
                       style: text.bodySmall?.copyWith(color: context.palette.warning),
                     ),

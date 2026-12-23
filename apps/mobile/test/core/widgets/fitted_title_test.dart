@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/app_fonts.dart';
+import '../../support/l10n.dart';
 
 /// Android 14+ scales large text non-linearly: small type grows by more
 /// than large type. This scaler adds a fixed amount on top of a factor.
@@ -21,6 +22,9 @@ void main() {
   Future<RenderParagraph> pump(WidgetTester tester, String text, double width, TextScaler scaler) async {
     await tester.pumpWidget(
       MaterialApp(
+        locale: testLocale,
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
         home: MediaQuery(
           data: MediaQueryData(textScaler: scaler),
           child: Center(

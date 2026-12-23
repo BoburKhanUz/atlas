@@ -116,8 +116,8 @@ func Credential(r *http.Request) (token string, via Via) {
 	return "", ViaNone
 }
 
-// ClientAddr is the client's address for rate limits, or false when it
-// cannot be trusted. Forwarding headers are set by whoever sends the
+// ClientAddr is the client's address for rate limits and the country of
+// GetAppLanguage, or false when it cannot be trusted. Forwarding headers are set by whoever sends the
 // request unless a reverse proxy overwrites them, so they are read only
 // with trustProxy (TRUST_PROXY=1). The proxy appends the peer it saw to
 // X-Forwarded-For: the right-most entry is the one it vouches for.

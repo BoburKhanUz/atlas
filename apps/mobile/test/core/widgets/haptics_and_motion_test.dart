@@ -10,6 +10,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/l10n.dart';
+
 /// Haptics on selection and on confirmed actions, not on every tap
 /// (`references/ui-checklist.md`, M4), and no moving page transitions under
 /// reduced motion.
@@ -34,6 +36,9 @@ void main() {
   );
 
   Widget app(Widget child) => MaterialApp(
+    locale: testLocale,
+    localizationsDelegates: testLocalizationsDelegates,
+    supportedLocales: testSupportedLocales,
     theme: AtlasTheme.light(),
     home: Scaffold(body: Center(child: child)),
   );
@@ -175,6 +180,9 @@ void main() {
         MediaQuery(
           data: MediaQueryData(disableAnimations: reduced),
           child: MaterialApp(
+            locale: testLocale,
+            localizationsDelegates: testLocalizationsDelegates,
+            supportedLocales: testSupportedLocales,
             theme: AtlasTheme.light().copyWith(platform: platform),
             home: Builder(
               builder: (context) {
@@ -213,6 +221,9 @@ void main() {
         MediaQuery(
           data: MediaQueryData(size: const Size(390, 844), disableAnimations: reduced),
           child: MaterialApp(
+            locale: testLocale,
+            localizationsDelegates: testLocalizationsDelegates,
+            supportedLocales: testSupportedLocales,
             navigatorKey: nav,
             theme: AtlasTheme.light().copyWith(platform: TargetPlatform.iOS),
             home: const Scaffold(body: Center(child: Text('first'))),

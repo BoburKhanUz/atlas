@@ -7,6 +7,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 	"lookly/internal/weather"
 )
 
@@ -27,7 +28,9 @@ func (s *Server) GetCurrentWeather(ctx context.Context, request contract.GetCurr
 	if err != nil {
 		return nil, err
 	}
-	return weatherResponse{weatherBody{weatherWithOrigin{report.Current, report.Cached}}}, nil
+	current := report.Current
+	current.ConditionLabel = weather.Label(current, i18n.FromContext(ctx))
+	return weatherResponse{weatherBody{weatherWithOrigin{current, report.Cached}}}, nil
 }
 
 // weatherWithOrigin is the weather as the Next.js API answers it: the

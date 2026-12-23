@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/phone/code_entry_view.dart';
 import '../../../core/phone/leave_when_switched_off.dart';
@@ -12,7 +13,7 @@ import '../providers.dart';
 import 'phone_link_flow.dart' show phoneLinkOffMessage;
 
 /// Told on the profile once the number is linked.
-const phoneLinkedMessage = 'Telefon raqami bog‘landi.';
+String get phoneLinkedMessage => AppStrings.current.phoneLinked;
 
 /// Back on the profile, told so, once the number is linked. Both screens
 /// listen; only the one on top acts (the phone step stays under the code
@@ -22,7 +23,7 @@ void _returnWhenLinked(BuildContext context, WidgetRef ref) {
     if (step != PhoneCodeStep.done || previous == PhoneCodeStep.done) return;
     if (!(ModalRoute.isCurrentOf(context) ?? true)) return;
     HapticFeedback.lightImpact();
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text(phoneLinkedMessage)));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(phoneLinkedMessage)));
     context.go(AtlasRoutes.profile);
   });
 }
@@ -44,8 +45,8 @@ class PhoneLinkScreen extends ConsumerWidget {
     _leaveWhenEnded(context, ref);
     return PhoneEntryView(
       flow: phoneLinkFlowProvider,
-      title: 'Telefon raqamni bog‘lash',
-      subtitle: 'Raqamingizga SMS kod yuboramiz.',
+      title: context.l10n.profileLinkPhone,
+      subtitle: context.l10n.phoneSmsCode,
       onBack: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
       onCodeStep: () => context.push(AtlasRoutes.profilePhoneCode),
     );
@@ -62,7 +63,7 @@ class PhoneLinkCodeScreen extends ConsumerWidget {
     _leaveWhenEnded(context, ref);
     return CodeEntryView(
       flow: phoneLinkFlowProvider,
-      submitLabel: 'Tasdiqlash',
+      submitLabel: context.l10n.phoneLinkConfirm,
       // Back to the number, still typed on the step underneath.
       onChangeNumber: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profilePhone),
     );

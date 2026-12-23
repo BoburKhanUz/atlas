@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/l10n.dart';
 import '../widgets/form_scaffold.dart';
 import 'providers.dart';
 import 'support_links.dart';
@@ -30,7 +31,7 @@ class SupportContactLinks extends ConsumerWidget {
     ),
     AsyncError(:final isLoading) => AuthTextLink(
       key: Key('$keyPrefix.retry'),
-      label: 'Aloqa ma’lumotlarini yuklab bo‘lmadi. Qayta urinish',
+      label: context.l10n.aboutHelpFailed,
       tight: true,
       onPressed: isLoading ? null : () => ref.invalidate(appSupportProvider),
     ),

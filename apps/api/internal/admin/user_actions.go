@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 	"lookly/internal/platform"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
@@ -31,15 +32,15 @@ const (
 	ActionUserDeleted   = "user.deleted"
 )
 
-// Uzbek messages of the actions on users.
-const (
-	MsgAlreadyBlocked = "Foydalanuvchi allaqachon bloklangan"
-	MsgNotBlocked     = "Foydalanuvchi bloklanmagan"
-	MsgEmailMismatch  = "E-mail foydalanuvchinikiga mos kelmadi"
-	MsgEmailRequired  = "Tasdiqlash uchun foydalanuvchining e-mailini kiriting"
+// Messages of the actions on users (the admin API answers in Uzbek).
+var (
+	MsgAlreadyBlocked = i18n.T("Foydalanuvchi allaqachon bloklangan", "The user is already blocked", "Пользователь уже заблокирован")
+	MsgNotBlocked     = i18n.T("Foydalanuvchi bloklanmagan", "The user is not blocked", "Пользователь не заблокирован")
+	MsgEmailMismatch  = i18n.T("E-mail foydalanuvchinikiga mos kelmadi", "The e-mail does not match the user's", "E-mail не совпадает с e-mail пользователя")
+	MsgEmailRequired  = i18n.T("Tasdiqlash uchun foydalanuvchining e-mailini kiriting", "Enter the user's e-mail to confirm", "Для подтверждения введите e-mail пользователя")
 	// MsgPhoneMismatch: an account without an e-mail (phone sign-in, B9) is
 	// confirmed by its phone number, typed in the same field.
-	MsgPhoneMismatch = "Telefon raqami foydalanuvchinikiga mos kelmadi"
+	MsgPhoneMismatch = i18n.T("Telefon raqami foydalanuvchinikiga mos kelmadi", "The phone number does not match the user's", "Номер телефона не совпадает с номером пользователя")
 )
 
 // BlockReasons are the reasons an admin picks from (Spam, Qoidabuzarlik,

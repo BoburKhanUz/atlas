@@ -64,6 +64,13 @@ abstract final class AtlasRoutes {
   /// The intro slides on an install's first launch (IntroGate).
   static const intro = '/intro';
 
+  /// The language screen on an install's first launch, before the intro
+  /// slides (AppLanguageController, M3).
+  static const language = '/language';
+
+  /// The app's language in the profile (M3).
+  static const profileLanguage = '/profile/language';
+
   /// The legal documents: readable signed out too (the register screen links them).
   static const privacy = '/legal/privacy';
   static const terms = '/legal/terms';

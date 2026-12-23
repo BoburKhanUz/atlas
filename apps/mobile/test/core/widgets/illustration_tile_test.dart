@@ -3,11 +3,16 @@ import 'package:atlas_mobile/core/widgets/illustrated_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/l10n.dart';
+
 /// The owner's illustrations are painted on white (M4): on a light page they
 /// stand as they are; on a dark one the white is a rounded picture card.
 void main() {
   Future<void> pump(WidgetTester tester, ThemeData theme) => tester.pumpWidget(
     MaterialApp(
+      locale: testLocale,
+      localizationsDelegates: testLocalizationsDelegates,
+      supportedLocales: testSupportedLocales,
       theme: theme,
       home: const Scaffold(
         body: IllustrationTile(child: SizedBox(key: Key('art'), width: 100, height: 75)),
@@ -31,6 +36,9 @@ void main() {
   testWidgets('an Illustration stands in its tile', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
+        locale: testLocale,
+        localizationsDelegates: testLocalizationsDelegates,
+        supportedLocales: testSupportedLocales,
         theme: AtlasTheme.dark(),
         home: const Scaffold(body: Illustration(asset: 'assets/illustrations/intro_outfit.webp')),
       ),

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/theme_preference.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lucide_icon.dart';
 
@@ -28,7 +29,7 @@ class ThemeSetting extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
         child: Semantics(
           button: true,
-          label: 'Mavzu, ${current.label}',
+          label: context.l10n.themeRowSpoken(current.label),
           // excludeSemantics drops the InkWell's own action, so it is given here.
           onTap: () => _choose(context, ref),
           excludeSemantics: true,
@@ -54,7 +55,7 @@ class ThemeSetting extends ConsumerWidget {
                     const SizedBox(width: AtlasSpacing.sm),
                     Expanded(
                       child: Text(
-                        'Mavzu',
+                        context.l10n.themeTitle,
                         style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: p.ink, fontSize: 17),
                       ),
                     ),
@@ -117,7 +118,7 @@ class _ThemeSheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.xs),
             child: Text(
-              'Mavzu',
+              context.l10n.themeTitle,
               style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: p.ink),
             ),
           ),

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_policy/providers.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/consent_checkbox_field.dart';
 import '../../../core/legal/providers.dart';
 import '../../../core/navigation/routes.dart';
@@ -100,14 +101,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         excludeFromSemantics: true,
         filterQuality: FilterQuality.medium,
       ),
-      title: 'Hisob yaratish',
-      subtitle: 'Bir daqiqada tayyor — birinchi obrazingiz sizni kutmoqda.',
+      title: context.l10n.registerTitle,
+      subtitle: context.l10n.registerSubtitle,
       notice: form.error == null ? null : AuthNotice(message: form.error!),
       formKey: _form,
       fieldsOnCard: false,
       fields: [
         AuthLabelledField(
-          label: 'Email',
+          label: context.l10n.authEmail,
           child: TextFormField(
             key: const Key('register.email'),
             controller: _email,
@@ -121,7 +122,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           ),
         ),
         AuthLabelledField(
-          label: 'Parol',
+          label: context.l10n.authPassword,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -153,14 +154,14 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             key: _consent,
             label: consentSentence,
             title: LegalConsentLabel(onOpen: (kind) => context.push(AtlasRoutes.legal(kind))),
-            requiredMessage: 'Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.',
+            requiredMessage: context.l10n.registerConsentRequired,
             enabled: !busy,
           ),
         ),
         const SizedBox(height: AtlasSpacing.md),
         LooklyPillButton(
           key: const Key('register.submit'),
-          label: 'Davom etish',
+          label: context.l10n.commonContinue,
           large: true,
           expand: true,
           loading: busy,
@@ -170,7 +171,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           const SignInOrDivider(),
           LooklyPillButton(
             key: const Key('register.phone'),
-            label: 'Telefon raqam bilan',
+            label: context.l10n.authWithPhone,
             glyph: LucideGlyph.smartphone,
             filled: false,
             large: true,
@@ -181,8 +182,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
         const SizedBox(height: AtlasSpacing.sm),
         AuthSwitchLink(
           actionKey: const Key('register.toLogin'),
-          question: 'Hisobingiz bormi?',
-          action: 'Kirish',
+          question: context.l10n.registerHaveAccount,
+          action: context.l10n.authSignIn,
           onPressed: busy ? null : () => context.go(AtlasRoutes.login),
         ),
       ],

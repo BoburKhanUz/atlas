@@ -4,6 +4,7 @@ import '../../../core/analysis/confidence_rules.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lucide_icon.dart';
@@ -43,9 +44,9 @@ class ConfidenceChip extends StatelessWidget {
   final ConfidenceLevel level;
 
   static String label(ConfidenceLevel l) => switch (l) {
-    ConfidenceLevel.high => 'Yuqori ishonch',
-    ConfidenceLevel.medium => 'O‘rta ishonch',
-    ConfidenceLevel.low => 'Past ishonch',
+    ConfidenceLevel.high => AppStrings.current.reviewHigh,
+    ConfidenceLevel.medium => AppStrings.current.reviewMedium,
+    ConfidenceLevel.low => AppStrings.current.reviewLow,
   };
 
   @override
@@ -74,7 +75,7 @@ class ReviewBanner extends StatelessWidget {
       key: const Key('review.banner'),
       glyph: LucideGlyph.info,
       compact: true,
-      message: 'AI $count ta xususiyatda ishonchsiz. Tekshirib, kerak bo‘lsa tuzating.',
+      message: context.l10n.reviewUnsure(count),
     );
   }
 }
@@ -162,7 +163,7 @@ class _Row extends StatelessWidget {
     // new; a low one is a row to check (its dot) until the user confirms it,
     // and then needs no warning; a medium one keeps its chip.
     final tag = corrected
-        ? const _Tag(label: 'Siz tuzatgansiz')
+        ? _Tag(label: context.l10n.reviewCorrected)
         : (level == ConfidenceLevel.medium ? const ConfidenceChip(level: ConfidenceLevel.medium) : null);
     final valueStyle = text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 15);
     final nameBlock = Column(
@@ -193,8 +194,8 @@ class _Row extends StatelessWidget {
             padding: const EdgeInsets.only(left: 8),
             child: Wrap(
               children: [
-                _Action(label: 'To‘g‘ri', onTap: onAcknowledge),
-                if (onEdit != null) _Action(label: 'Tuzatish', onTap: onEdit!),
+                _Action(label: context.l10n.reviewCorrect, onTap: onAcknowledge),
+                if (onEdit != null) _Action(label: context.l10n.itemCorrect, onTap: onEdit!),
               ],
             ),
           ),
@@ -262,7 +263,7 @@ class _Row extends StatelessWidget {
 
     final word = value.split(RegExp(r'[\s,]+')).map((w) => width(w, valueStyle)).fold(0.0, (a, b) => a > b ? a : b);
     if (!tagged) return word;
-    final tagLabel = corrected ? 'Siz tuzatgansiz' : ConfidenceChip.label(ConfidenceLevel.medium);
+    final tagLabel = corrected ? context.l10n.reviewCorrected : ConfidenceChip.label(ConfidenceLevel.medium);
     final tagWidth = width(tagLabel, Theme.of(context).textTheme.labelSmall) + 2 * AtlasSpacing.xs;
     return word > tagWidth ? word : tagWidth;
   }

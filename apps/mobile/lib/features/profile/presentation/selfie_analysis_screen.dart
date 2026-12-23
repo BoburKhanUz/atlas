@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/app_policy/providers.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/media/image_preparer.dart' show PreparationError;
 import '../../../core/media/photo_picker.dart';
 import '../../../core/navigation/routes.dart';
@@ -30,12 +31,12 @@ import 'selfie_analysis_controller.dart';
 class SelfieAnalysisScreen extends ConsumerWidget {
   const SelfieAnalysisScreen({super.key});
 
-  static const _consent = [
-    'Rasm faqat bir marta tahlil qilinadi va serverda saqlanmaydi; tashqi AI xizmatiga yuborilmaydi.',
-    'Faqat natija saqlanadi: mavsum, ton, kontrast, teri/soch/ko‘z rangi va mos ranglar.',
-    'Natijani istalgan vaqtda «Rang profili» sahifasida o‘chirishingiz mumkin.',
-    'Rasm yuborishdan oldin undagi joylashuv va boshqa ma’lumotlar (EXIF/GPS) olib tashlanadi.',
-    'Bu taxminiy styling tavsiyasi, tibbiy xulosa emas. Yorug‘lik va kamera natijaga ta’sir qiladi.',
+  static List<String> _consent(AppLocalizations l) => [
+    l.selfieConsentOnce,
+    l.selfieConsentResult,
+    l.selfieConsentDelete,
+    l.selfieConsentExif,
+    l.selfieConsentEstimate,
   ];
 
   @override
@@ -47,7 +48,11 @@ class SelfieAnalysisScreen extends ConsumerWidget {
     final busy = s.phase == SelfiePhase.picking || s.phase == SelfiePhase.preparing || s.phase == SelfiePhase.analysing;
     final bottom = AtlasSpacing.md + MediaQuery.paddingOf(context).bottom;
     final padding = EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, bottom);
-    const disabled = LooklyNotice(key: Key('selfie.disabled'), message: UserMessages.featureDisabled, liveRegion: true);
+    final disabled = LooklyNotice(
+      key: const Key('selfie.disabled'),
+      message: UserMessages.featureDisabled,
+      liveRegion: true,
+    );
     final errorStyle = text.bodyMedium?.copyWith(color: context.palette.error, fontWeight: FontWeight.w600);
     // Opened directly there is nothing to go back to: land on the colour profile.
     void leave() => context.canPop() ? context.pop() : context.go(AtlasRoutes.profileColor);
@@ -58,7 +63,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
         padding: padding,
         children: [
           FittedTitle(
-            'Rang profilini selfi orqali aniqlash',
+            context.l10n.selfieTitle,
             textAlign: TextAlign.center,
             style: text.headlineMedium?.copyWith(
               fontWeight: FontWeight.w800,
@@ -72,7 +77,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
             padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.sm, 20, AtlasSpacing.sm),
             child: Column(
               children: [
-                for (final line in _consent)
+                for (final line in _consent(context.l10n))
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
                     child: Row(
@@ -103,10 +108,10 @@ class SelfieAnalysisScreen extends ConsumerWidget {
                       TextSpan(
                         children: [
                           TextSpan(
-                            text: 'Maslahat: ',
+                            text: '${context.l10n.selfieTipLead} ',
                             style: TextStyle(fontWeight: FontWeight.w800, color: context.palette.ink),
                           ),
-                          const TextSpan(text: 'kunduzgi yorug‘likda, yuzingiz to‘liq ko‘rinadigan selfi oling.'),
+                          TextSpan(text: context.l10n.selfieTip),
                         ],
                       ),
                       style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
@@ -120,19 +125,13 @@ class SelfieAnalysisScreen extends ConsumerWidget {
             const SizedBox(height: AtlasSpacing.sm),
             Semantics(
               liveRegion: true, // announced: the camera or gallery closed with nothing
-              child: Text(
-                'Rasmni olib bo‘lmadi. Qayta urinib ko‘ring yoki boshqa usulni tanlang.',
-                key: const Key('selfie.pickFailed'),
-                style: errorStyle,
-              ),
+              child: Text(context.l10n.selfiePickFailed, key: const Key('selfie.pickFailed'), style: errorStyle),
             ),
           ],
           if (s.denied != null) ...[
             const SizedBox(height: AtlasSpacing.sm),
             Text(
-              s.denied == PhotoSource.camera
-                  ? 'Kameraga ruxsat berilmagan. Sozlamalardan ruxsat bering yoki galereyadan tanlang.'
-                  : 'Rasmlarga ruxsat berilmagan. Sozlamalardan ruxsat bering yoki kameradan foydalaning.',
+              s.denied == PhotoSource.camera ? context.l10n.selfieCameraDenied : context.l10n.selfiePhotosDenied,
               key: const Key('selfie.denied'),
               style: errorStyle,
             ),
@@ -141,7 +140,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
           if (!on) ...[disabled, const SizedBox(height: AtlasSpacing.sm)],
           LooklyPillButton(
             key: const Key('selfie.camera'),
-            label: 'Roziman — selfi olish',
+            label: context.l10n.selfieAgreeCamera,
             glyph: LucideGlyph.camera,
             expand: true,
             loading: s.phase == SelfiePhase.picking,
@@ -150,7 +149,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
           const SizedBox(height: AtlasSpacing.sm),
           LooklyPillButton(
             key: const Key('selfie.gallery'),
-            label: 'Roziman — galereyadan',
+            label: context.l10n.selfieAgreeGallery,
             glyph: LucideGlyph.image,
             filled: false,
             expand: true,
@@ -175,7 +174,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: AtlasSpacing.md),
                   Text(
-                    s.phase == SelfiePhase.preparing ? 'Rasm tayyorlanmoqda…' : 'Ranglar tahlil qilinmoqda…',
+                    s.phase == SelfiePhase.preparing ? context.l10n.selfiePreparing : context.l10n.selfieAnalysing,
                     textAlign: TextAlign.center,
                     style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
                   ),
@@ -196,7 +195,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
           const SizedBox(height: AtlasSpacing.md),
           LooklyPillButton(
             key: const Key('selfie.finish'),
-            label: 'Tayyor',
+            label: context.l10n.commonDone,
             glyph: LucideGlyph.check,
             expand: true,
             onPressed: leave,
@@ -207,14 +206,14 @@ class SelfieAnalysisScreen extends ConsumerWidget {
         key: const Key('selfie.rejected'),
         padding: padding,
         text: switch (s.rejection) {
-          PreparationError.tooSmall => 'Rasm juda kichik. Kattaroq rasm tanlang.',
-          PreparationError.tooLarge => 'Rasm juda katta. Boshqa rasm tanlang.',
+          PreparationError.tooSmall => context.l10n.selfieTooSmall,
+          PreparationError.tooLarge => context.l10n.selfieTooLarge,
           _ => serverRejection(s.failure),
         },
         actions: [
           LooklyPillButton(
             key: const Key('selfie.again'),
-            label: 'Boshqa rasm',
+            label: context.l10n.selfieOtherPhoto,
             glyph: LucideGlyph.camera,
             expand: true,
             onPressed: c.restart,
@@ -224,19 +223,19 @@ class SelfieAnalysisScreen extends ConsumerWidget {
       SelfiePhase.failed => _Message(
         key: const Key('selfie.failed'),
         padding: padding,
-        text: s.failure?.userMessage ?? 'Tahlil qilinmadi.',
+        text: s.failure?.userMessage ?? context.l10n.selfieNotAnalysed,
         actions: [
           if (!on) disabled,
           LooklyPillButton(
             key: const Key('selfie.retry'),
-            label: 'Qayta urinish',
+            label: context.l10n.commonRetry,
             glyph: LucideGlyph.refresh,
             expand: true,
             onPressed: on ? c.analyse : null,
           ),
           LooklyPillButton(
             key: const Key('selfie.other'),
-            label: 'Boshqa rasm',
+            label: context.l10n.selfieOtherPhoto,
             glyph: LucideGlyph.camera,
             filled: false,
             expand: true,
@@ -248,27 +247,22 @@ class SelfieAnalysisScreen extends ConsumerWidget {
         key: const Key('selfie.unknown'),
         padding: padding,
         children: [
-          const LooklyNotice(
-            liveRegion: true,
-            message:
-                'Javob kelmadi: bu tahlil bajarilganmi — noma’lum. Quyida serverdagi joriy natija ko‘rsatilgan '
-                '(sanasiga qarang).',
-          ),
+          LooklyNotice(liveRegion: true, message: context.l10n.selfieUnknown),
           const SizedBox(height: AtlasSpacing.md),
           switch (s.serverCurrent) {
             final Analysed a => ColorProfileView(
               analysed: a,
               footer: ColorProfileReport(profile: a.profile, keyPrefix: 'selfie.result'),
             ),
-            NotAnalysed() => const _Plain(key: Key('selfie.unknown.none'), text: 'Serverda hali rang profili yo‘q.'),
-            null => const _Plain(key: Key('selfie.unknown.unread'), text: 'Serverdagi natijani tekshirib bo‘lmadi.'),
+            NotAnalysed() => _Plain(key: const Key('selfie.unknown.none'), text: context.l10n.selfieUnknownNone),
+            null => _Plain(key: const Key('selfie.unknown.unread'), text: context.l10n.selfieUnknownUnread),
           },
           const SizedBox(height: AtlasSpacing.md),
           if (s.hasImage) ...[
             if (!on) ...[disabled, const SizedBox(height: AtlasSpacing.sm)],
             LooklyPillButton(
               key: const Key('selfie.analyseAgain'),
-              label: 'Qayta tahlil qilish',
+              label: context.l10n.selfieAnalyseAgain,
               glyph: LucideGlyph.refresh,
               expand: true,
               onPressed: on ? c.analyse : null,
@@ -277,7 +271,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
           ],
           LooklyPillButton(
             key: const Key('selfie.close'),
-            label: 'Yopish',
+            label: context.l10n.commonClose,
             glyph: LucideGlyph.x,
             filled: false,
             expand: true,
@@ -296,7 +290,11 @@ class SelfieAnalysisScreen extends ConsumerWidget {
             bottom: false,
             child: Column(
               children: [
-                LooklyTopBar(title: 'Selfi tahlili', backKey: const Key('selfie.back'), onBack: busy ? null : leave),
+                LooklyTopBar(
+                  title: context.l10n.selfieScreenTitle,
+                  backKey: const Key('selfie.back'),
+                  onBack: busy ? null : leave,
+                ),
                 Expanded(child: FadedEdges(child: body)),
               ],
             ),
@@ -356,12 +354,12 @@ class _Plain extends StatelessWidget {
 /// (which reason it is: [photoRejectionOf]).
 @visibleForTesting
 String serverRejection(ApiFailure? f) => switch (photoRejectionOf(f)) {
-  PhotoRejection.tooDark => 'Rasm juda qorong‘i. Yorug‘roq joyda, yuzingizga yorug‘lik tushadigan selfi oling.',
-  PhotoRejection.overexposed => 'Rasm juda yorug‘. To‘g‘ridan-to‘g‘ri quyosh yoki chiroqqa qaramasdan qayta oling.',
-  PhotoRejection.blurry => 'Rasm xira chiqdi. Telefonni qimirlatmasdan, aniq selfi oling.',
-  PhotoRejection.background => 'Yuz va fonni ajratib bo‘lmadi. Oddiy, teriga o‘xshamagan fon oldida suratga oling.',
-  PhotoRejection.lowQuality => 'Rasm sifati tahlil uchun yetarli emas. Kunduzgi yorug‘likda, aniq selfi oling.',
-  PhotoRejection.skinNotVisible => 'Rasmda yuz terisi yetarlicha ko‘rinmadi. Yuzingiz to‘liq ko‘rinadigan selfi oling.',
-  PhotoRejection.tooSmall => 'Rasm juda kichik. Kattaroq rasm tanlang.',
-  PhotoRejection.other => 'Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang.',
+  PhotoRejection.tooDark => AppStrings.current.selfieRejectDark,
+  PhotoRejection.overexposed => AppStrings.current.selfieRejectBright,
+  PhotoRejection.blurry => AppStrings.current.selfieRejectBlurry,
+  PhotoRejection.background => AppStrings.current.selfieRejectBackground,
+  PhotoRejection.lowQuality => AppStrings.current.selfieRejectQuality,
+  PhotoRejection.skinNotVisible => AppStrings.current.selfieRejectSkin,
+  PhotoRejection.tooSmall => AppStrings.current.selfieTooSmall,
+  PhotoRejection.other => AppStrings.current.selfieRejectOther,
 };

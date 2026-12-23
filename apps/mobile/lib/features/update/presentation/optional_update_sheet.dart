@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/links/link_launcher.dart';
 import '../../../core/logging/app_log.dart';
 import '../../../core/widgets/form_scaffold.dart';
@@ -158,7 +159,7 @@ class _OptionalUpdateSheetState extends ConsumerState<OptionalUpdateSheet> {
     final store = Theme.of(context).platform == TargetPlatform.iOS ? 'App Store' : 'Google Play';
     setState(() {
       _busy = false;
-      _error = '$store ochilmadi. Uni o‘zingiz oching va Lookly’ni yangilang.';
+      _error = context.l10n.updateStoreFailed(store);
     });
   }
 
@@ -187,7 +188,7 @@ class _OptionalUpdateSheetState extends ConsumerState<OptionalUpdateSheet> {
             Semantics(
               header: true,
               child: Text(
-                'Yangi versiya tayyor',
+                context.l10n.updateReady,
                 key: const Key('update.offer.title'),
                 textAlign: TextAlign.center,
                 style: text.headlineSmall?.copyWith(
@@ -199,14 +200,16 @@ class _OptionalUpdateSheetState extends ConsumerState<OptionalUpdateSheet> {
             ),
             const SizedBox(height: AtlasSpacing.xxs),
             Text(
-              current == null ? 'Versiya ${widget.version}' : 'Versiya $current → ${widget.version}',
+              current == null
+                  ? context.l10n.updateVersion(widget.version)
+                  : context.l10n.updateVersionTo(current, widget.version),
               key: const Key('update.offer.version'),
               textAlign: TextAlign.center,
               style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
             ),
             const SizedBox(height: AtlasSpacing.sm),
             Text(
-              widget.notes ?? 'Lookly’ning yangi versiyasi chiqdi. Yangilash bir daqiqa vaqt oladi.',
+              widget.notes ?? context.l10n.updateNotes,
               key: const Key('update.offer.notes'),
               textAlign: TextAlign.center,
               style: text.bodyLarge?.copyWith(color: context.palette.ink),
@@ -218,7 +221,7 @@ class _OptionalUpdateSheetState extends ConsumerState<OptionalUpdateSheet> {
             ],
             LooklyPillButton(
               key: const Key('update.offer.update'),
-              label: 'Yangilash',
+              label: context.l10n.updateButton,
               expand: true,
               loading: _busy,
               onPressed: _update,
@@ -226,7 +229,7 @@ class _OptionalUpdateSheetState extends ConsumerState<OptionalUpdateSheet> {
             const SizedBox(height: AtlasSpacing.xs),
             LooklyPillButton(
               key: const Key('update.offer.later'),
-              label: 'Keyinroq',
+              label: context.l10n.reminderLater,
               filled: false,
               expand: true,
               onPressed: _busy ? null : () => Navigator.pop(context, _Choice.later),

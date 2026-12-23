@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/media/photo_picker.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/fitted_title.dart';
@@ -87,9 +88,9 @@ class AddItemScreen extends ConsumerWidget {
                     child: switch (s.phase) {
                       _ when batch.active => _Batch(state: batch),
                       AddPhase.choose => _Choose(onPick: c.pick),
-                      AddPhase.preparing => const Center(
+                      AddPhase.preparing => Center(
                         child: _Padded(
-                          child: _ProgressCard(key: Key('add.preparing'), label: 'Rasm tayyorlanmoqda…'),
+                          child: _ProgressCard(key: const Key('add.preparing'), label: context.l10n.selfiePreparing),
                         ),
                       ),
                       AddPhase.preview ||
@@ -124,7 +125,7 @@ class _Header extends StatelessWidget {
           RoundIconButton(
             key: const Key('add.back'),
             glyph: LucideGlyph.chevronLeft,
-            label: 'Orqaga',
+            label: context.l10n.commonBack,
             // Through the route, so a running upload is cancelled first. Opened on
             // its own (nothing below it), it cancels and goes to the wardrobe.
             onPressed: () {
@@ -148,7 +149,7 @@ class _Header extends StatelessWidget {
           Expanded(
             // Two lines rather than shortened on a narrow phone with large text.
             child: FittedTitle(
-              'Kiyim qo‘shish',
+              context.l10n.wardrobeAddItem,
               textAlign: TextAlign.center,
               style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
             ),
@@ -247,13 +248,13 @@ class _Choose extends StatelessWidget {
               const SizedBox(height: AtlasSpacing.lg),
             ],
             Text(
-              'Kiyimni suratga oling',
+              context.l10n.addPhotoTitle,
               textAlign: TextAlign.center,
               style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: AtlasSpacing.xs),
             Text(
-              'Kiyimni yorug‘ joyda, tekis fonda bitta o‘zini suratga oling. Lookly turini, rangini va materialini aniqlaydi.',
+              context.l10n.addPhotoBody,
               textAlign: TextAlign.center,
               style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
             ),
@@ -261,14 +262,14 @@ class _Choose extends StatelessWidget {
             _SourceRow(
               key: const Key('add.camera'),
               glyph: LucideGlyph.camera,
-              label: 'Kamera',
+              label: context.l10n.addCamera,
               onTap: () => onPick(PhotoSource.camera),
             ),
             const SizedBox(height: AtlasCards.gap),
             _SourceRow(
               key: const Key('add.gallery'),
               glyph: LucideGlyph.image,
-              label: 'Galereyadan tanlash',
+              label: context.l10n.addGallery,
               onTap: () => onPick(PhotoSource.gallery),
             ),
             const SizedBox(height: AtlasSpacing.lg),
@@ -284,13 +285,9 @@ class _Choose extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Joylashuv va boshqa yashirin ma’lumotlar rasmdan olib tashlanadi.', style: note),
+                      Text(context.l10n.addPrivacyExif, style: note),
                       const SizedBox(height: AtlasSpacing.xs),
-                      Text(
-                        'Rasm tahlil uchun tashqi AI xizmatiga yuborilishi mumkin.',
-                        key: const Key('add.aiDisclosure'),
-                        style: note,
-                      ),
+                      Text(context.l10n.addPrivacyAi, key: const Key('add.aiDisclosure'), style: note),
                     ],
                   ),
                 ),
@@ -423,7 +420,7 @@ class _Upload extends ConsumerWidget {
                     key: const Key('add.preview'),
                     fit: BoxFit.contain,
                     gaplessPlayback: true,
-                    semanticLabel: state.usesCutout ? 'Tanlangan rasm, foni olib tashlangan' : 'Tanlangan rasm',
+                    semanticLabel: state.usesCutout ? context.l10n.addChosenCutout : context.l10n.addChosen,
                   ),
                 ),
               ),
@@ -445,7 +442,7 @@ class _Upload extends ConsumerWidget {
                         const SizedBox(width: AtlasSpacing.sm),
                         Expanded(
                           child: Text(
-                            'Fonni olib tashlash',
+                            context.l10n.addRemoveBackground,
                             style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
                           ),
                         ),
@@ -459,7 +456,7 @@ class _Upload extends ConsumerWidget {
                     ),
                     const SizedBox(height: AtlasSpacing.xs),
                     Text(
-                      'Telefonning o‘zida bajariladi: rasm faqat yuklaganingizda yuboriladi.',
+                      context.l10n.addOnDevice,
                       style: text.bodySmall?.copyWith(color: context.palette.textSecondary),
                     ),
                   ],
@@ -471,14 +468,14 @@ class _Upload extends ConsumerWidget {
           ...switch (state.phase) {
             AddPhase.uploading || AddPhase.saving => [
               if (state.phase == AddPhase.uploading)
-                _ProgressCard(key: const Key('add.uploading'), label: 'Yuklanmoqda…', value: state.progress)
+                _ProgressCard(key: const Key('add.uploading'), label: context.l10n.addUploading, value: state.progress)
               else
-                const _ProgressCard(key: Key('add.saving'), label: 'Saqlanmoqda…'),
+                _ProgressCard(key: const Key('add.saving'), label: context.l10n.addSaving),
               const SizedBox(height: AtlasSpacing.xs),
-              _TextAction(key: const Key('add.cancel'), label: 'Bekor qilish', onPressed: c.cancel),
+              _TextAction(key: const Key('add.cancel'), label: context.l10n.commonCancel, onPressed: c.cancel),
             ],
             // Accepted: the screen is leaving for the wardrobe.
-            AddPhase.sent => [const _ProgressCard(key: Key('add.sent'), label: 'Saqlanmoqda…', value: 1)],
+            AddPhase.sent => [_ProgressCard(key: const Key('add.sent'), label: context.l10n.addSaving, value: 1)],
             AddPhase.failed => [
               LooklyCard(
                 child: Row(
@@ -500,11 +497,16 @@ class _Upload extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AtlasSpacing.md),
-              LooklyPillButton(key: const Key('add.retry'), label: 'Qayta urinish', expand: true, onPressed: c.upload),
+              LooklyPillButton(
+                key: const Key('add.retry'),
+                label: context.l10n.commonRetry,
+                expand: true,
+                onPressed: c.upload,
+              ),
               const SizedBox(height: AtlasSpacing.sm),
               LooklyPillButton(
                 key: const Key('add.another'),
-                label: 'Boshqa rasm tanlash',
+                label: context.l10n.addOtherPhoto,
                 filled: false,
                 expand: true,
                 onPressed: c.reset,
@@ -515,16 +517,21 @@ class _Upload extends ConsumerWidget {
                 Padding(
                   padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
                   child: Text(
-                    'Bu rasm avval yuklanayotgan edi — takror qo‘shilmasligi ta’minlanadi.',
+                    context.l10n.addResumed,
                     key: const Key('add.recoveredNote'),
                     style: text.bodySmall?.copyWith(color: context.palette.textSecondary),
                   ),
                 ),
-              LooklyPillButton(key: const Key('add.upload'), label: 'Yuklash', expand: true, onPressed: c.upload),
+              LooklyPillButton(
+                key: const Key('add.upload'),
+                label: context.l10n.addUpload,
+                expand: true,
+                onPressed: c.upload,
+              ),
               const SizedBox(height: AtlasSpacing.sm),
               LooklyPillButton(
                 key: const Key('add.another'),
-                label: 'Boshqa rasm tanlash',
+                label: context.l10n.addOtherPhoto,
                 filled: false,
                 expand: true,
                 onPressed: c.reset,
@@ -596,7 +603,7 @@ class _Batch extends ConsumerWidget {
           ),
           if (!state.stopping) ...[
             const SizedBox(height: AtlasSpacing.xs),
-            _TextAction(key: const Key('batch.cancel'), label: 'Bekor qilish', onPressed: b.cancel),
+            _TextAction(key: const Key('batch.cancel'), label: context.l10n.commonCancel, onPressed: b.cancel),
           ],
         ],
       );
@@ -644,12 +651,17 @@ class _Batch extends ConsumerWidget {
           ),
         const SizedBox(height: AtlasSpacing.lg),
         if (state.canRetry) ...[
-          LooklyPillButton(key: const Key('batch.retry'), label: 'Qayta urinish', expand: true, onPressed: b.retry),
+          LooklyPillButton(
+            key: const Key('batch.retry'),
+            label: context.l10n.commonRetry,
+            expand: true,
+            onPressed: b.retry,
+          ),
           const SizedBox(height: AtlasSpacing.sm),
         ],
         LooklyPillButton(
           key: const Key('batch.toWardrobe'),
-          label: 'Garderobga qaytish',
+          label: context.l10n.addBackToWardrobe,
           filled: !state.canRetry,
           expand: true,
           onPressed: () {
@@ -749,7 +761,7 @@ class _Rejected extends StatelessWidget {
         const SizedBox(height: AtlasSpacing.lg),
         LooklyPillButton(
           key: const Key('add.pickAgain'),
-          label: 'Boshqa rasm tanlash',
+          label: context.l10n.addOtherPhoto,
           expand: true,
           onPressed: onAgain,
         ),

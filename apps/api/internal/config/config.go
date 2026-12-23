@@ -18,6 +18,7 @@ import (
 	"log/slog"
 	"net"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -85,6 +86,10 @@ type Config struct {
 	// MinAppVersion is the oldest mobile app version the server still
 	// serves (LOOKLY_MIN_APP_VERSION, x.y.z); nil when unset: every version.
 	MinAppVersion *appversion.Version
+	// GeoIPDB is the path of the GeoIP country database (LOOKLY_GEOIP_DB,
+	// an absolute path to a MaxMind DB file) that GET /api/v1/app/language
+	// reads; "" when unset: the country and language are never known.
+	GeoIPDB string
 
 	// SweepMaxRemovals is how many orphaned image files one storage sweep
 	// removes at most; a sweep that finds more removes nothing. Zero: the
@@ -360,6 +365,14 @@ func Load(getenv func(string) (string, bool)) (Config, error) {
 		}
 	}
 
+	if v, ok := value("LOOKLY_GEOIP_DB"); ok {
+		if !filepath.IsAbs(v) {
+			fail("LOOKLY_GEOIP_DB", "must be an absolute path")
+		} else {
+			c.GeoIPDB = filepath.Clean(v)
+		}
+	}
+
 	// The AI providers: the Next.js server's variables, read by its rules.
 	deployed := c.Env == Production || c.Env == Staging
 	if ai, refusal := loadAI(deployed, value); refusal != nil {
@@ -529,6 +542,7 @@ func (c Config) LogValue() slog.Value {
 		slog.Int("sweepMaxRemovals", c.SweepMaxRemovals),
 		slog.String("weatherProvider", c.WeatherProvider),
 		slog.String("minAppVersion", c.minAppVersion()),
+		slog.String("geoipDB", c.GeoIPDB),
 		slog.Any("ai", c.AI),
 	)
 }
@@ -538,10 +552,10 @@ func (c Config) String() string {
 	return fmt.Sprintf("Config{Env:%s HTTPAddr:%s DatabaseURL:[set] DBMaxConns:%d LogLevel:%s ShutdownGrace:%s "+
 		"JWTSecret:[set] SessionEncKey:[set] DecryptOnlyKeys:%d AccessTokenTTL:%s RefreshTokenTTL:%s CookieSecure:%t TrustProxy:%t "+
 		"MediaSigningSecret:[set] MediaURLTTL:%s "+
-		"PublicBaseURL:%s %s %s StorageDriver:%s StorageLocalDir:%s %s SweepMaxRemovals:%d WeatherProvider:%s MinAppVersion:%s %s}",
+		"PublicBaseURL:%s %s %s StorageDriver:%s StorageLocalDir:%s %s SweepMaxRemovals:%d WeatherProvider:%s MinAppVersion:%s GeoIPDB:%s %s}",
 		c.Env, c.HTTPAddr, c.DBMaxConns, c.LogLevel, c.ShutdownGrace,
 		len(c.SessionDecryptKeys), c.AccessTokenTTL, c.RefreshTokenTTL, c.CookieSecure, c.TrustProxy, c.MediaURLTTL,
-		c.PublicBaseURL, c.Mail, c.SMS, c.StorageDriver, c.StorageLocalDir, c.R2, c.SweepMaxRemovals, c.WeatherProvider, c.minAppVersion(), c.AI)
+		c.PublicBaseURL, c.Mail, c.SMS, c.StorageDriver, c.StorageLocalDir, c.R2, c.SweepMaxRemovals, c.WeatherProvider, c.minAppVersion(), c.GeoIPDB, c.AI)
 }
 
 // minAppVersion is the oldest app version served, or "any".

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_notice.dart';
 import '../../../core/widgets/lookly_pill_button.dart';
@@ -43,9 +44,10 @@ class ReminderCard extends ConsumerWidget {
     Future<void> enable() async {
       unawaited(HapticFeedback.selectionClick());
       final messenger = ScaffoldMessenger.of(context);
+      final l = context.l10n;
       final message = switch (await c.enableFromCard()) {
-        ReminderEnableResult.enabled => 'Ertalabki eslatma yoqildi: har kuni ${s.settings.time.label} da.',
-        ReminderEnableResult.refused => 'Bildirishnomalarga ruxsat berilmadi. Ruxsatni Profil bo‘limidagi "Sozlamalarni ochish" orqali berishingiz mumkin.',
+        ReminderEnableResult.enabled => l.reminderEnabled(s.settings.time.label),
+        ReminderEnableResult.refused => l.reminderRefused,
         ReminderEnableResult.none => null,
       };
       if (message != null) messenger.showSnackBar(SnackBar(content: Text(message)));
@@ -68,12 +70,12 @@ class ReminderCard extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Har kuni ertalab ${s.settings.time.label} da eslatamizmi?',
+                        context.l10n.reminderAsk(s.settings.time.label),
                         style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
                       ),
                       const SizedBox(height: AtlasSpacing.xxs),
                       Text(
-                        'Bugungi obrazingizni yoki obraz tanlashni eslatamiz.',
+                        context.l10n.reminderAskBody,
                         style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                       ),
                     ],
@@ -89,13 +91,13 @@ class ReminderCard extends ConsumerWidget {
               children: [
                 LooklyPillButton(
                   tapKey: const Key('reminder.card.later'),
-                  label: 'Keyinroq',
+                  label: context.l10n.reminderLater,
                   filled: false,
                   onPressed: s.busy ? null : c.dismissCard,
                 ),
                 LooklyPillButton(
                   tapKey: const Key('reminder.card.enable'),
-                  label: 'Yoqish',
+                  label: context.l10n.reminderEnable,
                   glyph: LucideGlyph.bell,
                   loading: s.busy,
                   onPressed: s.busy ? null : enable,
@@ -139,7 +141,7 @@ class ReminderSetting extends ConsumerWidget {
                   children: [
                     const _BellTile(),
                     const SizedBox(width: AtlasSpacing.sm),
-                    Expanded(child: Text('Ertalabki eslatma', style: rowLabel)),
+                    Expanded(child: Text(context.l10n.reminderMorning, style: rowLabel)),
                     Switch(
                       key: const Key('reminder.switch'),
                       value: on,
@@ -159,7 +161,7 @@ class ReminderSetting extends ConsumerWidget {
               Divider(height: 1, thickness: 1, color: context.palette.hairline, indent: 56),
               Semantics(
                 button: true,
-                label: 'Eslatma vaqti, ${s.settings.time.label}',
+                label: context.l10n.reminderTimeLabel(s.settings.time.label),
                 excludeSemantics: true,
                 child: InkWell(
                   key: const Key('reminder.time'),
@@ -174,7 +176,7 @@ class ReminderSetting extends ConsumerWidget {
                           child: Center(child: LucideIcon(LucideGlyph.clock, size: 22, color: context.palette.accent)),
                         ),
                         const SizedBox(width: AtlasSpacing.sm),
-                        Expanded(child: Text('Vaqti', style: rowLabel)),
+                        Expanded(child: Text(context.l10n.reminderTime, style: rowLabel)),
                         Text(
                           s.settings.time.label,
                           style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.accent),
@@ -193,13 +195,11 @@ class ReminderSetting extends ConsumerWidget {
                 child: LooklyNotice(
                   key: const Key('reminder.blocked'),
                   compact: true,
-                  message:
-                      'Telefon sozlamalarida Lookly bildirishnomalari o‘chirilgan, shuning uchun eslatma kelmaydi. '
-                      'Ularni sozlamalarda yoqing.',
+                  message: context.l10n.reminderBlocked,
                   actions: [
                     LooklyNoticeAction(
                       key: const Key('reminder.openSettings'),
-                      label: 'Sozlamalarni ochish',
+                      label: context.l10n.weatherOpenSettings,
                       onPressed: c.openSettings,
                     ),
                   ],
@@ -247,7 +247,7 @@ class _TimeSheet extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, 0, AtlasSpacing.screen, AtlasSpacing.xs),
             child: Text(
-              'Eslatma vaqti',
+              context.l10n.reminderTimeTitle,
               style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
             ),
           ),

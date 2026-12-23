@@ -57,7 +57,7 @@ func sameDetails(c golden.ValidationCase, got []apierr.Detail) (same, simplified
 		return false, simplified
 	}
 	for i := range want {
-		if got[i].Path != want[i].path || got[i].Message != want[i].message {
+		if got[i].Path != want[i].path || got[i].Message.String() != want[i].message {
 			return false, simplified
 		}
 	}
@@ -104,14 +104,14 @@ func judge(t *testing.T, sections []goldenSection) (simplifiedCases int) {
 				t.Errorf("%s: accepted as %s, want %s", name, canonical, c.Code)
 				continue
 			}
-			if string(err.Code) != c.Code || err.Status() != c.Status || err.Message != c.Error {
+			if string(err.Code) != c.Code || err.Status() != c.Status || err.Message.String() != c.Error {
 				t.Errorf("%s: %d %s %q, want %d %s %q", name, err.Status(), err.Code, err.Message, c.Status, c.Code, c.Error)
 			}
 			same, simplified := sameDetails(c, err.Details)
 			if section.exact {
 				same, simplified = len(err.Details) == len(c.Details), false
 				for i := 0; same && i < len(c.Details); i++ {
-					same = err.Details[i].Path == c.Details[i].Path && err.Details[i].Message == c.Details[i].Message
+					same = err.Details[i].Path == c.Details[i].Path && err.Details[i].Message.String() == c.Details[i].Message
 				}
 			}
 			if !same {

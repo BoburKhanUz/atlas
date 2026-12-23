@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/l10n/l10n.dart';
 
 /// The kinds of clothes the balance checks (docs/plan/G1.md): a top is a
 /// shirt or a dress, a bottom is pants or a dress.
@@ -104,41 +105,49 @@ final class WardrobeStatistics {
   int shareOf(int items) => itemCount == 0 ? 0 : (items * 100 / itemCount).round();
 }
 
-/// The Uzbek words of the statistics screen.
+/// The words of the statistics screen, in the app's language.
 abstract final class StatsText {
+  static AppLocalizations get _l => AppStrings.current;
+
   static String level(BalanceLevel level) => switch (level) {
-    BalanceLevel.excellent => 'A’lo',
-    BalanceLevel.good => 'Yaxshi',
-    BalanceLevel.fair => 'O‘rtacha',
-    BalanceLevel.low => 'Kam',
+    BalanceLevel.excellent => _l.statsLevelExcellent,
+    BalanceLevel.good => _l.statsLevelGood,
+    BalanceLevel.fair => _l.statsLevelFair,
+    BalanceLevel.low => _l.statsLevelLow,
   };
 
   static String kind(StatsKind kind) => switch (kind) {
-    StatsKind.top => 'ko‘ylak yoki futbolka',
-    StatsKind.bottom => 'shim',
-    StatsKind.shoes => 'poyabzal',
-    StatsKind.outerwear => 'kurtka yoki palto',
+    StatsKind.top => _l.statsKindTop,
+    StatsKind.bottom => _l.statsKindBottom,
+    StatsKind.shoes => _l.statsKindShoes,
+    StatsKind.outerwear => _l.statsKindOuterwear,
   };
 
   static String _kinds(List<StatsKind> kinds) => kinds.map(kind).join(', ');
 
   static String _capitalized(String s) => s.isEmpty ? s : s[0].toUpperCase() + s.substring(1);
 
-  static const _toSeason = {'spring': 'bahorga', 'summer': 'yozga', 'autumn': 'kuzga', 'winter': 'qishga'};
+  /// The season after "… mos" ("bahorga").
+  static String _toSeason(String season) => switch (season) {
+    'spring' => _l.seasonForSpring,
+    'summer' => _l.seasonForSummer,
+    'autumn' => _l.seasonForAutumn,
+    'winter' => _l.seasonForWinter,
+    _ => season,
+  };
 
   static String tip(StatsTip tip, String season) => switch (tip.code) {
-    StatsTipCode.addKind => '${_capitalized(_kinds(tip.kinds))} qo‘shing',
-    StatsTipCode.seasonGap => '${WardrobeLabels.season(season)} uchun yetishmayapti: ${_kinds(tip.kinds)}',
-    StatsTipCode.fewBaseColors =>
-      'Oq, qora, kulrang yoki bej kiyim qo‘shing: ular boshqa ranglar bilan oson mos tushadi',
-    StatsTipCode.manyBaseColors => 'Bir-ikkita yorqin rangli kiyim qo‘shing: obrazlar jonliroq chiqadi',
-    StatsTipCode.manyTops => 'Ko‘ylaklar shimlardan ancha ko‘p: yana bir-ikkita shim qo‘shing',
-    StatsTipCode.manyBottoms => 'Shimlar ko‘ylaklardan ko‘p: yana ko‘ylak yoki futbolka qo‘shing',
+    StatsTipCode.addKind => _capitalized(_l.statsTipAddKind(_kinds(tip.kinds))),
+    StatsTipCode.seasonGap => _l.statsTipSeasonGap(WardrobeLabels.season(season), _kinds(tip.kinds)),
+    StatsTipCode.fewBaseColors => _l.statsTipFewBase,
+    StatsTipCode.manyBaseColors => _l.statsTipManyBase,
+    StatsTipCode.manyTops => _l.statsTipManyTops,
+    StatsTipCode.manyBottoms => _l.statsTipManyBottoms,
   };
 
   static String seasonLine(SeasonReadiness s) => s.missing.isEmpty
-      ? '${WardrobeLabels.season(s.current)} uchun asosiy kiyimlar bor'
-      : 'Yetishmayapti: ${_kinds(s.missing)}';
+      ? _l.statsSeasonReady(WardrobeLabels.season(s.current))
+      : _l.statsSeasonMissing(_kinds(s.missing));
 
-  static String fitting(SeasonReadiness s) => '${s.fittingItems} ta kiyim ${_toSeason[s.current] ?? s.current} mos';
+  static String fitting(SeasonReadiness s) => _l.statsFitting(s.fittingItems, _toSeason(s.current));
 }

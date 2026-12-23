@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -16,15 +17,15 @@ import 'delete_account_controller.dart';
 
 /// What deleting the account removes, as the page lists it (the owner's
 /// wording, 2026-12-04).
-const _lost = [
-  (LucideGlyph.userRound, 'Profil ma’lumotlaringiz'),
-  (LucideGlyph.slidersHorizontal, 'Afzalliklaringiz'),
-  (LucideGlyph.shirt, 'Garderobingiz'),
-  (LucideGlyph.image, 'Garderobdagi barcha rasmlar'),
-  (LucideGlyph.sparkles, 'Barcha obrazlaringiz'),
-  (LucideGlyph.messageCircle, 'Stilist bilan barcha suhbatlar'),
-  (LucideGlyph.palette, 'Rang profilingiz'),
-  (LucideGlyph.smartphone, 'Barcha qurilmalardagi sessiyalar'),
+List<(LucideGlyph, String)> _lost(AppLocalizations l) => [
+  (LucideGlyph.userRound, l.deleteLostProfile),
+  (LucideGlyph.slidersHorizontal, l.deleteLostPreferences),
+  (LucideGlyph.shirt, l.deleteLostWardrobe),
+  (LucideGlyph.image, l.deleteLostPhotos),
+  (LucideGlyph.sparkles, l.deleteLostOutfits),
+  (LucideGlyph.messageCircle, l.deleteLostChats),
+  (LucideGlyph.palette, l.deleteLostColor),
+  (LucideGlyph.smartphone, l.deleteLostSessions),
 ];
 
 /// Account deletion (the owner's mockup `design/m5-delete-account.png`): the
@@ -72,7 +73,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       Semantics(
         header: true,
         child: Text(
-          'Bu amalni qaytarib bo‘lmaydi',
+          context.l10n.deleteIrreversible,
           textAlign: TextAlign.center,
           style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
         ),
@@ -84,18 +85,16 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     if (unknown) {
       children = [
         ...warning,
-        const LooklyNotice(
-          key: Key('delete.unknown'),
+        LooklyNotice(
+          key: const Key('delete.unknown'),
           glyph: LucideGlyph.circleHelp,
           liveRegion: true,
-          message:
-              'Javob kelmadi: hisob o‘chirildimi — noma’lum. “Tekshirish” so‘rovni yana yuboradi; '
-              'hisob allaqachon o‘chgan bo‘lsa, buni tasdiqlaydi.',
+          message: context.l10n.deleteUnknown,
         ),
         const SizedBox(height: AtlasSpacing.lg),
         LooklyPillButton(
           key: const Key('delete.check'),
-          label: 'Tekshirish',
+          label: context.l10n.deleteCheck,
           glyph: LucideGlyph.refresh,
           expand: true,
           loading: busy,
@@ -119,15 +118,17 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Hisobingiz darhol va butunlay o‘chiriladi:',
+                context.l10n.deleteListLead,
                 style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
               ),
               const SizedBox(height: AtlasSpacing.xs),
-              for (final (i, (glyph, label)) in _lost.indexed)
+              for (final (i, (glyph, label)) in _lost(context.l10n).indexed)
                 DecoratedBox(
                   key: Key('delete.lost.$i'),
                   decoration: BoxDecoration(
-                    border: i == _lost.length - 1 ? null : Border(bottom: BorderSide(color: context.palette.hairline)),
+                    border: i == _lost(context.l10n).length - 1
+                        ? null
+                        : Border(bottom: BorderSide(color: context.palette.hairline)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
@@ -150,21 +151,21 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         ExcludeSemantics(
           child: Text.rich(
             TextSpan(
-              children: [
-                const TextSpan(text: 'Tasdiqlash uchun '),
+              // The prompt around the word, the word itself in bold.
+              children: spansAround(
+                context.l10n.deleteTypePrompt,
                 TextSpan(
-                  text: '“$deleteConfirmationWord”',
+                  text: context.l10n.quoted(deleteConfirmationWord),
                   style: TextStyle(fontWeight: FontWeight.w800, color: context.palette.ink),
                 ),
-                const TextSpan(text: ' deb yozing:'),
-              ],
+              ),
             ),
             style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
           ),
         ),
         const SizedBox(height: AtlasSpacing.xs),
         Semantics(
-          label: 'Tasdiqlash uchun “$deleteConfirmationWord” deb yozing',
+          label: context.l10n.deleteTypeLabel(deleteConfirmationWord),
           child: TextField(
             key: const Key('delete.typed'),
             controller: _typed,
@@ -197,7 +198,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           Semantics(
             liveRegion: true,
             child: Text(
-              s.failure?.userMessage ?? 'Hisob o‘chirilmadi.',
+              s.failure?.userMessage ?? context.l10n.deleteFailed,
               key: const Key('delete.failed'),
               style: text.bodyMedium?.copyWith(color: context.palette.error, fontWeight: FontWeight.w600),
             ),
@@ -208,7 +209,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
     final pill = LooklyPillButton(
       key: const Key('delete.confirm'),
-      label: 'Hisobni butunlay o‘chirish',
+      label: context.l10n.deleteForGood,
       glyph: LucideGlyph.trash,
       danger: true,
       expand: true,
@@ -233,7 +234,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             child: Column(
               children: [
                 LooklyTopBar(
-                  title: 'Hisobni o‘chirish',
+                  title: context.l10n.profileDeleteAccount,
                   backKey: const Key('delete.back'),
                   onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
                 ),

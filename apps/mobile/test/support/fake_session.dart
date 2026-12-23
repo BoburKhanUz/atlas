@@ -6,6 +6,9 @@ import 'dart:typed_data';
 import 'package:atlas_mobile/app/reminder/reminder_controller.dart';
 import 'package:atlas_mobile/core/app_policy/app_policy.dart';
 import 'package:atlas_mobile/core/config/environment_config.dart';
+import 'package:atlas_mobile/core/language/app_language.dart';
+import 'package:atlas_mobile/core/language/app_language_controller.dart';
+import 'package:atlas_mobile/core/language/providers.dart';
 import 'package:atlas_mobile/core/legal/consent_gate.dart';
 import 'package:atlas_mobile/core/legal/providers.dart';
 import 'package:atlas_mobile/core/network/api_client.dart';
@@ -25,6 +28,7 @@ import 'package:atlas_mobile/features/update/app_update_gate.dart';
 import 'package:atlas_mobile/features/update/providers.dart';
 import 'package:atlas_mobile/features/wardrobe/providers.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_riverpod/misc.dart' show Override;
 
 import 'fake_http.dart';
@@ -96,9 +100,13 @@ class MemorySecureStore implements SecureKeyValueStore {
   /// Simulates a platform that "succeeds" but stores nothing.
   bool dropWrites = false;
 
+  /// Reads of these keys wait until the test releases them (a slow store).
+  final readGates = <String, Gate>{};
+
   @override
   Future<String?> read(String key) async {
     ops.add('read');
+    if (readGates[key] case final gate?) await gate.future;
     if (failReads) throw StateError('keystore unavailable');
     return values[key];
   }
@@ -342,6 +350,19 @@ Map<String, Object?> defaultProfileJson() => {
   'preferences': null,
 };
 
+/// PATCH /api/v1/profile answered as B10's server does: user u1 with the
+/// language [r] sent, or none when [r] sent none (as an older server, which
+/// ignored the field, answered).
+JsonReply profilePatchReply(SentRequest r) {
+  final body = jsonDecode(r.bodyText) as Map<String, Object?>;
+  return JsonReply(200, {
+    'user': {
+      ...defaultProfileJson()['user']! as Map<String, Object?>,
+      if (body['language'] case final String language) 'language': language,
+    },
+  });
+}
+
 /// An `EmailCodeResponse` (B9): a code on its way to [email].
 Map<String, Object?> emailCodeJson(String email, {int resendAfterSeconds = 60, int expiresInSeconds = 600}) => {
   'email': email,
@@ -389,6 +410,7 @@ class SessionHarness {
       store: store,
       network: network,
       reachability: reachability,
+      acceptLanguage: () => language.value.name,
       adapter: backend,
       sleep: _sleep,
       monotonicNow: () => now,
@@ -403,6 +425,7 @@ class SessionHarness {
       config: config,
       tokens: session,
       reachability: reachability,
+      acceptLanguage: () => language.value.name,
       adapter: backend,
       sleep: _sleep,
       monotonicNow: () => now,
@@ -419,6 +442,9 @@ class SessionHarness {
 
   final backend = FakeBackend();
   final kv = MemorySecureStore();
+
+  /// The app's language (Accept-Language of every request).
+  final language = CurrentLanguage();
 
   /// Device location (never the platform plugin in tests): permission not
   /// asked yet, so nothing prompts unless a test says so.
@@ -478,7 +504,9 @@ class SessionHarness {
 /// the backend (GET /api/v1/auth/me) like the app does.
 /// The update check does nothing unless [realUpdateCheck]: then it asks the
 /// backend (GET /api/v1/app/version) like the app does. The intro slides
-/// count as seen unless [showIntro].
+/// count as seen unless [showIntro]. The app's language is [language], chosen
+/// on this install and already in u1's profile; null leaves it unchosen (the
+/// language screen comes first), with [deviceLocale] as the phone's.
 List<Override> appOverrides(
   SessionHarness h, {
   bool onboarded = true,
@@ -487,8 +515,14 @@ List<Override> appOverrides(
   bool showIntro = false,
   bool reminderCard = false,
   Future<void> Function(Duration)? uploadSleep,
+  AppLanguage? language = AppLanguage.uz,
+  Locale deviceLocale = const Locale('en', 'US'),
 }) {
   if (onboarded) markOnboarded(h.kv);
+  if (language != null) {
+    h.kv.values.putIfAbsent(AppLanguageController.storageKey, () => language.name);
+    h.kv.values.putIfAbsent(LocalUserData.languageSyncedKey('u1'), () => language.name);
+  }
   // Home's one-off reminder card counts as answered (reminder off), as the
   // intro slides count as seen; the reminder's own tests ask for it.
   if (!reminderCard) {
@@ -527,6 +561,8 @@ List<Override> appOverrides(
       AtlasEnvironmentConfig.fromValues(environment: 'development', apiBaseUrl: 'http://api.test'),
     ),
     deviceNetworkProvider.overrideWithValue(h.network),
+    currentLanguageProvider.overrideWithValue(h.language),
+    deviceLocaleProvider.overrideWithValue(deviceLocale),
     sessionControllerProvider.overrideWithValue(h.session),
     // The morning reminder schedules on a fake: no plugin in tests.
     reminderNotificationsProvider.overrideWithValue(h.reminders),

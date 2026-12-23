@@ -1,0 +1,3058 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Uzbek (`uz`).
+class AppLocalizationsUz extends AppLocalizations {
+  AppLocalizationsUz([String locale = 'uz']) : super(locale);
+
+  @override
+  String get languageScreenTitle => 'Ilova tilini tanlang';
+
+  @override
+  String get languageScreenSubtitle => 'Lookly’dan sizga qulay bo‘lgan tilda foydalaning.';
+
+  @override
+  String get languageNameUz => 'O‘zbekcha';
+
+  @override
+  String get languageNameEn => 'English';
+
+  @override
+  String get languageNameRu => 'Русский';
+
+  @override
+  String get languageLineUz => 'Asosiy til';
+
+  @override
+  String get languageLineEn => 'English language';
+
+  @override
+  String get languageLineRu => 'Русский язык';
+
+  @override
+  String get languageSettingsTitle => 'Ilova tili';
+
+  @override
+  String get languagePhoneLanguage => 'Telefoningiz tili';
+
+  @override
+  String get languageChangesAtOnce => 'Til darhol o‘zgaradi.';
+
+  @override
+  String get appTitle => 'Lookly';
+
+  @override
+  String get commonContinue => 'Davom etish';
+
+  @override
+  String get commonBack => 'Orqaga';
+
+  @override
+  String get wardrobeCategoryAll => 'Hammasi';
+
+  @override
+  String get wardrobeCategoryOuterwear => 'Ustki kiyim';
+
+  @override
+  String get wardrobeCategoryShirt => 'Ko‘ylaklar';
+
+  @override
+  String get wardrobeCategoryPants => 'Shimlar';
+
+  @override
+  String get wardrobeCategoryDress => 'Ko‘ylak (ayollar)';
+
+  @override
+  String get wardrobeCategoryShoes => 'Poyabzal';
+
+  @override
+  String get wardrobeCategoryBag => 'Sumkalar';
+
+  @override
+  String get wardrobeCategoryAccessory => 'Aksessuarlar';
+
+  @override
+  String get wardrobeSubcategoryJacket => 'Kurtka';
+
+  @override
+  String get wardrobeSubcategoryBlazer => 'Blazer';
+
+  @override
+  String get wardrobeSubcategoryCoat => 'Palto';
+
+  @override
+  String get wardrobeSubcategoryWindbreaker => 'Shamoldan himoya kurtka';
+
+  @override
+  String get wardrobeSubcategoryTshirt => 'Futbolka';
+
+  @override
+  String get wardrobeSubcategoryOxfordShirt => 'Oksford ko‘ylak';
+
+  @override
+  String get wardrobeSubcategoryPolo => 'Polo';
+
+  @override
+  String get wardrobeSubcategoryBlouse => 'Bluzka';
+
+  @override
+  String get wardrobeSubcategoryKnit => 'Trikotaj';
+
+  @override
+  String get wardrobeSubcategoryJeans => 'Jinsi';
+
+  @override
+  String get wardrobeSubcategoryChinos => 'Chinos';
+
+  @override
+  String get wardrobeSubcategoryTrousers => 'Klassik shim';
+
+  @override
+  String get wardrobeSubcategoryShorts => 'Shorti';
+
+  @override
+  String get wardrobeSubcategoryCasualDress => 'Kundalik ko‘ylak';
+
+  @override
+  String get wardrobeSubcategoryEveningDress => 'Kechki ko‘ylak';
+
+  @override
+  String get wardrobeSubcategoryMidiDress => 'Midi ko‘ylak';
+
+  @override
+  String get wardrobeSubcategorySneakers => 'Krossovka';
+
+  @override
+  String get wardrobeSubcategoryLoafers => 'Lofer';
+
+  @override
+  String get wardrobeSubcategoryOxfordShoes => 'Oksford tufli';
+
+  @override
+  String get wardrobeSubcategoryBoots => 'Botinka';
+
+  @override
+  String get wardrobeSubcategorySandals => 'Sandal';
+
+  @override
+  String get wardrobeSubcategoryTote => 'Tote sumka';
+
+  @override
+  String get wardrobeSubcategoryBackpack => 'Ryukzak';
+
+  @override
+  String get wardrobeSubcategoryCrossbody => 'Yelka sumkasi';
+
+  @override
+  String get wardrobeSubcategoryClutch => 'Klatch';
+
+  @override
+  String get wardrobeSubcategoryBelt => 'Kamar';
+
+  @override
+  String get wardrobeSubcategoryScarf => 'Sharf';
+
+  @override
+  String get wardrobeSubcategoryHat => 'Bosh kiyim';
+
+  @override
+  String get wardrobeSubcategoryWatch => 'Soat';
+
+  @override
+  String get wardrobeSubcategorySunglasses => 'Quyosh ko‘zoynagi';
+
+  @override
+  String get wardrobePatternSolid => 'Bir rangli';
+
+  @override
+  String get wardrobePatternStriped => 'Yo‘l-yo‘l';
+
+  @override
+  String get wardrobePatternChecked => 'Katak';
+
+  @override
+  String get wardrobePatternPlaid => 'Shotland katak';
+
+  @override
+  String get wardrobePatternFloral => 'Gulli';
+
+  @override
+  String get wardrobePatternGraphic => 'Grafik';
+
+  @override
+  String get wardrobePatternColorBlock => 'Rang bloklari';
+
+  @override
+  String get wardrobePatternDenim => 'Denim';
+
+  @override
+  String get wardrobeMaterialCotton => 'Paxta';
+
+  @override
+  String get wardrobeMaterialLinen => 'Zig‘ir';
+
+  @override
+  String get wardrobeMaterialDenim => 'Denim';
+
+  @override
+  String get wardrobeMaterialWool => 'Jun';
+
+  @override
+  String get wardrobeMaterialCashmere => 'Kashemir';
+
+  @override
+  String get wardrobeMaterialSilk => 'Ipak';
+
+  @override
+  String get wardrobeMaterialPolyester => 'Poliester';
+
+  @override
+  String get wardrobeMaterialNylon => 'Neylon';
+
+  @override
+  String get wardrobeMaterialLeather => 'Charm';
+
+  @override
+  String get wardrobeMaterialSuede => 'Zamsh';
+
+  @override
+  String get wardrobeMaterialKnit => 'Trikotaj';
+
+  @override
+  String get wardrobeMaterialBlend => 'Aralash';
+
+  @override
+  String get wardrobeSleeveShort => 'Kalta yeng';
+
+  @override
+  String get wardrobeSleeveLong => 'Uzun yeng';
+
+  @override
+  String get wardrobeSleeveSleeveless => 'Yengsiz';
+
+  @override
+  String get wardrobeSleeveThreeQuarter => '3/4 yeng';
+
+  @override
+  String get wardrobeFitSlim => 'Tor';
+
+  @override
+  String get wardrobeFitRegular => 'O‘rtacha';
+
+  @override
+  String get wardrobeFitRelaxed => 'Erkin';
+
+  @override
+  String get wardrobeFitOversized => 'Keng';
+
+  @override
+  String get wardrobeFormalityCasual => 'Kundalik';
+
+  @override
+  String get wardrobeFormalitySmartCasual => 'Smart-casual';
+
+  @override
+  String get wardrobeFormalityFormal => 'Rasmiy';
+
+  @override
+  String get wardrobeFormalityBlackTie => 'Tantanali';
+
+  @override
+  String get wardrobeSeasonSpring => 'Bahor';
+
+  @override
+  String get wardrobeSeasonSummer => 'Yoz';
+
+  @override
+  String get wardrobeSeasonAutumn => 'Kuz';
+
+  @override
+  String get wardrobeSeasonWinter => 'Qish';
+
+  @override
+  String get wardrobeGenderMale => 'Erkaklar';
+
+  @override
+  String get wardrobeGenderFemale => 'Ayollar';
+
+  @override
+  String get wardrobeGenderUnisex => 'Uniseks';
+
+  @override
+  String get wardrobeSingularOuterwear => 'Ustki kiyim';
+
+  @override
+  String get wardrobeSingularShirt => 'Ko‘ylak';
+
+  @override
+  String get wardrobeSingularPants => 'Shim';
+
+  @override
+  String get wardrobeSingularDress => 'Ko‘ylak';
+
+  @override
+  String get wardrobeSingularShoes => 'Poyabzal';
+
+  @override
+  String get wardrobeSingularBag => 'Sumka';
+
+  @override
+  String get wardrobeSingularAccessory => 'Aksessuar';
+
+  @override
+  String get wardrobeFieldCategory => 'Toifa';
+
+  @override
+  String get wardrobeFieldSubcategory => 'Tur';
+
+  @override
+  String get wardrobeFieldColors => 'Ranglar';
+
+  @override
+  String get wardrobeFieldPattern => 'Naqsh';
+
+  @override
+  String get wardrobeFieldMaterial => 'Material';
+
+  @override
+  String get wardrobeFieldSleeveLength => 'Yeng';
+
+  @override
+  String get wardrobeFieldFit => 'Bichim';
+
+  @override
+  String get wardrobeFieldStyle => 'Uslub';
+
+  @override
+  String get wardrobeFieldSeason => 'Mavsum';
+
+  @override
+  String get wardrobeFieldGender => 'Kim uchun';
+
+  @override
+  String get wardrobeFieldFormality => 'Rasmiylik';
+
+  @override
+  String get styleCasual => 'Kundalik';
+
+  @override
+  String get styleSmartCasual => 'Smart-casual';
+
+  @override
+  String get styleFormal => 'Rasmiy';
+
+  @override
+  String get styleSporty => 'Sport';
+
+  @override
+  String get styleBohemian => 'Bogema';
+
+  @override
+  String get styleMinimal => 'Minimalist';
+
+  @override
+  String get styleStreetwear => 'Ko‘cha uslubi';
+
+  @override
+  String get styleClassic => 'Klassik';
+
+  @override
+  String get stylePreppy => 'Preppi';
+
+  @override
+  String get colorWhite => 'Oq';
+
+  @override
+  String get colorBlack => 'Qora';
+
+  @override
+  String get colorBeige => 'Bej';
+
+  @override
+  String get colorGray => 'Kulrang';
+
+  @override
+  String get colorNavy => 'To‘q ko‘k';
+
+  @override
+  String get colorBlue => 'Ko‘k';
+
+  @override
+  String get colorLightBlue => 'Havorang';
+
+  @override
+  String get colorGreen => 'Yashil';
+
+  @override
+  String get colorOlive => 'Zaytun';
+
+  @override
+  String get colorKhaki => 'Xaki';
+
+  @override
+  String get colorBrown => 'Jigarrang';
+
+  @override
+  String get colorTan => 'Och jigarrang';
+
+  @override
+  String get colorRed => 'Qizil';
+
+  @override
+  String get colorBurgundy => 'Bordo';
+
+  @override
+  String get colorPink => 'Pushti';
+
+  @override
+  String get colorOrange => 'To‘q sariq';
+
+  @override
+  String get colorYellow => 'Sariq';
+
+  @override
+  String get colorPurple => 'Binafsha';
+
+  @override
+  String get colorTeal => 'Feruza';
+
+  @override
+  String get colorCream => 'Krem';
+
+  @override
+  String get colorIvory => 'Fil suyagi';
+
+  @override
+  String get colorRust => 'Zang rang';
+
+  @override
+  String get colorMustard => 'Xantal';
+
+  @override
+  String get colorItemWhite => 'oq';
+
+  @override
+  String get colorItemBlack => 'qora';
+
+  @override
+  String get colorItemBeige => 'bej';
+
+  @override
+  String get colorItemGray => 'kulrang';
+
+  @override
+  String get colorItemNavy => 'to‘q ko‘k';
+
+  @override
+  String get colorItemBlue => 'ko‘k';
+
+  @override
+  String get colorItemLightBlue => 'havorang';
+
+  @override
+  String get colorItemGreen => 'yashil';
+
+  @override
+  String get colorItemOlive => 'zaytun';
+
+  @override
+  String get colorItemKhaki => 'xaki';
+
+  @override
+  String get colorItemBrown => 'jigarrang';
+
+  @override
+  String get colorItemTan => 'och jigarrang';
+
+  @override
+  String get colorItemRed => 'qizil';
+
+  @override
+  String get colorItemBurgundy => 'bordo';
+
+  @override
+  String get colorItemPink => 'pushti';
+
+  @override
+  String get colorItemOrange => 'to‘q sariq';
+
+  @override
+  String get colorItemYellow => 'sariq';
+
+  @override
+  String get colorItemPurple => 'binafsha';
+
+  @override
+  String get colorItemTeal => 'feruza';
+
+  @override
+  String get colorItemCream => 'krem';
+
+  @override
+  String get colorItemIvory => 'fil suyagi';
+
+  @override
+  String get colorItemRust => 'zang rang';
+
+  @override
+  String get colorItemMustard => 'xantal';
+
+  @override
+  String get genderFemale => 'Ayol';
+
+  @override
+  String get genderMale => 'Erkak';
+
+  @override
+  String get genderUnisex => 'Farqi yo‘q';
+
+  @override
+  String get genderOther => 'Boshqa';
+
+  @override
+  String get fitSlim => 'Tor';
+
+  @override
+  String get fitRegular => 'O‘rtacha';
+
+  @override
+  String get fitRelaxed => 'Erkin';
+
+  @override
+  String get fitOversized => 'Keng (oversize)';
+
+  @override
+  String wardrobeItemName(String color, String type) {
+    return '$color $type';
+  }
+
+  @override
+  String get errorNoNetwork => 'Internet aloqasi yo‘q. Ulanishni tekshirib, qayta urinib ko‘ring.';
+
+  @override
+  String get errorApiUnreachable => 'Lookly serveriga ulanib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get errorTimeout => 'Server javobi kechikdi. Qayta urinib ko‘ring.';
+
+  @override
+  String get errorInsecure => 'Xavfsiz ulanish o‘rnatilmadi. Boshqa tarmoqdan urinib ko‘ring.';
+
+  @override
+  String get errorCancelled => 'So‘rov bekor qilindi.';
+
+  @override
+  String get errorUnexpected => 'Kutilmagan javob olindi. Qayta urinib ko‘ring.';
+
+  @override
+  String get errorUnexpectedError => 'Nimadir noto‘g‘ri ketdi. Qayta urinib ko‘ring.';
+
+  @override
+  String get errorGeneric => 'Nimadir xato ketdi. Qayta urinib ko‘ring.';
+
+  @override
+  String get errorSignInRequired => 'Davom etish uchun tizimga kiring.';
+
+  @override
+  String get errorMaintenance => 'Ilovada texnik ishlar olib borilmoqda. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get errorFeatureDisabled => 'Bu bo‘lim vaqtincha ishlamayapti.';
+
+  @override
+  String get errorAccountBlocked => 'Hisobingiz bloklangan. Savollar bo‘lsa, qo‘llab-quvvatlash xizmatiga yozing.';
+
+  @override
+  String get errorSecureStorage =>
+      'Sessiyani qurilmada xavfsiz saqlab bo‘lmadi. Qayta urinib ko‘ring yoki qurilmani qayta ishga tushiring.';
+
+  @override
+  String get signedOutExpired => 'Sessiya muddati tugadi. Iltimos, qayta kiring.';
+
+  @override
+  String get signedOutRevoked => 'Sessiya yakunlangan. Iltimos, qayta kiring.';
+
+  @override
+  String get signedOutReused => 'Xavfsizlik uchun sessiya yakunlandi. Iltimos, qayta kiring.';
+
+  @override
+  String get signedOutEnded => 'Sessiya tugadi. Iltimos, qayta kiring.';
+
+  @override
+  String get signedOutStorage => 'Saqlangan sessiyani o‘qib bo‘lmadi. Iltimos, qayta kiring.';
+
+  @override
+  String get signedOutAccountDeleted => 'Hisobingiz o‘chirildi.';
+
+  @override
+  String get signedOutPasswordReset => 'Parol yangilandi. Yangi parol bilan kiring.';
+
+  @override
+  String get errorForbidden => 'Bu amalga ruxsat yo‘q.';
+
+  @override
+  String get errorNotFound => 'Ma’lumot topilmadi. U o‘chirilgan bo‘lishi mumkin.';
+
+  @override
+  String get errorPayloadTooLarge => 'Rasm juda katta. 8 MB dan kichik rasm tanlang.';
+
+  @override
+  String get errorUnsupportedImage => 'Bu rasm formati qo‘llab-quvvatlanmaydi — JPEG, PNG yoki WebP tanlang.';
+
+  @override
+  String get errorInvalidImage => 'Rasmni o‘qib bo‘lmadi. Boshqa rasm tanlang.';
+
+  @override
+  String get errorImageDimensions =>
+      'Rasm o‘lchami mos emas: qisqa tomoni kamida 256 px, tomonlari 8000 px dan oshmasin.';
+
+  @override
+  String get errorIdempotencyMismatch => 'Yuklash qayta boshlanishi kerak. Rasmni yana bir bor tanlang.';
+
+  @override
+  String get errorIdempotencyInProgress => 'Rasm hali qayta ishlanmoqda. Bir necha soniyadan so‘ng tekshiring.';
+
+  @override
+  String get errorRateLimited => 'Juda ko‘p urinish. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get errorInternal => 'Serverda xatolik yuz berdi. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get errorSessionRace => 'Sessiya yangilanmoqda. Bir lahzadan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get errorSessionBusy => 'Server band. Bir necha soniyadan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get errorNotAGarment => 'Rasmda bitta kiyim aniq ko‘rinmadi. Bitta kiyimni yorug‘ joyda suratga oling.';
+
+  @override
+  String get errorAiQuota => 'Bugungi AI limiti tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.';
+
+  @override
+  String get errorAiUnavailable => 'AI xizmati hozir ishlamayapti. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get errorPhotoQuality => 'Rasm sifati tahlil uchun yetarli emas. Kunduzgi yorug‘likda, aniq selfi oling.';
+
+  @override
+  String get errorSkinNotVisible =>
+      'Rasmda yuz terisi yetarlicha ko‘rinmadi. Yuzingiz to‘liq ko‘rinadigan selfi oling.';
+
+  @override
+  String get errorAnalysisUnavailable => 'Rang tahlili hozir bajarilmadi. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get errorResetTokenInvalid => 'Havola yaroqsiz yoki muddati tugagan. Parolni tiklashni qaytadan so‘rang.';
+
+  @override
+  String get errorPasswordResetUnavailable => 'Parolni tiklash hozircha ishlamayapti. Keyinroq qayta urinib ko‘ring.';
+
+  @override
+  String get errorConsentRequired =>
+      'Maxfiylik siyosati va Foydalanish shartlari yangilandi. Davom etish uchun ularni ko‘rib chiqing va qabul qiling.';
+
+  @override
+  String get errorAppUpdateRequired => 'Ilovaning yangi versiyasi chiqdi. Davom etish uchun ilovani yangilang.';
+
+  @override
+  String get errorPhoneCodeInvalid => 'Kod noto‘g‘ri. Qayta urinib ko‘ring.';
+
+  @override
+  String get errorPhoneCodeExpired => 'Kod eskirgan yoki yaroqsiz. Yangi kod so‘rang.';
+
+  @override
+  String get errorPhoneInUse => 'Bu telefon raqami boshqa hisobga bog‘langan.';
+
+  @override
+  String get errorSmsUnavailable => 'SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get errorEmailCodeExpired => 'Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang.';
+
+  @override
+  String get colorProfileDeleted => 'Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.';
+
+  @override
+  String get commonLoadFailed => 'Yuklab bo‘lmadi.';
+
+  @override
+  String get colorProfileRedo => 'Qayta aniqlash';
+
+  @override
+  String get colorProfileTitle => 'Rang profili';
+
+  @override
+  String get colorProfileDeleteLabel => 'Rang profilini o‘chirish';
+
+  @override
+  String get colorProfileDeleteTitle => 'Rang profilini o‘chirasizmi?';
+
+  @override
+  String get colorProfileDeleteMessage => 'Mavsum, ton, soch va ko‘z rangi o‘chiriladi. Selfi serverda saqlanmagan.';
+
+  @override
+  String get commonDelete => 'O‘chirish';
+
+  @override
+  String get colorProfileEmptyTitle => 'Rang profili aniqlanmagan';
+
+  @override
+  String get colorProfileEmptyBody => 'Bitta selfi bilan sizga mos ranglarni aniqlaymiz.';
+
+  @override
+  String get colorProfileAnalyseSelfie => 'Selfi orqali aniqlash';
+
+  @override
+  String get colorProfileLowConfidence =>
+      'Natija ishonchsiz: rasmda yuz yaxshi ko‘rinmagan bo‘lishi mumkin. Kunduzgi yorug‘likda, yuz to‘liq ko‘rinadigan selfi bilan qayta urinib ko‘ring.';
+
+  @override
+  String get colorProfileTone => 'Ton';
+
+  @override
+  String get colorProfileContrast => 'Kontrast';
+
+  @override
+  String get colorProfileSkin => 'Teri';
+
+  @override
+  String get colorProfileHair => 'Soch';
+
+  @override
+  String get colorProfileEyes => 'Ko‘z';
+
+  @override
+  String get colorProfileRecommended => 'Sizga mos ranglar';
+
+  @override
+  String get colorProfileNeutral => 'Neytral ranglar';
+
+  @override
+  String get colorProfileCaution => 'Ehtiyot bo‘ling';
+
+  @override
+  String get colorProfileSeasonUnknown => 'Aniqlanmadi';
+
+  @override
+  String get colorProfileYourSeason => 'Sizning mavsumingiz';
+
+  @override
+  String get colorProfileSeasonUnsure =>
+      'Bu rasm bo‘yicha mavsumni ishonchli aniqlab bo‘lmadi. Boshqa selfi bilan qayta urinib ko‘ring.';
+
+  @override
+  String colorProfileCloseSeason(String season) {
+    return 'Yaqin variant: $season';
+  }
+
+  @override
+  String colorProfileAnalysed(String date) {
+    return 'Aniqlangan: $date';
+  }
+
+  @override
+  String colorProfileAnalysedConfidence(String date, int percent) {
+    return 'Aniqlangan: $date · Ishonch: $percent%';
+  }
+
+  @override
+  String get selfieConsentOnce =>
+      'Rasm faqat bir marta tahlil qilinadi va serverda saqlanmaydi; tashqi AI xizmatiga yuborilmaydi.';
+
+  @override
+  String get selfieConsentResult =>
+      'Faqat natija saqlanadi: mavsum, ton, kontrast, teri/soch/ko‘z rangi va mos ranglar.';
+
+  @override
+  String get selfieConsentDelete => 'Natijani istalgan vaqtda «Rang profili» sahifasida o‘chirishingiz mumkin.';
+
+  @override
+  String get selfieConsentExif =>
+      'Rasm yuborishdan oldin undagi joylashuv va boshqa ma’lumotlar (EXIF/GPS) olib tashlanadi.';
+
+  @override
+  String get selfieConsentEstimate =>
+      'Bu taxminiy styling tavsiyasi, tibbiy xulosa emas. Yorug‘lik va kamera natijaga ta’sir qiladi.';
+
+  @override
+  String get selfieTitle => 'Rang profilini selfi orqali aniqlash';
+
+  @override
+  String get selfieTipLead => 'Maslahat:';
+
+  @override
+  String get selfieTip => 'kunduzgi yorug‘likda, yuzingiz to‘liq ko‘rinadigan selfi oling.';
+
+  @override
+  String get selfiePickFailed => 'Rasmni olib bo‘lmadi. Qayta urinib ko‘ring yoki boshqa usulni tanlang.';
+
+  @override
+  String get selfieCameraDenied => 'Kameraga ruxsat berilmagan. Sozlamalardan ruxsat bering yoki galereyadan tanlang.';
+
+  @override
+  String get selfiePhotosDenied =>
+      'Rasmlarga ruxsat berilmagan. Sozlamalardan ruxsat bering yoki kameradan foydalaning.';
+
+  @override
+  String get selfieAgreeCamera => 'Roziman — selfi olish';
+
+  @override
+  String get selfieAgreeGallery => 'Roziman — galereyadan';
+
+  @override
+  String get selfiePreparing => 'Rasm tayyorlanmoqda…';
+
+  @override
+  String get selfieAnalysing => 'Ranglar tahlil qilinmoqda…';
+
+  @override
+  String get commonDone => 'Tayyor';
+
+  @override
+  String get selfieTooSmall => 'Rasm juda kichik. Kattaroq rasm tanlang.';
+
+  @override
+  String get selfieTooLarge => 'Rasm juda katta. Boshqa rasm tanlang.';
+
+  @override
+  String get selfieOtherPhoto => 'Boshqa rasm';
+
+  @override
+  String get selfieNotAnalysed => 'Tahlil qilinmadi.';
+
+  @override
+  String get commonRetry => 'Qayta urinish';
+
+  @override
+  String get selfieUnknown =>
+      'Javob kelmadi: bu tahlil bajarilganmi — noma’lum. Quyida serverdagi joriy natija ko‘rsatilgan (sanasiga qarang).';
+
+  @override
+  String get selfieUnknownNone => 'Serverda hali rang profili yo‘q.';
+
+  @override
+  String get selfieUnknownUnread => 'Serverdagi natijani tekshirib bo‘lmadi.';
+
+  @override
+  String get selfieAnalyseAgain => 'Qayta tahlil qilish';
+
+  @override
+  String get commonClose => 'Yopish';
+
+  @override
+  String get selfieScreenTitle => 'Selfi tahlili';
+
+  @override
+  String get selfieRejectDark => 'Rasm juda qorong‘i. Yorug‘roq joyda, yuzingizga yorug‘lik tushadigan selfi oling.';
+
+  @override
+  String get selfieRejectBright => 'Rasm juda yorug‘. To‘g‘ridan-to‘g‘ri quyosh yoki chiroqqa qaramasdan qayta oling.';
+
+  @override
+  String get selfieRejectBlurry => 'Rasm xira chiqdi. Telefonni qimirlatmasdan, aniq selfi oling.';
+
+  @override
+  String get selfieRejectBackground =>
+      'Yuz va fonni ajratib bo‘lmadi. Oddiy, teriga o‘xshamagan fon oldida suratga oling.';
+
+  @override
+  String get selfieRejectQuality => 'Rasm sifati tahlil uchun yetarli emas. Kunduzgi yorug‘likda, aniq selfi oling.';
+
+  @override
+  String get selfieRejectSkin => 'Rasmda yuz terisi yetarlicha ko‘rinmadi. Yuzingiz to‘liq ko‘rinadigan selfi oling.';
+
+  @override
+  String get selfieRejectOther => 'Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang.';
+
+  @override
+  String get chatResendTitle => 'Yana yuborasizmi?';
+
+  @override
+  String get chatResendMessage =>
+      'Oldingi xabar serverga yetib borgan bo‘lishi mumkin. Aynan shu matnni qayta yuborsangiz, server uni ikki marta saqlamaydi; matnni o‘zgartirsangiz, u yangi xabar bo‘ladi. Avval suhbatni yangilab tekshirishingiz mumkin.';
+
+  @override
+  String get chatResendConfirm => 'Yana yuborish';
+
+  @override
+  String get chatLoading => 'Suhbat yuklanmoqda';
+
+  @override
+  String get chatNotFoundTitle => 'Suhbat topilmadi';
+
+  @override
+  String get chatNotFoundMessage => 'U mavjud emas yoki sizga tegishli emas.';
+
+  @override
+  String get chatNewTitle => 'Yangi suhbat';
+
+  @override
+  String get chatTitle => 'Suhbat';
+
+  @override
+  String get commonRefresh => 'Yangilash';
+
+  @override
+  String get chatRestarted => 'Oldingi suhbat topilmadi — server yangi suhbat boshladi.';
+
+  @override
+  String get chatNotSent => 'Xabar yuborilmadi.';
+
+  @override
+  String chatDraftKept(String reason) {
+    return '$reason Matningiz saqlanib qoldi.';
+  }
+
+  @override
+  String get chatReplyUnknown => 'Javob holatini bilib bo‘lmadi. Suhbatni yangilang.';
+
+  @override
+  String get chatRefresh => 'Suhbatni yangilash';
+
+  @override
+  String get chatSuggestWork => 'Bugun ishga nima kiyay?';
+
+  @override
+  String get chatSuggestBlackTrousers => 'Qora shimga qaysi rang mos keladi?';
+
+  @override
+  String get chatSuggestWedding => 'To‘yga garderobimdan obraz tuzib ber';
+
+  @override
+  String get chatSuggestMissing => 'Qaysi kiyimlarim yetishmayapti?';
+
+  @override
+  String get chatEmptyTitle => 'Nima haqida gaplashamiz?';
+
+  @override
+  String get chatEmptyBody =>
+      'Garderobingiz, ob-havo yoki tadbir haqida so‘rang. Stilist javobni kiyimlaringizga qarab beradi.';
+
+  @override
+  String get chatSending => 'Yuborilmoqda…';
+
+  @override
+  String get chatNoReply => 'Javob olinmadi';
+
+  @override
+  String get chatTyping => 'Stilist yozmoqda…';
+
+  @override
+  String get chatLost => 'Javob kelmadi. Xabar serverga yetib bordimi — noma’lum. Matningiz saqlanib qoldi.';
+
+  @override
+  String get chatList => 'Suhbatlar ro‘yxati';
+
+  @override
+  String get chatNoOccasion => 'Tadbirsiz';
+
+  @override
+  String get chatHint => 'Stilistga yozing…';
+
+  @override
+  String get chatWeatherNote => 'Hozirgi ob-havo hisobga olinadi.';
+
+  @override
+  String get chatMemoryNote => 'Stilist suhbatda aytgan afzalliklaringizni eslab qolishi mumkin.';
+
+  @override
+  String get chatSend => 'Yuborish';
+
+  @override
+  String get chatSaved => 'Saqlandi';
+
+  @override
+  String get chatSavedOpen => 'Saqlandi. Obrazni ochish';
+
+  @override
+  String get chatSaveOutfit => 'Obraz sifatida saqlash';
+
+  @override
+  String get chatReplyOther => 'Boshqa variant';
+
+  @override
+  String get chatReplyOtherMessage => 'Boshqa variant taklif qiling';
+
+  @override
+  String get chatReplyFormal => 'Rasmiyroq';
+
+  @override
+  String get chatReplyFormalMessage => 'Shuni rasmiyroq qilib bering';
+
+  @override
+  String get chatReplyAccessory => 'Aksessuar qo‘sh';
+
+  @override
+  String get chatReplyAccessoryMessage => 'Shu obrazga aksessuar qo‘shing';
+
+  @override
+  String batchTitle(int total) {
+    return '$total ta rasm qo‘shilmoqda';
+  }
+
+  @override
+  String batchSending(int position, int total) {
+    return 'Rasm $position / $total yuborilmoqda…';
+  }
+
+  @override
+  String get batchWaiting => 'Oldingi rasmlar tahlil qilinmoqda. Navbat kutilmoqda…';
+
+  @override
+  String batchSummary(int total, int added) {
+    return '$total tadan $added tasi qo‘shildi';
+  }
+
+  @override
+  String get batchStopping => 'To‘xtatilmoqda…';
+
+  @override
+  String get batchAddedNote => 'Qo‘shilganlari garderobda tahlil qilinmoqda.';
+
+  @override
+  String batchPhoto(int number) {
+    return '$number-rasm';
+  }
+
+  @override
+  String get batchCancelled => 'To‘xtatildi. Rasm serverga yetib borgan bo‘lsa, garderobda ko‘rinadi.';
+
+  @override
+  String get batchNotSentQuota => 'Yuborilmadi: bugungi limit tugadi.';
+
+  @override
+  String get batchNotSentCancelled => 'Yuborilmadi: bekor qildingiz.';
+
+  @override
+  String get batchQueued => 'Yuborilmadi: “Qayta urinish” bosilsa yuboriladi.';
+
+  @override
+  String batchDropped(int count, int max) {
+    return 'Yana $count ta rasm tanlangan edi: bir martada ko‘pi bilan $max ta qo‘shiladi.';
+  }
+
+  @override
+  String get uploadCancelled =>
+      'Yuklash to‘xtatildi. Rasm serverga yetib borgan bo‘lishi mumkin — “Qayta urinish” kiyimni ikki marta qo‘shmaydi.';
+
+  @override
+  String get uploadBusy => 'Xizmat hozir band. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get analysisFailed => 'Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String get tooManyAnalysing =>
+      'Oldingi rasmlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana urinib ko‘ring.';
+
+  @override
+  String get rejectTooSmall => 'Rasm juda kichik: qisqa tomoni kamida 256 px bo‘lishi kerak. Boshqa rasm tanlang.';
+
+  @override
+  String get rejectDimensions =>
+      'Rasm o‘lchami mos emas: qisqa tomoni kamida 256 px, tomonlari 8000 px dan oshmasin. Boshqa rasm tanlang.';
+
+  @override
+  String get rejectTooLarge => 'Rasm juda katta (8 MB dan oshdi). Boshqa rasm tanlang.';
+
+  @override
+  String get rejectUnsupported => 'Bu rasm formati qo‘llab-quvvatlanmaydi. Boshqa rasm tanlang.';
+
+  @override
+  String get rejectUnreadable => 'Rasmni o‘qib bo‘lmadi. Boshqa rasm tanlang.';
+
+  @override
+  String get rejectOrientation => 'Rasmni to‘g‘ri burib bo‘lmadi. Boshqa rasm tanlang.';
+
+  @override
+  String get rejectKeyMismatch => 'Yuklashni qaytadan boshlash kerak. Rasmni yana bir bor tanlang.';
+
+  @override
+  String get rejectNotAGarment => 'Rasmda kiyim topilmadi. Kiyim, poyabzal, sumka yoki aksessuarni suratga oling.';
+
+  @override
+  String get rejectMultiple => 'Rasmda bir nechta kiyim bor. Har bir kiyimni alohida suratga oling.';
+
+  @override
+  String get rejectUnclear => 'Rasm aniq emas. Kiyimni yorug‘ joyda, aniq qilib suratga oling.';
+
+  @override
+  String get rejectImage => 'Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang.';
+
+  @override
+  String get rejectQuota => 'Bugungi limit tugadi. Limit Toshkent vaqti bilan yarim tunda yangilanadi.';
+
+  @override
+  String get rejectRemoved => 'Bu rasm o‘chirilgan. Uni qo‘shish uchun rasmni yana bir bor tanlang.';
+
+  @override
+  String get rejectCameraDenied => 'Kameraga ruxsat berilmagan. Sozlamalardan Lookly uchun kamerani yoqing.';
+
+  @override
+  String get rejectPhotosDenied => 'Rasmlarga ruxsat berilmagan. Sozlamalardan Lookly uchun rasmlarga ruxsat bering.';
+
+  @override
+  String get monthName1 => 'yanvar';
+
+  @override
+  String get monthName2 => 'fevral';
+
+  @override
+  String get monthName3 => 'mart';
+
+  @override
+  String get monthName4 => 'aprel';
+
+  @override
+  String get monthName5 => 'may';
+
+  @override
+  String get monthName6 => 'iyun';
+
+  @override
+  String get monthName7 => 'iyul';
+
+  @override
+  String get monthName8 => 'avgust';
+
+  @override
+  String get monthName9 => 'sentabr';
+
+  @override
+  String get monthName10 => 'oktabr';
+
+  @override
+  String get monthName11 => 'noyabr';
+
+  @override
+  String get monthName12 => 'dekabr';
+
+  @override
+  String get monthOf1 => 'yanvar';
+
+  @override
+  String get monthOf2 => 'fevral';
+
+  @override
+  String get monthOf3 => 'mart';
+
+  @override
+  String get monthOf4 => 'aprel';
+
+  @override
+  String get monthOf5 => 'may';
+
+  @override
+  String get monthOf6 => 'iyun';
+
+  @override
+  String get monthOf7 => 'iyul';
+
+  @override
+  String get monthOf8 => 'avgust';
+
+  @override
+  String get monthOf9 => 'sentabr';
+
+  @override
+  String get monthOf10 => 'oktabr';
+
+  @override
+  String get monthOf11 => 'noyabr';
+
+  @override
+  String get monthOf12 => 'dekabr';
+
+  @override
+  String get weekday1 => 'Dushanba';
+
+  @override
+  String get weekday2 => 'Seshanba';
+
+  @override
+  String get weekday3 => 'Chorshanba';
+
+  @override
+  String get weekday4 => 'Payshanba';
+
+  @override
+  String get weekday5 => 'Juma';
+
+  @override
+  String get weekday6 => 'Shanba';
+
+  @override
+  String get weekday7 => 'Yakshanba';
+
+  @override
+  String dateDayMonth(String day, String month) {
+    return '$day-$month';
+  }
+
+  @override
+  String dateFull(String year, String day, String month) {
+    return '$year-yil $day-$month';
+  }
+
+  @override
+  String dateWeekday(String weekday, String dayMonth) {
+    return '$weekday, $dayMonth';
+  }
+
+  @override
+  String dateSinceMonth(String year, String month) {
+    return '$year-yil ${month}idan';
+  }
+
+  @override
+  String dateMonthYear(String month, String year) {
+    return '$month $year';
+  }
+
+  @override
+  String dateDayMonthYear(String dayMonth, String year) {
+    return '$dayMonth, $year';
+  }
+
+  @override
+  String dateDayTime(String dayMonth, String time) {
+    return '$dayMonth, $time';
+  }
+
+  @override
+  String get profileTitle => 'Profil';
+
+  @override
+  String get profileWardrobeStats => 'Garderob statistikasi';
+
+  @override
+  String get profileStyles => 'Uslub';
+
+  @override
+  String get profileColors => 'Ranglar';
+
+  @override
+  String get profileEditPreferences => 'Afzalliklarni tahrirlash';
+
+  @override
+  String get profileLinkPhone => 'Telefon raqamni bog‘lash';
+
+  @override
+  String get profileChangePassword => 'Parolni o‘zgartirish';
+
+  @override
+  String get profileAbout => 'Ilova haqida va yordam';
+
+  @override
+  String get profileSignOut => 'Chiqish';
+
+  @override
+  String get profileEnterName => 'Ismingizni kiriting';
+
+  @override
+  String profileWithLookly(String since) {
+    return 'Lookly bilan $since beri';
+  }
+
+  @override
+  String profilePhoneLabel(String number) {
+    return 'Telefon raqami: $number';
+  }
+
+  @override
+  String get profilePhone => 'Telefon raqami';
+
+  @override
+  String profileStatClothes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'kiyim');
+    return '$_temp0';
+  }
+
+  @override
+  String profileStatSaved(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'saqlangan obraz');
+    return '$_temp0';
+  }
+
+  @override
+  String profileStatChats(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'suhbat');
+    return '$_temp0';
+  }
+
+  @override
+  String profileCompletion(int percent) {
+    return 'Profil $percent% to‘ldirilgan';
+  }
+
+  @override
+  String get profileCompletionHint =>
+      'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.';
+
+  @override
+  String get themeTitle => 'Mavzu';
+
+  @override
+  String themeRowSpoken(String value) {
+    return 'Mavzu, $value';
+  }
+
+  @override
+  String get themeSystem => 'Tizim';
+
+  @override
+  String get themeLight => 'Yorug‘';
+
+  @override
+  String get themeDark => 'Qorong‘i';
+
+  @override
+  String get profileNotChosen => 'Hali tanlanmagan — tanlash';
+
+  @override
+  String get profileDislikes => 'Yoqmaydi';
+
+  @override
+  String get profileLikes => 'Yoqadi';
+
+  @override
+  String profileSeasonTone(String season, String undertone) {
+    return '$season · $undertone ton';
+  }
+
+  @override
+  String get profileColorNotYet => 'Hali aniqlanmagan';
+
+  @override
+  String get profileColorLoadFailed => 'Yuklab bo‘lmadi';
+
+  @override
+  String get commonLoading => 'Yuklanmoqda…';
+
+  @override
+  String profileSuitsLabel(String colors) {
+    return 'Sizga mos ranglar: $colors';
+  }
+
+  @override
+  String get profileDeleteAccount => 'Hisobni o‘chirish';
+
+  @override
+  String get candidateLike => 'Yoqdi';
+
+  @override
+  String get candidateDislike => 'Yoqmadi';
+
+  @override
+  String get candidateOpen => 'Ochish';
+
+  @override
+  String get candidateOpenSaved => 'Saqlangan obrazni ochish';
+
+  @override
+  String get candidateSaveAgain => 'Qayta saqlash';
+
+  @override
+  String get commonSave => 'Saqlash';
+
+  @override
+  String get candidateExplanation => 'Bu obraz ob-havo, tadbir va uslubingizga qarab tanlandi.';
+
+  @override
+  String candidateVariant(int index) {
+    return '$index-variant';
+  }
+
+  @override
+  String candidateMatchSpoken(int score) {
+    return 'moslik $score foiz';
+  }
+
+  @override
+  String candidateMatch(int score) {
+    return '$score% mos';
+  }
+
+  @override
+  String get candidateChosen => 'Stilist tanlovi';
+
+  @override
+  String get candidateLess => 'Qisqaroq';
+
+  @override
+  String get candidateWhy => 'Nega aynan shu?';
+
+  @override
+  String get candidateChecking => 'Saqlanganligi tekshirilmoqda…';
+
+  @override
+  String get candidateSaveUnknown =>
+      'Saqlash holati noma’lum: javob kelmadi, server uni saqlagan bo‘lishi mumkin. “Saqlanganlar”ni tekshiring.';
+
+  @override
+  String get candidateCheckAgain => 'Qayta tekshirish';
+
+  @override
+  String get candidateSavedList => 'Saqlanganlar';
+
+  @override
+  String get candidateSaveOnceMore => 'Yana saqlash';
+
+  @override
+  String get candidateSaveFailed => 'Saqlab bo‘lmadi.';
+
+  @override
+  String get candidateFeedbackFailed => 'Fikr yuborilmadi. Qayta bosib ko‘ring.';
+
+  @override
+  String get candidateFeedbackLiked => 'Fikringiz saqlandi — shunga o‘xshashlarni ko‘proq tavsiya qilamiz.';
+
+  @override
+  String get candidateFeedbackDisliked => 'Fikringiz saqlandi — bunday kombinatsiyani kamroq tavsiya qilamiz.';
+
+  @override
+  String get candidateSaved => 'Saqlandi.';
+
+  @override
+  String get candidateSaveAgainTitle => 'Yana saqlaysizmi?';
+
+  @override
+  String get candidateSaveAgainMessage =>
+      'Oldingi saqlash serverda bajarilgan bo‘lishi mumkin. Yana saqlash ikkinchi nusxani yaratishi mumkin.';
+
+  @override
+  String onboardingStepOf(int n, int total) {
+    return 'Qadam $n / $total';
+  }
+
+  @override
+  String get onboardingStep => 'Qadam';
+
+  @override
+  String get onboardingSkipAll => 'O‘tkazib yuborish';
+
+  @override
+  String get onboardingWelcomeTitle => 'Shaxsiy stilistingizga xush kelibsiz';
+
+  @override
+  String get onboardingWelcomeBody =>
+      'Bir necha savol — tavsiyalar sizning didingizga mos bo‘ladi. Har bir qadamni o‘tkazib yuborish mumkin.';
+
+  @override
+  String get onboardingStyleTitle => 'Uslubingiz';
+
+  @override
+  String get onboardingStyleBody => 'Qaysi uslublar sizga yoqadi va qaysilari yoqmaydi?';
+
+  @override
+  String get onboardingForYouTitle => 'Siz uchun';
+
+  @override
+  String get onboardingForYouBody => 'Kiyimlar qaysi yo‘nalishda tanlansin va qanday o‘lchamda yoqadi?';
+
+  @override
+  String get onboardingDirection => 'Yo‘nalish';
+
+  @override
+  String get onboardingFit => 'Bichim';
+
+  @override
+  String onboardingColorsBody(int max) {
+    return 'Sevimli ranglaringizni va kiymaydigan ranglaringizni belgilang (har biridan ko‘pi bilan $max ta).';
+  }
+
+  @override
+  String get onboardingColorsNote => 'Selfi orqali rang tahlili keyinroq Profil bo‘limida bo‘ladi.';
+
+  @override
+  String get onboardingDoneTitle => 'Hammasi tayyor';
+
+  @override
+  String get onboardingDoneSkipped => 'Afzalliklarni keyinroq Profil bo‘limida belgilashingiz mumkin.';
+
+  @override
+  String get onboardingDoneSaved => 'Tanlovlaringiz saqlanadi va tavsiyalarda hisobga olinadi.';
+
+  @override
+  String get onboardingStart => 'Boshlash';
+
+  @override
+  String get onboardingFirstItem => 'Birinchi kiyimni qo‘shish';
+
+  @override
+  String get onboardingBegin => 'Boshladik';
+
+  @override
+  String get onboardingSkipStep => 'Bu qadamni o‘tkazish';
+
+  @override
+  String get outfitDeleted => 'Obraz o‘chirildi';
+
+  @override
+  String get outfitGone => 'Obraz topilmadi — u o‘chirilgan.';
+
+  @override
+  String get outfitTitle => 'Obraz';
+
+  @override
+  String get outfitRename => 'Nomlash';
+
+  @override
+  String get outfitShare => 'Ulashish';
+
+  @override
+  String get outfitDeleteTitle => 'Obrazni o‘chirasizmi?';
+
+  @override
+  String get outfitDeleteMessage => 'Kiyimlaringiz garderobda qoladi; faqat shu obraz o‘chadi.';
+
+  @override
+  String get outfitWornToday => 'Bugun kiyildi';
+
+  @override
+  String get outfitWearToday => 'Bugun kiydim';
+
+  @override
+  String get outfitWornTodayRemove => 'Bugun kiyildi. Belgini olib tashlash';
+
+  @override
+  String get outfitMarkRemoved => 'Belgi olib tashlandi';
+
+  @override
+  String get outfitMarkedWorn => 'Bugun kiyildi deb belgilandi';
+
+  @override
+  String get outfitUnsave => 'Saqlanganlardan olish';
+
+  @override
+  String get outfitUnnamed => 'Nomsiz obraz';
+
+  @override
+  String outfitWeather(String weather) {
+    return 'Ob-havo: $weather';
+  }
+
+  @override
+  String outfitMatch(int score) {
+    return 'Moslik $score%';
+  }
+
+  @override
+  String outfitMatchSpoken(int score) {
+    return 'Moslik $score foiz';
+  }
+
+  @override
+  String get outfitClothes => 'Kiyimlar';
+
+  @override
+  String get outfitClothesGone => 'Bu obrazdagi kiyimlar garderobdan o‘chirilgan.';
+
+  @override
+  String get outfitWhy => 'Nega mos?';
+
+  @override
+  String get outfitNameLabel => 'Obraz nomi';
+
+  @override
+  String get outfitNameHint => 'Masalan: Juma kuni ofis';
+
+  @override
+  String get commonCancel => 'Bekor qilish';
+
+  @override
+  String get calendarWeekdays => 'Du Se Ch Pa Ju Sh Ya';
+
+  @override
+  String get calendarHint => 'Kunni bosing: obraz rejalashtiring yoki kiyganingizni belgilang.';
+
+  @override
+  String get calendarPrevious => 'Oldingi oy';
+
+  @override
+  String get calendarNext => 'Keyingi oy';
+
+  @override
+  String get calendarWore => 'Kiydim';
+
+  @override
+  String get calendarReplace => 'Almashtirish';
+
+  @override
+  String get calendarRemove => 'Olib tashlash';
+
+  @override
+  String get calendarPastHint => 'Shu kuni nima kiygan edingiz? Tanlagan obrazingiz kiyilgan deb belgilanadi.';
+
+  @override
+  String get calendarFutureHint => 'Shu kunga saqlangan obrazlaringizdan birini qo‘ying.';
+
+  @override
+  String get calendarChoose => 'Obraz tanlash';
+
+  @override
+  String get calendarTooOld => 'O‘tgan 30 kundan oldingi kunlarni faqat ko‘rish mumkin.';
+
+  @override
+  String get calendarTooFar => 'Obrazni 60 kungacha oldindan rejalashtirish mumkin.';
+
+  @override
+  String calendarToday(String date) {
+    return 'Bugun, $date';
+  }
+
+  @override
+  String get calendarWorn => 'Kiyildi';
+
+  @override
+  String get calendarSaved => 'Saqlangan obrazlar';
+
+  @override
+  String get calendarNoSaved =>
+      'Avval obrazni saqlang: Tavsiya bo‘limida yoqqan obrazingizni saqlang, keyin uni kunga qo‘yasiz.';
+
+  @override
+  String get calendarToSuggestions => 'Tavsiyaga o‘tish';
+
+  @override
+  String get calendarPastPickNote => 'Tanlagan obrazingiz kiyilgan deb belgilanadi.';
+
+  @override
+  String get wardrobeTitle => 'Garderob';
+
+  @override
+  String get wardrobeMine => 'Garderobim';
+
+  @override
+  String wardrobeCount(int count, String shown) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: '$shown ta kiyim');
+    return '$_temp0';
+  }
+
+  @override
+  String get wardrobeAdd => 'Qo‘shish';
+
+  @override
+  String get wardrobeAddItem => 'Kiyim qo‘shish';
+
+  @override
+  String get wardrobeCheck => 'Tekshiring';
+
+  @override
+  String get wardrobeAnalysisFailed => 'Tahlil qilinmadi';
+
+  @override
+  String get wardrobeAnalysing => 'Tahlil qilinmoqda…';
+
+  @override
+  String get wardrobePhotoDeleteTitle => 'Rasmni o‘chirasizmi?';
+
+  @override
+  String get wardrobePhotoDeleteMessage => 'Rasm garderobga qo‘shilmaydi va butunlay o‘chiriladi.';
+
+  @override
+  String get wardrobePhotoDeleted => 'Rasm o‘chirildi';
+
+  @override
+  String get wardrobePhotoDelete => 'Rasmni o‘chirish';
+
+  @override
+  String wardrobeNotAdded(String reason) {
+    return 'Rasm garderobga qo‘shilmadi. $reason';
+  }
+
+  @override
+  String get wardrobeRetake => 'Qaytadan suratga olish';
+
+  @override
+  String get wardrobeEmpty => 'Garderob bo‘sh';
+
+  @override
+  String get wardrobeEmptyCategory => 'Bu toifada kiyim yo‘q';
+
+  @override
+  String get wardrobeEmptyBody => 'Kiyimingizni suratga oling — Lookly uni tahlil qilib, garderobingizga qo‘shadi.';
+
+  @override
+  String get wardrobeLoading => 'Yuklanmoqda';
+
+  @override
+  String get wardrobeInterrupted =>
+      'Oldingi yuklash yakunlanmay qoldi. Garderob yangilandi: kiyim ro‘yxatda bo‘lmasa, o‘sha rasmni qayta qo‘shing — takror qo‘shilmaydi.';
+
+  @override
+  String get wardrobeReAdd => 'Rasmni qayta qo‘shish';
+
+  @override
+  String get addPhotoTitle => 'Kiyimni suratga oling';
+
+  @override
+  String get addPhotoBody =>
+      'Kiyimni yorug‘ joyda, tekis fonda bitta o‘zini suratga oling. Lookly turini, rangini va materialini aniqlaydi.';
+
+  @override
+  String get addCamera => 'Kamera';
+
+  @override
+  String get addGallery => 'Galereyadan tanlash';
+
+  @override
+  String get addPrivacyExif => 'Joylashuv va boshqa yashirin ma’lumotlar rasmdan olib tashlanadi.';
+
+  @override
+  String get addPrivacyAi => 'Rasm tahlil uchun tashqi AI xizmatiga yuborilishi mumkin.';
+
+  @override
+  String get addChosenCutout => 'Tanlangan rasm, foni olib tashlangan';
+
+  @override
+  String get addChosen => 'Tanlangan rasm';
+
+  @override
+  String get addRemoveBackground => 'Fonni olib tashlash';
+
+  @override
+  String get addOnDevice => 'Telefonning o‘zida bajariladi: rasm faqat yuklaganingizda yuboriladi.';
+
+  @override
+  String get addUploading => 'Yuklanmoqda…';
+
+  @override
+  String get addSaving => 'Saqlanmoqda…';
+
+  @override
+  String get addOtherPhoto => 'Boshqa rasm tanlash';
+
+  @override
+  String get addResumed => 'Bu rasm avval yuklanayotgan edi — takror qo‘shilmasligi ta’minlanadi.';
+
+  @override
+  String get addUpload => 'Yuklash';
+
+  @override
+  String get addBackToWardrobe => 'Garderobga qaytish';
+
+  @override
+  String get homeTitle => 'Bugun';
+
+  @override
+  String get homeMorning => 'Xayrli tong';
+
+  @override
+  String get homeAfternoon => 'Xayrli kun';
+
+  @override
+  String get homeEvening => 'Xayrli kech';
+
+  @override
+  String get homeNight => 'Xayrli tun';
+
+  @override
+  String get homeAddClothesLine => 'Kiyimlaringizni qo‘shing — obrazlar shulardan tuziladi.';
+
+  @override
+  String get homeOutfitFailedLine => 'Bugungi obraz tayyorlanmadi. Obrazlar bo‘limida qayta urinib ko‘ring.';
+
+  @override
+  String get homeOutfitLine => 'Garderobingizdagi kiyimlardan ob-havo va vaziyatga mos obrazlar.';
+
+  @override
+  String get homeOutfitPreparing => 'Bugungi obraz tayyorlanmoqda';
+
+  @override
+  String get homeSeeOutfit => 'Obrazni ko‘rish';
+
+  @override
+  String get homeTodayOverline => 'BUGUNGI OBRAZ';
+
+  @override
+  String get homeWhatToWear => 'Bugun nima kiyamiz?';
+
+  @override
+  String get homeCity => 'Shahar';
+
+  @override
+  String get weatherYourLocation => 'Joylashuvingiz';
+
+  @override
+  String get homeStale => 'Eskirgan ma’lumot';
+
+  @override
+  String homeItemsUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(count, locale: localeName, other: 'ta kiyim');
+    return '$_temp0';
+  }
+
+  @override
+  String get homeWardrobeFailed => 'Garderob yuklanmadi.';
+
+  @override
+  String get homeWhereTo => 'Qayerga borasiz?';
+
+  @override
+  String get homeAskStylist => 'Stilistdan so‘rang';
+
+  @override
+  String get homeWhatShouldIWear => 'Bugun nima kiyay?';
+
+  @override
+  String weatherDetails(String feels, int rain) {
+    return 'Sezilishi $feels · Yog‘in $rain%';
+  }
+
+  @override
+  String weatherDetailsSpoken(String feels, int rain) {
+    return 'Sezilishi $feels, yog‘in $rain foiz';
+  }
+
+  @override
+  String weatherStale(String time) {
+    return 'Eskirgan ma’lumot ($time)';
+  }
+
+  @override
+  String get weatherLocating => 'Joylashuv aniqlanmoqda…';
+
+  @override
+  String get weatherLoading => 'Ob-havo yuklanmoqda…';
+
+  @override
+  String get weatherChangeCity => 'Shaharni o‘zgartirish';
+
+  @override
+  String get weatherChooseCity => 'Shaharni tanlash';
+
+  @override
+  String get weatherSee => 'Ob-havoni ko‘rish';
+
+  @override
+  String get weatherOpenSettings => 'Sozlamalarni ochish';
+
+  @override
+  String get weatherRelocate => 'Qayta aniqlash';
+
+  @override
+  String get weatherMyLocation => 'Joylashuvim';
+
+  @override
+  String get weatherTitle => 'Ob-havo';
+
+  @override
+  String get weatherDenied => 'Joylashuvga ruxsat berilmadi. Shaharni tanlang — ob-havo shunga qarab olinadi.';
+
+  @override
+  String get weatherDeniedForever => 'Joylashuv ruxsati o‘chirilgan. Sozlamalardan yoqing yoki shaharni tanlang.';
+
+  @override
+  String get weatherServiceOff => 'Qurilmada joylashuv xizmati o‘chiq. Uni yoqing yoki shaharni tanlang.';
+
+  @override
+  String get weatherTimeout => 'Joylashuv aniqlanmadi (vaqt tugadi). Qayta urinib ko‘ring yoki shaharni tanlang.';
+
+  @override
+  String get weatherUnavailable => 'Joylashuv aniqlanmadi. Shaharni tanlang.';
+
+  @override
+  String get weatherFailed => 'Ob-havo yuklanmadi.';
+
+  @override
+  String get weatherWhy =>
+      'Obrazlar ob-havoga mos bo‘lishi uchun joylashuvingiz yoki shahringiz kerak. Joylashuv faqat siz ruxsat berganda bir marta olinadi.';
+
+  @override
+  String get weatherPickCity => 'Shaharni tanlang';
+
+  @override
+  String get outfitsTitle => 'Obrazlar';
+
+  @override
+  String get outfitsTabSuggest => 'Tavsiya';
+
+  @override
+  String get outfitsTabSaved => 'Saqlangan';
+
+  @override
+  String get outfitsTabRecent => 'So‘nggi';
+
+  @override
+  String get outfitsTabCalendar => 'Kalendar';
+
+  @override
+  String outfitsChosenAnnounce(int index) {
+    return 'Stilist $index-variantni tanladi';
+  }
+
+  @override
+  String get outfitsWhere => 'Qayerga?';
+
+  @override
+  String get outfitsAnyOccasion => 'Farqi yo‘q';
+
+  @override
+  String get outfitsOffline => 'Internet aloqasi yo‘q. Ulanib, qayta urinib ko‘ring.';
+
+  @override
+  String get outfitsFailed => 'Obraz tanlab bo‘lmadi. Qayta urinib ko‘ring.';
+
+  @override
+  String get outfitsChoosing => 'Obrazlar tanlanmoqda';
+
+  @override
+  String get outfitsNoWeather => 'Ob-havo hisobga olinmadi';
+
+  @override
+  String get outfitsNoneFound => 'Hozircha mos obraz topilmadi.';
+
+  @override
+  String get outfitsNoSaved => 'Saqlangan obrazlar yo‘q';
+
+  @override
+  String get outfitsNone => 'Hali obraz yo‘q';
+
+  @override
+  String get outfitsEmptyBody => 'Tavsiya bo‘limida obraz tanlang va yoqqanini saqlang.';
+
+  @override
+  String get outfitsSavedBadge => 'Saqlangan';
+
+  @override
+  String get occasionWork => 'Ish';
+
+  @override
+  String get occasionWedding => 'To‘y';
+
+  @override
+  String get occasionDate => 'Uchrashuv';
+
+  @override
+  String get occasionTravel => 'Sayohat';
+
+  @override
+  String get occasionCasual => 'Kundalik';
+
+  @override
+  String get occasionOther => 'Boshqa';
+
+  @override
+  String get roleTop => 'Ustki qism';
+
+  @override
+  String get roleBottom => 'Pastki qism';
+
+  @override
+  String get roleShoes => 'Poyabzal';
+
+  @override
+  String get roleAccessory => 'Aksessuar';
+
+  @override
+  String get roleDress => 'Ko‘ylak';
+
+  @override
+  String get roleOuterwear => 'Ustki kiyim';
+
+  @override
+  String get roleFootwear => 'Poyabzal';
+
+  @override
+  String get conditionClear => 'Ochiq osmon';
+
+  @override
+  String get conditionPartlyCloudy => 'Qisman bulutli';
+
+  @override
+  String get conditionCloudy => 'Bulutli';
+
+  @override
+  String get conditionRain => 'Yomg‘ir';
+
+  @override
+  String get conditionThunderstorm => 'Momaqaldiroq';
+
+  @override
+  String get conditionSnow => 'Qor';
+
+  @override
+  String get conditionFog => 'Tuman';
+
+  @override
+  String get conditionShortClear => 'Ochiq';
+
+  @override
+  String get seasonSpring => 'Bahor';
+
+  @override
+  String get seasonSummer => 'Yoz';
+
+  @override
+  String get seasonAutumn => 'Kuz';
+
+  @override
+  String get seasonWinter => 'Qish';
+
+  @override
+  String get undertoneWarm => 'Iliq';
+
+  @override
+  String get undertoneNeutralWarm => 'Neytral-iliq';
+
+  @override
+  String get undertoneNeutral => 'Neytral';
+
+  @override
+  String get undertoneNeutralCool => 'Neytral-sovuq';
+
+  @override
+  String get undertoneCool => 'Sovuq';
+
+  @override
+  String get undertoneUnknown => 'aniqlanmadi';
+
+  @override
+  String get contrastLow => 'Past';
+
+  @override
+  String get contrastMedium => 'O‘rta';
+
+  @override
+  String get contrastHigh => 'Yuqori';
+
+  @override
+  String get skinToneLight => 'Och';
+
+  @override
+  String get skinToneMedium => 'O‘rta';
+
+  @override
+  String get skinToneTan => 'Qoramtir';
+
+  @override
+  String get skinToneDeep => 'To‘q';
+
+  @override
+  String get seasonUnknown => 'aniqlanmadi';
+
+  @override
+  String tempSpokenMinus(int degrees) {
+    return 'minus $degrees daraja';
+  }
+
+  @override
+  String tempSpoken(int degrees) {
+    return '$degrees daraja';
+  }
+
+  @override
+  String get statsEmptyTitle => 'Garderob hali bo‘sh';
+
+  @override
+  String get statsEmptyMessage => 'Kiyim qo‘shing: statistika va balans bahosi shu yerda chiqadi.';
+
+  @override
+  String get statsFailed => 'Statistikani yuklab bo‘lmadi. Qayta urinib ko‘ring.';
+
+  @override
+  String get statsBalance => 'Garderob balansi';
+
+  @override
+  String statsBalanceScore(int score) {
+    return 'Balans bahosi $score / 100';
+  }
+
+  @override
+  String statsNeedItems(int count) {
+    return 'Baho uchun kamida $count ta kiyim qo‘shing';
+  }
+
+  @override
+  String statsItems(int count) {
+    return '$count ta kiyim';
+  }
+
+  @override
+  String statsSavedOutfits(int count) {
+    return '$count ta saqlangan obraz';
+  }
+
+  @override
+  String get statsKeyKinds => 'Asosiy turlar';
+
+  @override
+  String get statsSeasons => 'Mavsumlar';
+
+  @override
+  String get statsBaseColors => 'Bazaviy ranglar';
+
+  @override
+  String get statsTopsBottoms => 'Ko‘ylak va shim nisbati';
+
+  @override
+  String get statsBreakdown => 'Baho tarkibi';
+
+  @override
+  String get statsTips => 'Maslahatlar';
+
+  @override
+  String statsNow(String season) {
+    return 'Hozir: $season';
+  }
+
+  @override
+  String get statsKinds => 'Kiyim turlari';
+
+  @override
+  String statsColorCount(String color, int count) {
+    return '$color: $count ta';
+  }
+
+  @override
+  String get statsLevelExcellent => 'A’lo';
+
+  @override
+  String get statsLevelGood => 'Yaxshi';
+
+  @override
+  String get statsLevelFair => 'O‘rtacha';
+
+  @override
+  String get statsLevelLow => 'Kam';
+
+  @override
+  String get statsKindTop => 'ko‘ylak yoki futbolka';
+
+  @override
+  String get statsKindBottom => 'shim';
+
+  @override
+  String get statsKindShoes => 'poyabzal';
+
+  @override
+  String get statsKindOuterwear => 'kurtka yoki palto';
+
+  @override
+  String statsTipAddKind(String kinds) {
+    return '$kinds qo‘shing';
+  }
+
+  @override
+  String statsTipSeasonGap(String season, String kinds) {
+    return '$season uchun yetishmayapti: $kinds';
+  }
+
+  @override
+  String get statsTipFewBase => 'Oq, qora, kulrang yoki bej kiyim qo‘shing: ular boshqa ranglar bilan oson mos tushadi';
+
+  @override
+  String get statsTipManyBase => 'Bir-ikkita yorqin rangli kiyim qo‘shing: obrazlar jonliroq chiqadi';
+
+  @override
+  String get statsTipManyTops => 'Ko‘ylaklar shimlardan ancha ko‘p: yana bir-ikkita shim qo‘shing';
+
+  @override
+  String get statsTipManyBottoms => 'Shimlar ko‘ylaklardan ko‘p: yana ko‘ylak yoki futbolka qo‘shing';
+
+  @override
+  String statsSeasonReady(String season) {
+    return '$season uchun asosiy kiyimlar bor';
+  }
+
+  @override
+  String statsSeasonMissing(String kinds) {
+    return 'Yetishmayapti: $kinds';
+  }
+
+  @override
+  String statsFitting(int count, String season) {
+    return '$count ta kiyim $season mos';
+  }
+
+  @override
+  String get seasonForSpring => 'bahorga';
+
+  @override
+  String get seasonForSummer => 'yozga';
+
+  @override
+  String get seasonForAutumn => 'kuzga';
+
+  @override
+  String get seasonForWinter => 'qishga';
+
+  @override
+  String get deleteLostProfile => 'Profil ma’lumotlaringiz';
+
+  @override
+  String get deleteLostPreferences => 'Afzalliklaringiz';
+
+  @override
+  String get deleteLostWardrobe => 'Garderobingiz';
+
+  @override
+  String get deleteLostPhotos => 'Garderobdagi barcha rasmlar';
+
+  @override
+  String get deleteLostOutfits => 'Barcha obrazlaringiz';
+
+  @override
+  String get deleteLostChats => 'Stilist bilan barcha suhbatlar';
+
+  @override
+  String get deleteLostColor => 'Rang profilingiz';
+
+  @override
+  String get deleteLostSessions => 'Barcha qurilmalardagi sessiyalar';
+
+  @override
+  String get deleteIrreversible => 'Bu amalni qaytarib bo‘lmaydi';
+
+  @override
+  String get deleteUnknown =>
+      'Javob kelmadi: hisob o‘chirildimi — noma’lum. “Tekshirish” so‘rovni yana yuboradi; hisob allaqachon o‘chgan bo‘lsa, buni tasdiqlaydi.';
+
+  @override
+  String get deleteCheck => 'Tekshirish';
+
+  @override
+  String get deleteListLead => 'Hisobingiz darhol va butunlay o‘chiriladi:';
+
+  @override
+  String deleteTypePrompt(String word) {
+    return 'Tasdiqlash uchun $word deb yozing:';
+  }
+
+  @override
+  String quoted(String text) {
+    return '“$text”';
+  }
+
+  @override
+  String deleteTypeLabel(String word) {
+    return 'Tasdiqlash uchun “$word” deb yozing';
+  }
+
+  @override
+  String get deleteFailed => 'Hisob o‘chirilmadi.';
+
+  @override
+  String get deleteForGood => 'Hisobni butunlay o‘chirish';
+
+  @override
+  String get deleteConfirmWord => 'O‘CHIRISH';
+
+  @override
+  String get profileSaved => 'Profil saqlandi';
+
+  @override
+  String profileEditListLimit(int max) {
+    return 'Ko‘pi bilan $max ta';
+  }
+
+  @override
+  String get profileEditName => 'Ism';
+
+  @override
+  String get profileEditNameEmpty => 'Ism bo‘sh bo‘lmasin';
+
+  @override
+  String profileEditNameMax(int max) {
+    return 'Ko‘pi bilan $max ta belgi';
+  }
+
+  @override
+  String get profileEditLikedStyles => 'Yoqadigan uslublar';
+
+  @override
+  String get profileEditDislikedStyles => 'Yoqmaydigan uslublar';
+
+  @override
+  String get profileEditFavColors => 'Sevimli ranglar';
+
+  @override
+  String get profileEditDislikedColors => 'Yoqmaydigan ranglar';
+
+  @override
+  String get profileEditNotHere => 'Jins, bichim va o‘lchamlarni hozircha bu yerda o‘zgartirib bo‘lmaydi.';
+
+  @override
+  String profileEditChangesKept(String reason) {
+    return '$reason O‘zgarishlaringiz saqlanib qoldi.';
+  }
+
+  @override
+  String get profileEditTitle => 'Profilni tahrirlash';
+
+  @override
+  String get birthTooYoung => 'Lookly’dan 13 yoshdan boshlab foydalanish mumkin.';
+
+  @override
+  String get birthLabelOptional => 'Tug‘ilgan sana (ixtiyoriy)';
+
+  @override
+  String get birthHidden => 'Boshqalarga ko‘rinmaydi.';
+
+  @override
+  String get birthClear => 'Sanani olib tashlash';
+
+  @override
+  String get birthLabel => 'Tug‘ilgan sana';
+
+  @override
+  String get birthPick => 'Tug‘ilgan sanani tanlang';
+
+  @override
+  String get birthHelper => 'Ixtiyoriy. Boshqalarga ko‘rinmaydi.';
+
+  @override
+  String get birthNotChosen => 'Tanlanmagan';
+
+  @override
+  String get birthDay => 'Kun';
+
+  @override
+  String get birthMonth => 'Oy';
+
+  @override
+  String get birthYear => 'Yil';
+
+  @override
+  String get itemDeleteTitle => 'Kiyimni o‘chirasizmi?';
+
+  @override
+  String get itemDeleteMessage => 'Kiyim va uning rasmlari butunlay o‘chiriladi. Buni qaytarib bo‘lmaydi.';
+
+  @override
+  String get itemDeleted => 'Kiyim o‘chirildi';
+
+  @override
+  String get itemNotFound => 'Kiyim topilmadi';
+
+  @override
+  String get itemNotFoundMessage => 'U o‘chirilgan bo‘lishi mumkin.';
+
+  @override
+  String get itemCorrect => 'Tuzatish';
+
+  @override
+  String get itemPhoto => 'Kiyim surati';
+
+  @override
+  String get itemAttributes => 'Xususiyatlar';
+
+  @override
+  String get itemCorrected => 'Siz tuzatgan maydonlar';
+
+  @override
+  String get cityTashkent => 'Toshkent';
+
+  @override
+  String get citySamarkand => 'Samarqand';
+
+  @override
+  String get cityBukhara => 'Buxoro';
+
+  @override
+  String get cityAndijan => 'Andijon';
+
+  @override
+  String get cityNamangan => 'Namangan';
+
+  @override
+  String get cityFergana => 'Farg‘ona';
+
+  @override
+  String get cityNukus => 'Nukus';
+
+  @override
+  String get cityKarshi => 'Qarshi';
+
+  @override
+  String get cityTermez => 'Termiz';
+
+  @override
+  String get cityJizzakh => 'Jizzax';
+
+  @override
+  String get cityGulistan => 'Guliston';
+
+  @override
+  String get cityNavoi => 'Navoiy';
+
+  @override
+  String get cityUrgench => 'Urganch';
+
+  @override
+  String get stylistTitle => 'Stilist';
+
+  @override
+  String get stylistDescription => 'Garderobingiz va ob-havoni biladi. Tadbir, ranglar yoki xarid haqida so‘rang.';
+
+  @override
+  String get stylistPersonal => 'Shaxsiy stilistingiz';
+
+  @override
+  String get stylistDescriptionShort => 'Garderobingiz va ob-havoni biladi.';
+
+  @override
+  String get stylistLongestWord => 'stilistingiz';
+
+  @override
+  String get stylistTalk => 'Stilistingiz bilan gaplashing';
+
+  @override
+  String get stylistExample => 'Masalan: “Bugun ishga nima kiyay?” yoki “Qora shimga qaysi rang mos?”';
+
+  @override
+  String get stylistStart => 'Suhbat boshlash';
+
+  @override
+  String get stylistYesterday => 'Kecha';
+
+  @override
+  String get editItemGone => 'Kiyim topilmadi — u o‘chirilgan.';
+
+  @override
+  String get editSomethingWrong => 'Nimadir xato ketdi.';
+
+  @override
+  String get editTitle => 'Xususiyatlarni tuzatish';
+
+  @override
+  String get editSubcategoryHint => 'Toifaga mos turni tanlang';
+
+  @override
+  String editColorsHint(int max) {
+    return 'Ko‘pi bilan $max ta, kamida bitta';
+  }
+
+  @override
+  String get editAtLeastOne => 'Kamida bitta';
+
+  @override
+  String editCheckCount(int count) {
+    return '$count ta xususiyatni tekshiring';
+  }
+
+  @override
+  String get editChanged => 'o‘zgartirildi';
+
+  @override
+  String reminderEnabled(String time) {
+    return 'Ertalabki eslatma yoqildi: har kuni $time da.';
+  }
+
+  @override
+  String get reminderRefused =>
+      'Bildirishnomalarga ruxsat berilmadi. Ruxsatni Profil bo‘limidagi \"Sozlamalarni ochish\" orqali berishingiz mumkin.';
+
+  @override
+  String reminderAsk(String time) {
+    return 'Har kuni ertalab $time da eslatamizmi?';
+  }
+
+  @override
+  String get reminderAskBody => 'Bugungi obrazingizni yoki obraz tanlashni eslatamiz.';
+
+  @override
+  String get reminderLater => 'Keyinroq';
+
+  @override
+  String get reminderEnable => 'Yoqish';
+
+  @override
+  String get reminderMorning => 'Ertalabki eslatma';
+
+  @override
+  String reminderTimeLabel(String time) {
+    return 'Eslatma vaqti, $time';
+  }
+
+  @override
+  String get reminderTime => 'Vaqti';
+
+  @override
+  String get reminderBlocked =>
+      'Telefon sozlamalarida Lookly bildirishnomalari o‘chirilgan, shuning uchun eslatma kelmaydi. Ularni sozlamalarda yoqing.';
+
+  @override
+  String get reminderTimeTitle => 'Eslatma vaqti';
+
+  @override
+  String updateVersion(String version) {
+    return 'Versiya $version';
+  }
+
+  @override
+  String updateVersionTo(String current, String needed) {
+    return 'Versiya $current → $needed';
+  }
+
+  @override
+  String updateStoreFailed(String store) {
+    return '$store ochilmadi. Uni o‘zingiz oching va Lookly’ni yangilang.';
+  }
+
+  @override
+  String get updateTitle => 'Yangi versiya chiqdi';
+
+  @override
+  String get updateBody => 'Lookly’dan foydalanishda davom etish uchun ilovani yangilang. Bu bir daqiqa vaqt oladi.';
+
+  @override
+  String get updateBodyIos => 'Lookly’dan foydalanishda davom etish uchun ilovani App Store’da yangilang.';
+
+  @override
+  String get updateButton => 'Yangilash';
+
+  @override
+  String get updateReady => 'Yangi versiya tayyor';
+
+  @override
+  String get updateNotes => 'Lookly’ning yangi versiyasi chiqdi. Yangilash bir daqiqa vaqt oladi.';
+
+  @override
+  String get introPhotoTitle => 'Kiyimlaringizni suratga oling';
+
+  @override
+  String get introPhotoBody => 'Lookly ularni o‘zi taniydi va garderobingizga qo‘shadi.';
+
+  @override
+  String get introOutfitTitle => 'Har kuni tayyor obraz';
+
+  @override
+  String get introOutfitBody => 'Ob-havo va vaziyatga qarab garderobingizdan obraz tanlaymiz.';
+
+  @override
+  String get introStylistBody => 'Shaxsiy AI stilist savollaringizga garderobingiz asosida javob beradi.';
+
+  @override
+  String get introNext => 'Keyingisi';
+
+  @override
+  String get registerTitle => 'Hisob yaratish';
+
+  @override
+  String get registerSubtitle => 'Bir daqiqada tayyor — birinchi obrazingiz sizni kutmoqda.';
+
+  @override
+  String get authEmail => 'Email';
+
+  @override
+  String get authPassword => 'Parol';
+
+  @override
+  String get registerConsentRequired =>
+      'Ro‘yxatdan o‘tish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.';
+
+  @override
+  String get authWithPhone => 'Telefon raqam bilan';
+
+  @override
+  String get registerHaveAccount => 'Hisobingiz bormi?';
+
+  @override
+  String get authSignIn => 'Kirish';
+
+  @override
+  String get aboutTitle => 'Ilova haqida';
+
+  @override
+  String get aboutTagline => 'Shaxsiy AI stilist';
+
+  @override
+  String get aboutLegal => 'Huquqiy';
+
+  @override
+  String get aboutHelp => 'Yordam';
+
+  @override
+  String get aboutHelpFailed => 'Aloqa ma’lumotlarini yuklab bo‘lmadi. Qayta urinish';
+
+  @override
+  String get aiReportSent => 'Shikoyatingiz yuborildi. Rahmat!';
+
+  @override
+  String get aiReportGone => 'Bu natija endi mavjud emas yoki yangilangan.';
+
+  @override
+  String get aiReportTitle => 'Shikoyat qilish';
+
+  @override
+  String get aiReportBody => 'Nima noto‘g‘ri? Shikoyatingizni jamoamiz ko‘rib chiqadi.';
+
+  @override
+  String get aiReportNote => 'Izoh (ixtiyoriy)';
+
+  @override
+  String get aiReportNoteHint => 'Qisqacha yozing';
+
+  @override
+  String get reviewHigh => 'Yuqori ishonch';
+
+  @override
+  String get reviewMedium => 'O‘rta ishonch';
+
+  @override
+  String get reviewLow => 'Past ishonch';
+
+  @override
+  String reviewUnsure(int count) {
+    return 'AI $count ta xususiyatda ishonchsiz. Tekshirib, kerak bo‘lsa tuzating.';
+  }
+
+  @override
+  String get reviewCorrected => 'Siz tuzatgansiz';
+
+  @override
+  String get reviewCorrect => 'To‘g‘ri';
+
+  @override
+  String get passwordCurrentRequired => 'Hozirgi parolni kiriting';
+
+  @override
+  String get passwordChanged => 'Parol o‘zgartirildi';
+
+  @override
+  String get passwordCurrent => 'Hozirgi parol';
+
+  @override
+  String get passwordNew => 'Yangi parol';
+
+  @override
+  String get passwordRepeat => 'Yangi parolni takrorlang';
+
+  @override
+  String get authForgot => 'Parolni unutdingizmi?';
+
+  @override
+  String get loginTitle => 'Xush kelibsiz';
+
+  @override
+  String get loginSubtitle => 'Hisobingizga kiring — garderobingiz va obrazlaringiz sizni kutmoqda.';
+
+  @override
+  String get loginWithPhone => 'Telefon raqam bilan kirish';
+
+  @override
+  String get loginNoAccount => 'Hisobingiz yo‘qmi?';
+
+  @override
+  String get loginSignUp => 'Ro‘yxatdan o‘ting';
+
+  @override
+  String get errorTitle => 'Nimadir xato ketdi';
+
+  @override
+  String get errorMessage => 'Qayta urinib ko‘ring. Muammo takrorlansa, birozdan so‘ng yana kiring.';
+
+  @override
+  String get offlineTitle => 'Internet aloqasi yo‘q';
+
+  @override
+  String get offlineMessage => 'Ulanish tiklanganda ma’lumotlar yangilanadi.';
+
+  @override
+  String staleRefreshFailed(String message) {
+    return 'Yangilab bo‘lmadi. $message';
+  }
+
+  @override
+  String get maintenanceTitle => 'Texnik tanaffus';
+
+  @override
+  String maintenanceEnd(String time) {
+    return 'Taxminiy tugash vaqti: $time (Toshkent vaqti)';
+  }
+
+  @override
+  String get maintenanceCheckFailed => 'Tekshirib bo‘lmadi. Internet aloqasini tekshirib, qayta urinib ko‘ring.';
+
+  @override
+  String get maintenanceOngoing => 'Texnik ishlar hali davom etmoqda. Ilova ular tugashi bilan o‘zi ochiladi.';
+
+  @override
+  String get maintenanceContact => 'Savollaringiz bo‘lsa, biz bilan bog‘laning:';
+
+  @override
+  String get consentTitle => 'Hujjatlar yangilandi';
+
+  @override
+  String get consentSubtitle =>
+      'Maxfiylik siyosati va Foydalanish shartlari o‘zgardi. Ilovadan foydalanishni davom ettirish uchun ularni o‘qib chiqing va qabul qiling.';
+
+  @override
+  String get consentRequired => 'Davom etish uchun Foydalanish shartlari va Maxfiylik siyosatiga rozilik bering.';
+
+  @override
+  String get consentAccept => 'Qabul qilaman';
+
+  @override
+  String get consentDecline => 'Rozi emasman — hisobni o‘chirish';
+
+  @override
+  String get forgotTitle => 'Parolni tiklash';
+
+  @override
+  String get forgotBodyKnown => 'Hisobingiz manziliga 6 xonali kod yuboramiz: u bilan yangi parol o‘rnatasiz.';
+
+  @override
+  String get forgotBody => 'Email manzilingizni kiriting: unga 6 xonali kod yuboramiz, u bilan yangi parol o‘rnatasiz.';
+
+  @override
+  String get forgotSend => 'Kod yuborish';
+
+  @override
+  String get forgotBackToSignIn => 'Kirishga qaytish';
+
+  @override
+  String get legalPrivacy => 'Maxfiylik siyosati';
+
+  @override
+  String get legalTerms => 'Foydalanish shartlari';
+
+  @override
+  String get legalTermsLink => 'Foydalanish shartlari';
+
+  @override
+  String get legalPrivacyLink => 'Maxfiylik siyosatiga';
+
+  @override
+  String legalAgreeLine(String terms, String privacy) {
+    return 'Davom etib, $terms va $privacy rozilik bildirasiz.';
+  }
+
+  @override
+  String legalConsent(String terms, String privacy) {
+    return '$terms va $privacy roziman. 18 yoshdan kichik bo‘lsam, ota-onam yoki vasiyim rozi.';
+  }
+
+  @override
+  String get phoneGetCode => 'Kod olish';
+
+  @override
+  String get phoneCountryCodeLabel => 'Davlat kodi: +998, O‘zbekiston';
+
+  @override
+  String get phoneCountryCode => 'Davlat kodi';
+
+  @override
+  String get phoneUzbekistan => 'O‘zbekiston';
+
+  @override
+  String get phoneOnlyUz => 'Hozircha faqat O‘zbekiston raqamlari qabul qilinadi.';
+
+  @override
+  String get tipUmbrella => 'Soyabon oling';
+
+  @override
+  String get tipWarm => 'Issiq kiyining';
+
+  @override
+  String get tipCoat => 'Palto mos keladi';
+
+  @override
+  String get tipJacket => 'Kurtka mos keladi';
+
+  @override
+  String get tipLayers => 'Yengil qatlamlar';
+
+  @override
+  String get tipLight => 'Yengil kiyim';
+
+  @override
+  String get legalNotFound => 'Hujjat topilmadi';
+
+  @override
+  String get legalLoadFailed => 'Hujjatni yuklab bo‘lmadi. Qayta urinib ko‘ring.';
+
+  @override
+  String legalEffective(String date, String version) {
+    return 'Kuchga kirish sanasi: $date · Versiya: $version';
+  }
+
+  @override
+  String get legalDraft =>
+      'Loyiha: bu matnni hali yurist ko‘rib chiqmagan, u o‘zgarishi mumkin. Kvadrat qavs ichidagi joylar keyinroq to‘ldiriladi.';
+
+  @override
+  String legalVersion(String version) {
+    return 'Versiya: $version';
+  }
+
+  @override
+  String get resetSave => 'Parolni saqlash';
+
+  @override
+  String get registerCodeTitle => 'Emailingizni tasdiqlang';
+
+  @override
+  String get phoneLinkConfirm => 'Tasdiqlash';
+
+  @override
+  String get registerChangeEmail => 'Emailni o‘zgartirish';
+
+  @override
+  String get passwordHide => 'Parolni yashirish';
+
+  @override
+  String get passwordShow => 'Parolni ko‘rsatish';
+
+  @override
+  String get tabHome => 'Bosh sahifa';
+
+  @override
+  String get phoneLinked => 'Telefon raqami bog‘landi.';
+
+  @override
+  String get phoneSmsCode => 'Raqamingizga SMS kod yuboramiz.';
+
+  @override
+  String get authOr => 'yoki';
+
+  @override
+  String get phoneWithEmail => 'Email bilan kirish';
+
+  @override
+  String get authEmailRequired => 'Emailni kiriting';
+
+  @override
+  String get authEmailInvalid => 'Email noto‘g‘ri ko‘rinishda';
+
+  @override
+  String get authPasswordRequired => 'Parolni kiriting';
+
+  @override
+  String get authPasswordTooLong => 'Parol juda uzun';
+
+  @override
+  String get weatherStripHint => 'Shahar yoki joylashuvni o‘zgartirish';
+
+  @override
+  String resetCodeSent(String email) {
+    return '$email manziliga kod yubordik. Kodni va yangi parolni kiriting.';
+  }
+
+  @override
+  String get registerCodeSentTo => 'Kodni quyidagi manzilga yubordik:';
+
+  @override
+  String get notFoundTitle => 'Sahifa topilmadi';
+
+  @override
+  String get notFoundMessage => 'Havola eskirgan yoki noto‘g‘ri bo‘lishi mumkin.';
+
+  @override
+  String get notFoundHome => 'Bosh sahifaga';
+
+  @override
+  String get reminderChannelDescription => 'Har kuni ertalab bugungi obraz haqida eslatma';
+
+  @override
+  String get reminderInvite => 'Xayrli tong! Bugun nima kiyamiz? Lookly obraz tanlab beradi.';
+
+  @override
+  String get reminderPlanned => 'Bugun uchun obraz tanlab qo‘ygansiz';
+
+  @override
+  String reminderPlannedNamed(String name) {
+    return 'Bugungi obrazingiz: $name';
+  }
+
+  @override
+  String get aiReasonOffensive => 'Haqoratli yoki noo‘rin';
+
+  @override
+  String get aiReasonDangerous => 'Xavfli maslahat';
+
+  @override
+  String get aiReasonWrong => 'Noto‘g‘ri yoki ma’nosiz';
+
+  @override
+  String get aiReasonOther => 'Boshqa';
+
+  @override
+  String get aiReportThis => 'Bu javob haqida shikoyat qilish';
+
+  @override
+  String get aiReportDone => 'Shikoyat yuborildi';
+
+  @override
+  String aiReportTooMany(String wait) {
+    return 'Shikoyatlar juda ko‘p yuborildi. ${wait}dan so‘ng qayta urinib ko‘ring.';
+  }
+
+  @override
+  String get aiReportTooManySoon => 'Shikoyatlar juda ko‘p yuborildi. Birozdan so‘ng qayta urinib ko‘ring.';
+
+  @override
+  String waitSeconds(int n) {
+    return '$n soniya';
+  }
+
+  @override
+  String waitMinutes(int n) {
+    return '$n daqiqa';
+  }
+
+  @override
+  String waitHours(int n) {
+    return '$n soat';
+  }
+
+  @override
+  String tooManyTries(String wait) {
+    return 'Juda ko‘p urinish. ${wait}dan so‘ng qayta urinib ko‘ring.';
+  }
+
+  @override
+  String get passwordRules => 'Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.';
+
+  @override
+  String get passwordMismatch => 'Parollar bir xil emas.';
+
+  @override
+  String get passwordRuleLength => 'Kamida 8 ta belgi';
+
+  @override
+  String get passwordRuleMix => 'Harf va raqam';
+
+  @override
+  String get passwordRuleMet => 'bajarildi';
+
+  @override
+  String get passwordRuleNotMet => 'hali bajarilmagan';
+
+  @override
+  String get codeTitle => 'SMS kodni kiriting';
+
+  @override
+  String codeRequested(String phone) {
+    return '$phone raqamiga kod so‘raldi.';
+  }
+
+  @override
+  String codeSent(String phone) {
+    return '$phone raqamiga 6 xonali kod yubordik.';
+  }
+
+  @override
+  String get codeChangeNumber => 'Raqamni o‘zgartirish';
+
+  @override
+  String get phoneIncomplete => 'Telefon raqamini to‘liq kiriting: 9 ta raqam.';
+
+  @override
+  String get codeIncomplete => 'Kod 6 ta raqamdan iborat bo‘lishi kerak.';
+
+  @override
+  String get smsMayArrive =>
+      'SMS yuborishda muammo bo‘ldi. Kod kelsa, uni kiriting; kelmasa, birozdan so‘ng qayta so‘rang.';
+
+  @override
+  String get phoneSwitchedOff => 'Telefon raqam bilan kirish hozir ishlamayapti.';
+
+  @override
+  String get supportTelegram => 'Telegram orqali yozish';
+
+  @override
+  String get supportEmail => 'Email orqali yozish';
+
+  @override
+  String get supportFaq => 'Ko‘p so‘raladigan savollar';
+
+  @override
+  String get supportLinkFailed => 'Havolani ochib bo‘lmadi. Keyinroq urinib ko‘ring.';
+
+  @override
+  String get codeSmsLabel => 'SMS kod';
+
+  @override
+  String get codeWrong => 'Kod noto‘g‘ri';
+
+  @override
+  String get bannerUnreachable => 'Serverga ulanib bo‘lmayapti';
+
+  @override
+  String get codeResend => 'Kodni qayta yuborish';
+
+  @override
+  String get authWrongCredentials => 'Email yoki parol noto‘g‘ri.';
+
+  @override
+  String get authEmailTaken => 'Bu email allaqachon ro‘yxatdan o‘tgan. Kirish sahifasidan foydalaning.';
+
+  @override
+  String get codeEmailLabel => 'Email kod';
+
+  @override
+  String get resetCodeExpired => 'Kod eskirgan yoki ishlatilgan. Email manzilini tekshirib, yangi kod so‘rang.';
+
+  @override
+  String get signedOutMaybeDeleted => 'Hisobingiz o‘chirilgan bo‘lishi mumkin. Kira olmasangiz, u o‘chirilgan.';
+
+  @override
+  String get splashLoading => 'Lookly yuklanmoqda';
+
+  @override
+  String get shareCardTagline => 'Kiyimlaringizdan obraz yig‘adi';
+
+  @override
+  String shareCaption(String items) {
+    return 'Bugungi obrazim: $items.';
+  }
+
+  @override
+  String get shareFooter => 'Lookly — kiyimlaringizdan obraz yig‘ib beradigan ilova: lookly.uz';
+
+  @override
+  String get occasionTitleCasual => 'Kundalik obraz';
+
+  @override
+  String occasionTitle(String occasion) {
+    return '$occasion uchun obraz';
+  }
+
+  @override
+  String get shareFailed => 'Rasmni tayyorlab bo‘lmadi. Qayta urinib ko‘ring.';
+
+  @override
+  String get phoneLinkOff => 'Telefon raqamni bog‘lash hozir ishlamayapti.';
+
+  @override
+  String get illustrationWeddingQuestion => 'To‘yga nima kiyay?';
+
+  @override
+  String get birthNotChosenValue => 'tanlanmagan';
+
+  @override
+  String get commonBusy => 'bajarilmoqda';
+
+  @override
+  String wardrobeCardNeedsReview(String item) {
+    return '$item, tekshiring';
+  }
+
+  @override
+  String get calendarSpokenToday => 'bugun';
+
+  @override
+  String get calendarSpokenWorn => 'kiyildi';
+
+  @override
+  String get calendarSpokenPlanned => 'rejalashtirilgan';
+
+  @override
+  String statsPartSpoken(String label, int most, int value) {
+    return '$label: $most dan $value';
+  }
+
+  @override
+  String statsCategorySpoken(String category, int count, int percent) {
+    return '$category: $count ta, $percent foiz';
+  }
+}

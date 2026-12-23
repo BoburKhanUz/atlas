@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/profile/options.dart';
 import '../../../core/profile/profile_data.dart' show ProfileLimits;
@@ -109,7 +110,7 @@ class _Header extends StatelessWidget {
             RoundIconButton(
               key: const Key('onboarding.back'),
               glyph: LucideGlyph.chevronLeft,
-              label: 'Orqaga',
+              label: context.l10n.commonBack,
               onPressed: onBack,
             )
           else
@@ -119,7 +120,7 @@ class _Header extends StatelessWidget {
             flex: 2,
             child: Semantics(
               key: const Key('onboarding.progress'),
-              label: 'Qadam $n / $total',
+              label: context.l10n.onboardingStepOf(n, total),
               excludeSemantics: true,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -129,7 +130,7 @@ class _Header extends StatelessWidget {
                     TextSpan(
                       children: [
                         TextSpan(
-                          text: 'Qadam ',
+                          text: '${context.l10n.onboardingStep} ',
                           style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.ink),
                         ),
                         TextSpan(text: '$n / $total'),
@@ -169,11 +170,11 @@ class _Header extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 6),
               ),
               // Two lines rather than shortened on a narrow phone with large text.
-              child: const Text(
-                'O‘tkazib yuborish',
+              child: Text(
+                context.l10n.onboardingSkipAll,
                 textAlign: TextAlign.end,
                 // No colour here: the button's (violet, grey when disabled) applies.
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15),
               ),
             ),
           ),
@@ -195,22 +196,20 @@ class _StepBody extends ConsumerWidget {
     final a = draft.answers;
 
     return switch (step) {
-      OnboardingStep.welcome => const _Centred(
+      OnboardingStep.welcome => _Centred(
         logo: true,
         illustration: 'assets/illustrations/intro_outfit.webp',
-        title: 'Shaxsiy stilistingizga xush kelibsiz',
-        subtitle:
-            'Bir necha savol — tavsiyalar sizning didingizga mos bo‘ladi. '
-            'Har bir qadamni o‘tkazib yuborish mumkin.',
+        title: context.l10n.onboardingWelcomeTitle,
+        subtitle: context.l10n.onboardingWelcomeBody,
       ),
       OnboardingStep.style => _Questions(
-        title: 'Uslubingiz',
-        subtitle: 'Qaysi uslublar sizga yoqadi va qaysilari yoqmaydi?',
+        title: context.l10n.onboardingStyleTitle,
+        subtitle: context.l10n.onboardingStyleBody,
         cards: [
           ChoiceCard(
             key: const Key('onboarding.section.style.like'),
             glyph: LucideGlyph.thumbsUp,
-            title: 'Yoqadi',
+            title: context.l10n.profileLikes,
             child: OptionChips<StyleOption>(
               keyPrefix: 'style.like',
               options: StyleOption.values,
@@ -223,7 +222,7 @@ class _StepBody extends ConsumerWidget {
           ChoiceCard(
             key: const Key('onboarding.section.style.dislike'),
             glyph: LucideGlyph.thumbsDown,
-            title: 'Yoqmaydi',
+            title: context.l10n.profileDislikes,
             child: OptionChips<StyleOption>(
               keyPrefix: 'style.dislike',
               options: StyleOption.values,
@@ -236,13 +235,13 @@ class _StepBody extends ConsumerWidget {
         ],
       ),
       OnboardingStep.profile => _Questions(
-        title: 'Siz uchun',
-        subtitle: 'Kiyimlar qaysi yo‘nalishda tanlansin va qanday o‘lchamda yoqadi?',
+        title: context.l10n.onboardingForYouTitle,
+        subtitle: context.l10n.onboardingForYouBody,
         cards: [
           ChoiceCard(
             key: const Key('onboarding.section.profile.gender'),
             glyph: LucideGlyph.userRound,
-            title: 'Yo‘nalish',
+            title: context.l10n.onboardingDirection,
             child: OptionChips<GenderOption>(
               keyPrefix: 'profile.gender',
               options: GenderOption.values,
@@ -255,7 +254,7 @@ class _StepBody extends ConsumerWidget {
           ChoiceCard(
             key: const Key('onboarding.section.profile.fit'),
             glyph: LucideGlyph.shirt,
-            title: 'Bichim',
+            title: context.l10n.onboardingFit,
             child: OptionChips<FitOption>(
               keyPrefix: 'profile.fit',
               options: FitOption.values,
@@ -268,16 +267,13 @@ class _StepBody extends ConsumerWidget {
         ],
       ),
       OnboardingStep.colors => _Questions(
-        title: 'Ranglar',
-        subtitle:
-            'Sevimli ranglaringizni va kiymaydigan ranglaringizni belgilang '
-            // A no-break space keeps "20 ta)." together on its line.
-            '(har biridan ko‘pi bilan ${ProfileLimits.listMax}\u00A0ta).',
+        title: context.l10n.profileColors,
+        subtitle: context.l10n.onboardingColorsBody(ProfileLimits.listMax),
         cards: [
           ChoiceCard(
             key: const Key('onboarding.section.color.like'),
             glyph: LucideGlyph.thumbsUp,
-            title: 'Yoqadi',
+            title: context.l10n.profileLikes,
             child: OptionChips<ColorOption>(
               keyPrefix: 'color.like',
               options: ColorOption.values,
@@ -292,8 +288,8 @@ class _StepBody extends ConsumerWidget {
           ChoiceCard(
             key: const Key('onboarding.section.color.dislike'),
             glyph: LucideGlyph.thumbsDown,
-            title: 'Yoqmaydi',
-            note: 'Selfi orqali rang tahlili keyinroq Profil bo‘limida bo‘ladi.',
+            title: context.l10n.profileDislikes,
+            note: context.l10n.onboardingColorsNote,
             child: OptionChips<ColorOption>(
               keyPrefix: 'color.dislike',
               options: ColorOption.values,
@@ -308,10 +304,8 @@ class _StepBody extends ConsumerWidget {
         ],
       ),
       OnboardingStep.finish => _Centred(
-        title: 'Hammasi tayyor',
-        subtitle: a.isEmpty
-            ? 'Afzalliklarni keyinroq Profil bo‘limida belgilashingiz mumkin.'
-            : 'Tanlovlaringiz saqlanadi va tavsiyalarda hisobga olinadi.',
+        title: context.l10n.onboardingDoneTitle,
+        subtitle: a.isEmpty ? context.l10n.onboardingDoneSkipped : context.l10n.onboardingDoneSaved,
       ),
     };
   }
@@ -477,14 +471,14 @@ class _Actions extends ConsumerWidget {
       return column(
         LooklyPillButton(
           key: const Key('onboarding.finish'),
-          label: failed ? 'Qayta urinish' : 'Boshlash',
+          label: failed ? context.l10n.commonRetry : context.l10n.onboardingStart,
           loading: saving,
           expand: true,
           onPressed: c.finish,
         ),
         LooklyPillButton(
           key: const Key('onboarding.finishToWardrobe'),
-          label: 'Birinchi kiyimni qo‘shish',
+          label: context.l10n.onboardingFirstItem,
           filled: false,
           expand: true,
           onPressed: saving
@@ -501,14 +495,14 @@ class _Actions extends ConsumerWidget {
     return column(
       LooklyPillButton(
         key: const Key('onboarding.next'),
-        label: step == OnboardingStep.welcome ? 'Boshladik' : 'Davom etish',
+        label: step == OnboardingStep.welcome ? context.l10n.onboardingBegin : context.l10n.commonContinue,
         expand: true,
         onPressed: c.next,
       ),
       optional
           ? LooklyPillButton(
               key: const Key('onboarding.skipStep'),
-              label: 'Bu qadamni o‘tkazish',
+              label: context.l10n.onboardingSkipStep,
               filled: false,
               expand: true,
               onPressed: c.skipStep,

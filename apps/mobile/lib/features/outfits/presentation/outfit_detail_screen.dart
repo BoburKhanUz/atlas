@@ -11,6 +11,7 @@ import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
 import '../../../core/widgets/fitted_title.dart';
@@ -45,10 +46,10 @@ class OutfitDetailScreen extends ConsumerWidget {
     ref.listen(provider.select((x) => (x.status, x.failure)), (prev, next) {
       final messenger = ScaffoldMessenger.of(context);
       if (next.$1 == OutfitDetailStatus.deleted) {
-        messenger.showSnackBar(const SnackBar(content: Text('Obraz o‘chirildi')));
+        messenger.showSnackBar(SnackBar(content: Text(context.l10n.outfitDeleted)));
         if (context.canPop()) context.pop();
       } else if (next.$1 == OutfitDetailStatus.notFound) {
-        messenger.showSnackBar(const SnackBar(content: Text('Obraz topilmadi — u o‘chirilgan.')));
+        messenger.showSnackBar(SnackBar(content: Text(context.l10n.outfitGone)));
         if (context.canPop()) context.pop();
       } else if (next.$1 == OutfitDetailStatus.ready && next.$2 != null && next.$2 != prev?.$2) {
         messenger.showSnackBar(SnackBar(content: Text(next.$2!.userMessage)));
@@ -75,7 +76,7 @@ class OutfitDetailScreen extends ConsumerWidget {
     } else if (outfit == null) {
       body = s.failure is NoNetworkFailure
           ? OfflineStateView(onRetry: c.reload)
-          : ErrorStateView(message: s.failure?.userMessage ?? 'Yuklab bo‘lmadi.', onRetry: c.reload);
+          : ErrorStateView(message: s.failure?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.reload);
     } else {
       body = _Details(
         outfit: outfit,
@@ -104,7 +105,7 @@ class OutfitDetailScreen extends ConsumerWidget {
             child: Column(
               children: [
                 LooklyTopBar(
-                  title: 'Obraz',
+                  title: context.l10n.outfitTitle,
                   backKey: const Key('outfitDetail.back'),
                   onBack: busy ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.outfits),
                   actionSlots: 2,
@@ -113,14 +114,14 @@ class OutfitDetailScreen extends ConsumerWidget {
                       RoundIconButton(
                         key: const Key('outfitDetail.rename'),
                         glyph: LucideGlyph.pencil,
-                        label: 'Nomlash',
+                        label: context.l10n.outfitRename,
                         loading: running == OutfitAction.rename,
                         onPressed: locked ? null : () => _rename(context, c, outfit.name),
                       ),
                       RoundIconButton(
                         key: const Key('outfitDetail.delete'),
                         glyph: LucideGlyph.trash,
-                        label: 'O‘chirish',
+                        label: context.l10n.commonDelete,
                         color: context.palette.error,
                         loading: running == OutfitAction.delete,
                         onPressed: locked ? null : () => _delete(context, c),
@@ -173,7 +174,7 @@ class OutfitDetailScreen extends ConsumerWidget {
                               RoundIconButton(
                                 key: const Key('outfitDetail.share'),
                                 glyph: LucideGlyph.share,
-                                label: 'Ulashish',
+                                label: context.l10n.outfitShare,
                                 loading: sharing,
                                 onPressed: locked ? null : () => ref.read(share.notifier).share(outfit),
                               ),
@@ -208,11 +209,11 @@ class OutfitDetailScreen extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       barrierColor: context.palette.scrim,
-      builder: (_) => const LooklyConfirmDialog(
-        title: 'Obrazni o‘chirasizmi?',
-        message: 'Kiyimlaringiz garderobda qoladi; faqat shu obraz o‘chadi.',
-        confirmLabel: 'O‘chirish',
-        confirmKey: Key('outfitDetail.confirmDelete'),
+      builder: (_) => LooklyConfirmDialog(
+        title: context.l10n.outfitDeleteTitle,
+        message: context.l10n.outfitDeleteMessage,
+        confirmLabel: context.l10n.commonDelete,
+        confirmKey: const Key('outfitDetail.confirmDelete'),
         destructive: true,
       ),
     );
@@ -236,13 +237,13 @@ class _TodayWornButton extends ConsumerWidget {
     final s = ref.watch(provider);
     final c = ref.read(provider.notifier);
     final worn = c.wornToday;
-    final label = worn ? 'Bugun kiyildi' : 'Bugun kiydim';
+    final label = worn ? context.l10n.outfitWornToday : context.l10n.outfitWearToday;
     return PillWholeWords(
       label: label,
       child: LooklyPillButton(
         key: const Key('outfitDetail.wornToday'),
         label: label,
-        semanticLabel: worn ? 'Bugun kiyildi. Belgini olib tashlash' : null,
+        semanticLabel: worn ? context.l10n.outfitWornTodayRemove : null,
         glyph: LucideGlyph.circleCheck,
         selected: worn,
         expand: true,
@@ -251,14 +252,13 @@ class _TodayWornButton extends ConsumerWidget {
             ? null
             : () async {
                 final messenger = ScaffoldMessenger.of(context);
+                final l = context.l10n;
                 final failure = await c.toggle();
                 if (failure != null) {
                   messenger.showSnackBar(SnackBar(content: Text(failure.userMessage)));
                 } else {
                   unawaited(HapticFeedback.mediumImpact());
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(worn ? 'Belgi olib tashlandi' : 'Bugun kiyildi deb belgilandi')),
-                  );
+                  messenger.showSnackBar(SnackBar(content: Text(worn ? l.outfitMarkRemoved : l.outfitMarkedWorn)));
                 }
               },
       ),
@@ -277,7 +277,7 @@ class _SaveButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final label = saved ? 'Saqlanganlardan olish' : 'Saqlash';
+    final label = saved ? context.l10n.outfitUnsave : context.l10n.commonSave;
     return PillWholeWords(
       label: label,
       child: LooklyPillButton(
@@ -324,7 +324,7 @@ class _Details extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, AtlasSpacing.md),
       children: [
         FittedTitle(
-          outfit.name ?? 'Nomsiz obraz',
+          outfit.name ?? context.l10n.outfitUnnamed,
           key: const Key('outfitDetail.name'),
           style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 30),
         ),
@@ -344,15 +344,17 @@ class _Details extends StatelessWidget {
                 key: const Key('outfitDetail.chip.weather'),
                 glyph: OutfitLabels.weatherGlyph(snapshot.condition),
                 label: weather,
-                semanticLabel:
-                    'Ob-havo: ${OutfitLabels.spokenSnapshot(temperature: snapshot.temperature, condition: snapshot.condition)}',
+                semanticLabel: context.l10n.outfitWeather(
+                  OutfitLabels.spokenSnapshot(temperature: snapshot.temperature, condition: snapshot.condition) ??
+                      weather,
+                ),
               ),
             if (outfit.score case final score?)
               _Chip(
                 key: const Key('outfitDetail.chip.score'),
                 glyph: LucideGlyph.sparkles,
-                label: 'Moslik $score%',
-                semanticLabel: 'Moslik $score foiz',
+                label: context.l10n.outfitMatch(score),
+                semanticLabel: context.l10n.outfitMatchSpoken(score),
               ),
           ],
         ),
@@ -362,7 +364,7 @@ class _Details extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _CardTitle(glyph: LucideGlyph.shirt, label: 'Kiyimlar'),
+              _CardTitle(glyph: LucideGlyph.shirt, label: context.l10n.outfitClothes),
               const SizedBox(height: AtlasSpacing.xs),
               // Every item of the outfit was deleted from the wardrobe (the
               // outfit's items go with them).
@@ -371,7 +373,7 @@ class _Details extends StatelessWidget {
                   key: const Key('outfitDetail.noItems'),
                   padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
                   child: Text(
-                    'Bu obrazdagi kiyimlar garderobdan o‘chirilgan.',
+                    context.l10n.outfitClothesGone,
                     style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                   ),
                 ),
@@ -401,7 +403,7 @@ class _Details extends StatelessWidget {
                       child: Semantics(
                         header: true,
                         child: Text(
-                          'Nega mos?',
+                          context.l10n.outfitWhy,
                           style: text.titleLarge?.copyWith(
                             fontWeight: FontWeight.w800,
                             color: context.palette.ink,
@@ -643,7 +645,7 @@ class _RenameSheetState extends State<_RenameSheet> {
               Semantics(
                 header: true,
                 child: Text(
-                  'Obraz nomi',
+                  context.l10n.outfitNameLabel,
                   textAlign: TextAlign.center,
                   style: text.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
@@ -668,7 +670,7 @@ class _RenameSheetState extends State<_RenameSheet> {
                   ),
                 ),
                 decoration: InputDecoration(
-                  hintText: 'Masalan: Juma kuni ofis',
+                  hintText: context.l10n.outfitNameHint,
                   hintMaxLines: 2,
                   filled: true,
                   fillColor: context.palette.lilac,
@@ -686,14 +688,14 @@ class _RenameSheetState extends State<_RenameSheet> {
               const SizedBox(height: AtlasSpacing.sm),
               LooklyPillButton(
                 tapKey: const Key('outfitDetail.nameSave'),
-                label: 'Saqlash',
+                label: context.l10n.commonSave,
                 expand: true,
                 onPressed: valid ? () => Navigator.pop(context, _text.text) : null,
               ),
               const SizedBox(height: AtlasSpacing.xs),
               LooklyPillButton(
                 tapKey: const Key('outfitDetail.nameCancel'),
-                label: 'Bekor qilish',
+                label: context.l10n.commonCancel,
                 filled: false,
                 expand: true,
                 onPressed: () => Navigator.pop(context),

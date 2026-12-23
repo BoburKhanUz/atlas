@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
 import '../design/tokens.dart';
+import '../l10n/l10n.dart';
 import 'lucide_icon.dart';
 
 /// The full-width buttons of the phone sign-in mockup
@@ -48,7 +49,7 @@ class LooklyBlockButton extends StatelessWidget {
       enabled: enabled,
       label: label,
       // Busy: read as in progress (as the pill buttons are).
-      value: loading ? 'bajarilmoqda' : null,
+      value: loading ? context.l10n.commonBusy : null,
       onTap: enabled ? onPressed : null,
       excludeSemantics: true,
       child: Opacity(

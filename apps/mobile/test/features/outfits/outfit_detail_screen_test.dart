@@ -562,7 +562,7 @@ void main() {
       expect(sheet.shared, hasLength(1));
       final (png, fileName, text) = sheet.shared.single;
       expect(png, _Picture.png);
-      expect(fileName, 'lookly-obraz.png');
+      expect(fileName, 'lookly-outfit.png');
       expect(
         text,
         'Bugungi obrazim: kulrang palto, bej trikotaj, to‘q ko‘k klassik shim, qora botinka.\n'

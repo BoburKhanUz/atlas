@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
 import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
+import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_error_code.dart';
 import '../../../core/network/api_failure.dart';
@@ -41,11 +42,11 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       barrierColor: context.palette.scrim,
-      builder: (_) => const LooklyConfirmDialog(
-        title: 'Kiyimni o‘chirasizmi?',
-        message: 'Kiyim va uning rasmlari butunlay o‘chiriladi. Buni qaytarib bo‘lmaydi.',
-        confirmLabel: 'O‘chirish',
-        confirmKey: Key('item.confirmDelete'),
+      builder: (_) => LooklyConfirmDialog(
+        title: context.l10n.itemDeleteTitle,
+        message: context.l10n.itemDeleteMessage,
+        confirmLabel: context.l10n.commonDelete,
+        confirmKey: const Key('item.confirmDelete'),
         destructive: true,
       ),
     );
@@ -53,11 +54,12 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     // The messenger outlives this screen: the user may leave while the
     // delete runs, and still hears how it ended.
     final messenger = ScaffoldMessenger.of(context);
+    final deleted = context.l10n.itemDeleted;
     final outcome = await ref.read(itemDeleteControllerProvider(widget.id).notifier).delete();
     // The page itself closes when the delete ends ([build]).
     switch (outcome) {
       case ItemDeleteState(status: ItemDeleteStatus.deleted):
-        messenger.showSnackBar(const SnackBar(content: Text('Kiyim o‘chirildi')));
+        messenger.showSnackBar(SnackBar(content: Text(deleted)));
       case ItemDeleteState(status: ItemDeleteStatus.failed, :final failure?):
         messenger.showSnackBar(SnackBar(content: Text(failure.userMessage)));
       case _:
@@ -90,13 +92,13 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
       AsyncError(error: NoNetworkFailure()) => OfflineStateView(
         onRetry: () => ref.invalidate(wardrobeItemProvider(widget.id)),
       ),
-      AsyncError(error: ApiHttpFailure(code: ApiErrorCode.notFound)) => const EmptyStateView(
+      AsyncError(error: ApiHttpFailure(code: ApiErrorCode.notFound)) => EmptyStateView(
         glyph: LucideGlyph.searchX,
-        title: 'Kiyim topilmadi',
-        message: 'U o‘chirilgan bo‘lishi mumkin.',
+        title: context.l10n.itemNotFound,
+        message: context.l10n.itemNotFoundMessage,
       ),
       AsyncError(:final error) => ErrorStateView(
-        message: error is ApiFailure ? error.userMessage : 'Nimadir xato ketdi. Qayta urinib ko‘ring.',
+        message: error is ApiFailure ? error.userMessage : context.l10n.errorGeneric,
         onRetry: () => ref.invalidate(wardrobeItemProvider(widget.id)),
       ),
       _ => const LoadingView(),
@@ -125,7 +127,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                     RoundIconButton(
                       key: const Key('item.back'),
                       glyph: LucideGlyph.chevronLeft,
-                      label: 'Orqaga',
+                      label: context.l10n.commonBack,
                       // Opened on its own (nothing below it), back goes to the wardrobe.
                       onPressed: () => context.canPop() ? context.pop() : context.go(AtlasRoutes.wardrobe),
                     ),
@@ -134,14 +136,14 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                       RoundIconButton(
                         key: const Key('item.edit'),
                         glyph: LucideGlyph.pencil,
-                        label: 'Tuzatish',
+                        label: context.l10n.itemCorrect,
                         onPressed: deleting ? null : () => context.push(AtlasRoutes.wardrobeItemEdit(widget.id)),
                       ),
                       const SizedBox(width: AtlasSpacing.xs),
                       RoundIconButton(
                         key: const Key('item.delete'),
                         glyph: LucideGlyph.trash,
-                        label: 'O‘chirish',
+                        label: context.l10n.commonDelete,
                         color: context.palette.error,
                         loading: deleting,
                         onPressed: deleting ? null : _delete,
@@ -211,7 +213,7 @@ class _Details extends StatelessWidget {
                       image: image,
                       onExpired: onExpired,
                       fit: BoxFit.contain,
-                      semanticLabel: 'Kiyim surati',
+                      semanticLabel: context.l10n.itemPhoto,
                     ),
                   ),
                 ),
@@ -240,12 +242,12 @@ class _Details extends StatelessWidget {
         ),
         if (toReview.isNotEmpty) ...[const SizedBox(height: AtlasSpacing.md), ReviewBanner(count: toReview.length)],
         const SizedBox(height: AtlasSpacing.lg),
-        const _SectionTitle('Xususiyatlar'),
+        _SectionTitle(context.l10n.itemAttributes),
         const SizedBox(height: AtlasSpacing.sm),
         AttributeReviewList(item: item, acknowledged: acknowledged, onAcknowledge: onAcknowledge, onEdit: onEdit),
         if (item.wasCorrected) ...[
           const SizedBox(height: AtlasSpacing.lg),
-          const _SectionTitle('Siz tuzatgan maydonlar'),
+          _SectionTitle(context.l10n.itemCorrected),
           const SizedBox(height: AtlasSpacing.sm),
           LooklyCard(
             opaque: true,

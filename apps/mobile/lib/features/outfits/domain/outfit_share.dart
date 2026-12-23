@@ -1,4 +1,5 @@
 import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/l10n/l10n.dart';
 import 'outfit.dart';
 import 'outfit_title.dart';
 
@@ -33,7 +34,7 @@ class OutfitShare {
       title: outfit.name ?? occasionTitle(outfit.occasion),
       subtitle: _subtitle(outfit),
       tiles: tiles.take(maxTiles).toList(growable: false),
-      caption: 'Bugungi obrazim: ${names.join(', ')}.\n$footerLine',
+      caption: '${AppStrings.current.shareCaption(names.join(', '))}\n$footerLine',
     );
   }
 
@@ -49,7 +50,7 @@ class OutfitShare {
       WardrobeLabels.itemName(category: item.category, subcategory: item.subcategory, colors: item.colors);
 
   /// The caption's second line, the same for every outfit.
-  static const footerLine = 'Lookly — kiyimlaringizdan obraz yig‘ib beradigan ilova: lookly.uz';
+  static String get footerLine => AppStrings.current.shareFooter;
 
   /// Three rows of two fit the picture; an outfit has at most five items.
   static const maxTiles = 6;

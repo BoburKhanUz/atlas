@@ -8,6 +8,7 @@ import 'package:atlas_api/atlas_api.dart'
         AuthApi,
         AuthResponse,
         Date,
+        Language,
         LoginRequest,
         MobileLogoutRequest,
         MobileRefreshRequest,
@@ -39,6 +40,7 @@ import 'token_store.dart';
 Dio buildSessionDio({
   required AtlasEnvironmentConfig config,
   required ApiReachability reachability,
+  required String Function() acceptLanguage,
   HttpClientAdapter? adapter,
 }) {
   final dio = Dio(
@@ -54,7 +56,7 @@ Dio buildSessionDio({
   );
   if (adapter != null) dio.httpClientAdapter = adapter;
   dio.interceptors.addAll([
-    AtlasClientHeadersInterceptor(),
+    AtlasClientHeadersInterceptor(acceptLanguage: acceptLanguage),
     AtlasLoggingInterceptor(),
     AtlasReachabilityInterceptor(reachability),
   ]);
@@ -73,6 +75,7 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
     required this._store,
     required this._network,
     required ApiReachability reachability,
+    required String Function() acceptLanguage,
     HttpClientAdapter? adapter,
     Future<void> Function(Duration)? sleep,
     Duration Function()? monotonicNow,
@@ -85,12 +88,18 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   }) : _config = config,
        _updateRefusals = updateRefusals, // ignore: prefer_initializing_formals
        _maintenanceRefusals = maintenanceRefusals, // ignore: prefer_initializing_formals
+       _language = acceptLanguage,
        _sleep = sleep ?? Future<void>.delayed,
        _now = monotonicNow ?? _stopwatchClock(),
        _clock = clock ?? DateTime.now,
        _random = random ?? Random() {
     _auth = AtlasApi(
-      dio: buildSessionDio(config: config, reachability: reachability, adapter: adapter),
+      dio: buildSessionDio(
+        config: config,
+        reachability: reachability,
+        acceptLanguage: acceptLanguage,
+        adapter: adapter,
+      ),
       interceptors: const [],
     ).getAuthApi();
   }
@@ -101,6 +110,11 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   }
 
   final AtlasEnvironmentConfig _config;
+
+  /// The app's language (`uz`, `en` or `ru`): sent with every request and
+  /// kept with a new account (registration, a phone's first sign-in).
+  final String Function() _language;
+  Language get _languageWire => Language.valueOf(_language());
   final RefusalSignal? _updateRefusals;
   final RefusalSignal? _maintenanceRefusals;
   final TokenStore _store;
@@ -264,7 +278,8 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
           ..acceptedLegalVersion = acceptedLegalVersion
           ..guardianConsent = true
           ..birthDate = birthDate == null ? null : Date(birthDate.year, birthDate.month, birthDate.day)
-          ..emailCode = emailCode,
+          ..emailCode = emailCode
+          ..language = _languageWire,
       ),
     ),
   );
@@ -280,7 +295,8 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
         (b) => b
           ..phone = phone
           ..code = code
-          ..deviceName = deviceName,
+          ..deviceName = deviceName
+          ..language = _languageWire,
       ),
     ),
   );

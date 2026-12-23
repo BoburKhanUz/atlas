@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/app_policy/app_policy.dart';
 import '../core/app_policy/feature_recheck.dart';
+import '../core/language/app_language_controller.dart';
+import '../core/language/providers.dart';
 import '../core/legal/consent_gate.dart';
 import '../core/legal/legal_document_kind.dart';
 import '../core/legal/providers.dart';
@@ -24,6 +26,8 @@ import '../features/auth/presentation/splash_screen.dart';
 import '../features/intro/intro_gate.dart';
 import '../features/intro/presentation/intro_screen.dart';
 import '../features/intro/providers.dart';
+import '../features/language/presentation/language_screen.dart';
+import '../features/language/presentation/language_settings_screen.dart';
 import '../features/legal/presentation/consent_screen.dart';
 import '../features/legal/presentation/legal_document_screen.dart';
 import '../features/maintenance/maintenance_gate.dart';
@@ -114,12 +118,14 @@ String? authRedirect(
 /// server serves ([updateRequired]; it wins over everything and cannot be
 /// left); then the maintenance screen while the owner's maintenance mode is
 /// on ([maintenance]; nothing else can be used, signed in or not); for a
-/// signed-out user on an install that has not shown them, the intro slides
-/// ([intro]; the splash while that is read); otherwise [authRedirect], with
+/// signed-out user on an install without a chosen language, the language
+/// screen ([language]; the splash while the proposal is worked out); then,
+/// on an install that has not shown them, the intro slides ([intro]; the
+/// splash while that is read); otherwise [authRedirect], with
 /// the first sign-in screen [signIn] names (the splash while it is pending,
 /// for a signed-out user who is not on a sign-in page or a document). The
-/// update and maintenance screens and the slides, when not due, are left as
-/// the splash is.
+/// update and maintenance screens, the language screen and the slides, when
+/// not due, are left as the splash is.
 String? appRedirect(
   bool updateRequired,
   IntroStatus intro,
@@ -129,11 +135,20 @@ String? appRedirect(
   String location, {
   bool maintenance = false,
   SignInEntry signIn = SignInEntry.email,
+  LanguageStatus language = LanguageStatus.chosen,
 }) {
   String? stay(String target) => location == target ? null : target;
   if (updateRequired) return stay(AtlasRoutes.update);
   if (maintenance) return stay(AtlasRoutes.maintenance);
   if (state is Unauthenticated) {
+    switch (language) {
+      case LanguageStatus.required:
+        return stay(AtlasRoutes.language);
+      case LanguageStatus.checking:
+        return stay(AtlasRoutes.splash);
+      case LanguageStatus.chosen:
+        break;
+    }
     switch (intro) {
       case IntroStatus.required:
         return stay(AtlasRoutes.intro);
@@ -143,7 +158,11 @@ String? appRedirect(
         break;
     }
   }
-  final from = location == AtlasRoutes.update || location == AtlasRoutes.maintenance || location == AtlasRoutes.intro
+  final from =
+      location == AtlasRoutes.update ||
+          location == AtlasRoutes.maintenance ||
+          location == AtlasRoutes.intro ||
+          location == AtlasRoutes.language
       ? AtlasRoutes.splash
       : location;
   final String home;
@@ -189,11 +208,12 @@ GoRouter buildRouter({
   required MaintenanceGate maintenance,
   required IntroGate intro,
   required SignInEntryGate signIn,
+  required AppLanguageController language,
   String initialLocation = AtlasRoutes.home,
   @visibleForTesting List<RouteBase> fullScreenRoutes = const [],
 }) => GoRouter(
   initialLocation: initialLocation,
-  refreshListenable: Listenable.merge([session, consent, onboarding, update, maintenance, intro, signIn]),
+  refreshListenable: Listenable.merge([session, consent, onboarding, update, maintenance, intro, signIn, language]),
   errorBuilder: (context, state) => const NotFoundScreen(),
   redirect: (context, state) => appRedirect(
     update.updateRequired,
@@ -204,6 +224,7 @@ GoRouter buildRouter({
     state.matchedLocation,
     maintenance: maintenance.active,
     signIn: signIn.entry,
+    language: language.status,
   ),
   routes: [
     GoRoute(path: AtlasRoutes.splash, builder: (_, _) => const SplashScreen()),
@@ -234,6 +255,8 @@ GoRouter buildRouter({
     GoRoute(path: AtlasRoutes.update, builder: (_, _) => const UpdateScreen()),
     GoRoute(path: AtlasRoutes.maintenance, builder: (_, _) => const MaintenanceScreen()),
     GoRoute(path: AtlasRoutes.intro, builder: (_, _) => const IntroScreen()),
+    GoRoute(path: AtlasRoutes.language, builder: (_, _) => const LanguageScreen()),
+    atlasFullScreenRoute(path: AtlasRoutes.profileLanguage, builder: (_, _) => const LanguageSettingsScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.wardrobeAdd, builder: (_, _) => const AddItemScreen()),
     atlasFullScreenRoute(path: AtlasRoutes.profileEdit, builder: (_, _) => const ProfileEditScreen()),
     atlasFullScreenRoute(
@@ -348,6 +371,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     maintenance: ref.watch(maintenanceGateProvider),
     intro: ref.watch(introGateProvider),
     signIn: ref.watch(signInEntryGateProvider),
+    language: ref.watch(appLanguageControllerProvider),
   );
   ref.read(crashReporterProvider)?.currentRoute = () => router.routerDelegate.currentConfiguration.uri.path;
   ref.onDispose(router.dispose);

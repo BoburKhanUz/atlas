@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../format/wait_text.dart';
+import '../../l10n/l10n.dart';
 import '../../logging/app_log.dart';
 import '../../network/api_error_code.dart';
 import '../../network/api_failure.dart';
@@ -123,4 +124,4 @@ class AiReportController extends Notifier<AiReportState> {
 /// "Shikoyatlar juda ko‘p yuborildi. 40 daqiqadan so‘ng qayta urinib
 /// ko‘ring." for the wait the server named, "Birozdan so‘ng" without one.
 String tooManyReportsText(Duration? wait) =>
-    'Shikoyatlar juda ko‘p yuborildi. ${wait == null ? 'Birozdan' : '${waitText(wait)}dan'} so‘ng qayta urinib ko‘ring.';
+    wait == null ? AppStrings.current.aiReportTooManySoon : AppStrings.current.aiReportTooMany(waitText(wait));

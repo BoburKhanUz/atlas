@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../design/palette.dart';
 import '../design/tokens.dart';
+import '../l10n/l10n.dart';
 import '../widgets/lucide_icon.dart';
 import 'new_password_rules.dart';
 
@@ -25,13 +26,13 @@ class PasswordRules extends StatelessWidget {
           children: [
             _Rule(
               key: const Key('password.rule.length'),
-              label: 'Kamida 8 ta belgi',
+              label: context.l10n.passwordRuleLength,
               met: NewPasswordRules.longEnough(v),
             ),
             const SizedBox(height: AtlasSpacing.xxs),
             _Rule(
               key: const Key('password.rule.mix'),
-              label: 'Harf va raqam',
+              label: context.l10n.passwordRuleMix,
               met: NewPasswordRules.lettersAndDigits(v),
             ),
           ],
@@ -52,7 +53,7 @@ class _Rule extends StatelessWidget {
     final size = MediaQuery.textScalerOf(context).scale(18).clamp(18.0, 26.0);
     return Semantics(
       container: true,
-      label: '$label: ${met ? 'bajarildi' : 'hali bajarilmagan'}',
+      label: '$label: ${met ? context.l10n.passwordRuleMet : context.l10n.passwordRuleNotMet}',
       excludeSemantics: true,
       child: Row(
         children: [

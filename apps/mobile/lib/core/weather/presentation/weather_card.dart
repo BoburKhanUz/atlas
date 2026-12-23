@@ -4,7 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../design/palette.dart';
 import '../../design/tokens.dart';
 import '../../design/weather_visuals.dart';
-import '../../format/uzbek_date.dart' show clockTime;
+import '../../format/app_date.dart' show clockTime;
+import '../../l10n/l10n.dart';
 import '../../widgets/lookly_card.dart';
 import '../../widgets/lookly_pill_button.dart';
 import '../../widgets/lucide_icon.dart';
@@ -31,7 +32,7 @@ class WeatherCard extends ConsumerWidget {
     final busy = s.status == WeatherStatus.locating || s.status == WeatherStatus.loading;
     final where = s.source == LocationSource.city
         ? s.city?.name
-        : (s.source == LocationSource.device ? 'Joylashuvingiz' : null);
+        : (s.source == LocationSource.device ? context.l10n.weatherYourLocation : null);
     final spinner = SizedBox.square(
       dimension: 18,
       child: CircularProgressIndicator(strokeWidth: 2, color: context.palette.accent),
@@ -86,12 +87,15 @@ class WeatherCard extends ConsumerWidget {
                     style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
                   ),
                   Text(
-                    'Sezilishi ${signedTemperature(weather.feelsLike)} · '
-                    'Yog‘in ${weather.precipitationProbability.round()}%',
+                    context.l10n.weatherDetails(
+                      signedTemperature(weather.feelsLike),
+                      weather.precipitationProbability.round(),
+                    ),
                     key: const Key('weather.details'),
-                    semanticsLabel:
-                        'Sezilishi ${spokenTemperature(weather.feelsLike)}, '
-                        'yog‘in ${weather.precipitationProbability.round()} foiz',
+                    semanticsLabel: context.l10n.weatherDetailsSpoken(
+                      spokenTemperature(weather.feelsLike),
+                      weather.precipitationProbability.round(),
+                    ),
                     style: text.bodySmall?.copyWith(color: context.palette.textSecondary),
                   ),
                 ],
@@ -102,7 +106,7 @@ class WeatherCard extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: AtlasSpacing.xs),
               child: Text(
-                'Eskirgan ma’lumot (${clockTime(weather.fetchedAt)})',
+                context.l10n.weatherStale(clockTime(weather.fetchedAt)),
                 key: const Key('weather.stale'),
                 style: text.bodySmall?.copyWith(color: context.palette.warning),
               ),
@@ -116,7 +120,7 @@ class WeatherCard extends ConsumerWidget {
           const SizedBox(width: AtlasSpacing.sm),
           Expanded(
             child: Text(
-              s.status == WeatherStatus.locating ? 'Joylashuv aniqlanmoqda…' : 'Ob-havo yuklanmoqda…',
+              s.status == WeatherStatus.locating ? context.l10n.weatherLocating : context.l10n.weatherLoading,
               style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
             ),
           ),
@@ -135,7 +139,7 @@ class WeatherCard extends ConsumerWidget {
     // city comes first. The phone's location: the crosshair; a city: the pin.
     final city = (
       const Key('weather.city'),
-      s.source == LocationSource.city ? 'Shaharni o‘zgartirish' : 'Shaharni tanlash',
+      s.source == LocationSource.city ? context.l10n.weatherChangeCity : context.l10n.weatherChooseCity,
       LucideGlyph.mapPin,
       busy ? null : () => showCityPicker(context, ref),
     );
@@ -143,16 +147,31 @@ class WeatherCard extends ConsumerWidget {
     final actions = <(Key, String, LucideGlyph, VoidCallback?)>[
       if (cityFirst) city,
       if (weather == null && !busy && s.status != WeatherStatus.noLocation)
-        (const Key('weather.locate'), 'Ob-havoni ko‘rish', LucideGlyph.locateFixed, c.locate),
+        (const Key('weather.locate'), context.l10n.weatherSee, LucideGlyph.locateFixed, c.locate),
       if (s.status == WeatherStatus.failed)
-        (const Key('weather.retry'), 'Qayta urinish', LucideGlyph.refresh, busy ? null : c.refresh),
+        (const Key('weather.retry'), context.l10n.commonRetry, LucideGlyph.refresh, busy ? null : c.refresh),
       if (s.issue == LocationIssue.deniedForever || s.issue == LocationIssue.serviceDisabled)
-        (const Key('weather.settings'), 'Sozlamalarni ochish', LucideGlyph.slidersHorizontal, c.openSettings),
+        (
+          const Key('weather.settings'),
+          context.l10n.weatherOpenSettings,
+          LucideGlyph.slidersHorizontal,
+          c.openSettings,
+        ),
       if (s.issue == LocationIssue.denied || s.issue == LocationIssue.timeout || s.issue == LocationIssue.unavailable)
-        (const Key('weather.useDevice'), 'Qayta aniqlash', LucideGlyph.locateFixed, busy ? null : c.useDeviceLocation),
+        (
+          const Key('weather.useDevice'),
+          context.l10n.weatherRelocate,
+          LucideGlyph.locateFixed,
+          busy ? null : c.useDeviceLocation,
+        ),
       if (!cityFirst) city,
       if (s.source == LocationSource.city)
-        (const Key('weather.myLocation'), 'Joylashuvim', LucideGlyph.locateFixed, busy ? null : c.useDeviceLocation),
+        (
+          const Key('weather.myLocation'),
+          context.l10n.weatherMyLocation,
+          LucideGlyph.locateFixed,
+          busy ? null : c.useDeviceLocation,
+        ),
     ];
 
     final content = Column(
@@ -161,7 +180,7 @@ class WeatherCard extends ConsumerWidget {
         Semantics(
           header: true,
           child: Text(
-            'Ob-havo',
+            context.l10n.weatherTitle,
             style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
           ),
         ),
@@ -193,13 +212,13 @@ class WeatherCard extends ConsumerWidget {
   }
 
   static String _prompt(WeatherState s) => switch (s.issue) {
-    LocationIssue.denied => 'Joylashuvga ruxsat berilmadi. Shaharni tanlang — ob-havo shunga qarab olinadi.',
-    LocationIssue.deniedForever => 'Joylashuv ruxsati o‘chirilgan. Sozlamalardan yoqing yoki shaharni tanlang.',
-    LocationIssue.serviceDisabled => 'Qurilmada joylashuv xizmati o‘chiq. Uni yoqing yoki shaharni tanlang.',
-    LocationIssue.timeout => 'Joylashuv aniqlanmadi (vaqt tugadi). Qayta urinib ko‘ring yoki shaharni tanlang.',
-    LocationIssue.unavailable => 'Joylashuv aniqlanmadi. Shaharni tanlang.',
-    null when s.status == WeatherStatus.failed => s.failure?.userMessage ?? 'Ob-havo yuklanmadi.',
-    null => 'Obrazlar ob-havoga mos bo‘lishi uchun joylashuvingiz yoki shahringiz kerak. Joylashuv faqat siz ruxsat berganda bir marta olinadi.',
+    LocationIssue.denied => AppStrings.current.weatherDenied,
+    LocationIssue.deniedForever => AppStrings.current.weatherDeniedForever,
+    LocationIssue.serviceDisabled => AppStrings.current.weatherServiceOff,
+    LocationIssue.timeout => AppStrings.current.weatherTimeout,
+    LocationIssue.unavailable => AppStrings.current.weatherUnavailable,
+    null when s.status == WeatherStatus.failed => s.failure?.userMessage ?? AppStrings.current.weatherFailed,
+    null => AppStrings.current.weatherWhy,
   };
 }
 
@@ -244,7 +263,7 @@ class _CityList extends StatelessWidget {
               child: Semantics(
                 header: true,
                 child: Text(
-                  'Shaharni tanlang',
+                  context.l10n.weatherPickCity,
                   textAlign: TextAlign.center,
                   style: text.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,

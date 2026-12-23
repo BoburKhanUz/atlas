@@ -55,12 +55,12 @@ func TestThePhoneBodiesRefuseWhatIsNotANumberOrACode(t *testing.T) {
 		{httpapi.PhoneLinkVerifyBody, `{"phone":"x","code":"1"}`, []string{"phone", "code"}, []string{msgPhone, msgCode}},
 	} {
 		_, err := c.rule([]byte(c.in))
-		if err == nil || err.Code != apierr.ValidationError || err.Message != c.msgs[0] || len(err.Details) != len(c.path) {
+		if err == nil || err.Code != apierr.ValidationError || err.Message.String() != c.msgs[0] || len(err.Details) != len(c.path) {
 			t.Errorf("%s: %+v", c.in, err)
 			continue
 		}
 		for i, d := range err.Details {
-			if d.Path != c.path[i] || d.Message != c.msgs[i] {
+			if d.Path != c.path[i] || d.Message.String() != c.msgs[i] {
 				t.Errorf("%s: detail %d %+v", c.in, i, d)
 			}
 		}

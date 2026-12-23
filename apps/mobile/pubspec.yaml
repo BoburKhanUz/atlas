@@ -17,11 +17,17 @@ dependencies:
     sdk: flutter
   flutter_image_compress: ^2.5.1
   flutter_local_notifications: ^23.0.4
+  # The app's texts in Uzbek, English and Russian (gen_l10n, docs/plan/M3.md):
+  # the generated lookup and the system widgets' own texts.
+  flutter_localizations:
+    sdk: flutter
   flutter_riverpod: ^3.4.3
   flutter_secure_storage: ^11.2.0
   geolocator: ^14.0.1
   go_router: ^18.0.2
   image_picker: ^1.2.3
+  # Plural rules and number formats of the three languages (gen_l10n).
+  intl: ^0.20.2
   material_ui: ^1.5.0
   path_provider: ^2.1.6
   share_plus: ^13.3.1
@@ -38,6 +44,8 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # The localizations in lib/l10n (l10n.yaml) are generated from the ARB files.
+  generate: true
 
   # Brand typeface (SIL Open Font License, assets/fonts/Manrope-OFL.txt).
   assets:
@@ -50,6 +58,8 @@ flutter:
     - assets/illustrations/
     - assets/weather/
     - assets/occasion/
+    # The language screen's round flags (tool/design/flags.py, M3).
+    - assets/flags/
   fonts:
     - family: Manrope
       fonts:
