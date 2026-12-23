@@ -233,6 +233,25 @@ void main() {
     expect(r.scheduled.first, [DateTime(2026, 12, 10, 8), 'Доброе утро! Что наденем сегодня? Lookly подберёт образ.']);
   });
 
+  test('a signed-in start in Russian whose choice is read late: the reminders end up in Russian', () async {
+    addTearDown(() => AppStrings.use(AppLanguage.uz.locale));
+    final h = SessionHarness(stored: pair(1));
+    h.kv.values[AppLanguageController.storageKey] = 'ru';
+    h.kv.values[LocalUserData.languageSyncedKey('u1')] = 'ru';
+    final slow = h.kv.readGates[AppLanguageController.storageKey] = Gate();
+    final r = Rem(harness: h)
+      ..store(const ReminderSettings(enabled: true, time: ReminderTime.standard, cardDone: true).encode());
+    r.h.reminders.permitted = true;
+    final language = r.c.read(appLanguageControllerProvider);
+    await r.start();
+    expect(r.scheduled.first[1], invite, reason: 'scheduled before the choice was read');
+    slow.open();
+    await r.settle();
+    expect(language.language, AppLanguage.ru);
+    expect(r.scheduled, hasLength(14));
+    expect(r.scheduled.first, [DateTime(2026, 12, 10, 8), 'Доброе утро! Что наденем сегодня? Lookly подберёт образ.']);
+  });
+
   test('a new time takes effect, and is kept', () async {
     final r = Rem()..store(const ReminderSettings(enabled: true, time: ReminderTime.standard, cardDone: true).encode());
     r.h.reminders.permitted = true;

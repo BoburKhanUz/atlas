@@ -1,13 +1,11 @@
-import 'package:dio/dio.dart';
+import 'package:atlas_api/atlas_api.dart' show Language, ProfilePatchRequest;
 
-import '../logging/app_log.dart';
 import '../network/api_client.dart';
 import '../network/api_failure.dart';
-import '../network/interceptors.dart';
 import 'app_language.dart';
 
-/// The server's two language calls (docs/plan/M3.md, B10). They are called
-/// on their paths directly: the generated client does not have them yet.
+/// The server's two language calls (docs/plan/M3.md, B10), through the
+/// generated client.
 abstract interface class LanguageRepository {
   /// The language the server proposes from the country of the caller's
   /// address (`GET /api/v1/app/language`), or null when it has none.
@@ -16,8 +14,28 @@ abstract interface class LanguageRepository {
 
   /// Keeps [language] in the signed-in user's profile
   /// (`PATCH /api/v1/profile` with `language`), so the server's e-mails use
-  /// it. Throws an [ApiFailure] when it was not saved.
-  Future<void> saveToProfile(AppLanguage language);
+  /// it. Returns the language the answer says the profile has now (its
+  /// `user.language`), null when the answer does not say (a server older
+  /// than B10). Throws an [ApiFailure] when it was not saved.
+  Future<AppLanguage?> saveToProfile(AppLanguage language);
+}
+
+/// The contract's language and the app's.
+extension AppLanguageWire on AppLanguage {
+  Language get wire => switch (this) {
+    AppLanguage.uz => Language.uz,
+    AppLanguage.en => Language.en,
+    AppLanguage.ru => Language.ru,
+  };
+
+  /// The app's language for a contract value; null for none, or for a value
+  /// this app does not know yet.
+  static AppLanguage? of(Language? wire) => switch (wire) {
+    Language.uz => AppLanguage.uz,
+    Language.en => AppLanguage.en,
+    Language.ru => AppLanguage.ru,
+    _ => null,
+  };
 }
 
 class DioLanguageRepository implements LanguageRepository {
@@ -29,30 +47,17 @@ class DioLanguageRepository implements LanguageRepository {
 
   @override
   Future<AppLanguage?> proposal() async {
-    final response = await _client.callResponse((_) => _client.dio.get<Object>(proposalPath));
-    final body = response.data;
-    if (body is! Map || !body.containsKey('language')) {
-      AppLog.warn('API response does not match the contract ($proposalPath)');
-      throw UnexpectedResponseFailure(statusCode: response.statusCode, reason: 'body has no language');
-    }
-    final language = body['language'];
-    return language is String ? AppLanguage.fromTag(language) : null;
+    final r = await _client.call((api) => api.getServiceApi().getAppLanguage());
+    return AppLanguageWire.of(r.language);
   }
 
   @override
-  Future<void> saveToProfile(AppLanguage language) => _client.callVoid(
-    (_) => _client.dio.request<Object>(
-      profilePath,
-      data: {'language': language.name},
-      options: Options(
-        method: 'PATCH',
-        contentType: Headers.jsonContentType,
-        extra: const {
-          AtlasRequestExtra.secure: [
-            {'type': 'http', 'scheme': 'bearer', 'name': 'bearerAuth'},
-          ],
-        },
+  Future<AppLanguage?> saveToProfile(AppLanguage language) async {
+    final r = await _client.call(
+      (api) => api.getProfileApi().updateProfile(
+        profilePatchRequest: ProfilePatchRequest((b) => b..language = language.wire),
       ),
-    ),
-  );
+    );
+    return AppLanguageWire.of(r.user.language);
+  }
 }

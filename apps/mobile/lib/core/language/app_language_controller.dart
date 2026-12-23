@@ -47,7 +47,8 @@ class AppLanguageController extends ChangeNotifier {
     required Locale deviceLocale,
     this.proposalWait = const Duration(seconds: 4),
     this._onChanged,
-  }) : phoneLanguage = AppLanguage.fromTag(deviceLocale.toLanguageTag()) {
+  }) : phoneLanguage = AppLanguage.fromTag(deviceLocale.toLanguageTag()),
+       _initial = _current.value {
     _session.addListener(_onSession);
     unawaited(_load());
   }
@@ -70,8 +71,16 @@ class AppLanguageController extends ChangeNotifier {
   /// The phone's own language when it is one of the three, else null.
   final AppLanguage? phoneLanguage;
 
+  /// The language shown before the choice was read (Uzbek): kept, in memory
+  /// only, for a signed-in user whose choice could not be read.
+  final AppLanguage _initial;
+
   LanguageStatus _status = LanguageStatus.checking;
   bool _loaded = false;
+
+  /// The stored choice could not be read (the store failed or timed out):
+  /// nothing is written or sent for it until a read succeeds ([resumed]).
+  bool _readFailed = false;
   bool _disposed = false;
   bool _syncing = false;
 
@@ -82,28 +91,61 @@ class AppLanguageController extends ChangeNotifier {
   AppLanguage get language => _current.value;
 
   Future<void> _load() async {
-    String? raw;
-    try {
-      raw = await _store.read(storageKey).timeout(const Duration(seconds: 5));
-    } on Object catch (e) {
-      // Unreadable: ask again; choosing twice is harmless.
-      AppLog.warn('language choice unreadable (${e.runtimeType})');
-    }
+    final (read, stored) = await _readChoice();
     if (_disposed) return;
-    final stored = AppLanguage.fromTag(raw);
     if (stored != null) {
       _finishLoad(stored, LanguageStatus.chosen);
       return;
     }
+    // Unreadable: a signed-out user is asked again (choosing twice is
+    // harmless); a signed-in one keeps what is shown ([_onSession]).
+    _readFailed = !read;
     final proposal = await _propose();
     if (_disposed) return;
     _finishLoad(proposal, LanguageStatus.required);
   }
 
+  /// Whether the store answered, and the choice it holds.
+  Future<(bool, AppLanguage?)> _readChoice() async {
+    try {
+      final raw = await _store.read(storageKey).timeout(const Duration(seconds: 5));
+      return (true, AppLanguage.fromTag(raw));
+    } on Object catch (e) {
+      AppLog.warn('language choice unreadable (${e.runtimeType})');
+      return (false, null);
+    }
+  }
+
   void _finishLoad(AppLanguage language, LanguageStatus status) {
     _loaded = true;
-    _current.value = language;
+    _show(language, reload: status == LanguageStatus.chosen);
     _set(status);
+    _onSession();
+  }
+
+  /// Shows [language]. With [reload], what was already loaded in another
+  /// language (the server's texts, the scheduled reminders) is made again in
+  /// it: a signed-in start reads its data before the choice is read.
+  void _show(AppLanguage language, {required bool reload}) {
+    final changed = language != _current.value;
+    _current.value = language;
+    if (changed && reload) _onChanged?.call();
+  }
+
+  /// The app came back to the foreground: a choice that could not be read
+  /// at start is read again.
+  Future<void> resumed() async {
+    if (!_readFailed || _disposed) return;
+    final (read, stored) = await _readChoice();
+    if (!read || _disposed || !_readFailed) return;
+    _readFailed = false;
+    if (stored != null) {
+      _show(stored, reload: true);
+      _set(LanguageStatus.chosen);
+      notifyListeners();
+      if (_session.state.hasSession) unawaited(_sync());
+      return;
+    }
     _onSession();
   }
 
@@ -124,8 +166,18 @@ class AppLanguageController extends ChangeNotifier {
 
   void _onSession() {
     if (!_loaded || _disposed || !_session.state.hasSession) return;
+    if (_readFailed) {
+      // The choice may be on the phone but could not be read: shown as
+      // before the read, never written or sent, read again at [resumed].
+      if (_status != LanguageStatus.chosen) {
+        _show(_initial, reload: true);
+        _set(LanguageStatus.chosen);
+      }
+      return;
+    }
     if (_status != LanguageStatus.chosen) {
-      // Signed in without a choice: an older install (Uzbek only).
+      // Signed in and the phone holds no choice: an older install (Uzbek
+      // only).
       unawaited(_keep(AppLanguage.uz));
       return;
     }
@@ -143,15 +195,17 @@ class AppLanguageController extends ChangeNotifier {
   /// "Davom etish" on the language screen: the shown language is the choice.
   Future<void> confirm() => _keep(_current.value);
 
-  /// The profile's language picker: shown at once, kept, and saved in the
-  /// profile.
+  /// The profile's language picker: shown at once (the server's texts and
+  /// the reminders made again in it without waiting for the network), kept,
+  /// and saved in the profile.
   Future<void> change(AppLanguage language) async {
-    final changed = language != _current.value;
+    _show(language, reload: true);
     await _keep(language);
-    if (changed) _onChanged?.call();
   }
 
   Future<void> _keep(AppLanguage language) async {
+    // An explicit choice: kept and sent even if the stored one was unreadable.
+    _readFailed = false;
     _current.value = language;
     _set(LanguageStatus.chosen);
     notifyListeners();
@@ -164,9 +218,11 @@ class AppLanguageController extends ChangeNotifier {
     if (_session.state.hasSession) await _sync();
   }
 
-  /// Sends the choice to the profile unless the server already has it. A
-  /// failure is logged and tried again at the next change of the session
-  /// (a start, a sign-in, a token refresh) or of the language.
+  /// Sends the choice to the profile unless the server already has it: the
+  /// choice made on this phone wins over the profile's (the first screen
+  /// always makes one). A failure is logged and tried again at the next
+  /// change of the session (a start, a sign-in, a token refresh) or of the
+  /// language.
   Future<void> _sync() async {
     if (_syncing) return;
     _syncing = true;
@@ -188,8 +244,14 @@ class AppLanguageController extends ChangeNotifier {
           }
           if (synced == language.name) return;
         }
-        await _repository.saveToProfile(language);
+        final saved = await _repository.saveToProfile(language);
         sent = language;
+        // Marked as the server's only when its answer says so: a server that
+        // ignored the field is asked again at the next start.
+        if (saved != language) {
+          AppLog.warn('the profile answered without the language sent');
+          continue;
+        }
         try {
           await _store.write(key, language.name).timeout(const Duration(seconds: 5));
         } on Object catch (e) {

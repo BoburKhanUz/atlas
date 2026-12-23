@@ -100,9 +100,13 @@ class MemorySecureStore implements SecureKeyValueStore {
   /// Simulates a platform that "succeeds" but stores nothing.
   bool dropWrites = false;
 
+  /// Reads of these keys wait until the test releases them (a slow store).
+  final readGates = <String, Gate>{};
+
   @override
   Future<String?> read(String key) async {
     ops.add('read');
+    if (readGates[key] case final gate?) await gate.future;
     if (failReads) throw StateError('keystore unavailable');
     return values[key];
   }
@@ -345,6 +349,19 @@ Map<String, Object?> defaultProfileJson() => {
   'profile': null,
   'preferences': null,
 };
+
+/// PATCH /api/v1/profile answered as B10's server does: user u1 with the
+/// language [r] sent, or none when [r] sent none (as an older server, which
+/// ignored the field, answered).
+JsonReply profilePatchReply(SentRequest r) {
+  final body = jsonDecode(r.bodyText) as Map<String, Object?>;
+  return JsonReply(200, {
+    'user': {
+      ...defaultProfileJson()['user']! as Map<String, Object?>,
+      if (body['language'] case final String language) 'language': language,
+    },
+  });
+}
 
 /// An `EmailCodeResponse` (B9): a code on its way to [email].
 Map<String, Object?> emailCodeJson(String email, {int resendAfterSeconds = 60, int expiresInSeconds = 600}) => {

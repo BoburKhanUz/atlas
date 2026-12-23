@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -44,6 +46,9 @@ final appLanguageControllerProvider = Provider<AppLanguageController>((ref) {
     // the new language.
     onChanged: () => ref.read(userDataReloadsProvider.notifier).reload(),
   );
+  // A choice that could not be read at start is read again on return.
+  final lifecycle = AppLifecycleListener(onResume: () => unawaited(controller.resumed()));
+  ref.onDispose(lifecycle.dispose);
   ref.onDispose(controller.dispose);
   return controller;
 });

@@ -8,6 +8,7 @@ import 'package:atlas_api/atlas_api.dart'
         AuthApi,
         AuthResponse,
         Date,
+        Language,
         LoginRequest,
         MobileLogoutRequest,
         MobileRefreshRequest,
@@ -87,6 +88,7 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   }) : _config = config,
        _updateRefusals = updateRefusals, // ignore: prefer_initializing_formals
        _maintenanceRefusals = maintenanceRefusals, // ignore: prefer_initializing_formals
+       _language = acceptLanguage,
        _sleep = sleep ?? Future<void>.delayed,
        _now = monotonicNow ?? _stopwatchClock(),
        _clock = clock ?? DateTime.now,
@@ -108,6 +110,11 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
   }
 
   final AtlasEnvironmentConfig _config;
+
+  /// The app's language (`uz`, `en` or `ru`): sent with every request and
+  /// kept with a new account (registration, a phone's first sign-in).
+  final String Function() _language;
+  Language get _languageWire => Language.valueOf(_language());
   final RefusalSignal? _updateRefusals;
   final RefusalSignal? _maintenanceRefusals;
   final TokenStore _store;
@@ -271,7 +278,8 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
           ..acceptedLegalVersion = acceptedLegalVersion
           ..guardianConsent = true
           ..birthDate = birthDate == null ? null : Date(birthDate.year, birthDate.month, birthDate.day)
-          ..emailCode = emailCode,
+          ..emailCode = emailCode
+          ..language = _languageWire,
       ),
     ),
   );
@@ -287,7 +295,8 @@ class SessionController extends ChangeNotifier implements AccessTokenSource {
         (b) => b
           ..phone = phone
           ..code = code
-          ..deviceName = deviceName,
+          ..deviceName = deviceName
+          ..language = _languageWire,
       ),
     ),
   );

@@ -35,7 +35,7 @@ void main() {
   }) async {
     final h = harness ?? SessionHarness(stored: signedIn ? livePair(1) : null);
     h.backend.handlers[P.profile] = (r) =>
-        r.method == 'PATCH' ? JsonReply(200, {'user': <String, Object?>{}}) : JsonReply(200, defaultProfileJson());
+        r.method == 'PATCH' ? profilePatchReply(r) : JsonReply(200, defaultProfileJson());
     final container = ProviderContainer(
       overrides: appOverrides(h, language: chosen, deviceLocale: phone, showIntro: showIntro),
     );
