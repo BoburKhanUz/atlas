@@ -1,6 +1,6 @@
 # 0012. Lookly is a mobile app only; the website is a landing page
 
-- Status: accepted (amended by B8, 2026-12-05: the admin panel's cookie)
+- Status: accepted (amended by B8, 2026-12-05: the admin panel's cookie; amended by ADR 0017, 2026-12-23: the Premium checkout pages)
 - Date: 2026-11-28
 - Decided by: the owner
 
