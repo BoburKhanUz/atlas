@@ -1362,7 +1362,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String candidateVariant(int index) {
-    return 'Candidate $index';
+    return 'Outfit $index';
   }
 
   @override
@@ -1898,7 +1898,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String outfitsChosenAnnounce(int index) {
-    return 'The stylist chose candidate $index';
+    return 'The stylist chose outfit $index';
   }
 
   @override

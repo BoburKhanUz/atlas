@@ -25,9 +25,9 @@ void main() {
   test('the candidate and the stylist’s choice in each language', () {
     final en = messages('en');
     final ru = messages('ru');
-    expect(en['candidateVariant'], 'Candidate {index}');
+    expect(en['candidateVariant'], 'Outfit {index}');
     expect(en['candidateChosen'], 'Stylist’s choice');
-    expect(en['outfitsChosenAnnounce'], 'The stylist chose candidate {index}');
+    expect(en['outfitsChosenAnnounce'], 'The stylist chose outfit {index}');
     expect(ru['candidateVariant'], 'Образ {index}');
     expect(ru['candidateChosen'], 'Выбор стилиста');
     expect(ru['outfitsChosenAnnounce'], 'Стилист выбрал образ {index}');
