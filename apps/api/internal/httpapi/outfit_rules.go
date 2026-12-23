@@ -239,7 +239,7 @@ func OutfitSaveBody(raw []byte) ([]byte, *apierr.Error) {
 	}
 	if isNull(v.members["explanation"]) {
 		out["explanation"] = nil
-	} else if explanation, ok := v.text("explanation", textRule{optional: true, checks: []check{maxLength(outfitExplanationMax, "")}}); ok {
+	} else if explanation, ok := v.text("explanation", textRule{optional: true, dropNUL: true, checks: []check{maxLength(outfitExplanationMax, "")}}); ok {
 		out["explanation"] = explanation
 	}
 	v.boolean(out, "isSaved")
@@ -257,7 +257,7 @@ func OutfitSaveBody(raw []byte) ([]byte, *apierr.Error) {
 				continue
 			}
 			item := map[string]any{}
-			if id, ok := e.text("itemId", textRule{trim: true, checks: []check{minLength(1, ""), maxLength(idMax, "")}}); ok {
+			if id, ok := e.text("itemId", textRule{trim: true, checks: []check{minLength(1, ""), maxLength(idMax, ""), noNUL}}); ok {
 				item["itemId"] = id
 			}
 			if role, ok := e.text("role", textRule{trim: true, checks: []check{minLength(1, ""), maxLength(outfitRoleMax, "")}}); ok {
@@ -300,7 +300,7 @@ func OutfitFeedbackBody(raw []byte) ([]byte, *apierr.Error) {
 	} else {
 		v.report("feedback", msgNotOneOf(feedbackKinds))
 	}
-	if note, ok := v.text("note", textRule{optional: true, trim: true, checks: []check{maxLength(feedbackNoteMax, "")}}); ok {
+	if note, ok := v.text("note", textRule{optional: true, dropNUL: true, trim: true, checks: []check{maxLength(feedbackNoteMax, "")}}); ok {
 		out["note"] = note
 	}
 	return v.result(out)
@@ -328,7 +328,7 @@ func StylistChatBody(raw []byte) ([]byte, *apierr.Error) {
 	}
 	if isNull(v.members["conversationId"]) {
 		out["conversationId"] = nil
-	} else if id, ok := v.text("conversationId", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(idMax, "")}}); ok {
+	} else if id, ok := v.text("conversationId", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(idMax, ""), noNUL}}); ok {
 		out["conversationId"] = id
 	}
 	v.partialWeather(out)

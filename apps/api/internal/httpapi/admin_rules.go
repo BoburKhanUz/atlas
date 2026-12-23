@@ -120,7 +120,7 @@ func AdminUsersQuery(query url.Values) (url.Values, *apierr.Error) {
 		}
 	}
 	out := url.Values{}
-	if search, present := v.text("search", textRule{optional: true, trim: true, checks: []check{minLength(3, msgAdminSearch), maxLength(254, "")}}); present {
+	if search, present := v.text("search", textRule{optional: true, dropNUL: true, trim: true, checks: []check{minLength(3, msgAdminSearch), maxLength(254, "")}}); present {
 		out.Set("search", search)
 	}
 	section := map[string]any{}
@@ -171,10 +171,10 @@ func AdminAuditQuery(query url.Values) (url.Values, *apierr.Error) {
 		}
 	}
 	out := url.Values{}
-	if id, present := v.text("admin", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(64, "")}}); present {
+	if id, present := v.text("admin", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(64, ""), noNUL}}); present {
 		out.Set("admin", id)
 	}
-	if target, present := v.text("target", textRule{optional: true, trim: true, checks: []check{minLength(3, msgAdminSearch), maxLength(254, "")}}); present {
+	if target, present := v.text("target", textRule{optional: true, dropNUL: true, trim: true, checks: []check{minLength(3, msgAdminSearch), maxLength(254, "")}}); present {
 		out.Set("target", strings.ToLower(target))
 	}
 	section := map[string]any{}

@@ -449,8 +449,12 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 	return Created{Upload: accepted}, undo, nil
 }
 
-// truncatedName is name cut to at most limit characters.
+// truncatedName is name cut to at most limit characters, as PostgreSQL
+// text can hold it: valid UTF-8 (a stray byte becomes U+FFFD, as the form's
+// text fields do) without U+0000. A file's own name (filename*) can carry
+// either.
 func truncatedName(name string, limit int) string {
+	name = platform.StripNUL(strings.ToValidUTF8(name, "\uFFFD"))
 	if utf8.RuneCountInString(name) <= limit {
 		return name
 	}

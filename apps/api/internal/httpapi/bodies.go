@@ -515,13 +515,13 @@ func (v *validation) section(name string) (*validation, bool) {
 }
 
 // nullableText reads an optional member that is a string or null into out:
-// trimmed, at most max characters (it may be empty).
+// without U+0000, trimmed, at most max characters (it may be empty).
 func (v *validation) nullableText(out map[string]any, name string, max int) {
 	if isNull(v.members[name]) {
 		out[name] = nil
 		return
 	}
-	if value, present := v.text(name, textRule{optional: true, trim: true, checks: []check{maxLength(max, "")}}); present {
+	if value, present := v.text(name, textRule{optional: true, dropNUL: true, trim: true, checks: []check{maxLength(max, "")}}); present {
 		out[name] = value
 	}
 }
@@ -655,7 +655,10 @@ type textRule struct {
 	optional    bool
 	typeMessage string // for a missing or mistyped member; "" for the validator's own
 	trim        bool
-	checks      []check // all are applied, in order
+	// dropNUL removes U+0000, which PostgreSQL text cannot hold, before the
+	// trim and the checks: for free text (a name, a note, a search).
+	dropNUL bool
+	checks  []check // all are applied, in order
 }
 
 // text reads a string member and applies its rule.
@@ -679,6 +682,9 @@ func (v *validation) text(name string, rule textRule) (value string, present boo
 		v.report(name, msgWrongType("string", kind))
 		return "", false
 	}
+	if rule.dropNUL {
+		value = platform.StripNUL(value)
+	}
 	if rule.trim {
 		value = strings.TrimFunc(value, isJSWhiteSpace)
 	}
@@ -695,6 +701,20 @@ func (v *validation) optionalText(name string, rule textRule) *string {
 		return &value
 	}
 	return nil
+}
+
+// msgIDCharacter is the refusal of an id (or a cursor, which is one) with
+// a character no stored id has.
+const msgIDCharacter = "Identifikatorda ruxsat etilmagan belgi bor."
+
+// noNUL refuses U+0000 in an id: PostgreSQL text cannot hold it, so the
+// lookup would fail (a 500) rather than find nothing. Free text loses the
+// character instead (textRule.dropNUL, or the service that stores it).
+func noNUL(s string) string {
+	if strings.ContainsRune(s, 0) {
+		return msgIDCharacter
+	}
+	return ""
 }
 
 func minLength(n int, message string) check {

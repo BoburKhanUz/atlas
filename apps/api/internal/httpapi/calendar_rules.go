@@ -66,7 +66,7 @@ func CalendarDayBody(raw []byte) ([]byte, *apierr.Error) {
 		return nil, err
 	}
 	out := map[string]any{}
-	if id, ok := v.text("outfitId", textRule{trim: true, checks: []check{minLength(1, ""), maxLength(idMax, "")}}); ok {
+	if id, ok := v.text("outfitId", textRule{trim: true, checks: []check{minLength(1, ""), maxLength(idMax, ""), noNUL}}); ok {
 		out["outfitId"] = id
 	}
 	v.requiredBoolean(out, "worn", msgCalendarWorn)

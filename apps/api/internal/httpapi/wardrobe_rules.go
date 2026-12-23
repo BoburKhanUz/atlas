@@ -79,7 +79,7 @@ func WardrobeListQuery(query url.Values) (url.Values, *apierr.Error) {
 		}
 	}
 	out.Set("limit", strconv.Itoa(limit))
-	if cursor, present := v.text("cursor", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(idMax, "")}}); present {
+	if cursor, present := v.text("cursor", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(idMax, ""), noNUL}}); present {
 		out.Set("cursor", cursor)
 	}
 	if issues := *v.issues; len(issues) > 0 {

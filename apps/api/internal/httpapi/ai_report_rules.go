@@ -12,7 +12,6 @@ import (
 // The report's own messages (docs/plan/R4.md).
 const (
 	msgNoteCharacter       = "Izohda ruxsat etilmagan belgi bor."
-	msgIDCharacter         = "Identifikatorda ruxsat etilmagan belgi bor."
 	msgAnalyzedAtNeeded    = "Rang profili uchun tahlil vaqti (analyzedAt) kerak."
 	msgAnalyzedAtNotWanted = "Tahlil vaqti (analyzedAt) faqat rang profili uchun yuboriladi."
 	analyzedAtMax          = 40
@@ -79,15 +78,6 @@ func AiReportBody(raw []byte) ([]byte, *apierr.Error) {
 
 // noControl refuses a control character other than a line break (NUL, a
 // tab, a carriage return, the C1 controls).
-// noNUL refuses U+0000 in an id: PostgreSQL text cannot hold it, so the
-// lookup would fail rather than find nothing.
-func noNUL(s string) string {
-	if strings.ContainsRune(s, 0) {
-		return msgIDCharacter
-	}
-	return ""
-}
-
 func noControl(s string) string {
 	if strings.IndexFunc(s, func(r rune) bool { return unicode.IsControl(r) && r != '\n' }) >= 0 {
 		return msgNoteCharacter
