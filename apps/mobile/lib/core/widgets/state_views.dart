@@ -127,8 +127,8 @@ class PremiumStateView extends StatelessWidget {
   @override
   Widget build(BuildContext context) => _MessageView(
     glyph: LucideGlyph.gem,
-    iconColor: AtlasColors.accentBright,
-    iconBackground: AtlasColors.accentSoft,
+    iconColor: context.palette.accentVivid,
+    iconBackground: context.palette.accentSoft,
     title: context.l10n.premiumStateTitle,
     message: message,
   );

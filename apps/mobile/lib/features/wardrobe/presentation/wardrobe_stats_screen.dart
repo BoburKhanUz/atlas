@@ -220,15 +220,15 @@ class _BalanceCard extends StatelessWidget {
               key: const Key('stats.premium'),
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 2),
-                  child: LucideIcon(LucideGlyph.gem, size: 20, color: AtlasColors.onAccent),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: LucideIcon(LucideGlyph.gem, size: 20, color: context.palette.onAccent),
                 ),
                 const SizedBox(width: AtlasSpacing.xs),
                 Expanded(
                   child: Text(
                     UserMessages.premiumRequired,
-                    style: text.titleMedium?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700),
+                    style: text.titleMedium?.copyWith(color: context.palette.onAccent, fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
