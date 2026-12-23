@@ -69,9 +69,9 @@ type Queue interface {
 	// does nothing: the request costs the same either way).
 	ResetMail(ctx context.Context, userID string) error
 	// RegisterCodeMailTx queues, inside tx, the making and sending of the
-	// registration code of the code row codeID (B9): the job exists if and
-	// only if tx commits.
-	RegisterCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string) error
+	// registration code of the code row codeID (B9) in lang (B10): the job
+	// exists if and only if tx commits.
+	RegisterCodeMailTx(ctx context.Context, tx pgx.Tx, codeID string, lang i18n.Lang) error
 	// ResetCodeMail queues the making and sending of a password reset code
 	// for the user; userID is "" when the address has no account (the job
 	// then does nothing).

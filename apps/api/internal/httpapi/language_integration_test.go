@@ -7,11 +7,14 @@
 package httpapi_test
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"reflect"
 	"testing"
+	"time"
 
+	"lookly/internal/accounts"
 	"lookly/internal/engine"
 	"lookly/internal/golden"
 	"lookly/internal/i18n"
@@ -316,5 +319,74 @@ func TestTheColourProfilesNotesAreInTheRequestsLanguage(t *testing.T) {
 	shown := a.do(inLanguage(call{method: http.MethodGet, path: profilePath, mobile: true, bearer: m.accessToken}, "en"))
 	if shown.text("disclaimer") != "This is an approximate styling suggestion, not a medical or scientific conclusion. The result depends on the light and the camera." {
 		t.Errorf("shown, in English: %s", shown.text("disclaimer"))
+	}
+}
+
+// TestTheEmailsAreInTheUsersLanguage: a registration code is mailed in
+// the language of its request (there is no account yet); a reset link or
+// code in the account's stored language, whatever the request's.
+func TestTheEmailsAreInTheUsersLanguage(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	english := a.mobileRegister(map[string]any{"language": "en"})
+	plain := a.mobileRegister(nil)
+	a.switchEmailCode(true)
+	ctx := context.Background()
+
+	// Registration: the job carries the request's language.
+	email := a.newEmail()
+	ask := call{path: registerCodePath, mobile: true, body: map[string]any{"email": email}, headers: map[string]string{"Accept-Language": "ru-RU,ru;q=0.9,en;q=0.5"}}
+	a.is(a.do(ask), http.StatusOK, "")
+	job := a.lastJob("register_code_mail")
+	if job["language"] != "ru" {
+		t.Fatalf("job %v", job)
+	}
+	box := &outbox{}
+	if err := a.codeMailer(box).SendRegisterCode(ctx, job["codeId"], i18n.Lang(job["language"]), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	code := codeOf(t, box, email, "Lookly: код подтверждения")
+	if box.messages[0] != accounts.RegisterCodeEmail(email, code, i18n.Russian) {
+		t.Errorf("the Russian code message: %+v", box.messages[0])
+	}
+	// A job queued before B10 has no language: Uzbek.
+	old := &outbox{}
+	if err := a.codeMailer(old).SendRegisterCode(ctx, job["codeId"], "", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	codeOf(t, old, email, "Lookly: tasdiqlash kodi")
+
+	// The reset link: the stored language, not the request's.
+	links := &outbox{}
+	if err := a.mailer(links).Send(ctx, a.userID(english.email), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if len(links.messages) != 1 {
+		t.Fatalf("%d messages", len(links.messages))
+	}
+	link := resetLinkPattern.FindStringSubmatch(links.messages[0].Text)
+	if link == nil || links.messages[0] != accounts.ResetEmail(english.email, link[0], i18n.English) {
+		t.Errorf("the English reset message: %+v", links.messages[0])
+	}
+
+	// The reset code: changed to Russian in the profile, asked in English.
+	a.is(a.do(patchProfile(english, map[string]any{"language": "ru"})), http.StatusOK, "")
+	resetAsk := call{path: resetCodePath, mobile: true, body: map[string]any{"email": english.email}, headers: map[string]string{"Accept-Language": "en"}}
+	a.is(a.do(resetAsk), http.StatusOK, "")
+	codes := &outbox{}
+	if err := a.codeMailer(codes).SendResetCode(ctx, a.lastJob("password_reset_code_mail")["userId"], time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	codeOf(t, codes, english.email, "Lookly: код для сброса пароля")
+
+	// An account without preferences (made before registration created
+	// them) is mailed in Uzbek.
+	a.exec(`DELETE FROM "UserPreferences" WHERE "userId" = $1`, a.userID(plain.email))
+	uz := &outbox{}
+	if err := a.mailer(uz).Send(ctx, a.userID(plain.email), time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if len(uz.messages) != 1 || uz.messages[0].Subject != "Lookly: parolni tiklash" {
+		t.Errorf("without preferences: %+v", uz.messages)
 	}
 }

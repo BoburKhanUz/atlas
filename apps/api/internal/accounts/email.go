@@ -129,10 +129,11 @@ func emailCodeSent(email string) EmailCodeSent {
 	return EmailCodeSent{Email: email, ExpiresIn: EmailCodeTTL, ResendAfter: EmailCodeResend}
 }
 
-// RequestRegisterCode queues a registration code for email. The caller
-// checks that the owner's switch is on; an address that has an account is
-// CONFLICT, as registration answers.
-func (s *Service) RequestRegisterCode(ctx context.Context, email string, c Client) (EmailCodeSent, error) {
+// RequestRegisterCode queues a registration code for email, mailed in lang
+// (the request's: there is no account yet). The caller checks that the
+// owner's switch is on; an address that has an account is CONFLICT, as
+// registration answers.
+func (s *Service) RequestRegisterCode(ctx context.Context, email string, lang i18n.Lang, c Client) (EmailCodeSent, error) {
 	if !s.mailEnabled {
 		return EmailCodeSent{}, apierr.New(apierr.FeatureDisabled)
 	}
@@ -162,7 +163,7 @@ func (s *Service) RequestRegisterCode(ctx context.Context, email string, c Clien
 		if err != nil {
 			return fmt.Errorf("make the code's row: %w", err)
 		}
-		if err := s.queue.RegisterCodeMailTx(ctx, tx, id); err != nil {
+		if err := s.queue.RegisterCodeMailTx(ctx, tx, id, lang); err != nil {
 			return fmt.Errorf("queue the code's mail: %w", err)
 		}
 		return nil

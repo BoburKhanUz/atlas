@@ -28,6 +28,7 @@ import (
 	"lookly/internal/auth"
 	"lookly/internal/dbtest"
 	"lookly/internal/httpapi"
+	"lookly/internal/i18n"
 	"lookly/internal/legal"
 	"lookly/internal/mail"
 )
@@ -930,7 +931,7 @@ func TestTheWorkerMakesALinkAndMailsIt(t *testing.T) {
 	if sent.To != m.email || link == nil {
 		t.Fatalf("message %+v", sent)
 	}
-	if sent != accounts.ResetEmail(m.email, link[0]) {
+	if sent != accounts.ResetEmail(m.email, link[0], i18n.Uzbek) {
 		t.Errorf("the message is not the reset message for its link: %+v", sent)
 	}
 	// Stored: the token's hash, never the token; valid for an hour from now.
@@ -1610,7 +1611,7 @@ func (brokenQueue) ResetMail(context.Context, string) error { return errors.New(
 func (brokenQueue) ResetCodeMail(context.Context, string) error {
 	return errors.New("the queue is closed")
 }
-func (brokenQueue) RegisterCodeMailTx(context.Context, pgx.Tx, string) error {
+func (brokenQueue) RegisterCodeMailTx(context.Context, pgx.Tx, string, i18n.Lang) error {
 	return errors.New("the queue is closed")
 }
 func (brokenQueue) PurgeImagesTx(context.Context, pgx.Tx, string) error {
