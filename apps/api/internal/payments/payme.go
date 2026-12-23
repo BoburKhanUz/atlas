@@ -438,8 +438,9 @@ func (s *Service) paymeCancel(ctx context.Context, p paymeParams) (any, *PaymeEr
 			}
 		case 1:
 			// Cancelled before it was performed: the order is cancelled too
-			// (Payme's protocol: the order cannot be paid afterwards).
-			if err := q.MarkPaymentOrderCancelled(ctx, order.ID); err != nil {
+			// (Payme's protocol: the order cannot be paid afterwards). A paid
+			// order (paid otherwise meanwhile) stays paid.
+			if err := q.MarkPendingPaymentOrderCancelled(ctx, order.ID); err != nil {
 				return fmt.Errorf("payments: cancel the order: %w", err)
 			}
 		}

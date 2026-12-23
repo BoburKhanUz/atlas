@@ -268,6 +268,7 @@ UPDATE "PaymentOrder" SET state = 'cancelled', "cancelledAt" = atlas_now() AT TI
  WHERE id = $1 AND state <> 'cancelled'
 `
 
+// A refund: the order, paid or not, is cancelled.
 func (q *Queries) MarkPaymentOrderCancelled(ctx context.Context, id string) error {
 	_, err := q.db.Exec(ctx, markPaymentOrderCancelled, id)
 	return err
@@ -285,6 +286,18 @@ type MarkPaymentOrderPaidParams struct {
 
 func (q *Queries) MarkPaymentOrderPaid(ctx context.Context, arg MarkPaymentOrderPaidParams) error {
 	_, err := q.db.Exec(ctx, markPaymentOrderPaid, arg.SubscriptionID, arg.ID)
+	return err
+}
+
+const markPendingPaymentOrderCancelled = `-- name: MarkPendingPaymentOrderCancelled :exec
+UPDATE "PaymentOrder" SET state = 'cancelled', "cancelledAt" = atlas_now() AT TIME ZONE 'UTC'
+ WHERE id = $1 AND state = 'pending'
+`
+
+// A transaction cancelled before it was performed: only an order still
+// pending is cancelled; a paid order is never overwritten.
+func (q *Queries) MarkPendingPaymentOrderCancelled(ctx context.Context, id string) error {
+	_, err := q.db.Exec(ctx, markPendingPaymentOrderCancelled, id)
 	return err
 }
 

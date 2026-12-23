@@ -23,7 +23,7 @@ class SubscriptionApi {
   const SubscriptionApi(this._dio, this._serializers);
 
   /// The caller&#39;s Premium, limits and locked features
-  /// What the caller may use now and what Premium would add. While the payments switch is off, nothing is locked and the limits are today&#39;s for everyone.
+  /// What the caller may use now and what Premium would add. While the payments switch is off nothing is locked for anyone; a paid Premium and a trial already running last to their end with their limits, and nobody else is Premium (the server&#39;s own limits).
   ///
   /// Parameters:
   /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation

@@ -6244,13 +6244,13 @@ type RestorePurchasesRequestPlatform string
 
 // RestorePurchasesResponse defines model for RestorePurchasesResponse.
 type RestorePurchasesResponse struct {
-	// Restored Purchases verified and applied (a refunded or ended one is applied too: the entitlement says what it gives).
+	// Restored Purchases that give or extend Premium now.
 	Restored int `json:"restored"`
 
-	// Skipped Purchases skipped: not valid, or another Lookly account's.
+	// Skipped Purchases skipped: not valid, another Lookly account's, or recorded but giving no Premium (a refunded or ended one; the entitlement says what the account has).
 	Skipped int `json:"skipped"`
 
-	// Subscription The caller's Premium (B11). While paymentsEnabled is false nothing differs from before: tier free, today's limits, nothing locked, nothing to sell. It names no price and no website link: the app sells only through its store.
+	// Subscription The caller's Premium (B11). While paymentsEnabled is false nothing is sold and nothing is locked for anyone; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and everyone else is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
 	Subscription SubscriptionEntitlement `json:"subscription"`
 }
 
@@ -6367,7 +6367,7 @@ type StylistUserMessage struct {
 	ReplyState StylistReplyState `json:"replyState"`
 }
 
-// SubscriptionEntitlement The caller's Premium (B11). While paymentsEnabled is false nothing differs from before: tier free, today's limits, nothing locked, nothing to sell. It names no price and no website link: the app sells only through its store.
+// SubscriptionEntitlement The caller's Premium (B11). While paymentsEnabled is false nothing is sold and nothing is locked for anyone; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and everyone else is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
 type SubscriptionEntitlement struct {
 	// AutoRenew A store subscription that will renew by itself.
 	AutoRenew bool `json:"autoRenew"`
@@ -6429,7 +6429,7 @@ type SubscriptionPlan string
 
 // SubscriptionResponse defines model for SubscriptionResponse.
 type SubscriptionResponse struct {
-	// Subscription The caller's Premium (B11). While paymentsEnabled is false nothing differs from before: tier free, today's limits, nothing locked, nothing to sell. It names no price and no website link: the app sells only through its store.
+	// Subscription The caller's Premium (B11). While paymentsEnabled is false nothing is sold and nothing is locked for anyone; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and everyone else is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.
 	Subscription SubscriptionEntitlement `json:"subscription"`
 }
 

@@ -34,8 +34,15 @@ UPDATE "PaymentOrder" SET state = 'paid', "paidAt" = atlas_now() AT TIME ZONE 'U
  WHERE id = sqlc.arg(id) AND state = 'pending';
 
 -- name: MarkPaymentOrderCancelled :exec
+-- A refund: the order, paid or not, is cancelled.
 UPDATE "PaymentOrder" SET state = 'cancelled', "cancelledAt" = atlas_now() AT TIME ZONE 'UTC'
  WHERE id = sqlc.arg(id) AND state <> 'cancelled';
+
+-- name: MarkPendingPaymentOrderCancelled :exec
+-- A transaction cancelled before it was performed: only an order still
+-- pending is cancelled; a paid order is never overwritten.
+UPDATE "PaymentOrder" SET state = 'cancelled', "cancelledAt" = atlas_now() AT TIME ZONE 'UTC'
+ WHERE id = sqlc.arg(id) AND state = 'pending';
 
 -- name: InsertPaymentTransaction :one
 INSERT INTO "PaymentTransaction" (provider, "externalId", "orderId", "amountTiyin", state, "providerTime", "createTime")

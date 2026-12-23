@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -735,8 +736,12 @@ func TestConcurrentUploadsDoNotOverfillAFreeWardrobe(t *testing.T) {
 		})
 	}
 	upload := wardrobe.Upload{UserID: w.user, File: good, FileName: "shirt.png", HintName: "shirt.png", Fields: map[string]string{}}
-	// One upload on one connection: the ninth item.
-	if _, err := uploadsOn(1).Create(context.Background(), upload); err != nil {
+	// One upload on one connection: the ninth item. A deadline: an upload
+	// that waits for a second connection fails here at once instead of
+	// hanging until go test's own timeout.
+	single, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	if _, err := uploadsOn(1).Create(single, upload); err != nil {
 		t.Fatalf("an upload on a pool of one connection: %v", err)
 	}
 	// More at a time than the API lets one user send: the use case itself.
@@ -748,7 +753,7 @@ func TestConcurrentUploadsDoNotOverfillAFreeWardrobe(t *testing.T) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := uploads.Create(context.Background(), upload)
+			_, err := uploads.Create(single, upload)
 			var limit *wardrobe.TierLimitError
 			switch {
 			case err == nil:
@@ -1127,6 +1132,19 @@ func TestPaymeMerchantAPI(t *testing.T) {
 		t.Errorf("the order of a transaction cancelled before the payment: %v", o)
 	}
 	paymeCode(t, a.payme(key, "CheckPerformTransaction", map[string]any{"amount": monthlyTiyin, "account": map[string]any{"order_id": stale}}), -31052)
+
+	// A transaction cancelled before it was performed never touches an
+	// order that is paid (here marked paid behind Payme's back).
+	paid := a.checkout(web, "monthly", "payme").body["order"].(map[string]any)["id"].(string)
+	paymeCode(t, a.payme(key, "CreateTransaction", map[string]any{"id": "pm-6", "time": now, "amount": monthlyTiyin, "account": map[string]any{"order_id": paid}}), 0)
+	a.exec(`UPDATE "PaymentOrder" SET state = 'paid', "paidAt" = now() WHERE id = $1`, paid)
+	paymeCode(t, a.payme(key, "CancelTransaction", map[string]any{"id": "pm-6", "reason": 3}), 0)
+	if o := a.order(web, paid).body["order"].(map[string]any); o["state"] != "paid" {
+		t.Errorf("a paid order after an early cancel of its transaction: %v", o)
+	}
+	if n := query[int](a, `SELECT count(*)::int FROM "PaymentOrder" WHERE id = $1 AND state = 'paid' AND "cancelledAt" IS NULL`, paid); n != 1 {
+		t.Errorf("the paid order was changed")
+	}
 }
 
 // --- the stores ---
@@ -1349,8 +1367,8 @@ func TestAGoogleRefundHolds(t *testing.T) {
 		"platform": "android", "purchases": []any{map[string]any{"productId": "premium", "purchaseToken": "gp-refund"}},
 	}})
 	a.is(restored, http.StatusOK, "")
-	// Applied (Google confirms the purchase), and still refunded.
-	if restored.body["restored"] != 1.0 || restored.body["skipped"] != 0.0 {
+	// Recorded, but it gives no Premium: counted as skipped, not restored.
+	if restored.body["restored"] != 0.0 || restored.body["skipped"] != 1.0 {
 		t.Errorf("restore of a refunded purchase: %s", restored.raw)
 	}
 	tier("after the restore", "free")
@@ -1428,6 +1446,59 @@ func TestAppStorePurchases(t *testing.T) {
 	if e := a.entitlement(m); e["tier"] != "free" || e["state"] != "refunded" {
 		t.Errorf("a replayed purchase undid the refund: %v (%s)", e, again.raw)
 	}
+}
+
+// Apple reverses a refund (REFUND_REVERSED: the transaction without its
+// revocation, signed later, the same expiry): Premium comes back. Google's
+// "a refund holds" rule is Google's alone.
+func TestAnAppleRefundReversedGivesPremiumBack(t *testing.T) {
+	t.Parallel()
+	chain := storestest.NewAppleChain(t, storestest.Options{})
+	a := newAPI(t, apiOptions{apple: chain})
+	a.paymentsOn(a.premiumAdmin())
+	m := a.mobileRegister(nil)
+	user := a.userID(m.email)
+	account := a.entitlement(m)["storeAccountToken"].(string)
+	start := time.Now().Add(-time.Minute)
+	tx := storestest.Transaction(testBundleID, "Sandbox", "uz.lookly.premium.monthly", "2000000333", account, start, start.AddDate(0, 1, 0))
+	a.is(a.do(call{path: "/api/v1/subscription/apple", mobile: true, bearer: m.accessToken, body: map[string]any{"signedTransaction": chain.Sign(t, tx)}}), http.StatusOK, "")
+	notify := func(kind string, transaction map[string]any, signed time.Time) {
+		t.Helper()
+		transaction["signedDate"] = signed.UnixMilli()
+		n := map[string]any{
+			"notificationType": kind, "notificationUUID": platformUUID(kind), "signedDate": signed.UnixMilli(),
+			"data": map[string]any{"bundleId": testBundleID, "environment": "Sandbox", "signedTransactionInfo": chain.Sign(t, transaction)},
+		}
+		body, err := json.Marshal(map[string]any{"signedPayload": chain.Sign(t, n)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if w := a.rawPost(applePath, body, map[string]string{"Content-Type": "application/json"}); w.Code != http.StatusOK {
+			t.Fatalf("%s: %d %s", kind, w.Code, w.Body)
+		}
+	}
+	refunded := maps.Clone(tx)
+	refunded["revocationDate"] = time.Now().UnixMilli()
+	refunded["revocationReason"] = 0
+	notify("REFUND", refunded, time.Now().Add(time.Second))
+	if e := a.entitlement(m); e["tier"] != "free" || e["state"] != "refunded" {
+		t.Fatalf("after the refund: %v", e)
+	}
+	notify("REFUND_REVERSED", maps.Clone(tx), time.Now().Add(2*time.Second))
+	if e := a.entitlement(m); e["tier"] != "premium" || e["state"] != "active" || e["source"] != "app_store" {
+		t.Errorf("after the refund was reversed: %v", e)
+	}
+	if n := query[int](a, `SELECT count(*)::int FROM "SubscriptionEvent" WHERE "userId" = $1 AND kind = 'restored'`, user); n != 1 {
+		t.Errorf("%d restored events after the reversal, want 1", n)
+	}
+}
+
+// platformUUID is a fixed notification id per kind (Apple's are UUIDs).
+func platformUUID(kind string) string {
+	if kind == "REFUND" {
+		return "0f3b1f0e-2222-4c4c-9e9e-0a0a0a0a0a0a"
+	}
+	return "0f3b1f0e-3333-4c4c-9e9e-0a0a0a0a0a0a"
 }
 
 // A store that is not configured refuses its purchases plainly and its

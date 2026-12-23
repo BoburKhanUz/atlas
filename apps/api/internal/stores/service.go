@@ -24,6 +24,10 @@ const (
 	AppleYearlyProduct   = "uz.lookly.premium.yearly"
 )
 
+// appleRefundReversed is the App Store Server Notification V2 type of a
+// refund Apple took back.
+const appleRefundReversed = "REFUND_REVERSED"
+
 // Keeper records the stores' words (subscriptions.Service).
 type Keeper interface {
 	ApplyStoreWord(ctx context.Context, userID string, w subscriptions.StoreWord, restored bool) (premium bool, err error)
@@ -123,9 +127,10 @@ type RestoreItem struct {
 	ProductID, PurchaseToken, SignedTransaction string
 }
 
-// Restore verifies and records each purchase on its own (B11): one that is
-// not valid or is another account's is skipped and counted; the rest are
-// applied. take is called before each store call, since each counts against
+// Restore verifies and records each purchase on its own (B11): applied
+// counts the purchases that give or extend Premium; skipped counts the rest
+// (not valid, another account's, or recorded but giving no Premium, such as
+// a refunded or ended one). take is called before each store call, since each counts against
 // the user's limit; its error, and a store that cannot be reached, end the
 // restore with what was applied so far kept.
 func (s *Service) Restore(ctx context.Context, userID string, ios bool, items []RestoreItem, take func(context.Context) error) (applied, skipped int, err error) {
@@ -136,15 +141,20 @@ func (s *Service) Restore(ctx context.Context, userID string, ios bool, items []
 		if err := take(ctx); err != nil {
 			return applied, skipped, err
 		}
-		var err error
+		var (
+			premium bool
+			err     error
+		)
 		if ios {
-			_, err = s.SubmitApple(ctx, userID, it.SignedTransaction, true)
+			premium, err = s.SubmitApple(ctx, userID, it.SignedTransaction, true)
 		} else {
-			_, err = s.SubmitGoogle(ctx, userID, it.ProductID, it.PurchaseToken, true)
+			premium, err = s.SubmitGoogle(ctx, userID, it.ProductID, it.PurchaseToken, true)
 		}
 		switch {
-		case err == nil:
+		case err == nil && premium:
 			applied++
+		case err == nil:
+			skipped++ // recorded, but it gives no Premium now
 		case errors.Is(err, ErrInvalid), errors.Is(err, subscriptions.ErrPurchaseInUse):
 			skipped++
 			s.log.InfoContext(ctx, "stores: a restored purchase skipped", "error", err)
@@ -314,6 +324,11 @@ func (s *Service) HandleAppleNotification(ctx context.Context, signedPayload str
 	}
 	if err != nil {
 		return err
+	}
+	if n.NotificationType == appleRefundReversed && word.RevokedAt == nil {
+		// Apple took its refund back: the grant comes back.
+		word.RefundReversed = true
+		word.StoreState = "refund_reversed"
 	}
 	_, err = s.applyNotified(ctx, word, t.AppAccountToken, n.NotificationType)
 	return err

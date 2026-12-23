@@ -13,18 +13,18 @@ part 'restore_purchases_response.g.dart';
 ///
 /// Properties:
 /// * [subscription]
-/// * [restored] - Purchases verified and applied (a refunded or ended one is applied too: the entitlement says what it gives).
-/// * [skipped] - Purchases skipped: not valid, or another Lookly account's.
+/// * [restored] - Purchases that give or extend Premium now.
+/// * [skipped] - Purchases skipped: not valid, another Lookly account's, or recorded but giving no Premium (a refunded or ended one; the entitlement says what the account has).
 @BuiltValue()
 abstract class RestorePurchasesResponse implements Built<RestorePurchasesResponse, RestorePurchasesResponseBuilder> {
   @BuiltValueField(wireName: r'subscription')
   SubscriptionEntitlement get subscription;
 
-  /// Purchases verified and applied (a refunded or ended one is applied too: the entitlement says what it gives).
+  /// Purchases that give or extend Premium now.
   @BuiltValueField(wireName: r'restored')
   int get restored;
 
-  /// Purchases skipped: not valid, or another Lookly account's.
+  /// Purchases skipped: not valid, another Lookly account's, or recorded but giving no Premium (a refunded or ended one; the entitlement says what the account has).
   @BuiltValueField(wireName: r'skipped')
   int get skipped;
 

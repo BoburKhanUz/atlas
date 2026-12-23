@@ -9264,7 +9264,7 @@
       "SubscriptionEntitlement": {
         "type": "object",
         "additionalProperties": false,
-        "description": "The caller's Premium (B11). While paymentsEnabled is false nothing differs from before: tier free, today's limits, nothing locked, nothing to sell. It names no price and no website link: the app sells only through its store.",
+        "description": "The caller's Premium (B11). While paymentsEnabled is false nothing is sold and nothing is locked for anyone; a paid Premium and a trial already running last to their end, with Premium's limits (never below the server's own), and everyone else is free with the server's own limits and no wardrobe limit. It names no price and no website link: the app sells only through its store.",
         "required": [
           "paymentsEnabled",
           "tier",
@@ -9498,12 +9498,12 @@
           "restored": {
             "type": "integer",
             "minimum": 0,
-            "description": "Purchases verified and applied (a refunded or ended one is applied too: the entitlement says what it gives)."
+            "description": "Purchases that give or extend Premium now."
           },
           "skipped": {
             "type": "integer",
             "minimum": 0,
-            "description": "Purchases skipped: not valid, or another Lookly account's."
+            "description": "Purchases skipped: not valid, another Lookly account's, or recorded but giving no Premium (a refunded or ended one; the entitlement says what the account has)."
           }
         }
       },
@@ -10512,7 +10512,7 @@
   "info": {
     "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the suggested language, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the suggested language, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked. Every text the server writes for the user (error messages, the outfit engine's explanations, reason labels and refusals, the weather's conditionLabel, the colour profile's disclaimer, the wardrobe upload's failure message) is in the language the request's Accept-Language asks for: uz, en or ru, by RFC 9110 weights and the primary subtag; Uzbek when it asks for none of them or is absent. Codes, statuses and every machine value stay the same in every language. The admin API answers in Uzbek whatever Accept-Language says. The AI's own texts (the stylist, the AI outfit explanation, the analyses) and the legal documents are Uzbek in every language for now (docs/plan/B10.md).",
     "title": "ATLAS API",
-    "version": "0.5.0"
+    "version": "0.5.1"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -22562,7 +22562,7 @@
           }
         ],
         "summary": "The caller's Premium, limits and locked features",
-        "description": "What the caller may use now and what Premium would add. While the payments switch is off, nothing is locked and the limits are today's for everyone.",
+        "description": "What the caller may use now and what Premium would add. While the payments switch is off nothing is locked for anyone; a paid Premium and a trial already running last to their end with their limits, and nobody else is Premium (the server's own limits).",
         "responses": {
           "200": {
             "content": {

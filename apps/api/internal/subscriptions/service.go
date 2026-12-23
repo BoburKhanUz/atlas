@@ -465,6 +465,10 @@ type StoreWord struct {
 	// Lapsed: the store gives no access now although the period has not
 	// ended (on hold, paused): the period is cut at SignedAt.
 	Lapsed bool
+	// RefundReversed: the store took its refund back (Apple's
+	// REFUND_REVERSED): the refunded grant gives Premium again, recorded
+	// as "restored".
+	RefundReversed bool
 }
 
 // ErrPurchaseInUse: the purchase is another user's.
@@ -572,12 +576,15 @@ func applyStore(ctx context.Context, q *store.Queries, userID string, w StoreWor
 		return existing, nil // an older word than the one recorded
 	}
 	revokedAt, autoRenew := w.RevokedAt, w.AutoRenew && w.RevokedAt == nil
-	// A refund holds: a later word about the refunded period (Google keeps
-	// a voided purchase's end in the future, and stamps every word with the
-	// time it was read) gives nothing back. Only a new period, ending past
-	// the refunded one (a renewal or a resubscription), clears it; the
-	// database keeps microseconds, so a minute's margin is "past".
-	if existing.State == "revoked" && w.RevokedAt == nil && !end.After(existing.EndsAt.Add(time.Minute)) {
+	// A Google refund holds: a later word about the refunded period (Google
+	// keeps a voided purchase's end in the future, and stamps every word
+	// with the time it was read) gives nothing back. Only a new period,
+	// ending past the refunded one (a renewal or a resubscription), clears
+	// it; the database keeps microseconds, so a minute's margin is "past".
+	// Not Apple's: Apple signs each word when it is made, so a later word
+	// without the revocation is Apple's own (REFUND_REVERSED gives the
+	// grant back), and an older one is ignored above.
+	if w.Source == GooglePlay && existing.State == "revoked" && w.RevokedAt == nil && !end.After(existing.EndsAt.Add(time.Minute)) {
 		state, revokedAt, autoRenew = "revoked", existing.RevokedAt, false
 	}
 	row, err := q.UpdateStoreSubscription(ctx, store.UpdateStoreSubscriptionParams{
@@ -588,7 +595,7 @@ func applyStore(ctx context.Context, q *store.Queries, userID string, w StoreWor
 	if err != nil {
 		return store.Subscription{}, fmt.Errorf("subscriptions: update the purchase: %w", err)
 	}
-	for _, kind := range storeEvents(existing, row) {
+	for _, kind := range storeEvents(existing, row, w.RefundReversed) {
 		if err := event(ctx, q, row, kind); err != nil {
 			return store.Subscription{}, err
 		}
@@ -597,9 +604,12 @@ func applyStore(ctx context.Context, q *store.Queries, userID string, w StoreWor
 }
 
 // storeEvents are the history entries a store's word makes: what changed.
-func storeEvents(before, after store.Subscription) []string {
+// reversed: the word takes a refund back.
+func storeEvents(before, after store.Subscription, reversed bool) []string {
 	var kinds []string
 	switch {
+	case reversed && before.State == "revoked" && after.State == "active":
+		kinds = append(kinds, "restored")
 	case before.State == "active" && after.State == "revoked":
 		kinds = append(kinds, "refunded")
 	case after.State == "active" && after.EndsAt.After(before.EndsAt):

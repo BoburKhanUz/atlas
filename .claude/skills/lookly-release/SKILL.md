@@ -76,6 +76,15 @@ changing storage each need the owner's go-ahead for that release (CLAUDE.md rule
 - [ ] Both prices saved; the payment ways' keys set on the server; the Apple root file
       with `LOOKLY_APPLE_ROOT_CA_SHA256` taken from apple.com; the owner's go-ahead.
 
+## Turning payments off (B11)
+
+- [ ] Take the Google Play base plans and the App Store products off sale first. The
+      app shows no paywall while the switch is off, but a store can still sell, and a
+      store purchase whose notification names a user still grants Premium, because the
+      store has taken the money (`docs/plan/B11.md`, decision 8).
+- [ ] Then switch payments off: paid Premium and running trials last to their end,
+      nobody else is Premium, and nothing new is sold on the website.
+
 ## After release
 
 - Watch crash reports, server errors, AI cost and quota events daily for the first week.
