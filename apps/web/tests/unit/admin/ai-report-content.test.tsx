@@ -1,5 +1,3 @@
-import { readFileSync } from 'fs'
-import path from 'path'
 import { NextIntlClientProvider } from 'next-intl'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
@@ -7,6 +5,7 @@ import messages from '../../../messages/uz.json'
 import { AiReportContent, AiReportNote, AiReportStatus } from '@/components/admin/ai-report-content'
 import { CONTRAST_LABELS, SEASON_LABELS, SKIN_TONE_LABELS, UNDERTONE_LABELS } from '@/lib/admin/labels'
 import type { AdminAiReportContent } from '@/lib/admin/types'
+import { readMobile, switchLabels } from '../mobile-labels'
 
 // A report's content as Shikoyatlar draws it (docs/plan/R4.md: A report): each kind's parts under their Uzbek names,
 // every text as plain text with its line breaks kept, never HTML, markdown or links.
@@ -146,11 +145,8 @@ describe('the colour profile', () => {
   })
 
   it('the labels are the app’s (apps/mobile ProfileLabels)', () => {
-    const dart = readFileSync(path.resolve(__dirname, '../../../../mobile/lib/features/profile/presentation/profile_labels.dart'), 'utf8')
-    const mapOf = (fn: string) => {
-      const body = dart.slice(dart.indexOf(`static String ${fn}(`), dart.indexOf('}[v]', dart.indexOf(`static String ${fn}(`)))
-      return Object.fromEntries([...body.matchAll(/'([a-z_]+)': '([^']+)'/g)].map((m) => [m[1], m[2]]))
-    }
+    const dart = readMobile('features/profile/presentation/profile_labels.dart')
+    const mapOf = (fn: string) => switchLabels(dart, fn)
     const capital = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.charAt(0).toUpperCase() + v.slice(1)]))
     expect(SEASON_LABELS).toEqual(mapOf('season'))
     expect(UNDERTONE_LABELS).toEqual(capital(mapOf('undertone')))
