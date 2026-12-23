@@ -439,7 +439,13 @@
           },
           "limit": {
             "minimum": 1,
-            "type": "integer"
+            "type": "integer",
+            "description": "The server's own limit; while payments are on (B11), the free tier's."
+          },
+          "premiumLimit": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Premium's limit; present only while payments are on (B11)."
           }
         },
         "required": [
@@ -667,7 +673,10 @@
           "user.deleted",
           "user.card_opened",
           "ai_report.opened",
-          "ai_report.reviewed"
+          "ai_report.reviewed",
+          "user.subscription_viewed",
+          "subscriptions.listed",
+          "user.premium_ended"
         ],
         "description": "An action the audit log records."
       },
@@ -9343,9 +9352,16 @@
             "description": "Features only Premium has now; empty while payments are off."
           },
           "storeAccountToken": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Give it to the store with every purchase: Google Play's obfuscatedAccountId, StoreKit's appAccountToken. A purchase made with another account's token is refused."
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Give it to the store with every purchase: Google Play's obfuscatedAccountId, StoreKit's appAccountToken. A purchase made with another account's token is refused. Null while payments are off and the account has none yet (it is made at the first read while payments are on)."
           },
           "storeProducts": {
             "$ref": "#/components/schemas/StoreProducts"
@@ -10391,6 +10407,21 @@
         "properties": {
           "subscription": {
             "$ref": "#/components/schemas/AdminUserSubscription"
+          }
+        }
+      },
+      "AdminEndPremiumRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "reason"
+        ],
+        "properties": {
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Why the Premium is ended (for example, the Click or Payme refund made outside the system); trimmed, then 1 to 500 characters. Kept in the audit log."
           }
         }
       }
@@ -24334,7 +24365,7 @@
         ],
         "x-admin-role": "admin",
         "summary": "The grants of Premium, newest change first, 25 a page",
-        "description": "Every trial, website payment and store subscription with whose it is. Either role.",
+        "description": "Every trial, website payment and store subscription with whose it is. Either role. Each read is audited (subscriptions.listed) with its filters.",
         "responses": {
           "200": {
             "content": {
@@ -24432,7 +24463,7 @@
         ],
         "x-admin-role": "admin",
         "summary": "A user's Premium and its history",
-        "description": "The user card's Obuna section: the state and the latest 50 events. Either role.",
+        "description": "The user card's Obuna section: the state and the latest 50 events. Either role. Each read is audited (user.subscription_viewed), as opening the card.",
         "responses": {
           "200": {
             "content": {
@@ -24510,6 +24541,169 @@
             }
           }
         ]
+      }
+    },
+    "/api/admin/v1/users/{id}/subscription/end": {
+      "post": {
+        "description": "A Super Admin ends the user's website-paid Premium now (a Click or Payme refund made outside the system): every Click or Payme grant that gives Premium now or later is taken back (event revoked). A store subscription is refunded through its store and is not touched. CONFLICT when the user holds no website-paid Premium. Audited (user.premium_ended) with the reason. Counts with block, unblock and delete against the 30 an hour per admin.",
+        "operationId": "endAdminUserPremium",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 64,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminEndPremiumRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminUserSubscriptionResponse"
+                }
+              }
+            },
+            "description": "The user's Obuna section after the change"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN (an Admin; a Super Admin's action)",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT (no website-paid Premium to end)",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: RATE_LIMITED",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [
+          {
+            "adminCookie": []
+          }
+        ],
+        "summary": "End a user's website-paid Premium",
+        "tags": [
+          "admin"
+        ],
+        "x-admin-role": "super_admin"
       }
     }
   },

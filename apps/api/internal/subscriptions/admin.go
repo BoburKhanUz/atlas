@@ -65,3 +65,26 @@ func (s *Service) AdminUser(ctx context.Context, userID string) (Status, []Event
 	}
 	return st, events, nil
 }
+
+// EndWebsitePremium takes back every website-paid grant (Click, Payme) of
+// the user that gives Premium now or later: a Super Admin's action after a
+// refund made outside the system. ended is how many; a store subscription
+// is the store's to refund and is not touched. The caller holds the user's
+// lock.
+func EndWebsitePremium(ctx context.Context, q *store.Queries, userID string) (ended int, err error) {
+	rows, err := q.RunningWebsiteSubscriptionsOfUser(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("subscriptions: the website's grants: %w", err)
+	}
+	for _, row := range rows {
+		revoked, err := q.RevokeSubscription(ctx, row.ID)
+		if err != nil {
+			return ended, fmt.Errorf("subscriptions: take back %s: %w", row.ID, err)
+		}
+		if err := event(ctx, q, revoked, "revoked"); err != nil {
+			return ended, err
+		}
+		ended++
+	}
+	return ended, nil
+}

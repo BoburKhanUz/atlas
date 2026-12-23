@@ -164,6 +164,52 @@ func (q *Queries) RevokeSubscription(ctx context.Context, id string) (Subscripti
 	return i, err
 }
 
+const runningWebsiteSubscriptionsOfUser = `-- name: RunningWebsiteSubscriptionsOfUser :many
+SELECT id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "productId", "storeState", "storeSignedAt", "revokedAt", "createdAt", "updatedAt" FROM "Subscription"
+ WHERE "userId" = $1::text AND source IN ('click', 'payme') AND state = 'active'
+   AND "endsAt" > (atlas_now() AT TIME ZONE 'UTC')
+ ORDER BY "startsAt", id
+   FOR UPDATE
+`
+
+// The user's website-paid grants (Click, Payme) that give Premium now or
+// later, locked until the transaction ends.
+func (q *Queries) RunningWebsiteSubscriptionsOfUser(ctx context.Context, userID string) ([]Subscription, error) {
+	rows, err := q.db.Query(ctx, runningWebsiteSubscriptionsOfUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Subscription
+	for rows.Next() {
+		var i Subscription
+		if err := rows.Scan(
+			&i.ID,
+			&i.UserId,
+			&i.Source,
+			&i.Plan,
+			&i.State,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.AutoRenew,
+			&i.ExternalId,
+			&i.ProductId,
+			&i.StoreState,
+			&i.StoreSignedAt,
+			&i.RevokedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const storeTokenOfUser = `-- name: StoreTokenOfUser :one
 SELECT "storeToken" FROM "SubscriptionAccount" WHERE "userId" = $1::text
 `
@@ -374,6 +420,18 @@ func (q *Queries) UpdateStoreSubscription(ctx context.Context, arg UpdateStoreSu
 		&i.UpdatedAt,
 	)
 	return i, err
+}
+
+const userHadTrial = `-- name: UserHadTrial :one
+SELECT EXISTS (SELECT 1 FROM "Subscription" WHERE "userId" = $1::text AND source = 'trial')::boolean AS had
+`
+
+// Whether the account had its trial (however many grants it has since).
+func (q *Queries) UserHadTrial(ctx context.Context, userID string) (bool, error) {
+	row := q.db.QueryRow(ctx, userHadTrial, userID)
+	var had bool
+	err := row.Scan(&had)
+	return had, err
 }
 
 const userIsPremium = `-- name: UserIsPremium :one

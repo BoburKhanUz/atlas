@@ -112,9 +112,13 @@ func nullableOf[T any, U any](v *U, f func(U) T) nullable.Nullable[T] {
 }
 
 func entitlementBody(e subscriptions.Entitlement) (contract.SubscriptionEntitlement, error) {
-	token, err := uuidOf(e.StoreToken)
-	if err != nil {
-		return contract.SubscriptionEntitlement{}, err
+	token := nullable.NewNullNullable[openapi_types.UUID]()
+	if e.StoreToken != "" {
+		u, err := uuidOf(e.StoreToken)
+		if err != nil {
+			return contract.SubscriptionEntitlement{}, err
+		}
+		token = nullable.NewNullableWithValue(u)
 	}
 	st := e.Status
 	tier := contract.SubscriptionEntitlementTier("free")
@@ -518,6 +522,20 @@ func (s *Server) ListAdminSubscriptions(ctx context.Context, request contract.Li
 	if request.Params.State != nil {
 		state = text(string(*request.Params.State))
 	}
+	who, err := s.adminSignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	filters := map[string]any{"page": page, "source": nil, "state": nil}
+	if source != nil {
+		filters["source"] = *source
+	}
+	if state != nil {
+		filters["state"] = *state
+	}
+	if err := s.s.Admin.Service.SubscriptionsListed(ctx, who, filters); err != nil {
+		return nil, err
+	}
 	rows, total, err := s.s.Subscriptions.AdminList(ctx, source, state, page)
 	if err != nil {
 		return nil, err
@@ -535,14 +553,49 @@ func (s *Server) ListAdminSubscriptions(ctx context.Context, request contract.Li
 	return out, nil
 }
 
-// GetAdminUserSubscription: the user card's Obuna section.
+// GetAdminUserSubscription: the user card's Obuna section (audited).
 func (s *Server) GetAdminUserSubscription(ctx context.Context, request contract.GetAdminUserSubscriptionRequestObject) (contract.GetAdminUserSubscriptionResponseObject, error) {
-	st, events, err := s.s.Subscriptions.AdminUser(ctx, request.Id)
-	if errors.Is(err, subscriptions.ErrNoUser) {
-		return nil, apierr.New(apierr.NotFound)
-	}
+	who, err := s.adminSignedIn(ctx)
 	if err != nil {
 		return nil, err
+	}
+	if err := s.s.Admin.Service.UserSubscriptionViewed(ctx, who, request.Id); err != nil {
+		return nil, err
+	}
+	body, err := s.adminUserSubscription(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	return contract.GetAdminUserSubscription200JSONResponse{Subscription: body}, nil
+}
+
+// EndAdminUserPremium: a Super Admin ends the user's website-paid Premium.
+func (s *Server) EndAdminUserPremium(ctx context.Context, request contract.EndAdminUserPremiumRequestObject) (contract.EndAdminUserPremiumResponseObject, error) {
+	who, err := s.adminSignedIn(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if request.Body == nil {
+		return nil, errors.New("end premium: the gate's body rule left no body")
+	}
+	if err := s.s.AdminUsers.EndPremium(ctx, who, request.Id, request.Body.Reason); err != nil {
+		return nil, err
+	}
+	body, err := s.adminUserSubscription(ctx, request.Id)
+	if err != nil {
+		return nil, err
+	}
+	return contract.EndAdminUserPremium200JSONResponse{Subscription: body}, nil
+}
+
+// adminUserSubscription is the user card's Obuna section.
+func (s *Server) adminUserSubscription(ctx context.Context, userID string) (contract.AdminUserSubscription, error) {
+	st, events, err := s.s.Subscriptions.AdminUser(ctx, userID)
+	if errors.Is(err, subscriptions.ErrNoUser) {
+		return contract.AdminUserSubscription{}, apierr.New(apierr.NotFound)
+	}
+	if err != nil {
+		return contract.AdminUserSubscription{}, err
 	}
 	body := contract.AdminUserSubscription{
 		Premium: st.Premium, State: contract.SubscriptionState(st.State), AutoRenew: st.AutoRenew, TrialUsed: st.TrialUsed,
@@ -557,5 +610,5 @@ func (s *Server) GetAdminUserSubscription(ctx context.Context, request contract.
 			EndsAt: nullableOf(e.EndsAt, func(v time.Time) time.Time { return v.UTC() }),
 		})
 	}
-	return contract.GetAdminUserSubscription200JSONResponse{Subscription: body}, nil
+	return body, nil
 }

@@ -443,28 +443,31 @@ func (e AdminAppReleaseStatus) Valid() bool {
 
 // Defines values for AdminAuditAction.
 const (
-	Admin2faReset         AdminAuditAction = "admin.2fa_reset"
-	Admin2faSet           AdminAuditAction = "admin.2fa_set"
-	AdminAdded            AdminAuditAction = "admin.added"
-	AdminCreatedByCommand AdminAuditAction = "admin.created_by_command"
-	AdminDisabled         AdminAuditAction = "admin.disabled"
-	AdminEnabled          AdminAuditAction = "admin.enabled"
-	AdminInviteAccepted   AdminAuditAction = "admin.invite_accepted"
-	AdminInviteResent     AdminAuditAction = "admin.invite_resent"
-	AdminPasswordChanged  AdminAuditAction = "admin.password_changed"
-	AdminResetByCommand   AdminAuditAction = "admin.reset_by_command"
-	AdminRoleChanged      AdminAuditAction = "admin.role_changed"
-	AdminSignInFailed     AdminAuditAction = "admin.sign_in_failed"
-	AdminSignedIn         AdminAuditAction = "admin.signed_in"
-	AdminSignedOut        AdminAuditAction = "admin.signed_out"
-	AiBudgetWarningSent   AdminAuditAction = "ai.budget_warning_sent"
-	AiReportOpened        AdminAuditAction = "ai_report.opened"
-	AiReportReviewed      AdminAuditAction = "ai_report.reviewed"
-	SettingChanged        AdminAuditAction = "setting.changed"
-	UserBlocked           AdminAuditAction = "user.blocked"
-	UserCardOpened        AdminAuditAction = "user.card_opened"
-	UserDeleted           AdminAuditAction = "user.deleted"
-	UserUnblocked         AdminAuditAction = "user.unblocked"
+	Admin2faReset          AdminAuditAction = "admin.2fa_reset"
+	Admin2faSet            AdminAuditAction = "admin.2fa_set"
+	AdminAdded             AdminAuditAction = "admin.added"
+	AdminCreatedByCommand  AdminAuditAction = "admin.created_by_command"
+	AdminDisabled          AdminAuditAction = "admin.disabled"
+	AdminEnabled           AdminAuditAction = "admin.enabled"
+	AdminInviteAccepted    AdminAuditAction = "admin.invite_accepted"
+	AdminInviteResent      AdminAuditAction = "admin.invite_resent"
+	AdminPasswordChanged   AdminAuditAction = "admin.password_changed"
+	AdminResetByCommand    AdminAuditAction = "admin.reset_by_command"
+	AdminRoleChanged       AdminAuditAction = "admin.role_changed"
+	AdminSignInFailed      AdminAuditAction = "admin.sign_in_failed"
+	AdminSignedIn          AdminAuditAction = "admin.signed_in"
+	AdminSignedOut         AdminAuditAction = "admin.signed_out"
+	AiBudgetWarningSent    AdminAuditAction = "ai.budget_warning_sent"
+	AiReportOpened         AdminAuditAction = "ai_report.opened"
+	AiReportReviewed       AdminAuditAction = "ai_report.reviewed"
+	SettingChanged         AdminAuditAction = "setting.changed"
+	SubscriptionsListed    AdminAuditAction = "subscriptions.listed"
+	UserBlocked            AdminAuditAction = "user.blocked"
+	UserCardOpened         AdminAuditAction = "user.card_opened"
+	UserDeleted            AdminAuditAction = "user.deleted"
+	UserPremiumEnded       AdminAuditAction = "user.premium_ended"
+	UserSubscriptionViewed AdminAuditAction = "user.subscription_viewed"
+	UserUnblocked          AdminAuditAction = "user.unblocked"
 )
 
 // Valid indicates whether the value is a known member of the AdminAuditAction enum.
@@ -506,11 +509,17 @@ func (e AdminAuditAction) Valid() bool {
 		return true
 	case SettingChanged:
 		return true
+	case SubscriptionsListed:
+		return true
 	case UserBlocked:
 		return true
 	case UserCardOpened:
 		return true
 	case UserDeleted:
+		return true
+	case UserPremiumEnded:
+		return true
+	case UserSubscriptionViewed:
 		return true
 	case UserUnblocked:
 		return true
@@ -3660,7 +3669,12 @@ type AdminAiLatencyFeature string
 // AdminAiLimit defines model for AdminAiLimit.
 type AdminAiLimit struct {
 	Feature AdminAiLimitFeature `json:"feature"`
-	Limit   int                 `json:"limit"`
+
+	// Limit The server's own limit; while payments are on (B11), the free tier's.
+	Limit int `json:"limit"`
+
+	// PremiumLimit Premium's limit; present only while payments are on (B11).
+	PremiumLimit *int `json:"premiumLimit,omitempty"`
 }
 
 // AdminAiLimitFeature defines model for AdminAiLimit.Feature.
@@ -4273,6 +4287,12 @@ type AdminDeleteUserRequest struct {
 
 	// Email The user's e-mail, typed by the Super Admin to confirm (any case); for an account without an e-mail (phone sign-in, B9), its phone number in any usual form (+998 90 123 45 67).
 	Email string `json:"email"`
+}
+
+// AdminEndPremiumRequest defines model for AdminEndPremiumRequest.
+type AdminEndPremiumRequest struct {
+	// Reason Why the Premium is ended (for example, the Click or Payme refund made outside the system); trimmed, then 1 to 500 characters. Kept in the audit log.
+	Reason string `json:"reason"`
 }
 
 // AdminEnrolment The authenticator to add at the first sign-in: the text key and the otpauth URI the QR code shows
@@ -6327,8 +6347,8 @@ type SubscriptionEntitlement struct {
 	// State none: never had Premium; trial: in the free trial; active: paid Premium running; expired: the last Premium ended by time; refunded: the last Premium was taken back (a refund or the store's revocation).
 	State SubscriptionState `json:"state"`
 
-	// StoreAccountToken Give it to the store with every purchase: Google Play's obfuscatedAccountId, StoreKit's appAccountToken. A purchase made with another account's token is refused.
-	StoreAccountToken openapi_types.UUID `json:"storeAccountToken"`
+	// StoreAccountToken Give it to the store with every purchase: Google Play's obfuscatedAccountId, StoreKit's appAccountToken. A purchase made with another account's token is refused. Null while payments are off and the account has none yet (it is made at the first read while payments are on).
+	StoreAccountToken nullable.Nullable[openapi_types.UUID] `json:"storeAccountToken"`
 
 	// StoreProducts The store products the app sells Premium as (set up in the stores' consoles with these ids).
 	StoreProducts StoreProducts               `json:"storeProducts"`
@@ -6883,6 +6903,9 @@ type BlockAdminUserJSONRequestBody = AdminBlockRequest
 // DeleteAdminUserJSONRequestBody defines body for DeleteAdminUser for application/json ContentType.
 type DeleteAdminUserJSONRequestBody = AdminDeleteUserRequest
 
+// EndAdminUserPremiumJSONRequestBody defines body for EndAdminUserPremium for application/json ContentType.
+type EndAdminUserPremiumJSONRequestBody = AdminEndPremiumRequest
+
 // ReportAiContentJSONRequestBody defines body for ReportAiContent for application/json ContentType.
 type ReportAiContentJSONRequestBody = AiReportRequest
 
@@ -7345,6 +7368,9 @@ type ServerInterface interface {
 	// GetAdminUserSubscription A user's Premium and its history
 	// (GET /api/admin/v1/users/{id}/subscription)
 	GetAdminUserSubscription(w http.ResponseWriter, r *http.Request, id string)
+	// EndAdminUserPremium End a user's website-paid Premium
+	// (POST /api/admin/v1/users/{id}/subscription/end)
+	EndAdminUserPremium(w http.ResponseWriter, r *http.Request, id string)
 	// UnblockAdminUser Unblock a user
 	// (POST /api/admin/v1/users/{id}/unblock)
 	UnblockAdminUser(w http.ResponseWriter, r *http.Request, id string)
@@ -8597,6 +8623,32 @@ func (siw *ServerInterfaceWrapper) GetAdminUserSubscription(w http.ResponseWrite
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAdminUserSubscription(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// EndAdminUserPremium operation middleware
+func (siw *ServerInterfaceWrapper) EndAdminUserPremium(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.EndAdminUserPremium(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10272,6 +10324,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/api/admin/v1/payments/features", wrapper.PutAdminPaymentsFeatures)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/subscriptions", wrapper.ListAdminSubscriptions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users/{id}/subscription", wrapper.GetAdminUserSubscription)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/users/{id}/subscription/end", wrapper.EndAdminUserPremium)
 
 	return m
 }
@@ -14499,6 +14552,151 @@ func (response GetAdminUserSubscription404JSONResponse) VisitGetAdminUserSubscri
 type GetAdminUserSubscription500JSONResponse ErrorResponse
 
 func (response GetAdminUserSubscription500JSONResponse) VisitGetAdminUserSubscriptionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndAdminUserPremiumRequestObject struct {
+	Id   string `json:"id"`
+	Body *EndAdminUserPremiumJSONRequestBody
+}
+
+type EndAdminUserPremiumResponseObject interface {
+	VisitEndAdminUserPremiumResponse(w http.ResponseWriter) error
+}
+
+type EndAdminUserPremium200JSONResponse AdminUserSubscriptionResponse
+
+func (response EndAdminUserPremium200JSONResponse) VisitEndAdminUserPremiumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndAdminUserPremium400JSONResponse ErrorResponse
+
+func (response EndAdminUserPremium400JSONResponse) VisitEndAdminUserPremiumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndAdminUserPremium401JSONResponse ErrorResponse
+
+func (response EndAdminUserPremium401JSONResponse) VisitEndAdminUserPremiumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndAdminUserPremium403JSONResponse ErrorResponse
+
+func (response EndAdminUserPremium403JSONResponse) VisitEndAdminUserPremiumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndAdminUserPremium404JSONResponse ErrorResponse
+
+func (response EndAdminUserPremium404JSONResponse) VisitEndAdminUserPremiumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndAdminUserPremium409JSONResponse ErrorResponse
+
+func (response EndAdminUserPremium409JSONResponse) VisitEndAdminUserPremiumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndAdminUserPremium413JSONResponse ErrorResponse
+
+func (response EndAdminUserPremium413JSONResponse) VisitEndAdminUserPremiumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndAdminUserPremium429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type EndAdminUserPremium429JSONResponse struct {
+	Body    ErrorResponse
+	Headers EndAdminUserPremium429ResponseHeaders
+}
+
+func (response EndAdminUserPremium429JSONResponse) VisitEndAdminUserPremiumResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type EndAdminUserPremium500JSONResponse ErrorResponse
+
+func (response EndAdminUserPremium500JSONResponse) VisitEndAdminUserPremiumResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -22965,6 +23163,9 @@ type StrictServerInterface interface {
 	// GetAdminUserSubscription A user's Premium and its history
 	// (GET /api/admin/v1/users/{id}/subscription)
 	GetAdminUserSubscription(ctx context.Context, request GetAdminUserSubscriptionRequestObject) (GetAdminUserSubscriptionResponseObject, error)
+	// EndAdminUserPremium End a user's website-paid Premium
+	// (POST /api/admin/v1/users/{id}/subscription/end)
+	EndAdminUserPremium(ctx context.Context, request EndAdminUserPremiumRequestObject) (EndAdminUserPremiumResponseObject, error)
 	// UnblockAdminUser Unblock a user
 	// (POST /api/admin/v1/users/{id}/unblock)
 	UnblockAdminUser(ctx context.Context, request UnblockAdminUserRequestObject) (UnblockAdminUserResponseObject, error)
@@ -24404,6 +24605,39 @@ func (sh *strictHandler) GetAdminUserSubscription(w http.ResponseWriter, r *http
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAdminUserSubscriptionResponseObject); ok {
 		if err := validResponse.VisitGetAdminUserSubscriptionResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// EndAdminUserPremium operation middleware
+func (sh *strictHandler) EndAdminUserPremium(w http.ResponseWriter, r *http.Request, id string) {
+	var request EndAdminUserPremiumRequestObject
+
+	request.Id = id
+
+	var body EndAdminUserPremiumJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.EndAdminUserPremium(ctx, request.(EndAdminUserPremiumRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "EndAdminUserPremium")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(EndAdminUserPremiumResponseObject); ok {
+		if err := validResponse.VisitEndAdminUserPremiumResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

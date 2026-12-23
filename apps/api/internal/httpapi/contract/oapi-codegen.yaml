@@ -136,3 +136,4 @@ output-options:
     - putAdminPaymentsFeatures
     - listAdminSubscriptions
     - getAdminUserSubscription
+    - endAdminUserPremium

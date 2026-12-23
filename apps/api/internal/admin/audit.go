@@ -24,6 +24,7 @@ func AuditActions() []string {
 		ActionBudgetWarningSent, ActionSettingChanged,
 		ActionUserBlocked, ActionUserUnblocked, ActionUserDeleted, ActionUserCardOpened,
 		ActionAiReportOpened, ActionAiReportReviewed,
+		ActionUserSubscriptionViewed, ActionSubscriptionsListed, ActionUserPremiumEnded,
 	}
 }
 

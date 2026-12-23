@@ -248,6 +248,22 @@ func AdminBlockBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
+// msgPremiumEndReason: the reason of an ended Premium is required.
+const msgPremiumEndReason = "Sababini yozing (500 belgigacha)"
+
+// AdminEndPremiumBody is the body of POST
+// /api/admin/v1/users/{id}/subscription/end: the reason, trimmed, 1 to
+// admin.MaxPremiumEndReason characters.
+func AdminEndPremiumBody(raw []byte) ([]byte, *apierr.Error) {
+	v, err := readObject(raw)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{}
+	out["reason"], _ = v.text("reason", textRule{typeMessage: msgPremiumEndReason, trim: true, checks: []check{minLength(1, msgPremiumEndReason), maxLength(admin.MaxPremiumEndReason, msgPremiumEndReason)}})
+	return v.result(out)
+}
+
 // AdminRoleBody is the body of POST /api/admin/v1/admins/{id}/role: the
 // new role.
 func AdminRoleBody(raw []byte) ([]byte, *apierr.Error) {

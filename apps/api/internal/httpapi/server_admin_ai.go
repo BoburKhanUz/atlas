@@ -71,7 +71,7 @@ func (s *Server) GetAdminAiCentre(ctx context.Context, request contract.GetAdmin
 		out.Settings.Keys = append(out.Settings.Keys, contract.AdminAiKey{Provider: k.Provider, Set: k.Set})
 	}
 	for _, l := range c.Settings.DailyLimits {
-		out.Settings.DailyLimits = append(out.Settings.DailyLimits, contract.AdminAiLimit{Feature: contract.AdminAiLimitFeature(l.Feature), Limit: l.Limit})
+		out.Settings.DailyLimits = append(out.Settings.DailyLimits, contract.AdminAiLimit{Feature: contract.AdminAiLimitFeature(l.Feature), Limit: l.Limit, PremiumLimit: l.Premium})
 	}
 	return contract.GetAdminAiCentre200JSONResponse(out), nil
 }

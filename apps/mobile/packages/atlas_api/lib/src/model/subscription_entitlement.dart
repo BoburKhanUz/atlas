@@ -31,7 +31,7 @@ part 'subscription_entitlement.g.dart';
 /// * [premiumLimits]
 /// * [lockedFeatures] - Features the caller cannot use now (each refused with PREMIUM_REQUIRED or, for the wardrobe, WARDROBE_LIMIT_REACHED).
 /// * [premiumFeatures] - Features only Premium has now; empty while payments are off.
-/// * [storeAccountToken] - Give it to the store with every purchase: Google Play's obfuscatedAccountId, StoreKit's appAccountToken. A purchase made with another account's token is refused.
+/// * [storeAccountToken]
 /// * [storeProducts]
 @BuiltValue()
 abstract class SubscriptionEntitlement implements Built<SubscriptionEntitlement, SubscriptionEntitlementBuilder> {
@@ -84,9 +84,8 @@ abstract class SubscriptionEntitlement implements Built<SubscriptionEntitlement,
   @BuiltValueField(wireName: r'premiumFeatures')
   BuiltList<PremiumFeature> get premiumFeatures;
 
-  /// Give it to the store with every purchase: Google Play's obfuscatedAccountId, StoreKit's appAccountToken. A purchase made with another account's token is refused.
   @BuiltValueField(wireName: r'storeAccountToken')
-  String get storeAccountToken;
+  String? get storeAccountToken;
 
   @BuiltValueField(wireName: r'storeProducts')
   StoreProducts get storeProducts;
@@ -155,7 +154,9 @@ class _$SubscriptionEntitlementSerializer implements PrimitiveSerializer<Subscri
       specifiedType: const FullType(BuiltList, [FullType(PremiumFeature)]),
     );
     yield r'storeAccountToken';
-    yield serializers.serialize(object.storeAccountToken, specifiedType: const FullType(String));
+    yield object.storeAccountToken == null
+        ? null
+        : serializers.serialize(object.storeAccountToken, specifiedType: const FullType.nullable(String));
     yield r'storeProducts';
     yield serializers.serialize(object.storeProducts, specifiedType: const FullType(StoreProducts));
   }
@@ -262,7 +263,8 @@ class _$SubscriptionEntitlementSerializer implements PrimitiveSerializer<Subscri
           result.premiumFeatures.replace(valueDes);
           break;
         case r'storeAccountToken':
-          final valueDes = serializers.deserialize(value, specifiedType: const FullType(String)) as String;
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
+          if (valueDes == null) continue;
           result.storeAccountToken = valueDes;
           break;
         case r'storeProducts':

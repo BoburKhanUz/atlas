@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strconv"
 	"strings"
 
@@ -309,6 +310,12 @@ func (s *Service) paymeCreate(ctx context.Context, p paymeParams) (any, *PaymeEr
 		} else if !errors.Is(err, pgx.ErrNoRows) {
 			return err
 		}
+		// Payme's own time of the transaction past the timeout: it can no
+		// longer be performed, so it is not created.
+		if now-*p.Time > paymeTimeout.Milliseconds() {
+			perr = paymeError(paymeCannotPerform, "")
+			return nil
+		}
 		tx, err = q.InsertPaymentTransaction(ctx, store.InsertPaymentTransactionParams{
 			Provider: Payme, ExternalID: p.ID, OrderID: order.ID, AmountTiyin: amount, ProviderTime: p.Time, CreateTime: now,
 		})
@@ -423,10 +430,17 @@ func (s *Service) paymeCancel(ctx context.Context, p paymeParams) (any, *PaymeEr
 		if err != nil {
 			return err
 		}
-		if tx.State == 2 {
+		switch tx.State {
+		case 2:
 			// A refund after the payment: the Premium it gave is taken back.
 			if err := refund(ctx, q, order); err != nil {
 				return err
+			}
+		case 1:
+			// Cancelled before it was performed: the order is cancelled too
+			// (Payme's protocol: the order cannot be paid afterwards).
+			if err := q.MarkPaymentOrderCancelled(ctx, order.ID); err != nil {
+				return fmt.Errorf("payments: cancel the order: %w", err)
 			}
 		}
 		result = map[string]any{"transaction": strconv.FormatInt(done.ID, 10), "cancel_time": now, "state": done.State}

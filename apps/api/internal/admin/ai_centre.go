@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/ai"
+	"lookly/internal/appsettings"
 	"lookly/internal/config"
 	"lookly/internal/platform"
 	"lookly/internal/quota"
@@ -134,7 +135,10 @@ type PromptVersions struct {
 // AILimit is a part's calls per user and Tashkent day.
 type AILimit struct {
 	Feature ai.Feature
+	// Limit is the server's own limit, or while payments are on the free
+	// tier's; Premium is Premium's then (nil while payments are off).
 	Limit   int
+	Premium *int
 }
 
 // AISettings are the server's AI settings as the AI centre shows them.
@@ -202,6 +206,9 @@ type AICentre struct {
 // Budgets reads the monthly AI budget (*appsettings.Service).
 type Budgets interface {
 	MonthlyAIBudget(ctx context.Context) (*int, error)
+	// Policy is the app's policy as stored: its Billing gives the tiers'
+	// limits while payments are on (B11).
+	Policy(ctx context.Context) (appsettings.Policy, error)
 }
 
 // AICentreService computes the AI centre.
@@ -237,6 +244,19 @@ func (s *AICentreService) Read(ctx context.Context, period string) (AICentre, er
 		return AICentre{}, err
 	}
 	out := AICentre{Period: period, Settings: s.settings}
+	policy, err := s.budgets.Policy(ctx)
+	if err != nil {
+		return AICentre{}, err
+	}
+	if b := policy.Billing; b.Enabled {
+		// The tiers' limits hold while payments are on (B11).
+		limits := make([]AILimit, 0, len(s.settings.DailyLimits))
+		for _, l := range s.settings.DailyLimits {
+			premium := b.Limit(appsettings.TierPremium, string(l.Feature))
+			limits = append(limits, AILimit{Feature: l.Feature, Limit: b.Limit(appsettings.TierFree, string(l.Feature)), Premium: &premium})
+		}
+		out.Settings.DailyLimits = limits
+	}
 	err = snapshot(ctx, s.pool, func(q *store.Queries, now time.Time) error {
 		w := windowOf(now, days)
 		out.From, out.To = w.from, w.now

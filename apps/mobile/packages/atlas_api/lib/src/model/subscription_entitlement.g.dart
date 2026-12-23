@@ -146,7 +146,7 @@ class _$SubscriptionEntitlement extends SubscriptionEntitlement {
   @override
   final BuiltList<PremiumFeature> premiumFeatures;
   @override
-  final String storeAccountToken;
+  final String? storeAccountToken;
   @override
   final StoreProducts storeProducts;
 
@@ -167,7 +167,7 @@ class _$SubscriptionEntitlement extends SubscriptionEntitlement {
     this.premiumLimits,
     required this.lockedFeatures,
     required this.premiumFeatures,
-    required this.storeAccountToken,
+    this.storeAccountToken,
     required this.storeProducts,
   }) : super._();
   @override
@@ -372,11 +372,7 @@ class SubscriptionEntitlementBuilder implements Builder<SubscriptionEntitlement,
             premiumLimits: _premiumLimits?.build(),
             lockedFeatures: lockedFeatures.build(),
             premiumFeatures: premiumFeatures.build(),
-            storeAccountToken: BuiltValueNullFieldError.checkNotNull(
-              storeAccountToken,
-              r'SubscriptionEntitlement',
-              'storeAccountToken',
-            ),
+            storeAccountToken: storeAccountToken,
             storeProducts: storeProducts.build(),
           );
     } catch (_) {

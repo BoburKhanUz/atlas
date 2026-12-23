@@ -185,9 +185,9 @@ func TestWhilePaymentsAreOffNothingChanges(t *testing.T) {
 	if products["googlePlaySubscriptionId"] != "premium" || products["appStoreProductIds"].(map[string]any)["monthly"] != "uz.lookly.premium.monthly" {
 		t.Errorf("store products %v", products)
 	}
-	token, _ := e["storeAccountToken"].(string)
-	if len(token) != 36 || a.entitlement(m)["storeAccountToken"] != token {
-		t.Errorf("the store account token %q is not kept", token)
+	// No store account token while there is nothing to buy: none is made.
+	if e["storeAccountToken"] != nil || query[int](a, `SELECT count(*)::int FROM "SubscriptionAccount"`) != 0 {
+		t.Errorf("a store account token while payments are off: %v", e["storeAccountToken"])
 	}
 
 	// The Premium-only features stay open.
@@ -290,8 +290,7 @@ func TestSwitchingPaymentsOffKeepsPaidPremiumToItsEnd(t *testing.T) {
 	clickError(t, a.click(clickPrepare, clickForm("0", "3003", notStarted, "", "49000.00", "0", testClickSecret)), -9)
 	paymeCode(t, a.payme(paymeAuth(testPaymeKey), "CheckPerformTransaction", map[string]any{"amount": 4900000, "account": map[string]any{"order_id": paymeOrder}}), -31052)
 	paymeCode(t, a.payme(paymeAuth(testPaymeKey), "CreateTransaction", map[string]any{"id": "pm-off", "time": time.Now().UnixMilli(), "amount": 4900000, "account": map[string]any{"order_id": paymeOrder}}), -31052)
-	account := a.entitlement(freeUser)["storeAccountToken"].(string)
-	google.SetSubscription(testBundleID, "gp-off", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", account, time.Now().Add(-time.Minute), time.Now().AddDate(0, 1, 0), true))
+	google.SetSubscription(testBundleID, "gp-off", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", "00000000-0000-4000-8000-000000000001", time.Now().Add(-time.Minute), time.Now().AddDate(0, 1, 0), true))
 	a.is(a.do(call{path: "/api/v1/subscription/google", mobile: true, bearer: freeUser.accessToken, body: map[string]any{"productId": "premium", "purchaseToken": "gp-off"}}), http.StatusServiceUnavailable, "FEATURE_DISABLED")
 	a.is(a.do(call{path: "/api/v1/subscription/restore", mobile: true, bearer: freeUser.accessToken, body: map[string]any{
 		"platform": "android", "purchases": []any{map[string]any{"productId": "premium", "purchaseToken": "gp-off"}},
@@ -475,6 +474,89 @@ func TestTheAdminSeesTheSubscriptions(t *testing.T) {
 		t.Errorf("card %s", card.raw)
 	}
 	a.is(a.do(call{method: http.MethodGet, path: "/api/admin/v1/users/cnobody000000000000000000/subscription", contract: "/api/admin/v1/users/{id}/subscription", cookies: adminCookies(token)}), http.StatusNotFound, "NOT_FOUND")
+
+	// Each read names who pays: audited, as opening the card.
+	var viewed, listed []auditRow
+	for _, r := range a.adminAudit() {
+		switch r.action {
+		case "user.subscription_viewed":
+			viewed = append(viewed, r)
+		case "subscriptions.listed":
+			listed = append(listed, r)
+		}
+	}
+	if len(viewed) != 1 || viewed[0].target != first.email || viewed[0].adminEmail == "" {
+		t.Errorf("the card reads audited: %+v", viewed)
+	}
+	if len(listed) != 3 || !strings.Contains(listed[1].details, `"state": "trial"`) {
+		t.Errorf("the list reads audited: %+v", listed)
+	}
+}
+
+// A Super Admin ends a user's website-paid Premium at once (a Click or
+// Payme refund made outside the system), with a reason, audited; an Admin
+// cannot; a store subscription is the store's to refund.
+func TestASuperAdminEndsAWebsitePremium(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.premiumAdmin()
+	a.paymentsOn(token)
+	m := a.mobileRegister(nil)
+	user := a.userID(m.email)
+	pay := func(transID string) {
+		t.Helper()
+		order := a.checkout(a.webOf(m), "monthly", "click").body["order"].(map[string]any)["id"].(string)
+		prepared := a.click(clickPrepare, clickForm("0", transID, order, "", "49000.00", "0", testClickSecret))
+		clickError(t, a.click(clickDone, clickForm("1", transID, order, strconv.FormatFloat(prepared.body["merchant_prepare_id"].(float64), 'f', 0, 64), "49000.00", "0", testClickSecret)), 0)
+	}
+	pay("5001")
+	pay("5002") // a second month, queued after the first
+	end := func(session, id string, body any) answer {
+		return a.do(call{path: "/api/admin/v1/users/" + id + "/subscription/end", contract: "/api/admin/v1/users/{id}/subscription/end", cookies: adminCookies(session), headers: a.adminHeaders(), body: body})
+	}
+
+	a.newAdminWithRole("helper@lookly.uz")
+	helper, _ := a.adminFirstSignIn("helper@lookly.uz", adminPassword)
+	a.is(end(helper, user, map[string]any{"reason": "Click orqali qaytarildi"}), http.StatusForbidden, "FORBIDDEN")
+	a.is(end(token, user, map[string]any{"reason": "   "}), http.StatusBadRequest, "VALIDATION_ERROR")
+	a.is(end(token, user, map[string]any{}), http.StatusBadRequest, "VALIDATION_ERROR")
+	a.is(end(token, "cnobody000000000000000000", map[string]any{"reason": "x"}), http.StatusNotFound, "NOT_FOUND")
+	if e := a.entitlement(m); e["tier"] != "premium" {
+		t.Fatalf("Premium ended by a refused request: %v", e)
+	}
+
+	got := end(token, user, map[string]any{"reason": " Click orqali qaytarildi "})
+	a.is(got, http.StatusOK, "")
+	s := got.body["subscription"].(map[string]any)
+	if s["premium"] != false || s["events"].([]any)[0].(map[string]any)["kind"] != "revoked" {
+		t.Errorf("the Obuna section after the end: %s", got.raw)
+	}
+	if e := a.entitlement(m); e["tier"] != "free" {
+		t.Errorf("the user after the end: %v", e)
+	}
+	if n := query[int](a, `SELECT count(*)::int FROM "Subscription" WHERE "userId" = $1 AND state = 'revoked'`, user); n != 2 {
+		t.Errorf("%d grants taken back, want both months", n)
+	}
+	a.is(end(token, user, map[string]any{"reason": "yana"}), http.StatusConflict, "CONFLICT")
+
+	var ended []auditRow
+	for _, r := range a.adminAudit() {
+		if r.action == "user.premium_ended" {
+			ended = append(ended, r)
+		}
+	}
+	if len(ended) != 1 || ended[0].target != m.email || !strings.Contains(ended[0].details, `"reason": "Click orqali qaytarildi"`) || !strings.Contains(ended[0].details, `"grants": 2`) {
+		t.Errorf("the audit of the end: %+v", ended)
+	}
+
+	// A store subscription is not the admin's to end.
+	google := a.mobileRegister(nil)
+	a.exec(`INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "createdAt", "updatedAt")
+		VALUES ('cstoregrant00000000000000', $1, 'google_play', 'monthly', 'active', now() - interval '1 day', now() + interval '29 days', true, 'gp-x', now(), now())`, a.userID(google.email))
+	a.is(end(token, a.userID(google.email), map[string]any{"reason": "x"}), http.StatusConflict, "CONFLICT")
+	if e := a.entitlement(google); e["tier"] != "premium" {
+		t.Errorf("a store subscription was ended: %v", e)
+	}
 }
 
 // --- the trial and the features ---
@@ -512,6 +594,31 @@ func TestTheTrialIsOncePerAccount(t *testing.T) {
 	if n := query[int](a, `SELECT count(*)::int FROM "SubscriptionEvent" WHERE kind = 'trial_started'`); n != 1 {
 		t.Errorf("%d trial events", n)
 	}
+}
+
+// The store account token is made once, at the first read while payments
+// are on, and kept; the trial counts as used however many grants came
+// after it.
+func TestTheStoreTokenIsKeptAndATrialIsNeverForgotten(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	a.paymentsOn(a.premiumAdmin())
+	m := a.mobileRegister(nil)
+	user := a.userID(m.email)
+	token, _ := a.entitlement(m)["storeAccountToken"].(string)
+	if len(token) != 36 || a.entitlement(m)["storeAccountToken"] != token {
+		t.Errorf("the store account token %q is not kept", token)
+	}
+	a.is(a.startTrial(m), http.StatusCreated, "")
+	// The trial long ago, then more than 200 short website grants.
+	a.exec(`UPDATE "Subscription" SET "startsAt" = now() - interval '900 days', "endsAt" = now() - interval '893 days' WHERE "userId" = $1`, user)
+	a.exec(`INSERT INTO "Subscription" (id, "userId", source, plan, state, "startsAt", "endsAt", "autoRenew", "externalId", "createdAt", "updatedAt")
+		SELECT 'cgrant' || n, $1, 'click', 'monthly', 'active', now() - interval '800 days' + n * interval '1 day', now() - interval '799 days' + n * interval '1 day', false, 'order-' || n, now(), now()
+		  FROM generate_series(1, 210) n`, user)
+	if e := a.entitlement(m); e["trialAvailable"] != false || e["tier"] != "free" {
+		t.Errorf("the trial after 210 later grants: %v", e)
+	}
+	a.is(a.startTrial(m), http.StatusConflict, "TRIAL_ALREADY_USED")
 }
 
 // The Premium-only features are refused to a free user with
@@ -696,8 +803,26 @@ func TestTheDaysLimitsFollowTheTier(t *testing.T) {
 	if got := colorLimit(); got != 10.0 {
 		t.Errorf("the card's colour limit while payments are off: %v, want 10", got)
 	}
+	// The AI centre shows the server's limits while off, both tiers' while on.
+	centreLimit := func() map[string]any {
+		t.Helper()
+		centre := a.do(call{method: http.MethodGet, path: "/api/admin/v1/ai?period=today", contract: "/api/admin/v1/ai", cookies: adminCookies(token), headers: a.adminHeaders()})
+		a.is(centre, http.StatusOK, "")
+		for _, l := range centre.body["settings"].(map[string]any)["dailyLimits"].([]any) {
+			if l := l.(map[string]any); l["feature"] == "color_analysis" {
+				return l
+			}
+		}
+		return nil
+	}
+	if l := centreLimit(); l["limit"] != 10.0 || l["premiumLimit"] != nil {
+		t.Errorf("the AI centre's colour limit while payments are off: %v", l)
+	}
 
 	a.paymentsOn(token)
+	if l := centreLimit(); l["limit"] != 2.0 || l["premiumLimit"] != 4.0 {
+		t.Errorf("the AI centre's colour limits while payments are on: %v", l)
+	}
 	if e := a.entitlement(m); e["limits"].(map[string]any)["colorAnalysis"] != 2.0 || e["premiumLimits"].(map[string]any)["colorAnalysis"] != 4.0 {
 		t.Errorf("limits %v / %v", e["limits"], e["premiumLimits"])
 	}
@@ -982,6 +1107,26 @@ func TestPaymeMerchantAPI(t *testing.T) {
 	if r := result(a.payme(key, "CheckTransaction", map[string]any{"id": "pm-3"})); r["state"] != -1.0 || r["reason"] != 4.0 {
 		t.Errorf("the timed-out transaction: %v", r)
 	}
+
+	// Payme's own time of a new transaction older than the timeout: refused.
+	stale := a.checkout(web, "monthly", "payme").body["order"].(map[string]any)["id"].(string)
+	paymeCode(t, a.payme(key, "CreateTransaction", map[string]any{"id": "pm-4", "time": now - 13*3600*1000, "amount": monthlyTiyin, "account": map[string]any{"order_id": stale}}), -31008)
+	if n := query[int](a, `SELECT count(*)::int FROM "PaymentTransaction" WHERE "externalId" = 'pm-4'`); n != 0 {
+		t.Errorf("a stale transaction was recorded")
+	}
+
+	// Cancelled before it was performed: the order is cancelled too, and can
+	// no longer be paid.
+	paymeCode(t, a.payme(key, "CreateTransaction", map[string]any{"id": "pm-5", "time": now, "amount": monthlyTiyin, "account": map[string]any{"order_id": stale}}), 0)
+	cancelledEarly := a.payme(key, "CancelTransaction", map[string]any{"id": "pm-5", "reason": 3})
+	paymeCode(t, cancelledEarly, 0)
+	if result(cancelledEarly)["state"] != -1.0 {
+		t.Errorf("cancelled before the payment: %s", cancelledEarly.raw)
+	}
+	if o := a.order(web, stale).body["order"].(map[string]any); o["state"] != "cancelled" {
+		t.Errorf("the order of a transaction cancelled before the payment: %v", o)
+	}
+	paymeCode(t, a.payme(key, "CheckPerformTransaction", map[string]any{"amount": monthlyTiyin, "account": map[string]any{"order_id": stale}}), -31052)
 }
 
 // --- the stores ---

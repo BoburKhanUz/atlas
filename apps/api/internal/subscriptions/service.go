@@ -164,27 +164,26 @@ type Entitlement struct {
 	PremiumLimits   *Limits
 	LockedFeatures  []string
 	PremiumFeatures []string
-	StoreToken      string
+	// StoreToken is "" while payments are off and the user has none.
+	StoreToken string
 }
 
-// Entitlement reads the user's entitlement, making the user's store token
-// at the first read.
+// Entitlement reads the user's entitlement. The user's store token is made
+// at the first read while payments are on (the app gives it to the store
+// with a purchase); while they are off there is none to give.
 func (s *Service) Entitlement(ctx context.Context, userID string) (Entitlement, error) {
-	if err := s.ensureStoreToken(ctx, userID); err != nil {
-		return Entitlement{}, err
-	}
-	token, err := s.q.StoreTokenOfUser(ctx, userID)
+	b := s.Billing(ctx)
+	token, err := s.storeToken(ctx, userID, b.Enabled)
 	if err != nil {
-		return Entitlement{}, fmt.Errorf("subscriptions: store token: %w", err)
+		return Entitlement{}, err
 	}
 	status, err := s.status(ctx, s.q, userID)
 	if err != nil {
 		return Entitlement{}, err
 	}
-	b := s.Billing(ctx)
 	access := Access{PaymentsOn: b.Enabled, Premium: status.Premium, billing: b}
 	e := Entitlement{
-		PaymentsEnabled: b.Enabled, Status: status, Limits: access.limits(), StoreToken: uuidText(token),
+		PaymentsEnabled: b.Enabled, Status: status, Limits: access.limits(), StoreToken: token,
 		LockedFeatures: []string{}, PremiumFeatures: []string{},
 		TrialAvailable: b.Enabled && !status.TrialUsed && !status.Premium,
 	}
@@ -259,11 +258,25 @@ func (s *Service) UserOfStoreToken(ctx context.Context, token string) (userID st
 
 // StoreTokenOf is the user's store token (made when missing).
 func (s *Service) StoreTokenOf(ctx context.Context, userID string) (string, error) {
+	return s.storeToken(ctx, userID, true)
+}
+
+// storeToken is the user's store token; with create, one is made when the
+// user has none (a write only then); without, "" when there is none.
+func (s *Service) storeToken(ctx context.Context, userID string, create bool) (string, error) {
+	token, err := s.q.StoreTokenOfUser(ctx, userID)
+	switch {
+	case err == nil:
+		return uuidText(token), nil
+	case !errors.Is(err, pgx.ErrNoRows):
+		return "", fmt.Errorf("subscriptions: store token: %w", err)
+	case !create:
+		return "", nil
+	}
 	if err := s.ensureStoreToken(ctx, userID); err != nil {
 		return "", err
 	}
-	token, err := s.q.StoreTokenOfUser(ctx, userID)
-	if err != nil {
+	if token, err = s.q.StoreTokenOfUser(ctx, userID); err != nil {
 		return "", fmt.Errorf("subscriptions: store token: %w", err)
 	}
 	return uuidText(token), nil
@@ -284,7 +297,12 @@ func (s *Service) status(ctx context.Context, q *store.Queries, userID string) (
 	if err != nil {
 		return Status{}, err
 	}
-	return StatusOf(grantsOf(rows), now), nil
+	st := StatusOf(grantsOf(rows), now)
+	// The rows are the latest 200: the trial may be older than those.
+	if st.TrialUsed, err = q.UserHadTrial(ctx, userID); err != nil {
+		return Status{}, fmt.Errorf("subscriptions: had a trial: %w", err)
+	}
+	return st, nil
 }
 
 // StatusOfUser is the user's status now.
