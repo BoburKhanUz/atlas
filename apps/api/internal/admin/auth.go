@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 	"lookly/internal/platform"
 	"lookly/internal/ratelimit"
 	"lookly/internal/store"
@@ -41,14 +42,16 @@ var (
 	PasswordPerAdmin = ratelimit.Rule{Name: "admin-password:admin", Limit: 5, Window: 15 * time.Minute}
 )
 
-// Uzbek messages of the admin sign-in.
-const (
-	MsgInvalidCredentials = "E-mail yoki parol noto‘g‘ri"
-	MsgWrongCode          = "Kod noto‘g‘ri"
-	MsgTooManyCodes       = "Juda ko‘p noto‘g‘ri kod. Qaytadan kiring."
-	MsgSignInExpired      = "Seans tugadi, qayta kiring"
-	MsgWrongPassword      = "Joriy parol noto‘g‘ri"
-	MsgNewPassword        = "Parol kamida 12 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin (72 baytdan oshmasin)."
+// Messages of the admin sign-in (the admin API answers in Uzbek).
+var (
+	MsgInvalidCredentials = i18n.T("E-mail yoki parol noto‘g‘ri", "Incorrect e-mail or password", "Неверный e-mail или пароль")
+	MsgWrongCode          = i18n.T("Kod noto‘g‘ri", "The code is incorrect", "Неверный код")
+	MsgTooManyCodes       = i18n.T("Juda ko‘p noto‘g‘ri kod. Qaytadan kiring.", "Too many incorrect codes. Please sign in again.", "Слишком много неверных кодов. Войдите заново.")
+	MsgSignInExpired      = i18n.T("Seans tugadi, qayta kiring", "The session has ended, please sign in again", "Сеанс завершён, войдите снова")
+	MsgWrongPassword      = i18n.T("Joriy parol noto‘g‘ri", "The current password is incorrect", "Текущий пароль указан неверно")
+	MsgNewPassword        = i18n.T("Parol kamida 12 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin (72 baytdan oshmasin).",
+		"The password must be at least 12 characters long and contain a letter and a digit (at most 72 bytes).",
+		"Пароль должен содержать не менее 12 символов, включая букву и цифру (не более 72 байт).")
 )
 
 // The audit log's sign-in actions.

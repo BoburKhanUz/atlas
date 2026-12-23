@@ -1,6 +1,10 @@
 package engine
 
-import "slices"
+import (
+	"slices"
+
+	"lookly/internal/i18n"
+)
 
 // CompositionError says why a set of items is not one outfit.
 type CompositionError string
@@ -18,8 +22,8 @@ const (
 	maxAccessories, maxBags                  = 2, 1
 )
 
-// Message is the error told to the user.
-func (e CompositionError) Message() string { return tables.CompositionMessages[e] }
+// Message is the error told to the user (the zero Text for none).
+func (e CompositionError) Message() i18n.Text { return compositionTexts[e] }
 
 // CompositionItem is an item by its id and catalog category.
 type CompositionItem struct{ ID, Category string }

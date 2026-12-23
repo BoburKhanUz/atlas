@@ -5,6 +5,8 @@ import (
 	"reflect"
 	"strconv"
 	"testing"
+
+	"lookly/internal/i18n"
 )
 
 // jsNumber is a number of a golden input: a JSON number, or the name of a
@@ -270,7 +272,7 @@ func TestCompositionsAndKeysAreTheTypeScriptEngines(t *testing.T) {
 		if got := ValidateComposition(items); got != want {
 			t.Errorf("%v: %q, want %q", c.Items, got, want)
 		}
-		if want != "" && want.Message() == "" {
+		if want != "" && want.Message() == (i18n.Text{}) {
 			t.Errorf("%s has no message", want)
 		}
 	}
@@ -287,7 +289,7 @@ func TestCompositionsAndKeysAreTheTypeScriptEngines(t *testing.T) {
 		}
 	}
 	for _, p := range []Problem{EmptyWardrobe, NoFootwear, NoMainPieces, NothingSuitable} {
-		if p.Message() == "" {
+		if p.Message() == (i18n.Text{}) {
 			t.Errorf("%s has no message", p)
 		}
 	}

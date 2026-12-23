@@ -17,6 +17,7 @@ import (
 
 	"lookly/internal/database"
 	"lookly/internal/engine"
+	"lookly/internal/i18n"
 	"lookly/internal/ratelimit"
 	"lookly/internal/store"
 	"lookly/internal/wardrobe"
@@ -85,6 +86,8 @@ type GenerateRequest struct {
 	// not asked for a choice and no unit of the day's limit is taken (owner
 	// decision 2026-12-19): the outfits are the engine's.
 	Automatic bool
+	// Lang is the language of the explanations and the message.
+	Lang i18n.Lang
 }
 
 // Generated is the answer: the outfits, or why there are none.
@@ -193,7 +196,7 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 		if problem == "" {
 			problem = engine.NothingSuitable
 		}
-		generated.Message = problem.Message()
+		generated.Message = problem.Message().In(request.Lang)
 		s.record(ctx, userID, request.Occasion, 0)
 		return generated, nil
 	}

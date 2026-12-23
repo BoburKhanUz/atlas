@@ -127,7 +127,7 @@ func TestASuperAdminChangesAnotherAdmin(t *testing.T) {
 		t.Errorf("after the role change: %s", got.raw)
 	}
 	signedOut("the role change", helper)
-	wantError(t, a.adminAccountAction(token, id, "role", map[string]any{"role": "super_admin"}), http.StatusConflict, "CONFLICT", admin.MsgSameRole)
+	wantError(t, a.adminAccountAction(token, id, "role", map[string]any{"role": "super_admin"}), http.StatusConflict, "CONFLICT", admin.MsgSameRole.String())
 
 	// Disable: the admin cannot sign in; enable: they can again.
 	helper = a.adminLoginAgain("helper@lookly.uz", key)
@@ -140,13 +140,13 @@ func TestASuperAdminChangesAnotherAdmin(t *testing.T) {
 	if got := a.adminLogin("helper@lookly.uz", adminPassword); got.status != http.StatusUnauthorized {
 		t.Errorf("a disabled admin signs in: %d %s", got.status, got.raw)
 	}
-	wantError(t, a.adminAccountAction(token, id, "disable", nil), http.StatusConflict, "CONFLICT", admin.MsgAlreadyDisabled)
+	wantError(t, a.adminAccountAction(token, id, "disable", nil), http.StatusConflict, "CONFLICT", admin.MsgAlreadyDisabled.String())
 	got = a.adminAccountAction(token, id, "enable", nil)
 	a.is(got, http.StatusOK, "")
 	if shown(got.body["admin"]) != row("super_admin", "enabled", "active") {
 		t.Errorf("after enabling: %s", got.raw)
 	}
-	wantError(t, a.adminAccountAction(token, id, "enable", nil), http.StatusConflict, "CONFLICT", admin.MsgNotDisabled)
+	wantError(t, a.adminAccountAction(token, id, "enable", nil), http.StatusConflict, "CONFLICT", admin.MsgNotDisabled.String())
 
 	// 2FA reset: the sessions end and the next sign-in sets the authenticator again.
 	helper = a.adminLoginAgain("helper@lookly.uz", key)
@@ -156,7 +156,7 @@ func TestASuperAdminChangesAnotherAdmin(t *testing.T) {
 		t.Errorf("after the 2FA reset: %s", got.raw)
 	}
 	signedOut("the 2FA reset", helper)
-	wantError(t, a.adminAccountAction(token, id, "2fa-reset", nil), http.StatusConflict, "CONFLICT", admin.MsgTwoFactorNotSet)
+	wantError(t, a.adminAccountAction(token, id, "2fa-reset", nil), http.StatusConflict, "CONFLICT", admin.MsgTwoFactorNotSet.String())
 	if login := a.adminLogin("helper@lookly.uz", adminPassword); login.status != http.StatusOK || login.body["step"] != "enrol" {
 		t.Errorf("the sign-in after the 2FA reset: %d %s, want the enrolment", login.status, login.raw)
 	}
@@ -217,8 +217,8 @@ func TestTheAdminChangesAreRefused(t *testing.T) {
 		action string
 		body   any
 	}{{"role", map[string]any{"role": "admin"}}, {"disable", nil}, {"enable", nil}, {"2fa-reset", nil}} {
-		wantError(t, a.adminAccountAction(token, me, c.action, c.body), http.StatusConflict, "CONFLICT", admin.MsgNotOnYourself)
-		wantError(t, a.adminAccountAction(token, "nobody", c.action, c.body), http.StatusNotFound, "NOT_FOUND", admin.MsgAdminNotFound)
+		wantError(t, a.adminAccountAction(token, me, c.action, c.body), http.StatusConflict, "CONFLICT", admin.MsgNotOnYourself.String())
+		wantError(t, a.adminAccountAction(token, "nobody", c.action, c.body), http.StatusNotFound, "NOT_FOUND", admin.MsgAdminNotFound.String())
 	}
 	id, _, _ := a.signedInSecond("helper@lookly.uz", admin.Admin)
 	for _, body := range []any{map[string]any{}, map[string]any{"role": "owner"}, map[string]any{"role": nil}} {

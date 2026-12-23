@@ -11,6 +11,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/catalog"
+	"lookly/internal/i18n"
 	"lookly/internal/platform"
 )
 
@@ -79,7 +80,7 @@ func WardrobeListQuery(query url.Values) (url.Values, *apierr.Error) {
 		}
 	}
 	out.Set("limit", strconv.Itoa(limit))
-	if cursor, present := v.text("cursor", textRule{optional: true, trim: true, checks: []check{minLength(1, ""), maxLength(idMax, ""), noNUL}}); present {
+	if cursor, present := v.text("cursor", textRule{optional: true, trim: true, checks: []check{minLength(1), maxLength(idMax), noNUL}}); present {
 		out.Set("cursor", cursor)
 	}
 	if issues := *v.issues; len(issues) > 0 {
@@ -131,7 +132,7 @@ func ItemID(raw string) (string, *apierr.Error) {
 	v := &validation{issues: new([]apierr.Detail), members: map[string]json.RawMessage{}}
 	encoded, _ := json.Marshal(raw)
 	v.members["id"] = encoded
-	id, _ := v.text("id", textRule{trim: true, checks: []check{minLength(1, ""), maxLength(idMax, "")}})
+	id, _ := v.text("id", textRule{trim: true, checks: []check{minLength(1), maxLength(idMax)}})
 	if issues := *v.issues; len(issues) > 0 {
 		return "", apierr.Validation(issues[0].Message, issues...)
 	}
@@ -140,7 +141,8 @@ func ItemID(raw string) (string, *apierr.Error) {
 
 var idempotencyKeyPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{8,128}$`)
 
-const msgIdempotencyKey = "Idempotency-Key: 8–128 ta belgi (A-Z, a-z, 0-9, _ yoki -)"
+var msgIdempotencyKey = i18n.T("Idempotency-Key: 8–128 ta belgi (A-Z, a-z, 0-9, _ yoki -)",
+	"Idempotency-Key: 8–128 characters (A-Z, a-z, 0-9, _ or -)", "Idempotency-Key: 8–128 символов (A-Z, a-z, 0-9, _ или -)")
 
 // IdempotencyKey is the request's Idempotency-Key header: absent, or 8 to
 // 128 of [A-Za-z0-9_-] (with the white space around it that HTTP allows
@@ -152,7 +154,7 @@ func IdempotencyKey(r *http.Request) (key string, present bool, err *apierr.Erro
 	}
 	key = strings.Trim(strings.Join(values, ", "), " \t")
 	if !idempotencyKeyPattern.MatchString(key) {
-		return "", true, apierr.Validation(msgIdempotencyKey, apierr.Detail{Path: "Idempotency-Key", Message: "must match ^[A-Za-z0-9_-]{8,128}$"})
+		return "", true, apierr.Validation(msgIdempotencyKey, apierr.Detail{Path: "Idempotency-Key", Message: i18n.Same("must match ^[A-Za-z0-9_-]{8,128}$")})
 	}
 	return key, true, nil
 }

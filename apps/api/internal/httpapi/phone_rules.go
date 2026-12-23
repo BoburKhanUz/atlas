@@ -2,23 +2,27 @@ package httpapi
 
 import (
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 	"lookly/internal/platform"
 )
 
 // The bodies of the phone operations (B9, docs/plan/B9.md). The number is
 // read as people type it and passed on normalised ("+998" and 9 digits);
 // the contract's descriptions carry these messages.
-const (
-	msgPhoneInvalid = "Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting."
-	msgCodeInvalid  = "Kod 6 ta raqamdan iborat bo‘lishi kerak."
-	maxPhoneInput   = 32
+var (
+	msgPhoneInvalid = i18n.T("Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting.",
+		"The phone number is not valid. Enter an Uzbek number starting with +998.",
+		"Неверный номер телефона. Введите узбекистанский номер, начинающийся с +998.")
+	msgCodeInvalid = i18n.T("Kod 6 ta raqamdan iborat bo‘lishi kerak.", "The code must be 6 digits.", "Код должен состоять из 6 цифр.")
 )
+
+const maxPhoneInput = 32
 
 // phone reads the number member and returns it normalised.
 func (v *validation) phone() string {
 	var normalized string
 	// One check, so a number that is wrong in several ways is reported once.
-	v.text("phone", textRule{typeMessage: msgPhoneInvalid, checks: []check{func(s string) string {
+	v.text("phone", textRule{typeMessage: msgPhoneInvalid, checks: []check{func(s string) i18n.Text {
 		if utf16Length(s) > maxPhoneInput {
 			return msgPhoneInvalid
 		}
@@ -27,14 +31,14 @@ func (v *validation) phone() string {
 			return msgPhoneInvalid
 		}
 		normalized = n
-		return ""
+		return noIssue
 	}}})
 	return normalized
 }
 
 // sixDigitsRule is a code member: six digits (the SMS and e-mail codes).
 func sixDigitsRule(optional bool) textRule {
-	return textRule{optional: optional, typeMessage: msgCodeInvalid, checks: []check{func(s string) string {
+	return textRule{optional: optional, typeMessage: msgCodeInvalid, checks: []check{func(s string) i18n.Text {
 		if len(s) != 6 {
 			return msgCodeInvalid
 		}
@@ -43,7 +47,7 @@ func sixDigitsRule(optional bool) textRule {
 				return msgCodeInvalid
 			}
 		}
-		return ""
+		return noIssue
 	}}}
 }
 

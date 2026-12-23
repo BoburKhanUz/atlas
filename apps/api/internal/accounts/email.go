@@ -10,6 +10,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/auth"
+	"lookly/internal/i18n"
 	"lookly/internal/platform"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
@@ -68,13 +69,15 @@ var (
 )
 
 // Messages of the e-mail code operations.
-const (
-	msgMailboxDayUsed = "Bugun bu emailga yuboriladigan kodlar soni tugadi. Ertaga qayta urinib ko‘ring."
+var (
+	msgMailboxDayUsed = i18n.T("Bugun bu emailga yuboriladigan kodlar soni tugadi. Ertaga qayta urinib ko‘ring.",
+		"No more codes can be sent to this email today. Please try again tomorrow.",
+		"Лимит кодов для этого email на сегодня исчерпан. Попробуйте завтра.")
 	// MsgEmailCodeMissing: registration needs the e-mailed code.
-	MsgEmailCodeMissing = "Emailga yuborilgan kodni kiriting."
+	MsgEmailCodeMissing = i18n.T("Emailga yuborilgan kodni kiriting.", "Enter the code sent to your email.", "Введите код, отправленный на ваш email.")
 	// MsgWrongCurrentPassword and MsgNoPassword answer a password change.
-	MsgWrongCurrentPassword = "Hozirgi parol noto‘g‘ri."
-	MsgNoPassword           = "Bu hisobda parol o‘rnatilmagan."
+	MsgWrongCurrentPassword = i18n.T("Hozirgi parol noto‘g‘ri.", "The current password is incorrect.", "Текущий пароль указан неверно.")
+	MsgNoPassword           = i18n.T("Bu hisobda parol o‘rnatilmagan.", "This account has no password.", "Для этого аккаунта пароль не задан.")
 )
 
 // The purposes of an e-mail code, as stored, and as the hash names them
@@ -103,7 +106,7 @@ func (o codeOutcome) emailErr(triesLeft int) error {
 	case codeFiveWrong:
 		return apierr.With(apierr.EmailCodeExpired, msgFiveWrongTries)
 	case codeWrong:
-		return apierr.With(apierr.EmailCodeInvalid, fmt.Sprintf(msgWrongCodeTriesFmt, triesLeft))
+		return apierr.With(apierr.EmailCodeInvalid, msgWrongCodeTries.N(triesLeft))
 	}
 	return nil
 }

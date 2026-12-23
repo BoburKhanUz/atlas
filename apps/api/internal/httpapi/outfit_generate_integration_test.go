@@ -123,7 +123,7 @@ func expectation(t *testing.T, in engine.Input, occasion any, weatherUsed any, l
 		"outfits": outfits, "weatherUsed": weatherUsed, "occasion": occasion, "wardrobeItemCount": len(in.Wardrobe), "pickId": nil,
 	}
 	if len(outfits) == 0 {
-		want["message"] = result.Problem.Message()
+		want["message"] = result.Problem.Message().String()
 	}
 	// As JSON reads it back.
 	encoded, err := json.Marshal(want)

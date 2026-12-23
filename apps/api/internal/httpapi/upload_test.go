@@ -68,7 +68,7 @@ func TestUploadErrorsAndTheirAnswers(t *testing.T) {
 		context.DeadlineExceeded:    "Server hozir band. Birozdan so‘ng qayta urinib ko‘ring.",
 	} {
 		var answered *apierr.Error
-		if !errors.As(httpapi.UploadError(err), &answered) || answered.Message != want {
+		if !errors.As(httpapi.UploadError(err), &answered) || answered.Message.String() != want {
 			t.Errorf("%v: message %q", err, answered.Message)
 		}
 	}

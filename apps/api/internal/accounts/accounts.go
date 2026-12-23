@@ -18,6 +18,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/auth"
+	"lookly/internal/i18n"
 	"lookly/internal/legal"
 	"lookly/internal/platform"
 	"lookly/internal/ratelimit"
@@ -37,16 +38,18 @@ var (
 	RegisterShared = ratelimit.Rule{Name: "register:shared", Limit: 100, Window: time.Hour}
 )
 
-// Messages of the account operations (the Next.js API's).
-const (
+// Messages of the account operations (the Next.js API's Uzbek).
+var (
 	// MsgInvalidCredentials answers a wrong email and a wrong password alike.
-	MsgInvalidCredentials = "Email yoki parol noto‘g‘ri"
-	msgEmailTaken         = "Bu email allaqachon ro‘yxatdan o‘tgan"
+	MsgInvalidCredentials = i18n.T("Email yoki parol noto‘g‘ri", "Incorrect email or password", "Неверный email или пароль")
+	msgEmailTaken         = i18n.T("Bu email allaqachon ro‘yxatdan o‘tgan", "This email is already registered", "Этот email уже зарегистрирован")
 	// MsgUserNotFound answers for an account that is gone.
-	MsgUserNotFound = "Foydalanuvchi topilmadi"
+	MsgUserNotFound = i18n.T("Foydalanuvchi topilmadi", "User not found", "Пользователь не найден")
 	// MsgPasswordTooLong: bcrypt reads 72 bytes; a longer password would be
 	// cut silently, so it is refused when it is set.
-	MsgPasswordTooLong = "Parol juda uzun. Qisqaroq parol tanlang: lotin harflarida ko‘pi bilan 72 ta, kirill harflarida 36 ta belgi."
+	MsgPasswordTooLong = i18n.T("Parol juda uzun. Qisqaroq parol tanlang: lotin harflarida ko‘pi bilan 72 ta, kirill harflarida 36 ta belgi.",
+		"The password is too long. Choose a shorter one: at most 72 Latin or 36 Cyrillic characters.",
+		"Пароль слишком длинный. Выберите пароль короче: не более 72 латинских или 36 кириллических символов.")
 )
 
 // Hasher hashes and verifies passwords (auth.Bcrypt on the server).

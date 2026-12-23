@@ -6,6 +6,8 @@ import (
 	"math"
 	"slices"
 	"strings"
+
+	"lookly/internal/i18n"
 )
 
 // The flow (apps/web/src/lib/ai/outfit-engine.ts):
@@ -147,8 +149,8 @@ const (
 	NothingSuitable Problem = "nothing_suitable"
 )
 
-// Message is the problem told to the user.
-func (p Problem) Message() string { return tables.ProblemMessages[p] }
+// Message is the problem told to the user (the zero Text for none).
+func (p Problem) Message() i18n.Text { return problemTexts[p] }
 
 // Result is the engine's answer.
 type Result struct {

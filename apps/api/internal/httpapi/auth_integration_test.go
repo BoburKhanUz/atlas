@@ -1344,7 +1344,7 @@ func TestPasswordsAtRegistrationAreAtMost72Bytes(t *testing.T) {
 		a.is(got, http.StatusBadRequest, apierr.ValidationError)
 		details, _ := got.body["details"].([]any)
 		first, _ := details[0].(map[string]any)
-		if len(details) != 1 || first["path"] != "password" || first["message"] != accounts.MsgPasswordTooLong || got.text("error") != accounts.MsgPasswordTooLong {
+		if len(details) != 1 || first["path"] != "password" || first["message"] != accounts.MsgPasswordTooLong.String() || got.text("error") != accounts.MsgPasswordTooLong.String() {
 			t.Errorf("%d bytes: %s", len(long), got.raw)
 		}
 	}

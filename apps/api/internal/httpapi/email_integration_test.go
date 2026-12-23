@@ -429,7 +429,7 @@ func TestEmailCodeRequestsAreLimitedPerAddressPerDayAndPerClient(t *testing.T) {
 	}
 	full := a.askRegisterCode("last@test.local", "10.9.9.9")
 	a.is(full, http.StatusTooManyRequests, apierr.RateLimited)
-	if full.body["error"] != apierr.RateLimited.Message() || full.header.Get("Retry-After") == "" {
+	if full.body["error"] != apierr.RateLimited.Message().String() || full.header.Get("Retry-After") == "" {
 		t.Errorf("the address's 21st: %s", full.raw)
 	}
 	a.is(a.askRegisterCode("last@test.local", "10.9.9.8"), http.StatusOK, "")
@@ -632,7 +632,7 @@ func TestChangingThePasswordKeepsThisDeviceAndSignsTheOthersOut(t *testing.T) {
 
 	// The rules of the body.
 	refusedOnly(t, change(password, "faqatharflar"), "newPassword", "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin.")
-	refusedOnly(t, change(password, strings.Repeat("я", 36)+"1"), "newPassword", accounts.MsgPasswordTooLong)
+	refusedOnly(t, change(password, strings.Repeat("я", 36)+"1"), "newPassword", accounts.MsgPasswordTooLong.String())
 	// Without a session.
 	a.is(a.do(call{path: passwordPath, mobile: true, body: map[string]any{"currentPassword": password, "newPassword": nextPassword}}), http.StatusUnauthorized, apierr.Unauthorized)
 

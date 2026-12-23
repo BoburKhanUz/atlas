@@ -1151,7 +1151,7 @@ func TestResettingThePassword(t *testing.T) {
 	}
 	long := a.do(resetWith(token, strings.Repeat("ў", 36)+"1")) // 73 bytes
 	a.is(long, http.StatusBadRequest, "VALIDATION_ERROR")
-	if long.text("error") != accounts.MsgPasswordTooLong {
+	if long.text("error") != accounts.MsgPasswordTooLong.String() {
 		t.Errorf("too long: %s", long.raw)
 	}
 	cross := resetWith(token, newPassword)
@@ -1729,7 +1729,7 @@ func TestSigningInToAnAccountThatIsBeingDeleted(t *testing.T) {
 	a.exec(`CREATE TRIGGER vanish BEFORE INSERT ON "SessionFamily" FOR EACH ROW EXECUTE FUNCTION vanish_user()`)
 	got := a.do(call{path: "/api/v1/auth/login", body: map[string]any{"email": m.email, "password": password}})
 	a.is(got, http.StatusUnauthorized, "UNAUTHORIZED")
-	if got.text("error") != accounts.MsgInvalidCredentials || len(got.cookies) != 0 {
+	if got.text("error") != accounts.MsgInvalidCredentials.String() || len(got.cookies) != 0 {
 		t.Errorf("answer %s, cookies %v", got.raw, got.cookies)
 	}
 }

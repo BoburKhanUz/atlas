@@ -133,7 +133,7 @@ func TestAnInvitedAdminSetsAPasswordAndTheAuthenticator(t *testing.T) {
 
 	// A password that breaks the rule is refused, and the link still works.
 	got = a.acceptInvite(map[string]any{"token": invite, "password": "qisqa1"})
-	wantError(t, got, http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgNewPassword)
+	wantError(t, got, http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgNewPassword.String())
 	if paths := detailPaths(got); len(paths) != 1 || paths[0] != "password" {
 		t.Errorf("the refusal's paths: %v", paths)
 	}
@@ -162,7 +162,7 @@ func TestAnInvitedAdminSetsAPasswordAndTheAuthenticator(t *testing.T) {
 	}
 
 	// Once: the link is used up. The password signs in from now on.
-	wantError(t, a.acceptInvite(map[string]any{"token": invite, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
+	wantError(t, a.acceptInvite(map[string]any{"token": invite, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid.String())
 	a.adminSignIn("yangi@lookly.uz", invitedPassword, key)
 
 	// The log: added, the refused sign-in, accepted (by the admin), the
@@ -210,14 +210,14 @@ func TestSendingAnInviteAgainEndsTheEarlierLink(t *testing.T) {
 		t.Errorf("the invite jobs: %v", jobs)
 	}
 	// At once, before the new e-mail leaves; and for good after it.
-	wantError(t, a.acceptInvite(map[string]any{"token": first, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
+	wantError(t, a.acceptInvite(map[string]any{"token": first, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid.String())
 	second := a.inviteToken(id)
-	wantError(t, a.acceptInvite(map[string]any{"token": first, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
+	wantError(t, a.acceptInvite(map[string]any{"token": first, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid.String())
 	// A later e-mail replaces it too: only the last link works.
 	third := a.inviteToken(id)
-	wantError(t, a.acceptInvite(map[string]any{"token": second, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
+	wantError(t, a.acceptInvite(map[string]any{"token": second, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid.String())
 	a.is(a.acceptInvite(map[string]any{"token": third, "password": invitedPassword}), http.StatusOK, "")
-	wantError(t, a.adminAccountAction(token, id, "invite", nil), http.StatusConflict, "CONFLICT", admin.MsgInviteAccepted)
+	wantError(t, a.adminAccountAction(token, id, "invite", nil), http.StatusConflict, "CONFLICT", admin.MsgInviteAccepted.String())
 }
 
 func TestAnInviteLinkWorksForADay(t *testing.T) {
@@ -229,7 +229,7 @@ func TestAnInviteLinkWorksForADay(t *testing.T) {
 	a.adminLater(admin.InviteTTL - time.Minute)
 	a.is(a.acceptInvite(map[string]any{"token": early, "password": invitedPassword}), http.StatusOK, "")
 	a.adminLater(time.Minute)
-	wantError(t, a.acceptInvite(map[string]any{"token": late, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
+	wantError(t, a.acceptInvite(map[string]any{"token": late, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid.String())
 }
 
 func TestAnInviteLinkIsUsedOnceWhenTwoTryAtOnce(t *testing.T) {
@@ -274,9 +274,9 @@ func TestInvitesAreRefused(t *testing.T) {
 	}{
 		"nothing":            {map[string]any{}, []string{"email", "name", "role"}, ""},
 		"not an address":     {map[string]any{"email": "yangi", "name": "Yangi", "role": "admin"}, []string{"email"}, "Email noto‘g‘ri"},
-		"a blank name":       {map[string]any{"email": "yangi@lookly.uz", "name": "   ", "role": "admin"}, []string{"name"}, admin.MsgAdminName},
-		"a name too long":    {map[string]any{"email": "yangi@lookly.uz", "name": strings.Repeat("a", 101), "role": "admin"}, []string{"name"}, admin.MsgAdminName},
-		"a name of NUL only": {map[string]any{"email": "yangi@lookly.uz", "name": "\u0000", "role": "admin"}, []string{"name"}, admin.MsgAdminName},
+		"a blank name":       {map[string]any{"email": "yangi@lookly.uz", "name": "   ", "role": "admin"}, []string{"name"}, admin.MsgAdminName.String()},
+		"a name too long":    {map[string]any{"email": "yangi@lookly.uz", "name": strings.Repeat("a", 101), "role": "admin"}, []string{"name"}, admin.MsgAdminName.String()},
+		"a name of NUL only": {map[string]any{"email": "yangi@lookly.uz", "name": "\u0000", "role": "admin"}, []string{"name"}, admin.MsgAdminName.String()},
 		"an unknown role":    {map[string]any{"email": "yangi@lookly.uz", "name": "Yangi", "role": "owner"}, []string{"role"}, ""},
 	} {
 		got := a.addAdmin(token, c.body)
@@ -287,29 +287,29 @@ func TestInvitesAreRefused(t *testing.T) {
 	a.is(a.addAdmin(token, map[string]any{"email": "yangi@lookly.uz", "name": strings.Repeat("a", 100), "role": "admin"}), http.StatusOK, "")
 
 	// An e-mail an admin has, whatever its case.
-	wantError(t, a.addAdmin(token, map[string]any{"email": "Helper@Lookly.uz", "name": "Yana", "role": "admin"}), http.StatusConflict, "CONFLICT", admin.MsgAdminExists)
+	wantError(t, a.addAdmin(token, map[string]any{"email": "Helper@Lookly.uz", "name": "Yana", "role": "admin"}), http.StatusConflict, "CONFLICT", admin.MsgAdminExists.String())
 
 	// Sending again: on yourself, to nobody, to an admin who has a password,
 	// to a disabled one.
-	wantError(t, a.adminAccountAction(token, me, "invite", nil), http.StatusConflict, "CONFLICT", admin.MsgNotOnYourself)
-	wantError(t, a.adminAccountAction(token, "nobody", "invite", nil), http.StatusNotFound, "NOT_FOUND", admin.MsgAdminNotFound)
-	wantError(t, a.adminAccountAction(token, helperID, "invite", nil), http.StatusConflict, "CONFLICT", admin.MsgInviteAccepted)
+	wantError(t, a.adminAccountAction(token, me, "invite", nil), http.StatusConflict, "CONFLICT", admin.MsgNotOnYourself.String())
+	wantError(t, a.adminAccountAction(token, "nobody", "invite", nil), http.StatusNotFound, "NOT_FOUND", admin.MsgAdminNotFound.String())
+	wantError(t, a.adminAccountAction(token, helperID, "invite", nil), http.StatusConflict, "CONFLICT", admin.MsgInviteAccepted.String())
 	off := a.invited(token, "off@lookly.uz")
 	offLink := a.inviteToken(off)
 	a.is(a.adminAccountAction(token, off, "disable", nil), http.StatusOK, "")
-	wantError(t, a.adminAccountAction(token, off, "invite", nil), http.StatusConflict, "CONFLICT", admin.MsgInviteToDisabled)
+	wantError(t, a.adminAccountAction(token, off, "invite", nil), http.StatusConflict, "CONFLICT", admin.MsgInviteToDisabled.String())
 
 	// The invite page: a disabled admin's link, also once they are enabled
 	// again (disabling ended it); an unknown one, before a password that
 	// breaks the rule; bodies.
-	wantError(t, a.acceptInvite(map[string]any{"token": offLink, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
+	wantError(t, a.acceptInvite(map[string]any{"token": offLink, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid.String())
 	if row := a.accountRow(token, "off@lookly.uz"); row["inviteExpiresAt"] != nil {
 		t.Errorf("a disabled admin still has an invite link: %v", row)
 	}
 	a.is(a.adminAccountAction(token, off, "enable", nil), http.StatusOK, "")
-	wantError(t, a.acceptInvite(map[string]any{"token": offLink, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
-	wantError(t, a.acceptInvite(map[string]any{"token": strings.Repeat("A", 43), "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
-	wantError(t, a.acceptInvite(map[string]any{"token": strings.Repeat("A", 43), "password": "qisqa1"}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid)
+	wantError(t, a.acceptInvite(map[string]any{"token": offLink, "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid.String())
+	wantError(t, a.acceptInvite(map[string]any{"token": strings.Repeat("A", 43), "password": invitedPassword}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid.String())
+	wantError(t, a.acceptInvite(map[string]any{"token": strings.Repeat("A", 43), "password": "qisqa1"}), http.StatusNotFound, "NOT_FOUND", admin.MsgInviteInvalid.String())
 	for name, body := range map[string]any{
 		"no token":        map[string]any{"password": invitedPassword},
 		"a long token":    map[string]any{"token": strings.Repeat("A", 201), "password": invitedPassword},
@@ -362,9 +362,9 @@ func TestNoInviteWhileTheServerSendsNoMail(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{mailDisabled: true})
 	token := a.signedInAdmin()
-	wantError(t, a.addAdmin(token, map[string]any{"email": "yangi@lookly.uz", "name": "Yangi", "role": "admin"}), http.StatusConflict, "CONFLICT", admin.MsgMailDisabled)
+	wantError(t, a.addAdmin(token, map[string]any{"email": "yangi@lookly.uz", "name": "Yangi", "role": "admin"}), http.StatusConflict, "CONFLICT", admin.MsgMailDisabled.String())
 	a.exec(`INSERT INTO "AdminUser" (id, email, name, role) VALUES ('inv-1', 'inv@lookly.uz', 'Taklif', 'admin')`)
-	wantError(t, a.adminAccountAction(token, "inv-1", "invite", nil), http.StatusConflict, "CONFLICT", admin.MsgMailDisabled)
+	wantError(t, a.adminAccountAction(token, "inv-1", "invite", nil), http.StatusConflict, "CONFLICT", admin.MsgMailDisabled.String())
 	if n := query[int](a, `SELECT count(*) FROM "AdminUser"`); n != 2 || len(a.queued("admin_invite_mail")) != 0 {
 		t.Errorf("admins %d, jobs %v", n, a.queued("admin_invite_mail"))
 	}

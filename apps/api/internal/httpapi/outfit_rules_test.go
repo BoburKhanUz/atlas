@@ -111,8 +111,8 @@ func TestTheAutomaticMarkOfAGenerationIsABoolean(t *testing.T) {
 			}
 			continue
 		}
-		if err == nil || err.Code != "VALIDATION_ERROR" || err.Status() != 400 || err.Message != c.message ||
-			len(err.Details) != 1 || err.Details[0].Path != "automatic" || err.Details[0].Message != c.message {
+		if err == nil || err.Code != "VALIDATION_ERROR" || err.Status() != 400 || err.Message.String() != c.message ||
+			len(err.Details) != 1 || err.Details[0].Path != "automatic" || err.Details[0].Message.String() != c.message {
 			t.Errorf("%s: %s %+v, want the refusal %q", c.name, got, err, c.message)
 		}
 	}
