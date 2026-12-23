@@ -497,7 +497,16 @@ void main() {
     final app = App(tester);
     await app.start(
       wardrobe: (r) => r.method == 'POST'
-          ? JsonReply(403, errorBody('WARDROBE_LIMIT_REACHED', error: 'Backend matni'))
+          ? JsonReply(
+              403,
+              errorBody(
+                'WARDROBE_LIMIT_REACHED',
+                error: 'Backend matni',
+                details: [
+                  {'path': 'limit', 'message': '250'},
+                ],
+              ),
+            )
           : JsonReply(200, pageJson(const [])),
     );
     await app.tap(find.byKey(const Key('wardrobe.emptyAdd')));
@@ -505,7 +514,7 @@ void main() {
     await app.tap(find.byKey(const Key('add.upload')));
     expect(
       tester.widget<Text>(find.byKey(const Key('add.rejected'))).data,
-      'Bepul garderobga 100 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. '
+      'Bepul garderobga 250 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. '
       'Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.',
     );
     expect(find.byKey(const Key('add.failure')), findsNothing, reason: 'not a generic failure');

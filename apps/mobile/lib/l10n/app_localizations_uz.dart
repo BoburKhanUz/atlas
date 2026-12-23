@@ -679,8 +679,13 @@ class AppLocalizationsUz extends AppLocalizations {
   String get errorPremiumRequired => 'Bu imkoniyat Premium obunada mavjud.';
 
   @override
-  String get errorWardrobeLimitReached =>
-      'Bepul garderobga 100 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.';
+  String errorWardrobeLimitReached(int limit) {
+    return 'Bepul garderobga $limit tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.';
+  }
+
+  @override
+  String get errorWardrobeLimitReachedPlain =>
+      'Bepul garderob to‘ldi, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.';
 
   @override
   String get errorTrialAlreadyUsed => 'Bepul sinov muddatidan avval foydalangansiz.';
@@ -705,6 +710,9 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get colorProfileDeleted => 'Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.';
+
+  @override
+  String get colorProfileDeletedLocked => 'Rang profili o‘chirildi.';
 
   @override
   String get commonLoadFailed => 'Yuklab bo‘lmadi.';

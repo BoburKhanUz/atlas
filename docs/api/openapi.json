@@ -10512,7 +10512,7 @@
   "info": {
     "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the suggested language, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the suggested language, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked. Every text the server writes for the user (error messages, the outfit engine's explanations, reason labels and refusals, the weather's conditionLabel, the colour profile's disclaimer, the wardrobe upload's failure message) is in the language the request's Accept-Language asks for: uz, en or ru, by RFC 9110 weights and the primary subtag; Uzbek when it asks for none of them or is absent. Codes, statuses and every machine value stay the same in every language. The admin API answers in Uzbek whatever Accept-Language says. The AI's own texts (the stylist, the AI outfit explanation, the analyses) and the legal documents are Uzbek in every language for now (docs/plan/B10.md).",
     "title": "ATLAS API",
-    "version": "0.5.1"
+    "version": "0.5.2"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -19388,7 +19388,7 @@
                 }
               }
             },
-            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | WARDROBE_LIMIT_REACHED",
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | WARDROBE_LIMIT_REACHED (WARDROBE_LIMIT_REACHED here: the free wardrobe is full; `details` holds one entry, path `limit`, whose message is the free wardrobe limit as a whole number, e.g. \"100\", for a client that writes its own text)",
             "x-error-codes": [
               "CONSENT_REQUIRED",
               "FORBIDDEN",

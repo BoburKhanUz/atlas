@@ -151,17 +151,6 @@ void main() {
     expect(textIn('stats.season', 'Hozir: Qish'), findsOneWidget, reason: 'the counts stay free');
   });
 
-  testWidgets('a 403 PREMIUM_REQUIRED says so in place of the page, without a retry', (tester) async {
-    final app = await openStats(tester, [JsonReply(403, errorBody('PREMIUM_REQUIRED'))]);
-    expect(find.byType(PremiumStateView), findsOneWidget);
-    expect(find.text('Bu imkoniyat Premium obunada mavjud.'), findsOneWidget);
-    expect(find.byType(ErrorStateView), findsNothing);
-    expect(find.text('Qayta urinish'), findsNothing);
-    await tester.pump(const Duration(minutes: 1));
-    await app.settle();
-    expect(app.h.backend.calls(P.wardrobeStats), 1, reason: 'never retried on its own');
-  });
-
   testWidgets('an empty wardrobe says so and offers to add the first item', (tester) async {
     final app = await openStats(tester, [JsonReply(200, emptyStatsJson())]);
     expect(find.byType(EmptyStateView), findsOneWidget);

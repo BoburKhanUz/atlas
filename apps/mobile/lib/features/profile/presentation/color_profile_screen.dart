@@ -49,8 +49,11 @@ class ColorProfileScreen extends ConsumerWidget {
       final messenger = ScaffoldMessenger.of(context);
       final failure = next.failure;
       if (prev?.deleting == true && !next.deleting && failure == null) {
-        messenger.showSnackBar(SnackBar(content: Text(context.l10n.colorProfileDeleted)));
-      } else if (next.current != null && failure != null && failure != prev?.failure) {
+        final l = context.l10n;
+        messenger.showSnackBar(
+          SnackBar(content: Text(next.lock == null ? l.colorProfileDeleted : l.colorProfileDeletedLocked)),
+        );
+      } else if ((next.current != null || next.lock != null) && failure != null && failure != prev?.failure) {
         // A failed delete or refresh keeps the profile on screen and says so.
         messenger.showSnackBar(SnackBar(content: Text(failure.userMessage)));
       }
@@ -63,12 +66,16 @@ class ColorProfileScreen extends ConsumerWidget {
     );
 
     final Widget body = switch (s.current) {
-      null when s.status == ColorProfileStatus.failed => switch (s.failure) {
-        NoNetworkFailure() => OfflineStateView(onRetry: c.refresh),
-        // The colour profile is Premium-only for this user (B11): no retry.
-        final f? when f.needsPremium => PremiumStateView(message: f.userMessage),
-        final f => ErrorStateView(message: f?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.refresh),
-      },
+      // Premium-only for this user (B11): no retry; pulled down, it is read
+      // again (Premium bought meanwhile). The trash above still deletes it.
+      null when s.lock != null => RefreshIndicator(
+        onRefresh: c.refresh,
+        child: PremiumStateView(message: s.lock!.userMessage),
+      ),
+      null when s.status == ColorProfileStatus.failed =>
+        s.failure is NoNetworkFailure
+            ? OfflineStateView(onRetry: c.refresh)
+            : ErrorStateView(message: s.failure?.userMessage ?? context.l10n.commonLoadFailed, onRetry: c.refresh),
       null => const LoadingView(items: 2),
       NotAnalysed() => _NotAnalysed(onAnalyse: on ? analyse : null, notice: on ? null : disabled),
       final Analysed a => FadedEdges(
@@ -119,7 +126,8 @@ class ColorProfileScreen extends ConsumerWidget {
                   backKey: const Key('color.back'),
                   onBack: s.deleting ? null : () => context.canPop() ? context.pop() : context.go(AtlasRoutes.profile),
                   actions: [
-                    if (s.current is Analysed)
+                    // A locked profile may be one analysed before (B11).
+                    if (s.current is Analysed || s.lock != null)
                       RoundIconButton(
                         key: const Key('color.delete'),
                         glyph: LucideGlyph.trash,

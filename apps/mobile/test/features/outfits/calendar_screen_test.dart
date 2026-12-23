@@ -371,16 +371,17 @@ void main() {
   });
 
   testWidgets('a change refused as Premium-only says so in the sheet, in the app\'s words', (tester) async {
-    final server = CalendarServer(days: {'2026-12-11': ('o1', false)})
+    final server = CalendarServer(days: {'2026-12-10': ('o1', false)})
       ..failWrites = JsonReply(403, errorBody('PREMIUM_REQUIRED', error: 'Backend matni'));
-    await openCalendar(tester, server);
-    await tapDay(tester, '2026-12-11');
-    await tapKey(tester, 'calendar.sheet.remove');
+    final (h, _) = await openCalendar(tester, server);
+    await tapDay(tester, '2026-12-10');
+    await tapKey(tester, 'calendar.sheet.worn'); // a PUT: setCalendarDay
     expect(
       tester.widget<Text>(find.byKey(const Key('calendar.sheet.error'))).data,
       'Bu imkoniyat Premium obunada mavjud.',
     );
-    expect(server.days.keys, ['2026-12-11']);
+    expect(writes(h).single.first, 'PUT');
+    expect(server.days['2026-12-10'], ('o1', false));
   });
 
   testWidgets('offline: the shared offline state, and its retry reads the month', (tester) async {

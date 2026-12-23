@@ -34,7 +34,7 @@ abstract final class WardrobeMessages {
 
   /// Why a photo of the batch is not in the wardrobe.
   static String batchItem(BatchItem item) => switch (item.status) {
-    BatchItemStatus.refused => reject(item.reject ?? RejectReason.unreadable),
+    BatchItemStatus.refused => reject(item.reject ?? RejectReason.unreadable, failure: item.failure),
     BatchItemStatus.failed => uploadFailed(item.failure),
     BatchItemStatus.cancelled => _l.batchCancelled,
     BatchItemStatus.notSent when item.reject == RejectReason.aiQuota => _l.batchNotSentQuota,
@@ -75,7 +75,9 @@ abstract final class WardrobeMessages {
     null => _l.commonLoadFailed,
   };
 
-  static String reject(RejectReason r, {PhotoSource? source}) => switch (r) {
+  /// Why a photo was refused; [failure] is the server's refusal, when there
+  /// was one (WARDROBE_LIMIT_REACHED carries the free limit).
+  static String reject(RejectReason r, {PhotoSource? source, ApiFailure? failure}) => switch (r) {
     RejectReason.tooSmall => _l.rejectTooSmall,
     RejectReason.dimensions => _l.rejectDimensions,
     RejectReason.tooLarge => _l.rejectTooLarge,
@@ -89,8 +91,7 @@ abstract final class WardrobeMessages {
     RejectReason.imageRejected => _l.rejectImage,
     RejectReason.aiQuota => _l.rejectQuota,
     RejectReason.removed => _l.rejectRemoved,
-    RejectReason.wardrobeFull => UserMessages.wardrobeLimitReached,
-    RejectReason.premiumRequired => UserMessages.premiumRequired,
+    RejectReason.wardrobeFull => UserMessages.wardrobeLimitReached(failure is ApiHttpFailure ? failure : null),
     RejectReason.accessDenied => source == PhotoSource.camera ? _l.rejectCameraDenied : _l.rejectPhotosDenied,
   };
 }

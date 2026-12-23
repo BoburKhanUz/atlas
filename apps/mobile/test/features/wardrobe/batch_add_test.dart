@@ -450,7 +450,18 @@ void main() {
     test('a full free wardrobe (B11): that photo says why, the rest are not sent, nothing to retry', () async {
       final s = Setup(gallery: photos(3));
       await s.ready();
-      s.replies([accepted('a'), JsonReply(403, errorBody('WARDROBE_LIMIT_REACHED'))]);
+      s.replies([
+        accepted('a'),
+        JsonReply(
+          403,
+          errorBody(
+            'WARDROBE_LIMIT_REACHED',
+            details: [
+              {'path': 'limit', 'message': '100'},
+            ],
+          ),
+        ),
+      ]);
       await s.pick();
       expect(s.statuses, [BatchItemStatus.added, BatchItemStatus.refused, BatchItemStatus.notSent]);
       expect(s.state.items[1].reject, RejectReason.wardrobeFull);

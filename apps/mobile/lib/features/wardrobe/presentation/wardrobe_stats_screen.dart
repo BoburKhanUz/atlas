@@ -76,7 +76,6 @@ class WardrobeStatsScreen extends ConsumerWidget {
                     child: _Body(stats: value, onAdd: add),
                   ),
                   AsyncError(error: NoNetworkFailure()) => OfflineStateView(onRetry: retry),
-                  AsyncError(error: final ApiFailure f) when f.needsPremium => PremiumStateView(message: f.userMessage),
                   AsyncError(:final error) => ErrorStateView(
                     message: error is ApiFailure ? error.userMessage : context.l10n.statsFailed,
                     onRetry: retry,

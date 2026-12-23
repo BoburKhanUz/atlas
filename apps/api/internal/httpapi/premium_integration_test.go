@@ -694,6 +694,10 @@ func TestTheFreeWardrobeIsLimited(t *testing.T) {
 	if full.text("error") != "Bepul garderobga 10 tagacha kiyim qo‘shish mumkin. Ko‘proq kiyim qo‘shish uchun Premium’ga o‘ting yoki keraksizlarini o‘chiring." {
 		t.Errorf("message %q", full.text("error"))
 	}
+	// The limit as a number, for a client that writes its own text (B11).
+	if details, _ := full.body["details"].([]any); len(details) != 1 || details[0].(map[string]any)["path"] != "limit" || details[0].(map[string]any)["message"] != "10" {
+		t.Errorf("details %s", full.raw)
+	}
 	if n := query[int](a, `SELECT count(*)::int FROM "WardrobeUpload" WHERE "userId" = $1`, user); n != 1 {
 		t.Errorf("%d uploads kept", n)
 	}

@@ -313,7 +313,7 @@ class AddItemController extends Notifier<AddItemState> {
   AddItemState _afterFailure(UploadJob job, ApiFailure f, bool recovered) {
     if (f is SessionEndedFailure) return const AddItemState(); // the router leaves for sign-in
     final reject = UploadSteps.rejectFor(f);
-    if (reject != null) return AddItemState(phase: AddPhase.rejected, reject: reject);
+    if (reject != null) return AddItemState(phase: AddPhase.rejected, reject: reject, failure: f);
     // Network, timeout, 5xx, busy, rate limit, still in progress: keep the
     // job; the user retries it (never automatically).
     return AddItemState(phase: AddPhase.failed, job: job, failure: f, recovered: recovered);

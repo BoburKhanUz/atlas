@@ -135,15 +135,35 @@ void main() {
   });
 
   test('Premium (B11): "needs Premium", never retried, in the app\'s words (no button, no payment link)', () {
-    for (final (code, text) in [
-      ('PREMIUM_REQUIRED', 'Bu imkoniyat Premium obunada mavjud.'),
+    for (final (code, details, text) in [
+      ('PREMIUM_REQUIRED', null, 'Bu imkoniyat Premium obunada mavjud.'),
       (
         'WARDROBE_LIMIT_REACHED',
-        'Bepul garderobga 100 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. '
+        [
+          {'path': 'limit', 'message': '250'},
+        ],
+        'Bepul garderobga 250 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. '
+            'Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.',
+      ),
+      // Without the limit (or with one that is not a number): no number.
+      (
+        'WARDROBE_LIMIT_REACHED',
+        null,
+        'Bepul garderob to‘ldi, Premium’da bu cheklov yo‘q. '
+            'Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.',
+      ),
+      (
+        'WARDROBE_LIMIT_REACHED',
+        [
+          {'path': 'limit', 'message': 'ko‘p'},
+        ],
+        'Bepul garderob to‘ldi, Premium’da bu cheklov yo‘q. '
             'Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.',
       ),
     ]) {
-      final f = ApiErrorMapper.fromResponse(_resp(403, errorBody(code, error: 'Backend matni'))) as ApiHttpFailure;
+      final f = ApiErrorMapper.fromResponse(
+        _resp(403, errorBody(code, error: 'Backend matni', details: details)),
+      ) as ApiHttpFailure;
       expect(f.code.wire, code);
       expect(f.kind, ApiErrorKind.premiumRequired);
       expect(f.needsPremium, isTrue, reason: code);

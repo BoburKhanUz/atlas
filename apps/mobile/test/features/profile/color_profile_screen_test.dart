@@ -6,6 +6,7 @@ import 'package:atlas_mobile/core/widgets/round_icon_button.dart';
 import 'package:atlas_mobile/core/widgets/state_views.dart';
 import 'package:atlas_mobile/features/profile/presentation/color_profile_screen.dart';
 import 'package:atlas_mobile/features/profile/presentation/selfie_analysis_screen.dart';
+import 'package:atlas_mobile/features/profile/providers.dart';
 import 'package:dio/dio.dart' show DioExceptionType;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
@@ -300,10 +301,50 @@ void main() {
     expect(find.byType(ErrorStateView), findsNothing);
     expect(find.text('Qayta urinish'), findsNothing);
     expect(find.byType(LooklyPillButton), findsNothing, reason: 'no paywall and no way to the payment');
+    expect(
+      find.descendant(
+        of: find.byType(PremiumStateView),
+        matching: find.byWidgetPredicate((w) => w is Semantics && (w.properties.liveRegion ?? false)),
+      ),
+      findsOneWidget,
+      reason: 'a screen reader announces it',
+    );
     final before = app.h.backend.calls(P.colorProfile);
     await tester.pump(const Duration(minutes: 1));
     await app.settle();
     expect(app.h.backend.calls(P.colorProfile), before, reason: 'never retried on its own');
+  });
+
+  testWidgets('locked (B11): a profile analysed before can still be deleted; the lock stays', (tester) async {
+    final app = ProfileApp(tester);
+    app.h.backend.handlers[P.colorProfile] = (r) =>
+        r.method == 'DELETE' ? JsonReply(200, {'ok': true}) : JsonReply(403, errorBody('PREMIUM_REQUIRED'));
+    await app.start(at: AtlasRoutes.profileColor);
+    expect(find.byType(PremiumStateView), findsOneWidget);
+    await app.tap(_key('color.delete'));
+    await app.tap(_key('color.confirmDelete'));
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(app.h.backend.to(P.colorProfile).where((r) => r.method == 'DELETE'), hasLength(1));
+    expect(find.text('Rang profili o‘chirildi.'), findsOneWidget);
+    expect(find.byType(PremiumStateView), findsOneWidget, reason: 'still Premium-only: no "Selfi orqali aniqlash"');
+    expect(_key('color.analyze'), findsNothing);
+  });
+
+  testWidgets('locked (B11): pulling the page down reads it again; with Premium the profile shows', (tester) async {
+    final app = ProfileApp(tester);
+    var premium = false;
+    app.h.backend.handlers[P.colorProfile] = (r) =>
+        premium ? JsonReply(200, _profile()) : JsonReply(403, errorBody('PREMIUM_REQUIRED'));
+    await app.start(at: AtlasRoutes.profileColor);
+    expect(find.byType(PremiumStateView), findsOneWidget);
+    premium = true; // bought meanwhile
+    await tester.fling(find.byType(PremiumStateView), const Offset(0, 400), 1000);
+    await tester.pump(const Duration(seconds: 1));
+    await app.settle();
+    expect(find.byType(PremiumStateView), findsNothing);
+    expect(tester.widget<Text>(_key('color.season')).data, 'Kuz');
+    expect(find.text('Premium imkoniyati'), findsNothing);
   });
 
   testWidgets('selfie, Premium-only (B11): a 403 PREMIUM_REQUIRED says so; no retry, no other photo; "Yopish" leaves', (
@@ -319,6 +360,7 @@ void main() {
     expect(_key('selfie.retry'), findsNothing);
     expect(_key('selfie.other'), findsNothing);
     expect(await _pill(tester, 'selfie.close'), ('Yopish', LucideGlyph.x, true));
+    expect(app.container.read(selfieAnalysisControllerProvider).hasImage, isFalse, reason: 'the photo is dropped');
     await tester.pump(const Duration(minutes: 1));
     await app.settle();
     expect(app.h.backend.calls(P.analyze), 1, reason: 'never sent again on its own');
@@ -327,6 +369,10 @@ void main() {
     await app.settle();
     expect(find.byType(SelfieAnalysisScreen), findsNothing);
     expect(find.byType(ColorProfileScreen), findsOneWidget);
+    // The colour profile says it is Premium-only instead of offering the analysis again.
+    expect(find.byType(PremiumStateView), findsOneWidget);
+    expect(_key('color.analyze'), findsNothing);
+    expect(app.container.read(colorProfileProvider).current, isNull);
   });
 
   testWidgets('selfie, a failed analysis: "Boshqa rasm" goes back to the consent without sending', (tester) async {

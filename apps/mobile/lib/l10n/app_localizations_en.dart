@@ -680,8 +680,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorPremiumRequired => 'This feature is available with Premium.';
 
   @override
-  String get errorWardrobeLimitReached =>
-      'A free wardrobe holds up to 100 items; Premium has no such limit. To add a new item, you can delete ones you no longer need.';
+  String errorWardrobeLimitReached(int limit) {
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other:
+          'A free wardrobe holds up to $limit items; Premium has no such limit. To add a new item, you can delete ones you no longer need.',
+      one:
+          'A free wardrobe holds up to $limit item; Premium has no such limit. To add a new item, you can delete ones you no longer need.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get errorWardrobeLimitReachedPlain =>
+      'The free wardrobe is full; Premium has no such limit. To add a new item, you can delete ones you no longer need.';
 
   @override
   String get errorTrialAlreadyUsed => 'You’ve already used your free trial.';
@@ -706,6 +719,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get colorProfileDeleted => 'Your colour profile has been deleted. You can find it again with a selfie.';
+
+  @override
+  String get colorProfileDeletedLocked => 'Your colour profile has been deleted.';
 
   @override
   String get commonLoadFailed => 'Couldn’t load.';

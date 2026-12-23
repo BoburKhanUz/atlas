@@ -27,8 +27,12 @@ abstract final class UserMessages {
   /// A Premium-only section refused to a free user (PREMIUM_REQUIRED, B11).
   static String get premiumRequired => _l.errorPremiumRequired;
 
-  /// The free wardrobe is full (WARDROBE_LIMIT_REACHED, B11).
-  static String get wardrobeLimitReached => _l.errorWardrobeLimitReached;
+  /// The free wardrobe is full (WARDROBE_LIMIT_REACHED, B11), with the
+  /// limit of its `limit` detail when the answer carries one.
+  static String wardrobeLimitReached(ApiHttpFailure? f) {
+    final limit = int.tryParse(f?.fieldErrors.where((e) => e.path == 'limit').firstOrNull?.message ?? '');
+    return limit != null && limit > 0 ? _l.errorWardrobeLimitReached(limit) : _l.errorWardrobeLimitReachedPlain;
+  }
 
   /// An admin blocked the account (docs/plan/B8.md, D5); the sign-in screen
   /// shows the support contacts with it.
@@ -93,7 +97,7 @@ abstract final class UserMessages {
       ApiErrorCode.emailCodeInvalid => _l.errorPhoneCodeInvalid,
       ApiErrorCode.emailCodeExpired => _l.errorEmailCodeExpired,
       ApiErrorCode.premiumRequired => premiumRequired,
-      ApiErrorCode.wardrobeLimitReached => wardrobeLimitReached,
+      ApiErrorCode.wardrobeLimitReached => wardrobeLimitReached(f),
       ApiErrorCode.trialAlreadyUsed => _l.errorTrialAlreadyUsed,
       ApiErrorCode.subscriptionActive => _l.errorSubscriptionActive,
       ApiErrorCode.purchaseInvalid => _l.errorPurchaseInvalid,

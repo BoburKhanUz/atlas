@@ -678,8 +678,25 @@ class AppLocalizationsRu extends AppLocalizations {
   String get errorPremiumRequired => 'Эта функция доступна в Premium.';
 
   @override
-  String get errorWardrobeLimitReached =>
-      'В бесплатный гардероб можно добавить до 100 вещей, в Premium такого ограничения нет. Чтобы добавить новую вещь, можно удалить ненужные.';
+  String errorWardrobeLimitReached(int limit) {
+    String _temp0 = intl.Intl.pluralLogic(
+      limit,
+      locale: localeName,
+      other:
+          'В бесплатный гардероб можно добавить до $limit вещи, в Premium такого ограничения нет. Чтобы добавить новую вещь, можно удалить ненужные.',
+      many:
+          'В бесплатный гардероб можно добавить до $limit вещей, в Premium такого ограничения нет. Чтобы добавить новую вещь, можно удалить ненужные.',
+      few:
+          'В бесплатный гардероб можно добавить до $limit вещей, в Premium такого ограничения нет. Чтобы добавить новую вещь, можно удалить ненужные.',
+      one:
+          'В бесплатный гардероб можно добавить до $limit вещи, в Premium такого ограничения нет. Чтобы добавить новую вещь, можно удалить ненужные.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get errorWardrobeLimitReachedPlain =>
+      'Бесплатный гардероб заполнен, в Premium такого ограничения нет. Чтобы добавить новую вещь, можно удалить ненужные.';
 
   @override
   String get errorTrialAlreadyUsed => 'Вы уже воспользовались бесплатным пробным периодом.';
@@ -704,6 +721,9 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get colorProfileDeleted => 'Цветотип удалён. Его можно снова определить по селфи.';
+
+  @override
+  String get colorProfileDeletedLocked => 'Цветотип удалён.';
 
   @override
   String get commonLoadFailed => 'Не удалось загрузить.';

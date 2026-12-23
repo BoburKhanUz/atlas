@@ -7,6 +7,7 @@ import (
 	"mime"
 	"mime/multipart"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -353,8 +354,11 @@ func uploadError(err error) error {
 	var tier *wardrobe.TierLimitError
 	switch {
 	case errors.As(err, &tier):
-		// The free wardrobe is full (B11): what it holds stays.
-		return apierr.With(apierr.WardrobeLimitReached, subscriptions.MsgWardrobeLimit.N(tier.Limit))
+		// The free wardrobe is full (B11): what it holds stays. The limit
+		// goes in `limit` too, for a client that writes its own text.
+		e := apierr.With(apierr.WardrobeLimitReached, subscriptions.MsgWardrobeLimit.N(tier.Limit))
+		e.Details = []apierr.Detail{{Path: "limit", Message: i18n.Same(strconv.Itoa(tier.Limit))}}
+		return e
 	case errors.As(err, &failure):
 		return analysisError(failure)
 	case errors.Is(err, imaging.ErrUnsupported):

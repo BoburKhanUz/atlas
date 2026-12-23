@@ -250,9 +250,18 @@
   "errorSmsUnavailable": "SMS yuborib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.",
   "errorEmailCodeExpired": "Kod eskirgan yoki ishlatilgan. Yangi kod so‘rang.",
   "errorPremiumRequired": "Bu imkoniyat Premium obunada mavjud.",
-  "errorWardrobeLimitReached": "Bepul garderobga 100 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.",
+  "errorWardrobeLimitReached": "Bepul garderobga {limit} tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.",
   "@errorWardrobeLimitReached": {
-    "description": "WARDROBE_LIMIT_REACHED (B11): 100 is the free wardrobe limit the server ships with; the admin panel can change it."
+    "description": "WARDROBE_LIMIT_REACHED (B11) with the free wardrobe limit the server sends in its `limit` detail (the admin panel sets it).",
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      }
+    }
+  },
+  "errorWardrobeLimitReachedPlain": "Bepul garderob to‘ldi, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.",
+  "@errorWardrobeLimitReachedPlain": {
+    "description": "WARDROBE_LIMIT_REACHED (B11) when the answer carries no limit."
   },
   "errorTrialAlreadyUsed": "Bepul sinov muddatidan avval foydalangansiz.",
   "errorSubscriptionActive": "Premium obunangiz allaqachon faol.",
@@ -265,6 +274,10 @@
   },
   "batchNotSentWardrobeFull": "Yuborilmadi: bepul garderob to‘ldi.",
   "colorProfileDeleted": "Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.",
+  "colorProfileDeletedLocked": "Rang profili o‘chirildi.",
+  "@colorProfileDeletedLocked": {
+    "description": "The colour profile was deleted while it is Premium-only (B11): no new analysis is offered."
+  },
   "commonLoadFailed": "Yuklab bo‘lmadi.",
   "colorProfileRedo": "Qayta aniqlash",
   "colorProfileTitle": "Rang profili",

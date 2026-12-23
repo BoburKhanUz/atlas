@@ -11,7 +11,7 @@ import '../providers.dart';
 
 @immutable
 class TodayWornState {
-  const TodayWornState({this.today, this.busy = false});
+  const TodayWornState({this.today, this.busy = false, this.locked = false});
 
   /// Today's calendar day as last read or set (any outfit; null: none, or
   /// not read).
@@ -19,6 +19,10 @@ class TodayWornState {
 
   /// "Bugun kiydim" is being sent.
   final bool busy;
+
+  /// The server refused it as Premium-only (B11): the button stays off for
+  /// the rest of this visit (another tap would be refused too).
+  final bool locked;
 }
 
 /// "Bugun kiydim" on a saved outfit's page: puts the outfit on today as
@@ -54,7 +58,7 @@ class TodayWornController extends Notifier<TodayWornState> {
 
   /// Null when done (or another tap is still being sent); else why not.
   Future<ApiFailure?> toggle() async {
-    if (state.busy) return null;
+    if (state.busy || state.locked) return null;
     final worn = !wornToday;
     state = TodayWornState(today: state.today, busy: true);
     // Told even when the page is gone by the time the server answers.
@@ -72,7 +76,7 @@ class TodayWornController extends Notifier<TodayWornState> {
       if (f is ApiHttpFailure && f.code == ApiErrorCode.notFound) changes.changed();
       if (!ref.mounted) return f;
       AppLog.info('"Bugun kiydim" not set: ${f.describe()}');
-      state = TodayWornState(today: state.today);
+      state = TodayWornState(today: state.today, locked: f.needsPremium);
       return f;
     }
   }

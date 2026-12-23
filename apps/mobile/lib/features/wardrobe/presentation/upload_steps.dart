@@ -48,14 +48,9 @@ enum RejectReason {
   removed,
 
   /// WARDROBE_LIMIT_REACHED (B11): the free wardrobe is full. No photo can
-  /// be added until items are deleted (or with Premium).
+  /// be added until items are deleted (or with Premium); neither repeating
+  /// the add nor another photo can help.
   wardrobeFull,
-
-  /// PREMIUM_REQUIRED (B11): adding is Premium-only for this user.
-  premiumRequired;
-
-  /// Repeating the add cannot help, and neither can another photo.
-  bool get needsPremium => this == wardrobeFull || this == premiumRequired;
 }
 
 /// A photo prepared for upload: as taken, and without its background when
@@ -221,7 +216,6 @@ class UploadSteps {
       ApiErrorCode.aiQuotaExceeded => RejectReason.aiQuota,
       ApiErrorCode.notFound => RejectReason.removed,
       ApiErrorCode.wardrobeLimitReached => RejectReason.wardrobeFull,
-      ApiErrorCode.premiumRequired => RejectReason.premiumRequired,
       // AI_UNAVAILABLE stays a retryable failure (same job, same key).
       _ => null,
     };

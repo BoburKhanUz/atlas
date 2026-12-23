@@ -19,6 +19,7 @@ class ColorProfileViewState {
     this.current,
     this.failure,
     this.deleting = false,
+    this.lock,
   });
   final ColorProfileStatus status;
 
@@ -28,6 +29,11 @@ class ColorProfileViewState {
   /// The server's current colour profile (not analysed / analysed).
   final ColorProfileState? current;
   final ApiFailure? failure;
+
+  /// The colour profile is Premium-only for this user (B11): the server's
+  /// PREMIUM_REQUIRED. [current] is then null; the profile can still be
+  /// deleted, and a refresh reads it again.
+  final ApiFailure? lock;
 }
 
 class ColorProfileController extends Notifier<ColorProfileViewState> {
@@ -49,28 +55,39 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
     // A switched-off colour analysis is asked about again on a refresh.
     unawaited(ref.read(featureSwitchesProvider.notifier).recheck());
     state = ColorProfileViewState(
-      status: state.current == null ? ColorProfileStatus.loading : ColorProfileStatus.refreshing,
+      status: state.current == null && state.lock == null ? ColorProfileStatus.loading : ColorProfileStatus.refreshing,
       current: state.current,
+      lock: state.lock,
     );
     await _load();
   }
 
+  /// The server refused a colour analysis as Premium-only: the page says so
+  /// instead of offering the analysis again.
+  void locked(ApiFailure lock) => state = ColorProfileViewState(status: ColorProfileStatus.ready, lock: lock);
+
   /// Deletes the colour profile on the server; on success the screen shows
-  /// "not analysed". A failure keeps the profile shown with the error.
+  /// "not analysed" (or still the lock: a Premium-only profile can be
+  /// deleted, not analysed again). A failure keeps the page with the error.
   Future<void> delete() async {
     if (state.status != ColorProfileStatus.ready) return;
     final before = state.current;
-    state = ColorProfileViewState(status: ColorProfileStatus.refreshing, current: before, deleting: true);
+    final lock = state.lock;
+    state = ColorProfileViewState(status: ColorProfileStatus.refreshing, current: before, deleting: true, lock: lock);
     try {
       await ref.read(colorProfileRepositoryProvider).delete();
       if (!ref.mounted) return;
-      state = const ColorProfileViewState(status: ColorProfileStatus.ready, current: NotAnalysed());
+      state = ColorProfileViewState(
+        status: ColorProfileStatus.ready,
+        current: lock == null ? const NotAnalysed() : null,
+        lock: lock,
+      );
     } catch (error, stack) {
       final f = failureOf(error, stack);
       if (!ref.mounted) return;
       AppLog.info('colour profile not deleted: ${f.describe()}');
       // Marked again: a report may have been sent while it ran.
-      state = ColorProfileViewState(status: ColorProfileStatus.ready, current: _marked(before), failure: f);
+      state = ColorProfileViewState(status: ColorProfileStatus.ready, current: _marked(before), failure: f, lock: lock);
     }
   }
 
@@ -88,6 +105,7 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
       current: _marked(s.current),
       failure: s.failure,
       deleting: s.deleting,
+      lock: s.lock,
     );
   }
 
@@ -111,10 +129,16 @@ class ColorProfileController extends Notifier<ColorProfileViewState> {
       final f = failureOf(error, stack);
       if (!ref.mounted) return;
       AppLog.info('colour profile not loaded: ${f.describe()}');
+      if (f.needsPremium) {
+        // Premium-only for this user (B11): the profile is not shown.
+        state = ColorProfileViewState(status: ColorProfileStatus.ready, lock: f);
+        return;
+      }
       state = ColorProfileViewState(
-        status: state.current == null ? ColorProfileStatus.failed : ColorProfileStatus.ready,
+        status: state.current == null && state.lock == null ? ColorProfileStatus.failed : ColorProfileStatus.ready,
         current: state.current,
         failure: f,
+        lock: state.lock,
       );
     }
   }

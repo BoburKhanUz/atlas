@@ -248,7 +248,7 @@ class _TodayWornButton extends ConsumerWidget {
         selected: worn,
         expand: true,
         loading: s.busy,
-        onPressed: disabled || s.busy
+        onPressed: disabled || s.busy || s.locked
             ? null
             : () async {
                 final messenger = ScaffoldMessenger.of(context);

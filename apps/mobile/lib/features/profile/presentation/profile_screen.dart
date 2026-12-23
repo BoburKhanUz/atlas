@@ -741,7 +741,7 @@ class _ColorProfileCard extends ConsumerWidget {
         ProfileLabels.undertone(profile.undertone),
       ),
       NotAnalysed() => context.l10n.profileColorNotYet,
-      null when s.failure?.needsPremium ?? false => context.l10n.premiumStateTitle,
+      null when s.lock != null => context.l10n.premiumStateTitle,
       null when s.status == ColorProfileStatus.failed => context.l10n.profileColorLoadFailed,
       null => context.l10n.commonLoading,
     };

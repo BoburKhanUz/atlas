@@ -1419,11 +1419,17 @@ abstract class AppLocalizations {
   /// **'Bu imkoniyat Premium obunada mavjud.'**
   String get errorPremiumRequired;
 
-  /// WARDROBE_LIMIT_REACHED (B11): 100 is the free wardrobe limit the server ships with; the admin panel can change it.
+  /// WARDROBE_LIMIT_REACHED (B11) with the free wardrobe limit the server sends in its `limit` detail (the admin panel sets it).
   ///
   /// In uz, this message translates to:
-  /// **'Bepul garderobga 100 tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.'**
-  String get errorWardrobeLimitReached;
+  /// **'Bepul garderobga {limit} tagacha kiyim qo‘shish mumkin, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.'**
+  String errorWardrobeLimitReached(int limit);
+
+  /// WARDROBE_LIMIT_REACHED (B11) when the answer carries no limit.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bepul garderob to‘ldi, Premium’da bu cheklov yo‘q. Yangi kiyim qo‘shish uchun keraksizlarini o‘chirishingiz mumkin.'**
+  String get errorWardrobeLimitReachedPlain;
 
   /// No description provided for @errorTrialAlreadyUsed.
   ///
@@ -1472,6 +1478,12 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Rang profili o‘chirildi. Selfi orqali qayta aniqlashingiz mumkin.'**
   String get colorProfileDeleted;
+
+  /// The colour profile was deleted while it is Premium-only (B11): no new analysis is offered.
+  ///
+  /// In uz, this message translates to:
+  /// **'Rang profili o‘chirildi.'**
+  String get colorProfileDeletedLocked;
 
   /// No description provided for @commonLoadFailed.
   ///

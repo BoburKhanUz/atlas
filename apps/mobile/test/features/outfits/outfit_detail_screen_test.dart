@@ -494,6 +494,20 @@ void main() {
     expect(app.container.read(calendarChangesProvider), 2);
   });
 
+  testWidgets('"Bugun kiydim" refused as Premium-only (B11): says so once; the button stays off on this visit', (
+    tester,
+  ) async {
+    final app = DetailApp(tester);
+    await app.open();
+    app.h.backend.handlers[P.calendarDay('2026-12-10')] = (r) => JsonReply(403, errorBody('PREMIUM_REQUIRED'));
+    final button = _key('outfitDetail.wornToday');
+    await app.tap(button);
+    expect(find.text('Bu imkoniyat Premium obunada mavjud.'), findsOneWidget);
+    expect(tester.widget<LooklyPillButton>(button).onPressed, isNull, reason: 'another tap would be refused too');
+    expect(find.descendant(of: button, matching: find.text('Bugun kiydim')), findsOneWidget);
+    expect(app.h.backend.to(P.calendarDay('2026-12-10')), hasLength(1));
+  });
+
   testWidgets('already worn today: the page opens on "Bugun kiyildi"; an unsaved outfit has no button', (tester) async {
     final app = DetailApp(tester)..today = ('o1', true);
     await app.open();

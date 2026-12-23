@@ -125,12 +125,15 @@ class PremiumStateView extends StatelessWidget {
   final String message;
 
   @override
-  Widget build(BuildContext context) => _MessageView(
-    glyph: LucideGlyph.gem,
-    iconColor: context.palette.accentVivid,
-    iconBackground: context.palette.accentSoft,
-    title: context.l10n.premiumStateTitle,
-    message: message,
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: _MessageView(
+      glyph: LucideGlyph.gem,
+      iconColor: context.palette.accentVivid,
+      iconBackground: context.palette.accentSoft,
+      title: context.l10n.premiumStateTitle,
+      message: message,
+    ),
   );
 }
 

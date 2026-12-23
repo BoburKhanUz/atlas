@@ -23,6 +23,23 @@ void main() {
     expect(ru.statsPartSpoken('Сезоны', 20, 7), 'Сезоны: 7 из 20');
   });
 
+  test('the free wardrobe limit (B11) follows the number', () {
+    expect(uz.errorWardrobeLimitReached(100), startsWith('Bepul garderobga 100 tagacha kiyim'));
+    expect(en.errorWardrobeLimitReached(1), startsWith('A free wardrobe holds up to 1 item;'));
+    expect(
+      en.errorWardrobeLimitReached(100),
+      'A free wardrobe holds up to 100 items; Premium has no such limit. '
+      'To add a new item, you can delete ones you no longer need.',
+    );
+    expect(ru.errorWardrobeLimitReached(21), startsWith('В бесплатный гардероб можно добавить до 21 вещи,'));
+    expect(ru.errorWardrobeLimitReached(100), startsWith('В бесплатный гардероб можно добавить до 100 вещей,'));
+    expect(
+      ru.errorWardrobeLimitReached(100),
+      'В бесплатный гардероб можно добавить до 100 вещей, в Premium такого ограничения нет. '
+      'Чтобы добавить новую вещь, можно удалить ненужные.',
+    );
+  });
+
   test('waits in Russian follow the number', () {
     expect(ru.waitMinutes(1), '1 минуту');
     expect(ru.waitMinutes(3), '3 минуты');
