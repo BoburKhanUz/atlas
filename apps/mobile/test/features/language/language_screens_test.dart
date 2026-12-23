@@ -11,6 +11,7 @@ import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:atlas_mobile/core/session/local_user_data.dart';
 import 'package:atlas_mobile/features/language/presentation/language_screen.dart';
 import 'package:atlas_mobile/features/language/presentation/language_settings_screen.dart';
+import 'package:flutter/semantics.dart' show LocaleStringAttribute;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,7 +52,33 @@ void main() {
   bool isChecked(WidgetTester tester, String key) =>
       tester.getSemantics(find.byKey(Key(key))).getSemanticsData().flagsCollection.isChecked == CheckedState.isTrue;
 
+  /// The parts of a language option's spoken label with the locale each is
+  /// read in (null: the app's).
+  List<(String, String?)> spokenParts(WidgetTester tester, String key) {
+    final label = tester.getSemantics(find.byKey(Key(key))).getSemanticsData().attributedLabel;
+    final parts = <(String, String?)>[];
+    var at = 0;
+    final spans = [
+      for (final a in label.attributes)
+        if (a is LocaleStringAttribute) a,
+    ]..sort((a, b) => a.range.start.compareTo(b.range.start));
+    for (final a in spans) {
+      if (a.range.start > at) parts.add((label.string.substring(at, a.range.start), null));
+      parts.add((label.string.substring(a.range.start, a.range.end), a.locale.toLanguageTag()));
+      at = a.range.end;
+    }
+    if (at < label.string.length) parts.add((label.string.substring(at), null));
+    return parts;
+  }
+
   group('the first launch', () {
+    testWidgets('a screen reader says each language in its own voice', (tester) async {
+      await pumpApp(tester);
+      expect(spokenParts(tester, 'language.uz'), [('O‘zbekcha', 'uz'), (', ', null), ('Asosiy til', 'uz')]);
+      expect(spokenParts(tester, 'language.en'), [('English', 'en'), (', ', null), ('English language', 'en')]);
+      expect(spokenParts(tester, 'language.ru'), [('Русский', 'ru'), (', ', null), ('Русский язык', 'ru')]);
+    });
+
     testWidgets('the phone in Russian: the screen in Russian with Русский chosen; one tap continues', (tester) async {
       final (h, c) = await pumpApp(tester);
       expect(path(c), AtlasRoutes.language);
@@ -189,6 +216,9 @@ void main() {
       expect(find.text('Telefoningiz tili'), findsOneWidget);
       expect(find.text('UZ'), findsOneWidget);
       expect(isChecked(tester, 'languageSettings.uz'), isTrue);
+      // The name in its own voice; the line about the phone in the app's.
+      expect(spokenParts(tester, 'languageSettings.ru'), [('Русский', 'ru'), (', Telefoningiz tili', null)]);
+      expect(spokenParts(tester, 'languageSettings.en'), [('English', 'en')]);
 
       await tester.tap(find.byKey(const Key('languageSettings.en')));
       await settle(tester);

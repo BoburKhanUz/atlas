@@ -1,0 +1,5 @@
+/* The permission texts iOS shows, in English. */
+"NSCameraUsageDescription" = "Lookly uses the camera only when you choose to take a photo, to add your clothes to your wardrobe.";
+"NSLocationWhenInUseUsageDescription" = "Lookly gets your approximate location once, only when you ask, to match outfits to the weather. The location is not stored.";
+"NSPhotoLibraryAddUsageDescription" = "Lookly saves an outfit picture to Photos only when you choose to save it in the share sheet.";
+"NSPhotoLibraryUsageDescription" = "Lookly takes only the photo you choose, to add it to your wardrobe. Location data is removed from the photo.";

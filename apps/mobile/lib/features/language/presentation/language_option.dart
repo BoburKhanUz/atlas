@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart' show AttributedString, LocaleStringAttribute;
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
@@ -29,6 +30,7 @@ class LanguageOption extends StatelessWidget {
     required this.badge,
     required this.onTap,
     this.line,
+    this.lineInLanguage = false,
   });
 
   final AppLanguage language;
@@ -36,8 +38,29 @@ class LanguageOption extends StatelessWidget {
   final LanguageBadge badge;
   final String? line;
 
+  /// The [line] is in [language] itself (the first screen's "Русский
+  /// язык"), not in the app's language (the profile's "phone language").
+  final bool lineInLanguage;
+
   /// Null: disabled.
   final VoidCallback? onTap;
+
+  AttributedString _spoken(String name) {
+    AttributedString inLanguage(String s) => AttributedString(
+      s,
+      attributes: [
+        LocaleStringAttribute(
+          range: TextRange(start: 0, end: s.length),
+          locale: language.locale,
+        ),
+      ],
+    );
+    final spokenName = inLanguage(name);
+    return switch (line) {
+      null => spokenName,
+      final line => spokenName + AttributedString(', ') + (lineInLanguage ? inLanguage(line) : AttributedString(line)),
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +72,8 @@ class LanguageOption extends StatelessWidget {
       checked: selected,
       button: true,
       enabled: onTap != null,
-      label: line == null ? name : '$name, $line',
+      // A screen reader says the name in its own language's voice.
+      attributedLabel: _spoken(name),
       onTap: onTap == null ? null : _tap,
       excludeSemantics: true,
       child: Material(

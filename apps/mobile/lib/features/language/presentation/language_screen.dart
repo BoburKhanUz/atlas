@@ -100,6 +100,7 @@ class LanguageScreen extends ConsumerWidget {
                                 selected: language == chosen,
                                 badge: LanguageBadge.flag,
                                 line: language.lineIn(l),
+                                lineInLanguage: true,
                                 onTap: () => controller.select(language),
                               ),
                               if (language != AppLanguage.values.last) const SizedBox(height: AtlasSpacing.sm),
