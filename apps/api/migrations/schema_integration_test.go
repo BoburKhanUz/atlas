@@ -514,6 +514,11 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."AiReport"`:                                  `0`,
 		`table public."AiReport"`:                                 `r`,
 	})
+	// 00019_user_language: the three languages of the app (B10,
+	// docs/plan/B10.md).
+	maps.Copy(want, map[string]string{
+		`constraint public."UserPreferences"."UserPreferences_language_check"`: `CHECK ((language = ANY (ARRAY['uz'::text, 'en'::text, 'ru'::text])))`,
+	})
 	if diff := dbtest.Diff(want, dbtest.Catalog(t, goDatabase(t))); diff != "" {
 		t.Fatalf("the newest schema is not the baseline plus the declared changes (want = declared, got = Go):\n%s", diff)
 	}
@@ -1543,6 +1548,50 @@ func TestTheAiReportMigrationMarksOutfitsAndHoldsItsRulesAndRollsBack(t *testing
 		return catalog
 	}
 	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 17))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+}
+
+// 00019 keeps the user's language to the app's three (B10,
+// docs/plan/B10.md): a stored value outside them becomes uz, the three stay,
+// the CHECK refuses another, and rolling back leaves the schema of 00018.
+func TestTheUserLanguageMigrationKeepsTheThreeLanguagesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 18)
+	stored := map[string]string{"u-uz": "uz", "u-en": "en", "u-ru": "ru", "u-de": "de", "u-upper": "RU", "u-empty": "", "u-region": "en-US"}
+	want := map[string]string{"u-uz": "uz", "u-en": "en", "u-ru": "ru", "u-de": "uz", "u-upper": "uz", "u-empty": "uz", "u-region": "uz"}
+	for user, language := range stored {
+		if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ($1, $1 || '@test.local', 'x', now())`, user); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO "UserPreferences" (id, "userId", language, "updatedAt") VALUES ('p-' || $1, $1, $2, now())`, user, language); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 19); err != nil {
+		t.Fatalf("migrate up to 19: %v", err)
+	}
+	for user, language := range want {
+		var got string
+		if err := pool.QueryRow(ctx, `SELECT language FROM "UserPreferences" WHERE "userId" = $1`, user).Scan(&got); err != nil || got != language {
+			t.Errorf("%s: %q, %v; want %q", user, got, err, language)
+		}
+	}
+	for _, language := range []string{"de", "", "EN", "uz-UZ"} {
+		if _, err := pool.Exec(ctx, `UPDATE "UserPreferences" SET language = $1 WHERE "userId" = 'u-uz'`, language); err == nil {
+			t.Errorf("stored the language %q", language)
+		}
+	}
+	if _, err := p.DownTo(ctx, 18); err != nil {
+		t.Fatalf("roll back to 00018: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 18))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 }

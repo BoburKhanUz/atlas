@@ -197,6 +197,8 @@ type RegisterInput struct {
 	// While the code is off it is ignored.
 	EmailCodeRequired bool
 	EmailCode         *string
+	// Language is the one the user chose in the app (B10).
+	Language i18n.Lang
 }
 
 // Register creates an account (user, profile, preferences and the consent,
@@ -277,7 +279,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput, c Client) (ses
 		if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
 			return fmt.Errorf("create the profile: %w", err)
 		}
-		if err := q.CreateUserPreferences(ctx, store.CreateUserPreferencesParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
+		if err := q.CreateUserPreferences(ctx, store.CreateUserPreferencesParams{ID: platform.NewID(), UserID: user.ID, Language: string(storedLang(in.Language))}); err != nil {
 			return fmt.Errorf("create the preferences: %w", err)
 		}
 		if err := q.CreateLegalConsent(ctx, store.CreateLegalConsentParams{
@@ -492,4 +494,13 @@ func storable(name *string) *string {
 
 func passwordTooLong() *apierr.Error {
 	return apierr.Validation(MsgPasswordTooLong, apierr.Detail{Path: "password", Message: MsgPasswordTooLong})
+}
+
+// storedLang is a language as a new account stores it: one of the three,
+// Uzbek for none.
+func storedLang(l i18n.Lang) i18n.Lang {
+	if parsed, ok := i18n.Parse(string(l)); ok {
+		return parsed
+	}
+	return i18n.Uzbek
 }

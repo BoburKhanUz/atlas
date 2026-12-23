@@ -11,12 +11,12 @@ import 'package:built_value/serializer.dart';
 
 part 'error_response.g.dart';
 
-/// Every error response. Clients branch on `code`, never on `error`.
+/// Every error response. Clients branch on `code`, never on `error`. The texts (`error`, `details[].message`) are in the request's language (Accept-Language: uz, en or ru; Uzbek otherwise); `code`, `path` and the status are the same in every language.
 ///
 /// Properties:
 /// * [code]
 /// * [details]
-/// * [error] - User-facing message (Uzbek)
+/// * [error] - User-facing message in the request's language (uz, en or ru; Uzbek by default)
 /// * [requestId]
 @BuiltValue()
 abstract class ErrorResponse implements Built<ErrorResponse, ErrorResponseBuilder> {
@@ -27,7 +27,7 @@ abstract class ErrorResponse implements Built<ErrorResponse, ErrorResponseBuilde
   @BuiltValueField(wireName: r'details')
   BuiltList<ErrorResponseDetailsInner>? get details;
 
-  /// User-facing message (Uzbek)
+  /// User-facing message in the request's language (uz, en or ru; Uzbek by default)
   @BuiltValueField(wireName: r'error')
   String get error;
 

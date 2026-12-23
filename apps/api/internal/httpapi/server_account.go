@@ -73,6 +73,7 @@ func (s *Server) GetProfile(ctx context.Context, _ contract.GetProfileRequestObj
 	body.User.ID, body.User.Email, body.User.Phone, body.User.Name = view.User.ID, view.User.Email, view.User.Phone, view.User.Name
 	body.User.CreatedAt = isoMillis(view.User.CreatedAt)
 	body.User.BirthDate = dateText(view.User.BirthDate)
+	body.User.Language = view.Language
 	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
 	return profileResponse{body}, nil
 }
@@ -117,6 +118,15 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 			change.Preferences.Language = &language
 		}
 	}
+	// The top-level language is the preferences' (the body rule refused
+	// two that differ).
+	if l := request.Body.Language; l != nil {
+		if change.Preferences == nil {
+			change.Preferences = &profile.PreferencesChange{}
+		}
+		language := string(*l)
+		change.Preferences.Language = &language
+	}
 	view, err := s.s.Profile.Update(ctx, id.UserID, change)
 	if errors.Is(err, profile.ErrNoUser) {
 		// The account was deleted after the gate let the request in.
@@ -128,6 +138,7 @@ func (s *Server) UpdateProfile(ctx context.Context, request contract.UpdateProfi
 	var body profilePatchBody
 	body.User.ID, body.User.Email, body.User.Phone, body.User.Name = view.User.ID, view.User.Email, view.User.Phone, view.User.Name
 	body.User.BirthDate = dateText(view.User.BirthDate)
+	body.User.Language = view.Language
 	body.User.Profile, body.User.Preferences = profileRow(view.Profile), preferencesRow(view.Preferences)
 	return profilePatchResponse{body}, nil
 }
@@ -298,6 +309,7 @@ type profileBody struct {
 		Name        *string             `json:"name"`
 		CreatedAt   string              `json:"createdAt"`
 		BirthDate   *string             `json:"birthDate"`
+		Language    string              `json:"language"`
 		Profile     *profileRowBody     `json:"profile"`
 		Preferences *preferencesRowBody `json:"preferences"`
 	} `json:"user"`
@@ -312,6 +324,7 @@ type profilePatchBody struct {
 		Phone       *string             `json:"phone"`
 		Name        *string             `json:"name"`
 		BirthDate   *string             `json:"birthDate"`
+		Language    string              `json:"language"`
 		Profile     *profileRowBody     `json:"profile"`
 		Preferences *preferencesRowBody `json:"preferences"`
 	} `json:"user"`

@@ -167,7 +167,7 @@ func asJSON(r Result, occasion string) map[string]any {
 				"season": f.Season, "balance": f.Balance, "preference": f.Preference, "feedback": f.Feedback,
 			},
 			"reasons": list(c.Reasons), "reasonLabels": list(c.ReasonLabels), "contrastLevel": c.ContrastLevel,
-			"explanation": Explanation(c, occasion, r.Weather),
+			"explanation": Explanation(c, occasion, r.Weather, i18n.Uzbek),
 		}
 	}
 	out["outfits"] = outfits

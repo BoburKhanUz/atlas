@@ -206,7 +206,7 @@ func (s *Service) Generate(ctx context.Context, userID string, request GenerateR
 		return Generated{}, fmt.Errorf("outfits: generate: %w", err)
 	}
 	for _, c := range result.Outfits {
-		outfit := Outfit{Candidate: c, Explanation: engine.Explanation(c, in.Occasion, result.Weather)}
+		outfit := Outfit{Candidate: c, Explanation: engine.Explanation(c, in.Occasion, result.Weather, request.Lang)}
 		for _, piece := range c.Items {
 			outfit.Images = append(outfit.Images, images[piece.Item.ID])
 		}

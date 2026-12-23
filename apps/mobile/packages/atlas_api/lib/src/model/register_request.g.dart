@@ -25,6 +25,8 @@ class _$RegisterRequest extends RegisterRequest {
   final Date? birthDate;
   @override
   final String? emailCode;
+  @override
+  final Language? language;
 
   factory _$RegisterRequest([void Function(RegisterRequestBuilder)? updates]) =>
       (RegisterRequestBuilder()..update(updates))._build();
@@ -39,6 +41,7 @@ class _$RegisterRequest extends RegisterRequest {
     this.guardianConsent,
     this.birthDate,
     this.emailCode,
+    this.language,
   }) : super._();
   @override
   RegisterRequest rebuild(void Function(RegisterRequestBuilder) updates) => (toBuilder()..update(updates)).build();
@@ -58,7 +61,8 @@ class _$RegisterRequest extends RegisterRequest {
         password == other.password &&
         guardianConsent == other.guardianConsent &&
         birthDate == other.birthDate &&
-        emailCode == other.emailCode;
+        emailCode == other.emailCode &&
+        language == other.language;
   }
 
   @override
@@ -73,6 +77,7 @@ class _$RegisterRequest extends RegisterRequest {
     _$hash = $jc(_$hash, guardianConsent.hashCode);
     _$hash = $jc(_$hash, birthDate.hashCode);
     _$hash = $jc(_$hash, emailCode.hashCode);
+    _$hash = $jc(_$hash, language.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -88,7 +93,8 @@ class _$RegisterRequest extends RegisterRequest {
           ..add('password', password)
           ..add('guardianConsent', guardianConsent)
           ..add('birthDate', birthDate)
-          ..add('emailCode', emailCode))
+          ..add('emailCode', emailCode)
+          ..add('language', language))
         .toString();
   }
 }
@@ -132,6 +138,10 @@ class RegisterRequestBuilder implements Builder<RegisterRequest, RegisterRequest
   String? get emailCode => _$this._emailCode;
   set emailCode(String? emailCode) => _$this._emailCode = emailCode;
 
+  Language? _language;
+  Language? get language => _$this._language;
+  set language(Language? language) => _$this._language = language;
+
   RegisterRequestBuilder() {
     RegisterRequest._defaults(this);
   }
@@ -148,6 +158,7 @@ class RegisterRequestBuilder implements Builder<RegisterRequest, RegisterRequest
       _guardianConsent = $v.guardianConsent;
       _birthDate = $v.birthDate;
       _emailCode = $v.emailCode;
+      _language = $v.language;
       _$v = null;
     }
     return this;
@@ -183,6 +194,7 @@ class RegisterRequestBuilder implements Builder<RegisterRequest, RegisterRequest
           guardianConsent: guardianConsent,
           birthDate: birthDate,
           emailCode: emailCode,
+          language: language,
         );
     replace(_$result);
     return _$result;

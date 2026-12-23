@@ -41,3 +41,64 @@ var compositionTexts = map[CompositionError]i18n.Text{
 		"Каждой основной вещи (верх, низ, платье, верхняя одежда) должно быть по одной"),
 	TooManyAccessories: i18n.T("Aksessuarlar juda ko‘p", "Too many accessories", "Слишком много аксессуаров"),
 }
+
+// reasonTexts are the reasons' labels, by code.
+var reasonTexts = map[string]i18n.Text{
+	"weather":         i18n.T("Ob-havoga mos", "Suits the weather", "По погоде"),
+	"warm_layers":     i18n.T("Issiq qatlamli", "Warm layers", "Тёплые слои"),
+	"rain_ready":      i18n.T("Yomg‘irga tayyor", "Ready for rain", "Готов к дождю"),
+	"snow_ready":      i18n.T("Qorga mos poyabzal", "Shoes for snow", "Обувь для снега"),
+	"wind_ready":      i18n.T("Shamoldan himoya", "Wind protection", "Защита от ветра"),
+	"occasion":        i18n.T("Tadbirga mos", "Suits the occasion", "По случаю"),
+	"color_harmony":   i18n.T("Ranglar uyg‘un", "Colours in harmony", "Цвета сочетаются"),
+	"neutral_balance": i18n.T("Neytral asos", "Neutral base", "Нейтральная база"),
+	"color_profile":   i18n.T("Rang profilingizga mos", "Suits your colour profile", "Подходит вашему цветотипу"),
+	"style_match":     i18n.T("Uslub bir xil", "One style", "Единый стиль"),
+	"preference":      i18n.T("Didingizga mos", "To your taste", "На ваш вкус"),
+}
+
+// bandTexts are the temperature bands as the explanation's weather phrase
+// says them (Russian: the genitive, "сегодняшней прохладной погоды").
+var bandTexts = map[string]i18n.Text{
+	"very_cold": i18n.T("juda sovuq", "very cold", "очень холодной"),
+	"cold":      i18n.T("sovuq", "cold", "холодной"),
+	"mild":      i18n.T("salqin", "cool", "прохладной"),
+	"warm":      i18n.T("iliq", "warm", "тёплой"),
+	"hot":       i18n.T("issiq", "hot", "жаркой"),
+}
+
+// occasionTexts are the occasions as the explanation says what the outfit
+// is for (Russian: the genitive after "для"); "other" has none.
+var occasionTexts = map[string]i18n.Text{
+	"work":    i18n.T("ishga", "work", "работы"),
+	"wedding": i18n.T("to‘yga", "a wedding", "свадьбы"),
+	"date":    i18n.T("uchrashuvga", "a date", "свидания"),
+	"travel":  i18n.T("sayohatga", "travel", "путешествия"),
+	"casual":  i18n.T("kundalik kiyinishga", "everyday wear", "повседневной носки"),
+}
+
+// The explanation's phrases. "Why" is what the outfit suits, joined into
+// whyFrame.
+var (
+	weatherWhy      = i18n.T("bugungi %s ob-havoga", "today's %s weather", "сегодняшней %s погоды")
+	rainWhy         = i18n.T("yomg‘irli kunga", "a rainy day", "дождливого дня")
+	snowWhy         = i18n.T("qorli yo‘lga", "snowy roads", "снежной дороги")
+	windWhy         = i18n.T("shamolli havoga", "windy weather", "ветреной погоды")
+	colorProfileWhy = i18n.T("rang profilingizga", "your colour profile", "вашего цветового профиля")
+	whyFrame        = i18n.T(" Bu obraz %s mos keladi.", " This look suits %s.", " Этот образ подходит для %s.")
+	noWhy           = i18n.T(" Garderobingizdagi eng mos variantlardan biri.",
+		" One of the best matches in your wardrobe.", " Один из самых подходящих вариантов в вашем гардеробе.")
+	harmonyNote = i18n.T(" Ranglari bir-biriga uyg‘un.", " Its colours go well together.", " Цвета хорошо сочетаются между собой.")
+)
+
+// ReasonLabels are the labels of reason codes in lang, in the codes' order
+// (a code the engine does not give has none).
+func ReasonLabels(codes []string, lang i18n.Lang) []string {
+	labels := make([]string, 0, len(codes))
+	for _, code := range codes {
+		if t, ok := reasonTexts[code]; ok {
+			labels = append(labels, t.In(lang))
+		}
+	}
+	return labels
+}

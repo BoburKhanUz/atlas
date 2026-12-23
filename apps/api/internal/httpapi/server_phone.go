@@ -54,7 +54,7 @@ func (s *Server) VerifyPhoneCode(ctx context.Context, request contract.VerifyPho
 		return nil, errNoBody
 	}
 	c := s.client(requestFrom(ctx), request.Body.DeviceName)
-	user, issued, created, err := s.s.Accounts.VerifySignIn(ctx, request.Body.Phone, request.Body.Code, c)
+	user, issued, created, err := s.s.Accounts.VerifySignIn(ctx, request.Body.Phone, request.Body.Code, chosenLanguage(request.Body.Language), c)
 	if err != nil {
 		return nil, err
 	}

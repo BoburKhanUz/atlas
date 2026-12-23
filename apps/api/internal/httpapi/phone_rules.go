@@ -81,10 +81,12 @@ func PhoneVerifyBody(raw []byte) ([]byte, *apierr.Error) {
 		Phone      string  `json:"phone"`
 		Code       string  `json:"code"`
 		DeviceName *string `json:"deviceName,omitempty"`
+		Language   *string `json:"language,omitempty"`
 	}
 	out.Phone = v.phone()
 	out.Code = v.code()
 	out.DeviceName = v.optionalText("deviceName", deviceNameRule)
+	out.Language = v.language()
 	return v.result(out)
 }
 

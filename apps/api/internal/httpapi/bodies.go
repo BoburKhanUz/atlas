@@ -183,6 +183,7 @@ func registerBody(raw []byte, now time.Time) ([]byte, *apierr.Error) {
 		GuardianConsent      bool    `json:"guardianConsent,omitempty"`
 		BirthDate            *string `json:"birthDate,omitempty"`
 		EmailCode            *string `json:"emailCode,omitempty"`
+		Language             *string `json:"language,omitempty"`
 	}
 	out.Email, _ = v.text("email", textRule{checks: []check{email(msgInvalidEmail)}})
 	out.Password, _ = v.text("password", newPasswordRule)
@@ -193,6 +194,7 @@ func registerBody(raw []byte, now time.Time) ([]byte, *apierr.Error) {
 	// The e-mail code (B9): its form is judged whenever it is sent; whether
 	// it is needed is the account service's rule (the owner's switch).
 	out.EmailCode = v.optionalText("emailCode", sixDigitsRule(true))
+	out.Language = v.language()
 	return v.result(out)
 }
 
@@ -353,10 +355,31 @@ func PasswordChangeBody(raw []byte) ([]byte, *apierr.Error) {
 }
 
 // The values of the profile's own choices (the schema's, not the catalog's).
+// profileLanguages is preferences.language's list in the Next.js API's
+// order (its message names them so); appLanguages is the Language schema's.
 var (
 	profileGenders   = []string{"male", "female", "other", "unisex"}
 	profileLanguages = []string{"uz", "ru", "en"}
+	appLanguages     = []string{"uz", "en", "ru"}
 )
+
+// msgLanguageConflict: a profile change that names two languages.
+var msgLanguageConflict = i18n.T("language va preferences.language bir xil bo‘lishi kerak",
+	"language and preferences.language must be the same", "language и preferences.language должны совпадать")
+
+// language reads the optional member language (B10): one of the three.
+func (v *validation) language() *string {
+	raw, has := v.members["language"]
+	if !has {
+		return nil
+	}
+	value, ok := oneOf(raw, appLanguages)
+	if !ok {
+		v.report("language", msgNotOneOf(appLanguages))
+		return nil
+	}
+	return &value
+}
 
 const (
 	profileTextMax    = 60
@@ -410,6 +433,16 @@ func judgeProfilePatch(raw []byte, now time.Time) ([]byte, *apierr.Error) {
 		p.choices(section, "dislikedColors", catalog.Colors, preferenceListMax)
 		p.choice(section, "language", profileLanguages, false)
 		out["preferences"] = section
+	}
+	// The language (B10), also preferences.language: two that differ are
+	// refused, as the change could not keep both.
+	if language := v.language(); language != nil {
+		out["language"] = *language
+		if preferences, ok := out["preferences"].(map[string]any); ok {
+			if other, named := preferences["language"]; named && other != *language {
+				v.report("language", msgLanguageConflict)
+			}
+		}
 	}
 	return v.result(out)
 }

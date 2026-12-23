@@ -16,6 +16,7 @@ import (
 	"lookly/internal/dbtest"
 	"lookly/internal/engine"
 	"lookly/internal/golden"
+	"lookly/internal/i18n"
 	"lookly/internal/weather"
 )
 
@@ -116,7 +117,7 @@ func expectation(t *testing.T, in engine.Input, occasion any, weatherUsed any, l
 				"season": c.Factors.Season, "balance": c.Factors.Balance, "preference": c.Factors.Preference, "feedback": c.Factors.Feedback,
 			},
 			"reasons": c.Reasons, "reasonLabels": c.ReasonLabels, "contrastLevel": c.ContrastLevel, "items": items,
-			"explanation": engine.Explanation(c, in.Occasion, result.Weather),
+			"explanation": engine.Explanation(c, in.Occasion, result.Weather, i18n.Uzbek),
 		})
 	}
 	want := map[string]any{

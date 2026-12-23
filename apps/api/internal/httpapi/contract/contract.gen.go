@@ -1497,6 +1497,27 @@ func (e HealthResponseStatus) Valid() bool {
 	}
 }
 
+// Defines values for Language.
+const (
+	LanguageEn Language = "en"
+	LanguageRu Language = "ru"
+	LanguageUz Language = "uz"
+)
+
+// Valid indicates whether the value is a known member of the Language enum.
+func (e Language) Valid() bool {
+	switch e {
+	case LanguageEn:
+		return true
+	case LanguageRu:
+		return true
+	case LanguageUz:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LegalConsentRequestGuardianConsent.
 const (
 	LegalConsentRequestGuardianConsentTrue LegalConsentRequestGuardianConsent = true
@@ -1904,19 +1925,19 @@ func (e ProfilePatchRequestPreferencesFavoriteColors) Valid() bool {
 
 // Defines values for ProfilePatchRequestPreferencesLanguage.
 const (
-	En ProfilePatchRequestPreferencesLanguage = "en"
-	Ru ProfilePatchRequestPreferencesLanguage = "ru"
-	Uz ProfilePatchRequestPreferencesLanguage = "uz"
+	ProfilePatchRequestPreferencesLanguageEn ProfilePatchRequestPreferencesLanguage = "en"
+	ProfilePatchRequestPreferencesLanguageRu ProfilePatchRequestPreferencesLanguage = "ru"
+	ProfilePatchRequestPreferencesLanguageUz ProfilePatchRequestPreferencesLanguage = "uz"
 )
 
 // Valid indicates whether the value is a known member of the ProfilePatchRequestPreferencesLanguage enum.
 func (e ProfilePatchRequestPreferencesLanguage) Valid() bool {
 	switch e {
-	case En:
+	case ProfilePatchRequestPreferencesLanguageEn:
 		return true
-	case Ru:
+	case ProfilePatchRequestPreferencesLanguageRu:
 		return true
-	case Uz:
+	case ProfilePatchRequestPreferencesLanguageUz:
 		return true
 	default:
 		return false
@@ -4810,7 +4831,7 @@ type EmailCodeResponse struct {
 	ResendAfterSeconds int    `json:"resendAfterSeconds"`
 }
 
-// ErrorResponse Every error response. Clients branch on `code`, never on `error`.
+// ErrorResponse Every error response. Clients branch on `code`, never on `error`. The texts (`error`, `details[].message`) are in the request's language (Accept-Language: uz, en or ru; Uzbek otherwise); `code`, `path` and the status are the same in every language.
 type ErrorResponse struct {
 	Code    ErrorResponseCode `json:"code"`
 	Details *[]struct {
@@ -4818,7 +4839,7 @@ type ErrorResponse struct {
 		Path    string `json:"path"`
 	} `json:"details,omitempty"`
 
-	// Error User-facing message (Uzbek)
+	// Error User-facing message in the request's language (uz, en or ru; Uzbek by default)
 	Error     string  `json:"error"`
 	RequestId *string `json:"requestId,omitempty"`
 }
@@ -4855,6 +4876,9 @@ type ImageObject struct {
 	UrlExpiresAt time.Time              `json:"urlExpiresAt"`
 	Width        nullable.Nullable[int] `json:"width"`
 }
+
+// Language A language of the app: uz (Uzbek, Latin script), en (English), ru (Russian).
+type Language string
 
 // LegalConsentRequest defines model for LegalConsentRequest.
 type LegalConsentRequest struct {
@@ -5326,6 +5350,9 @@ type PhoneVerifyRequest struct {
 	// DeviceName Mobile only: a label for the device in the session list (ignored for web).
 	DeviceName *string `json:"deviceName,omitempty"`
 
+	// Language The language the user chose in the app, stored when this verification creates the account (B10); an existing account keeps its own. uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
+	Language *Language `json:"language,omitempty"`
+
 	// Phone An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: "Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting."
 	Phone string `json:"phone"`
 }
@@ -5340,8 +5367,11 @@ type PreferencesRow struct {
 // ProfilePatchRequest defines model for ProfilePatchRequest.
 type ProfilePatchRequest struct {
 	// BirthDate The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 13 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
-	BirthDate   nullable.Nullable[string] `json:"birthDate,omitempty"`
-	Name        *string                   `json:"name,omitempty"`
+	BirthDate nullable.Nullable[string] `json:"birthDate,omitempty"`
+
+	// Language The user's language (B10); the same as preferences.language, which keeps working. A request that sends both with different values is refused with VALIDATION_ERROR on field `language`, and nothing is saved.
+	Language    *Language `json:"language,omitempty"`
+	Name        *string   `json:"name,omitempty"`
 	Preferences *struct {
 		DislikedColors  *[]ProfilePatchRequestPreferencesDislikedColors  `json:"dislikedColors,omitempty"`
 		DislikedStyles  *[]ProfilePatchRequestPreferencesDislikedStyles  `json:"dislikedStyles,omitempty"`
@@ -5395,7 +5425,10 @@ type ProfilePatchResponse struct {
 		// Email null for an account made by phone sign-in (B9), which has no e-mail
 		Email nullable.Nullable[string] `json:"email"`
 		Id    string                    `json:"id"`
-		Name  nullable.Nullable[string] `json:"name"`
+
+		// Language The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
+		Language *Language                 `json:"language,omitempty"`
+		Name     nullable.Nullable[string] `json:"name"`
 
 		// Phone The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner.
 		Phone       nullable.Nullable[string]         `json:"phone"`
@@ -5437,7 +5470,10 @@ type ProfileUser struct {
 	// Email null for an account made by phone sign-in (B9), which has no e-mail
 	Email nullable.Nullable[string] `json:"email"`
 	Id    string                    `json:"id"`
-	Name  nullable.Nullable[string] `json:"name"`
+
+	// Language The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
+	Language *Language                 `json:"language,omitempty"`
+	Name     nullable.Nullable[string] `json:"name"`
 
 	// Phone The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner.
 	Phone       nullable.Nullable[string]         `json:"phone"`
@@ -5471,7 +5507,10 @@ type RegisterRequest struct {
 
 	// GuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
 	GuardianConsent *RegisterRequestGuardianConsent `json:"guardianConsent,omitempty"`
-	Name            *string                         `json:"name,omitempty"`
+
+	// Language The language the user chose in the app, stored with the new account (B10); uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
+	Language *Language `json:"language,omitempty"`
+	Name     *string   `json:"name,omitempty"`
 
 	// Password A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin."
 	Password string `json:"password"`

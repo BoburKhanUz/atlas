@@ -24,8 +24,15 @@ INSERT INTO "UserProfile" ("id", "userId", "createdAt", "updatedAt")
 VALUES (sqlc.arg(id), sqlc.arg(user_id), atlas_now(), atlas_now());
 
 -- name: CreateUserPreferences :exec
+-- language: the one the user chose at registration (uz, en or ru).
 INSERT INTO "UserPreferences" ("id", "userId", "preferredStyles", "dislikedStyles", "favoriteColors", "dislikedColors", "language", "createdAt", "updatedAt")
-VALUES (sqlc.arg(id), sqlc.arg(user_id), '[]', '[]', '[]', '[]', 'uz', atlas_now(), atlas_now());
+VALUES (sqlc.arg(id), sqlc.arg(user_id), '[]', '[]', '[]', '[]', sqlc.arg(language), atlas_now(), atlas_now());
+
+-- name: UserLanguage :one
+-- The user's language (B10): uz for an account without preferences.
+-- No row: the account is gone.
+SELECT COALESCE((SELECT p.language FROM "UserPreferences" p WHERE p."userId" = u.id), 'uz')::text AS language
+FROM "User" u WHERE u.id = sqlc.arg(user_id);
 
 -- name: CreateLegalConsent :exec
 -- ageConfirmed: the user confirmed being 18 or older (the installed apps'

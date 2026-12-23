@@ -2,11 +2,11 @@ package engine
 
 import (
 	"slices"
-	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"lookly/internal/catalog"
+	"lookly/internal/i18n"
 )
 
 // lowerFirst and upperFirst change the case of the first letter only.
@@ -64,53 +64,56 @@ func DisplayName(item Item) string {
 	return lowerFirst(noun)
 }
 
-// joinUz joins a list as Uzbek does: "a, b va c".
-func joinUz(parts []string) string {
-	if len(parts) <= 1 {
-		return strings.Join(parts, "")
+// DisplayNameIn is an item's name in lang: DisplayName's in Uzbek.
+func DisplayNameIn(item Item, lang i18n.Lang) string {
+	switch lang {
+	case i18n.English:
+		return englishName(item)
+	case i18n.Russian:
+		return russianName(item)
 	}
-	return strings.Join(parts[:len(parts)-1], ", ") + " va " + parts[len(parts)-1]
+	return DisplayName(item)
 }
 
-// Explanation is the plain explanation of an outfit, made only from its
-// own items and what is known of the context (the weather as the engine
+// Explanation is the plain explanation of an outfit in lang, made only from
+// its own items and what is known of the context (the weather as the engine
 // derived it, the occasion asked for).
-func Explanation(c Candidate, occasion string, wx *WeatherContext) string {
-	names := make([]string, len(c.Items))
+func Explanation(c Candidate, occasion string, wx *WeatherContext, lang i18n.Lang) string {
+	names := make([]i18n.Text, len(c.Items))
 	for i, p := range c.Items {
-		names[i] = DisplayName(p.Item)
+		names[i] = i18n.Same(DisplayNameIn(p.Item, lang))
 	}
 	has := func(code string) bool { return slices.Contains(c.Reasons, code) }
-	var why []string
+	var why []i18n.Text
 	if wx.band() != "" && has("weather") {
-		why = append(why, "bugungi "+tables.BandLabel[wx.Band]+" ob-havoga")
+		why = append(why, weatherWhy.Format(bandTexts[wx.Band]))
 	}
 	if has("rain_ready") {
-		why = append(why, "yomg‘irli kunga")
+		why = append(why, rainWhy)
 	}
 	if has("snow_ready") {
-		why = append(why, "qorli yo‘lga")
+		why = append(why, snowWhy)
 	}
 	if has("wind_ready") {
-		why = append(why, "shamolli havoga")
+		why = append(why, windWhy)
 	}
 	if occasion != "" && has("occasion") {
-		if phrase := tables.OccasionPhrase[occasion]; phrase != nil && *phrase != "" {
-			why = append(why, *phrase)
+		if phrase, ok := occasionTexts[occasion]; ok {
+			why = append(why, phrase)
 		}
 	}
 	if has("color_profile") {
-		why = append(why, "rang profilingizga")
+		why = append(why, colorProfileWhy)
 	}
-	tail := " Garderobingizdagi eng mos variantlardan biri."
+	tail := noWhy
 	if len(why) > 0 {
-		tail = " Bu obraz " + joinUz(why) + " mos keladi."
+		tail = whyFrame.Format(i18n.Join(why))
 	}
-	harmony := ""
+	text := upperFirst(i18n.Join(names).In(lang)) + "." + tail.In(lang)
 	if has("color_harmony") {
-		harmony = " Ranglari bir-biriga uyg‘un."
+		text += harmonyNote.In(lang)
 	}
-	return upperFirst(joinUz(names)) + "." + tail + harmony
+	return text
 }
 
 // ApprovedColorName, ApprovedSubcategoryName and ApprovedCategoryName are

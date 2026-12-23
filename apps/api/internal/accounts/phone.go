@@ -397,8 +397,9 @@ func (s *Service) takeVerifyTry(ctx context.Context, c Client) ([]ratelimit.Hit,
 // VerifySignIn signs in with a code sent to phone: to the number's account,
 // or to a new account made for it (created true). A new account has no
 // e-mail, no password and no consent yet: the app asks for the consent
-// next (CONSENT_REQUIRED), as after an e-mail registration.
-func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client) (session.User, session.Issued, bool, error) {
+// next (CONSENT_REQUIRED), as after an e-mail registration. A new account
+// is given language (B10); an existing one keeps its own.
+func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language i18n.Lang, c Client) (session.User, session.Issued, bool, error) {
 	if s.sms == nil {
 		return session.User{}, session.Issued{}, false, apierr.New(apierr.FeatureDisabled)
 	}
@@ -449,7 +450,7 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client
 		if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
 			return fmt.Errorf("create the profile: %w", err)
 		}
-		if err := q.CreateUserPreferences(ctx, store.CreateUserPreferencesParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
+		if err := q.CreateUserPreferences(ctx, store.CreateUserPreferencesParams{ID: platform.NewID(), UserID: user.ID, Language: string(storedLang(language))}); err != nil {
 			return fmt.Errorf("create the preferences: %w", err)
 		}
 		created = true

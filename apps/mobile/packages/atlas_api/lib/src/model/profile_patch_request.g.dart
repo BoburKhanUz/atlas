@@ -15,11 +15,13 @@ class _$ProfilePatchRequest extends ProfilePatchRequest {
   final ProfilePatchRequestProfile? profile;
   @override
   final Date? birthDate;
+  @override
+  final Language? language;
 
   factory _$ProfilePatchRequest([void Function(ProfilePatchRequestBuilder)? updates]) =>
       (ProfilePatchRequestBuilder()..update(updates))._build();
 
-  _$ProfilePatchRequest._({this.name, this.preferences, this.profile, this.birthDate}) : super._();
+  _$ProfilePatchRequest._({this.name, this.preferences, this.profile, this.birthDate, this.language}) : super._();
   @override
   ProfilePatchRequest rebuild(void Function(ProfilePatchRequestBuilder) updates) =>
       (toBuilder()..update(updates)).build();
@@ -34,7 +36,8 @@ class _$ProfilePatchRequest extends ProfilePatchRequest {
         name == other.name &&
         preferences == other.preferences &&
         profile == other.profile &&
-        birthDate == other.birthDate;
+        birthDate == other.birthDate &&
+        language == other.language;
   }
 
   @override
@@ -44,6 +47,7 @@ class _$ProfilePatchRequest extends ProfilePatchRequest {
     _$hash = $jc(_$hash, preferences.hashCode);
     _$hash = $jc(_$hash, profile.hashCode);
     _$hash = $jc(_$hash, birthDate.hashCode);
+    _$hash = $jc(_$hash, language.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -54,7 +58,8 @@ class _$ProfilePatchRequest extends ProfilePatchRequest {
           ..add('name', name)
           ..add('preferences', preferences)
           ..add('profile', profile)
-          ..add('birthDate', birthDate))
+          ..add('birthDate', birthDate)
+          ..add('language', language))
         .toString();
   }
 }
@@ -79,6 +84,10 @@ class ProfilePatchRequestBuilder implements Builder<ProfilePatchRequest, Profile
   Date? get birthDate => _$this._birthDate;
   set birthDate(Date? birthDate) => _$this._birthDate = birthDate;
 
+  Language? _language;
+  Language? get language => _$this._language;
+  set language(Language? language) => _$this._language = language;
+
   ProfilePatchRequestBuilder() {
     ProfilePatchRequest._defaults(this);
   }
@@ -90,6 +99,7 @@ class ProfilePatchRequestBuilder implements Builder<ProfilePatchRequest, Profile
       _preferences = $v.preferences?.toBuilder();
       _profile = $v.profile?.toBuilder();
       _birthDate = $v.birthDate;
+      _language = $v.language;
       _$v = null;
     }
     return this;
@@ -118,6 +128,7 @@ class ProfilePatchRequestBuilder implements Builder<ProfilePatchRequest, Profile
             preferences: _preferences?.build(),
             profile: _profile?.build(),
             birthDate: birthDate,
+            language: language,
           );
     } catch (_) {
       late String _$failedField;

@@ -76,7 +76,7 @@ func (s *Server) GenerateOutfits(ctx context.Context, request contract.GenerateO
 				Weather: f.Weather, Color: f.Color, Occasion: f.Occasion, Style: f.Style, Season: f.Season,
 				Balance: f.Balance, Preference: f.Preference, Feedback: f.Feedback,
 			},
-			Reasons: outfit.Reasons, ReasonLabels: outfit.ReasonLabels, ContrastLevel: outfit.ContrastLevel,
+			Reasons: outfit.Reasons, ReasonLabels: engine.ReasonLabels(outfit.Reasons, in.Lang), ContrastLevel: outfit.ContrastLevel,
 			Items: make([]generatedItemBody, 0, len(outfit.Items)), Explanation: outfit.Explanation,
 		}
 		for i, piece := range outfit.Items {
