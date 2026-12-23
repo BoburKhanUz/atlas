@@ -40,6 +40,7 @@ import (
 	"lookly/internal/ai"
 	"lookly/internal/color"
 	"lookly/internal/engine"
+	"lookly/internal/i18n"
 	"lookly/internal/imaging"
 	"lookly/internal/stylist"
 	"lookly/internal/vision"
@@ -530,7 +531,7 @@ func (r *Runner) outfit(ctx context.Context, c OutfitCase, dryRun bool) Result {
 		}
 	}
 	if len(candidates) > 0 {
-		explanation := engine.Explanation(candidates[0], c.Occasion, result.Weather)
+		explanation := engine.Explanation(candidates[0], c.Occasion, result.Weather, i18n.Uzbek)
 		setup.FallbackExplanation = &explanation
 	}
 	n := len(candidates)

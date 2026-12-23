@@ -7,15 +7,20 @@ import (
 
 	"lookly/internal/aireports"
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 )
 
 // The report's own messages (docs/plan/R4.md).
-const (
-	msgNoteCharacter       = "Izohda ruxsat etilmagan belgi bor."
-	msgAnalyzedAtNeeded    = "Rang profili uchun tahlil vaqti (analyzedAt) kerak."
-	msgAnalyzedAtNotWanted = "Tahlil vaqti (analyzedAt) faqat rang profili uchun yuboriladi."
-	analyzedAtMax          = 40
+var (
+	msgNoteCharacter = i18n.T("Izohda ruxsat etilmagan belgi bor.",
+		"The note contains a character that is not allowed.", "Комментарий содержит недопустимый символ.")
+	msgAnalyzedAtNeeded = i18n.T("Rang profili uchun tahlil vaqti (analyzedAt) kerak.",
+		"The analysis time (analyzedAt) is needed for a colour profile.", "Для цветового профиля нужно время анализа (analyzedAt).")
+	msgAnalyzedAtNotWanted = i18n.T("Tahlil vaqti (analyzedAt) faqat rang profili uchun yuboriladi.",
+		"The analysis time (analyzedAt) is sent only for a colour profile.", "Время анализа (analyzedAt) передаётся только для цветового профиля.")
 )
+
+const analyzedAtMax = 40
 
 // AiReportBody is the body of POST /api/v1/ai-reports: the kind of object,
 // its id (trimmed, 1 to idMax characters, no U+0000), the reason, the analysis's time
@@ -34,7 +39,7 @@ func AiReportBody(raw []byte) ([]byte, *apierr.Error) {
 	} else {
 		v.report("kind", msgNotOneOf(aireports.Kinds))
 	}
-	if id, ok := v.text("id", textRule{trim: true, checks: []check{minLength(1, ""), maxLength(idMax, ""), noNUL}}); ok {
+	if id, ok := v.text("id", textRule{trim: true, checks: []check{minLength(1), maxLength(idMax), noNUL}}); ok {
 		out["id"] = id
 	}
 	if _, has := v.members["reason"]; has {
@@ -66,7 +71,7 @@ func AiReportBody(raw []byte) ([]byte, *apierr.Error) {
 	}
 	if isNull(v.members["note"]) {
 		out["note"] = nil
-	} else if note, ok := v.text("note", textRule{optional: true, trim: true, checks: []check{maxLength(aireports.MaxNote, ""), noControl}}); ok {
+	} else if note, ok := v.text("note", textRule{optional: true, trim: true, checks: []check{maxLength(aireports.MaxNote), noControl}}); ok {
 		if note == "" {
 			out["note"] = nil
 		} else {
@@ -78,9 +83,9 @@ func AiReportBody(raw []byte) ([]byte, *apierr.Error) {
 
 // noControl refuses a control character other than a line break (NUL, a
 // tab, a carriage return, the C1 controls).
-func noControl(s string) string {
+func noControl(s string) i18n.Text {
 	if strings.IndexFunc(s, func(r rune) bool { return unicode.IsControl(r) && r != '\n' }) >= 0 {
 		return msgNoteCharacter
 	}
-	return ""
+	return noIssue
 }

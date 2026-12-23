@@ -21,6 +21,7 @@ import 'package:atlas_api/src/model/ai_report_request.dart';
 import 'package:atlas_api/src/model/ai_report_response.dart';
 import 'package:atlas_api/src/model/app_features.dart';
 import 'package:atlas_api/src/model/app_landing_response.dart';
+import 'package:atlas_api/src/model/app_language_response.dart';
 import 'package:atlas_api/src/model/app_maintenance.dart';
 import 'package:atlas_api/src/model/app_support_response.dart';
 import 'package:atlas_api/src/model/app_version_response.dart';
@@ -52,6 +53,7 @@ import 'package:atlas_api/src/model/error_response_details_inner.dart';
 import 'package:atlas_api/src/model/google_purchase_request.dart';
 import 'package:atlas_api/src/model/health_response.dart';
 import 'package:atlas_api/src/model/image_object.dart';
+import 'package:atlas_api/src/model/language.dart';
 import 'package:atlas_api/src/model/legal_consent_request.dart';
 import 'package:atlas_api/src/model/legal_document.dart';
 import 'package:atlas_api/src/model/legal_response.dart';
@@ -167,6 +169,7 @@ part 'serializers.g.dart';
   AiReportResponse,
   AppFeatures,
   AppLandingResponse,
+  AppLanguageResponse,
   AppMaintenance,
   AppSupportResponse,
   AppVersionResponse,
@@ -198,6 +201,7 @@ part 'serializers.g.dart';
   GooglePurchaseRequest,
   HealthResponse,
   ImageObject,
+  Language,
   LegalConsentRequest,
   LegalDocument,
   LegalResponse,

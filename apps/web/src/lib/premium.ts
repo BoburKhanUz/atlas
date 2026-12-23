@@ -1,5 +1,5 @@
 /**
- * The website's Premium checkout (docs/plan/B11.md, ADR 0017): the plans,
+ * The website's Premium checkout (docs/plan/B11.md, ADR 0018): the plans,
  * the signed-in user (the Go server's HttpOnly cookies, same origin), an
  * order, and the order's state on the return page. Every call goes to the
  * Go API on this origin; the page never sees a token.

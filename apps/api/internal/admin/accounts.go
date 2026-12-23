@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 	"lookly/internal/store"
 )
 
@@ -19,14 +20,14 @@ const (
 	ActionTwoFactorReset = "admin.2fa_reset"
 )
 
-// Uzbek messages of the changes to admins.
-const (
-	MsgAdminNotFound   = "Admin topilmadi"
-	MsgNotOnYourself   = "O‘zingizga bu amalni qo‘llab bo‘lmaydi"
-	MsgSameRole        = "Admin allaqachon shu rolda"
-	MsgAlreadyDisabled = "Admin allaqachon o‘chirilgan"
-	MsgNotDisabled     = "Admin o‘chirilmagan"
-	MsgTwoFactorNotSet = "Adminning 2FA si hali o‘rnatilmagan"
+// Messages of the changes to admins (the admin API answers in Uzbek).
+var (
+	MsgAdminNotFound   = i18n.T("Admin topilmadi", "Admin not found", "Администратор не найден")
+	MsgNotOnYourself   = i18n.T("O‘zingizga bu amalni qo‘llab bo‘lmaydi", "You cannot do this to yourself", "Это действие нельзя применить к себе")
+	MsgSameRole        = i18n.T("Admin allaqachon shu rolda", "The admin already has this role", "У администратора уже эта роль")
+	MsgAlreadyDisabled = i18n.T("Admin allaqachon o‘chirilgan", "The admin is already disabled", "Администратор уже отключён")
+	MsgNotDisabled     = i18n.T("Admin o‘chirilmagan", "The admin is not disabled", "Администратор не отключён")
+	MsgTwoFactorNotSet = i18n.T("Adminning 2FA si hali o‘rnatilmagan", "The admin has not set up 2FA yet", "Администратор ещё не настроил 2FA")
 )
 
 // An account's 2FA states and statuses (AdminAccount).

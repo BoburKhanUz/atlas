@@ -1734,6 +1734,27 @@ func (e HealthResponseStatus) Valid() bool {
 	}
 }
 
+// Defines values for Language.
+const (
+	LanguageEn Language = "en"
+	LanguageRu Language = "ru"
+	LanguageUz Language = "uz"
+)
+
+// Valid indicates whether the value is a known member of the Language enum.
+func (e Language) Valid() bool {
+	switch e {
+	case LanguageEn:
+		return true
+	case LanguageRu:
+		return true
+	case LanguageUz:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LegalConsentRequestGuardianConsent.
 const (
 	LegalConsentRequestGuardianConsentTrue LegalConsentRequestGuardianConsent = true
@@ -2225,19 +2246,19 @@ func (e ProfilePatchRequestPreferencesFavoriteColors) Valid() bool {
 
 // Defines values for ProfilePatchRequestPreferencesLanguage.
 const (
-	En ProfilePatchRequestPreferencesLanguage = "en"
-	Ru ProfilePatchRequestPreferencesLanguage = "ru"
-	Uz ProfilePatchRequestPreferencesLanguage = "uz"
+	ProfilePatchRequestPreferencesLanguageEn ProfilePatchRequestPreferencesLanguage = "en"
+	ProfilePatchRequestPreferencesLanguageRu ProfilePatchRequestPreferencesLanguage = "ru"
+	ProfilePatchRequestPreferencesLanguageUz ProfilePatchRequestPreferencesLanguage = "uz"
 )
 
 // Valid indicates whether the value is a known member of the ProfilePatchRequestPreferencesLanguage enum.
 func (e ProfilePatchRequestPreferencesLanguage) Valid() bool {
 	switch e {
-	case En:
+	case ProfilePatchRequestPreferencesLanguageEn:
 		return true
-	case Ru:
+	case ProfilePatchRequestPreferencesLanguageRu:
 		return true
-	case Uz:
+	case ProfilePatchRequestPreferencesLanguageUz:
 		return true
 	default:
 		return false
@@ -5185,6 +5206,15 @@ type AppLandingResponse struct {
 	GooglePlay nullable.Nullable[string] `json:"googlePlay"`
 }
 
+// AppLanguageResponse defines model for AppLanguageResponse.
+type AppLanguageResponse struct {
+	// Country The country of the request's address (ISO 3166-1 alpha-2, e.g. UZ), from the server's own GeoIP database; null when the server has no database, the address is private or local, or the database does not know it.
+	Country nullable.Nullable[string] `json:"country"`
+
+	// Language The language the app suggests on its first screen: uz for UZ; ru for RU, KZ, KG, TJ and BY; en for any other known country; null when country is null. Only a suggestion: the user chooses, and the app keeps the choice.
+	Language nullable.Nullable[Language] `json:"language"`
+}
+
 // AppMaintenance The app's maintenance mode (docs/plan/P0-app-policy.md). While active, every route of a mobile request except the exempt ones is answered 503 MAINTENANCE.
 type AppMaintenance struct {
 	// Active In force now: enabled, its start (when set) reached and its end (when set) not yet reached.
@@ -5468,7 +5498,7 @@ type EmailCodeResponse struct {
 // EntitlementSource What gave the Premium, as the app sees it: the free trial, a payment on the website (the app is not told how it was paid), or a store subscription.
 type EntitlementSource string
 
-// ErrorResponse Every error response. Clients branch on `code`, never on `error`.
+// ErrorResponse Every error response. Clients branch on `code`, never on `error`. The texts (`error`, `details[].message`) are in the request's language (Accept-Language: uz, en or ru; Uzbek otherwise); `code`, `path` and the status are the same in every language.
 type ErrorResponse struct {
 	Code    ErrorResponseCode `json:"code"`
 	Details *[]struct {
@@ -5476,7 +5506,7 @@ type ErrorResponse struct {
 		Path    string `json:"path"`
 	} `json:"details,omitempty"`
 
-	// Error User-facing message (Uzbek)
+	// Error User-facing message in the request's language (uz, en or ru; Uzbek by default)
 	Error     string  `json:"error"`
 	RequestId *string `json:"requestId,omitempty"`
 }
@@ -5520,6 +5550,9 @@ type ImageObject struct {
 	UrlExpiresAt time.Time              `json:"urlExpiresAt"`
 	Width        nullable.Nullable[int] `json:"width"`
 }
+
+// Language A language of the app: uz (Uzbek, Latin script), en (English), ru (Russian).
+type Language string
 
 // LegalConsentRequest defines model for LegalConsentRequest.
 type LegalConsentRequest struct {
@@ -5759,7 +5792,7 @@ type OutfitGenerateResponse struct {
 			Subcategory nullable.Nullable[string] `json:"subcategory"`
 		} `json:"items"`
 
-		// ReasonLabels User-facing reason labels (Uzbek), same order as reasons
+		// ReasonLabels User-facing reason labels in the request's language (Accept-Language), same order as reasons
 		ReasonLabels []string `json:"reasonLabels"`
 
 		// Reasons Internal reason codes (stable, for debugging); show reasonLabels to users
@@ -6021,6 +6054,9 @@ type PhoneVerifyRequest struct {
 	// DeviceName Mobile only: a label for the device in the session list (ignored for web).
 	DeviceName *string `json:"deviceName,omitempty"`
 
+	// Language The language the user chose in the app, stored when this verification creates the account (B10); an existing account keeps its own. uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
+	Language *Language `json:"language,omitempty"`
+
 	// Phone An Uzbek number: +998 and 9 digits. Spaces, dashes, parentheses and a leading + are ignored, and 9 digits alone are read as +998 and them (90 123 45 67). Anything else is refused on field `phone`: "Telefon raqami noto‘g‘ri. +998 bilan boshlanadigan O‘zbekiston raqamini kiriting."
 	Phone string `json:"phone"`
 }
@@ -6038,8 +6074,11 @@ type PremiumFeature string
 // ProfilePatchRequest defines model for ProfilePatchRequest.
 type ProfilePatchRequest struct {
 	// BirthDate The birth date, YYYY-MM-DD (null clears it): a real calendar date from 1900-01-01 to today in Tashkent (UTC+5); refused on field `birthDate`: "Tug‘ilgan sana noto‘g‘ri." A real date of someone under 13 that day in Tashkent (the age goes up on the month and day of birth; 29 February counts as 1 March in a year without one) is refused on field `birthDate`: "Lookly’dan 13 yoshdan boshlab foydalanish mumkin." Never sent to an AI provider.
-	BirthDate   nullable.Nullable[string] `json:"birthDate,omitempty"`
-	Name        *string                   `json:"name,omitempty"`
+	BirthDate nullable.Nullable[string] `json:"birthDate,omitempty"`
+
+	// Language The user's language (B10); the same as preferences.language, which keeps working. A request that sends both with different values is refused with VALIDATION_ERROR on field `language`, and nothing is saved.
+	Language    *Language `json:"language,omitempty"`
+	Name        *string   `json:"name,omitempty"`
 	Preferences *struct {
 		DislikedColors  *[]ProfilePatchRequestPreferencesDislikedColors  `json:"dislikedColors,omitempty"`
 		DislikedStyles  *[]ProfilePatchRequestPreferencesDislikedStyles  `json:"dislikedStyles,omitempty"`
@@ -6093,7 +6132,10 @@ type ProfilePatchResponse struct {
 		// Email null for an account made by phone sign-in (B9), which has no e-mail
 		Email nullable.Nullable[string] `json:"email"`
 		Id    string                    `json:"id"`
-		Name  nullable.Nullable[string] `json:"name"`
+
+		// Language The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
+		Language *Language                 `json:"language,omitempty"`
+		Name     nullable.Nullable[string] `json:"name"`
 
 		// Phone The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner.
 		Phone       nullable.Nullable[string]         `json:"phone"`
@@ -6135,7 +6177,10 @@ type ProfileUser struct {
 	// Email null for an account made by phone sign-in (B9), which has no e-mail
 	Email nullable.Nullable[string] `json:"email"`
 	Id    string                    `json:"id"`
-	Name  nullable.Nullable[string] `json:"name"`
+
+	// Language The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
+	Language *Language                 `json:"language,omitempty"`
+	Name     nullable.Nullable[string] `json:"name"`
 
 	// Phone The linked phone number, +998 and 9 digits; null when none. Shown in full to its owner.
 	Phone       nullable.Nullable[string]         `json:"phone"`
@@ -6169,7 +6214,10 @@ type RegisterRequest struct {
 
 	// GuardianConsent The consent box (since 2026-12-03): the user accepts the terms of use and the privacy policy and, if under 18, a parent or guardian agrees. When sent it must be true. The request must carry `guardianConsent: true` or `ageConfirmed: true`; otherwise VALIDATION_ERROR on field `guardianConsent`.
 	GuardianConsent *RegisterRequestGuardianConsent `json:"guardianConsent,omitempty"`
-	Name            *string                         `json:"name,omitempty"`
+
+	// Language The language the user chose in the app, stored with the new account (B10); uz when absent. Another value is refused with VALIDATION_ERROR on field `language`.
+	Language *Language `json:"language,omitempty"`
+	Name     *string   `json:"name,omitempty"`
 
 	// Password A password being set: at least 8 characters (counted as UTF-16 units), with at least one letter (of any script) and at least one digit 0-9, and at most 72 bytes of UTF-8 (what bcrypt reads; longer is refused with VALIDATION_ERROR). Owner decision 2026-11-28; sign-in never applies the rule, so passwords set before it keep working. Refused on field `password`: "Parol kamida 8 belgidan iborat bo‘lsin va harf hamda raqamni o‘z ichiga olsin."
 	Password string `json:"password"`
@@ -6583,7 +6631,7 @@ type WardrobeUpload struct {
 	// Image A stored garment image. The full-resolution master is never exposed.
 	Image ImageObject `json:"image"`
 
-	// Message What to tell the user about a failed or rejected upload, in Uzbek; null otherwise
+	// Message What to tell the user about a failed or rejected upload, in the request's language (Accept-Language); null otherwise
 	Message nullable.Nullable[string] `json:"message"`
 
 	// Reason Why a failed or rejected upload ended without an item; null otherwise
@@ -7389,6 +7437,9 @@ type ServerInterface interface {
 	// GetAppLanding The store links the landing page shows
 	// (GET /api/v1/app/landing)
 	GetAppLanding(w http.ResponseWriter, r *http.Request)
+	// GetAppLanguage The language the app suggests for the request's country (the app asks on its first screen)
+	// (GET /api/v1/app/language)
+	GetAppLanguage(w http.ResponseWriter, r *http.Request)
 	// GetAppSupport The support contacts the app shows (e-mail, Telegram, FAQ link)
 	// (GET /api/v1/app/support)
 	GetAppSupport(w http.ResponseWriter, r *http.Request)
@@ -8764,6 +8815,20 @@ func (siw *ServerInterfaceWrapper) GetAppLanding(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAppLanding(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAppLanguage operation middleware
+func (siw *ServerInterfaceWrapper) GetAppLanguage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAppLanguage(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10325,6 +10390,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/subscriptions", wrapper.ListAdminSubscriptions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users/{id}/subscription", wrapper.GetAdminUserSubscription)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/users/{id}/subscription/end", wrapper.EndAdminUserPremium)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/language", wrapper.GetAppLanguage)
 
 	return m
 }
@@ -15272,6 +15338,41 @@ func (response GetAppLanding200JSONResponse) VisitGetAppLandingResponse(w http.R
 type GetAppLanding500JSONResponse ErrorResponse
 
 func (response GetAppLanding500JSONResponse) VisitGetAppLandingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppLanguageRequestObject struct {
+}
+
+type GetAppLanguageResponseObject interface {
+	VisitGetAppLanguageResponse(w http.ResponseWriter) error
+}
+
+type GetAppLanguage200JSONResponse AppLanguageResponse
+
+func (response GetAppLanguage200JSONResponse) VisitGetAppLanguageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppLanguage500JSONResponse ErrorResponse
+
+func (response GetAppLanguage500JSONResponse) VisitGetAppLanguageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -23184,6 +23285,9 @@ type StrictServerInterface interface {
 	// GetAppLanding The store links the landing page shows
 	// (GET /api/v1/app/landing)
 	GetAppLanding(ctx context.Context, request GetAppLandingRequestObject) (GetAppLandingResponseObject, error)
+	// GetAppLanguage The language the app suggests for the request's country (the app asks on its first screen)
+	// (GET /api/v1/app/language)
+	GetAppLanguage(ctx context.Context, request GetAppLanguageRequestObject) (GetAppLanguageResponseObject, error)
 	// GetAppSupport The support contacts the app shows (e-mail, Telegram, FAQ link)
 	// (GET /api/v1/app/support)
 	GetAppSupport(ctx context.Context, request GetAppSupportRequestObject) (GetAppSupportResponseObject, error)
@@ -24793,6 +24897,30 @@ func (sh *strictHandler) GetAppLanding(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAppLandingResponseObject); ok {
 		if err := validResponse.VisitGetAppLandingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAppLanguage operation middleware
+func (sh *strictHandler) GetAppLanguage(w http.ResponseWriter, r *http.Request) {
+	var request GetAppLanguageRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAppLanguage(ctx, request.(GetAppLanguageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAppLanguage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppLanguageResponseObject); ok {
+		if err := validResponse.VisitGetAppLanguageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

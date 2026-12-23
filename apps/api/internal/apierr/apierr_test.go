@@ -7,10 +7,10 @@ import (
 	"os"
 	"slices"
 	"strconv"
-	"strings"
 	"testing"
 
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 )
 
 const contractPath = "../../../../docs/api/openapi.json"
@@ -128,7 +128,7 @@ func TestMessagesMatchTheRecordedOnes(t *testing.T) {
 			t.Errorf("%s: no recorded message", code)
 			continue
 		}
-		if got := code.Message(); got != want {
+		if got := code.Message().In(i18n.Uzbek); got != want {
 			t.Errorf("%s:\n got %q\nwant %q", code, got, want)
 		}
 	}
@@ -140,8 +140,9 @@ func TestErrors(t *testing.T) {
 	if e.Message != apierr.NotFound.Message() || e.Status() != 404 {
 		t.Fatalf("New: %+v", e)
 	}
-	v := apierr.Validation("Ism juda uzun", apierr.Detail{Path: "name", Message: "Ism juda uzun"})
-	if v.Code != apierr.ValidationError || v.Message != "Ism juda uzun" || len(v.Details) != 1 || v.Status() != 400 {
+	long := i18n.T("Ism juda uzun", "The name is too long", "Имя слишком длинное")
+	v := apierr.Validation(long, apierr.Detail{Path: "name", Message: long})
+	if v.Code != apierr.ValidationError || v.Message != long || len(v.Details) != 1 || v.Status() != 400 {
 		t.Fatalf("Validation: %+v", v)
 	}
 	wrapped := fmt.Errorf("load item: %w", e)
@@ -149,7 +150,7 @@ func TestErrors(t *testing.T) {
 	if !errors.As(wrapped, &got) || got.Code != apierr.NotFound {
 		t.Fatal("errors.As does not find the code through wrapping")
 	}
-	if !strings.Contains(e.Error(), "NOT_FOUND") {
+	if e.Error() != "NOT_FOUND: Topilmadi" {
 		t.Errorf("Error() = %q", e.Error())
 	}
 }

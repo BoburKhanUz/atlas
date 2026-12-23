@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"lookly/internal/accounts"
+	"lookly/internal/i18n"
 )
 
 // The code messages are the texts of docs/plan/B9-email.md, written out
@@ -20,7 +21,7 @@ func TestTheCodeMessagesAreTheSpecsTexts(t *testing.T) {
 		{
 			name: "register",
 			got: func() (string, string, string, string) {
-				m := accounts.RegisterCodeEmail("ali@test.local", "012345")
+				m := accounts.RegisterCodeEmail("ali@test.local", "012345", i18n.Uzbek)
 				return m.To, m.Subject, m.Text, m.HTML
 			},
 			subject: "Lookly: tasdiqlash kodi",
@@ -30,7 +31,7 @@ func TestTheCodeMessagesAreTheSpecsTexts(t *testing.T) {
 		{
 			name: "reset",
 			got: func() (string, string, string, string) {
-				m := accounts.ResetCodeEmail("ali@test.local", "987650")
+				m := accounts.ResetCodeEmail("ali@test.local", "987650", i18n.Uzbek)
 				return m.To, m.Subject, m.Text, m.HTML
 			},
 			subject: "Lookly: parolni tiklash kodi",
@@ -54,5 +55,31 @@ func TestACodeWorksTenMinutesAndFiveTries(t *testing.T) {
 	}
 	if accounts.EmailCodeRequestMaxAge > accounts.EmailCodeTTL {
 		t.Errorf("a request %s old is still answered, a code works %s", accounts.EmailCodeRequestMaxAge, accounts.EmailCodeTTL)
+	}
+}
+
+// The code messages in English and Russian (B10); a language the server
+// does not speak is Uzbek.
+func TestTheCodeMessagesInEachLanguage(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		lang                    i18n.Lang
+		register, reset         string
+		registerText, resetText string
+	}{
+		{i18n.English, "Lookly: your confirmation code", "Lookly: password reset code",
+			"Hello!\n\nYour code to sign up for Lookly: 012345\n\nThe code is valid for 10 minutes. If you did not sign up, please ignore this email.",
+			"Hello!\n\nYour password reset code: 987650\n\nThe code is valid for 10 minutes. If you did not ask for it, please ignore this email: your password will not change."},
+		{i18n.Russian, "Lookly: код подтверждения", "Lookly: код для сброса пароля",
+			"Здравствуйте!\n\nВаш код для регистрации в Lookly: 012345\n\nКод действует 10 минут. Если вы не регистрировались, просто проигнорируйте это письмо.",
+			"Здравствуйте!\n\nКод для сброса пароля: 987650\n\nКод действует 10 минут. Если вы его не запрашивали, проигнорируйте это письмо: ваш пароль не изменится."},
+		{"", "Lookly: tasdiqlash kodi", "Lookly: parolni tiklash kodi",
+			accounts.RegisterCodeEmail("x", "012345", i18n.Uzbek).Text, accounts.ResetCodeEmail("x", "987650", i18n.Uzbek).Text},
+	} {
+		register := accounts.RegisterCodeEmail("ali@test.local", "012345", c.lang)
+		reset := accounts.ResetCodeEmail("ali@test.local", "987650", c.lang)
+		if register.Subject != c.register || register.Text != c.registerText || reset.Subject != c.reset || reset.Text != c.resetText {
+			t.Errorf("%q:\n%+v\n%+v", c.lang, register, reset)
+		}
 	}
 }

@@ -11,6 +11,7 @@ import (
 
 	"lookly/internal/ai"
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 	"lookly/internal/quota"
 	"lookly/internal/store"
 )
@@ -20,7 +21,7 @@ const UsersPageSize = 25
 
 // MsgUserNotFound: the card of a user who is not there (deleted meanwhile,
 // or a wrong link).
-const MsgUserNotFound = "Foydalanuvchi topilmadi"
+var MsgUserNotFound = i18n.T("Foydalanuvchi topilmadi", "User not found", "Пользователь не найден")
 
 // ActionUserCardOpened: an admin opened a user's card (story 10).
 const ActionUserCardOpened = "user.card_opened"

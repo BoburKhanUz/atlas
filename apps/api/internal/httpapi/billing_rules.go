@@ -9,18 +9,23 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
+	"lookly/internal/i18n"
 )
 
 // The messages of the Premium bodies (B11).
-const (
-	msgPurchaseField = "Xarid ma’lumotlari noto‘g‘ri."
-	msgPlatform      = "Platformani tanlang: android yoki ios."
-	msgPurchases     = "1 tadan 10 tagacha xarid yuboring."
-	msgPlan          = "Tarifni tanlang: oylik yoki yillik."
-	msgProvider      = "To‘lov usulini tanlang: Click yoki Payme."
-	msgPrice         = "Narx 1 000 dan 10 000 000 so‘mgacha butun so‘m bo‘lsin."
-	msgTierLimit     = "Limit 1 dan 1000 gacha butun son bo‘lsin."
-	msgFreeWardrobe  = "Bepul garderob limiti 10 dan 1000 gacha butun son bo‘lsin."
+var (
+	msgPurchaseField = i18n.T("Xarid ma’lumotlari noto‘g‘ri.", "The purchase details are not valid.", "Неверные данные покупки.")
+	msgPlatform      = i18n.T("Platformani tanlang: android yoki ios.", "Choose the platform: android or ios.", "Выберите платформу: android или ios.")
+	msgPurchases     = i18n.T("1 tadan 10 tagacha xarid yuboring.", "Send from 1 to 10 purchases.", "Отправьте от 1 до 10 покупок.")
+	msgPlan          = i18n.T("Tarifni tanlang: oylik yoki yillik.", "Choose a plan: monthly or yearly.", "Выберите тариф: месячный или годовой.")
+	msgProvider      = i18n.T("To‘lov usulini tanlang: Click yoki Payme.", "Choose a payment method: Click or Payme.", "Выберите способ оплаты: Click или Payme.")
+	msgPrice         = i18n.T("Narx 1 000 dan 10 000 000 so‘mgacha butun so‘m bo‘lsin.",
+		"The price must be a whole number of so‘m from 1 000 to 10 000 000.",
+		"Цена должна быть целым числом сумов от 1 000 до 10 000 000.")
+	msgTierLimit    = i18n.T("Limit 1 dan 1000 gacha butun son bo‘lsin.", "The limit must be a whole number from 1 to 1000.", "Лимит должен быть целым числом от 1 до 1000.")
+	msgFreeWardrobe = i18n.T("Bepul garderob limiti 10 dan 1000 gacha butun son bo‘lsin.",
+		"The free wardrobe limit must be a whole number from 10 to 1000.",
+		"Лимит бесплатного гардероба должен быть целым числом от 10 до 1000.")
 )
 
 // RestoreBodyLimit bounds the restore's body: ten App Store transactions of
@@ -29,7 +34,7 @@ const RestoreBodyLimit = 256 << 10
 
 // requiredText reads a required string of min to max characters, as it is
 // (a store's token is never trimmed).
-func (v *validation) requiredText(out map[string]any, name string, min, max int, message string) (string, bool) {
+func (v *validation) requiredText(out map[string]any, name string, min, max int, message i18n.Text) (string, bool) {
 	before := len(*v.issues)
 	value, present := v.text(name, textRule{typeMessage: message, checks: []check{minLength(min, message), maxLength(max, message)}})
 	if present && len(*v.issues) == before {
@@ -39,7 +44,7 @@ func (v *validation) requiredText(out map[string]any, name string, min, max int,
 }
 
 // requiredChoice reads a required member that is one of allowed.
-func (v *validation) requiredChoice(out map[string]any, name string, allowed []string, message string) {
+func (v *validation) requiredChoice(out map[string]any, name string, allowed []string, message i18n.Text) {
 	value, ok := oneOf(v.members[name], allowed)
 	if !ok {
 		v.report(name, message)
@@ -50,7 +55,7 @@ func (v *validation) requiredChoice(out map[string]any, name string, allowed []s
 
 // requiredWhole reads a required whole number in [min, max] (a multiple of
 // step) into out; every way it can be wrong gets the message.
-func (v *validation) requiredWhole(out map[string]any, name string, min, max, step int64, message string) {
+func (v *validation) requiredWhole(out map[string]any, name string, min, max, step int64, message i18n.Text) {
 	raw, has := v.members[name]
 	if !has || kindOf(raw) != "raqam" {
 		v.report(name, message)

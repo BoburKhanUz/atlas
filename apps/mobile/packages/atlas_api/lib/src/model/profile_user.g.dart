@@ -23,6 +23,8 @@ class _$ProfileUser extends ProfileUser {
   final Date? birthDate;
   @override
   final String? phone;
+  @override
+  final Language? language;
 
   factory _$ProfileUser([void Function(ProfileUserBuilder)? updates]) =>
       (ProfileUserBuilder()..update(updates))._build();
@@ -36,6 +38,7 @@ class _$ProfileUser extends ProfileUser {
     this.profile,
     this.birthDate,
     this.phone,
+    this.language,
   }) : super._();
   @override
   ProfileUser rebuild(void Function(ProfileUserBuilder) updates) => (toBuilder()..update(updates)).build();
@@ -54,7 +57,8 @@ class _$ProfileUser extends ProfileUser {
         preferences == other.preferences &&
         profile == other.profile &&
         birthDate == other.birthDate &&
-        phone == other.phone;
+        phone == other.phone &&
+        language == other.language;
   }
 
   @override
@@ -68,6 +72,7 @@ class _$ProfileUser extends ProfileUser {
     _$hash = $jc(_$hash, profile.hashCode);
     _$hash = $jc(_$hash, birthDate.hashCode);
     _$hash = $jc(_$hash, phone.hashCode);
+    _$hash = $jc(_$hash, language.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -82,7 +87,8 @@ class _$ProfileUser extends ProfileUser {
           ..add('preferences', preferences)
           ..add('profile', profile)
           ..add('birthDate', birthDate)
-          ..add('phone', phone))
+          ..add('phone', phone)
+          ..add('language', language))
         .toString();
   }
 }
@@ -122,6 +128,10 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
   String? get phone => _$this._phone;
   set phone(String? phone) => _$this._phone = phone;
 
+  Language? _language;
+  Language? get language => _$this._language;
+  set language(Language? language) => _$this._language = language;
+
   ProfileUserBuilder() {
     ProfileUser._defaults(this);
   }
@@ -137,6 +147,7 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
       _profile = $v.profile?.toBuilder();
       _birthDate = $v.birthDate;
       _phone = $v.phone;
+      _language = $v.language;
       _$v = null;
     }
     return this;
@@ -169,6 +180,7 @@ class ProfileUserBuilder implements Builder<ProfileUser, ProfileUserBuilder> {
             profile: _profile?.build(),
             birthDate: birthDate,
             phone: phone,
+            language: language,
           );
     } catch (_) {
       late String _$failedField;

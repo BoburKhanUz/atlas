@@ -269,7 +269,7 @@ func TestTheContractDocumentsMaintenanceWhereTheGateChecks(t *testing.T) {
 	// order). The checkout is not: a request that says it is the app's is
 	// stopped like any other app request.
 	want := []string{
-		"GET /api/health", "GET /api/v1/app/landing", "GET /api/v1/app/support", "GET /api/v1/app/version",
+		"GET /api/health", "GET /api/v1/app/landing", "GET /api/v1/app/language", "GET /api/v1/app/support", "GET /api/v1/app/version",
 		"GET /api/v1/billing/orders/{id}", "GET /api/v1/billing/plans",
 		"GET /api/v1/media/{key}", "GET /api/v1/openapi.json", "POST /api/v1/auth/logout", "POST /api/v1/auth/refresh",
 		"POST /api/v1/client-errors",

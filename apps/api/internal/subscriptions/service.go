@@ -18,6 +18,7 @@ import (
 	"lookly/internal/apierr"
 	"lookly/internal/apppolicy"
 	"lookly/internal/appsettings"
+	"lookly/internal/i18n"
 	"lookly/internal/platform"
 	"lookly/internal/store"
 )
@@ -47,11 +48,14 @@ func (s *Service) Billing(ctx context.Context) appsettings.Billing {
 	return s.policy.Current(ctx).Policy.Billing
 }
 
-// The messages of the refusals (Uzbek; the codes' own messages are in
-// apierr).
-const (
-	MsgWardrobeLimit = "Bepul garderobga %d tagacha kiyim qo‘shish mumkin. Ko‘proq kiyim qo‘shish uchun Premium’ga o‘ting yoki keraksizlarini o‘chiring."
-)
+// MsgWardrobeLimit is the refusal of an upload to a full free wardrobe, for
+// its limit (the codes' own messages are in apierr).
+var MsgWardrobeLimit = i18n.P("Bepul garderobga %d tagacha kiyim qo‘shish mumkin. Ko‘proq kiyim qo‘shish uchun Premium’ga o‘ting yoki keraksizlarini o‘chiring.",
+	"A free wardrobe holds up to %d item. To add more, upgrade to Premium or delete the ones you no longer need.",
+	"A free wardrobe holds up to %d items. To add more, upgrade to Premium or delete the ones you no longer need.",
+	"В бесплатный гардероб можно добавить до %d вещи. Чтобы добавить больше, перейдите на Premium или удалите ненужные.",
+	"В бесплатный гардероб можно добавить до %d вещей. Чтобы добавить больше, перейдите на Premium или удалите ненужные.",
+	"В бесплатный гардероб можно добавить до %d вещей. Чтобы добавить больше, перейдите на Premium или удалите ненужные.")
 
 // Access is what a user may use now: their tier's limits and features.
 type Access struct {

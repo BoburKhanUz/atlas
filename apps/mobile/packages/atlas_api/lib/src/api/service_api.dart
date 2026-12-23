@@ -9,6 +9,7 @@ import 'package:built_value/serializer.dart';
 import 'package:dio/dio.dart';
 
 import 'package:atlas_api/src/model/app_landing_response.dart';
+import 'package:atlas_api/src/model/app_language_response.dart';
 import 'package:atlas_api/src/model/app_support_response.dart';
 import 'package:atlas_api/src/model/app_version_response.dart';
 import 'package:atlas_api/src/model/client_errors_request.dart';
@@ -80,6 +81,73 @@ class ServiceApi {
     }
 
     return Response<AppLandingResponse>(
+      data: _responseData,
+      headers: _response.headers,
+      isRedirect: _response.isRedirect,
+      requestOptions: _response.requestOptions,
+      redirects: _response.redirects,
+      statusCode: _response.statusCode,
+      statusMessage: _response.statusMessage,
+      extra: _response.extra,
+    );
+  }
+
+  /// The language the app suggests for the request&#39;s country (the app asks on its first screen)
+  /// The country of the request&#39;s address and the language it suggests, for the app&#39;s first screen (B10). Looked up in a GeoIP database file on the server (LOOKLY_GEOIP_DB); no outside service is asked, and the address is neither stored nor logged. Behind a reverse proxy the address is the one the proxy reports (TRUST_PROXY). Answers every app, also an old one and during maintenance: the route is exempt from the version check and from maintenance. Never cached.
+  ///
+  /// Parameters:
+  /// * [cancelToken] - A [CancelToken] that can be used to cancel the operation
+  /// * [headers] - Can be used to add additional headers to the request
+  /// * [extras] - Can be used to add flags to the request
+  /// * [validateStatus] - A [ValidateStatus] callback that can be used to determine request success based on the HTTP status of the response
+  /// * [onSendProgress] - A [ProgressCallback] that can be used to get the send progress
+  /// * [onReceiveProgress] - A [ProgressCallback] that can be used to get the receive progress
+  ///
+  /// Returns a [Future] containing a [Response] with a [AppLanguageResponse] as data
+  /// Throws [DioException] if API call or serialization fails
+  Future<Response<AppLanguageResponse>> getAppLanguage({
+    CancelToken? cancelToken,
+    Map<String, dynamic>? headers,
+    Map<String, dynamic>? extra,
+    ValidateStatus? validateStatus,
+    ProgressCallback? onSendProgress,
+    ProgressCallback? onReceiveProgress,
+  }) async {
+    final _path = r'/api/v1/app/language';
+    final _options = Options(
+      method: r'GET',
+      headers: <String, dynamic>{...?headers},
+      extra: <String, dynamic>{'secure': <Map<String, String>>[], ...?extra},
+      validateStatus: validateStatus,
+    );
+
+    final _response = await _dio.request<Object>(
+      _path,
+      options: _options,
+      cancelToken: cancelToken,
+      onSendProgress: onSendProgress,
+      onReceiveProgress: onReceiveProgress,
+    );
+
+    AppLanguageResponse? _responseData;
+
+    try {
+      final rawResponse = _response.data;
+      _responseData = rawResponse == null
+          ? null
+          : _serializers.deserialize(rawResponse, specifiedType: const FullType(AppLanguageResponse))
+                as AppLanguageResponse;
+    } catch (error, stackTrace) {
+      throw DioException(
+        requestOptions: _response.requestOptions,
+        response: _response,
+        type: DioExceptionType.unknown,
+        error: error,
+        stackTrace: stackTrace,
+      );
+    }
+
+    return Response<AppLanguageResponse>(
       data: _responseData,
       headers: _response.headers,
       isRedirect: _response.isRedirect,

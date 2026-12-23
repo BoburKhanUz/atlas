@@ -35,12 +35,12 @@ func same(t *testing.T, name string, want golden.Outcome, got any, err *apierr.E
 		t.Errorf("%s: accepted as %v, want %s", name, got, want.Code)
 		return
 	}
-	if string(err.Code) != want.Code || err.Status() != want.Status || err.Message != want.Error || len(err.Details) != len(want.Details) {
+	if string(err.Code) != want.Code || err.Status() != want.Status || err.Message.String() != want.Error || len(err.Details) != len(want.Details) {
 		t.Errorf("%s: %d %s %q %+v, want %d %s %q %+v", name, err.Status(), err.Code, err.Message, err.Details, want.Status, want.Code, want.Error, want.Details)
 		return
 	}
 	for i, d := range want.Details {
-		if err.Details[i].Path != d.Path || err.Details[i].Message != d.Message {
+		if err.Details[i].Path != d.Path || err.Details[i].Message.String() != d.Message {
 			t.Errorf("%s: detail %d is %+v, want %+v", name, i, err.Details[i], d)
 		}
 	}

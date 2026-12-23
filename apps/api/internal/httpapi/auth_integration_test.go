@@ -547,6 +547,9 @@ func (a *api) do(c call) answer {
 	if (c.path == "/api/v1/app/support" || c.path == "/api/v1/app/landing" || c.path == "/api/v1/app/version" || c.path == "/api/v1/billing/plans") && w.Code == http.StatusOK {
 		wantCache = "no-store" // a value the owner saves shows at once
 	}
+	if c.path == "/api/v1/app/language" && w.Code == http.StatusOK {
+		wantCache = "no-store" // it depends on the caller's address
+	}
 	if c.path == "/api/health" {
 		wantCache = "no-store" // the database's state now
 	}
@@ -1413,7 +1416,7 @@ func TestPasswordsAtRegistrationAreAtMost72Bytes(t *testing.T) {
 		a.is(got, http.StatusBadRequest, apierr.ValidationError)
 		details, _ := got.body["details"].([]any)
 		first, _ := details[0].(map[string]any)
-		if len(details) != 1 || first["path"] != "password" || first["message"] != accounts.MsgPasswordTooLong || got.text("error") != accounts.MsgPasswordTooLong {
+		if len(details) != 1 || first["path"] != "password" || first["message"] != accounts.MsgPasswordTooLong.String() || got.text("error") != accounts.MsgPasswordTooLong.String() {
 			t.Errorf("%d bytes: %s", len(long), got.raw)
 		}
 	}

@@ -21,6 +21,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 	"lookly/internal/media"
 )
 
@@ -145,7 +146,7 @@ const deadlineGrace = 10 * time.Second
 func wrap(next http.Handler, log *slog.Logger, budgetFor func(*http.Request) budget) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
-		info := &requestInfo{id: requestID(r), route: "unmatched", log: log}
+		info := &requestInfo{id: requestID(r), route: "unmatched", log: log, lang: requestLang(r)}
 		w.Header().Set("X-Request-Id", info.id)
 		securityHeaders(w.Header(), r)
 		rec := &recorder{ResponseWriter: w, status: http.StatusOK}
@@ -162,7 +163,7 @@ func wrap(next http.Handler, log *slog.Logger, budgetFor func(*http.Request) bud
 				}
 			}
 		}
-		ctx, cancel := context.WithTimeout(context.WithValue(r.Context(), infoKey{}, info), b.timeout)
+		ctx, cancel := context.WithTimeout(i18n.WithLang(context.WithValue(r.Context(), infoKey{}, info), info.lang), b.timeout)
 		defer cancel()
 		r = r.WithContext(ctx)
 		// The real writer, not the recorder: net/http must learn that the
@@ -310,13 +311,19 @@ type envelope struct {
 	RequestID string           `json:"requestId,omitempty"`
 }
 
+// writeEnvelope writes the error in the request's language (Uzbek when the
+// request is not known).
 func writeEnvelope(w http.ResponseWriter, info *requestInfo, e *apierr.Error) {
-	body := envelope{Error: e.Message, Code: e.Code}
+	lang := i18n.Uzbek
+	if info != nil {
+		lang = info.lang
+	}
+	body := envelope{Error: e.Message.In(lang), Code: e.Code}
 	if info != nil {
 		body.RequestID = info.id
 	}
 	for _, d := range e.Details {
-		body.Details = append(body.Details, envelopeDetail(d))
+		body.Details = append(body.Details, envelopeDetail{Path: d.Path, Message: d.Message.In(lang)})
 	}
 	w.Header().Set("Content-Type", "application/json")
 	if seconds := e.RetryAfterSeconds(); seconds > 0 {
@@ -335,6 +342,18 @@ type requestInfo struct {
 	route  string
 	userID string // set by the gate once it knows the caller
 	log    *slog.Logger
+	lang   i18n.Lang // of the answer's texts (requestLang)
+}
+
+// requestLang is the language of a request's answer (B10): the admin API's
+// is always Uzbek, as the panel is a Uzbek page and a browser sends its own
+// language with every request; anything else's, the best of the three that
+// Accept-Language accepts, Uzbek when none.
+func requestLang(r *http.Request) i18n.Lang {
+	if strings.HasPrefix(r.URL.Path, "/api/admin/") {
+		return i18n.Uzbek
+	}
+	return i18n.Negotiate(r.Header.Values("Accept-Language")...)
 }
 
 type infoKey struct{}

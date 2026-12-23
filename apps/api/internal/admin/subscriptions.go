@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 	"lookly/internal/store"
 	"lookly/internal/subscriptions"
 )
@@ -26,7 +27,9 @@ const (
 )
 
 // MsgNoWebsitePremium: the user holds no website-paid Premium to end.
-const MsgNoWebsitePremium = "Foydalanuvchida sayt orqali to‘langan Premium yo‘q"
+var MsgNoWebsitePremium = i18n.T("Foydalanuvchida sayt orqali to‘langan Premium yo‘q",
+	"The user has no Premium paid on the website",
+	"У пользователя нет Premium, оплаченного на сайте")
 
 // MaxPremiumEndReason is the longest reason of an ended Premium, in
 // characters.

@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 	"lookly/internal/ratelimit"
 	"lookly/internal/store"
 )
@@ -34,7 +35,7 @@ const AiReportsPageSize = 25
 
 // MsgAiReportNotFound: a report that is not there (deleted with its
 // account, or a wrong link).
-const MsgAiReportNotFound = "Shikoyat topilmadi"
+var MsgAiReportNotFound = i18n.T("Shikoyat topilmadi", "Report not found", "Жалоба не найдена")
 
 // AiReportReviewsPerAdmin limits the reviews of one admin. Every attempt
 // that reaches the service counts, a 404 and a repeat included; the gate's

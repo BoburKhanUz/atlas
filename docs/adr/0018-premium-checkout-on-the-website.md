@@ -1,4 +1,4 @@
-# 0017. Premium is bought on the website with a user sign-in; the app sells through its store
+# 0018. Premium is bought on the website with a user sign-in; the app sells through its store
 
 - Status: accepted
 - Date: 2026-12-23

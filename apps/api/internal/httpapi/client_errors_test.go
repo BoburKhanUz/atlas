@@ -31,13 +31,13 @@ func TestClientErrorReportsAreJudgedAndLoggedAsTheNextJSRouteDoes(t *testing.T) 
 			}
 			details := make([]map[string]any, len(refusal.Details))
 			for i, d := range refusal.Details {
-				details[i] = map[string]any{"path": d.Path, "message": d.Message}
+				details[i] = map[string]any{"path": d.Path, "message": d.Message.String()}
 			}
 			wantDetails := make([]map[string]any, len(c.Details))
 			for i, d := range c.Details {
 				wantDetails[i] = map[string]any{"path": d.Path, "message": d.Message}
 			}
-			if refusal.Status() != c.Status || string(refusal.Code) != c.Code || refusal.Message != c.Error || !reflect.DeepEqual(asAny(details), asAny(wantDetails)) {
+			if refusal.Status() != c.Status || string(refusal.Code) != c.Code || refusal.Message.String() != c.Error || !reflect.DeepEqual(asAny(details), asAny(wantDetails)) {
 				t.Errorf("%s: %d %s %q %v\nwant %d %s %q %v", c.Name, refusal.Status(), refusal.Code, refusal.Message, details, c.Status, c.Code, c.Error, wantDetails)
 			}
 			continue

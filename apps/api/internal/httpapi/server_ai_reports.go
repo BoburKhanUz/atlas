@@ -7,11 +7,12 @@ import (
 	"lookly/internal/aireports"
 	"lookly/internal/apierr"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 )
 
 // msgNothingToReport answers a report of an object that is missing, not the
 // caller's or not reportable now: one answer for all three.
-const msgNothingToReport = "Shikoyat qilinadigan javob topilmadi."
+var msgNothingToReport = i18n.T("Shikoyat qilinadigan javob topilmadi.", "There is no answer to report.", "Ответ для жалобы не найден.")
 
 // ReportAiContent: the caller reports an AI text (docs/plan/R4.md); 201 for
 // a new report, 200 with the caller's report of the same text. The gate's

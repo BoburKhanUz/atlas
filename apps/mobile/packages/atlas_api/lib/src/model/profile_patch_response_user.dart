@@ -3,6 +3,7 @@
 //
 
 // ignore_for_file: unused_element
+import 'package:atlas_api/src/model/language.dart';
 import 'package:atlas_api/src/model/date.dart';
 import 'package:atlas_api/src/model/preferences_row.dart';
 import 'package:atlas_api/src/model/profile_row.dart';
@@ -21,6 +22,7 @@ part 'profile_patch_response_user.g.dart';
 /// * [profile]
 /// * [birthDate]
 /// * [phone]
+/// * [language] - The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
 @BuiltValue()
 abstract class ProfilePatchResponseUser implements Built<ProfilePatchResponseUser, ProfilePatchResponseUserBuilder> {
   @BuiltValueField(wireName: r'email')
@@ -43,6 +45,11 @@ abstract class ProfilePatchResponseUser implements Built<ProfilePatchResponseUse
 
   @BuiltValueField(wireName: r'phone')
   String? get phone;
+
+  /// The user's language (B10): the language of the e-mails the server sends them; the same value as preferences.language, uz for an account without preferences. This server always sends it; a server older than contract 0.3.0 does not, so a client reads its absence as unknown.
+  @BuiltValueField(wireName: r'language')
+  Language? get language;
+  // enum languageEnum {  uz,  en,  ru,  };
 
   ProfilePatchResponseUser._();
 
@@ -93,6 +100,10 @@ class _$ProfilePatchResponseUserSerializer implements PrimitiveSerializer<Profil
     yield object.phone == null
         ? null
         : serializers.serialize(object.phone, specifiedType: const FullType.nullable(String));
+    if (object.language != null) {
+      yield r'language';
+      yield serializers.serialize(object.language, specifiedType: const FullType(Language));
+    }
   }
 
   @override
@@ -151,6 +162,10 @@ class _$ProfilePatchResponseUserSerializer implements PrimitiveSerializer<Profil
           final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(String)) as String?;
           if (valueDes == null) continue;
           result.phone = valueDes;
+          break;
+        case r'language':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(Language)) as Language;
+          result.language = valueDes;
           break;
         default:
           unhandled.add(key);

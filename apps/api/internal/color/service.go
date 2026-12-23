@@ -13,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/ai"
+	"lookly/internal/i18n"
 	"lookly/internal/imaging"
 	"lookly/internal/platform"
 	"lookly/internal/quota"
@@ -25,7 +26,9 @@ import (
 // deletion with what the selfie gave the user profile.
 
 // Disclaimer is shown with every colour profile.
-const Disclaimer = "Bu taxminiy styling tavsiyasi — tibbiy yoki ilmiy xulosa emas. Natija yorug‘lik va kameraga bog‘liq."
+var Disclaimer = i18n.T("Bu taxminiy styling tavsiyasi — tibbiy yoki ilmiy xulosa emas. Natija yorug‘lik va kameraga bog‘liq.",
+	"This is an approximate styling suggestion, not a medical or scientific conclusion. The result depends on the light and the camera.",
+	"Это приблизительная рекомендация по стилю, а не медицинское или научное заключение. Результат зависит от освещения и камеры.")
 
 // Provider names the analysis in the monitoring and the AI call records: no
 // model is asked.

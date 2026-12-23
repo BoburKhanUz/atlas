@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test'
 import { expect, test } from './fixtures'
 import { registerViaApi, uniqueUser } from './helpers'
 
-// lookly.uz/premium (docs/plan/B11.md, ADR 0017). The suite's server keeps payments off (the default), so the page says
+// lookly.uz/premium (docs/plan/B11.md, ADR 0018). The suite's server keeps payments off (the default), so the page says
 // Premium is not on sale; the on-sale journeys answer the plans, the order and its state from here (each answer is
 // still checked against the contract), while the sign-in is the real server's. Nothing is paid and no provider is
 // called: the provider's page is answered by the test.

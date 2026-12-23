@@ -14,6 +14,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 	"lookly/internal/mail"
 	"lookly/internal/platform"
 	"lookly/internal/ratelimit"
@@ -27,14 +28,16 @@ const (
 	ActionInviteAccepted = "admin.invite_accepted"
 )
 
-// Uzbek messages of the invites.
-const (
-	MsgAdminExists      = "Bu e-mail bilan admin allaqachon bor"
-	MsgAdminName        = "Ism 1 dan 100 belgigacha bo‘lsin"
-	MsgInviteAccepted   = "Admin taklifni allaqachon qabul qilgan"
-	MsgInviteToDisabled = "O‘chirilgan adminga taklif yuborib bo‘lmaydi"
-	MsgMailDisabled     = "Serverda e-mail yuborish sozlanmagan"
-	MsgInviteInvalid    = "Taklif havolasi yaroqsiz yoki muddati tugagan. Super Admindan taklifni qayta yuborishni so‘rang."
+// Messages of the invites (the admin API answers in Uzbek).
+var (
+	MsgAdminExists      = i18n.T("Bu e-mail bilan admin allaqachon bor", "An admin with this e-mail already exists", "Администратор с таким e-mail уже есть")
+	MsgAdminName        = i18n.T("Ism 1 dan 100 belgigacha bo‘lsin", "The name must be 1 to 100 characters long", "Имя должно содержать от 1 до 100 символов")
+	MsgInviteAccepted   = i18n.T("Admin taklifni allaqachon qabul qilgan", "The admin has already accepted the invitation", "Администратор уже принял приглашение")
+	MsgInviteToDisabled = i18n.T("O‘chirilgan adminga taklif yuborib bo‘lmaydi", "An invitation cannot be sent to a disabled admin", "Нельзя отправить приглашение отключённому администратору")
+	MsgMailDisabled     = i18n.T("Serverda e-mail yuborish sozlanmagan", "Sending e-mail is not set up on the server", "Отправка e-mail на сервере не настроена")
+	MsgInviteInvalid    = i18n.T("Taklif havolasi yaroqsiz yoki muddati tugagan. Super Admindan taklifni qayta yuborishni so‘rang.",
+		"The invitation link is invalid or has expired. Ask a Super Admin to send the invitation again.",
+		"Ссылка-приглашение недействительна или устарела. Попросите Super Admin отправить приглашение ещё раз.")
 )
 
 // InviteTTL is how long an invite link works from when its e-mail is made

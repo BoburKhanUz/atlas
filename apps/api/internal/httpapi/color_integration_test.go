@@ -116,7 +116,7 @@ func TestASelfieBecomesTheColourProfileShownAndDeleted(t *testing.T) {
 	a.is(got, http.StatusOK, "")
 	want := wantProfile(t, g, "largest")
 	sameProfile(t, "analysed", got.body["colorProfile"], want)
-	if got.text("disclaimer") != color.Disclaimer || len(got.body) != 2 {
+	if got.text("disclaimer") != color.Disclaimer.String() || len(got.body) != 2 {
 		t.Errorf("analysed: %s", got.raw)
 	}
 	var stored struct {
@@ -138,7 +138,7 @@ func TestASelfieBecomesTheColourProfileShownAndDeleted(t *testing.T) {
 	shown := a.do(call{method: http.MethodGet, path: profilePath, mobile: true, bearer: m.accessToken})
 	a.is(shown, http.StatusOK, "")
 	sameProfile(t, "shown", shown.body["colorProfile"], want)
-	if shown.body["status"] != "analyzed" || shown.text("disclaimer") != color.Disclaimer ||
+	if shown.body["status"] != "analyzed" || shown.text("disclaimer") != color.Disclaimer.String() ||
 		shown.body["colorProfile"].(map[string]any)["id"] != got.body["colorProfile"].(map[string]any)["id"] {
 		t.Errorf("shown %s", shown.raw)
 	}

@@ -28,6 +28,7 @@ import (
 	"lookly/internal/auth"
 	"lookly/internal/dbtest"
 	"lookly/internal/httpapi"
+	"lookly/internal/i18n"
 	"lookly/internal/legal"
 	"lookly/internal/mail"
 )
@@ -293,10 +294,10 @@ func TestTheProfileAfterRegistration(t *testing.T) {
 		t.Fatalf("body %s", got.raw)
 	}
 	user := object(t, got.body, "user")
-	if !slices.Equal(keys(user), []string{"birthDate", "createdAt", "email", "id", "name", "phone", "preferences", "profile"}) {
+	if !slices.Equal(keys(user), []string{"birthDate", "createdAt", "email", "id", "language", "name", "phone", "preferences", "profile"}) {
 		t.Errorf("user has %v", keys(user))
 	}
-	if user["id"] != id || user["email"] != m.email || user["phone"] != nil || user["name"] != "Aziza" || !isoMillis.MatchString(got.text("user", "createdAt")) || user["birthDate"] != nil {
+	if user["id"] != id || user["email"] != m.email || user["phone"] != nil || user["name"] != "Aziza" || !isoMillis.MatchString(got.text("user", "createdAt")) || user["birthDate"] != nil || user["language"] != "uz" {
 		t.Errorf("user %v", user)
 	}
 
@@ -383,10 +384,10 @@ func TestChangingTheProfile(t *testing.T) {
 	a.is(got, http.StatusOK, "")
 
 	// The answer: the user with the raw rows, and nothing else.
-	if !slices.Equal(keys(got.body), []string{"user"}) || !slices.Equal(keys(object(t, got.body, "user")), []string{"birthDate", "email", "id", "name", "phone", "preferences", "profile"}) {
+	if !slices.Equal(keys(got.body), []string{"user"}) || !slices.Equal(keys(object(t, got.body, "user")), []string{"birthDate", "email", "id", "language", "name", "phone", "preferences", "profile"}) {
 		t.Fatalf("body %s", got.raw)
 	}
-	if got.text("user", "name") != "Aziza Karimova" || got.text("user", "email") != m.email || got.text("user", "id") != id {
+	if got.text("user", "name") != "Aziza Karimova" || got.text("user", "email") != m.email || got.text("user", "id") != id || got.text("user", "language") != "ru" {
 		t.Errorf("user: %s", got.raw)
 	}
 	row := object(t, got.body, "user", "profile")
@@ -930,7 +931,7 @@ func TestTheWorkerMakesALinkAndMailsIt(t *testing.T) {
 	if sent.To != m.email || link == nil {
 		t.Fatalf("message %+v", sent)
 	}
-	if sent != accounts.ResetEmail(m.email, link[0]) {
+	if sent != accounts.ResetEmail(m.email, link[0], i18n.Uzbek) {
 		t.Errorf("the message is not the reset message for its link: %+v", sent)
 	}
 	// Stored: the token's hash, never the token; valid for an hour from now.
@@ -1151,7 +1152,7 @@ func TestResettingThePassword(t *testing.T) {
 	}
 	long := a.do(resetWith(token, strings.Repeat("ў", 36)+"1")) // 73 bytes
 	a.is(long, http.StatusBadRequest, "VALIDATION_ERROR")
-	if long.text("error") != accounts.MsgPasswordTooLong {
+	if long.text("error") != accounts.MsgPasswordTooLong.String() {
 		t.Errorf("too long: %s", long.raw)
 	}
 	cross := resetWith(token, newPassword)
@@ -1610,7 +1611,7 @@ func (brokenQueue) ResetMail(context.Context, string) error { return errors.New(
 func (brokenQueue) ResetCodeMail(context.Context, string) error {
 	return errors.New("the queue is closed")
 }
-func (brokenQueue) RegisterCodeMailTx(context.Context, pgx.Tx, string) error {
+func (brokenQueue) RegisterCodeMailTx(context.Context, pgx.Tx, string, i18n.Lang) error {
 	return errors.New("the queue is closed")
 }
 func (brokenQueue) PurgeImagesTx(context.Context, pgx.Tx, string) error {
@@ -1729,7 +1730,7 @@ func TestSigningInToAnAccountThatIsBeingDeleted(t *testing.T) {
 	a.exec(`CREATE TRIGGER vanish BEFORE INSERT ON "SessionFamily" FOR EACH ROW EXECUTE FUNCTION vanish_user()`)
 	got := a.do(call{path: "/api/v1/auth/login", body: map[string]any{"email": m.email, "password": password}})
 	a.is(got, http.StatusUnauthorized, "UNAUTHORIZED")
-	if got.text("error") != accounts.MsgInvalidCredentials || len(got.cookies) != 0 {
+	if got.text("error") != accounts.MsgInvalidCredentials.String() || len(got.cookies) != 0 {
 		t.Errorf("answer %s, cookies %v", got.raw, got.cookies)
 	}
 }

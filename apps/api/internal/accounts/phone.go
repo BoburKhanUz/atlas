@@ -15,6 +15,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 
 	"lookly/internal/apierr"
+	"lookly/internal/i18n"
 	"lookly/internal/platform"
 	"lookly/internal/ratelimit"
 	"lookly/internal/session"
@@ -63,14 +64,24 @@ var (
 )
 
 // Messages of the phone operations.
-const (
-	msgResendTooSoon     = "Yangi kodni so‘rashdan oldin biroz kuting."
-	msgNumberDayUsed     = "Bugun bu raqamga yuboriladigan kodlar soni tugadi. Ertaga qayta urinib ko‘ring."
-	msgAddressDayUsed    = "Bugun juda ko‘p kod so‘raldi. Ertaga qayta urinib ko‘ring."
-	msgFiveWrongTries    = "Kod 5 marta noto‘g‘ri kiritildi. Yangi kod so‘rang."
-	msgWrongCodeTriesFmt = "Kod noto‘g‘ri. Yana %d marta urinib ko‘rishingiz mumkin."
+var (
+	msgResendTooSoon = i18n.T("Yangi kodni so‘rashdan oldin biroz kuting.",
+		"Please wait a little before asking for a new code.", "Подождите немного, прежде чем запрашивать новый код.")
+	msgNumberDayUsed = i18n.T("Bugun bu raqamga yuboriladigan kodlar soni tugadi. Ertaga qayta urinib ko‘ring.",
+		"No more codes can be sent to this number today. Please try again tomorrow.",
+		"Лимит кодов для этого номера на сегодня исчерпан. Попробуйте завтра.")
+	msgAddressDayUsed = i18n.T("Bugun juda ko‘p kod so‘raldi. Ertaga qayta urinib ko‘ring.",
+		"Too many codes have been requested today. Please try again tomorrow.",
+		"Сегодня запрошено слишком много кодов. Попробуйте завтра.")
+	msgFiveWrongTries = i18n.T("Kod 5 marta noto‘g‘ri kiritildi. Yangi kod so‘rang.",
+		"The code was entered incorrectly 5 times. Please request a new code.",
+		"Код введён неверно 5 раз. Запросите новый код.")
+	msgWrongCodeTries = i18n.P("Kod noto‘g‘ri. Yana %d marta urinib ko‘rishingiz mumkin.",
+		"The code is incorrect. You can try %d more time.", "The code is incorrect. You can try %d more times.",
+		"Неверный код. Осталась %d попытка.", "Неверный код. Осталось %d попытки.", "Неверный код. Осталось %d попыток.")
 	// MsgPhoneAlreadyYours: the number to link is the account's own.
-	MsgPhoneAlreadyYours = "Bu raqam hisobingizga allaqachon bog‘langan."
+	MsgPhoneAlreadyYours = i18n.T("Bu raqam hisobingizga allaqachon bog‘langan.",
+		"This number is already linked to your account.", "Этот номер уже привязан к вашему аккаунту.")
 )
 
 // The purposes of a code, as stored.
@@ -168,7 +179,7 @@ func (s *Service) takeSMSLimits(ctx context.Context, phone string, c Client) ([]
 // limitStep is one limit of a request, with the message of its refusal.
 type limitStep struct {
 	hit     ratelimit.Hit
-	message string
+	message i18n.Text
 }
 
 // takeSteps counts a request against its limits one after another, so
@@ -301,7 +312,7 @@ func (o codeOutcome) err(triesLeft int) error {
 	case codeFiveWrong:
 		return apierr.With(apierr.PhoneCodeExpired, msgFiveWrongTries)
 	case codeWrong:
-		return apierr.With(apierr.PhoneCodeInvalid, fmt.Sprintf(msgWrongCodeTriesFmt, triesLeft))
+		return apierr.With(apierr.PhoneCodeInvalid, msgWrongCodeTries.N(triesLeft))
 	}
 	return nil
 }
@@ -386,8 +397,9 @@ func (s *Service) takeVerifyTry(ctx context.Context, c Client) ([]ratelimit.Hit,
 // VerifySignIn signs in with a code sent to phone: to the number's account,
 // or to a new account made for it (created true). A new account has no
 // e-mail, no password and no consent yet: the app asks for the consent
-// next (CONSENT_REQUIRED), as after an e-mail registration.
-func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client) (session.User, session.Issued, bool, error) {
+// next (CONSENT_REQUIRED), as after an e-mail registration. A new account
+// is given language (B10); an existing one keeps its own.
+func (s *Service) VerifySignIn(ctx context.Context, phone, code string, language i18n.Lang, c Client) (session.User, session.Issued, bool, error) {
 	if s.sms == nil {
 		return session.User{}, session.Issued{}, false, apierr.New(apierr.FeatureDisabled)
 	}
@@ -438,7 +450,7 @@ func (s *Service) VerifySignIn(ctx context.Context, phone, code string, c Client
 		if err := q.CreateUserProfile(ctx, store.CreateUserProfileParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
 			return fmt.Errorf("create the profile: %w", err)
 		}
-		if err := q.CreateUserPreferences(ctx, store.CreateUserPreferencesParams{ID: platform.NewID(), UserID: user.ID}); err != nil {
+		if err := q.CreateUserPreferences(ctx, store.CreateUserPreferencesParams{ID: platform.NewID(), UserID: user.ID, Language: string(storedLang(language))}); err != nil {
 			return fmt.Errorf("create the preferences: %w", err)
 		}
 		created = true

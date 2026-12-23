@@ -435,7 +435,7 @@ func TestExpiredUsedAndMissingCodes(t *testing.T) {
 	clock.add(5*time.Minute + time.Second)
 	expired := a.verifyCode(testPhone, code, true)
 	a.is(expired, http.StatusBadRequest, apierr.PhoneCodeExpired)
-	if expired.body["error"] != apierr.PhoneCodeExpired.Message() {
+	if expired.body["error"] != apierr.PhoneCodeExpired.Message().String() {
 		t.Errorf("the message: %s", expired.raw)
 	}
 	if n := query[int](a, `SELECT count(*)::int FROM "PhoneCode"`); n != 0 {
@@ -710,7 +710,7 @@ func TestPhoneOnlyAccountsInTheAdminPanel(t *testing.T) {
 	a.adminLater(30 * time.Second)
 	code := authenticatorCode(t, key, a.adminNow())
 	wrong := a.adminAction(token, id, "delete", map[string]any{"email": "+998 90 123 45 68", "code": code})
-	wantError(t, wrong, http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgPhoneMismatch)
+	wantError(t, wrong, http.StatusBadRequest, "VALIDATION_ERROR", admin.MsgPhoneMismatch.String())
 	a.is(a.adminAction(token, id, "delete", map[string]any{"email": "90 123 45 67", "code": code}), http.StatusOK, "")
 	if a.userExists(id) {
 		t.Error("the account was not deleted")

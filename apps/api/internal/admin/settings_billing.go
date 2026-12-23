@@ -1,20 +1,24 @@
 package admin
 
 import (
-	"fmt"
 	"slices"
 	"strings"
 
 	"lookly/internal/apierr"
 	"lookly/internal/appsettings"
+	"lookly/internal/i18n"
 )
 
 // The refusals of the payments' rules (B11).
-const (
+var (
 	// MsgPricesFirst: payments are turned on only with both prices saved.
-	MsgPricesFirst = "To‘lovlarni yoqishdan oldin oylik va yillik narxlarni saqlang."
+	MsgPricesFirst = i18n.T("To‘lovlarni yoqishdan oldin oylik va yillik narxlarni saqlang.",
+		"Save the monthly and yearly prices before turning payments on.",
+		"Прежде чем включать платежи, сохраните месячную и годовую цены.")
 	// msgPremiumBelowFree: a Premium limit is never below the free one.
-	msgPremiumBelowFree = "Premium chegarasi bepul chegaradan kam bo‘lmasin (kamida %d)."
+	msgPremiumBelowFree = i18n.T("Premium chegarasi bepul chegaradan kam bo‘lmasin (kamida %d).",
+		"The Premium limit must not be below the free one (at least %d).",
+		"Лимит Premium не должен быть ниже бесплатного (не меньше %d).")
 )
 
 // limitMembers are the request's members of the AI kinds.
@@ -57,7 +61,7 @@ func billingRefusal(stored map[string]string, values map[string]*string) *apierr
 	for _, kind := range kinds {
 		free, premium := b.Limit(appsettings.TierFree, kind), b.Limit(appsettings.TierPremium, kind)
 		if premium < free {
-			details = append(details, apierr.Detail{Path: "premium." + limitMembers[kind], Message: fmt.Sprintf(msgPremiumBelowFree, free)})
+			details = append(details, apierr.Detail{Path: "premium." + limitMembers[kind], Message: msgPremiumBelowFree.Format(free)})
 		}
 	}
 	if len(details) == 0 {

@@ -514,7 +514,12 @@ func TestTheMigrationsAfterTheBaselineAddOnlyWhatTheyDeclare(t *testing.T) {
 		`rows public."AiReport"`:                                  `0`,
 		`table public."AiReport"`:                                 `r`,
 	})
-	// 00019_premium: subscriptions, store accounts, their history, the website's
+	// 00019_user_language: the three languages of the app (B10,
+	// docs/plan/B10.md).
+	maps.Copy(want, map[string]string{
+		`constraint public."UserPreferences"."UserPreferences_language_check"`: `CHECK ((language = ANY (ARRAY['uz'::text, 'en'::text, 'ru'::text])))`,
+	})
+	// 00020_premium: subscriptions, store accounts, their history, the website's
 	// orders and the providers' transactions (B11, docs/plan/B11.md).
 	maps.Copy(want, map[string]string{
 		`column public."PaymentOrder"."amountTiyin"`:                                    `bigint not null`,
@@ -1655,20 +1660,64 @@ func TestTheAiReportMigrationMarksOutfitsAndHoldsItsRulesAndRollsBack(t *testing
 	}
 }
 
-// 00019 adds Premium (B11, docs/plan/B11.md): the grants, the store
+// 00019 keeps the user's language to the app's three (B10,
+// docs/plan/B10.md): a stored value outside them becomes uz, the three stay,
+// the CHECK refuses another, and rolling back leaves the schema of 00018.
+func TestTheUserLanguageMigrationKeepsTheThreeLanguagesAndRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := upTo(t, 18)
+	stored := map[string]string{"u-uz": "uz", "u-en": "en", "u-ru": "ru", "u-de": "de", "u-upper": "RU", "u-empty": "", "u-region": "en-US"}
+	want := map[string]string{"u-uz": "uz", "u-en": "en", "u-ru": "ru", "u-de": "uz", "u-upper": "uz", "u-empty": "uz", "u-region": "uz"}
+	for user, language := range stored {
+		if _, err := pool.Exec(ctx, `INSERT INTO "User" (id, email, "passwordHash", "updatedAt") VALUES ($1, $1 || '@test.local', 'x', now())`, user); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO "UserPreferences" (id, "userId", language, "updatedAt") VALUES ('p-' || $1, $1, $2, now())`, user, language); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p := provider(t, pool)
+	if _, err := p.UpTo(ctx, 19); err != nil {
+		t.Fatalf("migrate up to 19: %v", err)
+	}
+	for user, language := range want {
+		var got string
+		if err := pool.QueryRow(ctx, `SELECT language FROM "UserPreferences" WHERE "userId" = $1`, user).Scan(&got); err != nil || got != language {
+			t.Errorf("%s: %q, %v; want %q", user, got, err, language)
+		}
+	}
+	for _, language := range []string{"de", "", "EN", "uz-UZ"} {
+		if _, err := pool.Exec(ctx, `UPDATE "UserPreferences" SET language = $1 WHERE "userId" = 'u-uz'`, language); err == nil {
+			t.Errorf("stored the language %q", language)
+		}
+	}
+	if _, err := p.DownTo(ctx, 18); err != nil {
+		t.Fatalf("roll back to 00018: %v", err)
+	}
+	schemaOf := func(catalog map[string]string) map[string]string {
+		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
+		return catalog
+	}
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 18))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+		t.Fatalf("rolling back left something behind:\n%s", diff)
+	}
+}
+
+// 00020 adds Premium (B11, docs/plan/B11.md): the grants, the store
 // accounts, their history, the website's orders and the providers'
 // transactions. Each table holds its rules; a trial is taken once per
 // account; one purchase belongs to one grant; an order has at most one live
 // transaction; an account's grants and history go with it while its orders
 // and transactions stay (the providers' statements need them); rolling back
-// leaves the schema of 00018.
+// leaves the schema of 00019.
 func TestThePremiumMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	pool := upTo(t, 18)
+	pool := upTo(t, 19)
 	p := provider(t, pool)
-	if _, err := p.UpTo(ctx, 19); err != nil {
-		t.Fatalf("migrate up to 19: %v", err)
+	if _, err := p.UpTo(ctx, 20); err != nil {
+		t.Fatalf("migrate up to 20: %v", err)
 	}
 	exec := func(sql string, args ...any) {
 		t.Helper()
@@ -1723,14 +1772,14 @@ func TestThePremiumMigrationHoldsItsRulesAndRollsBack(t *testing.T) {
 		t.Errorf("after the account went: %d grants, %d accounts, %d events, %d orders without a user, %d transactions; want 0, 0, 0, 1, 3", grants, accounts, events, orders, transactions)
 	}
 
-	if _, err := p.DownTo(ctx, 18); err != nil {
-		t.Fatalf("roll back to 00018: %v", err)
+	if _, err := p.DownTo(ctx, 19); err != nil {
+		t.Fatalf("roll back to 00019: %v", err)
 	}
 	schemaOf := func(catalog map[string]string) map[string]string {
 		maps.DeleteFunc(catalog, func(key, _ string) bool { return strings.HasPrefix(key, "rows ") })
 		return catalog
 	}
-	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 18))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
+	if diff := dbtest.Diff(schemaOf(dbtest.Catalog(t, upTo(t, 19))), schemaOf(dbtest.Catalog(t, pool))); diff != "" {
 		t.Fatalf("rolling back left something behind:\n%s", diff)
 	}
 }

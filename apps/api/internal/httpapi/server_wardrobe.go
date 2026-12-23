@@ -10,11 +10,13 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 	"lookly/internal/wardrobe"
 )
 
 // msgSubcategoryMismatch is the Next.js route's message.
-const msgSubcategoryMismatch = "Bu tur tanlangan toifaga mos emas"
+var msgSubcategoryMismatch = i18n.T("Bu tur tanlangan toifaga mos emas",
+	"This type does not match the selected category", "Этот тип не соответствует выбранной категории")
 
 // ListWardrobeItems: a page of the caller's items, newest first. The gate's
 // query rule has judged the query and filled in the limit.

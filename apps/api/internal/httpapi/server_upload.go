@@ -3,7 +3,6 @@ package httpapi
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"mime"
 	"mime/multipart"
@@ -14,6 +13,7 @@ import (
 
 	"lookly/internal/apierr"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 	"lookly/internal/idempotency"
 	"lookly/internal/imaging"
 	"lookly/internal/subscriptions"
@@ -33,19 +33,29 @@ const (
 
 // The upload's own messages (the Next.js API's, but for the limits and the
 // busy server, which it did not have).
-const (
-	msgNoContentLength = "So‘rov hajmi ko‘rsatilmagan"
-	msgNotMultipart    = "multipart/form-data kutilgan"
-	msgBadForm         = "Yaroqsiz forma ma’lumotlari"
-	msgNoFile          = "Rasm fayli topilmadi"
-	msgImageTooLarge   = "Rasm hajmi 8 MB dan oshmasligi kerak"
-	msgReplayGone      = "Bu so‘rov bilan yuklangan rasm o‘chirilgan"
-	msgBusy            = "Server hozir band. Birozdan so‘ng qayta urinib ko‘ring."
-)
-
 var (
-	msgWardrobeFull = fmt.Sprintf("Garderobingizda %d ta kiyim bor. Yangisini qo‘shish uchun avval keraksizlarini o‘chiring.", wardrobe.MaxItems)
-	msgDailyUploads = fmt.Sprintf("Bugun %d ta rasm yukladingiz. Limit Toshkent vaqti bilan yarim tunda yangilanadi.", wardrobe.DailyUploads)
+	msgNoContentLength = i18n.T("So‘rov hajmi ko‘rsatilmagan", "The request size is not given", "Размер запроса не указан")
+	msgNotMultipart    = i18n.T("multipart/form-data kutilgan", "multipart/form-data expected", "Ожидается multipart/form-data")
+	msgBadForm         = i18n.T("Yaroqsiz forma ma’lumotlari", "Invalid form data", "Некорректные данные формы")
+	msgNoFile          = i18n.T("Rasm fayli topilmadi", "No image file found", "Файл изображения не найден")
+	msgImageTooLarge   = i18n.T("Rasm hajmi 8 MB dan oshmasligi kerak", "The image must not exceed 8 MB", "Размер изображения не должен превышать 8 МБ")
+	msgReplayGone      = i18n.T("Bu so‘rov bilan yuklangan rasm o‘chirilgan",
+		"The image uploaded with this request has been deleted", "Изображение, загруженное этим запросом, удалено")
+	msgBusy = i18n.T("Server hozir band. Birozdan so‘ng qayta urinib ko‘ring.",
+		"The server is busy right now. Please try again shortly.", "Сервер сейчас занят. Повторите попытку чуть позже.")
+
+	msgWardrobeFull = i18n.P("Garderobingizda %d ta kiyim bor. Yangisini qo‘shish uchun avval keraksizlarini o‘chiring.",
+		"Your wardrobe has %d item. To add a new one, first delete the ones you no longer need.",
+		"Your wardrobe has %d items. To add a new one, first delete the ones you no longer need.",
+		"В вашем гардеробе %d вещь. Чтобы добавить новую, сначала удалите ненужные.",
+		"В вашем гардеробе %d вещи. Чтобы добавить новую, сначала удалите ненужные.",
+		"В вашем гардеробе %d вещей. Чтобы добавить новую, сначала удалите ненужные.").N(wardrobe.MaxItems)
+	msgDailyUploads = i18n.P("Bugun %d ta rasm yukladingiz. Limit Toshkent vaqti bilan yarim tunda yangilanadi.",
+		"You have uploaded %d photo today. The limit resets at midnight Tashkent time.",
+		"You have uploaded %d photos today. The limit resets at midnight Tashkent time.",
+		"Сегодня вы загрузили %d фото. Лимит обновится в полночь по ташкентскому времени.",
+		"Сегодня вы загрузили %d фото. Лимит обновится в полночь по ташкентскому времени.",
+		"Сегодня вы загрузили %d фото. Лимит обновится в полночь по ташкентскому времени.").N(wardrobe.DailyUploads)
 )
 
 // busyRetryAfter is what a client is told to wait when the server could
@@ -181,7 +191,7 @@ func (s *Server) CreateWardrobeItem(ctx context.Context, request contract.Create
 		}
 		return nil, uploadError(err)
 	}
-	return uploadResponse{body: acceptedResponse{Upload: s.acceptedBody(created.Upload)}, replayed: created.Replayed}, nil
+	return uploadResponse{body: acceptedResponse{Upload: s.acceptedBody(created.Upload, i18n.FromContext(ctx))}, replayed: created.Replayed}, nil
 }
 
 // ListWardrobeUploads: the caller's uploads that are not items yet.
@@ -196,7 +206,7 @@ func (s *Server) ListWardrobeUploads(ctx context.Context, _ contract.ListWardrob
 	}
 	body := uploadListBody{Uploads: make([]acceptedBody, len(uploads)), HasMore: more}
 	for i, up := range uploads {
-		body.Uploads[i] = s.acceptedBody(up)
+		body.Uploads[i] = s.acceptedBody(up, i18n.FromContext(ctx))
 	}
 	return uploadListResponse{body}, nil
 }
@@ -211,7 +221,7 @@ func (s *Server) RetryWardrobeUpload(ctx context.Context, request contract.Retry
 	var failure *vision.Failure
 	switch {
 	case err == nil:
-		return retryResponse{acceptedResponse{Upload: s.acceptedBody(retried)}}, nil
+		return retryResponse{acceptedResponse{Upload: s.acceptedBody(retried, i18n.FromContext(ctx))}}, nil
 	case errors.Is(err, wardrobe.ErrNotFound):
 		return nil, apierr.New(apierr.NotFound)
 	case errors.Is(err, wardrobe.ErrNotFailed):
@@ -225,11 +235,15 @@ func (s *Server) RetryWardrobeUpload(ctx context.Context, request contract.Retry
 }
 
 // msgNotFailed: a retry of an upload that is analysing or rejected.
-const msgNotFailed = "Bu rasm hozir tahlil qilinmoqda yoki kiyim deb tanilmagan."
+var msgNotFailed = i18n.T("Bu rasm hozir tahlil qilinmoqda yoki kiyim deb tanilmagan.",
+	"This photo is being analysed right now or was not recognised as a garment.",
+	"Это фото сейчас анализируется или не было распознано как вещь.")
 
 // uploadMessages say what became of a failed or rejected upload.
-var uploadMessages = map[string]string{
-	wardrobe.ReasonAIUnavailable: "Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.",
+var uploadMessages = map[string]i18n.Text{
+	wardrobe.ReasonAIUnavailable: i18n.T("Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.",
+		"The garment could not be analysed right now. Please try again shortly.",
+		"Сейчас не удалось проанализировать вещь. Повторите попытку чуть позже."),
 	wardrobe.ReasonImageRejected: msgImageNotAnalysable,
 	vision.MultipleGarments:      notAGarmentMessages[vision.MultipleGarments],
 	vision.NoGarment:             notAGarmentMessages[vision.NoGarment],
@@ -247,16 +261,18 @@ type acceptedBody struct {
 	UpdatedAt string    `json:"updatedAt"`
 }
 
-func (s *Server) acceptedBody(up wardrobe.Accepted) acceptedBody {
+// acceptedBody is the upload, its failure's message in lang.
+func (s *Server) acceptedBody(up wardrobe.Accepted, lang i18n.Lang) acceptedBody {
 	body := acceptedBody{
 		ID: up.ID, State: up.State, Reason: up.Reason, Image: s.imageBody(up.Image, s.now()),
 		CreatedAt: isoMillis(up.CreatedAt), UpdatedAt: isoMillis(up.UpdatedAt),
 	}
 	if up.Reason != nil {
-		message, ok := uploadMessages[*up.Reason]
+		text, ok := uploadMessages[*up.Reason]
 		if !ok {
-			message = msgImageNotAnalysable
+			text = msgImageNotAnalysable
 		}
+		message := text.In(lang)
 		body.Message = &message
 	}
 	return body
@@ -282,19 +298,28 @@ func isDeclaredImage(contentType string) bool {
 }
 
 // notAGarmentMessages say what a photo shows when it is not one garment.
-var notAGarmentMessages = map[string]string{
-	vision.MultipleGarments: "Rasmda bir nechta kiyim bor. Har bir kiyimni alohida suratga oling.",
-	vision.NoGarment:        "Rasmda kiyim topilmadi. Kiyim, poyabzal, sumka yoki aksessuarni suratga oling.",
-	vision.Unclear:          "Rasm aniq emas. Kiyimni yorug‘ joyda, aniq qilib suratga oling.",
+var notAGarmentMessages = map[string]i18n.Text{
+	vision.MultipleGarments: i18n.T("Rasmda bir nechta kiyim bor. Har bir kiyimni alohida suratga oling.",
+		"There are several garments in the photo. Take a separate photo of each one.",
+		"На фото несколько вещей. Сфотографируйте каждую вещь отдельно."),
+	vision.NoGarment: i18n.T("Rasmda kiyim topilmadi. Kiyim, poyabzal, sumka yoki aksessuarni suratga oling.",
+		"No garment was found in the photo. Take a photo of clothing, shoes, a bag or an accessory.",
+		"На фото не найдено вещей. Сфотографируйте одежду, обувь, сумку или аксессуар."),
+	vision.Unclear: i18n.T("Rasm aniq emas. Kiyimni yorug‘ joyda, aniq qilib suratga oling.",
+		"The photo is not clear. Take a sharp photo of the garment in good light.",
+		"Фото нечёткое. Сфотографируйте вещь чётко, при хорошем освещении."),
 }
 
 // msgImageNotAnalysable: a picture that could not be prepared, or that the
 // provider refused.
-const msgImageNotAnalysable = "Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang."
+var msgImageNotAnalysable = i18n.T("Bu rasmni tahlil qilib bo‘lmadi. Boshqa rasm tanlang.",
+	"This photo could not be analysed. Please choose another one.", "Это фото не удалось проанализировать. Выберите другое.")
 
 // msgTooManyAnalysing: wardrobe.MaxAnalysingPerUser of the user's photos
 // are analysing.
-const msgTooManyAnalysing = "Oldingi rasmlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana qo‘shing."
+var msgTooManyAnalysing = i18n.T("Oldingi rasmlaringiz hali tahlil qilinmoqda. Ulardan biri tugagach, yana qo‘shing.",
+	"Your earlier photos are still being analysed. Add more once one of them is done.",
+	"Ваши предыдущие фото ещё анализируются. Добавьте новые, когда один из анализов завершится.")
 
 // tooManyAnalysingWait is the wait a client is told when too many of its
 // photos are analysing (about one analysis).
@@ -315,7 +340,7 @@ func analysisError(f *vision.Failure) *apierr.Error {
 		return e
 	case vision.NotAGarment:
 		e := apierr.With(apierr.NotAGarment, notAGarmentMessages[f.Subject])
-		e.Details = []apierr.Detail{{Path: "subject", Message: f.Subject}}
+		e.Details = []apierr.Detail{{Path: "subject", Message: i18n.Same(f.Subject)}}
 		return e
 	}
 	return apierr.With(apierr.InvalidImage, msgImageNotAnalysable)
@@ -329,7 +354,7 @@ func uploadError(err error) error {
 	switch {
 	case errors.As(err, &tier):
 		// The free wardrobe is full (B11): what it holds stays.
-		return apierr.With(apierr.WardrobeLimitReached, fmt.Sprintf(subscriptions.MsgWardrobeLimit, tier.Limit))
+		return apierr.With(apierr.WardrobeLimitReached, subscriptions.MsgWardrobeLimit.N(tier.Limit))
 	case errors.As(err, &failure):
 		return analysisError(failure)
 	case errors.Is(err, imaging.ErrUnsupported):

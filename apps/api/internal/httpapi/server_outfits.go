@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strconv"
 	"strings"
@@ -13,6 +12,7 @@ import (
 	"lookly/internal/apierr"
 	"lookly/internal/engine"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 	"lookly/internal/outfits"
 	"lookly/internal/wardrobe"
 )
@@ -28,7 +28,7 @@ func (s *Server) GenerateOutfits(ctx context.Context, request contract.GenerateO
 	if request.Body == nil {
 		return nil, errors.New("outfit generation: the gate's body rule left no body")
 	}
-	in := outfits.GenerateRequest{Seed: request.Body.Seed, Automatic: request.Body.Automatic != nil && *request.Body.Automatic}
+	in := outfits.GenerateRequest{Seed: request.Body.Seed, Automatic: request.Body.Automatic != nil && *request.Body.Automatic, Lang: i18n.FromContext(ctx)}
 	if n := request.Body.TopN; n != nil {
 		wanted := float64(*n)
 		in.TopN = &wanted
@@ -76,7 +76,7 @@ func (s *Server) GenerateOutfits(ctx context.Context, request contract.GenerateO
 				Weather: f.Weather, Color: f.Color, Occasion: f.Occasion, Style: f.Style, Season: f.Season,
 				Balance: f.Balance, Preference: f.Preference, Feedback: f.Feedback,
 			},
-			Reasons: outfit.Reasons, ReasonLabels: outfit.ReasonLabels, ContrastLevel: outfit.ContrastLevel,
+			Reasons: outfit.Reasons, ReasonLabels: engine.ReasonLabels(outfit.Reasons, in.Lang), ContrastLevel: outfit.ContrastLevel,
 			Items: make([]generatedItemBody, 0, len(outfit.Items)), Explanation: outfit.Explanation,
 		}
 		for i, piece := range outfit.Items {
@@ -198,10 +198,11 @@ func (r pickResponse) VisitGetOutfitPickResponse(w http.ResponseWriter) error {
 }
 
 // The Next.js routes' messages for an outfit that cannot be saved.
-const (
-	msgItemsNotOwned = "Ba'zi kiyimlar topilmadi yoki sizga tegishli emas"
-	msgUnknownRole   = "Noma’lum rol: %s bo‘lishi kerak"
-	msgWrongRole     = "Rol kiyim turiga mos emas (%s)"
+var (
+	msgItemsNotOwned = i18n.T("Ba'zi kiyimlar topilmadi yoki sizga tegishli emas",
+		"Some items were not found or do not belong to you", "Некоторые вещи не найдены или не принадлежат вам")
+	msgUnknownRole = i18n.T("Noma’lum rol: %s bo‘lishi kerak", "Unknown role: must be %s", "Неизвестная роль: должна быть %s")
+	msgWrongRole   = i18n.T("Rol kiyim turiga mos emas (%s)", "The role does not match the item type (%s)", "Роль не соответствует типу вещи (%s)")
 )
 
 // outfitError maps what the outfit service refuses to the contract's errors.
@@ -218,9 +219,9 @@ func outfitError(err error) error {
 	case errors.Is(err, outfits.ErrNotOwned):
 		return apierr.With(apierr.Forbidden, msgItemsNotOwned)
 	case errors.As(err, &role):
-		message := fmt.Sprintf(msgWrongRole, strings.Join(role.Allowed, " / "))
+		message := msgWrongRole.Format(strings.Join(role.Allowed, " / "))
 		if role.Unknown {
-			message = fmt.Sprintf(msgUnknownRole, strings.Join(role.Allowed, ", "))
+			message = msgUnknownRole.Format(strings.Join(role.Allowed, ", "))
 		}
 		return apierr.Validation(message, apierr.Detail{Path: "items." + strconv.Itoa(role.Index) + ".role", Message: message})
 	case errors.As(err, &composition):

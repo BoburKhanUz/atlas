@@ -26,7 +26,7 @@ import { routes } from '@/lib/routes'
 import { cn } from '@/lib/utils'
 
 /**
- * lookly.uz/premium (docs/plan/B11.md, ADR 0017): Premium bought on the
+ * lookly.uz/premium (docs/plan/B11.md, ADR 0018): Premium bought on the
  * website with Click or Payme by a user signed in with e-mail and password.
  * The phone app never links here: it sells through its store. While
  * payments are off the page says Premium is not on sale yet.

@@ -400,6 +400,13 @@ func TestAnAnalysisThatKeepsFailingIsLeftForTheUserToRetry(t *testing.T) {
 	if failed["state"] != "failed" || failed["reason"] != "ai_unavailable" || failed["message"] != "Kiyimni hozir tahlil qilib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring." {
 		t.Errorf("failed upload %v", failed)
 	}
+	// In the request's language (B10).
+	list := uploadsCall(w.m)
+	list.headers = map[string]string{"Accept-Language": "ru"}
+	if got := w.do(list); len(got.body["uploads"].([]any)) != 1 ||
+		got.body["uploads"].([]any)[0].(map[string]any)["message"] != "Сейчас не удалось проанализировать вещь. Повторите попытку чуть позже." {
+		t.Errorf("in Russian: %s", got.raw)
+	}
 	if len(p.asked()) != 4 || w.analysesToday() != 0 {
 		t.Errorf("asked %d times, %d counted", len(p.asked()), w.analysesToday())
 	}

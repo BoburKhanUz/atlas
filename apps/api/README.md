@@ -66,6 +66,15 @@ cleanup deletes reports a year after their review. Opening a report in the admin
 shows what the user sent, the panel's one exception to its privacy rule, and every
 opening is audited: `docs/architecture/backend.md` (AI, the two "AI content reports" items).
 
+Languages (B10, `docs/plan/B10.md`): the server answers in the language of
+`Accept-Language` (`uz`, `en`, `ru`; Uzbek otherwise). Every new user-facing text is
+written with `i18n.T(uz, en, ru)` (or `i18n.P` for a count) at its call site; a test
+fails when a language is missing. The suggested language of `GET /api/v1/app/language`
+needs a GeoIP database file (`LOOKLY_GEOIP_DB`, ADR 0017); without one it answers
+null. To try it locally, point it at MaxMind's test database:
+`export LOOKLY_GEOIP_DB=$PWD/internal/geoip/testdata/GeoIP2-Country-Test.mmdb TRUST_PROXY=1`,
+then `curl -s -H 'X-Forwarded-For: 81.2.69.142' localhost:8080/api/v1/app/language`.
+
 Configuration variables and their rules: `docs/architecture/backend.md#configuration`.
 Database, migrations, queries and jobs: `docs/architecture/backend.md#database`.
 

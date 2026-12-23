@@ -1,6 +1,6 @@
 /**
  * Typed route helpers — the single source of truth for the site's URLs: the
- * landing page, the legal documents and Premium's checkout (ADR 0017; the
+ * landing page, the legal documents and Premium's checkout (ADR 0018; the
  * reset page is reached only from an e-mailed link). Everything else is the
  * phone app's (ADR 0012).
  */

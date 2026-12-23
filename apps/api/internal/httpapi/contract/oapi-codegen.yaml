@@ -74,6 +74,7 @@ output-options:
     - getAppVersion
     - getAppSupport
     - getAppLanding
+    - getAppLanguage
     - adminLogin
     - adminConfirmCode
     - acceptAdminInvite

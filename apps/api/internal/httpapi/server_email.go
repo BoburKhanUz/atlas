@@ -6,6 +6,7 @@ import (
 	"lookly/internal/accounts"
 	"lookly/internal/apierr"
 	"lookly/internal/httpapi/contract"
+	"lookly/internal/i18n"
 )
 
 // The e-mail codes and the password change (B9, docs/plan/B9-email.md):
@@ -26,7 +27,7 @@ func (s *Server) RequestRegisterCode(ctx context.Context, request contract.Reque
 	if request.Body == nil {
 		return nil, errNoBody
 	}
-	sent, err := s.s.Accounts.RequestRegisterCode(ctx, request.Body.Email, s.client(requestFrom(ctx), nil))
+	sent, err := s.s.Accounts.RequestRegisterCode(ctx, request.Body.Email, i18n.FromContext(ctx), s.client(requestFrom(ctx), nil))
 	if err != nil {
 		return nil, err
 	}
