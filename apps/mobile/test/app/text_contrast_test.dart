@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:atlas_mobile/core/language/app_language.dart';
 import 'package:atlas_mobile/core/navigation/routes.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,7 +26,7 @@ import '../support/screens_app.dart';
 /// rest is measured. Text dimmed on purpose (a disabled control at half
 /// opacity) is not checked.
 void main() {
-  final screens = <({String name, bool signedIn, bool showIntro, bool emptyOutfits, Opener open})>[
+  final screens = <_Screen>[
     for (final s in mainScreens) _screen(s.name, s.open, signedIn: s.signedIn),
     _screen('register', (a) => a.go(AtlasRoutes.register), signedIn: false),
     _screen('forgot_password', (a) => a.go(AtlasRoutes.forgotPassword), signedIn: false),
@@ -63,13 +64,22 @@ void main() {
     _screen('edit_item', (a) => a.go(AtlasRoutes.wardrobeItemEdit('top1'))),
     _screen('delete_account', (a) => a.go(AtlasRoutes.profileDelete)),
     _screen('about', (a) => a.go(AtlasRoutes.profileAbout)),
+    // M3's language screens: the first launch (the phone in Uzbek) and the
+    // profile's picker in Russian.
+    _screen('language_first_launch', (a) async {}, signedIn: false, language: null),
+    _screen('language_picker_ru', (a) => a.go(AtlasRoutes.profileLanguage), language: AppLanguage.ru),
   ];
 
   for (final look in Brightness.values) {
     for (final screen in screens) {
       testWidgets('${screen.name}, ${look.name}: every text reads on what is behind it', (tester) async {
         final app = ScreensApp(tester, size: const Size(360, 800), textScale: 1, brightness: look);
-        await app.start(signedIn: screen.signedIn, showIntro: screen.showIntro, emptyOutfits: screen.emptyOutfits);
+        await app.start(
+          signedIn: screen.signedIn,
+          showIntro: screen.showIntro,
+          emptyOutfits: screen.emptyOutfits,
+          language: screen.language,
+        );
         await screen.open(app);
         final report = await checkTexts(tester);
         expect(report.faint, isEmpty, reason: 'text too faint on its ground');
@@ -113,13 +123,17 @@ void main() {
 
 typedef Opener = Future<void> Function(ScreensApp app);
 
-({String name, bool signedIn, bool showIntro, bool emptyOutfits, Opener open}) _screen(
+typedef _Screen = ({String name, bool signedIn, bool showIntro, bool emptyOutfits, AppLanguage? language, Opener open});
+
+_Screen _screen(
   String name,
   Opener open, {
   bool signedIn = true,
   bool showIntro = false,
   bool emptyOutfits = false,
-}) => (name: name, signedIn: signedIn, showIntro: showIntro, emptyOutfits: emptyOutfits, open: open);
+  AppLanguage? language = AppLanguage.uz,
+}) =>
+    (name: name, signedIn: signedIn, showIntro: showIntro, emptyOutfits: emptyOutfits, language: language, open: open);
 
 /// What [checkTexts] found: each text under 3:1 against its drawn ground,
 /// the words it measured, and why it left the others out.
