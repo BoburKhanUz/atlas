@@ -2380,6 +2380,39 @@
         ],
         "type": "object"
       },
+      "AppLanguageResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "country": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z]{2}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The country of the request's address (ISO 3166-1 alpha-2, e.g. UZ), from the server's own GeoIP database; null when the server has no database, the address is private or local, or the database does not know it."
+          },
+          "language": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Language"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The language the app suggests on its first screen: uz for UZ; ru for RU, KZ, KG, TJ and BY; en for any other known country; null when country is null. Only a suggestion: the user chooses, and the app keeps the choice."
+          }
+        },
+        "required": [
+          "country",
+          "language"
+        ],
+        "type": "object"
+      },
       "AppSupportResponse": {
         "additionalProperties": false,
         "properties": {
@@ -9143,9 +9176,9 @@
     }
   },
   "info": {
-    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked. Every text the server writes for the user (error messages, the outfit engine's explanations, reason labels and refusals, the weather's conditionLabel, the colour profile's disclaimer, the wardrobe upload's failure message) is in the language the request's Accept-Language asks for: uz, en or ru, by RFC 9110 weights and the primary subtag; Uzbek when it asks for none of them or is absent. Codes, statuses and every machine value stay the same in every language. The admin API answers in Uzbek whatever Accept-Language says. The AI's own texts (the stylist, the AI outfit explanation, the analyses) and the legal documents are Uzbek in every language for now (docs/plan/B10.md).",
+    "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the suggested language, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the suggested language, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked. Every text the server writes for the user (error messages, the outfit engine's explanations, reason labels and refusals, the weather's conditionLabel, the colour profile's disclaimer, the wardrobe upload's failure message) is in the language the request's Accept-Language asks for: uz, en or ru, by RFC 9110 weights and the primary subtag; Uzbek when it asks for none of them or is absent. Codes, statuses and every machine value stay the same in every language. The admin API answers in Uzbek whatever Accept-Language says. The AI's own texts (the stylist, the AI outfit explanation, the analyses) and the legal documents are Uzbek in every language for now (docs/plan/B10.md).",
     "title": "ATLAS API",
-    "version": "0.3.0"
+    "version": "0.4.0"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -12510,6 +12543,42 @@
         },
         "security": [],
         "summary": "The store links the landing page shows",
+        "tags": [
+          "service"
+        ]
+      }
+    },
+    "/api/v1/app/language": {
+      "get": {
+        "description": "The country of the request's address and the language it suggests, for the app's first screen (B10). Looked up in a GeoIP database file on the server (LOOKLY_GEOIP_DB); no outside service is asked, and the address is neither stored nor logged. Behind a reverse proxy the address is the one the proxy reports (TRUST_PROXY). Answers every app, also an old one and during maintenance: the route is exempt from the version check and from maintenance. Never cached.",
+        "operationId": "getAppLanguage",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppLanguageResponse"
+                }
+              }
+            },
+            "description": "The country and the suggested language, both null when unknown"
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          }
+        },
+        "security": [],
+        "summary": "The language the app suggests for the request's country (the app asks on its first screen)",
         "tags": [
           "service"
         ]

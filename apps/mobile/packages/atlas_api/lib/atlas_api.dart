@@ -29,6 +29,7 @@ export 'package:atlas_api/src/model/ai_report_request.dart';
 export 'package:atlas_api/src/model/ai_report_response.dart';
 export 'package:atlas_api/src/model/app_features.dart';
 export 'package:atlas_api/src/model/app_landing_response.dart';
+export 'package:atlas_api/src/model/app_language_response.dart';
 export 'package:atlas_api/src/model/app_maintenance.dart';
 export 'package:atlas_api/src/model/app_support_response.dart';
 export 'package:atlas_api/src/model/app_version_response.dart';

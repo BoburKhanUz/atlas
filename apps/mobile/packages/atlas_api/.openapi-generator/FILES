@@ -28,6 +28,7 @@ lib/src/model/ai_report_request.dart
 lib/src/model/ai_report_response.dart
 lib/src/model/app_features.dart
 lib/src/model/app_landing_response.dart
+lib/src/model/app_language_response.dart
 lib/src/model/app_maintenance.dart
 lib/src/model/app_support_response.dart
 lib/src/model/app_version_response.dart

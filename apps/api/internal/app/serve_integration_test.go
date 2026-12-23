@@ -539,3 +539,44 @@ func TestServeAnswersTheSupportContacts(t *testing.T) {
 		t.Fatalf("%d %v", status, body)
 	}
 }
+
+// The served binary with a GeoIP database (LOOKLY_GEOIP_DB) behind a
+// proxy (TRUST_PROXY): the caller's country and its language. One that
+// cannot be opened stops the server.
+func TestServeAnswersTheLanguageOfTheCallersCountry(t *testing.T) {
+	t.Parallel()
+	pool := schemaDB(t)
+	testDB, err := filepath.Abs("../geoip/testdata/GeoIP2-Country-Test.mmdb")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, stdout, addr := startServerAt(t, pool, map[string]string{"LOOKLY_GEOIP_DB": testDB, "TRUST_PROXY": "1"})
+	req, err := http.NewRequest(http.MethodGet, "http://"+addr+"/api/v1/app/language", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("X-Forwarded-For", "2a02:d0c0::1")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var body map[string]any
+	if err := json.NewDecoder(res.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusOK || body["country"] != "RU" || body["language"] != "ru" || len(body) != 2 {
+		t.Errorf("%d %v", res.StatusCode, body)
+	}
+	if strings.Contains(stdout.String(), "2a02:d0c0") {
+		t.Error("the log holds the caller's address")
+	}
+
+	for _, bad := range []string{filepath.Join(t.TempDir(), "missing.mmdb"), filepath.Join(filepath.Dir(testDB), "MaxMind-DB-test-ipv4-24.mmdb")} {
+		var stderr bytes.Buffer
+		code := app.Run(context.Background(), []string{"serve"}, appEnv(pool, map[string]string{"LOOKLY_GEOIP_DB": bad}), &bytes.Buffer{}, &stderr)
+		if code != 2 || !strings.Contains(stderr.String(), "LOOKLY_GEOIP_DB") {
+			t.Errorf("%s: exit %d, stderr %q", bad, code, stderr.String())
+		}
+	}
+}

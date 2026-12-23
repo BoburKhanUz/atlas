@@ -21,6 +21,7 @@ import 'package:atlas_api/src/model/ai_report_request.dart';
 import 'package:atlas_api/src/model/ai_report_response.dart';
 import 'package:atlas_api/src/model/app_features.dart';
 import 'package:atlas_api/src/model/app_landing_response.dart';
+import 'package:atlas_api/src/model/app_language_response.dart';
 import 'package:atlas_api/src/model/app_maintenance.dart';
 import 'package:atlas_api/src/model/app_support_response.dart';
 import 'package:atlas_api/src/model/app_version_response.dart';
@@ -154,6 +155,7 @@ part 'serializers.g.dart';
   AiReportResponse,
   AppFeatures,
   AppLandingResponse,
+  AppLanguageResponse,
   AppMaintenance,
   AppSupportResponse,
   AppVersionResponse,

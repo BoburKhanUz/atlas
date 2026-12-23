@@ -16,6 +16,7 @@ import (
 	"lookly/internal/auth"
 	"lookly/internal/clienterrors"
 	"lookly/internal/color"
+	"lookly/internal/geoip"
 	"lookly/internal/health"
 	"lookly/internal/httpapi/contract"
 	"lookly/internal/i18n"
@@ -90,6 +91,9 @@ type Services struct {
 	// AppPolicy is the mobile app's version policy and maintenance mode in
 	// force (apppolicy.Cache; nil: none), shared with the gate.
 	AppPolicy AppPolicy
+	// GeoIP finds the country of a client's address for GetAppLanguage
+	// (LOOKLY_GEOIP_DB; nil: no database, the country is never known).
+	GeoIP *geoip.Locator
 	// ServerAI is the server's own AI switches (AI_STYLIST_ENABLED,
 	// AI_VISION_ENABLED, AI_OUTFIT_AI_ENABLED), shown read only beside the
 	// admin panel's feature switches (P1.4).

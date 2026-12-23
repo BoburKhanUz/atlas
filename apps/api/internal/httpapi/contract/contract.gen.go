@@ -4598,6 +4598,15 @@ type AppLandingResponse struct {
 	GooglePlay nullable.Nullable[string] `json:"googlePlay"`
 }
 
+// AppLanguageResponse defines model for AppLanguageResponse.
+type AppLanguageResponse struct {
+	// Country The country of the request's address (ISO 3166-1 alpha-2, e.g. UZ), from the server's own GeoIP database; null when the server has no database, the address is private or local, or the database does not know it.
+	Country nullable.Nullable[string] `json:"country"`
+
+	// Language The language the app suggests on its first screen: uz for UZ; ru for RU, KZ, KG, TJ and BY; en for any other known country; null when country is null. Only a suggestion: the user chooses, and the app keeps the choice.
+	Language nullable.Nullable[Language] `json:"language"`
+}
+
 // AppMaintenance The app's maintenance mode (docs/plan/P0-app-policy.md). While active, every route of a mobile request except the exempt ones is answered 503 MAINTENANCE.
 type AppMaintenance struct {
 	// Active In force now: enabled, its start (when set) reached and its end (when set) not yet reached.
@@ -6550,6 +6559,9 @@ type ServerInterface interface {
 	// GetAppLanding The store links the landing page shows
 	// (GET /api/v1/app/landing)
 	GetAppLanding(w http.ResponseWriter, r *http.Request)
+	// GetAppLanguage The language the app suggests for the request's country (the app asks on its first screen)
+	// (GET /api/v1/app/language)
+	GetAppLanguage(w http.ResponseWriter, r *http.Request)
 	// GetAppSupport The support contacts the app shows (e-mail, Telegram, FAQ link)
 	// (GET /api/v1/app/support)
 	GetAppSupport(w http.ResponseWriter, r *http.Request)
@@ -7720,6 +7732,20 @@ func (siw *ServerInterfaceWrapper) GetAppLanding(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAppLanding(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAppLanguage operation middleware
+func (siw *ServerInterfaceWrapper) GetAppLanguage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAppLanguage(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9078,6 +9104,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/account", wrapper.DeleteAccount)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/landing", wrapper.GetAppLanding)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/language", wrapper.GetAppLanguage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/support", wrapper.GetAppSupport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/version", wrapper.GetAppVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/auth/login", wrapper.Login)
@@ -13288,6 +13315,41 @@ func (response GetAppLanding200JSONResponse) VisitGetAppLandingResponse(w http.R
 type GetAppLanding500JSONResponse ErrorResponse
 
 func (response GetAppLanding500JSONResponse) VisitGetAppLandingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppLanguageRequestObject struct {
+}
+
+type GetAppLanguageResponseObject interface {
+	VisitGetAppLanguageResponse(w http.ResponseWriter) error
+}
+
+type GetAppLanguage200JSONResponse AppLanguageResponse
+
+func (response GetAppLanguage200JSONResponse) VisitGetAppLanguageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetAppLanguage500JSONResponse ErrorResponse
+
+func (response GetAppLanguage500JSONResponse) VisitGetAppLanguageResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(response); err != nil {
@@ -20133,6 +20195,9 @@ type StrictServerInterface interface {
 	// GetAppLanding The store links the landing page shows
 	// (GET /api/v1/app/landing)
 	GetAppLanding(ctx context.Context, request GetAppLandingRequestObject) (GetAppLandingResponseObject, error)
+	// GetAppLanguage The language the app suggests for the request's country (the app asks on its first screen)
+	// (GET /api/v1/app/language)
+	GetAppLanguage(ctx context.Context, request GetAppLanguageRequestObject) (GetAppLanguageResponseObject, error)
 	// GetAppSupport The support contacts the app shows (e-mail, Telegram, FAQ link)
 	// (GET /api/v1/app/support)
 	GetAppSupport(ctx context.Context, request GetAppSupportRequestObject) (GetAppSupportResponseObject, error)
@@ -21485,6 +21550,30 @@ func (sh *strictHandler) GetAppLanding(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetAppLandingResponseObject); ok {
 		if err := validResponse.VisitGetAppLandingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetAppLanguage operation middleware
+func (sh *strictHandler) GetAppLanguage(w http.ResponseWriter, r *http.Request) {
+	var request GetAppLanguageRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetAppLanguage(ctx, request.(GetAppLanguageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetAppLanguage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetAppLanguageResponseObject); ok {
+		if err := validResponse.VisitGetAppLanguageResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -15,6 +15,7 @@ Serializers _$serializers =
           ..add(AiReportResponse.serializer)
           ..add(AppFeatures.serializer)
           ..add(AppLandingResponse.serializer)
+          ..add(AppLanguageResponse.serializer)
           ..add(AppMaintenance.serializer)
           ..add(AppSupportResponse.serializer)
           ..add(AppVersionResponse.serializer)

@@ -44,6 +44,7 @@ import (
 	"lookly/internal/config"
 	"lookly/internal/database"
 	"lookly/internal/engine"
+	"lookly/internal/geoip"
 	"lookly/internal/health"
 	"lookly/internal/httpapi"
 	"lookly/internal/idempotency"
@@ -130,8 +131,9 @@ func Run(ctx context.Context, args []string, getenv func(string) (string, bool),
 }
 
 // api builds the HTTP API over the database: the domain services, the gate
-// every request passes, and the router generated from the contract.
-func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage.Store) (http.Handler, error) {
+// every request passes, and the router generated from the contract. geo is
+// the GeoIP database (nil: none).
+func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage.Store, geo *geoip.Locator) (http.Handler, error) {
 	queue, err := jobs.NewQueue(pool, log)
 	if err != nil {
 		return nil, fmt.Errorf("job queue: %w", err)
@@ -227,6 +229,7 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 		TrustProxy:    cfg.TrustProxy,
 		MinAppVersion: cfg.MinAppVersion,
 		AppPolicy:     appPolicy,
+		GeoIP:         geo,
 		ServerAI:      httpapi.ServerAI{Stylist: cfg.AI.Rollout.Stylist, Vision: cfg.AI.Rollout.Vision, Outfit: cfg.AI.Rollout.Outfit},
 	})
 	return httpapi.New(server, log, &httpapi.Gate{
@@ -288,6 +291,23 @@ func openStorage(ctx context.Context, cfg config.Config, log *slog.Logger, stder
 	return bucket, 0
 }
 
+// openGeoIP opens the GeoIP database when LOOKLY_GEOIP_DB names one (nil
+// without). One that cannot be opened is a setting to fix: the server does
+// not start, as a server that silently never knew the country would hide
+// the mistake.
+func openGeoIP(cfg config.Config, log *slog.Logger, stderr io.Writer) (*geoip.Locator, int) {
+	if cfg.GeoIPDB == "" {
+		log.Info("no GeoIP database (LOOKLY_GEOIP_DB): GET /api/v1/app/language answers null")
+		return nil, 0
+	}
+	geo, err := geoip.Open(cfg.GeoIPDB)
+	if err != nil {
+		fmt.Fprintf(stderr, "LOOKLY_GEOIP_DB: %v\n", err)
+		return nil, exitUsage
+	}
+	return geo, 0
+}
+
 func serve(ctx context.Context, getenv func(string) (string, bool), stdout, stderr io.Writer) int {
 	cfg, log, pool, code := open(ctx, getenv, stdout, stderr)
 	if pool == nil {
@@ -306,7 +326,12 @@ func serve(ctx context.Context, getenv func(string) (string, bool), stdout, stde
 	if images == nil {
 		return code
 	}
-	handler, err := api(cfg, pool, log, images)
+	geo, code := openGeoIP(cfg, log, stderr)
+	if code != 0 {
+		return code
+	}
+	defer func() { _ = geo.Close() }()
+	handler, err := api(cfg, pool, log, images, geo)
 	if err != nil {
 		log.Error("server setup", "err", err.Error())
 		return exitFailure

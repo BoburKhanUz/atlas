@@ -264,7 +264,7 @@ func TestTheContractDocumentsMaintenanceWhereTheGateChecks(t *testing.T) {
 	app := slices.DeleteFunc(slices.Clone(exempt), func(p string) bool { return strings.Contains(p, " /api/admin/") })
 	slices.Sort(app)
 	want := []string{
-		"GET /api/health", "GET /api/v1/app/landing", "GET /api/v1/app/support", "GET /api/v1/app/version",
+		"GET /api/health", "GET /api/v1/app/landing", "GET /api/v1/app/language", "GET /api/v1/app/support", "GET /api/v1/app/version",
 		"GET /api/v1/media/{key}", "GET /api/v1/openapi.json", "POST /api/v1/auth/logout", "POST /api/v1/auth/refresh",
 		"POST /api/v1/client-errors",
 	}

@@ -481,6 +481,9 @@ func (a *api) do(c call) answer {
 	if (c.path == "/api/v1/app/support" || c.path == "/api/v1/app/landing" || c.path == "/api/v1/app/version") && w.Code == http.StatusOK {
 		wantCache = "no-store" // a value the owner saves shows at once
 	}
+	if c.path == "/api/v1/app/language" && w.Code == http.StatusOK {
+		wantCache = "no-store" // it depends on the caller's address
+	}
 	if c.path == "/api/health" {
 		wantCache = "no-store" // the database's state now
 	}

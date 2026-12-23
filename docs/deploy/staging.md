@@ -230,6 +230,16 @@ Since P0 (docs/plan/P0-app-policy.md) a Super Admin sets the minimum per platfor
 
 `LOOKLY_MIN_APP_VERSION` in `deploy/server.env` now applies only to mobile requests that name no platform (`X-Lookly-Platform`), which is every build before the app sends that header (`x.y.z`, such as `1.2.0`; empty: every version). Raise it only after the newer version is live in the stores, then `deploy/compose.sh up -d --wait api web caddy`. Empty it once a build that sends the platform header is in production; it is to be removed later (owner decision, 2026-12-06). An older app shows "Yangi versiya chiqdi" with its store link; the user stays signed in (docs/plan/M7.md). On production this is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8). Check the answer for each platform with `curl -s -H 'X-Lookly-Platform: android' https://<domain>/api/v1/app/version`; Tizim holati shows each platform's enforced minimum and whether the server could read the policy ("Ilova siyosati").
 
+### The suggested language (GeoIP, B10)
+
+`GET /api/v1/app/language` suggests the app's first language from the caller's country, read from a GeoIP database file on the server (ADR 0017). Without one it answers `{"country":null,"language":null}` and the app falls back to the phone's language, so nothing breaks while it is missing. Not wired into the deployment yet; to turn it on:
+
+1. The owner chooses the data source and accepts its licence: MaxMind GeoLite2 Country (a free MaxMind account and licence key) or DB-IP "IP to Country Lite" (no account). Both ask for an attribution, and the privacy policy should say that the country is looked up on our own server from the address and not kept. Check their current terms first.
+2. The file (`.mmdb`) is put on the server, for example `/opt/lookly/geoip/country.mmdb`, readable by the API container, and replaced monthly (by hand or a timer; a stale file only makes the suggestion less accurate).
+3. `docker-compose.yml` passes `LOOKLY_GEOIP_DB` to the `api` service and mounts the file read-only at that path (not done in B10: the deployment files were outside its scope); `deploy/server.env` sets it, for example `LOOKLY_GEOIP_DB=/geoip/country.mmdb`.
+4. `deploy/compose.sh up -d --wait api`. A path that cannot be read stops the API at start with `LOOKLY_GEOIP_DB: ...` in its log; fix it or empty the variable. On production this is a configuration change: the owner's go-ahead first (CLAUDE.md rule 8).
+5. Check: `curl -s https://<domain>/api/v1/app/language` from a phone network in Uzbekistan answers `{"country":"UZ","language":"uz"}`. It needs `TRUST_PROXY=1`, as the deployment already sets.
+
 ## 7. Backups and restore
 
 ```bash

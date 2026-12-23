@@ -119,6 +119,7 @@ before listening. Values that hold credentials are never printed.
 | `LOOKLY_SMS_ONLINEGROUP_API_KEY` | none (required for `onlinegroup`) | the secret key (`sk_...`, scope `sms:send`) of the app made in the gateway's cabinet, sent as `X-API-Key`; used as given, visible ASCII only (no white space), never printed or logged |
 | `LOOKLY_SMS_ONLINEGROUP_BASE_URL` | `https://sms.onlinegroup.uz` | for `onlinegroup`: the gateway's origin; https only (plain http only for a test server on this machine, never in production or staging) |
 | `AI_*`, `GEMINI_API_KEY`, `OPENAI_API_KEY` | as the Next.js server had them | the AI providers, models, timeouts, prices, the rollout switches, percentage and allowlist: the variables the Next.js server read, by its rules (`internal/config/ai.go`; the variables are listed in `docs/ai/provider-architecture.md` and `docs/ai/rollout.md`; golden vectors `testdata/golden/ai-config.json`). Where the Next.js server checked `NODE_ENV=production`, Go checks `LOOKLY_ENV` `production` or `staging`: no provider may be left unset, a mock needs `AI_ALLOW_MOCK_IN_PRODUCTION=1`, and (an owner decision of 2026-11-27, past the Next.js rules; the vectors it changes are restated in `internal/config/ai_owner_test.go`) Gemini is refused in every role and in `AI_APPROVED_PROVIDERS`, whose default there is `openai`. Keys are never printed or logged. Every role is served by the provider it names (the garment analysis since B6.4, the outfit ranking since B6.5, the stylist since B6.6) |
+| `LOOKLY_GEOIP_DB` | none | absolute path of a GeoIP country (or city) database in MaxMind's MMDB format, read by `GET /api/v1/app/language` (B10, ADR 0017). Unset: the endpoint answers `null` for both values. Set but not readable, or a database of another type: `lookly serve` does not start |
 | `WEATHER_PROVIDER` | `open-meteo` | who is asked for the weather: `open-meteo` (the Open-Meteo forecast service) or `mock` (the same demo weather everywhere, labelled as such). `mock` is refused in production and staging; any other value stops the server |
 | `STORAGE_DRIVER` | `local` | `local` or `r2`; never guessed: an `R2_*` setting without it stops the server |
 | `STORAGE_LOCAL_DIR` | none (required for `local`) | absolute path of the directory the images are in; `lookly serve` and `lookly worker` also require that it exists |
@@ -496,6 +497,34 @@ JavaScript's `toFixed(2)` writes them (`weather.CellOf`).
 - A provider's failure is `INTERNAL` on the weather route and "no weather" for outfit
   generation. The place is in no log line and no
   error: the address asked is cut out of the HTTP client's errors.
+
+## Languages (B10)
+
+`internal/i18n` holds the three languages (`uz`, `en`, `ru`; `docs/plan/B10.md`). The
+gate reads `Accept-Language` once per request (RFC 9110 weights, primary subtag, at most
+32 ranges; Uzbek for anything else) and puts the language in the request's context; the
+admin API is always Uzbek. Every user-facing text is an `i18n.Text` (or an `i18n.Plural`)
+written with all three languages at its call site; a source test fails when one is
+missing, blank or has different format verbs. Codes, statuses and machine values never
+change with the language.
+
+- **Stored language**: `UserPreferences.language` (`uz`, `en`, `ru`, a CHECK since
+  migration 00019), set at registration (e-mail or phone, optional `language`) and through
+  `PATCH /api/v1/profile` (`language` or `preferences.language`); `uz` for an account
+  without preferences. The e-mails to a user use it, read when the job runs; a
+  registration code (no account yet) carries the request's language in its job.
+- **Engine and weather**: `tables.json` stays the Uzbek copy; the English and Russian
+  explanation texts and catalog names are in `internal/engine/texts.go` and `names.go`,
+  tested against the table's codes. The weather cache keeps the Uzbek label and the answer
+  translates it (`weather.Label`).
+- **Suggested language** (`GET /api/v1/app/language`, public, exempt from the version
+  check and maintenance, `Cache-Control: no-store`): the country of the address
+  `ClientAddr` trusts, looked up in `LOOKLY_GEOIP_DB` (`internal/geoip`, ADR 0017), and
+  its language: `uz` for UZ, `ru` for RU, KZ, KG, TJ and BY, `en` otherwise. Only a public
+  address is looked up; no database, no trusted proxy or an unknown address gives `null`
+  for both. The address is neither stored nor logged.
+- Not translated (open items in `docs/plan/B10.md`): the AI's own texts, the legal
+  documents, the SMS text and the admin panel's e-mails.
 
 ## Outfits
 
@@ -964,6 +993,10 @@ The stack and its runbook: `docker-compose.yml`, `deploy/`, `docs/deploy/staging
   no image row at all or when it finds more orphans than it may remove (see
   `STORAGE_SWEEP_MAX_REMOVALS`), and fails its job (`storage sweep failed` in the log)
   until somebody has looked.
+- GeoIP (B10, ADR 0017): until a database file is mounted and `LOOKLY_GEOIP_DB` names
+  it, `GET /api/v1/app/language` answers null and the app falls back to the device
+  language. Choosing the data source, its licence, attribution and updates is the
+  owner's decision (`docs/deploy/staging.md`).
 - Mail: choose the provider, create its account and set SPF and DKIM for the sender's
   domain (owner). Send the first message on staging with the owner's approval; nothing
   here was verified against a real provider. The privacy policy names the provider.
