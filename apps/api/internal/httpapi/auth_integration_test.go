@@ -1353,50 +1353,83 @@ func TestPasswordsAtRegistrationAreAtMost72Bytes(t *testing.T) {
 	}
 }
 
-// Accounts of the old server keep signing in, and get a stronger hash.
+// Accounts of the old server keep signing in, and a weaker hash is
+// replaced by one of the current cost.
+//
+// The test server's hasher is quickHasher (cost 5), not auth.Bcrypt (cost
+// 12): under the race detector one cost-12 hash takes seconds of CPU, and a
+// full integration run starved such a sign-in past the 30 s request limit
+// (a 500 from "context deadline exceeded"). What auth.Bcrypt does is
+// tested where no deadline applies (internal/auth: cost 12 for new
+// hashes, a re-hash asked of the old server's cost 10, its vectors
+// verifying); here the sign-in path is tested with the same rules at lower
+// costs.
 func TestOldHashesSignInAndAreReplaced(t *testing.T) {
 	t.Parallel()
 	g := golden.LoadAuth(t)
-	a := newAPI(t, apiOptions{hasher: auth.Bcrypt{}}) // the real hasher: cost 12
+	a := newAPI(t, apiOptions{})
 	insert := func(id, email, hash string) {
 		a.exec(`INSERT INTO "User" ("id","email","passwordHash","updatedAt") VALUES ($1, $2, $3, now())`, id, email, hash)
 		a.exec(`INSERT INTO "LegalConsent" ("id","userId","version","ageConfirmed") VALUES ($1, $2, $3, true)`, "lc_"+id, id, legal.Version)
 	}
-	// A password hashed by the old server (bcryptjs, cost 10).
-	short := g.Bcrypt[0]
-	insert("u_old", "old@test.local", short.Hash)
-	wrong := a.do(call{path: "/api/v1/auth/login", body: map[string]any{"email": "old@test.local", "password": short.Password + "x"}})
-	a.is(wrong, http.StatusUnauthorized, apierr.Unauthorized)
-	if got := query[string](a, `SELECT "passwordHash" FROM "User" WHERE "id" = 'u_old'`); got != short.Hash {
+	login := func(email, password string) answer {
+		return a.do(call{path: "/api/v1/auth/login", body: map[string]any{"email": email, "password": password}})
+	}
+	hashOf := func(id string) string {
+		return query[string](a, `SELECT "passwordHash" FROM "User" WHERE "id" = $1`, id)
+	}
+	weaker := func(password string) string {
+		hash, err := bcrypt.GenerateFromPassword([]byte(password), quickCost-1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(hash)
+	}
+
+	// A password hashed by the old server (bcryptjs) signs in over HTTP.
+	old := g.Bcrypt[0]
+	insert("u_old", "old@test.local", old.Hash)
+	a.is(login("old@test.local", old.Password+"x"), http.StatusUnauthorized, apierr.Unauthorized)
+	a.is(login("old@test.local", old.Password), http.StatusOK, "")
+
+	// A hash weaker than the current cost is replaced after a successful
+	// sign-in, never after a failed one, and only once.
+	const pw = "eski-parol-2024"
+	weak := weaker(pw)
+	insert("u_weak", "weak@test.local", weak)
+	a.is(login("weak@test.local", pw+"x"), http.StatusUnauthorized, apierr.Unauthorized)
+	if hashOf("u_weak") != weak {
 		t.Fatal("a failed sign-in changed the stored hash")
 	}
-	a.is(a.do(call{path: "/api/v1/auth/login", body: map[string]any{"email": "old@test.local", "password": short.Password}}), http.StatusOK, "")
-	stored := query[string](a, `SELECT "passwordHash" FROM "User" WHERE "id" = 'u_old'`)
-	if cost, err := bcrypt.Cost([]byte(stored)); err != nil || cost != auth.PasswordCost || stored == short.Hash {
-		t.Fatalf("after signing in the hash is %q (cost %d, %v), want a new one at cost %d", stored, cost, err, auth.PasswordCost)
+	a.is(login("weak@test.local", pw), http.StatusOK, "")
+	stored := hashOf("u_weak")
+	if cost, err := bcrypt.Cost([]byte(stored)); err != nil || cost != quickCost || stored == weak {
+		t.Fatalf("after signing in the hash is %q (cost %d, %v), want a new one at cost %d", stored, cost, err, quickCost)
 	}
-	if !auth.VerifyPassword(short.Password, stored) {
+	if !auth.VerifyPassword(pw, stored) {
 		t.Fatal("the new hash is not of the same password")
 	}
-	a.is(a.do(call{path: "/api/v1/auth/login", body: map[string]any{"email": "old@test.local", "password": short.Password}}), http.StatusOK, "")
-	if again := query[string](a, `SELECT "passwordHash" FROM "User" WHERE "id" = 'u_old'`); again != stored {
+	a.is(login("weak@test.local", pw), http.StatusOK, "")
+	if hashOf("u_weak") != stored {
 		t.Error("a hash of the current cost was replaced again")
 	}
 
 	// A password over 72 bytes set under the old server: it still signs in
-	// (bcrypt always read its first 72 bytes), and its hash is left alone.
-	var long struct{ Password, Hash string }
+	// (bcrypt always read its first 72 bytes), and its weaker hash is left
+	// alone, since a new one cannot be made.
+	var long string
 	for _, c := range g.Bcrypt {
 		if c.Bytes > 72 && c.Bytes <= 200 {
-			long.Password, long.Hash = c.Password, c.Hash
+			long = c.Password
 		}
 	}
-	if long.Hash == "" {
+	if long == "" {
 		t.Fatal("no long password among the vectors")
 	}
-	insert("u_long", "long@test.local", long.Hash)
-	a.is(a.do(call{path: "/api/v1/auth/login", body: map[string]any{"email": "long@test.local", "password": long.Password}}), http.StatusOK, "")
-	if got := query[string](a, `SELECT "passwordHash" FROM "User" WHERE "id" = 'u_long'`); got != long.Hash {
+	longHash := weaker(long[:auth.MaxPasswordBytes])
+	insert("u_long", "long@test.local", longHash)
+	a.is(login("long@test.local", long), http.StatusOK, "")
+	if hashOf("u_long") != longHash {
 		t.Error("the hash of a password over 72 bytes was replaced")
 	}
 	// Expected, so not a warning: only real failures to re-hash are logged.

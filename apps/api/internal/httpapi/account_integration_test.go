@@ -1236,14 +1236,17 @@ func TestAResetLinkExpiresAfterAnHour(t *testing.T) {
 	a.is(a.do(resetWith(token, newPassword)), http.StatusOK, "")
 }
 
-// The server's own hasher: a reset stores bcrypt at the current cost.
+// A reset stores bcrypt at the hasher's current cost. The test hasher's
+// cost is 5: auth.Bcrypt's 12 (tested in internal/auth) takes seconds per
+// hash under the race detector, enough to push a request past its 30 s
+// limit in a full run (see TestOldHashesSignInAndAreReplaced).
 func TestAResetStoresTheCurrentHash(t *testing.T) {
 	t.Parallel()
-	a := newAPI(t, apiOptions{hasher: auth.Bcrypt{}})
+	a := newAPI(t, apiOptions{})
 	m := a.mobileRegister(nil)
 	a.is(a.do(resetWith(a.resetToken(m.email), newPassword)), http.StatusOK, "")
 	hash := query[string](a, `SELECT "passwordHash" FROM "User" WHERE "email" = $1`, m.email)
-	if cost, err := bcrypt.Cost([]byte(hash)); err != nil || cost != auth.PasswordCost || !auth.VerifyPassword(newPassword, hash) {
+	if cost, err := bcrypt.Cost([]byte(hash)); err != nil || cost != quickCost || !auth.VerifyPassword(newPassword, hash) {
 		t.Errorf("stored hash: cost %d (%v)", cost, err)
 	}
 }
