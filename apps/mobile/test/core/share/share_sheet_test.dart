@@ -30,9 +30,9 @@ void main() {
         text = params.text;
       },
     );
-    await sheet.sharePng(png, fileName: 'lookly-obraz.png', text: 'Bugungi obrazim');
+    await sheet.sharePng(png, fileName: 'lookly-outfit.png', text: 'Bugungi obrazim');
     expect(existedWhileOpen, isTrue);
-    expect(sharedPath, endsWith('$shareFolder/lookly-obraz.png'));
+    expect(sharedPath, endsWith('$shareFolder/lookly-outfit.png'));
     expect(text, 'Bugungi obrazim');
     expect(File(sharedPath!).existsSync(), isFalse);
   });
@@ -42,7 +42,7 @@ void main() {
     await PlatformShareSheet(
       temporaryDirectory: () async => tmp,
       share: (_) async {},
-    ).sharePng(png, fileName: 'lookly-obraz.png', text: 't');
+    ).sharePng(png, fileName: 'lookly-outfit.png', text: 't');
     expect(left.existsSync(), isFalse);
     expect(Directory('${tmp.path}/$shareFolder').listSync(), isEmpty);
   });
@@ -56,17 +56,20 @@ void main() {
         throw StateError('no sheet');
       },
     );
-    await expectLater(sheet.sharePng(png, fileName: 'lookly-obraz.png', text: 't'), throwsStateError);
+    await expectLater(sheet.sharePng(png, fileName: 'lookly-outfit.png', text: 't'), throwsStateError);
     expect(File(sharedPath!).existsSync(), isFalse);
   });
 
   test('the end of a session deletes a picture left behind and share_plus\'s copy, nothing else', () async {
-    final left = File('${tmp.path}/$shareFolder/lookly-obraz.png')..createSync(recursive: true);
-    final copy = File('${tmp.path}/$sharePlusFolder/lookly-obraz.png')..createSync(recursive: true);
+    final left = File('${tmp.path}/$shareFolder/lookly-outfit.png')..createSync(recursive: true);
+    final copy = File('${tmp.path}/$sharePlusFolder/lookly-outfit.png')..createSync(recursive: true);
+    // The name older versions used (before M3) goes with its folder too.
+    final older = File('${tmp.path}/$shareFolder/lookly-obraz.png')..createSync(recursive: true);
     final other = File('${tmp.path}/other.jpg')..createSync();
     await clearSharedPictures(temporaryDirectory: () async => tmp);
     expect(left.existsSync(), isFalse);
     expect(copy.existsSync(), isFalse);
+    expect(older.existsSync(), isFalse);
     expect(other.existsSync(), isTrue);
     // Nothing to delete, or no temporary directory at all: no error.
     await clearSharedPictures(temporaryDirectory: () async => tmp);

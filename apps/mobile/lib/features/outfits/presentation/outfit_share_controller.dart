@@ -29,7 +29,7 @@ class OutfitShareController extends Notifier<OutfitShareState> {
   final String id;
 
   static String get failedMessage => AppStrings.current.shareFailed;
-  static const fileName = 'lookly-obraz.png';
+  static const fileName = 'lookly-outfit.png';
 
   @override
   OutfitShareState build() => const OutfitShareState();

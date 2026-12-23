@@ -907,7 +907,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String chatDraftKept(String reason) {
-    return '$reason Your text has been kept.';
+    return '$reason Your text hasn’t been lost.';
   }
 
   @override
@@ -946,7 +946,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get chatLost =>
-      'No reply came, and we don’t know whether your message reached the server. Your text has been kept.';
+      'No reply came, and we don’t know whether your message reached the server. Your text hasn’t been lost.';
 
   @override
   String get chatList => 'All chats';
@@ -976,10 +976,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get chatSaveOutfit => 'Save as an outfit';
 
   @override
-  String get chatReplyOther => 'Another option';
+  String get chatReplyOther => 'Another outfit';
 
   @override
-  String get chatReplyOtherMessage => 'Suggest another option';
+  String get chatReplyOtherMessage => 'Show me another outfit';
 
   @override
   String get chatReplyFormal => 'More formal';
@@ -1306,7 +1306,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get profileCompletionHint =>
-      'Add your name, date of birth, style, colours and colour profile. Your style, colours and colour profile make the suggestions more accurate.';
+      'Add your name, date of birth, style, colours and colour profile. Your style, colours and colour profile help us pick outfits that suit you.';
 
   @override
   String get profileNotChosen => 'Not chosen yet — choose';
@@ -1362,7 +1362,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String candidateVariant(int index) {
-    return 'Option $index';
+    return 'Candidate $index';
   }
 
   @override
@@ -1382,7 +1382,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get candidateChosen => 'Stylist’s pick';
+  String get candidateChosen => 'Stylist’s choice';
 
   @override
   String get candidateLess => 'Show less';
@@ -1443,7 +1443,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardingWelcomeTitle => 'Welcome to your personal stylist';
 
   @override
-  String get onboardingWelcomeBody => 'A few questions, so the suggestions match your taste. You can skip any step.';
+  String get onboardingWelcomeBody =>
+      'A few questions, so the outfits we pick match your taste. You can skip any step.';
 
   @override
   String get onboardingStyleTitle => 'Your style';
@@ -1478,7 +1479,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardingDoneSkipped => 'You can set your preferences later in your Profile.';
 
   @override
-  String get onboardingDoneSaved => 'Your choices are saved and will be used in your suggestions.';
+  String get onboardingDoneSaved => 'Your choices are saved and used when we pick your outfits.';
 
   @override
   String get onboardingStart => 'Start';
@@ -1621,10 +1622,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get calendarSaved => 'Saved outfits';
 
   @override
-  String get calendarNoSaved => 'Save an outfit first: save one you like in Suggestions, then put it on a day.';
+  String get calendarNoSaved => 'Save an outfit first: save one you like in Ideas, then put it on a day.';
 
   @override
-  String get calendarToSuggestions => 'Go to Suggestions';
+  String get calendarToSuggestions => 'Go to Ideas';
 
   @override
   String get calendarPastPickNote => 'The outfit you choose will be marked as worn.';
@@ -1884,7 +1885,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outfitsTitle => 'Outfits';
 
   @override
-  String get outfitsTabSuggest => 'Suggestions';
+  String get outfitsTabSuggest => 'Ideas';
 
   @override
   String get outfitsTabSaved => 'Saved';
@@ -1897,7 +1898,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String outfitsChosenAnnounce(int index) {
-    return 'The stylist picked option $index';
+    return 'The stylist chose candidate $index';
   }
 
   @override
@@ -1928,7 +1929,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get outfitsNone => 'No outfits yet';
 
   @override
-  String get outfitsEmptyBody => 'Pick an outfit in Suggestions and save the ones you like.';
+  String get outfitsEmptyBody => 'Pick an outfit in Ideas and save the ones you like.';
 
   @override
   String get outfitsSavedBadge => 'Saved';
@@ -2330,7 +2331,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String profileEditChangesKept(String reason) {
-    return '$reason Your changes have been kept.';
+    return '$reason Your changes haven’t been lost.';
   }
 
   @override

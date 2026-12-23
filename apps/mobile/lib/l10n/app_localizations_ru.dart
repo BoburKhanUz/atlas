@@ -903,7 +903,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String chatDraftKept(String reason) {
-    return '$reason Ваш текст сохранён.';
+    return '$reason Ваш текст не потерян.';
   }
 
   @override
@@ -940,7 +940,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatTyping => 'Стилист печатает…';
 
   @override
-  String get chatLost => 'Ответ не пришёл; неизвестно, дошло ли сообщение до сервера. Ваш текст сохранён.';
+  String get chatLost => 'Ответ не пришёл; неизвестно, дошло ли сообщение до сервера. Ваш текст не потерян.';
 
   @override
   String get chatList => 'Список чатов';
@@ -970,10 +970,10 @@ class AppLocalizationsRu extends AppLocalizations {
   String get chatSaveOutfit => 'Сохранить как образ';
 
   @override
-  String get chatReplyOther => 'Другой вариант';
+  String get chatReplyOther => 'Другой образ';
 
   @override
-  String get chatReplyOtherMessage => 'Предложи другой вариант';
+  String get chatReplyOtherMessage => 'Предложи другой образ';
 
   @override
   String get chatReplyFormal => 'Построже';
@@ -1319,7 +1319,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get profileCompletionHint =>
-      'Укажите имя, дату рождения, стиль, цвета и цветотип. Стиль, цвета и цветотип делают рекомендации точнее.';
+      'Укажите имя, дату рождения, стиль, цвета и цветотип. Стиль, цвета и цветотип помогают точнее подбирать образы.';
 
   @override
   String get profileNotChosen => 'Пока не выбрано — выбрать';
@@ -1375,7 +1375,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String candidateVariant(int index) {
-    return 'Вариант $index';
+    return 'Образ $index';
   }
 
   @override
@@ -1459,7 +1459,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get onboardingWelcomeBody =>
-      'Несколько вопросов — и рекомендации будут под ваш вкус. Любой шаг можно пропустить.';
+      'Несколько вопросов — и образы будут подобраны под ваш вкус. Любой шаг можно пропустить.';
 
   @override
   String get onboardingStyleTitle => 'Ваш стиль';
@@ -1494,7 +1494,7 @@ class AppLocalizationsRu extends AppLocalizations {
   String get onboardingDoneSkipped => 'Предпочтения можно указать позже в разделе «Профиль».';
 
   @override
-  String get onboardingDoneSaved => 'Ваш выбор сохраняется и учитывается в рекомендациях.';
+  String get onboardingDoneSaved => 'Ваш выбор сохраняется и учитывается при подборе образов.';
 
   @override
   String get onboardingStart => 'Начать';
@@ -1933,7 +1933,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String outfitsChosenAnnounce(int index) {
-    return 'Стилист выбрал вариант $index';
+    return 'Стилист выбрал образ $index';
   }
 
   @override
@@ -2386,7 +2386,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String profileEditChangesKept(String reason) {
-    return '$reason Ваши изменения сохранены на устройстве.';
+    return '$reason Ваши изменения не потеряны.';
   }
 
   @override
