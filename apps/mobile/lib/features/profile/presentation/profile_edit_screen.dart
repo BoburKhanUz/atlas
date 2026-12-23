@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/profile/birth_date_field.dart';
@@ -88,7 +89,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Text('Ism', style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
+                          Text('Ism', style: text.bodyLarge?.copyWith(color: context.palette.textSecondary)),
                           const SizedBox(height: AtlasSpacing.xs),
                           TextField(
                             key: const Key('profileEdit.name'),
@@ -96,19 +97,19 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                             enabled: !saving,
                             maxLength: ProfileLimits.nameMax,
                             textCapitalization: TextCapitalization.words,
-                            style: text.bodyLarge?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w600),
+                            style: text.bodyLarge?.copyWith(color: context.palette.ink, fontWeight: FontWeight.w600),
                             // Not read aloud on every keystroke; the field itself
                             // tells a screen reader its 60 limit.
                             buildCounter: (context, {required currentLength, required isFocused, maxLength}) =>
                                 ExcludeSemantics(
                                   child: Text(
                                     '$currentLength / $maxLength',
-                                    style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
+                                    style: text.bodySmall?.copyWith(color: context.palette.textSecondary),
                                   ),
                                 ),
                             decoration: InputDecoration(
                               filled: true,
-                              fillColor: AtlasColors.lilac,
+                              fillColor: context.palette.lilac,
                               border: const OutlineInputBorder(
                                 borderRadius: AtlasRadii.control,
                                 borderSide: BorderSide.none,
@@ -121,9 +122,9 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                                 borderRadius: AtlasRadii.control,
                                 borderSide: BorderSide.none,
                               ),
-                              focusedBorder: const OutlineInputBorder(
+                              focusedBorder: OutlineInputBorder(
                                 borderRadius: AtlasRadii.control,
-                                borderSide: BorderSide(color: AtlasColors.accentBright, width: 1.5),
+                                borderSide: BorderSide(color: context.palette.accentBright, width: 1.5),
                               ),
                               errorMaxLines: 2,
                               errorText: problem == ProfileProblem.nameEmpty
@@ -225,12 +226,12 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const LucideIcon(LucideGlyph.info, size: 22, color: AtlasColors.accent),
+                          LucideIcon(LucideGlyph.info, size: 22, color: context.palette.accent),
                           const SizedBox(width: AtlasSpacing.sm),
                           Expanded(
                             child: Text(
                               'Jins, bichim va o‘lchamlarni hozircha bu yerda o‘zgartirib bo‘lmaydi.',
-                              style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                              style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                             ),
                           ),
                         ],
@@ -266,7 +267,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                             'O‘zgarishlaringiz saqlanib qoldi.',
                             key: const Key('profileEdit.failure'),
                             textAlign: TextAlign.center,
-                            style: text.bodyMedium?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
+                            style: text.bodyMedium?.copyWith(color: context.palette.error, fontWeight: FontWeight.w600),
                           ),
                         ),
                       ),
@@ -289,9 +290,9 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
     return PopScope(
       canPop: !saving,
       child: Scaffold(
-        backgroundColor: AtlasColors.background,
+        backgroundColor: context.palette.background,
         body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
           child: SafeArea(
             bottom: false,
             child: Column(

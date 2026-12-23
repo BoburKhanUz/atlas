@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/network/api_failure.dart';
@@ -44,9 +45,9 @@ class WardrobeStatsScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      backgroundColor: AtlasColors.background,
+      backgroundColor: context.palette.background,
       body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
         child: SafeArea(
           bottom: false,
           child: Column(
@@ -68,7 +69,7 @@ class WardrobeStatsScreen extends ConsumerWidget {
                     onAction: add,
                   ),
                   AsyncValue(:final value?, hasError: false) => RefreshIndicator(
-                    color: AtlasColors.accent,
+                    color: context.palette.accent,
                     onRefresh: refresh,
                     child: _Body(stats: value, onAdd: add),
                   ),
@@ -146,14 +147,14 @@ class _BalanceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final balance = stats.balance;
-    final muted = text.bodyMedium?.copyWith(color: AtlasColors.onInkMuted);
+    final muted = text.bodyMedium?.copyWith(color: context.palette.onInkMuted);
     return Container(
       key: const Key('stats.balance'),
       padding: const EdgeInsets.all(AtlasSpacing.md),
-      decoration: const BoxDecoration(
-        gradient: AtlasColors.violetCard,
+      decoration: BoxDecoration(
+        gradient: context.palette.violetCard,
         borderRadius: AtlasCards.shape,
-        boxShadow: AtlasShadows.glow,
+        boxShadow: context.shadows.glow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -168,19 +169,19 @@ class _BalanceCard extends StatelessWidget {
                 header: true,
                 child: Text(
                   'Garderob balansi',
-                  style: text.titleMedium?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700),
+                  style: text.titleMedium?.copyWith(color: context.palette.onAccent, fontWeight: FontWeight.w700),
                 ),
               ),
               if (balance?.level case final level?)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
                   decoration: BoxDecoration(
-                    color: AtlasColors.surface,
+                    color: context.palette.surface,
                     borderRadius: BorderRadius.circular(AtlasRadii.pill),
                   ),
                   child: Text(
                     StatsText.level(level),
-                    style: text.labelLarge?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w800),
+                    style: text.labelLarge?.copyWith(color: context.palette.accent, fontWeight: FontWeight.w800),
                   ),
                 ),
             ],
@@ -196,7 +197,7 @@ class _BalanceCard extends StatelessWidget {
                     TextSpan(
                       text: '${balance.score}',
                       style: text.displayMedium?.copyWith(
-                        color: AtlasColors.onAccent,
+                        color: context.palette.onAccent,
                         fontWeight: FontWeight.w800,
                         fontSize: 56,
                         height: 1.05,
@@ -204,7 +205,7 @@ class _BalanceCard extends StatelessWidget {
                     ),
                     TextSpan(
                       text: ' /100',
-                      style: text.titleMedium?.copyWith(color: AtlasColors.onInkMuted, fontWeight: FontWeight.w600),
+                      style: text.titleMedium?.copyWith(color: context.palette.onInkMuted, fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -213,7 +214,7 @@ class _BalanceCard extends StatelessWidget {
           else ...[
             Text(
               'Baho uchun kamida ${stats.balanceMinItems} ta kiyim qo‘shing',
-              style: text.titleMedium?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700),
+              style: text.titleMedium?.copyWith(color: context.palette.onAccent, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: AtlasSpacing.sm),
             Row(
@@ -221,14 +222,14 @@ class _BalanceCard extends StatelessWidget {
                 Expanded(
                   child: _Bar(
                     fraction: stats.itemCount / stats.balanceMinItems,
-                    track: AtlasColors.sheen,
-                    fill: AtlasColors.onAccent,
+                    track: context.palette.sheen,
+                    fill: context.palette.onAccent,
                   ),
                 ),
                 const SizedBox(width: AtlasSpacing.sm),
                 Text(
                   '${stats.itemCount} / ${stats.balanceMinItems}',
-                  style: text.titleSmall?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w800),
+                  style: text.titleSmall?.copyWith(color: context.palette.onAccent, fontWeight: FontWeight.w800),
                 ),
               ],
             ),
@@ -291,9 +292,9 @@ class _Tips extends StatelessWidget {
                 Container(
                   width: 36,
                   height: 36,
-                  decoration: const BoxDecoration(color: AtlasColors.accentSoft, borderRadius: AtlasRadii.control),
+                  decoration: BoxDecoration(color: context.palette.accentSoft, borderRadius: AtlasRadii.control),
                   alignment: Alignment.center,
-                  child: const LucideIcon(LucideGlyph.lightbulb, size: 20, color: AtlasColors.accent),
+                  child: LucideIcon(LucideGlyph.lightbulb, size: 20, color: context.palette.accent),
                 ),
                 const SizedBox(width: AtlasSpacing.sm),
                 Expanded(
@@ -301,7 +302,7 @@ class _Tips extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
                       StatsText.tip(tip, season),
-                      style: text.bodyLarge?.copyWith(color: AtlasColors.textPrimary),
+                      style: text.bodyLarge?.copyWith(color: context.palette.textPrimary),
                     ),
                   ),
                 ),
@@ -325,7 +326,7 @@ class _Season extends StatelessWidget {
       key: const Key('stats.season'),
       title: 'Hozir: ${WardrobeLabels.season(season.current)}',
       children: [
-        Text(StatsText.fitting(season), style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
+        Text(StatsText.fitting(season), style: text.bodyLarge?.copyWith(color: context.palette.textSecondary)),
         const SizedBox(height: AtlasSpacing.sm),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -333,13 +334,13 @@ class _Season extends StatelessWidget {
             LucideIcon(
               ready ? LucideGlyph.circleCheck : LucideGlyph.circleAlert,
               size: 22,
-              color: ready ? AtlasColors.success : AtlasColors.warning,
+              color: ready ? context.palette.success : context.palette.warning,
             ),
             const SizedBox(width: AtlasSpacing.xs),
             Expanded(
               child: Text(
                 StatsText.seasonLine(season),
-                style: text.bodyLarge?.copyWith(color: AtlasColors.textPrimary, fontWeight: FontWeight.w600),
+                style: text.bodyLarge?.copyWith(color: context.palette.textPrimary, fontWeight: FontWeight.w600),
               ),
             ),
           ],
@@ -401,7 +402,7 @@ class _Colors extends StatelessWidget {
                       AtlasSpacing.xs,
                     ),
                     decoration: BoxDecoration(
-                      color: AtlasColors.lilac,
+                      color: context.palette.lilac,
                       borderRadius: BorderRadius.circular(AtlasRadii.pill),
                     ),
                     child: Row(
@@ -411,21 +412,21 @@ class _Colors extends StatelessWidget {
                           width: 18,
                           height: 18,
                           decoration: BoxDecoration(
-                            color: WardrobeLabels.swatch(c.color) ?? AtlasColors.textDisabled,
+                            color: WardrobeLabels.swatch(c.color) ?? context.palette.textDisabled,
                             shape: BoxShape.circle,
-                            border: Border.all(color: AtlasColors.hairline),
+                            border: Border.all(color: context.palette.hairline),
                           ),
                         ),
                         const SizedBox(width: AtlasSpacing.xs),
                         Text(
                           WardrobeLabels.color(c.color),
-                          style: text.bodyMedium?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w600),
+                          style: text.bodyMedium?.copyWith(color: context.palette.ink, fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(width: AtlasSpacing.xs),
                         Text(
                           '${c.items}',
                           style: text.bodyMedium?.copyWith(
-                            color: AtlasColors.textSecondary,
+                            color: context.palette.textSecondary,
                             fontWeight: FontWeight.w700,
                           ),
                         ),
@@ -465,17 +466,17 @@ class _MeterRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
-                  child: Text(label, style: text.bodyLarge?.copyWith(color: AtlasColors.textPrimary)),
+                  child: Text(label, style: text.bodyLarge?.copyWith(color: context.palette.textPrimary)),
                 ),
                 const SizedBox(width: AtlasSpacing.sm),
                 Text(
                   value,
-                  style: text.bodyLarge?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w800),
+                  style: text.bodyLarge?.copyWith(color: context.palette.ink, fontWeight: FontWeight.w800),
                 ),
               ],
             ),
             const SizedBox(height: AtlasSpacing.xs),
-            _Bar(fraction: fraction, track: AtlasColors.accentSoft),
+            _Bar(fraction: fraction, track: context.palette.accentSoft),
           ],
         ),
       ),
@@ -501,7 +502,7 @@ class _Bar extends StatelessWidget {
         width: box.maxWidth * fraction.clamp(0.0, 1.0),
         decoration: BoxDecoration(
           color: fill,
-          gradient: fill == null ? AtlasColors.violetCard : null,
+          gradient: fill == null ? context.palette.violetCard : null,
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
         ),
       ),
@@ -526,7 +527,7 @@ class _Card extends StatelessWidget {
           child: Text(
             title,
             style: Theme.of(context).textTheme.titleLarge
-                ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+                ?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 20),
           ),
         ),
         const SizedBox(height: AtlasSpacing.xs),

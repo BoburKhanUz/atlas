@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_policy/providers.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/uzbek_date.dart';
 import '../../../core/navigation/routes.dart';
@@ -45,7 +46,7 @@ class StylistScreen extends ConsumerWidget {
     );
     return AtlasPage(
       title: 'Stilist',
-      backdrop: AtlasColors.homeBackdrop,
+      backdrop: context.palette.homeBackdrop,
       header: const LooklyHeaderCard(title: 'Stilist'),
       onRefresh: c.refresh,
       // On a narrow phone or with large text, the plus alone (still read as
@@ -131,7 +132,7 @@ class _Intro extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final titleStyle = text.headlineSmall?.copyWith(
-      color: AtlasColors.onAccent,
+      color: context.palette.onAccent,
       fontWeight: FontWeight.w800,
       fontSize: 24,
       height: 1.15,
@@ -150,16 +151,16 @@ class _Intro extends StatelessWidget {
         Text(
           large ? 'Garderobingiz va ob-havoni biladi.' : description,
           semanticsLabel: large ? description : null,
-          style: text.bodyMedium?.copyWith(color: AtlasColors.onInkMuted),
+          style: text.bodyMedium?.copyWith(color: context.palette.onInkMuted),
         ),
       ],
     );
     return Container(
       padding: const EdgeInsets.all(AtlasSpacing.md),
       decoration: BoxDecoration(
-        gradient: AtlasColors.violetCard,
+        gradient: context.palette.violetCard,
         borderRadius: BorderRadius.circular(AtlasCards.radius),
-        boxShadow: AtlasShadows.glow,
+        boxShadow: context.shadows.glow,
       ),
       child: LayoutBuilder(
         builder: (context, box) {
@@ -220,13 +221,13 @@ class _Empty extends StatelessWidget {
           FittedTitle(
             'Stilistingiz bilan gaplashing',
             textAlign: TextAlign.center,
-            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 26),
+            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 26),
           ),
           const SizedBox(height: AtlasSpacing.xs),
           Text(
             'Masalan: “Bugun ishga nima kiyay?” yoki “Qora shimga qaysi rang mos?”',
             textAlign: TextAlign.center,
-            style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+            style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
           ),
           const SizedBox(height: AtlasSpacing.lg),
           LooklyPillButton(
@@ -261,10 +262,10 @@ class _ConversationRow extends StatelessWidget {
             width: 48,
             height: 48,
             decoration: BoxDecoration(
-              color: AtlasColors.accentSoft,
+              color: context.palette.accentSoft,
               borderRadius: BorderRadius.circular(AtlasCards.inner),
             ),
-            child: const Center(child: LucideIcon(LucideGlyph.messageCircle, color: AtlasColors.accent)),
+            child: Center(child: LucideIcon(LucideGlyph.messageCircle, color: context.palette.accent)),
           ),
           const SizedBox(width: AtlasSpacing.sm),
           Expanded(
@@ -283,7 +284,7 @@ class _ConversationRow extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: text.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: AtlasColors.ink,
+                          color: context.palette.ink,
                           fontSize: 17,
                         ),
                       ),
@@ -291,7 +292,7 @@ class _ConversationRow extends StatelessWidget {
                     const SizedBox(width: AtlasSpacing.xs),
                     Text(
                       conversationTime(conversation.updatedAt, DateTime.now()),
-                      style: text.labelMedium?.copyWith(color: AtlasColors.textSecondary),
+                      style: text.labelMedium?.copyWith(color: context.palette.textSecondary),
                     ),
                   ],
                 ),
@@ -301,7 +302,7 @@ class _ConversationRow extends StatelessWidget {
                     conversation.lastMessage!,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                    style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                   ),
                 ],
               ],

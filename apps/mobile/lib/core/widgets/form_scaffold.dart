@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
+import '../design/theme.dart';
 import '../design/tokens.dart';
 import '../design/typography.dart';
 import 'atlas_brand.dart';
@@ -113,7 +115,7 @@ class AuthFormScaffold extends StatelessWidget {
                           AtlasSpacing.lg,
                         )
                       : const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),
-                  child: fieldColumn,
+                  child: _CardFieldTheme(child: fieldColumn),
                 )
               : fieldColumn,
         ...children,
@@ -126,11 +128,11 @@ class AuthFormScaffold extends StatelessWidget {
       );
     }
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent),
+      value: AtlasTheme.overlayOf(context.palette),
       child: Scaffold(
-        backgroundColor: AtlasColors.background,
+        backgroundColor: context.palette.background,
         body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
           child: SafeArea(
             bottom: false,
             child: SingleChildScrollView(
@@ -163,7 +165,7 @@ class AuthFormScaffold extends StatelessWidget {
                           textAlign: TextAlign.center,
                           style: text.headlineMedium?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: AtlasColors.ink,
+                            color: context.palette.ink,
                             fontSize: roomy ? 40 : 32,
                             letterSpacing: -0.6,
                           ),
@@ -183,7 +185,7 @@ class AuthFormScaffold extends StatelessWidget {
                               key: subtitleKey,
                               textAlign: TextAlign.center,
                               style: text.bodyLarge?.copyWith(
-                                color: AtlasColors.authFieldText,
+                                color: context.palette.authFieldText,
                                 fontSize: roomy ? 17 : null,
                               ),
                             ),
@@ -203,6 +205,47 @@ class AuthFormScaffold extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The look of the fields on the sign-in card (`design/m5-sign-in.png`): a
+/// lavender-tinted fill, a soft lavender outline and the muted violet name
+/// inside, in the palette in use.
+class _CardFieldTheme extends StatelessWidget {
+  const _CardFieldTheme({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final p = context.palette;
+    return Theme(
+      data: theme.copyWith(
+        inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+          fillColor: p.authFieldFill,
+          enabledBorder: OutlineInputBorder(
+            borderRadius: AtlasRadii.field,
+            borderSide: BorderSide(color: p.authFieldLine),
+          ),
+          labelStyle: TextStyle(fontFamily: AtlasType.family, color: p.authFieldText, fontSize: 17),
+        ),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// The Lucide icon in front of a sign-in field.
+class _AuthFieldIcon extends StatelessWidget {
+  const _AuthFieldIcon(this.glyph, {required this.onCard});
+  final LucideGlyph glyph;
+  final bool onCard;
+
+  @override
+  Widget build(BuildContext context) => LucideIcon(
+    glyph,
+    size: onCard ? 24 : 22,
+    color: onCard ? context.palette.authFieldText : context.palette.textSecondary,
+  );
 }
 
 /// A field of the sign-in forms with a Lucide icon in front: on a white card
@@ -226,17 +269,8 @@ InputDecoration authFieldDecoration({
     helperMaxLines: 3,
     // On the card: 52 pt tall, as in the mockup.
     contentPadding: onCard ? const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: 14.5) : null,
-    // On the page: the theme's white and outline.
-    fillColor: onCard ? AtlasColors.authFieldFill : null,
-    enabledBorder: onCard
-        ? const OutlineInputBorder(
-            borderRadius: AtlasRadii.field,
-            borderSide: BorderSide(color: AtlasColors.authFieldLine),
-          )
-        : null,
-    labelStyle: onCard
-        ? const TextStyle(fontFamily: AtlasType.family, color: AtlasColors.authFieldText, fontSize: 17)
-        : null,
+    // The fill, outline and label: the card's (`_CardFieldTheme`) or, on the
+    // page, the theme's white and outline.
     // Align: the 48 pt box the field gives the icon would otherwise stretch
     // the drawing's canvas and put the icon at its top.
     prefixIcon: Align(
@@ -246,11 +280,7 @@ InputDecoration authFieldDecoration({
         padding: onCard
             ? const EdgeInsets.only(left: AtlasSpacing.md + 2, right: AtlasSpacing.sm - 1)
             : const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
-        child: LucideIcon(
-          glyph,
-          size: onCard ? 24 : 22,
-          color: onCard ? AtlasColors.authFieldText : AtlasColors.textSecondary,
-        ),
+        child: _AuthFieldIcon(glyph, onCard: onCard),
       ),
     ),
     prefixIconConstraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -309,7 +339,7 @@ class _AuthBackButton extends StatelessWidget {
         key: const Key('auth.back'),
         tooltip: 'Orqaga',
         constraints: const BoxConstraints(minWidth: kAtlasMinTouchTarget, minHeight: kAtlasMinTouchTarget),
-        icon: const LucideIcon(LucideGlyph.chevronLeft, size: AtlasAuthHeader.chevron, color: AtlasColors.ink),
+        icon: LucideIcon(LucideGlyph.chevronLeft, size: AtlasAuthHeader.chevron, color: context.palette.ink),
         onPressed: onBack,
       ),
     );
@@ -365,7 +395,7 @@ class AuthFieldLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
   );
 }
 
@@ -461,7 +491,7 @@ class _PasswordFormFieldState extends State<PasswordFormField> {
               icon: LucideIcon(
                 _visible ? LucideGlyph.eyeOff : LucideGlyph.eye,
                 size: widget.onPage ? 22 : 24,
-                color: widget.onPage ? AtlasColors.textSecondary : AtlasColors.authFieldText,
+                color: widget.onPage ? context.palette.textSecondary : context.palette.authFieldText,
               ),
               onPressed: () => setState(() => _visible = !_visible),
             ),
@@ -493,7 +523,7 @@ class AuthSwitchLink extends StatelessWidget {
       alignment: WrapAlignment.center,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(question, style: style?.copyWith(color: AtlasColors.textSecondary)),
+        Text(question, style: style?.copyWith(color: context.palette.textSecondary)),
         AuthTextLink(key: actionKey, label: action, onPressed: onPressed, tight: true),
       ],
     );
@@ -515,7 +545,7 @@ class AuthTextLink extends StatelessWidget {
   Widget build(BuildContext context) => TextButton(
     onPressed: onPressed,
     style: TextButton.styleFrom(
-      foregroundColor: AtlasColors.accent,
+      foregroundColor: context.palette.accent,
       minimumSize: const Size(48, 48),
       padding: tight ? const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs) : null,
       textStyle: Theme.of(context).textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w700),
@@ -542,9 +572,9 @@ class AuthNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (background, foreground, glyph) = switch (tone) {
-      AuthNoticeTone.error => (AtlasColors.errorSoft, AtlasColors.error, LucideGlyph.circleAlert),
-      AuthNoticeTone.info => (AtlasColors.warningSoft, AtlasColors.warning, LucideGlyph.info),
-      AuthNoticeTone.success => (AtlasColors.successSoft, AtlasColors.success, LucideGlyph.circleCheck),
+      AuthNoticeTone.error => (context.palette.errorSoft, context.palette.error, LucideGlyph.circleAlert),
+      AuthNoticeTone.info => (context.palette.warningSoft, context.palette.warning, LucideGlyph.info),
+      AuthNoticeTone.success => (context.palette.successSoft, context.palette.success, LucideGlyph.circleCheck),
     };
     return Semantics(
       liveRegion: true,

@@ -236,6 +236,10 @@ abstract final class AtlasMotion {
   static Duration of(BuildContext context, Duration duration) => enabled(context) ? duration : Duration.zero;
 }
 
+/// The largest text scale the app follows (the phone's setting above it is
+/// capped): the main screens are built and tested for it (M4).
+const double kAtlasMaxTextScale = 2.0;
+
 /// Minimum touch target (Material and Apple HIG guidance).
 const double kAtlasMinTouchTarget = 48;
 

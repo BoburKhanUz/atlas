@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/media/item_thumbnail.dart';
 import '../../../core/navigation/routes.dart';
@@ -83,7 +84,7 @@ class WardrobeScreen extends ConsumerWidget {
 
     return AtlasPage(
       title: 'Garderob',
-      backdrop: AtlasColors.homeBackdrop,
+      backdrop: context.palette.homeBackdrop,
       header: LooklyHeaderCard(
         title: 'Garderobim',
         subtitle: s.overview == null ? null : '${s.overview!.count}${s.overview!.more ? '+' : ''} ta kiyim',
@@ -228,7 +229,7 @@ class _ItemTile extends StatelessWidget {
               aspectRatio: 1.3,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: AtlasColors.cutout,
+                  color: context.palette.cutout,
                   borderRadius: BorderRadius.circular(AtlasCards.inner),
                 ),
                 child: ClipRRect(
@@ -237,7 +238,7 @@ class _ItemTile extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       if (thumb == null)
-                        const Center(child: LucideIcon(LucideGlyph.shirt, color: AtlasColors.textSecondary))
+                        Center(child: LucideIcon(LucideGlyph.shirt, color: context.palette.textSecondary))
                       else
                         Padding(
                           padding: const EdgeInsets.all(AtlasSpacing.xxs),
@@ -254,7 +255,7 @@ class _ItemTile extends StatelessWidget {
                               key: Key('wardrobe.review.${item.id}'),
                               padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs, vertical: 3),
                               decoration: BoxDecoration(
-                                color: AtlasColors.reviewBadge,
+                                color: context.palette.reviewBadge,
                                 borderRadius: BorderRadius.circular(AtlasRadii.pill),
                               ),
                               child: FittedBox(
@@ -262,7 +263,10 @@ class _ItemTile extends StatelessWidget {
                                 child: Text(
                                   'Tekshiring',
                                   maxLines: 1,
-                                  style: text.labelSmall?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w700),
+                                  style: text.labelSmall?.copyWith(
+                                    color: context.palette.onReviewBadge,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ),
@@ -279,7 +283,7 @@ class _ItemTile extends StatelessWidget {
                 label,
                 style: text.labelLarge?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: AtlasColors.ink,
+                  color: context.palette.ink,
                   fontSize: 15,
                   height: 1.2,
                 ),
@@ -298,7 +302,7 @@ class _ItemTile extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: c,
                           shape: BoxShape.circle,
-                          border: Border.all(color: AtlasColors.hairline),
+                          border: Border.all(color: context.palette.hairline),
                         ),
                       ),
                   ],
@@ -351,7 +355,7 @@ class _UploadTile extends ConsumerWidget {
     Future<void> delete() async {
       final confirmed = await showDialog<bool>(
         context: context,
-        barrierColor: AtlasColors.scrim,
+        barrierColor: context.palette.scrim,
         builder: (_) => const LooklyConfirmDialog(
           title: 'Rasmni o‘chirasizmi?',
           message: 'Rasm garderobga qo‘shilmaydi va butunlay o‘chiriladi.',
@@ -376,7 +380,7 @@ class _UploadTile extends ConsumerWidget {
             aspectRatio: 1.3,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: AtlasColors.cutout,
+                color: context.palette.cutout,
                 borderRadius: BorderRadius.circular(AtlasCards.inner),
               ),
               child: ClipRRect(
@@ -398,11 +402,11 @@ class _UploadTile extends ConsumerWidget {
                       child: ExcludeSemantics(
                         child: Container(
                           padding: const EdgeInsets.all(AtlasSpacing.xxs),
-                          decoration: const BoxDecoration(color: AtlasColors.surface, shape: BoxShape.circle),
+                          decoration: BoxDecoration(color: context.palette.surface, shape: BoxShape.circle),
                           child: LucideIcon(
                             failed ? LucideGlyph.circleAlert : LucideGlyph.sparkles,
                             size: 18,
-                            color: failed ? AtlasColors.error : AtlasColors.accent,
+                            color: failed ? context.palette.error : context.palette.accent,
                           ),
                         ),
                       ),
@@ -414,7 +418,7 @@ class _UploadTile extends ConsumerWidget {
                         key: Key('wardrobe.upload.delete.${upload.id}'),
                         glyph: LucideGlyph.trash,
                         label: 'Rasmni o‘chirish',
-                        color: AtlasColors.error,
+                        color: context.palette.error,
                         onPressed: working ? null : delete,
                       ),
                     ),
@@ -437,7 +441,7 @@ class _UploadTile extends ConsumerWidget {
                 width: width - 2 * (_padding + _textPadding),
                 style: text.labelLarge?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: failed ? AtlasColors.error : AtlasColors.ink,
+                  color: failed ? context.palette.error : context.palette.ink,
                   fontSize: 15,
                   height: 1.2,
                 ),
@@ -447,7 +451,7 @@ class _UploadTile extends ConsumerWidget {
           if (failed) ...[
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xxs),
-              child: Text(message, style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary)),
+              child: Text(message, style: text.bodySmall?.copyWith(color: context.palette.textSecondary)),
             ),
             const SizedBox(height: AtlasSpacing.xs),
             PillWholeWords(
@@ -528,13 +532,13 @@ class _Empty extends StatelessWidget {
           Text(
             all ? 'Garderob bo‘sh' : 'Bu toifada kiyim yo‘q',
             textAlign: TextAlign.center,
-            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 26),
+            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 26),
           ),
           const SizedBox(height: AtlasSpacing.xs),
           Text(
             'Kiyimingizni suratga oling — Lookly uni tahlil qilib, garderobingizga qo‘shadi.',
             textAlign: TextAlign.center,
-            style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
           ),
           const SizedBox(height: AtlasSpacing.lg),
           LooklyPillButton(

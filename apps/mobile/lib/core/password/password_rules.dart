@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../widgets/lucide_icon.dart';
 import 'new_password_rules.dart';
@@ -61,12 +62,12 @@ class _Rule extends StatelessWidget {
             height: size,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: met ? AtlasColors.success : null,
-              border: met ? null : Border.all(color: AtlasColors.textSecondary, width: 1.5),
+              color: met ? context.palette.success : null,
+              border: met ? null : Border.all(color: context.palette.textSecondary, width: 1.5),
             ),
             child: met
                 ? Center(
-                    child: LucideIcon(LucideGlyph.check, size: size * 0.7, color: AtlasColors.onAccent),
+                    child: LucideIcon(LucideGlyph.check, size: size * 0.7, color: context.palette.onAccent),
                   )
                 : null,
           ),
@@ -74,7 +75,7 @@ class _Rule extends StatelessWidget {
           Expanded(
             child: Text(
               label,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textSecondary),
             ),
           ),
         ],

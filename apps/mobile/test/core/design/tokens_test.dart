@@ -99,7 +99,7 @@ void main() {
   });
 
   test('every scheme on/background pair used by Material components meets 4.5:1', () {
-    const s = AtlasTheme.colorScheme;
+    final s = AtlasTheme.colorScheme;
     for (final (fg, bg, name) in [
       (s.onPrimary, s.primary, 'onPrimary/primary'),
       (s.onPrimaryContainer, s.primaryContainer, 'onPrimaryContainer'),

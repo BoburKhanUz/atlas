@@ -8,6 +8,7 @@ import '../../../core/ai_report/domain/ai_report.dart';
 import '../../../core/ai_report/presentation/ai_report_action.dart';
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/lookly_card.dart';
@@ -159,7 +160,7 @@ class _CandidateCardState extends ConsumerState<CandidateCard> {
               key: Key('candidate.$id.explanation'),
               maxLines: _why ? null : 3,
               overflow: _why ? null : TextOverflow.ellipsis,
-              style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 15, height: 1.4),
+              style: text.bodyLarge?.copyWith(color: context.palette.textSecondary, fontSize: 15, height: 1.4),
             ),
           ),
           Wrap(
@@ -282,7 +283,7 @@ class _Tiles extends StatelessWidget {
                 child: ClipRRect(
                   borderRadius: AtlasRadii.field,
                   child: ColoredBox(
-                    color: AtlasColors.cutout,
+                    color: context.palette.cutout,
                     child: SizedBox(
                       width: width,
                       height: height,
@@ -322,14 +323,14 @@ class _ScoreBadge extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 3),
         decoration: BoxDecoration(
-          gradient: AtlasColors.violetCard,
+          gradient: context.palette.violetCard,
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
-          boxShadow: AtlasShadows.lift,
+          boxShadow: context.shadows.lift,
         ),
         child: Text(
           '$score% mos',
           style: Theme.of(context).textTheme.titleSmall
-              ?.copyWith(color: AtlasColors.onAccent, fontWeight: FontWeight.w700, fontSize: 14),
+              ?.copyWith(color: context.palette.onAccent, fontWeight: FontWeight.w700, fontSize: 14),
         ),
       ),
     );
@@ -350,20 +351,20 @@ class _ChosenLabel extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 3),
         decoration: BoxDecoration(
-          color: AtlasColors.accentSoft,
+          color: context.palette.accentSoft,
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
-          border: Border.all(color: AtlasColors.accentBright),
+          border: Border.all(color: context.palette.accentBright),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const LucideIcon(LucideGlyph.sparkles, size: 16, color: AtlasColors.accent),
+            LucideIcon(LucideGlyph.sparkles, size: 16, color: context.palette.accent),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
                 _chosenLabel,
                 style: Theme.of(context).textTheme.titleSmall
-                    ?.copyWith(color: AtlasColors.accentStrong, fontWeight: FontWeight.w700, fontSize: 14),
+                    ?.copyWith(color: context.palette.accentStrong, fontWeight: FontWeight.w700, fontSize: 14),
               ),
             ),
           ],
@@ -382,17 +383,20 @@ class _Reason extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 6),
-      decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(AtlasRadii.pill)),
+      decoration: BoxDecoration(
+        color: context.palette.accentSoft,
+        borderRadius: BorderRadius.circular(AtlasRadii.pill),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          LucideIcon(glyph, size: 18, color: AtlasColors.accent),
+          LucideIcon(glyph, size: 18, color: context.palette.accent),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               label,
               style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(color: AtlasColors.accentStrong, fontWeight: FontWeight.w500, fontSize: 14),
+                  ?.copyWith(color: context.palette.accentStrong, fontWeight: FontWeight.w500, fontSize: 14),
             ),
           ),
         ],
@@ -456,11 +460,11 @@ class _WhyLink extends StatelessWidget {
                   child: Text(
                     label,
                     style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w700, fontSize: 15),
+                        ?.copyWith(color: context.palette.accent, fontWeight: FontWeight.w700, fontSize: 15),
                   ),
                 ),
                 const SizedBox(width: AtlasSpacing.xxs),
-                LucideIcon(open ? LucideGlyph.chevronUp : LucideGlyph.chevronRight, color: AtlasColors.accent),
+                LucideIcon(open ? LucideGlyph.chevronUp : LucideGlyph.chevronRight, color: context.palette.accent),
               ],
             ),
           ),
@@ -534,7 +538,7 @@ class _Status extends ConsumerWidget {
       child: Text(
         message,
         key: Key('candidate.$tempId.status'),
-        style: text.bodySmall?.copyWith(color: error ? AtlasColors.error : AtlasColors.textSecondary),
+        style: text.bodySmall?.copyWith(color: error ? context.palette.error : context.palette.textSecondary),
       ),
     );
   }
@@ -542,7 +546,7 @@ class _Status extends ConsumerWidget {
   Future<void> _confirmSaveAgain(BuildContext context, GenerateController ctl) async {
     final ok = await showDialog<bool>(
       context: context,
-      barrierColor: AtlasColors.scrim,
+      barrierColor: context.palette.scrim,
       builder: (_) => const LooklyConfirmDialog(
         title: 'Yana saqlaysizmi?',
         message: 'Oldingi saqlash serverda bajarilgan bo‘lishi mumkin. Yana saqlash ikkinchi nusxani yaratishi mumkin.',

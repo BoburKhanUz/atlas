@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/profile/options.dart';
@@ -40,9 +41,9 @@ class OnboardingScreen extends ConsumerWidget {
         if (!didPop) controller.back();
       },
       child: Scaffold(
-        backgroundColor: AtlasColors.background,
+        backgroundColor: context.palette.background,
         body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
           child: SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -127,14 +128,14 @@ class _Header extends StatelessWidget {
                   Text.rich(
                     TextSpan(
                       children: [
-                        const TextSpan(
+                        TextSpan(
                           text: 'Qadam ',
-                          style: TextStyle(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+                          style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.ink),
                         ),
                         TextSpan(text: '$n / $total'),
                       ],
                     ),
-                    style: text.labelLarge?.copyWith(color: AtlasColors.textSecondary, fontWeight: FontWeight.w500),
+                    style: text.labelLarge?.copyWith(color: context.palette.textSecondary, fontWeight: FontWeight.w500),
                   ),
                   const SizedBox(height: AtlasSpacing.xxs + 2),
                   ConstrainedBox(
@@ -144,8 +145,8 @@ class _Header extends StatelessWidget {
                       child: LinearProgressIndicator(
                         value: n / total,
                         minHeight: 6,
-                        color: AtlasColors.accentBright,
-                        backgroundColor: AtlasColors.surface,
+                        color: context.palette.accentBright,
+                        backgroundColor: context.palette.surface,
                       ),
                     ),
                   ),
@@ -162,8 +163,8 @@ class _Header extends StatelessWidget {
               key: const Key('onboarding.skipAll'),
               onPressed: onSkipAll,
               style: TextButton.styleFrom(
-                foregroundColor: AtlasColors.accent,
-                disabledForegroundColor: AtlasColors.textDisabled,
+                foregroundColor: context.palette.accent,
+                disabledForegroundColor: context.palette.textDisabled,
                 minimumSize: const Size(kAtlasMinTouchTarget, kAtlasMinTouchTarget),
                 padding: const EdgeInsets.symmetric(horizontal: 6),
               ),
@@ -337,7 +338,7 @@ class _Heading extends StatelessWidget {
           textAlign: TextAlign.center,
           style: text.headlineMedium?.copyWith(
             fontWeight: FontWeight.w800,
-            color: AtlasColors.ink,
+            color: context.palette.ink,
             fontSize: short ? 26 : 32,
           ),
         ),
@@ -345,7 +346,7 @@ class _Heading extends StatelessWidget {
         Text(
           subtitle,
           textAlign: TextAlign.center,
-          style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+          style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
         ),
       ],
     );
@@ -422,10 +423,10 @@ class _Centred extends StatelessWidget {
                         key: const Key('onboarding.illustration'),
                         height: height,
                         width: height * Illustration.aspectRatio,
-                        decoration: const BoxDecoration(
-                          color: AtlasColors.surface,
+                        decoration: BoxDecoration(
+                          color: context.palette.surface,
                           borderRadius: AtlasCards.shape,
-                          boxShadow: AtlasShadows.tile,
+                          boxShadow: context.shadows.tile,
                         ),
                         clipBehavior: Clip.antiAlias,
                         child: Illustration(asset: illustration!),
@@ -529,17 +530,20 @@ class _Failure extends StatelessWidget {
       child: Container(
         key: const Key('onboarding.error'),
         padding: const EdgeInsets.all(AtlasSpacing.sm),
-        decoration: const BoxDecoration(
-          color: AtlasColors.errorSoft,
-          borderRadius: BorderRadius.all(Radius.circular(AtlasCards.inner)),
+        decoration: BoxDecoration(
+          color: context.palette.errorSoft,
+          borderRadius: const BorderRadius.all(Radius.circular(AtlasCards.inner)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const LucideIcon(LucideGlyph.circleAlert, size: 20, color: AtlasColors.error),
+            LucideIcon(LucideGlyph.circleAlert, size: 20, color: context.palette.error),
             const SizedBox(width: AtlasSpacing.xs),
             Expanded(
-              child: Text(message, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.error)),
+              child: Text(
+                message,
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.error),
+              ),
             ),
           ],
         ),

@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_policy/providers.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/uz_phone.dart';
 import '../../../core/format/uzbek_date.dart';
@@ -27,6 +28,7 @@ import '../providers.dart';
 import 'color_profile_controller.dart';
 import 'profile_controller.dart';
 import 'profile_labels.dart';
+import 'theme_setting.dart';
 
 /// The Profile tab (the owner's mockup `design/m5-profile.png`): who you are,
 /// what you have in Lookly, how complete the profile is, your colour profile
@@ -59,7 +61,7 @@ class ProfileScreen extends ConsumerWidget {
 
     return AtlasPage(
       title: 'Profil',
-      backdrop: AtlasColors.homeBackdrop,
+      backdrop: context.palette.homeBackdrop,
       header: const LooklyHeaderCard(title: 'Profil'),
       // The numbers come from the other tabs' lists: a pull refreshes them
       // too, so one that failed is tried again.
@@ -117,6 +119,8 @@ class ProfileScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: AtlasCards.gap),
                 ?reminder,
+                // The app's look (M4): the phone's, light or dark.
+                const ThemeSetting(),
                 // Shown once the colour profile is known, so a complete profile never
                 // flashes "4 / 5" while it loads.
                 if (ref.watch(colorProfileProvider.select((c) => c.current)) case final colour?)
@@ -269,7 +273,7 @@ class _ProfileHeader extends StatelessWidget {
     final trimmed = name?.trim();
     final hasName = trimmed != null && trimmed.isNotEmpty;
     final contactStyle = text.bodyLarge?.copyWith(
-      color: AtlasColors.onAccent,
+      color: context.palette.onAccent,
       fontWeight: FontWeight.w500,
       fontSize: 16,
     );
@@ -278,9 +282,9 @@ class _ProfileHeader extends StatelessWidget {
       color: Colors.transparent,
       child: Ink(
         decoration: BoxDecoration(
-          gradient: AtlasColors.violetCard,
+          gradient: context.palette.violetCard,
           borderRadius: BorderRadius.circular(AtlasCards.radius),
-          boxShadow: AtlasShadows.glow,
+          boxShadow: context.shadows.glow,
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(AtlasCards.radius),
@@ -292,18 +296,18 @@ class _ProfileHeader extends StatelessWidget {
                 Container(
                   width: 64,
                   height: 64,
-                  decoration: const BoxDecoration(color: AtlasColors.surface, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: context.palette.surface, shape: BoxShape.circle),
                   alignment: Alignment.center,
                   child: hasName
                       ? Text(
                           trimmed.characters.first.toUpperCase(),
                           style: text.headlineMedium?.copyWith(
-                            color: AtlasColors.accent,
+                            color: context.palette.accent,
                             fontWeight: FontWeight.w800,
                             fontSize: 30,
                           ),
                         )
-                      : const LucideIcon(LucideGlyph.userRound, size: 30, color: AtlasColors.accent),
+                      : LucideIcon(LucideGlyph.userRound, size: 30, color: context.palette.accent),
                 ),
                 const SizedBox(width: AtlasSpacing.md),
                 Expanded(
@@ -316,7 +320,7 @@ class _ProfileHeader extends StatelessWidget {
                         key: const Key('profile.name'),
                         header: false,
                         style: text.headlineSmall?.copyWith(
-                          color: AtlasColors.onAccent,
+                          color: context.palette.onAccent,
                           fontWeight: FontWeight.w800,
                           fontSize: 24,
                         ),
@@ -338,13 +342,13 @@ class _ProfileHeader extends StatelessWidget {
                         Text(
                           'Lookly bilan ${uzbekSinceMonth(since!.toLocal())} beri',
                           key: const Key('profile.since'),
-                          style: text.bodySmall?.copyWith(color: AtlasColors.onAccent),
+                          style: text.bodySmall?.copyWith(color: context.palette.onAccent),
                         ),
                       ],
                     ],
                   ),
                 ),
-                const LucideIcon(LucideGlyph.chevronRight, color: AtlasColors.onAccent),
+                LucideIcon(LucideGlyph.chevronRight, color: context.palette.onAccent),
               ],
             ),
           ),
@@ -372,16 +376,16 @@ class _LinkedPhoneCard extends StatelessWidget {
         excludeSemantics: true,
         child: Row(
           children: [
-            const LucideIcon(LucideGlyph.smartphone, color: AtlasColors.accent),
+            LucideIcon(LucideGlyph.smartphone, color: context.palette.accent),
             const SizedBox(width: AtlasSpacing.sm),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Telefon raqami', style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                  Text('Telefon raqami', style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
                   Text(
                     number,
-                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
                   ),
                 ],
               ),
@@ -428,13 +432,13 @@ class _Stats extends StatelessWidget {
                       excludeSemantics: true,
                       child: Column(
                         children: [
-                          LucideIcon(glyph, color: AtlasColors.accent),
+                          LucideIcon(glyph, color: context.palette.accent),
                           const SizedBox(height: AtlasSpacing.xxs),
                           Text(
                             value,
                             style: text.titleLarge?.copyWith(
                               fontWeight: FontWeight.w800,
-                              color: AtlasColors.ink,
+                              color: context.palette.ink,
                               fontSize: 22,
                             ),
                           ),
@@ -443,7 +447,7 @@ class _Stats extends StatelessWidget {
                             label,
                             header: false,
                             textAlign: TextAlign.center,
-                            style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
+                            style: text.bodySmall?.copyWith(color: context.palette.textSecondary),
                           ),
                         ],
                       ),
@@ -456,7 +460,7 @@ class _Stats extends StatelessWidget {
             child: Row(
               children: [
                 for (var i = 0; i < cells.length; i++) ...[
-                  if (i > 0) Container(width: 1, color: AtlasColors.hairline),
+                  if (i > 0) Container(width: 1, color: context.palette.hairline),
                   const Expanded(child: SizedBox()),
                 ],
               ],
@@ -494,12 +498,12 @@ class _Completion extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Profil $percent% to‘ldirilgan',
-                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
                   ),
                 ),
                 Text(
                   '$done / ${steps.length}',
-                  style: text.titleSmall?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w800),
+                  style: text.titleSmall?.copyWith(color: context.palette.accent, fontWeight: FontWeight.w800),
                 ),
               ],
             ),
@@ -509,14 +513,14 @@ class _Completion extends StatelessWidget {
               builder: (context, box) => Container(
                 height: 10,
                 decoration: BoxDecoration(
-                  color: AtlasColors.accentSoft,
+                  color: context.palette.accentSoft,
                   borderRadius: BorderRadius.circular(AtlasRadii.pill),
                 ),
                 alignment: Alignment.centerLeft,
                 child: Container(
                   width: box.maxWidth * done / steps.length,
                   decoration: BoxDecoration(
-                    gradient: AtlasColors.violetCard,
+                    gradient: context.palette.violetCard,
                     borderRadius: BorderRadius.circular(AtlasRadii.pill),
                   ),
                 ),
@@ -525,7 +529,7 @@ class _Completion extends StatelessWidget {
             const SizedBox(height: AtlasSpacing.xs),
             Text(
               'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.',
-              style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+              style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
             ),
           ],
         ),
@@ -558,9 +562,9 @@ class _Preferences extends StatelessWidget {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         decoration: BoxDecoration(
-          color: liked ? AtlasColors.accentSoft : AtlasColors.surface,
+          color: liked ? context.palette.accentSoft : context.palette.surface,
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
-          border: Border.all(color: liked ? AtlasColors.accentSoft : AtlasColors.hairline, width: 1.5),
+          border: Border.all(color: liked ? context.palette.accentSoft : context.palette.hairline, width: 1.5),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -572,7 +576,7 @@ class _Preferences extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: swatch,
                   shape: BoxShape.circle,
-                  border: Border.all(color: AtlasColors.hairline),
+                  border: Border.all(color: context.palette.hairline),
                 ),
               ),
               const SizedBox(width: 6),
@@ -581,7 +585,7 @@ class _Preferences extends StatelessWidget {
               child: Text(
                 label,
                 style: text.labelLarge?.copyWith(
-                  color: liked ? AtlasColors.accentStrong : AtlasColors.ink,
+                  color: liked ? context.palette.accentStrong : context.palette.ink,
                   fontWeight: FontWeight.w600,
                   fontSize: 13,
                 ),
@@ -597,10 +601,10 @@ class _Preferences extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (!liked) ...[
-            const LucideIcon(LucideGlyph.ban, size: 16, color: AtlasColors.textSecondary),
+            LucideIcon(LucideGlyph.ban, size: 16, color: context.palette.textSecondary),
             const SizedBox(width: AtlasSpacing.xxs),
           ],
-          Text(label, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+          Text(label, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
         ],
       );
       final Widget content = values.isEmpty
@@ -619,7 +623,7 @@ class _Preferences extends StatelessWidget {
                     widthFactor: 1,
                     child: Text(
                       'Hali tanlanmagan — tanlash',
-                      style: text.labelLarge?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w700),
+                      style: text.labelLarge?.copyWith(color: context.palette.accent, fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -677,7 +681,7 @@ class _Preferences extends StatelessWidget {
             header: true,
             child: Text(
               title,
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 20),
             ),
           ),
           group('Yoqadi', liked, liked: true),
@@ -720,10 +724,10 @@ class _ColorProfileCard extends ConsumerWidget {
             width: 56,
             height: 56,
             decoration: BoxDecoration(
-              color: AtlasColors.accentSoft,
+              color: context.palette.accentSoft,
               borderRadius: BorderRadius.circular(AtlasCards.inner),
             ),
-            child: const Center(child: LucideIcon(LucideGlyph.palette, size: 28, color: AtlasColors.accent)),
+            child: Center(child: LucideIcon(LucideGlyph.palette, size: 28, color: context.palette.accent)),
           ),
           const SizedBox(width: AtlasSpacing.md),
           Expanded(
@@ -732,9 +736,13 @@ class _ColorProfileCard extends ConsumerWidget {
               children: [
                 Text(
                   'Rang profili',
-                  style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 18),
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: context.palette.ink,
+                    fontSize: 18,
+                  ),
                 ),
-                Text(subtitle, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                Text(subtitle, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
                 if (colors.isNotEmpty) ...[
                   const SizedBox(height: AtlasSpacing.xs),
                   Semantics(
@@ -751,7 +759,7 @@ class _ColorProfileCard extends ConsumerWidget {
                             decoration: BoxDecoration(
                               color: c.swatch,
                               shape: BoxShape.circle,
-                              border: Border.all(color: AtlasColors.surface, width: 2),
+                              border: Border.all(color: context.palette.surface, width: 2),
                             ),
                           ),
                       ],
@@ -761,7 +769,7 @@ class _ColorProfileCard extends ConsumerWidget {
               ],
             ),
           ),
-          const LucideIcon(LucideGlyph.chevronRight, color: AtlasColors.ink),
+          LucideIcon(LucideGlyph.chevronRight, color: context.palette.ink),
         ],
       ),
     );
@@ -792,16 +800,16 @@ class _DeleteAccountRow extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm),
             child: Row(
               children: [
-                const SizedBox(
+                SizedBox(
                   width: 44,
-                  child: Center(child: LucideIcon(LucideGlyph.trash, size: 22, color: AtlasColors.error)),
+                  child: Center(child: LucideIcon(LucideGlyph.trash, size: 22, color: context.palette.error)),
                 ),
                 const SizedBox(width: AtlasSpacing.sm),
                 Expanded(
                   child: Text(
                     'Hisobni o‘chirish',
                     style: Theme.of(context).textTheme.titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.error, fontSize: 17),
+                        ?.copyWith(fontWeight: FontWeight.w700, color: context.palette.error, fontSize: 17),
                   ),
                 ),
               ],

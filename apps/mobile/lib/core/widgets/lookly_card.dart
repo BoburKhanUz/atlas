@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 
 /// A card of the M5 screens (Home, Wardrobe): frosted white over the violet
@@ -28,10 +29,10 @@ class LooklyCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: opaque ? AtlasColors.surface : AtlasColors.surface.withValues(alpha: 0.86),
+        color: opaque ? context.palette.surface : context.palette.surface.withValues(alpha: 0.86),
         borderRadius: radius,
-        border: Border.all(color: AtlasColors.surface, width: 1.5),
-        boxShadow: AtlasShadows.tile,
+        border: Border.all(color: context.palette.surface, width: 1.5),
+        boxShadow: context.shadows.tile,
       ),
       child: Material(
         type: MaterialType.transparency,

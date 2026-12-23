@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../design/tokens.dart';
+import '../design/palette.dart';
 import '../design/typography.dart';
 
 /// The Lookly mark and wordmark. The mark images are generated from the
@@ -43,7 +43,7 @@ class AtlasLogo extends StatelessWidget {
                 height: 1,
                 fontWeight: FontWeight.w800,
                 letterSpacing: -0.04 * size * 0.68,
-                color: onDark ? AtlasColors.onAccent : AtlasColors.ink,
+                color: onDark ? context.palette.onAccent : context.palette.ink,
               ),
             ),
           ],

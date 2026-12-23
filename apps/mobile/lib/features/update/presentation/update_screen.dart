@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/links/link_launcher.dart';
 import '../../../core/logging/app_log.dart';
@@ -87,7 +88,7 @@ class _UpdateScreenState extends ConsumerState<UpdateScreen> {
                 version,
                 key: const Key('update.version'),
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textSecondary),
               ),
             ],
           ],

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/analysis/confidence_rules.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/navigation/routes.dart';
 import '../../../core/widgets/fitted_title.dart';
@@ -72,9 +73,9 @@ class EditItemScreen extends ConsumerWidget {
         if (!didPop && !saving && !context.canPop()) leave();
       },
       child: Scaffold(
-        backgroundColor: AtlasColors.background,
+        backgroundColor: context.palette.background,
         body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
           child: SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -284,7 +285,7 @@ class _Editor extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const LucideIcon(LucideGlyph.circleAlert, size: 20, color: AtlasColors.error),
+                        LucideIcon(LucideGlyph.circleAlert, size: 20, color: context.palette.error),
                         const SizedBox(width: AtlasSpacing.xs),
                         Expanded(
                           child: Semantics(
@@ -293,7 +294,7 @@ class _Editor extends StatelessWidget {
                               state.failure?.userMessage ?? 'Saqlab bo‘lmadi.',
                               key: const Key('edit.failure'),
                               style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
+                                  ?.copyWith(color: context.palette.error, fontWeight: FontWeight.w600),
                             ),
                           ),
                         ),
@@ -350,13 +351,13 @@ class _ItemCard extends StatelessWidget {
                 width: photo,
                 height: photo,
                 decoration: BoxDecoration(
-                  color: AtlasColors.cutout,
+                  color: context.palette.cutout,
                   borderRadius: BorderRadius.circular(AtlasCards.inner),
                 ),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(AtlasCards.inner),
                   child: thumb == null
-                      ? const Center(child: LucideIcon(LucideGlyph.shirt, color: AtlasColors.textSecondary))
+                      ? Center(child: LucideIcon(LucideGlyph.shirt, color: context.palette.textSecondary))
                       : Padding(
                           padding: const EdgeInsets.all(AtlasSpacing.xxs),
                           child: SignedImage(image: thumb, fit: BoxFit.contain),
@@ -373,7 +374,7 @@ class _ItemCard extends StatelessWidget {
                       key: const Key('edit.name'),
                       style: (compact ? text.titleLarge : text.headlineSmall)?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: AtlasColors.ink,
+                        color: context.palette.ink,
                       ),
                     ),
                     if (tag != null && !compact) ...[const SizedBox(height: AtlasSpacing.xs), tag],
@@ -398,9 +399,9 @@ class _CheckTag extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AtlasColors.warningSoft,
+        color: context.palette.warningSoft,
         borderRadius: BorderRadius.circular(AtlasRadii.pill),
-        border: Border.all(color: AtlasColors.reviewBadge.withValues(alpha: 0.5)),
+        border: Border.all(color: context.palette.reviewBadge.withValues(alpha: 0.5)),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs),
@@ -411,14 +412,14 @@ class _CheckTag extends StatelessWidget {
             Padding(
               // Level with the first line of the text, which grows with its size.
               padding: EdgeInsets.only(top: (MediaQuery.textScalerOf(context).scale(18) - 16).clamp(0, 12) / 2),
-              child: const LucideIcon(LucideGlyph.triangleAlert, size: 16, color: AtlasColors.warning),
+              child: LucideIcon(LucideGlyph.triangleAlert, size: 16, color: context.palette.warning),
             ),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(color: AtlasColors.warning, fontWeight: FontWeight.w700, fontSize: 13),
+                    ?.copyWith(color: context.palette.warning, fontWeight: FontWeight.w700, fontSize: 13),
               ),
             ),
           ],
@@ -469,7 +470,7 @@ class _Section extends StatelessWidget {
                       header: true,
                       child: Text(
                         title,
-                        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                        style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
                       ),
                     ),
                     if (toCheck) _CheckTag(label: ConfidenceChip.label(ConfidenceLevel.low)),
@@ -478,12 +479,12 @@ class _Section extends StatelessWidget {
               ),
               if (changed) ...[
                 const SizedBox(width: AtlasSpacing.xs),
-                const LucideIcon(LucideGlyph.pencil, size: 16, color: AtlasColors.accent),
+                LucideIcon(LucideGlyph.pencil, size: 16, color: context.palette.accent),
                 const SizedBox(width: AtlasSpacing.xxs),
                 Text(
                   'o‘zgartirildi',
                   style: text.labelLarge?.copyWith(
-                    color: AtlasColors.accent,
+                    color: context.palette.accent,
                     fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
@@ -494,7 +495,7 @@ class _Section extends StatelessWidget {
           if (hint != null)
             Padding(
               padding: const EdgeInsets.only(top: 2),
-              child: Text(hint!, style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary)),
+              child: Text(hint!, style: text.bodySmall?.copyWith(color: context.palette.textSecondary)),
             ),
           const SizedBox(height: AtlasSpacing.xxs),
           child,
@@ -503,7 +504,7 @@ class _Section extends StatelessWidget {
               padding: const EdgeInsets.only(top: AtlasSpacing.xxs, bottom: AtlasSpacing.xs),
               child: Semantics(
                 liveRegion: true,
-                child: Text(error!, style: text.bodySmall?.copyWith(color: AtlasColors.error)),
+                child: Text(error!, style: text.bodySmall?.copyWith(color: context.palette.error)),
               ),
             ),
         ],

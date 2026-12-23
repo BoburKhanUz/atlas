@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../network/connectivity.dart';
 import '../network/providers.dart';
@@ -32,21 +33,21 @@ class NetworkBanner extends ConsumerWidget {
                 child: DecoratedBox(
                   key: const Key('networkBanner'),
                   decoration: BoxDecoration(
-                    color: AtlasColors.warningSoft,
+                    color: context.palette.warningSoft,
                     borderRadius: BorderRadius.circular(AtlasRadii.pill),
-                    boxShadow: AtlasShadows.tile,
+                    boxShadow: context.shadows.tile,
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.xs),
                     child: Row(
                       children: [
-                        LucideIcon(glyph, size: 18, color: AtlasColors.warning),
+                        LucideIcon(glyph, size: 18, color: context.palette.warning),
                         const SizedBox(width: AtlasSpacing.xs),
                         Expanded(
                           child: Text(
                             message,
                             style: Theme.of(context).textTheme.labelLarge
-                                ?.copyWith(color: AtlasColors.warning, fontWeight: FontWeight.w700),
+                                ?.copyWith(color: context.palette.warning, fontWeight: FontWeight.w700),
                           ),
                         ),
                       ],

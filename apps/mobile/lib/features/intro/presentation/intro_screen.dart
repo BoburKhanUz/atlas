@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/faded_edges.dart';
 import '../../../core/widgets/illustrated_page.dart';
@@ -78,7 +79,7 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: IllustratedPage.background,
+      backgroundColor: IllustratedPage.backgroundOf(context),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -95,7 +96,7 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
                       : TextButton(
                           key: const Key('intro.skip'),
                           onPressed: _finish,
-                          style: TextButton.styleFrom(foregroundColor: AtlasColors.textSecondary),
+                          style: TextButton.styleFrom(foregroundColor: context.palette.textSecondary),
                           child: const Text('O‘tkazib yuborish'),
                         ),
                 ),
@@ -185,7 +186,7 @@ class _Dots extends StatelessWidget {
                 width: i == current ? 28 : 10,
                 height: 10,
                 decoration: BoxDecoration(
-                  color: i == current ? AtlasColors.accent : AtlasColors.accentSoft,
+                  color: i == current ? context.palette.accent : context.palette.accentSoft,
                   borderRadius: BorderRadius.circular(AtlasRadii.pill),
                 ),
               ),

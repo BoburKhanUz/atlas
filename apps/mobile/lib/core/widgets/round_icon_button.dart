@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../design/tokens.dart';
+import '../design/palette.dart';
 import 'lucide_icon.dart';
 
 /// A round frosted button with a Lucide icon (the item mockup's back, edit
@@ -12,7 +12,7 @@ class RoundIconButton extends StatelessWidget {
     required this.glyph,
     required this.label,
     required this.onPressed,
-    this.color = AtlasColors.accent,
+    this.color,
     this.loading = false,
   });
 
@@ -23,13 +23,14 @@ class RoundIconButton extends StatelessWidget {
 
   /// Null: disabled.
   final VoidCallback? onPressed;
-  final Color color;
+  final Color? color;
 
   /// A spinner in place of the icon (e.g. while deleting).
   final bool loading;
 
   @override
   Widget build(BuildContext context) {
+    final fg = color ?? context.palette.accent;
     final enabled = onPressed != null;
     return Semantics(
       button: true,
@@ -53,10 +54,10 @@ class RoundIconButton extends StatelessWidget {
                 opacity: enabled || loading ? 1 : 0.5,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: AtlasColors.surface.withValues(alpha: 0.86),
+                    color: context.palette.surface.withValues(alpha: 0.86),
                     shape: BoxShape.circle,
-                    border: Border.all(color: AtlasColors.surface, width: 1.5),
-                    boxShadow: AtlasShadows.tile,
+                    border: Border.all(color: context.palette.surface, width: 1.5),
+                    boxShadow: context.shadows.tile,
                   ),
                   child: Material(
                     type: MaterialType.transparency,
@@ -70,9 +71,9 @@ class RoundIconButton extends StatelessWidget {
                           child: loading
                               ? SizedBox.square(
                                   dimension: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: color),
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: fg),
                                 )
-                              : LucideIcon(glyph, size: 22, color: color),
+                              : LucideIcon(glyph, size: 22, color: fg),
                         ),
                       ),
                     ),

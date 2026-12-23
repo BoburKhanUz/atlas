@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/analysis/confidence_rules.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/widgets/lookly_card.dart';
 import '../../../core/widgets/lookly_notice.dart';
@@ -50,9 +51,9 @@ class ConfidenceChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (fg, bg) = switch (level) {
-      ConfidenceLevel.high => (AtlasColors.accentStrong, AtlasColors.successSoft),
-      ConfidenceLevel.medium => (AtlasColors.textSecondary, AtlasColors.skeleton),
-      ConfidenceLevel.low => (AtlasColors.warning, AtlasColors.warningSoft),
+      ConfidenceLevel.high => (context.palette.accentStrong, context.palette.successSoft),
+      ConfidenceLevel.medium => (context.palette.textSecondary, context.palette.skeleton),
+      ConfidenceLevel.low => (context.palette.warning, context.palette.warningSoft),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs, vertical: 2),
@@ -163,7 +164,7 @@ class _Row extends StatelessWidget {
     final tag = corrected
         ? const _Tag(label: 'Siz tuzatgansiz')
         : (level == ConfidenceLevel.medium ? const ConfidenceChip(level: ConfidenceLevel.medium) : null);
-    final valueStyle = text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 15);
+    final valueStyle = text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 15);
     final nameBlock = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -175,13 +176,13 @@ class _Row extends StatelessWidget {
                 child: Container(
                   width: 8,
                   height: 8,
-                  decoration: const BoxDecoration(color: AtlasColors.reviewDot, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: context.palette.reviewDot, shape: BoxShape.circle),
                 ),
               ),
               const SizedBox(width: AtlasSpacing.xs),
             ],
             Flexible(
-              child: Text(name, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+              child: Text(name, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
             ),
           ],
         ),
@@ -212,7 +213,7 @@ class _Row extends StatelessWidget {
       // A row to check ends with its 48 pt actions: they are its bottom room.
       padding: EdgeInsets.only(top: AtlasSpacing.xs, bottom: needsReview ? 0 : AtlasSpacing.xs),
       decoration: BoxDecoration(
-        border: last ? null : const Border(bottom: BorderSide(color: AtlasColors.hairline)),
+        border: last ? null : Border(bottom: BorderSide(color: context.palette.hairline)),
       ),
       child: LayoutBuilder(
         builder: (context, box) {
@@ -293,7 +294,7 @@ class _Action extends StatelessWidget {
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(color: AtlasColors.accent, fontWeight: FontWeight.w700),
+                    ?.copyWith(color: context.palette.accent, fontWeight: FontWeight.w700),
               ),
             ),
           ),
@@ -309,7 +310,7 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs, vertical: 2),
-    decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(AtlasRadii.pill)),
-    child: Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: AtlasColors.accentStrong)),
+    decoration: BoxDecoration(color: context.palette.accentSoft, borderRadius: BorderRadius.circular(AtlasRadii.pill)),
+    child: Text(label, style: Theme.of(context).textTheme.labelSmall?.copyWith(color: context.palette.accentStrong)),
   );
 }

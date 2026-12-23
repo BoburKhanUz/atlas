@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design/tokens.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/media/item_thumbnail.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/signed_image.dart';
@@ -50,9 +50,9 @@ class _NoImage extends StatelessWidget {
   const _NoImage();
 
   @override
-  Widget build(BuildContext context) => const ColoredBox(
-    color: AtlasColors.skeleton,
-    child: Center(child: LucideIcon(LucideGlyph.shirt, color: AtlasColors.textSecondary)),
+  Widget build(BuildContext context) => ColoredBox(
+    color: context.palette.skeleton,
+    child: Center(child: LucideIcon(LucideGlyph.shirt, color: context.palette.textSecondary)),
   );
 }
 

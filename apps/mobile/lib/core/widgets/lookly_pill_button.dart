@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'lucide_icon.dart';
 
@@ -145,7 +146,9 @@ class LooklyPillButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final enabled = onPressed != null && !loading;
-    final fg = filled || danger ? AtlasColors.onAccent : (selected ? AtlasColors.accentStrong : AtlasColors.accent);
+    final fg = filled || danger
+        ? context.palette.onAccent
+        : (selected ? context.palette.accentStrong : context.palette.accent);
     const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
     final iconWidget = loading
         ? SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2, color: fg))
@@ -181,13 +184,15 @@ class LooklyPillButton extends StatelessWidget {
         child: DecoratedBox(
           decoration: BoxDecoration(
             gradient: danger
-                ? AtlasColors.dangerCard
-                : (filled ? (large ? AtlasColors.violetPill : AtlasColors.violetCard) : null),
-            color: filled || danger ? null : (selected ? AtlasColors.accentSoft : AtlasColors.surface),
+                ? context.palette.dangerCard
+                : (filled ? (large ? context.palette.violetPill : context.palette.violetCard) : null),
+            color: filled || danger ? null : (selected ? context.palette.accentSoft : context.palette.surface),
             borderRadius: radius,
             // The secondary pill has no outline (owner, 2026-12-03): white on
             // the haze, lifted by a soft shadow.
-            boxShadow: filled && !danger ? (large ? AtlasShadows.pillGlow : AtlasShadows.lift) : AtlasShadows.tile,
+            boxShadow: filled && !danger
+                ? (large ? context.shadows.pillGlow : context.shadows.lift)
+                : context.shadows.tile,
           ),
           child: Material(
             type: MaterialType.transparency,

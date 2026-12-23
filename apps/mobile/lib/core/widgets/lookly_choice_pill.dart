@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'lucide_icon.dart';
 
@@ -19,17 +20,17 @@ class LooklyChoicePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onTap != null;
     final scaler = MediaQuery.textScalerOf(context);
-    final fg = selected ? AtlasColors.onAccent : AtlasColors.ink;
+    final fg = selected ? context.palette.onAccent : context.palette.ink;
     final check = LucideIcon(LucideGlyph.check, size: 16, color: fg);
     const gap = SizedBox(width: 6);
     const radius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
     final pill = DecoratedBox(
       decoration: BoxDecoration(
-        gradient: selected ? AtlasColors.violetCard : null,
-        color: selected ? null : AtlasColors.surface,
+        gradient: selected ? context.palette.violetCard : null,
+        color: selected ? null : context.palette.surface,
         borderRadius: radius,
-        border: Border.all(color: selected ? AtlasColors.accentBright : AtlasColors.hairline, width: 1.5),
-        boxShadow: selected ? AtlasShadows.lift : null,
+        border: Border.all(color: selected ? context.palette.accentBright : context.palette.hairline, width: 1.5),
+        boxShadow: selected ? context.shadows.lift : null,
       ),
       child: ConstrainedBox(
         // 38 pt at text 1.0, growing with the text.
@@ -47,7 +48,10 @@ class LooklyChoicePill extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: swatch,
                     shape: BoxShape.circle,
-                    border: Border.all(color: selected ? AtlasColors.onAccent : AtlasColors.hairline, width: 1.5),
+                    border: Border.all(
+                      color: selected ? context.palette.onAccent : context.palette.hairline,
+                      width: 1.5,
+                    ),
                   ),
                 ),
                 gap,

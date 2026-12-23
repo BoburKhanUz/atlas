@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/breakable.dart';
 import '../../../core/navigation/routes.dart';
@@ -83,7 +84,7 @@ class _RegisterCodeScreenState extends ConsumerState<RegisterCodeScreen> {
             TextSpan(
               text: breakableEmail(step.email),
               semanticsLabel: step.email,
-              style: const TextStyle(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+              style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.ink),
             ),
           ],
         ),

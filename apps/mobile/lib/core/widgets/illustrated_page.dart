@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../design/typography.dart';
 import 'faded_edges.dart';
@@ -64,7 +65,7 @@ class Illustration extends StatelessWidget {
                       textScaler: TextScaler.noScaling,
                       maxLines: 1,
                       style: AtlasType.title.copyWith(
-                        color: AtlasColors.ink,
+                        color: context.palette.ink,
                         fontWeight: FontWeight.w700,
                         fontSize: 64,
                       ),
@@ -141,7 +142,7 @@ class IllustrationBlock extends StatelessWidget {
           width: math.max(0, width - 2 * textInset),
           textAlign: TextAlign.center,
           style: (text.headlineMedium ?? AtlasType.headline).copyWith(
-            color: AtlasColors.ink,
+            color: context.palette.ink,
             fontWeight: FontWeight.w800,
             fontSize: 30,
             height: 1.15,
@@ -153,7 +154,7 @@ class IllustrationBlock extends StatelessWidget {
           message,
           textAlign: TextAlign.center,
           style: (text.bodyLarge ?? AtlasType.body).copyWith(
-            color: AtlasColors.textSecondary,
+            color: context.palette.textSecondary,
             fontSize: 17,
             height: 1.45,
           ),
@@ -190,12 +191,13 @@ class IllustratedPage extends StatelessWidget {
   /// The actions right under the text, in order.
   final List<Widget> bottom;
 
-  static const background = AtlasColors.surface;
+  /// The page's colour: the card colour of the palette in use.
+  static Color backgroundOf(BuildContext context) => context.palette.surface;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: backgroundOf(context),
       body: SafeArea(
         child: LayoutBuilder(
           // On a small phone with large text the page scrolls: its edges fade

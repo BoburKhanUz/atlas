@@ -6,7 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../design/tokens.dart';
+import '../design/palette.dart';
 import '../network/media_url.dart';
 import '../network/providers.dart';
 import '../session/providers.dart';
@@ -217,9 +217,9 @@ class _Placeholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) return const Skeleton(height: double.infinity, radius: 0);
-    return const ColoredBox(
-      color: AtlasColors.skeleton,
-      child: Center(child: LucideIcon(LucideGlyph.imageOff, color: AtlasColors.textSecondary)),
+    return ColoredBox(
+      color: context.palette.skeleton,
+      child: Center(child: LucideIcon(LucideGlyph.imageOff, color: context.palette.textSecondary)),
     );
   }
 }

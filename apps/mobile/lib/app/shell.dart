@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/design/palette.dart';
 import '../core/design/tokens.dart';
 import '../core/widgets/lookly_tab_bar.dart';
 import '../core/widgets/lucide_icon.dart';
@@ -71,7 +72,7 @@ class _AtlasShellState extends State<AtlasShell> {
         bottomNavigationBar: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const IgnorePointer(
+            IgnorePointer(
               child: SizedBox(
                 height: AtlasSpacing.md,
                 width: double.infinity,
@@ -80,7 +81,7 @@ class _AtlasShellState extends State<AtlasShell> {
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [AtlasColors.backgroundClear, AtlasColors.background],
+                      colors: [context.palette.backgroundClear, context.palette.background],
                     ),
                   ),
                 ),
@@ -88,7 +89,7 @@ class _AtlasShellState extends State<AtlasShell> {
             ),
             ColoredBox(
               key: const Key('shell.barBackground'),
-              color: AtlasColors.background,
+              color: context.palette.background,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

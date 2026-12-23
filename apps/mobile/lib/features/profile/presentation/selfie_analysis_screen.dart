@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/app_policy/providers.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/media/image_preparer.dart' show PreparationError;
 import '../../../core/media/photo_picker.dart';
@@ -47,7 +48,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
     final bottom = AtlasSpacing.md + MediaQuery.paddingOf(context).bottom;
     final padding = EdgeInsets.fromLTRB(AtlasSpacing.screen, AtlasSpacing.md, AtlasSpacing.screen, bottom);
     const disabled = LooklyNotice(key: Key('selfie.disabled'), message: UserMessages.featureDisabled, liveRegion: true);
-    final errorStyle = text.bodyMedium?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600);
+    final errorStyle = text.bodyMedium?.copyWith(color: context.palette.error, fontWeight: FontWeight.w600);
     // Opened directly there is nothing to go back to: land on the colour profile.
     void leave() => context.canPop() ? context.pop() : context.go(AtlasRoutes.profileColor);
 
@@ -61,7 +62,7 @@ class SelfieAnalysisScreen extends ConsumerWidget {
             textAlign: TextAlign.center,
             style: text.headlineMedium?.copyWith(
               fontWeight: FontWeight.w800,
-              color: AtlasColors.ink,
+              color: context.palette.ink,
               fontSize: 26,
               height: 1.15,
             ),
@@ -77,10 +78,10 @@ class SelfieAnalysisScreen extends ConsumerWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const LucideIcon(LucideGlyph.shieldCheck, size: 24, color: AtlasColors.accent),
+                        LucideIcon(LucideGlyph.shieldCheck, size: 24, color: context.palette.accent),
                         const SizedBox(width: AtlasSpacing.sm),
                         Expanded(
-                          child: Text(line, style: text.bodyMedium?.copyWith(color: AtlasColors.ink)),
+                          child: Text(line, style: text.bodyMedium?.copyWith(color: context.palette.ink)),
                         ),
                       ],
                     ),
@@ -90,25 +91,25 @@ class SelfieAnalysisScreen extends ConsumerWidget {
           ),
           const SizedBox(height: AtlasSpacing.sm),
           DecoratedBox(
-            decoration: const BoxDecoration(color: AtlasColors.lilac, borderRadius: AtlasRadii.card),
+            decoration: BoxDecoration(color: context.palette.lilac, borderRadius: AtlasRadii.card),
             child: Padding(
               padding: const EdgeInsets.all(AtlasSpacing.md),
               child: Row(
                 children: [
-                  const LucideIcon(LucideGlyph.sun, size: 24, color: AtlasColors.accent),
+                  LucideIcon(LucideGlyph.sun, size: 24, color: context.palette.accent),
                   const SizedBox(width: AtlasSpacing.sm),
                   Expanded(
                     child: Text.rich(
-                      const TextSpan(
+                      TextSpan(
                         children: [
                           TextSpan(
                             text: 'Maslahat: ',
-                            style: TextStyle(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                            style: TextStyle(fontWeight: FontWeight.w800, color: context.palette.ink),
                           ),
-                          TextSpan(text: 'kunduzgi yorug‘likda, yuzingiz to‘liq ko‘rinadigan selfi oling.'),
+                          const TextSpan(text: 'kunduzgi yorug‘likda, yuzingiz to‘liq ko‘rinadigan selfi oling.'),
                         ],
                       ),
-                      style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                      style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                     ),
                   ),
                 ],
@@ -168,15 +169,15 @@ class SelfieAnalysisScreen extends ConsumerWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const SizedBox.square(
+                  SizedBox.square(
                     dimension: 40,
-                    child: CircularProgressIndicator(strokeWidth: 3, color: AtlasColors.accent),
+                    child: CircularProgressIndicator(strokeWidth: 3, color: context.palette.accent),
                   ),
                   const SizedBox(height: AtlasSpacing.md),
                   Text(
                     s.phase == SelfiePhase.preparing ? 'Rasm tayyorlanmoqda…' : 'Ranglar tahlil qilinmoqda…',
                     textAlign: TextAlign.center,
-                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+                    style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
                   ),
                 ],
               ),
@@ -288,9 +289,9 @@ class SelfieAnalysisScreen extends ConsumerWidget {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        backgroundColor: AtlasColors.background,
+        backgroundColor: context.palette.background,
         body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
           child: SafeArea(
             bottom: false,
             child: Column(
@@ -322,12 +323,12 @@ class _Message extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const LucideIcon(LucideGlyph.circleAlert, size: 24, color: AtlasColors.error),
+            LucideIcon(LucideGlyph.circleAlert, size: 24, color: context.palette.error),
             const SizedBox(width: AtlasSpacing.sm),
             Expanded(
               child: Semantics(
                 liveRegion: true,
-                child: Text(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AtlasColors.ink)),
+                child: Text(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: context.palette.ink)),
               ),
             ),
           ],
@@ -347,7 +348,7 @@ class _Plain extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LooklyCard(
     padding: const EdgeInsets.all(20),
-    child: Text(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AtlasColors.ink)),
+    child: Text(text, style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: context.palette.ink)),
   );
 }
 

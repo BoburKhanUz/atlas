@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'lookly_pill_button.dart';
 
@@ -36,7 +37,7 @@ class LooklyConfirmDialog extends StatelessWidget {
       explicitChildNodes: true,
       label: title,
       child: Dialog(
-        backgroundColor: AtlasColors.surface,
+        backgroundColor: context.palette.surface,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         insetPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.screen, vertical: AtlasSpacing.lg),
         child: Padding(
@@ -51,7 +52,7 @@ class LooklyConfirmDialog extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: text.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: AtlasColors.ink,
+                    color: context.palette.ink,
                     fontSize: 22,
                   ),
                 ),
@@ -60,7 +61,7 @@ class LooklyConfirmDialog extends StatelessWidget {
               Text(
                 message,
                 textAlign: TextAlign.center,
-                style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
               ),
               const SizedBox(height: AtlasSpacing.md),
               // Side by side when both labels fit, otherwise one under the other.
@@ -143,7 +144,7 @@ class _DangerPill extends StatelessWidget {
       onTap: onPressed,
       excludeSemantics: true,
       child: Material(
-        color: AtlasColors.errorSoft,
+        color: context.palette.errorSoft,
         borderRadius: radius,
         child: InkWell(
           borderRadius: radius,
@@ -157,7 +158,7 @@ class _DangerPill extends StatelessWidget {
                   label,
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.titleMedium
-                      ?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w800, fontSize: 16),
+                      ?.copyWith(color: context.palette.error, fontWeight: FontWeight.w800, fontSize: 16),
                 ),
               ),
             ),

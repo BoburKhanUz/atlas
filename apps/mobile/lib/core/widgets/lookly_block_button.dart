@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'lucide_icon.dart';
 
@@ -33,15 +34,15 @@ class LooklyBlockButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final enabled = onPressed != null && !loading;
-    final fg = outlined ? AtlasColors.textPrimary : AtlasColors.onAccent;
+    final fg = outlined ? context.palette.textPrimary : context.palette.onAccent;
     final icon = loading
         ? SizedBox.square(
             dimension: 20,
-            child: CircularProgressIndicator(strokeWidth: 2, color: outlined ? AtlasColors.accent : fg),
+            child: CircularProgressIndicator(strokeWidth: 2, color: outlined ? context.palette.accent : fg),
           )
         : glyph == null
         ? null
-        : LucideIcon(glyph!, size: 24, color: AtlasColors.accentBright);
+        : LucideIcon(glyph!, size: 24, color: context.palette.accentBright);
     return Semantics(
       button: true,
       enabled: enabled,
@@ -53,10 +54,10 @@ class LooklyBlockButton extends StatelessWidget {
       child: Opacity(
         opacity: onPressed == null && !loading ? 0.5 : 1,
         child: Material(
-          color: outlined ? AtlasColors.surface : AtlasColors.accent,
+          color: outlined ? context.palette.surface : context.palette.accent,
           shape: RoundedRectangleBorder(
             borderRadius: AtlasRadii.control,
-            side: outlined ? const BorderSide(color: AtlasColors.lavenderLine, width: 1.5) : BorderSide.none,
+            side: outlined ? BorderSide(color: context.palette.lavenderLine, width: 1.5) : BorderSide.none,
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(

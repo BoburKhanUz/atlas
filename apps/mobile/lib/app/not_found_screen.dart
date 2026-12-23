@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../core/design/tokens.dart';
+import '../core/design/palette.dart';
 import '../core/navigation/routes.dart';
 import '../core/widgets/lucide_icon.dart';
 import '../core/widgets/state_views.dart';
@@ -13,9 +13,9 @@ class NotFoundScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: AtlasColors.background,
+    backgroundColor: context.palette.background,
     body: DecoratedBox(
-      decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+      decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
       child: SizedBox.expand(
         child: SafeArea(
           child: EmptyStateView(

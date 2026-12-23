@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../design/palette.dart';
 import '../../design/tokens.dart';
 import '../../widgets/lucide_icon.dart';
 import '../domain/ai_report.dart';
@@ -77,7 +78,7 @@ class AiReportButton extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const LucideIcon(LucideGlyph.flagTriangleRight, size: 16, color: AtlasColors.textSecondary),
+                  LucideIcon(LucideGlyph.flagTriangleRight, size: 16, color: context.palette.textSecondary),
                   const SizedBox(width: 6),
                   Flexible(child: Text(label, style: _style(context))),
                 ],
@@ -111,7 +112,7 @@ class AiReportedMark extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const LucideIcon(LucideGlyph.check, size: 16, color: AtlasColors.textSecondary),
+              LucideIcon(LucideGlyph.check, size: 16, color: context.palette.textSecondary),
               const SizedBox(width: 6),
               Flexible(child: Text(label, style: _style(context))),
             ],
@@ -123,4 +124,4 @@ class AiReportedMark extends StatelessWidget {
 }
 
 TextStyle? _style(BuildContext context) =>
-    Theme.of(context).textTheme.labelLarge?.copyWith(color: AtlasColors.textSecondary, fontWeight: FontWeight.w600);
+    Theme.of(context).textTheme.labelLarge?.copyWith(color: context.palette.textSecondary, fontWeight: FontWeight.w600);

@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 
 /// One choice in a [LooklyPillRow].
@@ -34,8 +35,8 @@ class LooklyPillRow extends StatelessWidget {
       child: ShaderMask(
         blendMode: BlendMode.dstIn,
         // Only the mask's alpha matters: opaque, then clear at the end.
-        shaderCallback: (rect) => const LinearGradient(
-          colors: [AtlasColors.ink, AtlasColors.ink, AtlasColors.sheenClear],
+        shaderCallback: (rect) => LinearGradient(
+          colors: [context.palette.ink, context.palette.ink, context.palette.sheenClear],
           stops: [0, 0.92, 1],
         ).createShader(rect),
         child: ListView.separated(
@@ -48,11 +49,11 @@ class LooklyPillRow extends StatelessWidget {
             final on = p.selected;
             final pill = DecoratedBox(
               decoration: BoxDecoration(
-                gradient: on ? AtlasColors.violetCard : null,
-                color: on ? null : AtlasColors.surface.withValues(alpha: 0.86),
+                gradient: on ? context.palette.violetCard : null,
+                color: on ? null : context.palette.surface.withValues(alpha: 0.86),
                 borderRadius: BorderRadius.circular(AtlasRadii.pill),
-                border: Border.all(color: on ? AtlasColors.accentBright : AtlasColors.surface, width: 1.5),
-                boxShadow: on ? AtlasShadows.lift : AtlasShadows.tile,
+                border: Border.all(color: on ? context.palette.accentBright : context.palette.surface, width: 1.5),
+                boxShadow: on ? context.shadows.lift : context.shadows.tile,
               ),
               child: SizedBox(
                 height: pillHeight,
@@ -66,7 +67,7 @@ class LooklyPillRow extends StatelessWidget {
                       style: text.labelLarge?.copyWith(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: on ? AtlasColors.onAccent : AtlasColors.ink,
+                        color: on ? context.palette.onAccent : context.palette.ink,
                       ),
                     ),
                   ),

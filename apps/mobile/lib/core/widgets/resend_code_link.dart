@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../format/wait_text.dart';
 
@@ -78,8 +79,8 @@ class _ResendCodeLinkState extends State<ResendCodeLink> {
       child: TextButton(
         onPressed: counting ? null : widget.onResend,
         style: TextButton.styleFrom(
-          foregroundColor: AtlasColors.accent,
-          disabledForegroundColor: counting ? AtlasColors.textSecondary : AtlasColors.textDisabled,
+          foregroundColor: context.palette.accent,
+          disabledForegroundColor: counting ? context.palette.textSecondary : context.palette.textDisabled,
           minimumSize: const Size(kAtlasMinTouchTarget, kAtlasMinTouchTarget),
           textStyle: style?.copyWith(fontWeight: counting ? FontWeight.w500 : FontWeight.w700),
         ),
@@ -90,7 +91,7 @@ class _ResendCodeLinkState extends State<ResendCodeLink> {
                     const TextSpan(text: '${ResendCodeLink.label} '),
                     TextSpan(
                       text: ResendCodeLink.clock(wait),
-                      style: const TextStyle(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+                      style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.ink),
                     ),
                   ],
                 ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/uzbek_date.dart';
 import '../../../core/network/user_messages.dart';
@@ -62,7 +63,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
     final support = ref.watch(appSupportProvider);
     final showSupport = support.hasError || (support.value?.isEmpty == false);
     return Scaffold(
-      backgroundColor: AtlasColors.background,
+      backgroundColor: context.palette.background,
       body: SafeArea(
         child: ListenableBuilder(
           listenable: gate,
@@ -76,13 +77,15 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const Center(
+                      Center(
                         child: SizedBox.square(
                           dimension: 88,
                           child: DecoratedBox(
-                            key: Key('maintenance.icon'),
-                            decoration: BoxDecoration(color: AtlasColors.accentSoft, shape: BoxShape.circle),
-                            child: Center(child: LucideIcon(LucideGlyph.wrench, size: 40, color: AtlasColors.accent)),
+                            key: const Key('maintenance.icon'),
+                            decoration: BoxDecoration(color: context.palette.accentSoft, shape: BoxShape.circle),
+                            child: Center(
+                              child: LucideIcon(LucideGlyph.wrench, size: 40, color: context.palette.accent),
+                            ),
                           ),
                         ),
                       ),
@@ -95,7 +98,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                           textAlign: TextAlign.center,
                           style: text.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: AtlasColors.ink,
+                            color: context.palette.ink,
                             fontSize: 26,
                           ),
                         ),
@@ -105,7 +108,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                         gate.message ?? UserMessages.maintenance,
                         key: const Key('maintenance.message'),
                         textAlign: TextAlign.center,
-                        style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, height: 1.45),
+                        style: text.bodyLarge?.copyWith(color: context.palette.textSecondary, height: 1.45),
                       ),
                       if (gate.endsAt case final end?) ...[
                         const SizedBox(height: AtlasSpacing.md),
@@ -113,7 +116,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                           'Taxminiy tugash vaqti: ${tashkentDayTime(end)} (Toshkent vaqti)',
                           key: const Key('maintenance.end'),
                           textAlign: TextAlign.center,
-                          style: text.bodyMedium?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w700),
+                          style: text.bodyMedium?.copyWith(color: context.palette.ink, fontWeight: FontWeight.w700),
                         ),
                       ],
                       const SizedBox(height: AtlasSpacing.lg),
@@ -141,7 +144,7 @@ class _MaintenanceScreenState extends ConsumerState<MaintenanceScreen> {
                         Text(
                           'Savollaringiz bo‘lsa, biz bilan bog‘laning:',
                           textAlign: TextAlign.center,
-                          style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                          style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                         ),
                         const SizedBox(height: AtlasSpacing.xxs),
                         const Center(child: SupportContactLinks(keyPrefix: 'maintenance.support')),
