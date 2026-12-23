@@ -2,11 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/semantics.dart' show SemanticsService;
+import 'package:flutter/services.dart' show HapticFeedback;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/catalog/outfit_labels.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/app_date.dart';
 import '../../../core/l10n/l10n.dart';
@@ -41,7 +44,7 @@ class OutfitsScreen extends ConsumerWidget {
     final tab = ref.watch(outfitsTabProvider);
     return AtlasPage(
       title: context.l10n.outfitsTitle,
-      backdrop: AtlasColors.homeBackdrop,
+      backdrop: context.palette.homeBackdrop,
       header: LooklyHeaderCard(title: context.l10n.outfitsTitle),
       onRefresh: switch (tab) {
         OutfitsTab.suggest => null,
@@ -125,25 +128,30 @@ class _TabSwitch extends StatelessWidget {
         final radius = BorderRadius.all(Radius.circular(perRow == tabs.length ? AtlasRadii.pill : AtlasRadii.xl));
         const segmentRadius = BorderRadius.all(Radius.circular(AtlasRadii.pill));
 
+        void pick(OutfitsTab t) {
+          if (t != selected) unawaited(HapticFeedback.selectionClick());
+          onSelected(t);
+        }
+
         Widget segment(OutfitsTab t) => Expanded(
           child: Semantics(
             button: true,
             selected: t == selected,
             label: _tabLabels(context.l10n)[t],
-            onTap: () => onSelected(t),
+            onTap: () => pick(t),
             excludeSemantics: true,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: t == selected ? AtlasColors.violetCard : null,
+                gradient: t == selected ? context.palette.violetCard : null,
                 borderRadius: segmentRadius,
-                boxShadow: t == selected ? AtlasShadows.lift : null,
+                boxShadow: t == selected ? context.shadows.lift : null,
               ),
               child: Material(
                 type: MaterialType.transparency,
                 child: InkWell(
                   key: Key('outfits.tab.${t.name}'),
                   borderRadius: segmentRadius,
-                  onTap: () => onSelected(t),
+                  onTap: () => pick(t),
                   child: SizedBox(
                     height: height,
                     child: Center(
@@ -153,7 +161,7 @@ class _TabSwitch extends StatelessWidget {
                           _tabLabels(context.l10n)[t]!,
                           maxLines: 1,
                           softWrap: false,
-                          style: style?.copyWith(color: t == selected ? AtlasColors.onAccent : AtlasColors.ink),
+                          style: style?.copyWith(color: t == selected ? context.palette.onAccent : context.palette.ink),
                         ),
                       ),
                     ),
@@ -168,7 +176,7 @@ class _TabSwitch extends StatelessWidget {
         Widget hairline(OutfitsTab left, OutfitsTab right) => Container(
           width: 1,
           height: height * 0.5,
-          color: left == selected || right == selected ? AtlasColors.sheenClear : AtlasColors.hairline,
+          color: left == selected || right == selected ? context.palette.sheenClear : context.palette.hairline,
         );
 
         final rows = [
@@ -182,10 +190,10 @@ class _TabSwitch extends StatelessWidget {
         return DecoratedBox(
           key: Key('outfits.tabs.rows${rows.length}'),
           decoration: BoxDecoration(
-            color: AtlasColors.surface.withValues(alpha: 0.86),
+            color: context.palette.surface.withValues(alpha: 0.86),
             borderRadius: radius,
-            border: Border.all(color: AtlasColors.surface, width: 1.5),
-            boxShadow: AtlasShadows.tile,
+            border: Border.all(color: context.palette.surface, width: 1.5),
+            boxShadow: context.shadows.tile,
           ),
           child: Padding(
             padding: const EdgeInsets.all(3),
@@ -244,7 +252,11 @@ class _Suggestions extends ConsumerWidget {
             header: true,
             child: Text(
               context.l10n.outfitsWhere,
-              style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 24),
+              style: text.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: context.palette.ink,
+                fontSize: 24,
+              ),
             ),
           ),
         ),
@@ -279,7 +291,7 @@ class _Suggestions extends ConsumerWidget {
                   ? context.l10n.outfitsOffline
                   : s.failure?.userMessage ?? context.l10n.outfitsFailed,
               key: const Key('outfits.failure'),
-              style: text.bodyMedium?.copyWith(color: AtlasColors.error),
+              style: text.bodyMedium?.copyWith(color: context.palette.error),
             ),
           ),
         ],
@@ -304,7 +316,7 @@ class _Suggestions extends ConsumerWidget {
                     Text(
                       result.message ?? context.l10n.outfitsNoneFound,
                       textAlign: TextAlign.center,
-                      style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                      style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
                     ),
                     const SizedBox(height: AtlasSpacing.md),
                     LooklyPillButton(
@@ -403,7 +415,13 @@ class _Empty extends StatelessWidget {
       child: Column(
         children: [
           if (savedOnly)
-            Image.asset('assets/illustrations/empty_saved.webp', height: 220, excludeFromSemantics: true)
+            const IllustrationTile(
+              child: Image(
+                image: AssetImage('assets/illustrations/empty_saved.webp'),
+                height: 220,
+                excludeFromSemantics: true,
+              ),
+            )
           else
             // With its "+18°" (the picture's weather pill is empty without it).
             ConstrainedBox(
@@ -414,13 +432,13 @@ class _Empty extends StatelessWidget {
           Text(
             savedOnly ? context.l10n.outfitsNoSaved : context.l10n.outfitsNone,
             textAlign: TextAlign.center,
-            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 26),
+            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 26),
           ),
           const SizedBox(height: AtlasSpacing.xs),
           Text(
             context.l10n.outfitsEmptyBody,
             textAlign: TextAlign.center,
-            style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+            style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
           ),
         ],
       ),
@@ -477,7 +495,7 @@ class _OutfitRow extends StatelessWidget {
                     ClipRRect(
                       borderRadius: AtlasRadii.field,
                       child: ColoredBox(
-                        color: AtlasColors.cutout,
+                        color: context.palette.cutout,
                         child: SizedBox(
                           width: rowTile,
                           height: rowTile * 0.92,
@@ -506,7 +524,7 @@ class _OutfitRow extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: text.titleLarge?.copyWith(
                         fontWeight: FontWeight.w800,
-                        color: AtlasColors.ink,
+                        color: context.palette.ink,
                         fontSize: 18,
                         height: 1.2,
                       ),
@@ -517,13 +535,13 @@ class _OutfitRow extends StatelessWidget {
                       padding: const EdgeInsets.only(left: AtlasSpacing.xxs),
                       child: Semantics(
                         label: context.l10n.outfitsSavedBadge,
-                        child: const LucideIcon(LucideGlyph.bookmarkFilled, color: AtlasColors.accent),
+                        child: LucideIcon(LucideGlyph.bookmarkFilled, color: context.palette.accent),
                       ),
                     ),
                 ],
               ),
               const SizedBox(height: AtlasSpacing.xxs),
-              Text(date, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+              Text(date, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
               if (weather != null) ...[
                 const SizedBox(height: AtlasSpacing.sm),
                 _WeatherTag(glyph: weather.$1, label: weather.$2, spoken: weather.$3),
@@ -555,7 +573,7 @@ class _OutfitRow extends StatelessWidget {
                 Container(
                   width: 1,
                   margin: const EdgeInsets.symmetric(horizontal: AtlasSpacing.xs, vertical: AtlasSpacing.xs),
-                  color: AtlasColors.hairline,
+                  color: context.palette.hairline,
                 ),
                 Expanded(child: details),
               ],
@@ -605,18 +623,21 @@ class _WeatherTag extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 6),
-      decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(AtlasRadii.pill)),
+      decoration: BoxDecoration(
+        color: context.palette.accentSoft,
+        borderRadius: BorderRadius.circular(AtlasRadii.pill),
+      ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          LucideIcon(glyph, size: 18, color: AtlasColors.accent),
+          LucideIcon(glyph, size: 18, color: context.palette.accent),
           const SizedBox(width: 6),
           Flexible(
             child: Text(
               label,
               semanticsLabel: spoken,
               style: Theme.of(context).textTheme.labelLarge
-                  ?.copyWith(color: AtlasColors.accentStrong, fontWeight: FontWeight.w700),
+                  ?.copyWith(color: context.palette.accentStrong, fontWeight: FontWeight.w700),
             ),
           ),
         ],

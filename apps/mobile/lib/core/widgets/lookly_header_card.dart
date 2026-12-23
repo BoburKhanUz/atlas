@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'lookly_card.dart';
 
@@ -32,7 +33,7 @@ class LooklyHeaderCard extends StatelessWidget {
                 maxLines: 1,
                 style: text.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w800,
-                  color: AtlasColors.ink,
+                  color: context.palette.ink,
                   fontSize: 26,
                   height: 1.15,
                 ),
@@ -42,7 +43,7 @@ class LooklyHeaderCard extends StatelessWidget {
               Text(
                 subtitle,
                 key: subtitleKey,
-                style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary, fontSize: 15, height: 1.3),
+                style: text.bodyLarge?.copyWith(color: context.palette.textSecondary, fontSize: 15, height: 1.3),
               ),
           ],
         ),

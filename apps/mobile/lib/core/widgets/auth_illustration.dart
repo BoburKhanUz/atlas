@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../design/tokens.dart';
+import '../design/palette.dart';
 import 'form_scaffold.dart';
 import 'lucide_icon.dart';
 
@@ -58,8 +58,8 @@ class AuthIllustration extends StatelessWidget {
           // The mockups' objects: bright violet at the top, deep at the bottom.
           ShaderMask(
             blendMode: BlendMode.srcIn,
-            shaderCallback: AtlasColors.violetPill.createShader,
-            child: LucideIcon(glyph, size: width * 0.3, color: AtlasColors.onAccent),
+            shaderCallback: context.palette.violetPill.createShader,
+            child: LucideIcon(glyph, size: width * 0.3, color: context.palette.onAccent),
           ),
         ],
       ),

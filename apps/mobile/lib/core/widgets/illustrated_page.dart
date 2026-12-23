@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../design/typography.dart';
 import '../l10n/l10n.dart';
@@ -45,40 +46,60 @@ class Illustration extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ExcludeSemantics(
-      child: AspectRatio(
-        aspectRatio: aspectRatio,
-        child: LayoutBuilder(
-          builder: (context, box) => Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset(asset, fit: BoxFit.contain),
-              for (final label in labelsIn(context.l10n)[asset] ?? const <IllustrationLabel>[])
-                Positioned(
-                  left: label.area.left * box.maxWidth,
-                  top: label.area.top * box.maxHeight,
-                  width: label.area.width * box.maxWidth,
-                  height: label.area.height * box.maxHeight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      label.text,
-                      // Part of the picture: it scales with it, not with the text size.
-                      textScaler: TextScaler.noScaling,
-                      maxLines: 1,
-                      style: AtlasType.title.copyWith(
-                        color: AtlasColors.ink,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 64,
+      child: IllustrationTile(
+        child: AspectRatio(
+          aspectRatio: aspectRatio,
+          child: LayoutBuilder(
+            builder: (context, box) => Stack(
+              fit: StackFit.expand,
+              children: [
+                Image.asset(asset, fit: BoxFit.contain),
+                for (final label in labelsIn(context.l10n)[asset] ?? const <IllustrationLabel>[])
+                  Positioned(
+                    left: label.area.left * box.maxWidth,
+                    top: label.area.top * box.maxHeight,
+                    width: label.area.width * box.maxWidth,
+                    height: label.area.height * box.maxHeight,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        label.text,
+                        // Part of the picture: it scales with it, not with the text size.
+                        textScaler: TextScaler.noScaling,
+                        maxLines: 1,
+                        // On the picture's own light pill or bubble: the
+                        // light look's ink in both looks, like the picture.
+                        style: AtlasType.title.copyWith(
+                          color: AtlasColors.ink,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 64,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
+  }
+}
+
+/// One of the owner's illustrations as it stands on the page. They are
+/// painted on white, which melts into a light page; on a dark one the white
+/// is kept as a rounded picture card, like the light photo tiles, rather than
+/// a hard-edged rectangle.
+class IllustrationTile extends StatelessWidget {
+  const IllustrationTile({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!context.palette.isDark) return child;
+    return ClipRRect(borderRadius: AtlasCards.shape, child: child);
   }
 }
 
@@ -144,7 +165,7 @@ class IllustrationBlock extends StatelessWidget {
           width: math.max(0, width - 2 * textInset),
           textAlign: TextAlign.center,
           style: (text.headlineMedium ?? AtlasType.headline).copyWith(
-            color: AtlasColors.ink,
+            color: context.palette.ink,
             fontWeight: FontWeight.w800,
             fontSize: 30,
             height: 1.15,
@@ -156,7 +177,7 @@ class IllustrationBlock extends StatelessWidget {
           message,
           textAlign: TextAlign.center,
           style: (text.bodyLarge ?? AtlasType.body).copyWith(
-            color: AtlasColors.textSecondary,
+            color: context.palette.textSecondary,
             fontSize: 17,
             height: 1.45,
           ),
@@ -193,12 +214,13 @@ class IllustratedPage extends StatelessWidget {
   /// The actions right under the text, in order.
   final List<Widget> bottom;
 
-  static const background = AtlasColors.surface;
+  /// The page's colour: the card colour of the palette in use.
+  static Color backgroundOf(BuildContext context) => context.palette.surface;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: background,
+      backgroundColor: backgroundOf(context),
       body: SafeArea(
         child: LayoutBuilder(
           // On a small phone with large text the page scrolls: its edges fade

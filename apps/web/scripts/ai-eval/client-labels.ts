@@ -5,12 +5,13 @@
  * catalog's (src/lib/ai/catalog.ts), so both are canonical user-facing
  * wording until the owner unifies them (docs/ai/uzbek-output-policy.md).
  *
- * READ-ONLY COPY, verified entry by entry against the Dart sources by
- * tests/unit/ai/uzbek-output-policy.test.ts:
+ * READ-ONLY COPY, verified entry by entry by tests/unit/ai/uzbek-output-policy.test.ts
+ * against the app's Uzbek texts: the Dart id → message mapping joined with
+ * apps/mobile/lib/l10n/app_uz.arb (tests/flutter-labels.ts):
  * - apps/mobile/lib/core/catalog/wardrobe_labels.dart
- *   (categories, _subcategories, _patterns, _materials, _sleeves, _fits, _formality)
+ *   (category, subcategory, pattern, material, sleeve, fit, formality)
  * - apps/mobile/lib/core/profile/options.dart (StyleOption, ColorOption, FitOption)
- * - apps/mobile/lib/core/catalog/outfit_labels.dart (_occasions)
+ * - apps/mobile/lib/core/catalog/outfit_labels.dart (occasion)
  * Outfit roles, weather conditions, seasons and genders are out of scope.
  */
 export const MOBILE_LABELS: Readonly<Record<string, readonly string[]>> = {

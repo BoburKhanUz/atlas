@@ -2583,6 +2583,36 @@ abstract class AppLocalizations {
   /// **'Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.'**
   String get profileCompletionHint;
 
+  /// No description provided for @themeTitle.
+  ///
+  /// In uz, this message translates to:
+  /// **'Mavzu'**
+  String get themeTitle;
+
+  /// No description provided for @themeRowSpoken.
+  ///
+  /// In uz, this message translates to:
+  /// **'Mavzu, {value}'**
+  String themeRowSpoken(String value);
+
+  /// No description provided for @themeSystem.
+  ///
+  /// In uz, this message translates to:
+  /// **'Tizim'**
+  String get themeSystem;
+
+  /// No description provided for @themeLight.
+  ///
+  /// In uz, this message translates to:
+  /// **'Yorug‘'**
+  String get themeLight;
+
+  /// No description provided for @themeDark.
+  ///
+  /// In uz, this message translates to:
+  /// **'Qorong‘i'**
+  String get themeDark;
+
   /// No description provided for @profileNotChosen.
   ///
   /// In uz, this message translates to:

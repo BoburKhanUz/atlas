@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../l10n/l10n.dart';
 import 'lucide_icon.dart';
@@ -66,7 +67,7 @@ class LooklyTopBar extends StatelessWidget {
                     title,
                     maxLines: 1,
                     style: Theme.of(context).textTheme.titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+                        ?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 20),
                   ),
                 ),
               ),

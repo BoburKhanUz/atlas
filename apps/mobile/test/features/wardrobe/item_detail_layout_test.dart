@@ -131,7 +131,12 @@ void main() {
     final semantics = tester.ensureSemantics();
     await open(tester);
     final glyphs = {
-      for (final b in tester.widgetList<RoundIconButton>(find.byType(RoundIconButton))) b.label: (b.glyph, b.color),
+      // The colour the icon is painted in (the button's default is the theme's violet).
+      for (final b in tester.widgetList<RoundIconButton>(find.byType(RoundIconButton)))
+        b.label: (
+          b.glyph,
+          tester.widget<LucideIcon>(find.descendant(of: find.byWidget(b), matching: find.byType(LucideIcon))).color,
+        ),
     };
     expect(glyphs, {
       'Orqaga': (LucideGlyph.chevronLeft, AtlasColors.accent),

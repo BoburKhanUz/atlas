@@ -2,6 +2,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/language/app_language.dart';
@@ -32,7 +33,7 @@ class LanguageScreen extends ConsumerWidget {
     final l = context.l10n;
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      backgroundColor: IllustratedPage.background,
+      backgroundColor: IllustratedPage.backgroundOf(context),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -63,7 +64,7 @@ class LanguageScreen extends ConsumerWidget {
                                 key: const Key('language.title'),
                                 textAlign: TextAlign.center,
                                 style: text.headlineMedium?.copyWith(
-                                  color: AtlasColors.ink,
+                                  color: context.palette.ink,
                                   fontWeight: FontWeight.w800,
                                   fontSize: 30,
                                   height: 1.15,
@@ -75,7 +76,7 @@ class LanguageScreen extends ConsumerWidget {
                               l.languageScreenSubtitle,
                               textAlign: TextAlign.center,
                               style: text.bodyLarge?.copyWith(
-                                color: AtlasColors.textSecondary,
+                                color: context.palette.textSecondary,
                                 fontSize: 17,
                                 height: 1.4,
                               ),

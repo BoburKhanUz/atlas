@@ -5,7 +5,7 @@ import messages from '../../../messages/uz.json'
 import { AiReportContent, AiReportNote, AiReportStatus } from '@/components/admin/ai-report-content'
 import { CONTRAST_LABELS, SEASON_LABELS, SKIN_TONE_LABELS, UNDERTONE_LABELS } from '@/lib/admin/labels'
 import type { AdminAiReportContent } from '@/lib/admin/types'
-import { readMobile, switchLabels } from '../mobile-labels'
+import { dartSwitchLabels, readMobile } from '../../flutter-labels'
 
 // A report's content as Shikoyatlar draws it (docs/plan/R4.md: A report): each kind's parts under their Uzbek names,
 // every text as plain text with its line breaks kept, never HTML, markdown or links.
@@ -145,8 +145,13 @@ describe('the colour profile', () => {
   })
 
   it('the labels are the app’s (apps/mobile ProfileLabels)', () => {
+    // ProfileLabels maps each value to a localization getter; the Uzbek text is in app_uz.arb (tests/flutter-labels.ts).
     const dart = readMobile('features/profile/presentation/profile_labels.dart')
-    const mapOf = (fn: string) => switchLabels(dart, fn)
+    const mapOf = (fn: string) => {
+      const labels = dartSwitchLabels(dart, fn)
+      expect(Object.keys(labels).length, fn).toBeGreaterThan(0)
+      return labels
+    }
     const capital = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v.charAt(0).toUpperCase() + v.slice(1)]))
     expect(SEASON_LABELS).toEqual(mapOf('season'))
     expect(UNDERTONE_LABELS).toEqual(capital(mapOf('undertone')))

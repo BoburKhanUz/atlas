@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../design/tokens.dart';
+import '../design/palette.dart';
 
 /// The stylist's face in the whole app (owner decision, 2026-12-01: the
 /// "yulduzcha", the 3D sparkle on a violet circle; no robot). The picture is
@@ -21,8 +21,8 @@ class StylistAvatar extends StatelessWidget {
         height: size,
         padding: ring ? const EdgeInsets.all(3) : null,
         decoration: ring
-            ? const BoxDecoration(shape: BoxShape.circle, color: AtlasColors.surface)
-            : const BoxDecoration(shape: BoxShape.circle, boxShadow: AtlasShadows.lift),
+            ? BoxDecoration(shape: BoxShape.circle, color: context.palette.surface)
+            : BoxDecoration(shape: BoxShape.circle, boxShadow: context.shadows.lift),
         child: Image.asset('assets/brand/stylist_avatar.webp', fit: BoxFit.cover),
       ),
     );

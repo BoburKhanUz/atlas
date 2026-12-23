@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import 'lucide_icon.dart';
 
@@ -27,7 +28,7 @@ class LooklySettingsRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        if (divider) const Divider(height: 1, thickness: 1, color: AtlasColors.hairline, indent: 56),
+        if (divider) Divider(height: 1, thickness: 1, color: context.palette.hairline, indent: 56),
         Semantics(
           button: true,
           label: label,
@@ -47,15 +48,18 @@ class LooklySettingsRow extends StatelessWidget {
                     Container(
                       width: 44,
                       height: 44,
-                      decoration: BoxDecoration(color: AtlasColors.accentSoft, borderRadius: BorderRadius.circular(12)),
-                      child: Center(child: LucideIcon(glyph, size: 22, color: AtlasColors.accent)),
+                      decoration: BoxDecoration(
+                        color: context.palette.accentSoft,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Center(child: LucideIcon(glyph, size: 22, color: context.palette.accent)),
                     ),
                     const SizedBox(width: AtlasSpacing.sm),
                     Expanded(
                       child: Text(
                         label,
                         style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 17),
+                            ?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink, fontSize: 17),
                       ),
                     ),
                     if (value case final value?)
@@ -65,17 +69,18 @@ class LooklySettingsRow extends StatelessWidget {
                           child: Text(
                             value,
                             textAlign: TextAlign.end,
-                            style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                            style: Theme.of(context).textTheme.bodyLarge
+                                ?.copyWith(color: context.palette.textSecondary),
                           ),
                         ),
                       ),
                     if (loading)
-                      const SizedBox.square(
+                      SizedBox.square(
                         dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: AtlasColors.accent),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: context.palette.accent),
                       )
                     else
-                      const LucideIcon(LucideGlyph.chevronRight, color: AtlasColors.ink),
+                      LucideIcon(LucideGlyph.chevronRight, color: context.palette.ink),
                   ],
                 ),
               ),

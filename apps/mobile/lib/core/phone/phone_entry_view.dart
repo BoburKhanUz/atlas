@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../format/uz_phone.dart';
 import '../l10n/l10n.dart';
@@ -183,7 +184,7 @@ class PhoneNumberField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = enabled ? AtlasColors.textPrimary : AtlasColors.textSecondary;
+    final color = enabled ? context.palette.textPrimary : context.palette.textSecondary;
     // A field that is off (a request runs, or SMS was switched off) looks
     // off, as the theme's disabled buttons do.
     final base = Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: color);
@@ -223,13 +224,13 @@ class PhoneNumberField extends StatelessWidget {
         final height = math.max(52.0, line.height + 2 * _vertical);
         line.dispose();
         // The mockup's soft violet outline, a little stronger while typing.
-        const outline = OutlineInputBorder(
+        final outline = OutlineInputBorder(
           borderRadius: AtlasRadii.field,
-          borderSide: BorderSide(color: AtlasColors.lavenderLine),
+          borderSide: BorderSide(color: context.palette.lavenderLine),
         );
-        const focused = OutlineInputBorder(
+        final focused = OutlineInputBorder(
           borderRadius: AtlasRadii.field,
-          borderSide: BorderSide(color: AtlasColors.lavenderLine, width: 2),
+          borderSide: BorderSide(color: context.palette.lavenderLine, width: 2),
         );
         return Semantics(
           label: context.l10n.profilePhone,
@@ -246,7 +247,7 @@ class PhoneNumberField extends StatelessWidget {
             decoration: InputDecoration(
               contentPadding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: _vertical),
               hintText: example,
-              hintStyle: number?.copyWith(color: AtlasColors.textSecondary, fontWeight: FontWeight.w500),
+              hintStyle: number?.copyWith(color: context.palette.textSecondary, fontWeight: FontWeight.w500),
               enabledBorder: outline,
               disabledBorder: outline,
               focusedBorder: focused,
@@ -298,11 +299,11 @@ class _CountryCode extends StatelessWidget {
                   child: LucideIcon(
                     LucideGlyph.chevronDown,
                     size: PhoneNumberField._chevron,
-                    color: enabled ? AtlasColors.accentBright : AtlasColors.textSecondary,
+                    color: enabled ? context.palette.accentVivid : context.palette.textSecondary,
                   ),
                 ),
                 const SizedBox(width: AtlasSpacing.sm),
-                const VerticalDivider(width: 1, thickness: 1, color: AtlasColors.lavenderLine),
+                VerticalDivider(width: 1, thickness: 1, color: context.palette.lavenderLine),
               ],
             ),
           ),
@@ -325,7 +326,7 @@ class _CountryCode extends StatelessWidget {
 Future<void> showCountryCodes(BuildContext context) => showModalBottomSheet<void>(
   context: context,
   useRootNavigator: true,
-  barrierColor: AtlasColors.scrim,
+  barrierColor: context.palette.scrim,
   builder: (context) {
     final text = Theme.of(context).textTheme;
     return SafeArea(
@@ -340,7 +341,7 @@ Future<void> showCountryCodes(BuildContext context) => showModalBottomSheet<void
               header: true,
               child: Text(
                 context.l10n.phoneCountryCode,
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
               ),
             ),
             const SizedBox(height: AtlasSpacing.sm),
@@ -349,7 +350,7 @@ Future<void> showCountryCodes(BuildContext context) => showModalBottomSheet<void
               button: true,
               // The fill on the Material, so the ripple shows on it.
               child: Material(
-                color: AtlasColors.accentSoft,
+                color: context.palette.accentSoft,
                 borderRadius: AtlasRadii.field,
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -366,15 +367,15 @@ Future<void> showCountryCodes(BuildContext context) => showModalBottomSheet<void
                         Expanded(
                           child: Text(
                             context.l10n.phoneUzbekistan,
-                            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+                            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
                           ),
                         ),
                         Text(
                           '+998',
-                          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
                         ),
                         const SizedBox(width: AtlasSpacing.sm),
-                        const LucideIcon(LucideGlyph.check, size: 22, color: AtlasColors.accent),
+                        LucideIcon(LucideGlyph.check, size: 22, color: context.palette.accent),
                       ],
                     ),
                   ),
@@ -382,7 +383,7 @@ Future<void> showCountryCodes(BuildContext context) => showModalBottomSheet<void
               ),
             ),
             const SizedBox(height: AtlasSpacing.sm),
-            Text(context.l10n.phoneOnlyUz, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+            Text(context.l10n.phoneOnlyUz, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
           ],
         ),
       ),

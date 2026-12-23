@@ -649,6 +649,18 @@
     }
   },
   "profileCompletionHint": "Ism, tug‘ilgan sana, uslub, ranglar va rang profilini to‘ldiring. Uslub, ranglar va rang profili tavsiyalarni aniqroq qiladi.",
+  "themeTitle": "Mavzu",
+  "themeRowSpoken": "Mavzu, {value}",
+  "@themeRowSpoken": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "themeSystem": "Tizim",
+  "themeLight": "Yorug‘",
+  "themeDark": "Qorong‘i",
   "profileNotChosen": "Hali tanlanmagan — tanlash",
   "profileDislikes": "Yoqmaydi",
   "profileLikes": "Yoqadi",

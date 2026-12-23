@@ -9,6 +9,7 @@ import '../../../core/ai_report/domain/ai_report.dart';
 import '../../../core/ai_report/presentation/ai_report_action.dart';
 import '../../../core/catalog/outfit_labels.dart';
 import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
@@ -96,9 +97,9 @@ class OutfitDetailScreen extends ConsumerWidget {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        backgroundColor: AtlasColors.background,
+        backgroundColor: context.palette.background,
         body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
           child: SafeArea(
             bottom: false,
             child: Column(
@@ -121,7 +122,7 @@ class OutfitDetailScreen extends ConsumerWidget {
                         key: const Key('outfitDetail.delete'),
                         glyph: LucideGlyph.trash,
                         label: context.l10n.commonDelete,
-                        color: AtlasColors.error,
+                        color: context.palette.error,
                         loading: running == OutfitAction.delete,
                         onPressed: locked ? null : () => _delete(context, c),
                       ),
@@ -196,8 +197,8 @@ class OutfitDetailScreen extends ConsumerWidget {
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      backgroundColor: AtlasColors.surface,
-      barrierColor: AtlasColors.scrim,
+      backgroundColor: context.palette.surface,
+      barrierColor: context.palette.scrim,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
       builder: (_) => _RenameSheet(initial: current ?? ''),
     );
@@ -207,7 +208,7 @@ class OutfitDetailScreen extends ConsumerWidget {
   Future<void> _delete(BuildContext context, OutfitDetailController c) async {
     final ok = await showDialog<bool>(
       context: context,
-      barrierColor: AtlasColors.scrim,
+      barrierColor: context.palette.scrim,
       builder: (_) => LooklyConfirmDialog(
         title: context.l10n.outfitDeleteTitle,
         message: context.l10n.outfitDeleteMessage,
@@ -325,7 +326,7 @@ class _Details extends StatelessWidget {
         FittedTitle(
           outfit.name ?? context.l10n.outfitUnnamed,
           key: const Key('outfitDetail.name'),
-          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 30),
+          style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 30),
         ),
         const SizedBox(height: AtlasSpacing.sm),
         Wrap(
@@ -373,11 +374,11 @@ class _Details extends StatelessWidget {
                   padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
                   child: Text(
                     context.l10n.outfitClothesGone,
-                    style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                    style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                   ),
                 ),
               for (final (i, item) in outfit.items.indexed) ...[
-                if (i > 0) const Divider(height: 1, thickness: 1, color: AtlasColors.hairline),
+                if (i > 0) Divider(height: 1, thickness: 1, color: context.palette.hairline),
                 _ItemRow(
                   item: item,
                   onExpired: onExpired,
@@ -405,7 +406,7 @@ class _Details extends StatelessWidget {
                           context.l10n.outfitWhy,
                           style: text.titleLarge?.copyWith(
                             fontWeight: FontWeight.w800,
-                            color: AtlasColors.ink,
+                            color: context.palette.ink,
                             fontSize: 20,
                           ),
                         ),
@@ -420,21 +421,21 @@ class _Details extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const LucideIcon(LucideGlyph.check, size: 22, color: AtlasColors.accentBright),
+                        LucideIcon(LucideGlyph.check, size: 22, color: context.palette.accentVivid),
                         const SizedBox(width: AtlasSpacing.sm),
                         Expanded(
-                          child: Text(r, style: text.bodyLarge?.copyWith(color: AtlasColors.ink)),
+                          child: Text(r, style: text.bodyLarge?.copyWith(color: context.palette.ink)),
                         ),
                       ],
                     ),
                   ),
                 if (reasons.isNotEmpty && explanation != null)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: AtlasSpacing.sm),
-                    child: Divider(height: 1, thickness: 1, color: AtlasColors.hairline),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.sm),
+                    child: Divider(height: 1, thickness: 1, color: context.palette.hairline),
                   ),
                 if (explanation != null)
-                  Text(explanation, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                  Text(explanation, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
                 // Only the stylist's own text, as the server marked it at save.
                 if (explanation != null && outfit.explanationByStylist)
                   Padding(
@@ -469,7 +470,7 @@ class _CardTitle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        LucideIcon(glyph, size: 24, color: AtlasColors.accent),
+        LucideIcon(glyph, size: 24, color: context.palette.accent),
         const SizedBox(width: AtlasSpacing.xs),
         Expanded(
           child: Semantics(
@@ -477,7 +478,7 @@ class _CardTitle extends StatelessWidget {
             child: Text(
               label,
               style: Theme.of(context).textTheme.titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+                  ?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 20),
             ),
           ),
         ),
@@ -523,7 +524,7 @@ class _ItemRow extends StatelessWidget {
                 ClipRRect(
                   borderRadius: AtlasRadii.field,
                   child: ColoredBox(
-                    color: AtlasColors.cutout,
+                    color: context.palette.cutout,
                     child: SizedBox.square(
                       dimension: 64,
                       child: Padding(
@@ -546,17 +547,17 @@ class _ItemRow extends StatelessWidget {
                         name,
                         style: text.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: AtlasColors.ink,
+                          color: context.palette.ink,
                           fontSize: 17,
                         ),
                       ),
                       if (line.isNotEmpty)
-                        Text(line, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                        Text(line, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
                     ],
                   ),
                 ),
                 const SizedBox(width: AtlasSpacing.xs),
-                const LucideIcon(LucideGlyph.chevronRight, size: 20, color: AtlasColors.textSecondary),
+                LucideIcon(LucideGlyph.chevronRight, size: 20, color: context.palette.textSecondary),
               ],
             ),
           ),
@@ -583,21 +584,21 @@ class _Chip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xs),
         decoration: BoxDecoration(
-          color: AtlasColors.surface.withValues(alpha: 0.86),
+          color: context.palette.surface.withValues(alpha: 0.86),
           borderRadius: BorderRadius.circular(AtlasRadii.pill),
-          border: Border.all(color: AtlasColors.surface, width: 1.5),
-          boxShadow: AtlasShadows.tile,
+          border: Border.all(color: context.palette.surface, width: 1.5),
+          boxShadow: context.shadows.tile,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            LucideIcon(glyph, size: 18, color: AtlasColors.accent),
+            LucideIcon(glyph, size: 18, color: context.palette.accent),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
                 label,
                 style: Theme.of(context).textTheme.labelLarge
-                    ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink, fontSize: 14),
+                    ?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink, fontSize: 14),
               ),
             ),
           ],
@@ -648,7 +649,7 @@ class _RenameSheetState extends State<_RenameSheet> {
                   textAlign: TextAlign.center,
                   style: text.headlineSmall?.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: AtlasColors.ink,
+                    color: context.palette.ink,
                     fontSize: 22,
                   ),
                 ),
@@ -665,22 +666,22 @@ class _RenameSheetState extends State<_RenameSheet> {
                 buildCounter: (context, {required currentLength, required isFocused, maxLength}) => ExcludeSemantics(
                   child: Text(
                     '$currentLength / $maxLength',
-                    style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
+                    style: text.bodySmall?.copyWith(color: context.palette.textSecondary),
                   ),
                 ),
                 decoration: InputDecoration(
                   hintText: context.l10n.outfitNameHint,
                   hintMaxLines: 2,
                   filled: true,
-                  fillColor: AtlasColors.lilac,
+                  fillColor: context.palette.lilac,
                   border: const OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none),
                   enabledBorder: const OutlineInputBorder(
                     borderRadius: AtlasRadii.control,
                     borderSide: BorderSide.none,
                   ),
-                  focusedBorder: const OutlineInputBorder(
+                  focusedBorder: OutlineInputBorder(
                     borderRadius: AtlasRadii.control,
-                    borderSide: BorderSide(color: AtlasColors.accentBright, width: 1.5),
+                    borderSide: BorderSide(color: context.palette.accentVivid, width: 1.5),
                   ),
                 ),
               ),

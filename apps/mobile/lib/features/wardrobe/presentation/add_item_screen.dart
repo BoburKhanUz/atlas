@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/media/photo_picker.dart';
@@ -66,9 +67,9 @@ class AddItemScreen extends ConsumerWidget {
         });
       },
       child: Scaffold(
-        backgroundColor: AtlasColors.background,
+        backgroundColor: context.palette.background,
         body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
           child: SafeArea(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -198,9 +199,9 @@ class _IconTile extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(gradient: AtlasColors.iconTile, borderRadius: BorderRadius.circular(size * 0.3)),
+      decoration: BoxDecoration(gradient: context.palette.iconTile, borderRadius: BorderRadius.circular(size * 0.3)),
       child: Center(
-        child: LucideIcon(glyph, size: size / 2, color: AtlasColors.accent),
+        child: LucideIcon(glyph, size: size / 2, color: context.palette.accent),
       ),
     );
   }
@@ -213,7 +214,7 @@ class _Choose extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final note = text.bodySmall?.copyWith(color: AtlasColors.textSecondary);
+    final note = text.bodySmall?.copyWith(color: context.palette.textSecondary);
     return LayoutBuilder(
       builder: (context, box) {
         // The illustration gives way so the two sources stay on screen without
@@ -229,10 +230,10 @@ class _Choose extends StatelessWidget {
               ExcludeSemantics(
                 child: Container(
                   height: room,
-                  decoration: const BoxDecoration(
-                    color: AtlasColors.surface,
+                  decoration: BoxDecoration(
+                    color: context.palette.surface,
                     borderRadius: AtlasCards.shape,
-                    boxShadow: AtlasShadows.tile,
+                    boxShadow: context.shadows.tile,
                   ),
                   child: ClipRRect(
                     borderRadius: AtlasCards.shape,
@@ -255,7 +256,7 @@ class _Choose extends StatelessWidget {
             Text(
               context.l10n.addPhotoBody,
               textAlign: TextAlign.center,
-              style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+              style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
             ),
             const SizedBox(height: AtlasSpacing.lg),
             _SourceRow(
@@ -275,9 +276,9 @@ class _Choose extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.only(top: 2),
-                  child: LucideIcon(LucideGlyph.shieldCheck, size: 22, color: AtlasColors.textSecondary),
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: LucideIcon(LucideGlyph.shieldCheck, size: 22, color: context.palette.textSecondary),
                 ),
                 const SizedBox(width: AtlasSpacing.sm),
                 Expanded(
@@ -328,7 +329,7 @@ class _SourceRow extends StatelessWidget {
               child: Text(label, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
             ),
             const SizedBox(width: AtlasSpacing.xs),
-            const LucideIcon(LucideGlyph.chevronRight, size: 20, color: AtlasColors.textSecondary),
+            LucideIcon(LucideGlyph.chevronRight, size: 20, color: context.palette.textSecondary),
           ],
         ),
       ),
@@ -360,14 +361,14 @@ class _ProgressCard extends StatelessWidget {
           children: [
             Row(
               children: [
-                const LucideIcon(LucideGlyph.sparkles, size: 22, color: AtlasColors.accent),
+                LucideIcon(LucideGlyph.sparkles, size: 22, color: context.palette.accent),
                 const SizedBox(width: AtlasSpacing.sm),
                 Expanded(child: Text(label, style: style)),
                 if (percent != null) ...[
                   const SizedBox(width: AtlasSpacing.xs),
                   Text(
                     percent,
-                    style: style?.copyWith(color: AtlasColors.textSecondary, fontWeight: FontWeight.w600),
+                    style: style?.copyWith(color: context.palette.textSecondary, fontWeight: FontWeight.w600),
                   ),
                 ],
               ],
@@ -377,8 +378,8 @@ class _ProgressCard extends StatelessWidget {
               value: value,
               minHeight: 10,
               borderRadius: BorderRadius.circular(AtlasRadii.pill),
-              color: AtlasColors.accent,
-              backgroundColor: AtlasColors.accentSoft,
+              color: context.palette.accent,
+              backgroundColor: context.palette.accentSoft,
             ),
           ],
         ),
@@ -405,15 +406,15 @@ class _Upload extends ConsumerWidget {
             height: (constraints.maxHeight * 0.48).clamp(180.0, 420.0),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: AtlasColors.surface,
+                color: context.palette.surface,
                 borderRadius: AtlasCards.shape,
-                border: Border.all(color: AtlasColors.surface, width: 1.5),
-                boxShadow: AtlasShadows.tile,
+                border: Border.all(color: context.palette.surface, width: 1.5),
+                boxShadow: context.shadows.tile,
               ),
               child: ClipRRect(
                 borderRadius: AtlasCards.shape,
                 child: ColoredBox(
-                  color: AtlasColors.cutout,
+                  color: context.palette.cutout,
                   child: Image.memory(
                     job.image.bytes,
                     key: const Key('add.preview'),
@@ -449,12 +450,15 @@ class _Upload extends ConsumerWidget {
                           key: const Key('add.cutout'),
                           value: state.usesCutout,
                           onChanged: c.chooseCutout,
-                          activeTrackColor: AtlasColors.accent,
+                          activeTrackColor: context.palette.accent,
                         ),
                       ],
                     ),
                     const SizedBox(height: AtlasSpacing.xs),
-                    Text(context.l10n.addOnDevice, style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary)),
+                    Text(
+                      context.l10n.addOnDevice,
+                      style: text.bodySmall?.copyWith(color: context.palette.textSecondary),
+                    ),
                   ],
                 ),
               ),
@@ -477,7 +481,7 @@ class _Upload extends ConsumerWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const LucideIcon(LucideGlyph.circleAlert, size: 22, color: AtlasColors.error),
+                    LucideIcon(LucideGlyph.circleAlert, size: 22, color: context.palette.error),
                     const SizedBox(width: AtlasSpacing.sm),
                     Expanded(
                       child: Semantics(
@@ -485,7 +489,7 @@ class _Upload extends ConsumerWidget {
                         child: Text(
                           WardrobeMessages.uploadFailed(state.failure),
                           key: const Key('add.failure'),
-                          style: text.bodyMedium?.copyWith(color: AtlasColors.error),
+                          style: text.bodyMedium?.copyWith(color: context.palette.error),
                         ),
                       ),
                     ),
@@ -515,7 +519,7 @@ class _Upload extends ConsumerWidget {
                   child: Text(
                     context.l10n.addResumed,
                     key: const Key('add.recoveredNote'),
-                    style: text.bodySmall?.copyWith(color: AtlasColors.textSecondary),
+                    style: text.bodySmall?.copyWith(color: context.palette.textSecondary),
                   ),
                 ),
               LooklyPillButton(
@@ -562,15 +566,15 @@ class _Batch extends ConsumerWidget {
           if (current != null) ...[
             Center(
               child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  color: AtlasColors.surface,
+                decoration: BoxDecoration(
+                  color: context.palette.surface,
                   borderRadius: AtlasCards.shape,
-                  boxShadow: AtlasShadows.tile,
+                  boxShadow: context.shadows.tile,
                 ),
                 child: ClipRRect(
                   borderRadius: AtlasCards.shape,
                   child: ColoredBox(
-                    color: AtlasColors.cutout,
+                    color: context.palette.cutout,
                     child: Image.memory(
                       current,
                       key: const Key('batch.current'),
@@ -624,7 +628,7 @@ class _Batch extends ConsumerWidget {
           Text(
             WardrobeMessages.batchAddedNote,
             textAlign: TextAlign.center,
-            style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
           ),
         ],
         const SizedBox(height: AtlasSpacing.lg),
@@ -687,9 +691,9 @@ class _Problem extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 2),
-            child: LucideIcon(LucideGlyph.circleAlert, size: 20, color: AtlasColors.textSecondary),
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: LucideIcon(LucideGlyph.circleAlert, size: 20, color: context.palette.textSecondary),
           ),
           const SizedBox(width: AtlasSpacing.sm),
           Expanded(
@@ -697,7 +701,7 @@ class _Problem extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (label case final label?) Text(label, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                Text(message, style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary)),
+                Text(message, style: text.bodyMedium?.copyWith(color: context.palette.textSecondary)),
               ],
             ),
           ),
@@ -718,14 +722,14 @@ class _TextAction extends StatelessWidget {
     return TextButton(
       onPressed: onPressed,
       style: TextButton.styleFrom(
-        foregroundColor: AtlasColors.accent,
+        foregroundColor: context.palette.accent,
         minimumSize: const Size.fromHeight(kAtlasMinTouchTarget),
       ),
       child: Text(
         label,
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.titleMedium
-            ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.accent),
+            ?.copyWith(fontWeight: FontWeight.w700, color: context.palette.accent),
       ),
     );
   }
@@ -751,7 +755,7 @@ class _Rejected extends StatelessWidget {
               WardrobeMessages.reject(reject, source: state.deniedSource),
               key: const Key('add.rejected'),
               textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textPrimary),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textPrimary),
             ),
           ),
         ),

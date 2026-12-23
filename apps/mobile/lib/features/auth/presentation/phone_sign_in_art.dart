@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/design/tokens.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/widgets/lucide_icon.dart';
 import '../../../core/widgets/sparkle_cluster.dart';
 
@@ -33,19 +33,23 @@ class PhoneSignInArt extends StatelessWidget {
               top: 0,
               child: SizedBox.square(
                 dimension: s,
-                child: ClipOval(child: CustomPaint(painter: _PhonePainter())),
+                child: ClipOval(child: CustomPaint(painter: _PhonePainter(context.palette))),
               ),
             ),
             Positioned(
               left: centre.dx - s * 0.1,
               top: s * 0.41,
-              child: LucideIcon(LucideGlyph.phoneFilled, size: s * 0.2, color: AtlasColors.accentBright),
+              child: LucideIcon(LucideGlyph.phoneFilled, size: s * 0.2, color: context.palette.accentVivid),
             ),
             for (final (x, y, r) in _stars)
               Positioned(
                 left: centre.dx + (x - r) * s,
                 top: centre.dy + (y - r) * s,
-                child: SparkleCluster(size: 2 * r * s, color: AtlasColors.accentBright, stars: const [(0.5, 0.5, 0.5)]),
+                child: SparkleCluster(
+                  size: 2 * r * s,
+                  color: context.palette.accentVivid,
+                  stars: const [(0.5, 0.5, 0.5)],
+                ),
               ),
           ],
         ),
@@ -58,15 +62,18 @@ class PhoneSignInArt extends StatelessWidget {
 /// camera's pill at its top edge and two side buttons at its left, running
 /// past the circle's bottom (the circle clips it).
 class _PhonePainter extends CustomPainter {
+  _PhonePainter(this.palette);
+  final AtlasPalette palette;
+
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.shortestSide;
-    canvas.drawCircle(size.center(Offset.zero), s / 2, Paint()..color = AtlasColors.accentSoft);
+    canvas.drawCircle(size.center(Offset.zero), s / 2, Paint()..color = palette.accentSoft);
     final w = s * 0.46;
     final left = (size.width - w) / 2;
     final top = s * 0.18;
     final body = RRect.fromRectAndRadius(Rect.fromLTWH(left, top, w, s), Radius.circular(s * 0.09));
-    final line = AtlasColors.accentBright.withValues(alpha: 0.55);
+    final line = palette.accentVivid.withValues(alpha: 0.55);
     canvas
       ..drawRRect(
         body,
@@ -74,7 +81,7 @@ class _PhonePainter extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AtlasColors.surface.withValues(alpha: 0.9), AtlasColors.surface.withValues(alpha: 0.4)],
+            colors: [palette.surface.withValues(alpha: 0.9), palette.surface.withValues(alpha: 0.4)],
           ).createShader(body.outerRect),
       )
       ..drawRRect(
@@ -106,5 +113,5 @@ class _PhonePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_PhonePainter old) => false;
+  bool shouldRepaint(_PhonePainter old) => old.palette != palette;
 }

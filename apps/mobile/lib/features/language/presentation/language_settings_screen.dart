@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/language/app_language.dart';
@@ -26,9 +27,9 @@ class LanguageSettingsScreen extends ConsumerWidget {
     final chosen = ref.watch(appLanguageProvider);
     final l = context.l10n;
     return Scaffold(
-      backgroundColor: AtlasColors.background,
+      backgroundColor: context.palette.background,
       body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
         child: SafeArea(
           child: Column(
             children: [
@@ -63,7 +64,7 @@ class LanguageSettingsScreen extends ConsumerWidget {
                     Text(
                       l.languageChangesAtOnce,
                       textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: context.palette.textSecondary),
                     ),
                   ],
                 ),
@@ -83,7 +84,7 @@ class _Emblem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ExcludeSemantics(
+    return ExcludeSemantics(
       child: Center(
         child: SizedBox(
           width: 260,
@@ -94,23 +95,23 @@ class _Emblem extends StatelessWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: RadialGradient(colors: [AtlasColors.accentSoft, AtlasColors.backgroundClear]),
+                  gradient: RadialGradient(colors: [context.palette.accentSoft, context.palette.backgroundClear]),
                 ),
-                child: SizedBox.square(dimension: 150),
+                child: const SizedBox.square(dimension: 150),
               ),
-              Image(
+              const Image(
                 image: AssetImage('assets/brand/mark.png'),
                 width: 88,
                 height: 88,
                 filterQuality: FilterQuality.medium,
               ),
               Align(
-                alignment: Alignment(0.78, -0.85),
-                child: SparkleCluster(size: 52, color: AtlasColors.accentBright),
+                alignment: const Alignment(0.78, -0.85),
+                child: SparkleCluster(size: 52, color: context.palette.accentVivid),
               ),
               Align(
-                alignment: Alignment(-0.72, 0.05),
-                child: SparkleCluster(size: 28, color: AtlasColors.accentBright, stars: [(0.5, 0.5, 0.45)]),
+                alignment: const Alignment(-0.72, 0.05),
+                child: SparkleCluster(size: 28, color: context.palette.accentVivid, stars: [(0.5, 0.5, 0.45)]),
               ),
             ],
           ),

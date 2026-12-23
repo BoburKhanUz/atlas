@@ -362,6 +362,9 @@ jobs:
       - name: Test
         # Real-backend integration tests skip themselves without
         # ATLAS_ITEST_BASE_URL; they run against a disposable backend only.
+        # The golden tests require UTC (test/goldens: requireUtc), so it is pinned.
+        env:
+          TZ: UTC
         run: flutter test
       - name: Repository hygiene (no signing material, builds or local config)
         run: |

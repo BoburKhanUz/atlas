@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/legal/legal_document_kind.dart';
@@ -33,9 +34,9 @@ class LegalDocumentScreen extends ConsumerWidget {
     final legal = ref.watch(legalDocumentsProvider);
     void retry() => ref.invalidate(legalDocumentsProvider);
     return Scaffold(
-      backgroundColor: AtlasColors.background,
+      backgroundColor: context.palette.background,
       body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
         child: SafeArea(
           bottom: false,
           child: Column(
@@ -83,7 +84,7 @@ class _Document extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final body = text.bodyMedium?.copyWith(color: AtlasColors.ink);
+    final body = text.bodyMedium?.copyWith(color: context.palette.ink);
     return FadedEdges(
       child: ListView(
         key: const Key('legal.document'),
@@ -99,15 +100,15 @@ class _Document extends StatelessWidget {
             // Lighter than the haze with a white edge, so it shows at the top
             // where the haze is the same lavender.
             decoration: BoxDecoration(
-              color: AtlasColors.surface.withValues(alpha: 0.55),
+              color: context.palette.surface.withValues(alpha: 0.55),
               borderRadius: AtlasRadii.card,
-              border: Border.all(color: AtlasColors.surface, width: 1.5),
+              border: Border.all(color: context.palette.surface, width: 1.5),
             ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.md, vertical: AtlasSpacing.sm),
               child: Row(
                 children: [
-                  const LucideIcon(LucideGlyph.calendar, size: 26, color: AtlasColors.accentBright),
+                  LucideIcon(LucideGlyph.calendar, size: 26, color: context.palette.accentVivid),
                   const SizedBox(width: AtlasSpacing.sm),
                   Expanded(
                     child: Text(
@@ -136,7 +137,7 @@ class _Document extends StatelessWidget {
             context.l10n.legalVersion(bundle.version),
             key: const Key('legal.version'),
             textAlign: TextAlign.center,
-            style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
           ),
         ],
       ),
@@ -159,10 +160,10 @@ class _Section extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final scaler = MediaQuery.textScalerOf(context);
     final number = '${index + 1}';
-    final numberStyle = text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.accentBright);
+    final numberStyle = text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.accentVivid);
     // 28 pt at text 1.0, growing with the number's own line.
     final badge = math.max(28.0, _lineHeight(numberStyle, scaler) + 10);
-    final headingStyle = text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink);
+    final headingStyle = text.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink);
     // One line of the heading and of the body, as the text scaler lays them
     // out (Android scales large text nonlinearly: size first, then height).
     final lineHeight = _lineHeight(headingStyle, scaler);
@@ -184,7 +185,7 @@ class _Section extends StatelessWidget {
                   width: badge,
                   height: badge,
                   alignment: Alignment.center,
-                  decoration: const BoxDecoration(color: AtlasColors.accentSoft, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: context.palette.accentSoft, shape: BoxShape.circle),
                   child: Text(number, maxLines: 1, style: numberStyle),
                 );
                 final heading = Text(section.heading, style: headingStyle);
@@ -228,12 +229,12 @@ class _Section extends StatelessWidget {
                         SizedBox(
                           // The dot centred on the first line.
                           height: bodyLine,
-                          child: const Center(
+                          child: Center(
                             child: SizedBox.square(
-                              key: Key('legal.bullet'),
+                              key: const Key('legal.bullet'),
                               dimension: 6,
                               child: DecoratedBox(
-                                decoration: BoxDecoration(color: AtlasColors.accentBright, shape: BoxShape.circle),
+                                decoration: BoxDecoration(color: context.palette.accentVivid, shape: BoxShape.circle),
                               ),
                             ),
                           ),

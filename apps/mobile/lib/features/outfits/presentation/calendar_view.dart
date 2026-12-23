@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/format/app_date.dart';
 import '../../../core/l10n/l10n.dart';
@@ -85,7 +86,7 @@ class CalendarTab extends ConsumerWidget {
           Text(
             context.l10n.calendarHint,
             textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.textSecondary),
           ),
         ],
       ),
@@ -116,7 +117,9 @@ class _MonthBar extends StatelessWidget {
         radius: 24,
         child: SizedBox.square(
           dimension: 48,
-          child: Center(child: LucideIcon(glyph, color: onTap == null ? AtlasColors.textDisabled : AtlasColors.accent)),
+          child: Center(
+            child: LucideIcon(glyph, color: onTap == null ? context.palette.textDisabled : context.palette.accent),
+          ),
         ),
       ),
     );
@@ -131,7 +134,7 @@ class _MonthBar extends StatelessWidget {
               title,
               key: const Key('calendar.title'),
               textAlign: TextAlign.center,
-              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+              style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 20),
             ),
           ),
         ),
@@ -151,7 +154,7 @@ class _Grid extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final cells = monthGrid(state.month);
-    final heads = text.labelMedium?.copyWith(color: AtlasColors.textSecondary, fontWeight: FontWeight.w700);
+    final heads = text.labelMedium?.copyWith(color: context.palette.textSecondary, fontWeight: FontWeight.w700);
     return LayoutBuilder(
       builder: (context, box) {
         const gap = 4.0;
@@ -234,10 +237,11 @@ class _DayCell extends StatelessWidget {
     final numberStyle = text.labelLarge?.copyWith(
       fontWeight: isToday ? FontWeight.w800 : FontWeight.w600,
       color: isToday
-          ? AtlasColors.accent
+          ? context.palette.accent
           : open || entry != null
-          ? AtlasColors.ink
-          : AtlasColors.textDisabled,
+          ? context.palette.ink
+          // A day that cannot be changed: still information, so read at 4.5:1.
+          : context.palette.textSecondary,
       fontSize: 13,
     );
     final spoken = [
@@ -261,9 +265,9 @@ class _DayCell extends StatelessWidget {
           onTap: onTap,
           child: Ink(
             decoration: BoxDecoration(
-              color: entry == null ? null : AtlasColors.lilac,
+              color: entry == null ? null : context.palette.lilac,
               borderRadius: AtlasRadii.field,
-              border: isToday ? Border.all(color: AtlasColors.accentBright, width: 2) : null,
+              border: isToday ? Border.all(color: context.palette.accentVivid, width: 2) : null,
             ),
             child: ConstrainedBox(
               // At least a 48 pt tap target, whatever the column width.
@@ -304,12 +308,12 @@ class _DayCell extends StatelessWidget {
                                   key: Key('calendar.worn.$date'),
                                   width: 16,
                                   height: 16,
-                                  decoration: const BoxDecoration(
-                                    color: AtlasColors.accentBright,
+                                  decoration: BoxDecoration(
+                                    color: context.palette.accentBright,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Center(
-                                    child: LucideIcon(LucideGlyph.check, size: 11, color: AtlasColors.onAccent),
+                                  child: Center(
+                                    child: LucideIcon(LucideGlyph.check, size: 11, color: context.palette.onAccent),
                                   ),
                                 ),
                               ),
@@ -338,8 +342,8 @@ Future<void> showDaySheet(BuildContext context, CalendarDate date) {
     useSafeArea: true,
     // Over the whole app: the tab bar would cover the sheet's buttons.
     useRootNavigator: true,
-    backgroundColor: AtlasColors.surface,
-    barrierColor: AtlasColors.scrim,
+    backgroundColor: context.palette.surface,
+    barrierColor: context.palette.scrim,
     shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
     builder: (_) => DaySheet(date: date),
   );
@@ -443,7 +447,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
           ] else if (open) ...[
             Text(
               date.isBefore(s.today) ? context.l10n.calendarPastHint : context.l10n.calendarFutureHint,
-              style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+              style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
             ),
             const SizedBox(height: AtlasSpacing.md),
             LooklyPillButton(
@@ -460,7 +464,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
               child: Text(
                 key: const Key('calendar.sheet.readOnly'),
                 date.isBefore(s.today) ? context.l10n.calendarTooOld : context.l10n.calendarTooFar,
-                style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary),
+                style: text.bodyLarge?.copyWith(color: context.palette.textSecondary),
               ),
             ),
         ],
@@ -498,7 +502,10 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                           header: true,
                           child: Text(
                             isToday ? context.l10n.calendarToday(dayMonth(_local(date))) : weekdayDate(_local(date)),
-                            style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                            style: text.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                              color: context.palette.ink,
+                            ),
                           ),
                         ),
                       ),
@@ -518,7 +525,7 @@ class _DaySheetState extends ConsumerState<DaySheet> {
                 child: Text(
                   error,
                   key: const Key('calendar.sheet.error'),
-                  style: text.bodyMedium?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
+                  style: text.bodyMedium?.copyWith(color: context.palette.error, fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -540,15 +547,15 @@ class _WornRow extends StatelessWidget {
     return Container(
       key: const Key('calendar.sheet.wornMark'),
       padding: const EdgeInsets.fromLTRB(AtlasSpacing.md, AtlasSpacing.xxs, AtlasSpacing.xxs, AtlasSpacing.xxs),
-      decoration: const BoxDecoration(color: AtlasColors.successSoft, borderRadius: AtlasRadii.control),
+      decoration: BoxDecoration(color: context.palette.successSoft, borderRadius: AtlasRadii.control),
       child: Row(
         children: [
-          const LucideIcon(LucideGlyph.circleCheck, color: AtlasColors.success),
+          LucideIcon(LucideGlyph.circleCheck, color: context.palette.success),
           const SizedBox(width: AtlasSpacing.xs),
           Expanded(
             child: Text(
               context.l10n.calendarWorn,
-              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.success),
+              style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.success),
             ),
           ),
           TextButton(
@@ -599,7 +606,7 @@ class _OutfitTile extends StatelessWidget {
               ClipRRect(
                 borderRadius: AtlasRadii.field,
                 child: ColoredBox(
-                  color: AtlasColors.cutout,
+                  color: context.palette.cutout,
                   child: SizedBox.square(
                     dimension: 44,
                     child: Padding(
@@ -617,13 +624,13 @@ class _OutfitTile extends StatelessWidget {
                 title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
-                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+                style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
               ),
             ),
             if (selected)
-              const LucideIcon(LucideGlyph.circleCheck, color: AtlasColors.accentBright)
+              LucideIcon(LucideGlyph.circleCheck, color: context.palette.accentVivid)
             else if (trailing case final g?)
-              LucideIcon(g, color: AtlasColors.textSecondary),
+              LucideIcon(g, color: context.palette.textSecondary),
           ],
         ),
       ),
@@ -662,16 +669,16 @@ class _Picker extends ConsumerWidget {
             key: const Key('calendar.picker.back'),
             onTap: onBack,
             radius: 24,
-            child: const SizedBox.square(
+            child: SizedBox.square(
               dimension: 48,
-              child: Center(child: LucideIcon(LucideGlyph.chevronLeft, color: AtlasColors.accent)),
+              child: Center(child: LucideIcon(LucideGlyph.chevronLeft, color: context.palette.accent)),
             ),
           ),
         ),
         Expanded(
           child: Text(
             context.l10n.calendarSaved,
-            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 18),
+            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 18),
           ),
         ),
       ],
@@ -694,7 +701,7 @@ class _Picker extends ConsumerWidget {
           key: const Key('calendar.picker.empty'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(context.l10n.calendarNoSaved, style: text.bodyLarge?.copyWith(color: AtlasColors.textSecondary)),
+            Text(context.l10n.calendarNoSaved, style: text.bodyLarge?.copyWith(color: context.palette.textSecondary)),
             const SizedBox(height: AtlasSpacing.md),
             LooklyPillButton(
               key: const Key('calendar.picker.suggest'),
@@ -719,7 +726,7 @@ class _Picker extends ConsumerWidget {
                 padding: const EdgeInsets.only(bottom: AtlasSpacing.sm),
                 child: Text(
                   context.l10n.calendarPastPickNote,
-                  style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                  style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                 ),
               ),
             ),

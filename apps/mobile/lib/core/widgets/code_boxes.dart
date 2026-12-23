@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../design/palette.dart';
 import '../design/tokens.dart';
 import '../l10n/l10n.dart';
 
@@ -110,12 +111,12 @@ class _Box extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final border = rejected
-        ? AtlasColors.error
+        ? context.palette.error
         : current
-        ? AtlasColors.accentBright
+        ? context.palette.accentVivid
         : digit != null
-        ? AtlasColors.authFieldLine
-        : AtlasColors.hairline;
+        ? context.palette.authFieldLine
+        : context.palette.hairline;
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 52),
       child: AspectRatio(
@@ -124,10 +125,10 @@ class _Box extends StatelessWidget {
           duration: AtlasMotion.of(context, AtlasMotion.fast),
           decoration: BoxDecoration(
             color: rejected
-                ? AtlasColors.errorSoft
+                ? context.palette.errorSoft
                 : digit != null
-                ? AtlasColors.authFieldFill
-                : AtlasColors.surface,
+                ? context.palette.authFieldFill
+                : context.palette.surface,
             borderRadius: BorderRadius.circular(AtlasRadii.lg),
             border: Border.all(color: border, width: rejected || current ? 2 : 1.5),
           ),
@@ -137,7 +138,7 @@ class _Box extends StatelessWidget {
             child: Text(
               digit ?? '',
               style: Theme.of(context).textTheme.headlineMedium
-                  ?.copyWith(fontWeight: FontWeight.w700, color: AtlasColors.ink),
+                  ?.copyWith(fontWeight: FontWeight.w700, color: context.palette.ink),
             ),
           ),
         ),
@@ -166,7 +167,7 @@ class CodeRejectedMessage extends StatelessWidget {
         message,
         key: textKey,
         textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: AtlasColors.error),
+        style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: context.palette.error),
       ),
     ),
   );

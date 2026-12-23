@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
@@ -58,13 +59,13 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     final matches = DeleteAccountController.confirmationMatches(_typed.text);
 
     final warning = [
-      const Center(
+      Center(
         child: SizedBox.square(
-          key: Key('delete.warning'),
+          key: const Key('delete.warning'),
           dimension: 88,
           child: DecoratedBox(
-            decoration: BoxDecoration(color: AtlasColors.errorSoft, shape: BoxShape.circle),
-            child: Center(child: LucideIcon(LucideGlyph.triangleAlert, size: 44, color: AtlasColors.error)),
+            decoration: BoxDecoration(color: context.palette.errorSoft, shape: BoxShape.circle),
+            child: Center(child: LucideIcon(LucideGlyph.triangleAlert, size: 44, color: context.palette.error)),
           ),
         ),
       ),
@@ -74,7 +75,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         child: Text(
           context.l10n.deleteIrreversible,
           textAlign: TextAlign.center,
-          style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+          style: text.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
         ),
       ),
       const SizedBox(height: AtlasSpacing.lg),
@@ -104,9 +105,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
       const none = OutlineInputBorder(borderRadius: AtlasRadii.control, borderSide: BorderSide.none);
       // Red once the word is typed: the next tap deletes.
       final edge = matches
-          ? const OutlineInputBorder(
+          ? OutlineInputBorder(
               borderRadius: AtlasRadii.control,
-              borderSide: BorderSide(color: AtlasColors.error, width: 1.5),
+              borderSide: BorderSide(color: context.palette.error, width: 1.5),
             )
           : none;
       children = [
@@ -118,7 +119,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             children: [
               Text(
                 context.l10n.deleteListLead,
-                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
               ),
               const SizedBox(height: AtlasSpacing.xs),
               for (final (i, (glyph, label)) in _lost(context.l10n).indexed)
@@ -127,16 +128,16 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                   decoration: BoxDecoration(
                     border: i == _lost(context.l10n).length - 1
                         ? null
-                        : const Border(bottom: BorderSide(color: AtlasColors.hairline)),
+                        : Border(bottom: BorderSide(color: context.palette.hairline)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: AtlasSpacing.xs),
                     child: Row(
                       children: [
-                        LucideIcon(glyph, size: 22, color: AtlasColors.accentBright),
+                        LucideIcon(glyph, size: 22, color: context.palette.accentVivid),
                         const SizedBox(width: AtlasSpacing.sm),
                         Expanded(
-                          child: Text(label, style: text.bodyMedium?.copyWith(color: AtlasColors.ink)),
+                          child: Text(label, style: text.bodyMedium?.copyWith(color: context.palette.ink)),
                         ),
                       ],
                     ),
@@ -155,11 +156,11 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                 context.l10n.deleteTypePrompt,
                 TextSpan(
                   text: context.l10n.quoted(deleteConfirmationWord),
-                  style: const TextStyle(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                  style: TextStyle(fontWeight: FontWeight.w800, color: context.palette.ink),
                 ),
               ),
             ),
-            style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+            style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
           ),
         ),
         const SizedBox(height: AtlasSpacing.xs),
@@ -175,19 +176,19 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             onChanged: (_) => setState(() {}),
             style: text.bodyLarge?.copyWith(
               fontWeight: FontWeight.w700,
-              color: busy ? AtlasColors.textSecondary : AtlasColors.ink,
+              color: busy ? context.palette.textSecondary : context.palette.ink,
             ),
             decoration: InputDecoration(
               filled: true,
-              fillColor: matches ? AtlasColors.surface : AtlasColors.lilac,
+              fillColor: matches ? context.palette.surface : context.palette.lilac,
               border: edge,
               enabledBorder: edge,
               disabledBorder: edge,
               focusedBorder: matches
                   ? edge
-                  : const OutlineInputBorder(
+                  : OutlineInputBorder(
                       borderRadius: AtlasRadii.control,
-                      borderSide: BorderSide(color: AtlasColors.accentBright, width: 1.5),
+                      borderSide: BorderSide(color: context.palette.accentVivid, width: 1.5),
                     ),
             ),
           ),
@@ -199,7 +200,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             child: Text(
               s.failure?.userMessage ?? context.l10n.deleteFailed,
               key: const Key('delete.failed'),
-              style: text.bodyMedium?.copyWith(color: AtlasColors.error, fontWeight: FontWeight.w600),
+              style: text.bodyMedium?.copyWith(color: context.palette.error, fontWeight: FontWeight.w600),
             ),
           ),
         ],
@@ -225,9 +226,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     return PopScope(
       canPop: !busy,
       child: Scaffold(
-        backgroundColor: AtlasColors.background,
+        backgroundColor: context.palette.background,
         body: DecoratedBox(
-          decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+          decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
           child: SafeArea(
             bottom: false,
             child: Column(

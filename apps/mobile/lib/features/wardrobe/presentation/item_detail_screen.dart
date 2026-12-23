@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/catalog/wardrobe_labels.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/l10n/l10n.dart';
 import '../../../core/navigation/routes.dart';
@@ -40,7 +41,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
   Future<void> _delete() async {
     final confirmed = await showDialog<bool>(
       context: context,
-      barrierColor: AtlasColors.scrim,
+      barrierColor: context.palette.scrim,
       builder: (_) => LooklyConfirmDialog(
         title: context.l10n.itemDeleteTitle,
         message: context.l10n.itemDeleteMessage,
@@ -105,9 +106,9 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
     // The item mockup: no title bar, round frosted buttons over the violet
     // haze (back on the left; edit and delete on the right once loaded).
     return Scaffold(
-      backgroundColor: AtlasColors.background,
+      backgroundColor: context.palette.background,
       body: DecoratedBox(
-        decoration: const BoxDecoration(gradient: AtlasColors.homeBackdrop),
+        decoration: BoxDecoration(gradient: context.palette.homeBackdrop),
         child: SafeArea(
           bottom: false,
           child: Column(
@@ -143,7 +144,7 @@ class _ItemDetailScreenState extends ConsumerState<ItemDetailScreen> {
                         key: const Key('item.delete'),
                         glyph: LucideGlyph.trash,
                         label: context.l10n.commonDelete,
-                        color: AtlasColors.error,
+                        color: context.palette.error,
                         loading: deleting,
                         onPressed: deleting ? null : _delete,
                       ),
@@ -199,11 +200,11 @@ class _Details extends StatelessWidget {
         if (image != null)
           // The whole garment on the cut-out colour, in a wide card.
           Container(
-            decoration: const BoxDecoration(borderRadius: AtlasRadii.card, boxShadow: AtlasShadows.tile),
+            decoration: BoxDecoration(borderRadius: AtlasRadii.card, boxShadow: context.shadows.tile),
             child: ClipRRect(
               borderRadius: AtlasRadii.card,
               child: ColoredBox(
-                color: AtlasColors.cutout,
+                color: context.palette.cutout,
                 child: AspectRatio(
                   aspectRatio: 1.7,
                   child: Padding(
@@ -225,7 +226,7 @@ class _Details extends StatelessWidget {
           child: Text(
             name,
             key: const Key('item.name'),
-            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 28),
+            style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 28),
           ),
         ),
         const SizedBox(height: AtlasSpacing.sm),
@@ -234,7 +235,7 @@ class _Details extends StatelessWidget {
           runSpacing: AtlasSpacing.xs,
           children: [
             for (final c in item.colors)
-              _Pill(label: WardrobeLabels.color(c), swatch: WardrobeLabels.swatch(c) ?? AtlasColors.skeleton),
+              _Pill(label: WardrobeLabels.color(c), swatch: WardrobeLabels.swatch(c) ?? context.palette.skeleton),
             if (item.formality case final f?) _Pill(label: WardrobeLabels.formality(f)),
             for (final season in item.season) _Pill(label: WardrobeLabels.season(season)),
           ],
@@ -267,12 +268,12 @@ class _Details extends StatelessWidget {
                           ),
                           TextSpan(
                             text: WardrobeLabels.correctionValue(c.field, c.to),
-                            style: const TextStyle(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                            style: TextStyle(fontWeight: FontWeight.w800, color: context.palette.ink),
                           ),
                         ],
                       ),
                       key: const Key('item.correction'),
-                      style: text.bodyMedium?.copyWith(color: AtlasColors.textSecondary),
+                      style: text.bodyMedium?.copyWith(color: context.palette.textSecondary),
                     ),
                   ),
               ],
@@ -294,7 +295,7 @@ class _SectionTitle extends StatelessWidget {
     child: Text(
       label,
       style: Theme.of(context).textTheme.titleLarge
-          ?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink, fontSize: 20),
+          ?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink, fontSize: 20),
     ),
   );
 }
@@ -310,9 +311,9 @@ class _Pill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: AtlasSpacing.xxs + 2),
       decoration: BoxDecoration(
-        color: AtlasColors.surface,
+        color: context.palette.surface,
         borderRadius: BorderRadius.circular(AtlasRadii.pill),
-        border: Border.all(color: AtlasColors.hairline),
+        border: Border.all(color: context.palette.hairline),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -324,7 +325,7 @@ class _Pill extends StatelessWidget {
               decoration: BoxDecoration(
                 color: swatch,
                 shape: BoxShape.circle,
-                border: Border.all(color: AtlasColors.hairline),
+                border: Border.all(color: context.palette.swatchRing),
               ),
             ),
             const SizedBox(width: AtlasSpacing.xs),

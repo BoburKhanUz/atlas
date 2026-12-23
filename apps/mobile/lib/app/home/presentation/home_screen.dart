@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/catalog/outfit_labels.dart';
+import '../../../core/design/palette.dart';
 import '../../../core/design/tokens.dart';
 import '../../../core/design/typography.dart';
 import '../../../core/design/weather_visuals.dart';
@@ -108,7 +109,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final weatherKnown = ref.watch(weatherControllerProvider.select((s) => s.weather != null));
     return AtlasPage(
       title: context.l10n.homeTitle,
-      backdrop: AtlasColors.homeBackdrop,
+      backdrop: context.palette.homeBackdrop,
       header: _Header(now: _now),
       onRefresh: () => ref.read(weatherControllerProvider.notifier).refresh(),
       slivers: [
@@ -192,7 +193,7 @@ class _Header extends ConsumerWidget {
                   Text(
                     first == null ? '${greetingFor(now.hour)}!' : '${greetingFor(now.hour)}, $first!',
                     key: const Key('home.greeting'),
-                    style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+                    style: text.headlineMedium?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
                   ),
                 ],
               ),
@@ -212,16 +213,16 @@ class _Header extends ConsumerWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: AtlasColors.accentSoft,
-                    border: Border.all(color: AtlasColors.surface, width: 3),
-                    boxShadow: AtlasShadows.lift,
+                    color: context.palette.accentSoft,
+                    border: Border.all(color: context.palette.surface, width: 3),
+                    boxShadow: context.shadows.lift,
                   ),
                   child: first == null
-                      ? const LucideIcon(LucideGlyph.userRound, color: AtlasColors.accentStrong)
+                      ? LucideIcon(LucideGlyph.userRound, color: context.palette.accentStrong)
                       : Text(
                           first.characters.first.toUpperCase(),
                           style: text.titleLarge?.copyWith(
-                            color: AtlasColors.accentStrong,
+                            color: context.palette.accentStrong,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -297,8 +298,8 @@ class _TodayCard extends ConsumerWidget {
     final button = FilledButton(
       key: const Key('home.outfits'),
       style: FilledButton.styleFrom(
-        backgroundColor: AtlasColors.surface,
-        foregroundColor: AtlasColors.accent,
+        backgroundColor: context.palette.surface,
+        foregroundColor: context.palette.accent,
         minimumSize: const Size(196, 48),
         shape: const StadiumBorder(),
         textStyle: text.titleMedium?.copyWith(fontWeight: FontWeight.w800),
@@ -309,22 +310,22 @@ class _TodayCard extends ConsumerWidget {
         children: [
           Flexible(child: Text(empty ? context.l10n.wardrobeAddItem : context.l10n.homeSeeOutfit)),
           const SizedBox(width: AtlasSpacing.xs),
-          LucideIcon(empty ? LucideGlyph.camera : LucideGlyph.chevronRight, size: 22, color: AtlasColors.accent),
+          LucideIcon(empty ? LucideGlyph.camera : LucideGlyph.chevronRight, size: 22, color: context.palette.accent),
         ],
       ),
     );
     return Container(
       key: const Key('home.today'),
-      decoration: const BoxDecoration(
-        gradient: AtlasColors.violetCard,
+      decoration: BoxDecoration(
+        gradient: context.palette.violetCard,
         borderRadius: AtlasCards.shape,
-        boxShadow: AtlasShadows.glow,
+        boxShadow: context.shadows.glow,
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
           // A soft light in the top corner (the mockup's sheen).
-          const Positioned(
+          Positioned(
             top: -80,
             right: -60,
             width: 220,
@@ -332,7 +333,7 @@ class _TodayCard extends ConsumerWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: RadialGradient(colors: [AtlasColors.sheen, AtlasColors.sheenClear]),
+                gradient: RadialGradient(colors: [context.palette.sheen, context.palette.sheenClear]),
               ),
             ),
           ),
@@ -345,18 +346,18 @@ class _TodayCard extends ConsumerWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: AtlasSpacing.sm, vertical: 4),
                   decoration: BoxDecoration(
-                    color: AtlasColors.surface.withValues(alpha: 0.18),
+                    color: context.palette.surface.withValues(alpha: 0.18),
                     borderRadius: BorderRadius.circular(AtlasRadii.pill),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const SparkleCluster(size: 14, color: AtlasColors.onAccent),
+                      SparkleCluster(size: 14, color: context.palette.onAccent),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           context.l10n.homeTodayOverline,
-                          style: AtlasType.overline.copyWith(color: AtlasColors.onAccent),
+                          style: AtlasType.overline.copyWith(color: context.palette.onAccent),
                         ),
                       ),
                     ],
@@ -366,7 +367,7 @@ class _TodayCard extends ConsumerWidget {
                 Text(
                   context.l10n.homeWhatToWear,
                   style: text.headlineMedium?.copyWith(
-                    color: AtlasColors.onAccent,
+                    color: context.palette.onAccent,
                     fontWeight: FontWeight.w800,
                     fontSize: 24,
                     height: 1.15,
@@ -377,7 +378,7 @@ class _TodayCard extends ConsumerWidget {
                   Text(
                     line,
                     key: failed ? const Key('home.today.failed') : null,
-                    style: text.bodyLarge?.copyWith(color: AtlasColors.onInkMuted),
+                    style: text.bodyLarge?.copyWith(color: context.palette.onInkMuted),
                   ),
                 ],
                 if (stage == null) ...[
@@ -396,9 +397,9 @@ class _TodayCard extends ConsumerWidget {
                           bottom: 0,
                           child: Center(
                             child: DecoratedBox(
-                              decoration: const BoxDecoration(
-                                borderRadius: BorderRadius.all(Radius.circular(AtlasRadii.pill)),
-                                boxShadow: AtlasShadows.lift,
+                              decoration: BoxDecoration(
+                                borderRadius: const BorderRadius.all(Radius.circular(AtlasRadii.pill)),
+                                boxShadow: context.shadows.lift,
                               ),
                               child: button,
                             ),
@@ -429,16 +430,16 @@ class _Platform extends StatelessWidget {
     // the clothes keep their size on a narrow phone, within 150–210 (a
     // tablet does not get a giant stage).
     return LayoutBuilder(
-      builder: (context, box) => SizedBox(height: (box.maxWidth / 1.65).clamp(150.0, 210.0), child: _stage()),
+      builder: (context, box) => SizedBox(height: (box.maxWidth / 1.65).clamp(150.0, 210.0), child: _stage(context)),
     );
   }
 
-  Widget _stage() {
+  Widget _stage(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: AtlasColors.cutout,
         borderRadius: BorderRadius.circular(AtlasCards.inner),
-        border: Border.all(color: AtlasColors.surface.withValues(alpha: 0.6), width: 2),
+        border: Border.all(color: context.palette.glassEdge.withValues(alpha: 0.6), width: 2),
       ),
       clipBehavior: Clip.antiAlias,
       child: Stack(
@@ -453,6 +454,8 @@ class _Platform extends StatelessWidget {
             height: 32,
             child: DecoratedBox(
               decoration: ShapeDecoration(
+                // The stage stays light in both looks (the photos' own
+                // backdrop): so do its podium's rim and shade.
                 color: AtlasColors.cutout,
                 shape: OvalBorder(side: BorderSide(color: AtlasColors.hairline, width: 1.5)),
                 shadows: AtlasShadows.podium,
@@ -482,7 +485,7 @@ class _Sparkles extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Opacity(opacity: 0.9, child: SparkleCluster(size: 40, color: AtlasColors.onAccent));
+    return Opacity(opacity: 0.9, child: SparkleCluster(size: 40, color: context.palette.onAccent));
   }
 }
 
@@ -535,7 +538,7 @@ class _WeatherTile extends ConsumerWidget {
                     semanticsLabel: spokenTemperature(w.temperature),
                     style: text.displaySmall?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: AtlasColors.ink,
+                      color: context.palette.ink,
                       fontSize: 34,
                       letterSpacing: -1,
                       height: 1,
@@ -552,7 +555,7 @@ class _WeatherTile extends ConsumerWidget {
             Text(
               context.l10n.homeStale,
               key: const Key('weather.stale'),
-              style: text.bodySmall?.copyWith(color: AtlasColors.warning),
+              style: text.bodySmall?.copyWith(color: context.palette.warning),
             ),
           if (inRow) const Spacer(),
           const SizedBox(height: AtlasSpacing.xs),
@@ -560,18 +563,18 @@ class _WeatherTile extends ConsumerWidget {
             key: const Key('home.weather.tip'),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: AtlasColors.accentSoft,
+              color: context.palette.accentSoft,
               borderRadius: BorderRadius.circular(AtlasRadii.pill),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const LucideIcon(LucideGlyph.shirt, size: 14, color: AtlasColors.accentStrong),
+                LucideIcon(LucideGlyph.shirt, size: 14, color: context.palette.accentStrong),
                 const SizedBox(width: 4),
                 Flexible(
                   child: Text(
                     weatherTip(w.temperature, w.precipitationProbability),
-                    style: text.labelSmall?.copyWith(color: AtlasColors.accentStrong, fontWeight: FontWeight.w700),
+                    style: text.labelSmall?.copyWith(color: context.palette.accentStrong, fontWeight: FontWeight.w700),
                     maxLines: 2,
                   ),
                 ),
@@ -610,7 +613,7 @@ class _WardrobeTile extends ConsumerWidget {
           Text(
             context.l10n.wardrobeMine,
             key: const Key('home.wardrobe.title'),
-            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: AtlasColors.ink),
+            style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: context.palette.ink),
           ),
           const SizedBox(height: AtlasSpacing.xs),
           Row(
@@ -625,7 +628,7 @@ class _WardrobeTile extends ConsumerWidget {
                     count == null ? '…' : (overview!.more ? '$count+' : '$count'),
                     style: text.displaySmall?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: AtlasColors.accent,
+                      color: context.palette.accent,
                       fontSize: 36,
                       letterSpacing: -1,
                     ),
@@ -639,7 +642,7 @@ class _WardrobeTile extends ConsumerWidget {
           if (thumbs.isNotEmpty) _Thumbnails(images: thumbs),
           if (failed) ...[
             const SizedBox(height: AtlasSpacing.xs),
-            Text(context.l10n.homeWardrobeFailed, style: text.bodySmall?.copyWith(color: AtlasColors.error)),
+            Text(context.l10n.homeWardrobeFailed, style: text.bodySmall?.copyWith(color: context.palette.error)),
             const SizedBox(height: AtlasSpacing.xs),
             // Full width and without an icon: the tile beside the weather is
             // narrow, and each word stays whole.
@@ -687,9 +690,9 @@ class _Thumbnails extends StatelessWidget {
                 child: i < images.length
                     ? DecoratedBox(
                         decoration: BoxDecoration(
-                          color: AtlasColors.cutout,
+                          color: context.palette.cutout,
                           borderRadius: BorderRadius.circular(AtlasRadii.md),
-                          border: Border.all(color: AtlasColors.hairline),
+                          border: Border.all(color: context.palette.hairline),
                         ),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(AtlasRadii.md - 1),
@@ -728,7 +731,7 @@ class _Occasions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final text = Theme.of(context).textTheme;
     final chosen = ref.watch(generateControllerProvider.select((s) => s.occasion));
-    final labelStyle = text.labelSmall?.copyWith(color: AtlasColors.ink, fontWeight: FontWeight.w700);
+    final labelStyle = text.labelSmall?.copyWith(color: context.palette.ink, fontWeight: FontWeight.w700);
     // Every chip as wide as the widest label needs: one size for all.
     final scaler = MediaQuery.textScalerOf(context);
     final widest = [
@@ -747,10 +750,10 @@ class _Occasions extends ConsumerWidget {
       return SizedBox(
         width: width,
         child: Material(
-          color: selected ? AtlasColors.accentSoft : AtlasColors.lilac.withValues(alpha: 0.7),
+          color: selected ? context.palette.accentSoft : context.palette.lilac.withValues(alpha: 0.7),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(AtlasCards.inner),
-            side: BorderSide(color: selected ? AtlasColors.accentBright : AtlasColors.surface, width: 1.5),
+            side: BorderSide(color: selected ? context.palette.accentVivid : context.palette.surface, width: 1.5),
           ),
           child: InkWell(
             key: Key('home.occasion.$o'),
@@ -811,10 +814,10 @@ class _StylistCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(colors: [AtlasColors.lilac, AtlasColors.surface]),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [context.palette.lilac, context.palette.surface]),
         borderRadius: AtlasCards.shape,
-        boxShadow: AtlasShadows.tile,
+        boxShadow: context.shadows.tile,
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -837,7 +840,7 @@ class _StylistCard extends StatelessWidget {
                         context.l10n.homeAskStylist,
                         style: text.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
-                          color: AtlasColors.ink,
+                          color: context.palette.ink,
                           height: 1.2,
                         ),
                       ),
@@ -850,8 +853,8 @@ class _StylistCard extends StatelessWidget {
                 Container(
                   width: 40,
                   height: 40,
-                  decoration: const BoxDecoration(gradient: AtlasColors.violetCard, shape: BoxShape.circle),
-                  child: const Center(child: LucideIcon(LucideGlyph.arrowRight, color: AtlasColors.onAccent, size: 20)),
+                  decoration: BoxDecoration(gradient: context.palette.violetCard, shape: BoxShape.circle),
+                  child: Center(child: LucideIcon(LucideGlyph.arrowRight, color: context.palette.onAccent, size: 20)),
                 ),
               ],
             ),

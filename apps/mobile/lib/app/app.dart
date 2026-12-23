@@ -1,7 +1,11 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/design/palette.dart';
 import '../core/design/theme.dart';
+import '../core/design/theme_preference.dart';
+import '../core/design/tokens.dart';
 import '../core/l10n/l10n.dart';
 import '../core/l10n/language_rebuild.dart';
 import '../core/language/providers.dart';
@@ -28,15 +32,23 @@ class AtlasApp extends ConsumerWidget {
       supportedLocales: AppLocalizations.supportedLocales,
       localizationsDelegates: const [AppLocalizations.delegate, ...GlobalMaterialLocalizations.delegates],
       theme: AtlasTheme.light(),
-      themeMode: ThemeMode.light,
+      darkTheme: AtlasTheme.dark(),
+      // The phone's appearance unless the user chose a look in the profile.
+      themeMode: ref.watch(themePreferenceProvider).mode,
+      // The look switches at once: the palette is not cross-faded.
+      themeAnimationStyle: AnimationStyle.noAnimation,
       routerConfig: ref.watch(routerProvider),
       builder: (context, child) {
-        // Respect the user's text size, but cap it so layouts stay usable.
+        // Respect the user's text size up to twice the normal size (the main
+        // screens are built and tested for it, M4).
         final media = MediaQuery.of(context);
-        return MediaQuery(
-          data: media.copyWith(textScaler: media.textScaler.clamp(maxScaleFactor: 1.6)),
-          // Every screen follows a language change at once (docs/plan/M3.md).
-          child: LanguageRebuild(child: child!),
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: AtlasTheme.overlayOf(context.palette),
+          child: MediaQuery(
+            data: media.copyWith(textScaler: media.textScaler.clamp(maxScaleFactor: kAtlasMaxTextScale)),
+            // Every screen follows a language change at once (docs/plan/M3.md).
+            child: LanguageRebuild(child: child!),
+          ),
         );
       },
     );
