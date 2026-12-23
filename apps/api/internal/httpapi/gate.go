@@ -244,9 +244,15 @@ var routes = map[string]routeRule{
 	"GET /api/v1/app/landing":                   {access: public, versionExempt: true, maintenanceExempt: true}, // the website's store links
 
 	// Premium (B11). The app's subscription routes are the app's; the
-	// billing routes are the website's (the cookies only: the handlers
-	// refuse the app) and the payment callbacks the providers', which no
-	// app version or maintenance concerns. Each callback checks its
+	// billing routes are the website's (the handlers refuse the app) and
+	// the payment callbacks the providers', which no app version concerns.
+	// Maintenance stops the app's requests only; the checkout is not
+	// exempt, so a request that says it is the app's is stopped there like
+	// any other app request (and refused by the handler otherwise). The
+	// providers' callbacks and the store notifications stay exempt whatever
+	// headers they carry, so that a payment made before maintenance is
+	// recorded during it, and so do the plans and the order read, so that a
+	// buyer who has paid sees the order. Each callback checks its
 	// provider's signature or key itself.
 	"GET /api/v1/subscription":          {},
 	"POST /api/v1/subscription/trial":   {},
@@ -254,7 +260,7 @@ var routes = map[string]routeRule{
 	"POST /api/v1/subscription/apple":   {body: ApplePurchaseBody},
 	"POST /api/v1/subscription/restore": {body: RestorePurchasesBody, bodyLimit: RestoreBodyLimit},
 	"GET /api/v1/billing/plans":         {access: public, versionExempt: true, maintenanceExempt: true},
-	"POST /api/v1/billing/checkout":     {body: CheckoutBody, versionExempt: true, maintenanceExempt: true},
+	"POST /api/v1/billing/checkout":     {body: CheckoutBody, versionExempt: true},
 	"GET /api/v1/billing/orders/{id}":   {itemID: true, versionExempt: true, maintenanceExempt: true},
 	clickPrepareRoute:                   {access: public, versionExempt: true, maintenanceExempt: true},
 	clickCompleteRoute:                  {access: public, versionExempt: true, maintenanceExempt: true},

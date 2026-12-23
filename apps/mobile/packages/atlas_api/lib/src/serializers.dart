@@ -24,17 +24,12 @@ import 'package:atlas_api/src/model/app_landing_response.dart';
 import 'package:atlas_api/src/model/app_maintenance.dart';
 import 'package:atlas_api/src/model/app_support_response.dart';
 import 'package:atlas_api/src/model/app_version_response.dart';
-import 'package:atlas_api/src/model/apple_notification_request.dart';
 import 'package:atlas_api/src/model/apple_purchase_request.dart';
 import 'package:atlas_api/src/model/auth_response.dart';
-import 'package:atlas_api/src/model/billing_plans_response.dart';
 import 'package:atlas_api/src/model/calendar_day.dart';
 import 'package:atlas_api/src/model/calendar_day_request.dart';
 import 'package:atlas_api/src/model/calendar_day_response.dart';
 import 'package:atlas_api/src/model/calendar_response.dart';
-import 'package:atlas_api/src/model/checkout_request.dart';
-import 'package:atlas_api/src/model/checkout_response.dart';
-import 'package:atlas_api/src/model/click_callback_response.dart';
 import 'package:atlas_api/src/model/client_error_report.dart';
 import 'package:atlas_api/src/model/client_errors_request.dart';
 import 'package:atlas_api/src/model/color_analysis_response.dart';
@@ -51,6 +46,7 @@ import 'package:atlas_api/src/model/conversation_response.dart';
 import 'package:atlas_api/src/model/conversation_response_conversation.dart';
 import 'package:atlas_api/src/model/correction_log_entry.dart';
 import 'package:atlas_api/src/model/email_code_response.dart';
+import 'package:atlas_api/src/model/entitlement_source.dart';
 import 'package:atlas_api/src/model/error_response.dart';
 import 'package:atlas_api/src/model/error_response_details_inner.dart';
 import 'package:atlas_api/src/model/google_purchase_request.dart';
@@ -101,12 +97,6 @@ import 'package:atlas_api/src/model/password_change_request.dart';
 import 'package:atlas_api/src/model/password_forgot_request.dart';
 import 'package:atlas_api/src/model/password_reset_code_request.dart';
 import 'package:atlas_api/src/model/password_reset_request.dart';
-import 'package:atlas_api/src/model/payme_request.dart';
-import 'package:atlas_api/src/model/payme_response.dart';
-import 'package:atlas_api/src/model/payme_response_error.dart';
-import 'package:atlas_api/src/model/payme_response_error_message.dart';
-import 'package:atlas_api/src/model/payment_order.dart';
-import 'package:atlas_api/src/model/payment_order_response.dart';
 import 'package:atlas_api/src/model/phone_code_request.dart';
 import 'package:atlas_api/src/model/phone_code_response.dart';
 import 'package:atlas_api/src/model/phone_link_response.dart';
@@ -123,8 +113,6 @@ import 'package:atlas_api/src/model/profile_preferences.dart';
 import 'package:atlas_api/src/model/profile_response.dart';
 import 'package:atlas_api/src/model/profile_row.dart';
 import 'package:atlas_api/src/model/profile_user.dart';
-import 'package:atlas_api/src/model/pub_sub_push_request.dart';
-import 'package:atlas_api/src/model/pub_sub_push_request_message.dart';
 import 'package:atlas_api/src/model/register_code_request.dart';
 import 'package:atlas_api/src/model/register_request.dart';
 import 'package:atlas_api/src/model/restore_purchase.dart';
@@ -145,7 +133,6 @@ import 'package:atlas_api/src/model/subscription_entitlement.dart';
 import 'package:atlas_api/src/model/subscription_limits.dart';
 import 'package:atlas_api/src/model/subscription_plan.dart';
 import 'package:atlas_api/src/model/subscription_response.dart';
-import 'package:atlas_api/src/model/subscription_source.dart';
 import 'package:atlas_api/src/model/subscription_state.dart';
 import 'package:atlas_api/src/model/wardrobe_item.dart';
 import 'package:atlas_api/src/model/wardrobe_item_patch_request.dart';
@@ -169,7 +156,6 @@ import 'package:atlas_api/src/model/weather_query.dart';
 import 'package:atlas_api/src/model/weather_response.dart';
 import 'package:atlas_api/src/model/weather_response_weather.dart';
 import 'package:atlas_api/src/model/web_auth_response.dart';
-import 'package:atlas_api/src/model/webhook_error.dart';
 
 part 'serializers.g.dart';
 
@@ -184,17 +170,12 @@ part 'serializers.g.dart';
   AppMaintenance,
   AppSupportResponse,
   AppVersionResponse,
-  AppleNotificationRequest,
   ApplePurchaseRequest,
   AuthResponse,
-  BillingPlansResponse,
   CalendarDay,
   CalendarDayRequest,
   CalendarDayResponse,
   CalendarResponse,
-  CheckoutRequest,
-  CheckoutResponse,
-  ClickCallbackResponse,
   ClientErrorReport,
   ClientErrorsRequest,
   ColorAnalysisResponse,
@@ -211,6 +192,7 @@ part 'serializers.g.dart';
   ConversationResponseConversation,
   CorrectionLogEntry,
   EmailCodeResponse,
+  EntitlementSource,
   ErrorResponse,
   ErrorResponseDetailsInner,
   GooglePurchaseRequest,
@@ -261,12 +243,6 @@ part 'serializers.g.dart';
   PasswordForgotRequest,
   PasswordResetCodeRequest,
   PasswordResetRequest,
-  PaymeRequest,
-  PaymeResponse,
-  PaymeResponseError,
-  PaymeResponseErrorMessage,
-  PaymentOrder,
-  PaymentOrderResponse,
   PhoneCodeRequest,
   PhoneCodeResponse,
   PhoneLinkResponse,
@@ -283,8 +259,6 @@ part 'serializers.g.dart';
   ProfileResponse,
   ProfileRow,
   ProfileUser,
-  PubSubPushRequest,
-  PubSubPushRequestMessage,
   RegisterCodeRequest,
   RegisterRequest,
   RestorePurchase,
@@ -305,7 +279,6 @@ part 'serializers.g.dart';
   SubscriptionLimits,
   SubscriptionPlan,
   SubscriptionResponse,
-  SubscriptionSource,
   SubscriptionState,
   WardrobeItem,
   WardrobeItemPatchRequest,
@@ -329,7 +302,6 @@ part 'serializers.g.dart';
   WeatherResponse,
   WeatherResponseWeather,
   WebAuthResponse,
-  WebhookError,
 ])
 Serializers serializers =
     (_$serializers.toBuilder()

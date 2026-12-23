@@ -105,6 +105,9 @@ func (s *SettingsService) save(ctx context.Context, who Identity, values map[str
 			if refusal := policyRefusal(stored, values, s.service.now()); refusal != nil {
 				return refusal
 			}
+			if refusal := billingRefusal(stored, values); refusal != nil {
+				return refusal
+			}
 		}
 		for _, key := range keys {
 			before, had := old[key]

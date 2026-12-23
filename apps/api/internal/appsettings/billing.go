@@ -4,6 +4,9 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+
+	"lookly/internal/ai"
+	"lookly/internal/quota"
 )
 
 // Premium subscriptions (B11, docs/plan/B11.md; owner decisions of
@@ -83,13 +86,23 @@ const (
 // Premium gets the limits before the 2026-12-19 cut.
 var (
 	defaultLimits = map[Tier]map[string]int{
-		TierFree:    {LimitStylistChat: 10, LimitOutfitExplanation: 10, LimitClothingAnalysis: 30, LimitColorAnalysis: 10},
+		TierFree:    OwnLimits(),
 		TierPremium: {LimitStylistChat: 50, LimitOutfitExplanation: 30, LimitClothingAnalysis: 50, LimitColorAnalysis: 10},
 	}
 	defaultPremiumOnly = map[string]bool{
 		PremiumColorProfile: true, PremiumWardrobeInsights: true, PremiumUnlimitedWardrobe: true, PremiumCalendar: false,
 	}
 )
+
+// OwnLimits are the server's own daily limits (package quota's, which hold
+// while payments are off): the free tier's defaults, defined once there.
+func OwnLimits() map[string]int {
+	out := make(map[string]int, len(LimitKinds))
+	for _, kind := range LimitKinds {
+		out[kind], _ = quota.Limit(ai.Feature(kind))
+	}
+	return out
+}
 
 // DefaultFreeWardrobeItems is the free wardrobe's limit by default.
 const DefaultFreeWardrobeItems = 100

@@ -9222,6 +9222,16 @@
           }
         }
       },
+      "EntitlementSource": {
+        "type": "string",
+        "enum": [
+          "trial",
+          "website",
+          "google_play",
+          "app_store"
+        ],
+        "description": "What gave the Premium, as the app sees it: the free trial, a payment on the website (the app is not told how it was paid), or a store subscription."
+      },
       "SubscriptionEntitlement": {
         "type": "object",
         "additionalProperties": false,
@@ -9261,7 +9271,7 @@
           "source": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/SubscriptionSource"
+                "$ref": "#/components/schemas/EntitlementSource"
               },
               {
                 "type": "null"
@@ -9442,7 +9452,8 @@
         "additionalProperties": false,
         "required": [
           "subscription",
-          "restored"
+          "restored",
+          "skipped"
         ],
         "properties": {
           "subscription": {
@@ -9451,7 +9462,12 @@
           "restored": {
             "type": "integer",
             "minimum": 0,
-            "description": "Purchases that hold Premium now."
+            "description": "Purchases verified and applied (a refunded or ended one is applied too: the entitlement says what it gives)."
+          },
+          "skipped": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Purchases skipped: not valid, or another Lookly account's."
           }
         }
       },
@@ -22833,9 +22849,10 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE | PAYMENT_UNAVAILABLE (PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
+            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off; PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
             "x-error-codes": [
               "MAINTENANCE",
+              "FEATURE_DISABLED",
               "PAYMENT_UNAVAILABLE"
             ],
             "headers": {
@@ -23022,9 +23039,10 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE | PAYMENT_UNAVAILABLE (PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
+            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off; PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
             "x-error-codes": [
               "MAINTENANCE",
+              "FEATURE_DISABLED",
               "PAYMENT_UNAVAILABLE"
             ],
             "headers": {
@@ -23054,7 +23072,7 @@
           }
         ],
         "summary": "Restore the store purchases on this phone",
-        "description": "Up to 10 purchases from the store (Android: productId and purchaseToken; iOS: signedTransaction), each verified as on purchase. One that fails is refused with its code and nothing after it is applied.",
+        "description": "Up to 10 purchases from the store (Android: productId and purchaseToken; iOS: signedTransaction), each verified as on purchase and applied on its own: one that is not valid or belongs to another Lookly account is skipped and counted, the rest are applied. Each purchase counts as one of the 30 store submissions an hour; when the limit is reached the restore ends with RATE_LIMITED and the purchases applied before it stay applied.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -23211,9 +23229,10 @@
                 }
               }
             },
-            "description": "Error. code: MAINTENANCE | PAYMENT_UNAVAILABLE (PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
+            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off; PAYMENT_UNAVAILABLE: the store is not configured on the server or did not answer)",
             "x-error-codes": [
               "MAINTENANCE",
+              "FEATURE_DISABLED",
               "PAYMENT_UNAVAILABLE"
             ],
             "headers": {
@@ -23236,7 +23255,7 @@
         ],
         "security": [],
         "summary": "What the website sells: prices, trial, Premium features, payment ways",
-        "description": "Public; never cached (the owner's changes show at once). Not used by the mobile app.",
+        "description": "Public, for the website; never cached (the owner's changes show at once). A mobile client (X-Atlas-Client: mobile) or a bearer token is refused with FORBIDDEN: the apps sell only through their stores.",
         "responses": {
           "200": {
             "content": {
@@ -23247,6 +23266,19 @@
               }
             },
             "description": "The plans"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: FORBIDDEN (a mobile client or a bearer token)",
+            "x-error-codes": [
+              "FORBIDDEN"
+            ]
           },
           "500": {
             "content": {
@@ -23395,11 +23427,20 @@
                 }
               }
             },
-            "description": "Error. code: FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off; PAYMENT_UNAVAILABLE: the provider is not configured)",
+            "description": "Error. code: MAINTENANCE | FEATURE_DISABLED | PAYMENT_UNAVAILABLE (FEATURE_DISABLED: payments are off; PAYMENT_UNAVAILABLE: the provider is not configured)",
             "x-error-codes": [
+              "MAINTENANCE",
               "FEATURE_DISABLED",
               "PAYMENT_UNAVAILABLE"
-            ]
+            ],
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }

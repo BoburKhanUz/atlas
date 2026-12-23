@@ -14,12 +14,15 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"lookly/internal/ai"
 	"lookly/internal/contracttest"
@@ -215,6 +218,153 @@ func TestWhilePaymentsAreOffNothingChanges(t *testing.T) {
 	}
 }
 
+// Payments switched off while users hold Premium (owner decision,
+// 2026-12-23): a paid Premium, and a trial still running, are kept until
+// their end, with Premium's limits; everyone else has the server's own
+// limits and nothing locked. No new payment, trial or store purchase is
+// taken; a payment the provider was already taking when the switch went off
+// is still recorded.
+func TestSwitchingPaymentsOffKeepsPaidPremiumToItsEnd(t *testing.T) {
+	t.Parallel()
+	google := storestest.NewGoogle(t)
+	a := newAPI(t, apiOptions{google: google})
+	token := a.premiumAdmin()
+	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(10, 10, 10, 2), "premium": tierLimits(50, 30, 20, 12), "freeWardrobeItems": 100}), http.StatusOK, "")
+	a.paymentsOn(token)
+	paidUser, trialUser, freeUser, payingUser := a.mobileRegister(nil), a.mobileRegister(nil), a.mobileRegister(nil), a.mobileRegister(nil)
+
+	// Bought on the website with Click.
+	order := a.checkout(a.webOf(paidUser), "monthly", "click").body["order"].(map[string]any)["id"].(string)
+	prepared := a.click(clickPrepare, clickForm("0", "3001", order, "", "49000.00", "0", testClickSecret))
+	clickError(t, a.click(clickDone, clickForm("1", "3001", order, strconv.FormatFloat(prepared.body["merchant_prepare_id"].(float64), 'f', 0, 64), "49000.00", "0", testClickSecret)), 0)
+	a.is(a.startTrial(trialUser), http.StatusCreated, "")
+	// Being paid at Click when the switch goes off.
+	paying := a.checkout(a.webOf(payingUser), "monthly", "click").body["order"].(map[string]any)["id"].(string)
+	payingPrepared := a.click(clickPrepare, clickForm("0", "3002", paying, "", "49000.00", "0", testClickSecret))
+	clickError(t, payingPrepared, 0)
+	// Orders made but not yet paid.
+	notStarted := a.checkout(a.webOf(freeUser), "monthly", "click").body["order"].(map[string]any)["id"].(string)
+	paymeOrder := a.checkout(a.webOf(freeUser), "monthly", "payme").body["order"].(map[string]any)["id"].(string)
+
+	a.is(a.putPayments(token, "switch", map[string]any{"enabled": false}), http.StatusOK, "")
+
+	for who, m := range map[string]mobileSession{"the paid user": paidUser, "the trial user": trialUser} {
+		e := a.entitlement(m)
+		if e["paymentsEnabled"] != false || e["tier"] != "premium" || e["limits"].(map[string]any)["wardrobeItems"] != nil {
+			t.Errorf("%s after the switch went off: %v", who, e)
+		}
+		// Premium's limits, but never below the server's own (which hold
+		// for everyone else now): clothing analysis is the server's 30.
+		if got := compactJSON(t, e["limits"]); got != `{"clothingAnalysis":30,"colorAnalysis":12,"outfitExplanation":30,"stylistChat":50,"wardrobeItems":null}` {
+			t.Errorf("%s's limits after the switch went off: %s", who, got)
+		}
+		sameStrings(t, who+"'s locked features", e["lockedFeatures"])
+		a.is(a.do(call{method: http.MethodGet, path: "/api/v1/color-profile", mobile: true, bearer: m.accessToken}), http.StatusOK, "")
+	}
+	colorLimit := func(user string) any {
+		t.Helper()
+		for _, u := range a.adminCard(token, user).body["aiUse"].([]any) {
+			if use := u.(map[string]any); use["feature"] == "color_analysis" {
+				return use["dailyLimit"]
+			}
+		}
+		return nil
+	}
+	if got := colorLimit(a.userID(paidUser.email)); got != 12.0 {
+		t.Errorf("the paid user's colour limit after the switch went off: %v, want Premium's 12", got)
+	}
+	ownColour, _ := quota.Limit(ai.ColorAnalysis)
+	e := a.entitlement(freeUser)
+	if e["tier"] != "free" || e["trialAvailable"] != false || e["limits"].(map[string]any)["colorAnalysis"] != float64(ownColour) || e["limits"].(map[string]any)["wardrobeItems"] != nil {
+		t.Errorf("a free user after the switch went off: %v", e)
+	}
+	sameStrings(t, "a free user's locked features", e["lockedFeatures"])
+	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/color-profile", mobile: true, bearer: freeUser.accessToken}), http.StatusOK, "")
+	if got := colorLimit(a.userID(freeUser.email)); got != float64(ownColour) {
+		t.Errorf("a free user's colour limit after the switch went off: %v, want the server's %d", got, ownColour)
+	}
+
+	// Nothing new is taken.
+	a.is(a.startTrial(freeUser), http.StatusServiceUnavailable, "FEATURE_DISABLED")
+	a.is(a.checkout(a.webOf(freeUser), "monthly", "click"), http.StatusServiceUnavailable, "FEATURE_DISABLED")
+	clickError(t, a.click(clickPrepare, clickForm("0", "3003", notStarted, "", "49000.00", "0", testClickSecret)), -9)
+	paymeCode(t, a.payme(paymeAuth(testPaymeKey), "CheckPerformTransaction", map[string]any{"amount": 4900000, "account": map[string]any{"order_id": paymeOrder}}), -31052)
+	paymeCode(t, a.payme(paymeAuth(testPaymeKey), "CreateTransaction", map[string]any{"id": "pm-off", "time": time.Now().UnixMilli(), "amount": 4900000, "account": map[string]any{"order_id": paymeOrder}}), -31052)
+	account := a.entitlement(freeUser)["storeAccountToken"].(string)
+	google.SetSubscription(testBundleID, "gp-off", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", account, time.Now().Add(-time.Minute), time.Now().AddDate(0, 1, 0), true))
+	a.is(a.do(call{path: "/api/v1/subscription/google", mobile: true, bearer: freeUser.accessToken, body: map[string]any{"productId": "premium", "purchaseToken": "gp-off"}}), http.StatusServiceUnavailable, "FEATURE_DISABLED")
+	a.is(a.do(call{path: "/api/v1/subscription/restore", mobile: true, bearer: freeUser.accessToken, body: map[string]any{
+		"platform": "android", "purchases": []any{map[string]any{"productId": "premium", "purchaseToken": "gp-off"}},
+	}}), http.StatusServiceUnavailable, "FEATURE_DISABLED")
+	if e := a.entitlement(freeUser); e["tier"] != "free" {
+		t.Errorf("a free user got Premium while the switch is off: %v", e)
+	}
+	// The payment Click was already taking is recorded.
+	clickError(t, a.click(clickDone, clickForm("1", "3002", paying, strconv.FormatFloat(payingPrepared.body["merchant_prepare_id"].(float64), 'f', 0, 64), "49000.00", "0", testClickSecret)), 0)
+	if e := a.entitlement(payingUser); e["tier"] != "premium" {
+		t.Errorf("a payment taken as the switch went off: %v", e)
+	}
+
+	// At the paid period's end the user is free, with the server's limits.
+	a.exec(`UPDATE "Subscription" SET "startsAt" = now() - interval '40 days', "endsAt" = now() - interval '1 day' WHERE "userId" = $1`, a.userID(paidUser.email))
+	if e := a.entitlement(paidUser); e["tier"] != "free" || e["limits"].(map[string]any)["colorAnalysis"] != float64(ownColour) {
+		t.Errorf("the paid user after the period ended: %v", e)
+	}
+}
+
+// websitePayments finds what names the website's payments.
+var websitePayments = regexp.MustCompile(`(?i)tiyin|paymentUrl|\bclick\b|\bpayme\b`)
+
+// The app is never told of the website's payments (store rules): no answer
+// the app can get names a price in tiyin, a payment page or the website's
+// payment ways, also for a user who paid on the website; and the website's
+// plans are refused to the app and to a bearer token.
+func TestTheAppIsNeverToldOfWebsitePayments(t *testing.T) {
+	t.Parallel()
+	google, chain := storestest.NewGoogle(t), storestest.NewAppleChain(t, storestest.Options{})
+	a := newAPI(t, apiOptions{google: google, apple: chain})
+	a.paymentsOn(a.premiumAdmin())
+	m := a.mobileRegister(nil)
+	// Paid on the website with Click.
+	order := a.checkout(a.webOf(m), "monthly", "click").body["order"].(map[string]any)["id"].(string)
+	prepared := a.click(clickPrepare, clickForm("0", "4001", order, "", "49000.00", "0", testClickSecret))
+	clickError(t, a.click(clickDone, clickForm("1", "4001", order, strconv.FormatFloat(prepared.body["merchant_prepare_id"].(float64), 'f', 0, 64), "49000.00", "0", testClickSecret)), 0)
+	fresh := a.mobileRegister(nil)
+
+	answers := map[string]answer{
+		"the paid user's subscription": a.do(call{method: http.MethodGet, path: "/api/v1/subscription", mobile: true, bearer: m.accessToken}),
+		"a new user's subscription":    a.do(call{method: http.MethodGet, path: "/api/v1/subscription", mobile: true, bearer: fresh.accessToken}),
+		"a trial":                      a.startTrial(fresh),
+		"a trial refused":              a.startTrial(m),
+		"a google purchase":            a.do(call{path: "/api/v1/subscription/google", mobile: true, bearer: fresh.accessToken, body: map[string]any{"productId": "premium", "purchaseToken": "gp-none"}}),
+		"an apple purchase":            a.do(call{path: "/api/v1/subscription/apple", mobile: true, bearer: fresh.accessToken, body: map[string]any{"signedTransaction": "not.a.jws"}}),
+		"a restore": a.do(call{path: "/api/v1/subscription/restore", mobile: true, bearer: m.accessToken, body: map[string]any{
+			"platform": "android", "purchases": []any{map[string]any{"productId": "premium", "purchaseToken": "gp-none"}},
+		}}),
+		"the plans, asked by the app":     a.do(call{method: http.MethodGet, path: "/api/v1/billing/plans", mobile: true}),
+		"the plans, with the app's token": a.do(call{method: http.MethodGet, path: "/api/v1/billing/plans", mobile: true, bearer: m.accessToken}),
+		"the plans, with a bearer token":  a.do(call{method: http.MethodGet, path: "/api/v1/billing/plans", bearer: m.accessToken}),
+	}
+	for what, got := range answers {
+		if got.status == http.StatusInternalServerError {
+			t.Errorf("%s: %d %s", what, got.status, got.raw)
+		}
+		// "payme" as a word: paymentsEnabled is the app's.
+		if word := websitePayments.FindString(string(got.raw)); word != "" {
+			t.Errorf("%s names %q: %s", what, word, got.raw)
+		}
+	}
+	for _, what := range []string{"the plans, asked by the app", "the plans, with the app's token", "the plans, with a bearer token"} {
+		a.is(answers[what], http.StatusForbidden, "FORBIDDEN")
+	}
+	if e := answers["the paid user's subscription"].body["subscription"].(map[string]any); e["tier"] != "premium" || e["source"] != "website" {
+		t.Errorf("the paid user's subscription: %v", e)
+	}
+	// The website, signed in or not, is served.
+	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/billing/plans"}), http.StatusOK, "")
+	a.is(a.do(call{method: http.MethodGet, path: "/api/v1/billing/plans", cookies: webCookies(a.webOf(m))}), http.StatusOK, "")
+}
+
 // --- the admin panel ---
 
 // The admin panel's page: the settings as saved, the payment ways the
@@ -246,6 +396,9 @@ func TestTheAdminSeesAndChangesThePayments(t *testing.T) {
 	a.is(a.putPayments(token, "prices", map[string]any{"monthlyTiyin": 50_000, "yearlyTiyin": yearlyTiyin}), http.StatusBadRequest, "VALIDATION_ERROR")
 	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(0, 1, 1, 1), "premium": tierLimits(1, 1, 1, 1), "freeWardrobeItems": 100}), http.StatusBadRequest, "VALIDATION_ERROR")
 	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(1, 1, 1, 1), "premium": tierLimits(1, 1, 1, 1), "freeWardrobeItems": 5}), http.StatusBadRequest, "VALIDATION_ERROR")
+	// Premium never gives less than the free tier: the member is named.
+	a.refused(a.putPayments(token, "limits", map[string]any{"free": tierLimits(10, 20, 8, 3), "premium": tierLimits(9, 40, 70, 12), "freeWardrobeItems": 100}),
+		"premium.stylistChat", "Premium chegarasi bepul chegaradan kam bo‘lmasin (kamida 10).")
 
 	a.paymentsOn(token)
 	a.is(a.putPayments(token, "limits", map[string]any{"free": tierLimits(5, 20, 8, 3), "premium": tierLimits(60, 40, 70, 12), "freeWardrobeItems": 120}), http.StatusOK, "")
@@ -456,21 +609,39 @@ func TestConcurrentUploadsDoNotOverfillAFreeWardrobe(t *testing.T) {
 	token := w.premiumAdmin()
 	w.paymentsOn(token)
 	w.is(w.putPayments(token, "limits", map[string]any{"free": tierLimits(10, 30, 10, 10), "premium": tierLimits(50, 30, 50, 10), "freeWardrobeItems": 10}), http.StatusOK, "")
-	w.fill(w.user, 9)
+	w.fill(w.user, 8)
 	good := picture(t, whiteShirt)
+	// A pool of exactly as many connections as uploads at once: the tier's
+	// limit must not need a second connection while the upload holds its
+	// transaction (it would wait for a connection that never comes).
+	uploadsOn := func(conns int32) *wardrobe.Uploads {
+		cfg := w.pool.Config().Copy()
+		cfg.MaxConns, cfg.MinConns = conns, 0
+		pool, err := pgxpool.NewWithConfig(context.Background(), cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(pool.Close)
+		return wardrobe.NewUploads(wardrobe.UploadsConfig{
+			Pool: pool, Images: w.images, Processor: w.processor, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(pool), Queue: w.analysisQueue, Log: slog.New(slog.DiscardHandler),
+			Tiers: subscriptions.Tiers{S: subscriptions.New(pool, w.policy, slog.New(slog.DiscardHandler))},
+		})
+	}
+	upload := wardrobe.Upload{UserID: w.user, File: good, FileName: "shirt.png", HintName: "shirt.png", Fields: map[string]string{}}
+	// One upload on one connection: the ninth item.
+	if _, err := uploadsOn(1).Create(context.Background(), upload); err != nil {
+		t.Fatalf("an upload on a pool of one connection: %v", err)
+	}
 	// More at a time than the API lets one user send: the use case itself.
-	uploads := wardrobe.NewUploads(wardrobe.UploadsConfig{
-		Pool: w.pool, Images: w.images, Processor: w.processor, Analyzer: w.analyzer, Limiter: w.limiter, Keys: idempotency.New(w.pool), Queue: w.analysisQueue, Log: slog.New(slog.DiscardHandler),
-		Tiers: subscriptions.Tiers{S: w.subs},
-	})
 	const n = 5
+	uploads := uploadsOn(n)
 	var wg sync.WaitGroup
 	outcomes := make([]string, n)
 	for i := range n {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			_, err := uploads.Create(context.Background(), wardrobe.Upload{UserID: w.user, File: good, FileName: "shirt.png", HintName: "shirt.png", Fields: map[string]string{}})
+			_, err := uploads.Create(context.Background(), upload)
 			var limit *wardrobe.TierLimitError
 			switch {
 			case err == nil:
@@ -667,7 +838,7 @@ func TestClickPaysAnOrderOnce(t *testing.T) {
 		t.Errorf("no confirm id: %s", done.raw)
 	}
 	e := a.entitlement(m)
-	if e["tier"] != "premium" || e["state"] != "active" || e["source"] != "click" || e["plan"] != "monthly" {
+	if e["tier"] != "premium" || e["state"] != "active" || e["source"] != "website" || e["plan"] != "monthly" {
 		t.Errorf("after the payment: %v", e)
 	}
 	endsNear(t, "Premium's end", e["endsAt"], time.Now().UTC().AddDate(0, 1, 0))
@@ -772,7 +943,7 @@ func TestPaymeMerchantAPI(t *testing.T) {
 	if result(performed)["state"] != 2.0 {
 		t.Errorf("performed: %s", performed.raw)
 	}
-	if e := a.entitlement(m); e["tier"] != "premium" || e["source"] != "payme" {
+	if e := a.entitlement(m); e["tier"] != "premium" || e["source"] != "website" {
 		t.Errorf("after Payme: %v", e)
 	}
 	if again := a.payme(key, "PerformTransaction", map[string]any{"id": "pm-1"}); result(again)["perform_time"] != result(performed)["perform_time"] {
@@ -918,6 +1089,135 @@ func TestGooglePlayPurchases(t *testing.T) {
 	}
 }
 
+// A restore applies each purchase on its own: one that is not valid or is
+// another account's is skipped and counted, the rest are applied; each
+// purchase is one store call against the user's 30 an hour.
+func TestARestoreAppliesEachPurchaseOnItsOwn(t *testing.T) {
+	t.Parallel()
+	google := storestest.NewGoogle(t)
+	a := newAPI(t, apiOptions{google: google})
+	a.paymentsOn(a.premiumAdmin())
+	m, other := a.mobileRegister(nil), a.mobileRegister(nil)
+	start := time.Now().Add(-time.Minute)
+	google.SetSubscription(testBundleID, "gp-mine", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", a.entitlement(m)["storeAccountToken"].(string), start, start.AddDate(0, 1, 0), true))
+	google.SetSubscription(testBundleID, "gp-theirs", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", a.entitlement(other)["storeAccountToken"].(string), start, start.AddDate(0, 1, 0), true))
+	restore := func(tokens ...string) answer {
+		purchases := []any{}
+		for _, tok := range tokens {
+			purchases = append(purchases, map[string]any{"productId": "premium", "purchaseToken": tok})
+		}
+		return a.do(call{path: "/api/v1/subscription/restore", mobile: true, bearer: m.accessToken, body: map[string]any{"platform": "android", "purchases": purchases}})
+	}
+	unknown := func(n int, prefix string) []string {
+		out := []string{}
+		for i := range n {
+			out = append(out, fmt.Sprintf("%s-%d", prefix, i))
+		}
+		return out
+	}
+	first := restore(append([]string{"gp-unknown", "gp-theirs", "gp-mine"}, unknown(7, "a")...)...)
+	a.is(first, http.StatusOK, "")
+	if first.body["restored"] != 1.0 || first.body["skipped"] != 9.0 || first.body["subscription"].(map[string]any)["tier"] != "premium" {
+		t.Errorf("the first restore: %s", first.raw)
+	}
+	// Twenty more store calls reach the hour's 30.
+	for _, prefix := range []string{"b", "c"} {
+		got := restore(unknown(10, prefix)...)
+		a.is(got, http.StatusOK, "")
+		if got.body["restored"] != 0.0 || got.body["skipped"] != 10.0 {
+			t.Errorf("restore %s: %s", prefix, got.raw)
+		}
+	}
+	a.is(restore("gp-mine"), http.StatusTooManyRequests, "RATE_LIMITED")
+	a.is(a.do(call{path: "/api/v1/subscription/google", mobile: true, bearer: m.accessToken, body: map[string]any{"productId": "premium", "purchaseToken": "gp-mine"}}), http.StatusTooManyRequests, "RATE_LIMITED")
+}
+
+// Google's acknowledgement fails: the app's purchase is still recorded and
+// answered (the next notification acknowledges it), while a notification
+// is answered with an error so that Google sends it again.
+func TestAFailedGoogleAcknowledgementIsRetried(t *testing.T) {
+	t.Parallel()
+	google := storestest.NewGoogle(t)
+	a := newAPI(t, apiOptions{google: google})
+	a.paymentsOn(a.premiumAdmin())
+	m := a.mobileRegister(nil)
+	start := time.Now().Add(-time.Minute)
+	google.SetSubscription(testBundleID, "gp-ack", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", a.entitlement(m)["storeAccountToken"].(string), start, start.AddDate(0, 1, 0), true))
+	google.SetAcknowledgeDown(true)
+	got := a.do(call{path: "/api/v1/subscription/google", mobile: true, bearer: m.accessToken, body: map[string]any{"productId": "premium", "purchaseToken": "gp-ack"}})
+	a.is(got, http.StatusOK, "")
+	if got.body["subscription"].(map[string]any)["tier"] != "premium" || google.Acknowledged("gp-ack") != 0 {
+		t.Errorf("the purchase with Google's acknowledgement down: %s (acknowledged %d)", got.raw, google.Acknowledged("gp-ack"))
+	}
+	push := func() int {
+		t.Helper()
+		return a.rawPost(rtdnPath, storestest.Push(t, rtdn("gp-ack", 4)), map[string]string{"Authorization": "Bearer " + google.PushToken(t, testRTDNAudience, testRTDNPusher, nil), "Content-Type": "application/json"}).Code
+	}
+	if code := push(); code/100 != 5 {
+		t.Errorf("a notification whose acknowledgement failed: %d, want a 5xx so that Google retries", code)
+	}
+	google.SetAcknowledgeDown(false)
+	if code := push(); code != http.StatusOK || google.Acknowledged("gp-ack") != 1 {
+		t.Errorf("the retried notification: %d, acknowledged %d", code, google.Acknowledged("gp-ack"))
+	}
+}
+
+// A Google refund holds: the words Google sends after it about the same
+// period (a cancellation still naming the paid period's end, the purchase
+// sent again by the app) do not give Premium back; only a new period, past
+// the refunded one, does.
+func TestAGoogleRefundHolds(t *testing.T) {
+	t.Parallel()
+	google := storestest.NewGoogle(t)
+	a := newAPI(t, apiOptions{google: google})
+	a.paymentsOn(a.premiumAdmin())
+	m := a.mobileRegister(nil)
+	account := a.entitlement(m)["storeAccountToken"].(string)
+	start := time.Now().Add(-time.Minute)
+	end := start.AddDate(0, 1, 0)
+	google.SetSubscription(testBundleID, "gp-refund", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", account, start, end, true))
+	a.is(a.do(call{path: "/api/v1/subscription/google", mobile: true, bearer: m.accessToken, body: map[string]any{"productId": "premium", "purchaseToken": "gp-refund"}}), http.StatusOK, "")
+	pushed := func(n map[string]any) {
+		t.Helper()
+		w := a.rawPost(rtdnPath, storestest.Push(t, n), map[string]string{"Authorization": "Bearer " + google.PushToken(t, testRTDNAudience, testRTDNPusher, nil), "Content-Type": "application/json"})
+		if w.Code != http.StatusOK {
+			t.Fatalf("push: %d %s", w.Code, w.Body)
+		}
+	}
+	tier := func(when string, want string) {
+		t.Helper()
+		if e := a.entitlement(m); e["tier"] != want {
+			t.Errorf("%s: %v, want %s", when, e, want)
+		}
+	}
+
+	// Voided (refunded): Google keeps the period's end in the future.
+	google.SetSubscription(testBundleID, "gp-refund", storestest.Subscription("SUBSCRIPTION_STATE_CANCELED", "monthly", account, start, end, false))
+	pushed(map[string]any{"version": "1.0", "packageName": testBundleID, "eventTimeMillis": strconv.FormatInt(time.Now().UnixMilli(), 10),
+		"voidedPurchaseNotification": map[string]any{"purchaseToken": "gp-refund", "orderId": "GPA.1", "productType": 1, "refundType": 1}})
+	tier("after the refund", "free")
+	// SUBSCRIPTION_CANCELED (3) with the same, future, expiry: still refunded.
+	pushed(rtdn("gp-refund", 3))
+	tier("after a cancellation naming the refunded period", "free")
+	// The app restores the purchase: still refunded.
+	restored := a.do(call{path: "/api/v1/subscription/restore", mobile: true, bearer: m.accessToken, body: map[string]any{
+		"platform": "android", "purchases": []any{map[string]any{"productId": "premium", "purchaseToken": "gp-refund"}},
+	}})
+	a.is(restored, http.StatusOK, "")
+	// Applied (Google confirms the purchase), and still refunded.
+	if restored.body["restored"] != 1.0 || restored.body["skipped"] != 0.0 {
+		t.Errorf("restore of a refunded purchase: %s", restored.raw)
+	}
+	tier("after the restore", "free")
+	if e := a.entitlement(m); e["state"] != "refunded" {
+		t.Errorf("the state after the restore: %v", e)
+	}
+	// Renewed by Google for a new period past the refunded one: Premium again.
+	google.SetSubscription(testBundleID, "gp-refund", storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", account, start, end.AddDate(0, 1, 0), true))
+	pushed(rtdn("gp-refund", 2))
+	tier("after a renewal past the refunded period", "premium")
+}
+
 // The App Store: the signed transaction is verified against the
 // configured root; the account token ties it to the user; a refund
 // notification takes Premium away.
@@ -990,6 +1290,7 @@ func TestAppStorePurchases(t *testing.T) {
 func TestAStoreWithoutKeysIsUnavailable(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{})
+	a.paymentsOn(a.premiumAdmin()) // while off, a purchase is FEATURE_DISABLED first
 	m := a.mobileRegister(nil)
 	a.is(a.do(call{path: "/api/v1/subscription/google", mobile: true, bearer: m.accessToken, body: map[string]any{"productId": "premium", "purchaseToken": "t"}}), http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE")
 	a.is(a.do(call{path: "/api/v1/subscription/apple", mobile: true, bearer: m.accessToken, body: map[string]any{"signedTransaction": "a.b.c"}}), http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE")

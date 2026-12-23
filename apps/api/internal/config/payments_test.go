@@ -5,8 +5,10 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/hex"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -75,6 +77,22 @@ func writeRoot(t *testing.T, name string, ca bool) string {
 	return path
 }
 
+// fingerprint is the SHA-256 of a root file, as Apple's page shows it
+// (upper case, colons between the bytes).
+func fingerprint(t *testing.T, path string) string {
+	t.Helper()
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sum := sha256.Sum256(raw)
+	pairs := []string{}
+	for _, b := range sum {
+		pairs = append(pairs, strings.ToUpper(hex.EncodeToString([]byte{b})))
+	}
+	return strings.Join(pairs, ":")
+}
+
 func TestNoPaymentWayIsConfiguredByDefault(t *testing.T) {
 	t.Parallel()
 	c, err := config.Load(env(valid()))
@@ -92,12 +110,13 @@ func TestNoPaymentWayIsConfiguredByDefault(t *testing.T) {
 
 func TestEveryPaymentWayLoadsAndItsKeysStayHidden(t *testing.T) {
 	t.Parallel()
+	root := writeRoot(t, "Apple Root CA - G3", true)
 	c, err := config.Load(env(with(map[string]string{
 		"LOOKLY_CLICK_SERVICE_ID": "12345", "LOOKLY_CLICK_MERCHANT_ID": "6789", "LOOKLY_CLICK_SECRET_KEY": clickSecret,
 		"LOOKLY_PAYME_MERCHANT_ID": "5e730e8e0b852a417aa49ceb", "LOOKLY_PAYME_KEY": paymeKey,
 		"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": writeServiceAccount(t), "LOOKLY_GOOGLE_RTDN_AUDIENCE": "https://lookly.uz/api/v1/payments/google/rtdn",
 		"LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT": "pubsub-push@lookly-test.iam.gserviceaccount.com",
-		"LOOKLY_APPLE_ROOT_CA_FILE":          writeRoot(t, "Apple Root CA - G3", true), "LOOKLY_APPLE_ENVIRONMENT": "Production", "LOOKLY_APPLE_APP_ID": "1234567890",
+		"LOOKLY_APPLE_ROOT_CA_FILE":          root, "LOOKLY_APPLE_ROOT_CA_SHA256": fingerprint(t, root), "LOOKLY_APPLE_ENVIRONMENT": "Production", "LOOKLY_APPLE_APP_ID": "1234567890",
 	})))
 	if err != nil {
 		t.Fatal(err)
@@ -106,7 +125,7 @@ func TestEveryPaymentWayLoadsAndItsKeysStayHidden(t *testing.T) {
 	if !p.ClickConfigured() || !p.PaymeConfigured() || !p.GooglePlayConfigured() || !p.AppStoreConfigured() {
 		t.Fatalf("not every way is configured: %s", p)
 	}
-	if p.ClickServiceID != "12345" || p.ClickMerchantID != "6789" || p.PaymeMerchantID != "5e730e8e0b852a417aa49ceb" || p.AppleAppID != 1234567890 || p.AppleEnvironment != "Production" {
+	if p.ClickServiceID != "12345" || p.ClickMerchantID != "6789" || p.PaymeMerchantID != "5e730e8e0b852a417aa49ceb" || p.AppleAppID != 1234567890 || p.AppleEnvironment != "Production" || p.GoogleTestPurchases {
 		t.Errorf("loaded %+v", p)
 	}
 	var logged strings.Builder
@@ -134,7 +153,7 @@ func TestAPaymentWaySetInPartStopsTheServer(t *testing.T) {
 		t.Fatal(err)
 	}
 	google := map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": account, "LOOKLY_GOOGLE_RTDN_AUDIENCE": "https://lookly.uz/x", "LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT": "push@x.iam.gserviceaccount.com"}
-	apple := map[string]string{"LOOKLY_APPLE_ROOT_CA_FILE": root, "LOOKLY_APPLE_ENVIRONMENT": "Production", "LOOKLY_APPLE_APP_ID": "1"}
+	apple := map[string]string{"LOOKLY_APPLE_ROOT_CA_FILE": root, "LOOKLY_APPLE_ROOT_CA_SHA256": fingerprint(t, root), "LOOKLY_APPLE_ENVIRONMENT": "Production", "LOOKLY_APPLE_APP_ID": "1"}
 	merge := func(base map[string]string, changes map[string]string) map[string]string {
 		out := map[string]string{}
 		for k, v := range base {
@@ -171,6 +190,9 @@ func TestAPaymentWaySetInPartStopsTheServer(t *testing.T) {
 		{"the sandbox in production", merge(apple, map[string]string{"LOOKLY_APPLE_ENVIRONMENT": "Sandbox"}), "LOOKLY_APPLE_ENVIRONMENT"},
 		{"production without the app id", merge(apple, map[string]string{"LOOKLY_APPLE_APP_ID": "<unset>"}), "LOOKLY_APPLE_APP_ID"},
 		{"an unknown environment", merge(apple, map[string]string{"LOOKLY_APPLE_ENVIRONMENT": "Xcode"}), "LOOKLY_APPLE_ENVIRONMENT"},
+		{"production without the root's fingerprint", merge(apple, map[string]string{"LOOKLY_APPLE_ROOT_CA_SHA256": "<unset>"}), "LOOKLY_APPLE_ROOT_CA_SHA256"},
+		{"a fingerprint that is not one", merge(apple, map[string]string{"LOOKLY_APPLE_ROOT_CA_SHA256": "63:34:3A"}), "LOOKLY_APPLE_ROOT_CA_SHA256"},
+		{"a root file of another fingerprint", merge(apple, map[string]string{"LOOKLY_APPLE_ROOT_CA_FILE": writeRoot(t, "Apple Root CA - G3", true)}), "LOOKLY_APPLE_ROOT_CA_FILE"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -199,5 +221,18 @@ func TestTheSandboxAndATestCheckoutOutsideProduction(t *testing.T) {
 	}
 	if c.Payments.AppleEnvironment != "Sandbox" || c.Payments.PaymeCheckoutURL != "https://checkout.test.paycom.uz" {
 		t.Fatalf("got %+v", c.Payments)
+	}
+	// Google Play's test purchases are taken on staging, never in
+	// production.
+	vars := map[string]string{"LOOKLY_GOOGLE_PLAY_SERVICE_ACCOUNT_FILE": writeServiceAccount(t), "LOOKLY_GOOGLE_RTDN_AUDIENCE": "https://staging.lookly.uz/x", "LOOKLY_GOOGLE_RTDN_SERVICE_ACCOUNT": "push@x.iam.gserviceaccount.com"}
+	for envName, want := range map[string]bool{"staging": true, "production": false} {
+		vars["LOOKLY_ENV"] = envName
+		c, err := config.Load(env(with(vars)))
+		if err != nil {
+			t.Fatalf("%s: %v", envName, err)
+		}
+		if c.Payments.GoogleTestPurchases != want {
+			t.Errorf("Google's test purchases on %s: %v, want %v", envName, c.Payments.GoogleTestPurchases, want)
+		}
 	}
 }

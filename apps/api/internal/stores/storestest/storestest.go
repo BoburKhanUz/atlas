@@ -151,6 +151,7 @@ type Google struct {
 	acked   map[string]int
 	calls   map[string]int
 	down    bool
+	ackDown bool
 }
 
 // NewGoogle starts the fake.
@@ -212,6 +213,10 @@ func NewGoogle(t testing.TB) *Google {
 			http.Error(w, "bad", http.StatusBadRequest)
 			return
 		}
+		if g.ackDown {
+			http.Error(w, "unavailable", http.StatusServiceUnavailable)
+			return
+		}
 		g.acked[token]++
 		w.WriteHeader(http.StatusOK)
 	})
@@ -267,6 +272,14 @@ func (g *Google) SetDown(down bool) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.down = down
+}
+
+// SetAcknowledgeDown makes the acknowledge call answer 503 (the reads still
+// work).
+func (g *Google) SetAcknowledgeDown(down bool) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.ackDown = down
 }
 
 // Acknowledged is how many times the token was acknowledged.

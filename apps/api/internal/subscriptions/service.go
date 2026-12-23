@@ -55,49 +55,56 @@ const (
 
 // Access is what a user may use now: their tier's limits and features.
 type Access struct {
-	// PaymentsOn: the payments switch is on. While off, nothing below
-	// differs from before B11.
+	// PaymentsOn: the payments switch is on.
 	PaymentsOn bool
-	Premium    bool
-	billing    appsettings.Billing
+	// Premium: the user holds Premium now (paid, from a store, or the
+	// trial). While payments are off it is kept to its end (owner decision,
+	// 2026-12-23): no new Premium starts, the one held keeps its limits.
+	Premium bool
+	billing appsettings.Billing
 }
 
-// Access reads what the user may use now. The user's grants are read only
-// while payments are on.
+// Access reads what the user may use now.
 func (s *Service) Access(ctx context.Context, userID string) (Access, error) {
 	b := s.Billing(ctx)
-	if !b.Enabled {
-		return Access{billing: b}, nil
-	}
 	premium, err := s.q.UserIsPremium(ctx, userID)
 	if err != nil {
 		return Access{}, fmt.Errorf("subscriptions: is premium: %w", err)
 	}
-	return Access{PaymentsOn: true, Premium: premium, billing: b}, nil
+	return Access{PaymentsOn: b.Enabled, Premium: premium, billing: b}, nil
 }
 
-// DailyLimit is the user's daily limit of an AI kind: the free defaults
-// (the limits of quota, today's) while payments are off, otherwise the
-// tier's.
+// Tiered says whether the user's limits are a tier's rather than the
+// server's own: while payments are on, and for a Premium kept while they
+// are off.
+func (a Access) Tiered() bool { return a.PaymentsOn || a.Premium }
+
+// DailyLimit is the user's daily limit of an AI kind: the tier's while
+// payments are on; while they are off, the server's own (the limits of
+// quota, today's), or for a Premium kept to its end, Premium's but never
+// below the server's own (which everyone else has then).
 func (a Access) DailyLimit(kind string) int {
+	own := appsettings.Billing{}.Limit(appsettings.TierFree, kind)
 	switch {
-	case !a.PaymentsOn:
-		return appsettings.Billing{}.Limit(appsettings.TierFree, kind)
-	case a.Premium:
+	case a.Premium && a.PaymentsOn:
 		return a.billing.Limit(appsettings.TierPremium, kind)
-	default:
+	case a.Premium:
+		return max(a.billing.Limit(appsettings.TierPremium, kind), own)
+	case a.PaymentsOn:
 		return a.billing.Limit(appsettings.TierFree, kind)
+	default:
+		return own
 	}
 }
 
 // Tiers gives package quota each user's limits (quota.Tiers).
 type Tiers struct{ S *Service }
 
-// DailyLimit is the user's limit of the AI feature; tiered is false while
-// payments are off (quota's own limits hold).
+// DailyLimit is the user's limit of the AI feature; tiered is false when
+// quota's own limits hold (payments off, no Premium kept).
 func (t Tiers) DailyLimit(ctx context.Context, userID string, feature ai.Feature) (int, bool, error) {
 	a, err := t.S.Access(ctx, userID)
-	if err != nil || !a.PaymentsOn {
+	if err != nil || !a.Tiered() {
 		return 0, false, err
 	}
 	return a.DailyLimit(string(feature)), true, nil
@@ -459,11 +466,23 @@ func (s *Service) ApplyStore(ctx context.Context, userID string, w StoreWord, re
 	return out, err
 }
 
+// PaymentsEnabled says whether the payments switch is on (the stores'
+// service takes no purchase while it is off).
+func (s *Service) PaymentsEnabled(ctx context.Context) bool { return s.Billing(ctx).Enabled }
+
 // ApplyStoreWord is ApplyStore for the stores' service: a purchase of
-// another user is ErrPurchaseInUse.
-func (s *Service) ApplyStoreWord(ctx context.Context, userID string, w StoreWord, restored bool) error {
-	_, err := s.ApplyStore(ctx, userID, w, restored)
-	return err
+// another user is ErrPurchaseInUse; premium says whether the recorded grant
+// gives Premium now (on the database clock).
+func (s *Service) ApplyStoreWord(ctx context.Context, userID string, w StoreWord, restored bool) (premium bool, err error) {
+	row, err := s.ApplyStore(ctx, userID, w, restored)
+	if err != nil {
+		return false, err
+	}
+	now, err := dbNow(ctx, s.q)
+	if err != nil {
+		return false, err
+	}
+	return row.State == "active" && !now.Before(row.StartsAt) && now.Before(row.EndsAt), nil
 }
 
 // ApplyStoreToKnown records a store notification's word on a grant that
@@ -530,10 +549,19 @@ func applyStore(ctx context.Context, q *store.Queries, userID string, w StoreWor
 	if existing.StoreSignedAt != nil && signed.Before(existing.StoreSignedAt.UTC()) {
 		return existing, nil // an older word than the one recorded
 	}
+	revokedAt, autoRenew := w.RevokedAt, w.AutoRenew && w.RevokedAt == nil
+	// A refund holds: a later word about the refunded period (Google keeps
+	// a voided purchase's end in the future, and stamps every word with the
+	// time it was read) gives nothing back. Only a new period, ending past
+	// the refunded one (a renewal or a resubscription), clears it; the
+	// database keeps microseconds, so a minute's margin is "past".
+	if existing.State == "revoked" && w.RevokedAt == nil && !end.After(existing.EndsAt.Add(time.Minute)) {
+		state, revokedAt, autoRenew = "revoked", existing.RevokedAt, false
+	}
 	row, err := q.UpdateStoreSubscription(ctx, store.UpdateStoreSubscriptionParams{
 		ID: existing.ID, Plan: string(w.Plan), State: state, StartsAt: start, EndsAt: end,
-		AutoRenew: w.AutoRenew && w.RevokedAt == nil, ProductID: &w.ProductID, StoreState: &w.StoreState,
-		StoreSignedAt: &signed, RevokedAt: w.RevokedAt,
+		AutoRenew: autoRenew, ProductID: &w.ProductID, StoreState: &w.StoreState,
+		StoreSignedAt: &signed, RevokedAt: revokedAt,
 	})
 	if err != nil {
 		return store.Subscription{}, fmt.Errorf("subscriptions: update the purchase: %w", err)

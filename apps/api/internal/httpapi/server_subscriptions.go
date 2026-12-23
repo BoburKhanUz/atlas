@@ -66,6 +66,17 @@ func (s *Server) take(ctx context.Context, hit ratelimit.Hit) error {
 	return nil
 }
 
+// appSource is what gave the Premium as the app is told it: a website
+// payment is "website", never its provider (the app sells only through its
+// store and is not told of the website's payment ways).
+func appSource(v subscriptions.Source) contract.EntitlementSource {
+	switch v {
+	case subscriptions.Click, subscriptions.Payme:
+		return contract.EntitlementSourceWebsite
+	}
+	return contract.EntitlementSource(v)
+}
+
 func limitsBody(l subscriptions.Limits) contract.SubscriptionLimits {
 	out := contract.SubscriptionLimits{
 		StylistChat: l.StylistChat, OutfitExplanation: l.OutfitExplanation, ClothingAnalysis: l.ClothingAnalysis, ColorAnalysis: l.ColorAnalysis,
@@ -112,7 +123,7 @@ func entitlementBody(e subscriptions.Entitlement) (contract.SubscriptionEntitlem
 	}
 	body := contract.SubscriptionEntitlement{
 		PaymentsEnabled: e.PaymentsEnabled, Tier: tier, State: contract.SubscriptionState(st.State),
-		Source:    nullableOf(st.Source, func(v subscriptions.Source) contract.SubscriptionSource { return contract.SubscriptionSource(v) }),
+		Source:    nullableOf(st.Source, appSource),
 		Plan:      nullableOf(st.Plan, func(v subscriptions.Plan) contract.SubscriptionPlan { return contract.SubscriptionPlan(v) }),
 		EndsAt:    nullableOf(st.EndsAt, func(v time.Time) time.Time { return v.UTC() }),
 		AutoRenew: st.AutoRenew, TrialAvailable: e.TrialAvailable, TrialDays: subscriptions.TrialDays,
@@ -177,10 +188,17 @@ func storeError(err error) error {
 		return apierr.New(apierr.PurchaseInUse)
 	case errors.Is(err, stores.ErrInvalid):
 		return apierr.New(apierr.PurchaseInvalid)
+	case errors.Is(err, stores.ErrPaymentsOff):
+		return apierr.New(apierr.FeatureDisabled)
 	case errors.Is(err, stores.ErrUnavailable):
 		return apierr.New(apierr.PaymentUnavailable)
 	}
 	return err
+}
+
+// takeStoreCall counts one store call against the user's limit.
+func (s *Server) takeStoreCall(userID string) func(context.Context) error {
+	return func(ctx context.Context) error { return s.take(ctx, StoreSubmissionsPerUser.For(userID)) }
 }
 
 // SubmitGooglePurchase: a Google Play purchase verified and recorded.
@@ -192,10 +210,7 @@ func (s *Server) SubmitGooglePurchase(ctx context.Context, request contract.Subm
 	if request.Body == nil {
 		return nil, errors.New("google purchase: the gate's body rule left no body")
 	}
-	if !s.s.Stores.GoogleConfigured() {
-		return nil, apierr.New(apierr.PaymentUnavailable)
-	}
-	if err := s.take(ctx, StoreSubmissionsPerUser.For(id.UserID)); err != nil {
+	if err := s.takeStoreCall(id.UserID)(ctx); err != nil {
 		return nil, err
 	}
 	if _, err := s.s.Stores.SubmitGoogle(ctx, id.UserID, request.Body.ProductId, request.Body.PurchaseToken, false); err != nil {
@@ -217,10 +232,7 @@ func (s *Server) SubmitApplePurchase(ctx context.Context, request contract.Submi
 	if request.Body == nil {
 		return nil, errors.New("apple purchase: the gate's body rule left no body")
 	}
-	if !s.s.Stores.AppleConfigured() {
-		return nil, apierr.New(apierr.PaymentUnavailable)
-	}
-	if err := s.take(ctx, StoreSubmissionsPerUser.For(id.UserID)); err != nil {
+	if err := s.takeStoreCall(id.UserID)(ctx); err != nil {
 		return nil, err
 	}
 	if _, err := s.s.Stores.SubmitApple(ctx, id.UserID, request.Body.SignedTransaction, false); err != nil {
@@ -234,7 +246,7 @@ func (s *Server) SubmitApplePurchase(ctx context.Context, request contract.Submi
 }
 
 // RestorePurchases: the phone's store purchases, each verified and
-// recorded; the first that fails ends the restore with its code.
+// recorded on its own; each counts as one store submission.
 func (s *Server) RestorePurchases(ctx context.Context, request contract.RestorePurchasesRequestObject) (contract.RestorePurchasesResponseObject, error) {
 	id, ok := identityFrom(ctx)
 	if !ok {
@@ -243,36 +255,27 @@ func (s *Server) RestorePurchases(ctx context.Context, request contract.RestoreP
 	if request.Body == nil {
 		return nil, errors.New("restore: the gate's body rule left no body")
 	}
-	ios := request.Body.Platform == "ios"
-	if (ios && !s.s.Stores.AppleConfigured()) || (!ios && !s.s.Stores.GoogleConfigured()) {
-		return nil, apierr.New(apierr.PaymentUnavailable)
+	// The gate's body rule checked each purchase carries the platform's
+	// fields.
+	text := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
 	}
-	if err := s.take(ctx, StoreSubmissionsPerUser.For(id.UserID)); err != nil {
-		return nil, err
-	}
-	restored := 0
+	items := make([]stores.RestoreItem, 0, len(request.Body.Purchases))
 	for _, p := range request.Body.Purchases {
-		var (
-			premium bool
-			err     error
-		)
-		if ios {
-			premium, err = s.s.Stores.SubmitApple(ctx, id.UserID, *p.SignedTransaction, true)
-		} else {
-			premium, err = s.s.Stores.SubmitGoogle(ctx, id.UserID, *p.ProductId, *p.PurchaseToken, true)
-		}
-		if err != nil {
-			return nil, storeError(err)
-		}
-		if premium {
-			restored++
-		}
+		items = append(items, stores.RestoreItem{ProductID: text(p.ProductId), PurchaseToken: text(p.PurchaseToken), SignedTransaction: text(p.SignedTransaction)})
+	}
+	applied, skipped, err := s.s.Stores.Restore(ctx, id.UserID, request.Body.Platform == "ios", items, s.takeStoreCall(id.UserID))
+	if err != nil {
+		return nil, storeError(err)
 	}
 	body, err := s.entitlement(ctx, id.UserID)
 	if err != nil {
 		return nil, err
 	}
-	return contract.RestorePurchases200JSONResponse{Subscription: body, Restored: restored}, nil
+	return contract.RestorePurchases200JSONResponse{Subscription: body, Restored: applied, Skipped: skipped}, nil
 }
 
 // webOnly refuses the website's billing routes to the app (it sells only
@@ -288,8 +291,24 @@ func webOnly(ctx context.Context) error {
 	return nil
 }
 
+// notApp refuses the website's public billing route to the app and to
+// bearer tokens; a visitor with no credential is served.
+func notApp(ctx context.Context) error {
+	r := requestFrom(ctx)
+	if r == nil {
+		return apierr.New(apierr.Forbidden)
+	}
+	if _, via := Credential(r); ClientType(r) == session.Mobile || via == ViaBearer {
+		return apierr.New(apierr.Forbidden)
+	}
+	return nil
+}
+
 // GetBillingPlans: what the website sells.
 func (s *Server) GetBillingPlans(ctx context.Context, _ contract.GetBillingPlansRequestObject) (contract.GetBillingPlansResponseObject, error) {
+	if err := notApp(ctx); err != nil {
+		return nil, err
+	}
 	b := s.s.Subscriptions.Billing(ctx)
 	body := contract.BillingPlansResponse{
 		Enabled: b.Enabled, TrialDays: subscriptions.TrialDays,
@@ -317,21 +336,14 @@ func (r billingPlansResponse) VisitGetBillingPlansResponse(w http.ResponseWriter
 	return writeJSON(w, http.StatusOK, r.body)
 }
 
-func (s *Server) orderBody(ctx context.Context, userID string, o payments.Order) (contract.PaymentOrder, error) {
-	st, err := s.s.Subscriptions.StatusOfUser(ctx, userID)
-	if err != nil {
-		return contract.PaymentOrder{}, err
-	}
-	body := contract.PaymentOrder{
+// orderBody is an order as the website shows it.
+func orderBody(o payments.Order) contract.PaymentOrder {
+	return contract.PaymentOrder{
 		Id: o.ID, Plan: contract.PaymentOrderPlan(o.Plan), Provider: contract.PaymentOrderProvider(o.Provider), AmountTiyin: int(o.AmountTiyin),
 		State: contract.PaymentOrderState(o.State), CreatedAt: o.CreatedAt,
 		PaidAt:        nullableOf(o.PaidAt, func(v time.Time) time.Time { return v.UTC() }),
-		PremiumEndsAt: nullable.NewNullNullable[time.Time](),
+		PremiumEndsAt: nullableOf(o.PremiumEndsAt, func(v time.Time) time.Time { return v.UTC() }),
 	}
-	if st.Premium && st.EndsAt != nil {
-		body.PremiumEndsAt = nullable.NewNullableWithValue(st.EndsAt.UTC())
-	}
-	return body, nil
 }
 
 // StartBillingCheckout: a website order and the provider's payment page.
@@ -346,9 +358,6 @@ func (s *Server) StartBillingCheckout(ctx context.Context, request contract.Star
 	if request.Body == nil {
 		return nil, errors.New("checkout: the gate's body rule left no body")
 	}
-	if !s.s.Subscriptions.Billing(ctx).Enabled {
-		return nil, apierr.New(apierr.FeatureDisabled)
-	}
 	if err := s.take(ctx, CheckoutsPerUser.For(id.UserID)); err != nil {
 		return nil, err
 	}
@@ -356,11 +365,7 @@ func (s *Server) StartBillingCheckout(ctx context.Context, request contract.Star
 	if err != nil {
 		return nil, err
 	}
-	body, err := s.orderBody(ctx, id.UserID, order)
-	if err != nil {
-		return nil, err
-	}
-	return contract.StartBillingCheckout201JSONResponse{Order: body, PaymentUrl: link}, nil
+	return contract.StartBillingCheckout201JSONResponse{Order: orderBody(order), PaymentUrl: link}, nil
 }
 
 // GetBillingOrder: one of the caller's website orders.
@@ -379,11 +384,7 @@ func (s *Server) GetBillingOrder(ctx context.Context, request contract.GetBillin
 	if !found {
 		return nil, apierr.New(apierr.NotFound)
 	}
-	body, err := s.orderBody(ctx, id.UserID, order)
-	if err != nil {
-		return nil, err
-	}
-	return contract.GetBillingOrder200JSONResponse{Order: body}, nil
+	return contract.GetBillingOrder200JSONResponse{Order: orderBody(order)}, nil
 }
 
 // adminPayments is the payments' settings as saved, the configured payment
@@ -451,20 +452,9 @@ func (s *Server) savePayments(ctx context.Context, values map[string]*string) (c
 
 func text(v string) *string { return &v }
 
-// msgPricesFirst: payments are turned on only with both prices saved.
-const msgPricesFirst = "To‘lovlarni yoqishdan oldin oylik va yillik narxlarni saqlang."
-
-// PutAdminPaymentsSwitch: payments on or off.
+// PutAdminPaymentsSwitch: payments on or off (on only with both prices
+// saved: the settings' service checks it under its lock).
 func (s *Server) PutAdminPaymentsSwitch(ctx context.Context, request contract.PutAdminPaymentsSwitchRequestObject) (contract.PutAdminPaymentsSwitchResponseObject, error) {
-	if request.Body.Enabled {
-		all, err := s.s.Settings.All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if all.Policy.Billing.MonthlyTiyin == nil || all.Policy.Billing.YearlyTiyin == nil {
-			return nil, apierr.Validation(msgPricesFirst, apierr.Detail{Path: "enabled", Message: msgPricesFirst})
-		}
-	}
 	body, err := s.savePayments(ctx, map[string]*string{appsettings.KeyPaymentsEnabled: text(strconv.FormatBool(request.Body.Enabled))})
 	if err != nil {
 		return nil, err

@@ -1,8 +1,10 @@
 package stores_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 	"testing"
@@ -10,6 +12,7 @@ import (
 
 	"lookly/internal/stores"
 	"lookly/internal/stores/storestest"
+	"lookly/internal/subscriptions"
 )
 
 const bundle = "uz.lookly.app"
@@ -95,7 +98,7 @@ func TestANotificationOfAnotherAppIsNotOurs(t *testing.T) {
 func TestGooglePlayIsAskedAsTheServiceAccount(t *testing.T) {
 	t.Parallel()
 	g := storestest.NewGoogle(t)
-	play, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), http.DefaultClient, time.Now)
+	play, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), http.DefaultClient, false, time.Now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,6 +151,92 @@ func TestAPushMustCarryGooglesTokenForUs(t *testing.T) {
 	} {
 		if err := v.Verify(context.Background(), header); !errors.Is(err, stores.ErrPushUnauthorized) {
 			t.Errorf("%s: %v, want ErrPushUnauthorized", name, err)
+		}
+	}
+}
+
+// failing fails the requests whose URL contains part, as a dropped
+// connection does (the client's error then names the URL).
+type failing struct{ part string }
+
+func (f failing) RoundTrip(r *http.Request) (*http.Response, error) {
+	if strings.Contains(r.URL.String(), f.part) {
+		return nil, errors.New("connection reset by peer")
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// keeper takes every store word, for a user whose account token is token.
+type keeper struct{ token string }
+
+func (k keeper) ApplyStoreWord(context.Context, string, subscriptions.StoreWord, bool) (bool, error) {
+	return true, nil
+}
+func (k keeper) ApplyStoreToKnown(context.Context, subscriptions.StoreWord) (bool, error) {
+	return true, nil
+}
+func (k keeper) StoreTokenOf(context.Context, string) (string, error) { return k.token, nil }
+func (k keeper) UserOfStoreToken(context.Context, string) (string, bool, error) {
+	return "", false, nil
+}
+func (k keeper) PaymentsEnabled(context.Context) bool { return true }
+
+// A purchase token is a credential of the user's purchase: it is never in
+// an error or a log line, even when the request carrying it fails.
+func TestAPurchaseTokenIsNeverLogged(t *testing.T) {
+	t.Parallel()
+	const token = "purchase-token-that-must-not-leak"
+	g := storestest.NewGoogle(t)
+	now := time.Now()
+	g.SetSubscription(bundle, token, storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", "acct", now.Add(-time.Minute), now.AddDate(0, 1, 0), true))
+	down, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), &http.Client{Transport: failing{"/androidpublisher/"}}, false, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := down.Subscription(context.Background(), token); !errors.Is(err, stores.ErrUnavailable) || strings.Contains(err.Error(), token) {
+		t.Errorf("the read's error: %v", err)
+	}
+	if err := down.Acknowledge(context.Background(), "premium", token); !errors.Is(err, stores.ErrUnavailable) || strings.Contains(err.Error(), token) {
+		t.Errorf("the acknowledgement's error: %v", err)
+	}
+
+	// The acknowledgement fails after the purchase is recorded: the user has
+	// Premium, the failure is logged, without the token.
+	ackDown, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), &http.Client{Transport: failing{":acknowledge"}}, false, time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var logs bytes.Buffer
+	svc := stores.NewService(keeper{token: "acct"}, ackDown, nil, nil, time.Now, slog.New(slog.NewTextHandler(&logs, nil)))
+	premium, err := svc.SubmitGoogle(context.Background(), "user-1", stores.GoogleSubscriptionID, token, false)
+	if err != nil || !premium {
+		t.Fatalf("a purchase whose acknowledgement failed: premium %v, %v", premium, err)
+	}
+	if !strings.Contains(logs.String(), "acknowledge failed") || strings.Contains(logs.String(), token) {
+		t.Errorf("the log: %s", logs.String())
+	}
+}
+
+// Google's test purchases (licence testers, paid with test cards) give
+// Premium on staging only, as Apple's Sandbox.
+func TestAGoogleTestPurchaseIsTakenOnlyOutsideProduction(t *testing.T) {
+	t.Parallel()
+	g := storestest.NewGoogle(t)
+	now := time.Now()
+	sub := storestest.Subscription("SUBSCRIPTION_STATE_ACTIVE", "monthly", "acct", now, now.AddDate(0, 1, 0), true)
+	sub["testPurchase"] = map[string]any{}
+	g.SetSubscription(bundle, "tok-test", sub)
+	for _, staging := range []bool{false, true} {
+		play, err := stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), bundle, g.APIURL(), http.DefaultClient, staging, time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = play.Subscription(context.Background(), "tok-test")
+		if staging && err != nil {
+			t.Errorf("a test purchase on staging: %v", err)
+		}
+		if !staging && !errors.Is(err, stores.ErrInvalid) {
+			t.Errorf("a test purchase in production: %v, want ErrInvalid", err)
 		}
 	}
 }

@@ -35,6 +35,9 @@ type GooglePlay struct {
 	baseURL  string
 	client   *http.Client
 	now      func() time.Time
+	// testPurchases: Google's test purchases (licence testers) are taken;
+	// never in production.
+	testPurchases bool
 
 	mu      sync.Mutex
 	token   string
@@ -42,7 +45,7 @@ type GooglePlay struct {
 }
 
 // NewGooglePlay returns the client. baseURL is GooglePlayAPI outside tests.
-func NewGooglePlay(email, privateKeyPEM, tokenURL, pkg, baseURL string, client *http.Client, now func() time.Time) (*GooglePlay, error) {
+func NewGooglePlay(email, privateKeyPEM, tokenURL, pkg, baseURL string, client *http.Client, testPurchases bool, now func() time.Time) (*GooglePlay, error) {
 	block, _ := pem.Decode([]byte(privateKeyPEM))
 	if block == nil {
 		return nil, errors.New("stores: the service account holds no PEM key")
@@ -55,7 +58,7 @@ func NewGooglePlay(email, privateKeyPEM, tokenURL, pkg, baseURL string, client *
 	if !ok {
 		return nil, errors.New("stores: the service account's key is not RSA")
 	}
-	return &GooglePlay{email: email, key: key, tokenURL: tokenURL, pkg: pkg, baseURL: strings.TrimSuffix(baseURL, "/"), client: client, now: now}, nil
+	return &GooglePlay{email: email, key: key, tokenURL: tokenURL, pkg: pkg, baseURL: strings.TrimSuffix(baseURL, "/"), client: client, testPurchases: testPurchases, now: now}, nil
 }
 
 // GoogleSubscription is the part of a SubscriptionPurchaseV2 the server reads.
@@ -103,6 +106,9 @@ func (g *GooglePlay) Subscription(ctx context.Context, purchaseToken string) (Go
 	if err := g.call(ctx, http.MethodGet, endpoint, &out); err != nil {
 		return GoogleSubscription{}, err
 	}
+	if out.TestPurchase != nil && !g.testPurchases {
+		return GoogleSubscription{}, invalid("a test purchase: not taken here")
+	}
 	return out, nil
 }
 
@@ -133,7 +139,13 @@ func (g *GooglePlay) call(ctx context.Context, method, endpoint string, out any)
 	}
 	resp, err := g.client.Do(req)
 	if err != nil {
-		return fmt.Errorf("%w: the Play Developer API: %v", ErrUnavailable, err)
+		// The client's error names the URL, which carries the purchase
+		// token: only the cause is kept.
+		var ue *url.Error
+		if errors.As(err, &ue) {
+			err = ue.Err
+		}
+		return fmt.Errorf("%w: the Play Developer API (%s): %v", ErrUnavailable, method, err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))

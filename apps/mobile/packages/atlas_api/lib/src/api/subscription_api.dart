@@ -96,7 +96,7 @@ class SubscriptionApi {
   }
 
   /// Restore the store purchases on this phone
-  /// Up to 10 purchases from the store (Android: productId and purchaseToken; iOS: signedTransaction), each verified as on purchase. One that fails is refused with its code and nothing after it is applied.
+  /// Up to 10 purchases from the store (Android: productId and purchaseToken; iOS: signedTransaction), each verified as on purchase and applied on its own: one that is not valid or belongs to another Lookly account is skipped and counted, the rest are applied. Each purchase counts as one of the 30 store submissions an hour; when the limit is reached the restore ends with RATE_LIMITED and the purchases applied before it stay applied.
   ///
   /// Parameters:
   /// * [restorePurchasesRequest]

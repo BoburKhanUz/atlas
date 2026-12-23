@@ -112,6 +112,7 @@ func (s *Service) ClickPrepare(ctx context.Context, form url.Values) ClickAnswer
 		return answer(r, code)
 	}
 	out := answer(r, clickOK)
+	takes := s.billing.Billing(ctx).Enabled
 	err := s.inTx(ctx, func(q *store.Queries) error {
 		order, err := q.LockPaymentOrder(ctx, r.orderID)
 		switch {
@@ -151,6 +152,11 @@ func (s *Service) ClickPrepare(ctx context.Context, form url.Values) ClickAnswer
 			return nil
 		case r.tiyin != order.AmountTiyin:
 			out = answer(r, clickBadAmount)
+			return nil
+		case !takes:
+			// Payments are off: no new payment starts (one Click prepared
+			// before is still completed).
+			out = answer(r, clickTxCancelled)
 			return nil
 		}
 		now, err := q.PaymentNowMillis(ctx)

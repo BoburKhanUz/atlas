@@ -368,8 +368,11 @@ func (q *Queries) PaymentNowMillis(ctx context.Context) (int64, error) {
 }
 
 const paymentOrderOfUser = `-- name: PaymentOrderOfUser :one
-SELECT o.id, o."userId", o.plan, o.provider, o."amountTiyin", o.state, o."subscriptionId", o."createdAt", o."expiresAt", o."paidAt", o."cancelledAt", (o.state = 'pending' AND o."expiresAt" <= (atlas_now() AT TIME ZONE 'UTC'))::boolean AS expired
+SELECT o.id, o."userId", o.plan, o.provider, o."amountTiyin", o.state, o."subscriptionId", o."createdAt", o."expiresAt", o."paidAt", o."cancelledAt", (o.state = 'pending' AND o."expiresAt" <= (atlas_now() AT TIME ZONE 'UTC'))::boolean AS expired,
+       s."endsAt" AS premium_ends_at
   FROM "PaymentOrder" o
+  LEFT JOIN "Subscription" s ON s.id = o."subscriptionId" AND s.state = 'active'
+       AND s."endsAt" > (atlas_now() AT TIME ZONE 'UTC')
  WHERE o.id = $1 AND o."userId" = $2::text
 `
 
@@ -391,9 +394,11 @@ type PaymentOrderOfUserRow struct {
 	PaidAt         *time.Time
 	CancelledAt    *time.Time
 	Expired        bool
+	PremiumEndsAt  *time.Time
 }
 
-// One of the user's orders, and whether a pending one has expired.
+// One of the user's orders, whether a pending one has expired, and the end
+// of the Premium it paid for while that grant runs (null otherwise).
 func (q *Queries) PaymentOrderOfUser(ctx context.Context, arg PaymentOrderOfUserParams) (PaymentOrderOfUserRow, error) {
 	row := q.db.QueryRow(ctx, paymentOrderOfUser, arg.ID, arg.UserID)
 	var i PaymentOrderOfUserRow
@@ -410,6 +415,7 @@ func (q *Queries) PaymentOrderOfUser(ctx context.Context, arg PaymentOrderOfUser
 		&i.PaidAt,
 		&i.CancelledAt,
 		&i.Expired,
+		&i.PremiumEndsAt,
 	)
 	return i, err
 }

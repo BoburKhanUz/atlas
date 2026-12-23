@@ -30,6 +30,10 @@ var ErrInvalid = errors.New("stores: not a valid purchase")
 // ErrUnavailable: the store is not configured here or did not answer.
 var ErrUnavailable = errors.New("stores: the store is unavailable")
 
+// ErrPaymentsOff: the payments switch is off, so no purchase is taken (a
+// store's notification of a purchase already recorded is still applied).
+var ErrPaymentsOff = errors.New("stores: payments are off")
+
 func invalid(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalid, fmt.Sprintf(format, args...))
 }

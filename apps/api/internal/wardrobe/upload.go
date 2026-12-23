@@ -158,17 +158,30 @@ func (e *TierLimitError) Error() string {
 	return fmt.Sprintf("wardrobe: the free wardrobe holds %d items", e.Limit)
 }
 
-// tierLimit refuses an upload to a wardrobe at its tier's limit.
-func (u *Uploads) tierLimit(ctx context.Context, userID string, count int64) error {
+// tierLimit is the wardrobe limit of the user's tier, read before the
+// upload's transaction (the tiers read on the pool: inside the transaction
+// that would take a second connection while holding the first); ok is
+// false when the tier has none.
+type tierLimit struct {
+	limit int
+	ok    bool
+}
+
+func (u *Uploads) tierLimitOf(ctx context.Context, userID string) (tierLimit, error) {
 	if u.tiers == nil {
-		return nil
+		return tierLimit{}, nil
 	}
 	limit, ok, err := u.tiers.WardrobeLimit(ctx, userID)
 	if err != nil {
-		return fmt.Errorf("wardrobe: the tier's limit: %w", err)
+		return tierLimit{}, fmt.Errorf("wardrobe: the tier's limit: %w", err)
 	}
-	if ok && count >= int64(limit) {
-		return &TierLimitError{Limit: limit}
+	return tierLimit{limit: limit, ok: ok}, nil
+}
+
+// refuse refuses an upload to a wardrobe of count items at the limit.
+func (l tierLimit) refuse(count int64) error {
+	if l.ok && count >= int64(l.limit) {
+		return &TierLimitError{Limit: l.limit}
 	}
 	return nil
 }
@@ -351,7 +364,11 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 	if count >= MaxItems {
 		return Created{}, undo, ErrWardrobeFull
 	}
-	if err := u.tierLimit(ctx, up.UserID, count); err != nil {
+	tier, err := u.tierLimitOf(ctx, up.UserID)
+	if err != nil {
+		return Created{}, undo, err
+	}
+	if err := tier.refuse(count); err != nil {
 		return Created{}, undo, err
 	}
 	// So are too many analyses at once; taken again under the lock too.
@@ -437,7 +454,7 @@ func (u *Uploads) create(ctx context.Context, up Upload, claim *idempotency.Clai
 		if count >= MaxItems {
 			return ErrWardrobeFull
 		}
-		if err := u.tierLimit(ctx, up.UserID, count); err != nil {
+		if err := tier.refuse(count); err != nil {
 			return err
 		}
 		if err := tooManyAnalysing(ctx, q, up.UserID); err != nil {

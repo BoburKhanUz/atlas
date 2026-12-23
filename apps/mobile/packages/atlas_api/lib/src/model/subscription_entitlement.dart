@@ -3,11 +3,11 @@
 //
 
 // ignore_for_file: unused_element
+import 'package:atlas_api/src/model/entitlement_source.dart';
 import 'package:atlas_api/src/model/subscription_state.dart';
 import 'package:built_collection/built_collection.dart';
 import 'package:atlas_api/src/model/subscription_plan.dart';
 import 'package:atlas_api/src/model/store_products.dart';
-import 'package:atlas_api/src/model/subscription_source.dart';
 import 'package:atlas_api/src/model/subscription_limits.dart';
 import 'package:atlas_api/src/model/premium_feature.dart';
 import 'package:built_value/built_value.dart';
@@ -48,8 +48,8 @@ abstract class SubscriptionEntitlement implements Built<SubscriptionEntitlement,
   // enum stateEnum {  none,  trial,  active,  expired,  refunded,  };
 
   @BuiltValueField(wireName: r'source')
-  SubscriptionSource? get source_;
-  // enum source_Enum {  trial,  click,  payme,  google_play,  app_store,  };
+  EntitlementSource? get source_;
+  // enum source_Enum {  trial,  website,  google_play,  app_store,  };
 
   @BuiltValueField(wireName: r'plan')
   SubscriptionPlan? get plan;
@@ -123,7 +123,7 @@ class _$SubscriptionEntitlementSerializer implements PrimitiveSerializer<Subscri
     yield r'source';
     yield object.source_ == null
         ? null
-        : serializers.serialize(object.source_, specifiedType: const FullType.nullable(SubscriptionSource));
+        : serializers.serialize(object.source_, specifiedType: const FullType.nullable(EntitlementSource));
     yield r'plan';
     yield object.plan == null
         ? null
@@ -200,8 +200,8 @@ class _$SubscriptionEntitlementSerializer implements PrimitiveSerializer<Subscri
         case r'source':
           final valueDes = serializers.deserialize(
             value,
-            specifiedType: const FullType.nullable(SubscriptionSource),
-          ) as SubscriptionSource?;
+            specifiedType: const FullType.nullable(EntitlementSource),
+          ) as EntitlementSource?;
           if (valueDes == null) continue;
           result.source_ = valueDes;
           break;

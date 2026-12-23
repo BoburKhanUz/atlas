@@ -12,9 +12,13 @@ VALUES (sqlc.arg(id), sqlc.arg(user_id), sqlc.arg(plan), sqlc.arg(provider), sql
 RETURNING *;
 
 -- name: PaymentOrderOfUser :one
--- One of the user's orders, and whether a pending one has expired.
-SELECT o.*, (o.state = 'pending' AND o."expiresAt" <= (atlas_now() AT TIME ZONE 'UTC'))::boolean AS expired
+-- One of the user's orders, whether a pending one has expired, and the end
+-- of the Premium it paid for while that grant runs (null otherwise).
+SELECT o.*, (o.state = 'pending' AND o."expiresAt" <= (atlas_now() AT TIME ZONE 'UTC'))::boolean AS expired,
+       s."endsAt" AS premium_ends_at
   FROM "PaymentOrder" o
+  LEFT JOIN "Subscription" s ON s.id = o."subscriptionId" AND s.state = 'active'
+       AND s."endsAt" > (atlas_now() AT TIME ZONE 'UTC')
  WHERE o.id = sqlc.arg(id) AND o."userId" = sqlc.arg(user_id)::text;
 
 -- name: LockPaymentOrder :one

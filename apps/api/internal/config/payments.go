@@ -43,11 +43,16 @@ type Payments struct {
 	GooglePlayServiceAccount *GoogleServiceAccount // secret: holds a private key
 	GoogleRTDNAudience       string
 	GoogleRTDNServiceAccount string
+	// GoogleTestPurchases: Google Play's test purchases (licence testers)
+	// are taken; never in production, as Apple's Sandbox.
+	GoogleTestPurchases bool
 
 	// App Store: the app's bundle id, Apple's root certificate (Apple Root
-	// CA - G3, the file from apple.com/certificateauthority), the
-	// environment the server takes purchases from, and the app's Apple id
-	// (checked on production notifications).
+	// CA - G3, the file from apple.com/certificateauthority, whose SHA-256
+	// the operator copies from that page into LOOKLY_APPLE_ROOT_CA_SHA256:
+	// required in production, checked whenever set), the environment the
+	// server takes purchases from, and the app's Apple id (checked on
+	// production notifications).
 	AppleBundleID    string
 	AppleRootCA      *x509.Certificate
 	AppleEnvironment string
@@ -199,6 +204,7 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 				break
 			}
 			p.GooglePlayServiceAccount, p.GoogleRTDNAudience, p.GoogleRTDNServiceAccount = account, audience, pusher
+			p.GoogleTestPurchases = env != Production
 		}
 	}
 
@@ -213,7 +219,9 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 	root, hasRoot := value("LOOKLY_APPLE_ROOT_CA_FILE")
 	environment, hasEnvironment := value("LOOKLY_APPLE_ENVIRONMENT")
 	appID, hasAppID := value("LOOKLY_APPLE_APP_ID")
-	if hasRoot || hasEnvironment || hasAppID {
+	fingerprint, hasFingerprint := value("LOOKLY_APPLE_ROOT_CA_SHA256")
+	wantRoot, fingerprintOK := sha256Hex(fingerprint)
+	if hasRoot || hasEnvironment || hasAppID || hasFingerprint {
 		switch {
 		case !hasRoot:
 			fail("LOOKLY_APPLE_ROOT_CA_FILE", "must name the file of Apple Root CA - G3; the App Store is set only in part")
@@ -223,10 +231,18 @@ func loadPayments(env Env, value func(string) (string, bool), raw func(string) (
 			fail("LOOKLY_APPLE_ENVIRONMENT", "Sandbox takes test purchases: not in production")
 		case environment == AppleProduction && !hasAppID:
 			fail("LOOKLY_APPLE_APP_ID", "must be the app's Apple id (digits) in Production")
+		case hasFingerprint && !fingerprintOK:
+			fail("LOOKLY_APPLE_ROOT_CA_SHA256", "must be the SHA-256 fingerprint of Apple Root CA - G3 (64 hex digits, colons allowed)")
+		case env == Production && !hasFingerprint:
+			fail("LOOKLY_APPLE_ROOT_CA_SHA256", "must be the SHA-256 fingerprint apple.com/certificateauthority shows for Apple Root CA - G3 in production")
 		default:
 			cert, err := readAppleRoot(readFile, root)
 			if err != nil {
 				fail("LOOKLY_APPLE_ROOT_CA_FILE", "%v", err)
+				break
+			}
+			if sum := sha256.Sum256(cert.Raw); hasFingerprint && sum != wantRoot {
+				fail("LOOKLY_APPLE_ROOT_CA_FILE", "is not the certificate whose SHA-256 is LOOKLY_APPLE_ROOT_CA_SHA256")
 				break
 			}
 			if hasAppID {
@@ -293,6 +309,18 @@ func readAppleRoot(readFile func(string) ([]byte, error), path string) (*x509.Ce
 		return nil, fmt.Errorf("is not Apple Root CA - G3 (a self-signed CA certificate of that name)")
 	}
 	return cert, nil
+}
+
+// sha256Hex reads a SHA-256 fingerprint: 64 hex digits, colons and spaces
+// between them allowed, any case.
+func sha256Hex(v string) (sum [sha256.Size]byte, ok bool) {
+	clean := strings.NewReplacer(":", "", " ", "").Replace(v)
+	raw, err := hex.DecodeString(clean)
+	if err != nil || len(raw) != sha256.Size {
+		return sum, false
+	}
+	copy(sum[:], raw)
+	return sum, true
 }
 
 // unwrapPath drops the path from a file error (it is in the variable).

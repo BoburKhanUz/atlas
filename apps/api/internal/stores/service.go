@@ -26,10 +26,11 @@ const (
 
 // Keeper records the stores' words (subscriptions.Service).
 type Keeper interface {
-	ApplyStoreWord(ctx context.Context, userID string, w subscriptions.StoreWord, restored bool) error
+	ApplyStoreWord(ctx context.Context, userID string, w subscriptions.StoreWord, restored bool) (premium bool, err error)
 	ApplyStoreToKnown(ctx context.Context, w subscriptions.StoreWord) (bool, error)
 	StoreTokenOf(ctx context.Context, userID string) (string, error)
 	UserOfStoreToken(ctx context.Context, token string) (string, bool, error)
+	PaymentsEnabled(ctx context.Context) bool
 }
 
 // Service verifies the stores' purchases and notifications and records them.
@@ -52,17 +53,12 @@ func NewService(keeper Keeper, google *GooglePlay, push *PushVerifier, apple *Ap
 func (s *Service) GoogleConfigured() bool { return s.google != nil }
 func (s *Service) AppleConfigured() bool  { return s.apple != nil }
 
-// runsAt says whether the store's word gives Premium at now.
-func runsAt(w subscriptions.StoreWord, now time.Time) bool {
-	return w.RevokedAt == nil && !w.Lapsed && !now.Before(w.StartsAt) && now.Before(w.EndsAt)
-}
-
 // SubmitGoogle verifies a Google Play purchase the app made for the user,
 // acknowledges it and records it; premium says whether it gives Premium
 // now.
 func (s *Service) SubmitGoogle(ctx context.Context, userID, productID, purchaseToken string, restored bool) (premium bool, err error) {
-	if s.google == nil {
-		return false, ErrUnavailable
+	if err := s.takes(ctx, s.google != nil); err != nil {
+		return false, err
 	}
 	if productID != GoogleSubscriptionID {
 		return false, invalid("product %q is not Premium", productID)
@@ -79,25 +75,84 @@ func (s *Service) SubmitGoogle(ctx context.Context, userID, productID, purchaseT
 	if err := s.ownedBy(ctx, userID, googleAccount(sub)); err != nil {
 		return false, err
 	}
-	if err := s.keeper.ApplyStoreWord(ctx, userID, word, restored); err != nil {
+	premium, err = s.keeper.ApplyStoreWord(ctx, userID, word, restored)
+	if err != nil {
 		return false, err
 	}
-	return runsAt(word, now), s.acknowledge(ctx, sub, purchaseToken)
+	// The purchase is recorded: a failed acknowledgement is not the user's
+	// failure. The next notification or restore acknowledges it (Google
+	// refunds a purchase left unacknowledged for three days).
+	if err := s.acknowledge(ctx, sub, purchaseToken); err != nil {
+		s.log.WarnContext(ctx, "google play: acknowledge failed after the purchase was recorded", "error", err)
+	}
+	return premium, nil
 }
 
+// acknowledge acknowledges a paid purchase Google waits for; an error is
+// the caller's to keep (a notification answers it, so that Google sends the
+// notification again).
 func (s *Service) acknowledge(ctx context.Context, sub GoogleSubscription, purchaseToken string) error {
 	if sub.AcknowledgementState != googleAckPending || (sub.SubscriptionState != googleActive && sub.SubscriptionState != googleInGrace) {
 		return nil
 	}
 	if err := s.google.Acknowledge(ctx, GoogleSubscriptionID, purchaseToken); err != nil {
-		// Recorded already: the next notification or restore acknowledges it.
-		s.log.WarnContext(ctx, "google play: acknowledge failed", "error", err)
 		if errors.Is(err, ErrInvalid) {
+			s.log.WarnContext(ctx, "google play: acknowledge refused", "error", err)
 			return nil
 		}
 		return err
 	}
 	return nil
+}
+
+// takes refuses a purchase the server does not take now: ErrPaymentsOff
+// while the switch is off, ErrUnavailable when the store is not configured.
+func (s *Service) takes(ctx context.Context, configured bool) error {
+	if !s.keeper.PaymentsEnabled(ctx) {
+		return ErrPaymentsOff
+	}
+	if !configured {
+		return ErrUnavailable
+	}
+	return nil
+}
+
+// RestoreItem is one purchase the app sends to restore: Google's product
+// and token, or Apple's signed transaction.
+type RestoreItem struct {
+	ProductID, PurchaseToken, SignedTransaction string
+}
+
+// Restore verifies and records each purchase on its own (B11): one that is
+// not valid or is another account's is skipped and counted; the rest are
+// applied. take is called before each store call, since each counts against
+// the user's limit; its error, and a store that cannot be reached, end the
+// restore with what was applied so far kept.
+func (s *Service) Restore(ctx context.Context, userID string, ios bool, items []RestoreItem, take func(context.Context) error) (applied, skipped int, err error) {
+	if err := s.takes(ctx, (ios && s.apple != nil) || (!ios && s.google != nil)); err != nil {
+		return 0, 0, err
+	}
+	for _, it := range items {
+		if err := take(ctx); err != nil {
+			return applied, skipped, err
+		}
+		var err error
+		if ios {
+			_, err = s.SubmitApple(ctx, userID, it.SignedTransaction, true)
+		} else {
+			_, err = s.SubmitGoogle(ctx, userID, it.ProductID, it.PurchaseToken, true)
+		}
+		switch {
+		case err == nil:
+			applied++
+		case errors.Is(err, ErrInvalid), errors.Is(err, subscriptions.ErrPurchaseInUse):
+			skipped++
+			s.log.InfoContext(ctx, "stores: a restored purchase skipped", "error", err)
+		default:
+			return applied, skipped, err
+		}
+	}
+	return applied, skipped, nil
 }
 
 func googleAccount(sub GoogleSubscription) string {
@@ -172,8 +227,8 @@ func googleWord(sub GoogleSubscription, purchaseToken string, now time.Time, rev
 // SubmitApple verifies an App Store transaction the app sends for the user
 // and records it; premium says whether it gives Premium now.
 func (s *Service) SubmitApple(ctx context.Context, userID, signedTransaction string, restored bool) (premium bool, err error) {
-	if s.apple == nil {
-		return false, ErrUnavailable
+	if err := s.takes(ctx, s.apple != nil); err != nil {
+		return false, err
 	}
 	t, err := s.apple.Transaction(signedTransaction)
 	if err != nil {
@@ -186,10 +241,7 @@ func (s *Service) SubmitApple(ctx context.Context, userID, signedTransaction str
 	if err := s.ownedBy(ctx, userID, t.AppAccountToken); err != nil {
 		return false, err
 	}
-	if err := s.keeper.ApplyStoreWord(ctx, userID, word, restored); err != nil {
-		return false, err
-	}
-	return runsAt(word, s.now()), nil
+	return s.keeper.ApplyStoreWord(ctx, userID, word, restored)
 }
 
 // appleWord turns a transaction (and the renewal information when a
@@ -283,7 +335,7 @@ func (s *Service) applyNotified(ctx context.Context, word subscriptions.StoreWor
 		s.log.InfoContext(ctx, "stores: a notification of a purchase no user has", "source", word.Source, "type", kind)
 		return false, nil
 	}
-	err = s.keeper.ApplyStoreWord(ctx, userID, word, false)
+	_, err = s.keeper.ApplyStoreWord(ctx, userID, word, false)
 	if errors.Is(err, subscriptions.ErrPurchaseInUse) {
 		return false, nil // recorded for another user meanwhile: that grant decides
 	}

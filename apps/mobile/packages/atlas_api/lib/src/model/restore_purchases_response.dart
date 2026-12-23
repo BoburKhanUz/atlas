@@ -13,15 +13,20 @@ part 'restore_purchases_response.g.dart';
 ///
 /// Properties:
 /// * [subscription]
-/// * [restored] - Purchases that hold Premium now.
+/// * [restored] - Purchases verified and applied (a refunded or ended one is applied too: the entitlement says what it gives).
+/// * [skipped] - Purchases skipped: not valid, or another Lookly account's.
 @BuiltValue()
 abstract class RestorePurchasesResponse implements Built<RestorePurchasesResponse, RestorePurchasesResponseBuilder> {
   @BuiltValueField(wireName: r'subscription')
   SubscriptionEntitlement get subscription;
 
-  /// Purchases that hold Premium now.
+  /// Purchases verified and applied (a refunded or ended one is applied too: the entitlement says what it gives).
   @BuiltValueField(wireName: r'restored')
   int get restored;
+
+  /// Purchases skipped: not valid, or another Lookly account's.
+  @BuiltValueField(wireName: r'skipped')
+  int get skipped;
 
   RestorePurchasesResponse._();
 
@@ -50,6 +55,8 @@ class _$RestorePurchasesResponseSerializer implements PrimitiveSerializer<Restor
     yield serializers.serialize(object.subscription, specifiedType: const FullType(SubscriptionEntitlement));
     yield r'restored';
     yield serializers.serialize(object.restored, specifiedType: const FullType(int));
+    yield r'skipped';
+    yield serializers.serialize(object.skipped, specifiedType: const FullType(int));
   }
 
   @override
@@ -83,6 +90,10 @@ class _$RestorePurchasesResponseSerializer implements PrimitiveSerializer<Restor
         case r'restored':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(int)) as int;
           result.restored = valueDes;
+          break;
+        case r'skipped':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(int)) as int;
+          result.skipped = valueDes;
           break;
         default:
           unhandled.add(key);

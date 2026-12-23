@@ -263,14 +263,16 @@ func TestTheContractDocumentsMaintenanceWhereTheGateChecks(t *testing.T) {
 	exempt := httpapi.MaintenanceExemptRoutes()
 	app := slices.DeleteFunc(slices.Clone(exempt), func(p string) bool { return strings.Contains(p, " /api/admin/") })
 	slices.Sort(app)
-	// The website's checkout and the providers' and stores' callbacks
-	// (B11) are exempt too: no app sends them, and a payment made before
-	// maintenance must still be confirmed during it.
+	// The providers' and stores' callbacks (B11) are exempt too: a payment
+	// made before maintenance must still be confirmed during it; and so are
+	// the website's plans and order read (a buyer who has paid sees the
+	// order). The checkout is not: a request that says it is the app's is
+	// stopped like any other app request.
 	want := []string{
 		"GET /api/health", "GET /api/v1/app/landing", "GET /api/v1/app/support", "GET /api/v1/app/version",
 		"GET /api/v1/billing/orders/{id}", "GET /api/v1/billing/plans",
 		"GET /api/v1/media/{key}", "GET /api/v1/openapi.json", "POST /api/v1/auth/logout", "POST /api/v1/auth/refresh",
-		"POST /api/v1/billing/checkout", "POST /api/v1/client-errors",
+		"POST /api/v1/client-errors",
 		"POST /api/v1/payments/apple/notifications", "POST /api/v1/payments/click/complete", "POST /api/v1/payments/click/prepare",
 		"POST /api/v1/payments/google/rtdn", "POST /api/v1/payments/payme",
 	}

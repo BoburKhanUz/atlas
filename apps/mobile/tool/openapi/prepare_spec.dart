@@ -20,7 +20,10 @@
 //
 // Third: the admin panel's API (`/api/admin/...`, B8) is not the app's, so
 // its paths and the schemas and security schemes only it uses are left out
-// (dropAdminApi).
+// (dropAdminApi). So are the website's billing (`/api/v1/billing/...`) and
+// the payment providers' and stores' callbacks (`/api/v1/payments/...`, B11):
+// the app sells only through its store and must not know of the website's
+// prices or payment pages (dropWebOnlyApi).
 //
 // The input file is never modified; the output is written deterministically
 // (same input → byte-identical output).
@@ -73,9 +76,24 @@ List<String> relaxNonStringConst(Object? node, [String pointer = '']) {
 /// The admin panel's API (`/api/admin/...`, B8) is not the app's: its
 /// paths, the schemas only they use and the security schemes only they use
 /// are left out of the app's client. Returns what was removed.
-({List<String> paths, List<String> schemas, List<String> securitySchemes}) dropAdminApi(Map<String, Object?> spec) {
+({List<String> paths, List<String> schemas, List<String> securitySchemes}) dropAdminApi(Map<String, Object?> spec) =>
+    _dropPaths(spec, (p) => p.startsWith('/api/admin/'), tag: 'admin');
+
+/// The website's billing (`/api/v1/billing/...`) and the payment providers'
+/// and stores' callbacks (`/api/v1/payments/...`, B11) are not the app's:
+/// left out as the admin API is. Returns what was removed.
+({List<String> paths, List<String> schemas, List<String> securitySchemes}) dropWebOnlyApi(Map<String, Object?> spec) =>
+    _dropPaths(spec, (p) => p.startsWith('/api/v1/billing/') || p.startsWith('/api/v1/payments/'));
+
+/// Removes the paths [drop] selects, the schemas only they use and the
+/// security schemes only they use, and the [tag] when it is given.
+({List<String> paths, List<String> schemas, List<String> securitySchemes}) _dropPaths(
+  Map<String, Object?> spec,
+  bool Function(String path) drop, {
+  String? tag,
+}) {
   final paths = (spec['paths'] as Map<String, Object?>?) ?? {};
-  final admin = paths.keys.where((p) => p.startsWith('/api/admin/')).toList()..sort();
+  final gone = paths.keys.where(drop).toList()..sort();
   final components = (spec['components'] as Map<String, Object?>?) ?? {};
   final schemas = (components['schemas'] as Map<String, Object?>?) ?? {};
   final schemes = (components['securitySchemes'] as Map<String, Object?>?) ?? {};
@@ -109,29 +127,29 @@ List<String> relaxNonStringConst(Object? node, [String pointer = '']) {
             if (requirement is Map<String, Object?>) ...requirement.keys,
   };
 
-  final kept = paths.keys.where((p) => !admin.contains(p)).toList();
+  final kept = paths.keys.where((p) => !gone.contains(p)).toList();
   final appSchemas = reachable(kept);
-  final droppedSchemas = (reachable(admin)..removeAll(appSchemas)).toList()..sort();
+  final droppedSchemas = (reachable(gone)..removeAll(appSchemas)).toList()..sort();
   final globalSchemes = {
     for (final requirement in (spec['security'] as List<Object?>?) ?? const [])
       if (requirement is Map<String, Object?>) ...requirement.keys,
   };
   final droppedSchemes =
-      (named(admin)
+      (named(gone)
             ..removeAll(named(kept))
             ..removeAll(globalSchemes))
           .where(schemes.containsKey)
           .toList()
         ..sort();
 
-  admin.forEach(paths.remove);
+  gone.forEach(paths.remove);
   droppedSchemas.forEach(schemas.remove);
   droppedSchemes.forEach(schemes.remove);
   final tags = spec['tags'];
-  if (tags is List<Object?> && admin.isNotEmpty) {
-    tags.removeWhere((t) => t is Map<String, Object?> && t['name'] == 'admin');
+  if (tag != null && tags is List<Object?> && gone.isNotEmpty) {
+    tags.removeWhere((t) => t is Map<String, Object?> && t['name'] == tag);
   }
-  return (paths: admin, schemas: droppedSchemas, securitySchemes: droppedSchemes);
+  return (paths: gone, schemas: droppedSchemas, securitySchemes: droppedSchemes);
 }
 
 String _escape(String key) => key.replaceAll('~', '~0').replaceAll('/', '~1');
@@ -147,6 +165,7 @@ void main(List<String> args) {
     exit(65);
   }
   final dropped = dropAdminApi(spec);
+  final webOnly = dropWebOnlyApi(spec);
   final changed = addBinaryFormat(spec);
   final relaxed = relaxNonStringConst(spec);
   File(args[1])
@@ -155,6 +174,10 @@ void main(List<String> args) {
   stdout.writeln(
     'admin API left out: ${dropped.paths.length} path(s), ${dropped.schemas.length} schema(s), '
     '${dropped.securitySchemes.length} security scheme(s)',
+  );
+  stdout.writeln(
+    "the website's billing and the payment callbacks left out: ${webOnly.paths.length} path(s), "
+    '${webOnly.schemas.length} schema(s), ${webOnly.securitySchemes.length} security scheme(s)',
   );
   stdout.writeln('format: binary added at ${changed.length} schema(s):');
   for (final p in changed) {

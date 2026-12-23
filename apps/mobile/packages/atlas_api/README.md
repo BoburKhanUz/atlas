@@ -78,9 +78,6 @@ Class | Method | HTTP request | Description
 [*AuthApi*](doc/AuthApi.md) | [**resetPassword**](doc/AuthApi.md#resetpassword) | **POST** /api/v1/auth/password/reset | Set a new password with the e-mailed token. Every session of the account is signed out.
 [*AuthApi*](doc/AuthApi.md) | [**resetPasswordWithCode**](doc/AuthApi.md#resetpasswordwithcode) | **POST** /api/v1/auth/password/reset-code | Set a new password with the e-mailed code. Every session of the account is signed out.
 [*AuthApi*](doc/AuthApi.md) | [**verifyPhoneCode**](doc/AuthApi.md#verifyphonecode) | **POST** /api/v1/auth/phone/verify | Sign in with the SMS code (web: cookies; mobile: tokens in the body); a number without an account gets a new one
-[*BillingApi*](doc/BillingApi.md) | [**getBillingOrder**](doc/BillingApi.md#getbillingorder) | **GET** /api/v1/billing/orders/{id} | One of the caller&#39;s website orders
-[*BillingApi*](doc/BillingApi.md) | [**getBillingPlans**](doc/BillingApi.md#getbillingplans) | **GET** /api/v1/billing/plans | What the website sells: prices, trial, Premium features, payment ways
-[*BillingApi*](doc/BillingApi.md) | [**startBillingCheckout**](doc/BillingApi.md#startbillingcheckout) | **POST** /api/v1/billing/checkout | Start a website payment
 [*LegalApi*](doc/LegalApi.md) | [**acceptLegalDocuments**](doc/LegalApi.md#acceptlegaldocuments) | **POST** /api/v1/legal/consent | Accept the current legal texts after they changed (ends CONSENT_REQUIRED)
 [*LegalApi*](doc/LegalApi.md) | [**getLegalDocuments**](doc/LegalApi.md#getlegaldocuments) | **GET** /api/v1/legal | The current privacy policy and terms of use (versioned; registration accepts the version)
 [*MediaApi*](doc/MediaApi.md) | [**getMedia**](doc/MediaApi.md#getmedia) | **GET** /api/v1/media/{key} | A private image through its signed URL (use the URLs from API responses as-is)
@@ -95,11 +92,6 @@ Class | Method | HTTP request | Description
 [*OutfitsApi*](doc/OutfitsApi.md) | [**sendOutfitFeedback**](doc/OutfitsApi.md#sendoutfitfeedback) | **POST** /api/v1/outfits/{id}/feedback | Like, dislike, save or reject an outfit
 [*OutfitsApi*](doc/OutfitsApi.md) | [**setCalendarDay**](doc/OutfitsApi.md#setcalendarday) | **PUT** /api/v1/calendar/{date} | Puts one of the caller&#39;s saved outfits on a day, planned or worn; replaces the day&#39;s outfit
 [*OutfitsApi*](doc/OutfitsApi.md) | [**updateOutfit**](doc/OutfitsApi.md#updateoutfit) | **PATCH** /api/v1/outfits/{id} | Rename or (un)save an outfit
-[*PaymentsApi*](doc/PaymentsApi.md) | [**appStoreNotification**](doc/PaymentsApi.md#appstorenotification) | **POST** /api/v1/payments/apple/notifications | App Store Server Notifications V2
-[*PaymentsApi*](doc/PaymentsApi.md) | [**clickComplete**](doc/PaymentsApi.md#clickcomplete) | **POST** /api/v1/payments/click/complete | Click SHOP API: complete
-[*PaymentsApi*](doc/PaymentsApi.md) | [**clickPrepare**](doc/PaymentsApi.md#clickprepare) | **POST** /api/v1/payments/click/prepare | Click SHOP API: prepare
-[*PaymentsApi*](doc/PaymentsApi.md) | [**googlePlayNotification**](doc/PaymentsApi.md#googleplaynotification) | **POST** /api/v1/payments/google/rtdn | Google Play real-time developer notifications (Pub/Sub push)
-[*PaymentsApi*](doc/PaymentsApi.md) | [**paymeMerchantApi**](doc/PaymentsApi.md#paymemerchantapi) | **POST** /api/v1/payments/payme | Payme Merchant API (JSON-RPC 2.0)
 [*ProfileApi*](doc/ProfileApi.md) | [**analyzeColorProfile**](doc/ProfileApi.md#analyzecolorprofile) | **POST** /api/v1/color-profile/analyze | Analyse a selfie into a colour profile, replacing the current one. Deterministic and on the server only: the selfie is not stored, logged or sent to any AI provider. Nothing is stored for any error.
 [*ProfileApi*](doc/ProfileApi.md) | [**changePassword**](doc/ProfileApi.md#changepassword) | **POST** /api/v1/profile/password | Change the password of the signed-in account (the present password asked)
 [*ProfileApi*](doc/ProfileApi.md) | [**deleteColorProfile**](doc/ProfileApi.md#deletecolorprofile) | **DELETE** /api/v1/color-profile | Delete the colour profile and the selfie-derived skin tone, undertone, hair and eye colour (idempotent; selfies are never stored)
@@ -147,17 +139,12 @@ Class | Method | HTTP request | Description
  - [AppMaintenance](doc/AppMaintenance.md)
  - [AppSupportResponse](doc/AppSupportResponse.md)
  - [AppVersionResponse](doc/AppVersionResponse.md)
- - [AppleNotificationRequest](doc/AppleNotificationRequest.md)
  - [ApplePurchaseRequest](doc/ApplePurchaseRequest.md)
  - [AuthResponse](doc/AuthResponse.md)
- - [BillingPlansResponse](doc/BillingPlansResponse.md)
  - [CalendarDay](doc/CalendarDay.md)
  - [CalendarDayRequest](doc/CalendarDayRequest.md)
  - [CalendarDayResponse](doc/CalendarDayResponse.md)
  - [CalendarResponse](doc/CalendarResponse.md)
- - [CheckoutRequest](doc/CheckoutRequest.md)
- - [CheckoutResponse](doc/CheckoutResponse.md)
- - [ClickCallbackResponse](doc/ClickCallbackResponse.md)
  - [ClientErrorReport](doc/ClientErrorReport.md)
  - [ClientErrorsRequest](doc/ClientErrorsRequest.md)
  - [ColorAnalysisResponse](doc/ColorAnalysisResponse.md)
@@ -174,6 +161,7 @@ Class | Method | HTTP request | Description
  - [ConversationResponseConversation](doc/ConversationResponseConversation.md)
  - [CorrectionLogEntry](doc/CorrectionLogEntry.md)
  - [EmailCodeResponse](doc/EmailCodeResponse.md)
+ - [EntitlementSource](doc/EntitlementSource.md)
  - [ErrorResponse](doc/ErrorResponse.md)
  - [ErrorResponseDetailsInner](doc/ErrorResponseDetailsInner.md)
  - [GooglePurchaseRequest](doc/GooglePurchaseRequest.md)
@@ -224,12 +212,6 @@ Class | Method | HTTP request | Description
  - [PasswordForgotRequest](doc/PasswordForgotRequest.md)
  - [PasswordResetCodeRequest](doc/PasswordResetCodeRequest.md)
  - [PasswordResetRequest](doc/PasswordResetRequest.md)
- - [PaymeRequest](doc/PaymeRequest.md)
- - [PaymeResponse](doc/PaymeResponse.md)
- - [PaymeResponseError](doc/PaymeResponseError.md)
- - [PaymeResponseErrorMessage](doc/PaymeResponseErrorMessage.md)
- - [PaymentOrder](doc/PaymentOrder.md)
- - [PaymentOrderResponse](doc/PaymentOrderResponse.md)
  - [PhoneCodeRequest](doc/PhoneCodeRequest.md)
  - [PhoneCodeResponse](doc/PhoneCodeResponse.md)
  - [PhoneLinkResponse](doc/PhoneLinkResponse.md)
@@ -246,8 +228,6 @@ Class | Method | HTTP request | Description
  - [ProfileResponse](doc/ProfileResponse.md)
  - [ProfileRow](doc/ProfileRow.md)
  - [ProfileUser](doc/ProfileUser.md)
- - [PubSubPushRequest](doc/PubSubPushRequest.md)
- - [PubSubPushRequestMessage](doc/PubSubPushRequestMessage.md)
  - [RegisterCodeRequest](doc/RegisterCodeRequest.md)
  - [RegisterRequest](doc/RegisterRequest.md)
  - [RestorePurchase](doc/RestorePurchase.md)
@@ -268,7 +248,6 @@ Class | Method | HTTP request | Description
  - [SubscriptionLimits](doc/SubscriptionLimits.md)
  - [SubscriptionPlan](doc/SubscriptionPlan.md)
  - [SubscriptionResponse](doc/SubscriptionResponse.md)
- - [SubscriptionSource](doc/SubscriptionSource.md)
  - [SubscriptionState](doc/SubscriptionState.md)
  - [WardrobeItem](doc/WardrobeItem.md)
  - [WardrobeItemPatchRequest](doc/WardrobeItemPatchRequest.md)
@@ -292,7 +271,6 @@ Class | Method | HTTP request | Description
  - [WeatherResponse](doc/WeatherResponse.md)
  - [WeatherResponseWeather](doc/WeatherResponseWeather.md)
  - [WebAuthResponse](doc/WebAuthResponse.md)
- - [WebhookError](doc/WebhookError.md)
 
 
 ## Documentation For Authorization

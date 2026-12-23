@@ -1509,6 +1509,30 @@ func (e ColorProfileResponse1Status) Valid() bool {
 	}
 }
 
+// Defines values for EntitlementSource.
+const (
+	EntitlementSourceAppStore   EntitlementSource = "app_store"
+	EntitlementSourceGooglePlay EntitlementSource = "google_play"
+	EntitlementSourceTrial      EntitlementSource = "trial"
+	EntitlementSourceWebsite    EntitlementSource = "website"
+)
+
+// Valid indicates whether the value is a known member of the EntitlementSource enum.
+func (e EntitlementSource) Valid() bool {
+	switch e {
+	case EntitlementSourceAppStore:
+		return true
+	case EntitlementSourceGooglePlay:
+		return true
+	case EntitlementSourceTrial:
+		return true
+	case EntitlementSourceWebsite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ErrorResponseCode.
 const (
 	ACCOUNTBLOCKED           ErrorResponseCode = "ACCOUNT_BLOCKED"
@@ -5421,6 +5445,9 @@ type EmailCodeResponse struct {
 	ResendAfterSeconds int    `json:"resendAfterSeconds"`
 }
 
+// EntitlementSource What gave the Premium, as the app sees it: the free trial, a payment on the website (the app is not told how it was paid), or a store subscription.
+type EntitlementSource string
+
 // ErrorResponse Every error response. Clients branch on `code`, never on `error`.
 type ErrorResponse struct {
 	Code    ErrorResponseCode `json:"code"`
@@ -6149,8 +6176,11 @@ type RestorePurchasesRequestPlatform string
 
 // RestorePurchasesResponse defines model for RestorePurchasesResponse.
 type RestorePurchasesResponse struct {
-	// Restored Purchases that hold Premium now.
+	// Restored Purchases verified and applied (a refunded or ended one is applied too: the entitlement says what it gives).
 	Restored int `json:"restored"`
+
+	// Skipped Purchases skipped: not valid, or another Lookly account's.
+	Skipped int `json:"skipped"`
 
 	// Subscription The caller's Premium (B11). While paymentsEnabled is false nothing differs from before: tier free, today's limits, nothing locked, nothing to sell. It names no price and no website link: the app sells only through its store.
 	Subscription SubscriptionEntitlement `json:"subscription"`
@@ -6292,7 +6322,7 @@ type SubscriptionEntitlement struct {
 
 	// PremiumLimits What Premium gives (the paywall shows it); null while payments are off.
 	PremiumLimits nullable.Nullable[SubscriptionLimits] `json:"premiumLimits"`
-	Source        nullable.Nullable[SubscriptionSource] `json:"source"`
+	Source        nullable.Nullable[EntitlementSource]  `json:"source"`
 
 	// State none: never had Premium; trial: in the free trial; active: paid Premium running; expired: the last Premium ended by time; refunded: the last Premium was taken back (a refund or the store's revocation).
 	State SubscriptionState `json:"state"`
@@ -16959,15 +16989,25 @@ func (response StartBillingCheckout500JSONResponse) VisitStartBillingCheckoutRes
 	return err
 }
 
-type StartBillingCheckout503JSONResponse ErrorResponse
+type StartBillingCheckout503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type StartBillingCheckout503JSONResponse struct {
+	Body    ErrorResponse
+	Headers StartBillingCheckout503ResponseHeaders
+}
 
 func (response StartBillingCheckout503JSONResponse) VisitStartBillingCheckoutResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
-	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
 		return err
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
 	w.WriteHeader(503)
 	_, err := buf.WriteTo(w)
 	return err
@@ -17082,6 +17122,20 @@ func (response GetBillingPlans200JSONResponse) VisitGetBillingPlansResponse(w ht
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBillingPlans403JSONResponse ErrorResponse
+
+func (response GetBillingPlans403JSONResponse) VisitGetBillingPlansResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }

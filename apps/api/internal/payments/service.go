@@ -106,6 +106,9 @@ type Order struct {
 	State     string
 	CreatedAt time.Time
 	PaidAt    *time.Time
+	// PremiumEndsAt is the end of the Premium the order paid for, while
+	// that grant runs.
+	PremiumEndsAt *time.Time
 }
 
 func shownState(state string, expired bool) string {
@@ -175,7 +178,9 @@ func (s *Service) OrderOf(ctx context.Context, userID, orderID string) (Order, b
 	case err != nil:
 		return Order{}, false, fmt.Errorf("payments: read the order: %w", err)
 	}
-	return orderOf(row.ID, row.Plan, row.Provider, row.AmountTiyin, row.State, row.Expired, row.CreatedAt, row.PaidAt), true, nil
+	o := orderOf(row.ID, row.Plan, row.Provider, row.AmountTiyin, row.State, row.Expired, row.CreatedAt, row.PaidAt)
+	o.PremiumEndsAt = row.PremiumEndsAt
+	return o, true, nil
 }
 
 // pay marks the order paid and gives its Premium, inside the callback's

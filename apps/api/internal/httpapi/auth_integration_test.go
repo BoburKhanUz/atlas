@@ -215,7 +215,7 @@ func testStores(t *testing.T, subs *subscriptions.Service, o apiOptions, log *sl
 	)
 	if g := o.google; g != nil {
 		var err error
-		google, err = stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), testBundleID, g.APIURL(), g.Server.Client(), time.Now)
+		google, err = stores.NewGooglePlay(g.ClientEmail, g.ServiceAccountKey, g.TokenURL(), testBundleID, g.APIURL(), g.Server.Client(), false, time.Now)
 		if err != nil {
 			t.Fatal(err)
 		}

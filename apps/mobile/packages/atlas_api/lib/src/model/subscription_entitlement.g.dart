@@ -126,7 +126,7 @@ class _$SubscriptionEntitlement extends SubscriptionEntitlement {
   @override
   final SubscriptionState state;
   @override
-  final SubscriptionSource? source_;
+  final EntitlementSource? source_;
   @override
   final SubscriptionPlan? plan;
   @override
@@ -257,9 +257,9 @@ class SubscriptionEntitlementBuilder implements Builder<SubscriptionEntitlement,
   SubscriptionState? get state => _$this._state;
   set state(SubscriptionState? state) => _$this._state = state;
 
-  SubscriptionSource? _source_;
-  SubscriptionSource? get source_ => _$this._source_;
-  set source_(SubscriptionSource? source_) => _$this._source_ = source_;
+  EntitlementSource? _source_;
+  EntitlementSource? get source_ => _$this._source_;
+  set source_(EntitlementSource? source_) => _$this._source_ = source_;
 
   SubscriptionPlan? _plan;
   SubscriptionPlan? get plan => _$this._plan;
