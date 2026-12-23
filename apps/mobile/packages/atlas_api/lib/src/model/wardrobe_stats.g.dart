@@ -21,6 +21,8 @@ class _$WardrobeStats extends WardrobeStats {
   final int savedOutfitCount;
   @override
   final WardrobeStatsSeason season;
+  @override
+  final bool? balanceLocked;
 
   factory _$WardrobeStats([void Function(WardrobeStatsBuilder)? updates]) =>
       (WardrobeStatsBuilder()..update(updates))._build();
@@ -33,6 +35,7 @@ class _$WardrobeStats extends WardrobeStats {
     required this.itemCount,
     required this.savedOutfitCount,
     required this.season,
+    this.balanceLocked,
   }) : super._();
   @override
   WardrobeStats rebuild(void Function(WardrobeStatsBuilder) updates) => (toBuilder()..update(updates)).build();
@@ -50,7 +53,8 @@ class _$WardrobeStats extends WardrobeStats {
         colors == other.colors &&
         itemCount == other.itemCount &&
         savedOutfitCount == other.savedOutfitCount &&
-        season == other.season;
+        season == other.season &&
+        balanceLocked == other.balanceLocked;
   }
 
   @override
@@ -63,6 +67,7 @@ class _$WardrobeStats extends WardrobeStats {
     _$hash = $jc(_$hash, itemCount.hashCode);
     _$hash = $jc(_$hash, savedOutfitCount.hashCode);
     _$hash = $jc(_$hash, season.hashCode);
+    _$hash = $jc(_$hash, balanceLocked.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
   }
@@ -76,7 +81,8 @@ class _$WardrobeStats extends WardrobeStats {
           ..add('colors', colors)
           ..add('itemCount', itemCount)
           ..add('savedOutfitCount', savedOutfitCount)
-          ..add('season', season))
+          ..add('season', season)
+          ..add('balanceLocked', balanceLocked))
         .toString();
   }
 }
@@ -112,6 +118,10 @@ class WardrobeStatsBuilder implements Builder<WardrobeStats, WardrobeStatsBuilde
   WardrobeStatsSeasonBuilder get season => _$this._season ??= WardrobeStatsSeasonBuilder();
   set season(WardrobeStatsSeasonBuilder? season) => _$this._season = season;
 
+  bool? _balanceLocked;
+  bool? get balanceLocked => _$this._balanceLocked;
+  set balanceLocked(bool? balanceLocked) => _$this._balanceLocked = balanceLocked;
+
   WardrobeStatsBuilder() {
     WardrobeStats._defaults(this);
   }
@@ -126,6 +136,7 @@ class WardrobeStatsBuilder implements Builder<WardrobeStats, WardrobeStatsBuilde
       _itemCount = $v.itemCount;
       _savedOutfitCount = $v.savedOutfitCount;
       _season = $v.season.toBuilder();
+      _balanceLocked = $v.balanceLocked;
       _$v = null;
     }
     return this;
@@ -165,6 +176,7 @@ class WardrobeStatsBuilder implements Builder<WardrobeStats, WardrobeStatsBuilde
               'savedOutfitCount',
             ),
             season: season.build(),
+            balanceLocked: balanceLocked,
           );
     } catch (_) {
       late String _$failedField;

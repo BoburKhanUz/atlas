@@ -12,12 +12,15 @@ import 'package:atlas_api/src/auth/oauth.dart';
 import 'package:atlas_api/src/api/account_api.dart';
 import 'package:atlas_api/src/api/ai_reports_api.dart';
 import 'package:atlas_api/src/api/auth_api.dart';
+import 'package:atlas_api/src/api/billing_api.dart';
 import 'package:atlas_api/src/api/legal_api.dart';
 import 'package:atlas_api/src/api/media_api.dart';
 import 'package:atlas_api/src/api/outfits_api.dart';
+import 'package:atlas_api/src/api/payments_api.dart';
 import 'package:atlas_api/src/api/profile_api.dart';
 import 'package:atlas_api/src/api/service_api.dart';
 import 'package:atlas_api/src/api/stylist_api.dart';
+import 'package:atlas_api/src/api/subscription_api.dart';
 import 'package:atlas_api/src/api/wardrobe_api.dart';
 import 'package:atlas_api/src/api/weather_api.dart';
 
@@ -96,6 +99,12 @@ class AtlasApi {
     return AuthApi(dio, serializers);
   }
 
+  /// Get BillingApi instance, base route and serializer can be overridden by a given but be careful,
+  /// by doing that all interceptors will not be executed
+  BillingApi getBillingApi() {
+    return BillingApi(dio, serializers);
+  }
+
   /// Get LegalApi instance, base route and serializer can be overridden by a given but be careful,
   /// by doing that all interceptors will not be executed
   LegalApi getLegalApi() {
@@ -114,6 +123,12 @@ class AtlasApi {
     return OutfitsApi(dio, serializers);
   }
 
+  /// Get PaymentsApi instance, base route and serializer can be overridden by a given but be careful,
+  /// by doing that all interceptors will not be executed
+  PaymentsApi getPaymentsApi() {
+    return PaymentsApi(dio, serializers);
+  }
+
   /// Get ProfileApi instance, base route and serializer can be overridden by a given but be careful,
   /// by doing that all interceptors will not be executed
   ProfileApi getProfileApi() {
@@ -130,6 +145,12 @@ class AtlasApi {
   /// by doing that all interceptors will not be executed
   StylistApi getStylistApi() {
     return StylistApi(dio, serializers);
+  }
+
+  /// Get SubscriptionApi instance, base route and serializer can be overridden by a given but be careful,
+  /// by doing that all interceptors will not be executed
+  SubscriptionApi getSubscriptionApi() {
+    return SubscriptionApi(dio, serializers);
   }
 
   /// Get WardrobeApi instance, base route and serializer can be overridden by a given but be careful,

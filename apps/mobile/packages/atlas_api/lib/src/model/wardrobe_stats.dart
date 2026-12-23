@@ -23,6 +23,7 @@ part 'wardrobe_stats.g.dart';
 /// * [itemCount]
 /// * [savedOutfitCount]
 /// * [season]
+/// * [balanceLocked] - The balance and its tips are Premium-only for the caller (B11); balance is then null. Always sent by this server; optional so that a client generated before B11 still reads the answer (missing reads as false).
 @BuiltValue()
 abstract class WardrobeStats implements Built<WardrobeStats, WardrobeStatsBuilder> {
   @BuiltValueField(wireName: r'balance')
@@ -48,6 +49,10 @@ abstract class WardrobeStats implements Built<WardrobeStats, WardrobeStatsBuilde
 
   @BuiltValueField(wireName: r'season')
   WardrobeStatsSeason get season;
+
+  /// The balance and its tips are Premium-only for the caller (B11); balance is then null. Always sent by this server; optional so that a client generated before B11 still reads the answer (missing reads as false).
+  @BuiltValueField(wireName: r'balanceLocked')
+  bool? get balanceLocked;
 
   WardrobeStats._();
 
@@ -94,6 +99,10 @@ class _$WardrobeStatsSerializer implements PrimitiveSerializer<WardrobeStats> {
     yield serializers.serialize(object.savedOutfitCount, specifiedType: const FullType(int));
     yield r'season';
     yield serializers.serialize(object.season, specifiedType: const FullType(WardrobeStatsSeason));
+    if (object.balanceLocked != null) {
+      yield r'balanceLocked';
+      yield serializers.serialize(object.balanceLocked, specifiedType: const FullType(bool));
+    }
   }
 
   @override
@@ -151,6 +160,10 @@ class _$WardrobeStatsSerializer implements PrimitiveSerializer<WardrobeStats> {
           final valueDes =
               serializers.deserialize(value, specifiedType: const FullType(WardrobeStatsSeason)) as WardrobeStatsSeason;
           result.season.replace(valueDes);
+          break;
+        case r'balanceLocked':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(bool)) as bool;
+          result.balanceLocked = valueDes;
           break;
         default:
           unhandled.add(key);

@@ -87,6 +87,25 @@ const ErrorResponseCodeEnum _$errorResponseCodeEnum_EMAIL_CODE_INVALID = const E
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_EMAIL_CODE_EXPIRED = const ErrorResponseCodeEnum._(
   'EMAIL_CODE_EXPIRED',
 );
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_PREMIUM_REQUIRED = const ErrorResponseCodeEnum._(
+  'PREMIUM_REQUIRED',
+);
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_WARDROBE_LIMIT_REACHED = const ErrorResponseCodeEnum._(
+  'WARDROBE_LIMIT_REACHED',
+);
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_TRIAL_ALREADY_USED = const ErrorResponseCodeEnum._(
+  'TRIAL_ALREADY_USED',
+);
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_SUBSCRIPTION_ACTIVE = const ErrorResponseCodeEnum._(
+  'SUBSCRIPTION_ACTIVE',
+);
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_PURCHASE_INVALID = const ErrorResponseCodeEnum._(
+  'PURCHASE_INVALID',
+);
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_PURCHASE_IN_USE = const ErrorResponseCodeEnum._('PURCHASE_IN_USE');
+const ErrorResponseCodeEnum _$errorResponseCodeEnum_PAYMENT_UNAVAILABLE = const ErrorResponseCodeEnum._(
+  'PAYMENT_UNAVAILABLE',
+);
 const ErrorResponseCodeEnum _$errorResponseCodeEnum_unknownDefaultOpenApi = const ErrorResponseCodeEnum._(
   'unknownDefaultOpenApi',
 );
@@ -175,6 +194,20 @@ ErrorResponseCodeEnum _$errorResponseCodeEnumValueOf(String name) {
       return _$errorResponseCodeEnum_EMAIL_CODE_INVALID;
     case 'EMAIL_CODE_EXPIRED':
       return _$errorResponseCodeEnum_EMAIL_CODE_EXPIRED;
+    case 'PREMIUM_REQUIRED':
+      return _$errorResponseCodeEnum_PREMIUM_REQUIRED;
+    case 'WARDROBE_LIMIT_REACHED':
+      return _$errorResponseCodeEnum_WARDROBE_LIMIT_REACHED;
+    case 'TRIAL_ALREADY_USED':
+      return _$errorResponseCodeEnum_TRIAL_ALREADY_USED;
+    case 'SUBSCRIPTION_ACTIVE':
+      return _$errorResponseCodeEnum_SUBSCRIPTION_ACTIVE;
+    case 'PURCHASE_INVALID':
+      return _$errorResponseCodeEnum_PURCHASE_INVALID;
+    case 'PURCHASE_IN_USE':
+      return _$errorResponseCodeEnum_PURCHASE_IN_USE;
+    case 'PAYMENT_UNAVAILABLE':
+      return _$errorResponseCodeEnum_PAYMENT_UNAVAILABLE;
     case 'unknownDefaultOpenApi':
       return _$errorResponseCodeEnum_unknownDefaultOpenApi;
     default:
@@ -225,6 +258,13 @@ final BuiltSet<ErrorResponseCodeEnum> _$errorResponseCodeEnumValues = BuiltSet<E
     _$errorResponseCodeEnum_SMS_UNAVAILABLE,
     _$errorResponseCodeEnum_EMAIL_CODE_INVALID,
     _$errorResponseCodeEnum_EMAIL_CODE_EXPIRED,
+    _$errorResponseCodeEnum_PREMIUM_REQUIRED,
+    _$errorResponseCodeEnum_WARDROBE_LIMIT_REACHED,
+    _$errorResponseCodeEnum_TRIAL_ALREADY_USED,
+    _$errorResponseCodeEnum_SUBSCRIPTION_ACTIVE,
+    _$errorResponseCodeEnum_PURCHASE_INVALID,
+    _$errorResponseCodeEnum_PURCHASE_IN_USE,
+    _$errorResponseCodeEnum_PAYMENT_UNAVAILABLE,
     _$errorResponseCodeEnum_unknownDefaultOpenApi,
   ],
 );
@@ -274,6 +314,13 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'SMS_UNAVAILABLE': 'SMS_UNAVAILABLE',
     'EMAIL_CODE_INVALID': 'EMAIL_CODE_INVALID',
     'EMAIL_CODE_EXPIRED': 'EMAIL_CODE_EXPIRED',
+    'PREMIUM_REQUIRED': 'PREMIUM_REQUIRED',
+    'WARDROBE_LIMIT_REACHED': 'WARDROBE_LIMIT_REACHED',
+    'TRIAL_ALREADY_USED': 'TRIAL_ALREADY_USED',
+    'SUBSCRIPTION_ACTIVE': 'SUBSCRIPTION_ACTIVE',
+    'PURCHASE_INVALID': 'PURCHASE_INVALID',
+    'PURCHASE_IN_USE': 'PURCHASE_IN_USE',
+    'PAYMENT_UNAVAILABLE': 'PAYMENT_UNAVAILABLE',
     'unknownDefaultOpenApi': 'unknown_default_open_api',
   };
   static const Map<Object, String> _fromWire = const <Object, String>{
@@ -318,6 +365,13 @@ class _$ErrorResponseCodeEnumSerializer implements PrimitiveSerializer<ErrorResp
     'SMS_UNAVAILABLE': 'SMS_UNAVAILABLE',
     'EMAIL_CODE_INVALID': 'EMAIL_CODE_INVALID',
     'EMAIL_CODE_EXPIRED': 'EMAIL_CODE_EXPIRED',
+    'PREMIUM_REQUIRED': 'PREMIUM_REQUIRED',
+    'WARDROBE_LIMIT_REACHED': 'WARDROBE_LIMIT_REACHED',
+    'TRIAL_ALREADY_USED': 'TRIAL_ALREADY_USED',
+    'SUBSCRIPTION_ACTIVE': 'SUBSCRIPTION_ACTIVE',
+    'PURCHASE_INVALID': 'PURCHASE_INVALID',
+    'PURCHASE_IN_USE': 'PURCHASE_IN_USE',
+    'PAYMENT_UNAVAILABLE': 'PAYMENT_UNAVAILABLE',
     'unknown_default_open_api': 'unknownDefaultOpenApi',
   };
 

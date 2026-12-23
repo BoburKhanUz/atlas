@@ -18,11 +18,21 @@ Serializers _$serializers =
           ..add(AppMaintenance.serializer)
           ..add(AppSupportResponse.serializer)
           ..add(AppVersionResponse.serializer)
+          ..add(AppleNotificationRequest.serializer)
+          ..add(ApplePurchaseRequest.serializer)
           ..add(AuthResponse.serializer)
+          ..add(BillingPlansResponse.serializer)
+          ..add(BillingPlansResponseProvidersEnum.serializer)
+          ..add(BillingPlansResponseTrialDaysEnum.serializer)
           ..add(CalendarDay.serializer)
           ..add(CalendarDayRequest.serializer)
           ..add(CalendarDayResponse.serializer)
           ..add(CalendarResponse.serializer)
+          ..add(CheckoutRequest.serializer)
+          ..add(CheckoutRequestPlanEnum.serializer)
+          ..add(CheckoutRequestProviderEnum.serializer)
+          ..add(CheckoutResponse.serializer)
+          ..add(ClickCallbackResponse.serializer)
           ..add(ClientErrorReport.serializer)
           ..add(ClientErrorReportKindEnum.serializer)
           ..add(ClientErrorReportPlatformEnum.serializer)
@@ -46,6 +56,7 @@ Serializers _$serializers =
           ..add(ErrorResponse.serializer)
           ..add(ErrorResponseCodeEnum.serializer)
           ..add(ErrorResponseDetailsInner.serializer)
+          ..add(GooglePurchaseRequest.serializer)
           ..add(HealthResponse.serializer)
           ..add(HealthResponseDatabaseEnum.serializer)
           ..add(HealthResponseStatusEnum.serializer)
@@ -103,12 +114,23 @@ Serializers _$serializers =
           ..add(PasswordForgotRequest.serializer)
           ..add(PasswordResetCodeRequest.serializer)
           ..add(PasswordResetRequest.serializer)
+          ..add(PaymeRequest.serializer)
+          ..add(PaymeResponse.serializer)
+          ..add(PaymeResponseError.serializer)
+          ..add(PaymeResponseErrorMessage.serializer)
+          ..add(PaymeResponseJsonrpcEnum.serializer)
+          ..add(PaymentOrder.serializer)
+          ..add(PaymentOrderPlanEnum.serializer)
+          ..add(PaymentOrderProviderEnum.serializer)
+          ..add(PaymentOrderResponse.serializer)
+          ..add(PaymentOrderStateEnum.serializer)
           ..add(PhoneCodeRequest.serializer)
           ..add(PhoneCodeResponse.serializer)
           ..add(PhoneLinkResponse.serializer)
           ..add(PhoneLinkVerifyRequest.serializer)
           ..add(PhoneVerifyRequest.serializer)
           ..add(PreferencesRow.serializer)
+          ..add(PremiumFeature.serializer)
           ..add(ProfilePatchRequest.serializer)
           ..add(ProfilePatchRequestPreferences.serializer)
           ..add(ProfilePatchRequestPreferencesDislikedColorsEnum.serializer)
@@ -125,9 +147,17 @@ Serializers _$serializers =
           ..add(ProfileResponse.serializer)
           ..add(ProfileRow.serializer)
           ..add(ProfileUser.serializer)
+          ..add(PubSubPushRequest.serializer)
+          ..add(PubSubPushRequestMessage.serializer)
           ..add(RegisterCodeRequest.serializer)
           ..add(RegisterRequest.serializer)
+          ..add(RestorePurchase.serializer)
+          ..add(RestorePurchasesRequest.serializer)
+          ..add(RestorePurchasesRequestPlatformEnum.serializer)
+          ..add(RestorePurchasesResponse.serializer)
           ..add(SessionUser.serializer)
+          ..add(StorePlanIds.serializer)
+          ..add(StoreProducts.serializer)
           ..add(StylistChatRequest.serializer)
           ..add(StylistChatRequestWeather.serializer)
           ..add(StylistConversationMessage.serializer)
@@ -137,6 +167,14 @@ Serializers _$serializers =
           ..add(StylistOutfit.serializer)
           ..add(StylistReplyState.serializer)
           ..add(StylistUserMessage.serializer)
+          ..add(SubscriptionEntitlement.serializer)
+          ..add(SubscriptionEntitlementTierEnum.serializer)
+          ..add(SubscriptionEntitlementTrialDaysEnum.serializer)
+          ..add(SubscriptionLimits.serializer)
+          ..add(SubscriptionPlan.serializer)
+          ..add(SubscriptionResponse.serializer)
+          ..add(SubscriptionSource.serializer)
+          ..add(SubscriptionState.serializer)
           ..add(WardrobeItem.serializer)
           ..add(WardrobeItemPatchRequest.serializer)
           ..add(WardrobeItemPatchRequestCategoryEnum.serializer)
@@ -177,6 +215,8 @@ Serializers _$serializers =
           ..add(WeatherResponse.serializer)
           ..add(WeatherResponseWeather.serializer)
           ..add(WebAuthResponse.serializer)
+          ..add(WebhookError.serializer)
+          ..add(WebhookErrorErrorEnum.serializer)
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(CalendarDay)]),
             () => ListBuilder<CalendarDay>(),
@@ -239,6 +279,22 @@ Serializers _$serializers =
           )
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
           ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PremiumFeature)]),
+            () => ListBuilder<PremiumFeature>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(BillingPlansResponseProvidersEnum)]),
+            () => ListBuilder<BillingPlansResponseProvidersEnum>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PremiumFeature)]),
+            () => ListBuilder<PremiumFeature>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PremiumFeature)]),
+            () => ListBuilder<PremiumFeature>(),
+          )
+          ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(ProfilePatchRequestPreferencesDislikedColorsEnum)]),
             () => ListBuilder<ProfilePatchRequestPreferencesDislikedColorsEnum>(),
           )
@@ -253,6 +309,10 @@ Serializers _$serializers =
           ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(ProfilePatchRequestPreferencesPreferredStylesEnum)]),
             () => ListBuilder<ProfilePatchRequestPreferencesPreferredStylesEnum>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(RestorePurchase)]),
+            () => ListBuilder<RestorePurchase>(),
           )
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
