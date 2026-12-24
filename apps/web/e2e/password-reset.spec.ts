@@ -81,7 +81,7 @@ test.describe('the page an e-mailed reset link opens', () => {
     await expect(page.getByRole('main').getByRole('alert')).toContainText('The link is invalid or has expired')
 
     // the home page is Uzbek: the link home loads it as a new page
-    await page.getByRole('link', { name: 'To the home page' }).click()
+    await page.getByRole('link', { name: 'Go to the home page' }).click()
     await expect(page).toHaveURL(/\/$/)
     await expect(page.locator('html')).toHaveAttribute('lang', 'uz')
   })

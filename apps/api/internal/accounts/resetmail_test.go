@@ -87,3 +87,18 @@ func TestTheResetMessageInEachLanguage(t *testing.T) {
 		}
 	}
 }
+
+// The mail's button carries the language too: the HTML part is the link
+// people click, so its escaped form is pinned for English and Russian.
+func TestTheResetButtonCarriesTheLanguage(t *testing.T) {
+	t.Parallel()
+	for lang, want := range map[i18n.Lang]string{
+		i18n.English: `href="https://lookly.uz/reset-password?token=tok&#38;lang=en"`,
+		i18n.Russian: `href="https://lookly.uz/reset-password?token=tok&#38;lang=ru"`,
+	} {
+		got := accounts.ResetEmail("ali@test.local", accounts.ResetLink("https://lookly.uz", "tok", lang), lang)
+		if !strings.Contains(got.HTML, want) {
+			t.Errorf("%s: the button %s is not in\n%s", lang, want, got.HTML)
+		}
+	}
+}

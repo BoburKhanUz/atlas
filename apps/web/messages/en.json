@@ -22,7 +22,7 @@
     "save": "Save password",
     "savedTitle": "Password changed",
     "saved": "Your new password is saved. You have been signed out on every device: sign in again in the Lookly app with the new password.",
-    "invalidLink": "The link is invalid or has expired. Ask for a new link in the Lookly app with “Forgot your password?”.",
-    "toHome": "To the home page"
+    "invalidLink": "The link is invalid or has expired. Request a password reset again in the Lookly app (“Forgot your password?”).",
+    "toHome": "Go to the home page"
   }
 }

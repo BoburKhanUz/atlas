@@ -58,7 +58,7 @@ describe('the reset form', () => {
 describe('a link without a token', () => {
   for (const [locale, messages, text, home] of [
     ['uz', uz, 'Havola yaroqsiz', 'Bosh sahifaga'],
-    ['en', en, 'The link is invalid or has expired', 'To the home page'],
+    ['en', en, 'The link is invalid or has expired', 'Go to the home page'],
     ['ru', ru, 'Ссылка недействительна или устарела', 'На главную'],
   ] as const) {
     it(`is refused in ${locale}, with a link home`, () => {
