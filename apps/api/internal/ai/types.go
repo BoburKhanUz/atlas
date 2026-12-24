@@ -25,6 +25,10 @@ const (
 	OutfitExplanation Feature = "outfit_explanation"
 	ClothingAnalysis  Feature = "clothing_analysis"
 	ColorAnalysis     Feature = "color_analysis"
+	// PurchaseCheck is the buying advisor's check (docs/plan/BA2.md): the
+	// garment analysis of the photo, and later its verdict text, under one
+	// unit of the day.
+	PurchaseCheck Feature = "purchase_check"
 )
 
 // Message is one turn of a conversation with a text model.

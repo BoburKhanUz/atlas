@@ -39,11 +39,12 @@ const (
 	LimitClothingAnalysis  = "clothing_analysis"
 	LimitColorAnalysis     = "color_analysis"
 	LimitOutfitExplanation = "outfit_explanation"
+	LimitPurchaseCheck     = "purchase_check"
 )
 
 // LimitKinds are the AI kinds with a limit per tier, in the admin panel's
 // order (the AI centre's).
-var LimitKinds = []string{LimitClothingAnalysis, LimitOutfitExplanation, LimitStylistChat, LimitColorAnalysis}
+var LimitKinds = []string{LimitClothingAnalysis, LimitOutfitExplanation, LimitStylistChat, LimitColorAnalysis, LimitPurchaseCheck}
 
 // KeyTierLimit is the key of a tier's daily limit of an AI kind.
 func KeyTierLimit(t Tier, kind string) string { return "tier." + string(t) + "." + kind }
@@ -58,11 +59,12 @@ const (
 	PremiumWardrobeInsights  = "wardrobeInsights"
 	PremiumUnlimitedWardrobe = "unlimitedWardrobe"
 	PremiumCalendar          = "calendar"
+	PremiumBuyingAdvisor     = "buyingAdvisor"
 )
 
 // PremiumFeatureNames are the features with a tier switch, in the panel's
 // order.
-var PremiumFeatureNames = []string{PremiumColorProfile, PremiumWardrobeInsights, PremiumUnlimitedWardrobe, PremiumCalendar}
+var PremiumFeatureNames = []string{PremiumColorProfile, PremiumWardrobeInsights, PremiumUnlimitedWardrobe, PremiumCalendar, PremiumBuyingAdvisor}
 
 // KeyPremiumOnly is the key of a feature's tier switch: "true" makes it
 // Premium-only, "false" keeps it for everyone.
@@ -83,19 +85,30 @@ const (
 
 // The defaults, until the owner saves others: the free tier keeps the
 // limits of today (owner decision 2026-12-19) and 10 items (2026-12-24);
-// Premium gets the limits before the 2026-12-19 cut.
+// Premium gets the limits before the 2026-12-19 cut. The purchase check
+// (2026-12-24): free 3, Premium 20 (5 while payments are off, quota's), and
+// Premium-only.
 var (
 	defaultLimits = map[Tier]map[string]int{
-		TierFree:    OwnLimits(),
-		TierPremium: {LimitStylistChat: 50, LimitOutfitExplanation: 30, LimitClothingAnalysis: 50, LimitColorAnalysis: 10},
+		TierFree:    freeDefaults(),
+		TierPremium: {LimitStylistChat: 50, LimitOutfitExplanation: 30, LimitClothingAnalysis: 50, LimitColorAnalysis: 10, LimitPurchaseCheck: 20},
 	}
 	defaultPremiumOnly = map[string]bool{
 		PremiumColorProfile: true, PremiumWardrobeInsights: true, PremiumUnlimitedWardrobe: true, PremiumCalendar: false,
+		PremiumBuyingAdvisor: true,
 	}
 )
 
+// freeDefaults are the free tier's defaults: the server's own limits, but
+// 3 purchase checks.
+func freeDefaults() map[string]int {
+	out := OwnLimits()
+	out[LimitPurchaseCheck] = 3
+	return out
+}
+
 // OwnLimits are the server's own daily limits (package quota's, which hold
-// while payments are off): the free tier's defaults, defined once there.
+// while payments are off), defined once there.
 func OwnLimits() map[string]int {
 	out := make(map[string]int, len(LimitKinds))
 	for _, kind := range LimitKinds {

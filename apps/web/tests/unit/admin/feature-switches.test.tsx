@@ -18,6 +18,7 @@ const features = (over: Partial<AdminFeatureSettings> = {}): AdminFeatureSetting
   outfitAi: true,
   smsSignIn: false,
   emailVerification: false,
+  buyingAdvisor: false,
   serverAi: { stylist: true, visionAi: true, outfitAi: true },
   serverSms: true,
   serverMail: true,
@@ -41,7 +42,7 @@ function switchOf(html: string, label: string): string {
 describe('the e-mail code switch', () => {
   it('is drawn after SMS sign-in, off, turnable, with the version hint and no mail note when the server can send mail', () => {
     const html = draw(features())
-    expect(html.match(/role="switch"/g)).toHaveLength(6)
+    expect(html.match(/role="switch"/g)).toHaveLength(7)
     expect(html.indexOf('SMS orqali kirish')).toBeLessThan(html.indexOf(LABEL))
     const input = switchOf(html, LABEL)
     expect(input).not.toContain('checked=""')
@@ -73,5 +74,27 @@ describe('the e-mail code switch', () => {
     expect(html).not.toContain('role="switch"')
     expect(html).toContain(LABEL)
     expect(html).toContain(NO_MAIL)
+  })
+})
+
+// The buying advisor's switch (docs/plan/BA2.md): after the AI switches, off until turned on, with its hint naming the
+// vision AI it needs; the server's note while its own vision AI is off.
+describe('the buying advisor switch', () => {
+  const ADVISOR = 'Xarid maslahati'
+  it('is drawn after the outfit AI and before SMS sign-in, off and turnable, with its hint', () => {
+    const html = draw(features())
+    expect(html.indexOf('Obraz izohlarida AI')).toBeLessThan(html.indexOf(ADVISOR))
+    expect(html.indexOf(ADVISOR)).toBeLessThan(html.indexOf('SMS orqali kirish'))
+    const input = switchOf(html, ADVISOR)
+    expect(input).not.toContain('checked=""')
+    expect(input).not.toContain('disabled=""')
+    expect(html).toContain('Faqat “Kiyim tahlilida AI” yoqilganda ishlaydi')
+  })
+
+  it('on: drawn checked; the server’s vision AI off: its note', () => {
+    expect(switchOf(draw(features({ buyingAdvisor: true })), ADVISOR)).toContain('checked=""')
+    const html = draw(features({ serverAi: { stylist: true, visionAi: false, outfitAi: true } }), false)
+    expect(html).toContain(ADVISOR)
+    expect(html.match(/Serverning o‘z AI sozlamasi o‘chiq/g)).toHaveLength(2)
   })
 })

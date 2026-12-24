@@ -50,12 +50,14 @@ import { useAdminData } from './use-admin-data'
  * answers and cards.
  */
 
-// The design's parts: deep violet, light violet, gold; Rang tahlili (a fourth call the app makes) in green.
+// The design's parts: deep violet, light violet, gold; Rang tahlili (a fourth call the app makes) in green; Xarid
+// maslahati (BA2) in amber brown.
 const PART_COLORS: Record<AiPart, string> = {
   clothing_analysis: 'var(--primary)',
   outfit_explanation: 'color-mix(in srgb, var(--accent-bright) 45%, var(--card))',
   stylist_chat: 'var(--gold)',
   color_analysis: 'var(--success)',
+  purchase_check: 'var(--warning)',
 }
 
 function Kpis({ d }: { d: AdminDashboard }) {

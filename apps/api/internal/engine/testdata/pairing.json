@@ -1,0 +1,5577 @@
+[
+ {
+  "case": "an empty wardrobe",
+  "garment": "shirt",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "bottom",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "an empty wardrobe",
+  "garment": "pants",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "an empty wardrobe",
+  "garment": "dress",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "an empty wardrobe",
+  "garment": "outerwear",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "an empty wardrobe",
+  "garment": "shoes",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "an empty wardrobe",
+  "garment": "bag",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "an empty wardrobe with weather",
+  "garment": "shirt",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "bottom",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "an empty wardrobe with weather",
+  "garment": "pants",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "an empty wardrobe with weather",
+  "garment": "dress",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "an empty wardrobe with weather",
+  "garment": "outerwear",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "an empty wardrobe with weather",
+  "garment": "shoes",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "an empty wardrobe with weather",
+  "garment": "bag",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "no footwear",
+  "garment": "shirt",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "no footwear",
+  "garment": "pants",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "no footwear",
+  "garment": "dress",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "no footwear",
+  "garment": "outerwear",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "no footwear",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "no footwear",
+  "garment": "bag",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "no main pieces",
+  "garment": "shirt",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "bottom"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "no main pieces",
+  "garment": "pants",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "no main pieces",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "no main pieces",
+  "garment": "outerwear",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "no main pieces",
+  "garment": "shoes",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "no main pieces",
+  "garment": "bag",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "tops without bottoms",
+  "garment": "shirt",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "bottom"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "tops without bottoms",
+  "garment": "pants",
+  "good": 6,
+  "evaluated": 6,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 6
+   },
+   {
+    "Occasion": "travel",
+    "Good": 6
+   },
+   {
+    "Occasion": "casual",
+    "Good": 6
+   },
+   {
+    "Occasion": "other",
+    "Good": 6
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:g_boots|a:",
+    "score": 82,
+    "raw": 82.42193548387098
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 74,
+    "raw": 74.2
+   }
+  ]
+ },
+ {
+  "case": "tops without bottoms",
+  "garment": "dress",
+  "good": 3,
+  "evaluated": 3,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 3
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 3
+   },
+   {
+    "Occasion": "date",
+    "Good": 3
+   },
+   {
+    "Occasion": "travel",
+    "Good": 3
+   },
+   {
+    "Occasion": "casual",
+    "Good": 3
+   },
+   {
+    "Occasion": "other",
+    "Good": 3
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:f_sneakers|a:",
+    "score": 74,
+    "raw": 73.58064516129033
+   }
+  ]
+ },
+ {
+  "case": "tops without bottoms",
+  "garment": "outerwear",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "bottom"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "tops without bottoms",
+  "garment": "shoes",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "bottom"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "tops without bottoms",
+  "garment": "bag",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "bottom"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "only sandals in the cold",
+  "garment": "shirt",
+  "good": 3,
+  "evaluated": 3,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 3
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 3
+   },
+   {
+    "Occasion": "date",
+    "Good": 3
+   },
+   {
+    "Occasion": "travel",
+    "Good": 3
+   },
+   {
+    "Occasion": "casual",
+    "Good": 3
+   },
+   {
+    "Occasion": "other",
+    "Good": 3
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:h_sandals|a:",
+    "score": 78,
+    "raw": 77.77419354838709
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:-|f:h_sandals|a:",
+    "score": 71,
+    "raw": 70.69032258064517
+   },
+   {
+    "key": "t:checked-garment|b:e_shorts|d:-|o:-|f:h_sandals|a:",
+    "score": 65,
+    "raw": 65.38709677419357
+   }
+  ]
+ },
+ {
+  "case": "only sandals in the cold",
+  "garment": "pants",
+  "good": 2,
+  "evaluated": 2,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 2
+   },
+   {
+    "Occasion": "travel",
+    "Good": 2
+   },
+   {
+    "Occasion": "casual",
+    "Good": 2
+   },
+   {
+    "Occasion": "other",
+    "Good": 2
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:h_sandals|a:",
+    "score": 82,
+    "raw": 82.42193548387098
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:-|f:h_sandals|a:",
+    "score": 71,
+    "raw": 70.69032258064517
+   }
+  ]
+ },
+ {
+  "case": "only sandals in the cold",
+  "garment": "dress",
+  "good": 1,
+  "evaluated": 1,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 1
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 1
+   },
+   {
+    "Occasion": "date",
+    "Good": 1
+   },
+   {
+    "Occasion": "travel",
+    "Good": 1
+   },
+   {
+    "Occasion": "casual",
+    "Good": 1
+   },
+   {
+    "Occasion": "other",
+    "Good": 1
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "only sandals in the cold",
+  "garment": "outerwear",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 0
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 0
+   },
+   {
+    "Occasion": "travel",
+    "Good": 0
+   },
+   {
+    "Occasion": "casual",
+    "Good": 0
+   },
+   {
+    "Occasion": "other",
+    "Good": 0
+   }
+  ],
+  "outfits": null
+ },
+ {
+  "case": "only sandals in the cold",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "only sandals in the cold",
+  "garment": "bag",
+  "good": 7,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:h_sandals|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:h_sandals|a:checked-garment",
+    "score": 82,
+    "raw": 82.42193548387098
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:-|f:h_sandals|a:checked-garment",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "only shorts in the cold",
+  "garment": "shirt",
+  "good": 1,
+  "evaluated": 1,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 1
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 1
+   },
+   {
+    "Occasion": "date",
+    "Good": 1
+   },
+   {
+    "Occasion": "travel",
+    "Good": 1
+   },
+   {
+    "Occasion": "casual",
+    "Good": 1
+   },
+   {
+    "Occasion": "other",
+    "Good": 1
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:e_shorts|d:-|o:-|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.8451612903226
+   }
+  ]
+ },
+ {
+  "case": "only shorts in the cold",
+  "garment": "pants",
+  "good": 1,
+  "evaluated": 1,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 1
+   },
+   {
+    "Occasion": "travel",
+    "Good": 1
+   },
+   {
+    "Occasion": "casual",
+    "Good": 1
+   },
+   {
+    "Occasion": "other",
+    "Good": 1
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 74,
+    "raw": 74.2
+   }
+  ]
+ },
+ {
+  "case": "only shorts in the cold",
+  "garment": "dress",
+  "good": 1,
+  "evaluated": 1,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 1
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 1
+   },
+   {
+    "Occasion": "date",
+    "Good": 1
+   },
+   {
+    "Occasion": "travel",
+    "Good": 1
+   },
+   {
+    "Occasion": "casual",
+    "Good": 1
+   },
+   {
+    "Occasion": "other",
+    "Good": 1
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:f_sneakers|a:",
+    "score": 74,
+    "raw": 73.58064516129033
+   }
+  ]
+ },
+ {
+  "case": "only shorts in the cold",
+  "garment": "outerwear",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 0
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 0
+   },
+   {
+    "Occasion": "travel",
+    "Good": 0
+   },
+   {
+    "Occasion": "casual",
+    "Good": 0
+   },
+   {
+    "Occasion": "other",
+    "Good": 0
+   }
+  ],
+  "outfits": null
+ },
+ {
+  "case": "only shorts in the cold",
+  "garment": "shoes",
+  "good": 1,
+  "evaluated": 1,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 1
+   },
+   {
+    "Occasion": "travel",
+    "Good": 1
+   },
+   {
+    "Occasion": "casual",
+    "Good": 1
+   },
+   {
+    "Occasion": "other",
+    "Good": 1
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:e_shorts|d:-|o:-|f:checked-garment|a:",
+    "score": 74,
+    "raw": 74.2
+   }
+  ]
+ },
+ {
+  "case": "only shorts in the cold",
+  "garment": "bag",
+  "good": 1,
+  "evaluated": 1,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 1
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 1
+   },
+   {
+    "Occasion": "travel",
+    "Good": 1
+   },
+   {
+    "Occasion": "casual",
+    "Good": 1
+   },
+   {
+    "Occasion": "other",
+    "Good": 1
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:e_shorts|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 74,
+    "raw": 74.2
+   }
+  ]
+ },
+ {
+  "case": "unknown categories only",
+  "garment": "shirt",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "bottom",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "unknown categories only",
+  "garment": "pants",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "unknown categories only",
+  "garment": "dress",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "unknown categories only",
+  "garment": "outerwear",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "unknown categories only",
+  "garment": "shoes",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "unknown categories only",
+  "garment": "bag",
+  "good": 0,
+  "evaluated": 0,
+  "missing": [
+   "top",
+   "bottom",
+   "shoes"
+  ],
+  "occasions": [],
+  "outfits": null
+ },
+ {
+  "case": "the basics, nothing known",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics, nothing known",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics, nothing known",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics, nothing known",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics, nothing known",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics, nothing known",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics, an id twice (the last one counts)",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics, an id twice (the last one counts)",
+  "garment": "pants",
+  "good": 13,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 71.64918625678119
+   }
+  ]
+ },
+ {
+  "case": "the basics, an id twice (the last one counts)",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics, an id twice (the last one counts)",
+  "garment": "outerwear",
+  "good": 8,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 77,
+    "raw": 77.03960800326664
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:f_sneakers|a:",
+    "score": 74,
+    "raw": 73.86779481755684
+   }
+  ]
+ },
+ {
+  "case": "the basics, an id twice (the last one counts)",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:e_shorts|d:-|o:-|f:checked-garment|a:",
+    "score": 83,
+    "raw": 83.20645161290322
+   }
+  ]
+ },
+ {
+  "case": "the basics, an id twice (the last one counts)",
+  "garment": "bag",
+  "good": 37,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:i_coat|f:g_boots|a:checked-garment",
+    "score": 86,
+    "raw": 86.2997658079625
+   }
+  ]
+ },
+ {
+  "case": "the basics at -20 degrees",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics at -20 degrees",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics at -20 degrees",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics at -20 degrees",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics at -20 degrees",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics at -20 degrees",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics at 2.9 degrees",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics at 2.9 degrees",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics at 2.9 degrees",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics at 2.9 degrees",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics at 2.9 degrees",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics at 2.9 degrees",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics at 3 degrees",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics at 3 degrees",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics at 3 degrees",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics at 3 degrees",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics at 3 degrees",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics at 3 degrees",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics at 11.9 degrees",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics at 11.9 degrees",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics at 11.9 degrees",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics at 11.9 degrees",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics at 11.9 degrees",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics at 11.9 degrees",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics at 12 degrees",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics at 12 degrees",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics at 12 degrees",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics at 12 degrees",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics at 12 degrees",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics at 12 degrees",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics at 18.9 degrees",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics at 18.9 degrees",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics at 18.9 degrees",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics at 18.9 degrees",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics at 18.9 degrees",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics at 18.9 degrees",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics at 19 degrees",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics at 19 degrees",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics at 19 degrees",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics at 19 degrees",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics at 19 degrees",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics at 19 degrees",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics at 26.9 degrees",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics at 26.9 degrees",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics at 26.9 degrees",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics at 26.9 degrees",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics at 26.9 degrees",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics at 26.9 degrees",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics at 27 degrees",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics at 27 degrees",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics at 27 degrees",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics at 27 degrees",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics at 27 degrees",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics at 27 degrees",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics at 40 degrees",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics at 40 degrees",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics at 40 degrees",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics at 40 degrees",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics at 40 degrees",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics at 40 degrees",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 29%",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 29%",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 29%",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 29%",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 29%",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 29%",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 30%",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 30%",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 30%",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 30%",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 30%",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 30%",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 59%",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 59%",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 59%",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 59%",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 59%",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 59%",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 60%",
+  "garment": "shirt",
+  "good": 17,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 17
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 17
+   },
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:-|f:f_sneakers|a:",
+    "score": 86,
+    "raw": 86.13548387096775
+   },
+   {
+    "key": "t:checked-garment|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 85,
+    "raw": 85.12780726827278
+   },
+   {
+    "key": "t:checked-garment|b:d_trousers|d:-|o:i_coat|f:g_boots|a:",
+    "score": 72,
+    "raw": 72.22539812168232
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 60%",
+  "garment": "pants",
+  "good": 14,
+  "evaluated": 14,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 14
+   },
+   {
+    "Occasion": "travel",
+    "Good": 14
+   },
+   {
+    "Occasion": "casual",
+    "Good": 14
+   },
+   {
+    "Occasion": "other",
+    "Good": 14
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:-|f:f_sneakers|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:checked-garment|d:-|o:i_coat|f:f_sneakers|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:checked-garment|d:-|o:j_blazer|f:g_boots|a:",
+    "score": 74,
+    "raw": 73.8962841976317
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 60%",
+  "garment": "dress",
+  "good": 6,
+  "evaluated": 7,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 7
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 7
+   },
+   {
+    "Occasion": "date",
+    "Good": 7
+   },
+   {
+    "Occasion": "travel",
+    "Good": 7
+   },
+   {
+    "Occasion": "casual",
+    "Good": 7
+   },
+   {
+    "Occasion": "other",
+    "Good": 7
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:-|b:-|d:checked-garment|o:i_coat|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.10070257611241
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:g_boots|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   },
+   {
+    "key": "t:-|b:-|d:checked-garment|o:-|f:h_sandals|a:",
+    "score": 79,
+    "raw": 78.80952380952381
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 60%",
+  "garment": "outerwear",
+  "good": 10,
+  "evaluated": 10,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 10
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 10
+   },
+   {
+    "Occasion": "date",
+    "Good": 10
+   },
+   {
+    "Occasion": "travel",
+    "Good": 10
+   },
+   {
+    "Occasion": "casual",
+    "Good": 10
+   },
+   {
+    "Occasion": "other",
+    "Good": 10
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:g_boots|a:",
+    "score": 85,
+    "raw": 85.27153940383832
+   },
+   {
+    "key": "t:-|b:-|d:k_dress|o:checked-garment|f:g_boots|a:",
+    "score": 80,
+    "raw": 80.31835007932311
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:checked-garment|f:f_sneakers|a:",
+    "score": 77,
+    "raw": 76.86239281339324
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 60%",
+  "garment": "shoes",
+  "good": 16,
+  "evaluated": 17,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "date",
+    "Good": 17
+   },
+   {
+    "Occasion": "travel",
+    "Good": 17
+   },
+   {
+    "Occasion": "casual",
+    "Good": 17
+   },
+   {
+    "Occasion": "other",
+    "Good": 17
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:checked-garment|a:",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:checked-garment|a:",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:checked-garment|a:",
+    "score": 79,
+    "raw": 79.07741935483871
+   }
+  ]
+ },
+ {
+  "case": "the basics, rain 60%",
+  "garment": "bag",
+  "good": 40,
+  "evaluated": 41,
+  "missing": [],
+  "occasions": [
+   {
+    "Occasion": "work",
+    "Good": 41
+   },
+   {
+    "Occasion": "wedding",
+    "Good": 0
+   },
+   {
+    "Occasion": "date",
+    "Good": 41
+   },
+   {
+    "Occasion": "travel",
+    "Good": 41
+   },
+   {
+    "Occasion": "casual",
+    "Good": 41
+   },
+   {
+    "Occasion": "other",
+    "Good": 41
+   }
+  ],
+  "outfits": [
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:-|f:f_sneakers|a:checked-garment",
+    "score": 90,
+    "raw": 90.32903225806453
+   },
+   {
+    "key": "t:b_tee|b:c_jeans|d:-|o:i_coat|f:f_sneakers|a:checked-garment",
+    "score": 89,
+    "raw": 89.4311147407105
+   },
+   {
+    "key": "t:a_shirt|b:d_trousers|d:-|o:-|f:g_boots|a:checked-garment",
+    "score": 87,
+    "raw": 86.75483870967743
+   }
+  ]
+ }
+]

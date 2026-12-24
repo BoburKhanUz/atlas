@@ -76,14 +76,24 @@ test.describe('admin: subscriptions and payments', () => {
     await expect(limits.getByRole('alert')).toHaveText('Har bir limit 1 dan 1000 gacha, bepul garderob 10 dan 1000 gacha bo‘lsin')
     await expect(limits.getByLabel('Bepul: Rang tahlili')).toHaveAttribute('aria-invalid', 'true')
     await limits.getByLabel('Bepul: Rang tahlili').fill('10')
+    // Xarid maslahati (docs/plan/BA2.md): the owner's defaults, 3 a day free and 20 with Premium, are sent with the rest.
+    await expect(limits.getByLabel('Bepul: Xarid maslahati')).toHaveValue('3')
+    await expect(limits.getByLabel('Premium: Xarid maslahati')).toHaveValue('20')
+    const limitsSent = page.waitForRequest((r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/admin/v1/payments/limits')
     await limits.getByRole('button', { name: 'Saqlash' }).click()
     await expect(main(page).getByRole('status').filter({ hasText: 'Limitlar saqlandi' })).toBeVisible()
+    const limitsBody = (await limitsSent).postDataJSON() as { free: Record<string, number>; premium: Record<string, number> }
+    expect([limitsBody.free.purchaseCheck, limitsBody.premium.purchaseCheck]).toEqual([3, 20])
 
     const features = region(page, 'Faqat Premium uchun')
     await expect(features.getByRole('switch', { name: 'Rang profili' })).toBeChecked()
     await expect(features.getByRole('switch', { name: 'Obrazlar kalendari' })).not.toBeChecked()
+    // Xarid maslahati is Premium-only by default (the owner's decision, 2026-12-24).
+    await expect(features.getByRole('switch', { name: 'Xarid maslahati' })).toBeChecked()
+    const featuresSent = page.waitForRequest((r) => r.method() === 'PUT' && new URL(r.url()).pathname === '/api/admin/v1/payments/features')
     await features.getByRole('button', { name: 'Saqlash' }).click()
     await expect(main(page).getByRole('status').filter({ hasText: 'Imkoniyatlar saqlandi' })).toBeVisible()
+    expect(((await featuresSent).postDataJSON() as Record<string, boolean>).buyingAdvisor).toBe(true)
 
     const list = main(page).getByRole('region', { name: 'Obunalar' }).first()
     await list.getByLabel('Holat').selectOption('refunded')

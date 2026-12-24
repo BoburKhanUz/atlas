@@ -775,7 +775,7 @@ func TestTheOwnerTurnsTheEmailCodeOnAndTheSwitchIsAudited(t *testing.T) {
 	a.is(a.askRegisterCode(a.newEmail(), ""), http.StatusServiceUnavailable, apierr.FeatureDisabled)
 	body["emailVerification"] = true
 	a.is(a.putSettings(token, "features", body), http.StatusOK, "")
-	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"colorProfile":true,"emailVerification":true,"smsSignIn":false,"stylist":true}` {
+	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":true,"emailVerification":true,"smsSignIn":false,"stylist":true}` {
 		t.Errorf("the app: %s", v.raw)
 	}
 	a.is(a.askRegisterCode(a.newEmail(), ""), http.StatusOK, "")

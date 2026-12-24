@@ -108,7 +108,7 @@ func validPolicyValue(key, value string) (valid, known bool) {
 		return buildNumber.MatchString(value), true
 	case KeyReleaseNotes:
 		return validText(value, MaxReleaseNotes), true
-	case KeyMaintenanceEnabled, KeyFeatureStylist, KeyFeatureColorProfile, KeyFeatureVisionAI, KeyFeatureOutfitAI, KeyFeatureSMSSignIn, KeyFeatureEmailCode:
+	case KeyMaintenanceEnabled, KeyFeatureStylist, KeyFeatureColorProfile, KeyFeatureVisionAI, KeyFeatureOutfitAI, KeyFeatureSMSSignIn, KeyFeatureEmailCode, KeyFeatureBuyingAdvisor:
 		return value == "true" || value == "false", true
 	case KeyMaintenanceMessage:
 		return validText(value, MaxMaintenanceMessage), true

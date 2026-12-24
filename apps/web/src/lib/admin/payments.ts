@@ -16,8 +16,8 @@ export const MAX_TIER_LIMIT = 1000
 export const MIN_FREE_WARDROBE = 10
 export const MAX_FREE_WARDROBE = 1000
 
-/** The four AI parts of a tier, in the page's order. */
-export const LIMIT_KINDS = ['stylistChat', 'outfitExplanation', 'clothingAnalysis', 'colorAnalysis'] as const satisfies readonly (keyof AdminTierLimits)[]
+/** The five AI parts of a tier, in the page's order. */
+export const LIMIT_KINDS = ['stylistChat', 'outfitExplanation', 'clothingAnalysis', 'colorAnalysis', 'purchaseCheck'] as const satisfies readonly (keyof AdminTierLimits)[]
 
 /** A whole number typed in a box (spaces between thousands allowed), or null. */
 export function wholeNumber(text: string): number | null {

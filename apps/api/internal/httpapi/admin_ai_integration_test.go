@@ -118,6 +118,7 @@ func TestTheAICentreCountsThePeriodsRecords(t *testing.T) {
 		map[string]any{"feature": "outfit_explanation", "figures": json.RawMessage(figures(0, 0, nil, nil, 0, 0, 0))},
 		map[string]any{"feature": "stylist_chat", "figures": json.RawMessage(figures(3, 1, 0.5, 600, 1000, 200, 0.004))},
 		map[string]any{"feature": "color_analysis", "figures": json.RawMessage(figures(2, 0, 0, 45, 0, 0, 0))},
+		map[string]any{"feature": "purchase_check", "figures": json.RawMessage(figures(0, 0, nil, nil, 0, 0, 0))},
 	})
 	if jsonOf(t, got.body["parts"]) != wantParts {
 		t.Errorf("today's parts:\n%s\nwant:\n%s", jsonOf(t, got.body["parts"]), wantParts)
@@ -254,6 +255,7 @@ func TestTheAICentreShowsTheSettingsNeverAKey(t *testing.T) {
 			map[string]any{"feature": "outfit_explanation", "provider": "mock", "model": "mock"},
 			map[string]any{"feature": "stylist_chat", "provider": "openai", "model": "gpt-stylist-test"},
 			map[string]any{"feature": "color_analysis", "provider": "deterministic", "model": "color-analysis-v2"},
+			map[string]any{"feature": "purchase_check", "provider": "mock", "model": "mock"},
 		},
 		"keys":           []any{map[string]any{"provider": "gemini", "set": false}, map[string]any{"provider": "openai", "set": true}},
 		"promptVersions": map[string]any{"stylist": "v2", "clothingAnalysis": "v2", "outfitRanking": "v2", "outfitEngine": "outfit-engine-v2", "colorAnalysis": "color-analysis-v2"},
@@ -262,6 +264,7 @@ func TestTheAICentreShowsTheSettingsNeverAKey(t *testing.T) {
 			map[string]any{"feature": "outfit_explanation", "limit": 10},
 			map[string]any{"feature": "stylist_chat", "limit": 10},
 			map[string]any{"feature": "color_analysis", "limit": 10},
+			map[string]any{"feature": "purchase_check", "limit": 5},
 		},
 	})
 	if jsonOf(t, got.body["settings"]) != want {

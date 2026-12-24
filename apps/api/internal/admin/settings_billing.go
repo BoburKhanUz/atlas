@@ -25,6 +25,7 @@ var (
 var limitMembers = map[string]string{
 	appsettings.LimitStylistChat: "stylistChat", appsettings.LimitOutfitExplanation: "outfitExplanation",
 	appsettings.LimitClothingAnalysis: "clothingAnalysis", appsettings.LimitColorAnalysis: "colorAnalysis",
+	appsettings.LimitPurchaseCheck: "purchaseCheck",
 }
 
 // billingRefusal is the refusal of a save that breaks a rule of the

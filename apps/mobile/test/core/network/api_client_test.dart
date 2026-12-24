@@ -404,7 +404,7 @@ void main() {
           'PAYMENT_UNAVAILABLE',
         ]),
       );
-      expect(ErrorResponseCodeEnum.values.length, 49); // 48 contract codes + unknown_default_open_api
+      expect(ErrorResponseCodeEnum.values.length, 50); // 49 contract codes + unknown_default_open_api
     });
   });
 }

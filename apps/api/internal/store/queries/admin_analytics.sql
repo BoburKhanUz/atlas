@@ -72,3 +72,16 @@ SELECT count(*)::int AS registered,
        (count(*) FILTER (WHERE EXISTS (SELECT 1 FROM "AiConversation" c JOIN "AiMessage" m ON m."conversationId" = c.id
                                        WHERE c."userId" = u.id AND m.role = 'user')))::int AS stylist
   FROM u;
+
+-- name: AdminAnalyticsPurchaseChecks :many
+-- The buying advisor's checks made on each Tashkent day of [from_day,
+-- today] ("PurchaseCheck_createdAt_idx"), those analysed, and those added
+-- to the wardrobe since. Checks are kept 7 days, so the caller asks for 7
+-- days at most.
+SELECT (c."createdAt" + interval '5 hours')::date AS day, count(*)::int AS checks,
+       (count(*) FILTER (WHERE c.state = 'ready'))::int AS ready,
+       (count(*) FILTER (WHERE c."boughtAt" IS NOT NULL))::int AS added
+  FROM "PurchaseCheck" c
+ WHERE c."createdAt" >= sqlc.arg(from_day)::date - interval '5 hours'
+   AND c."createdAt" < sqlc.arg(today)::date + 1 - interval '5 hours'
+ GROUP BY 1;

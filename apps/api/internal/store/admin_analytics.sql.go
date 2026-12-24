@@ -188,6 +188,57 @@ func (q *Queries) AdminAnalyticsNewUsers(ctx context.Context, arg AdminAnalytics
 	return items, nil
 }
 
+const adminAnalyticsPurchaseChecks = `-- name: AdminAnalyticsPurchaseChecks :many
+SELECT (c."createdAt" + interval '5 hours')::date AS day, count(*)::int AS checks,
+       (count(*) FILTER (WHERE c.state = 'ready'))::int AS ready,
+       (count(*) FILTER (WHERE c."boughtAt" IS NOT NULL))::int AS added
+  FROM "PurchaseCheck" c
+ WHERE c."createdAt" >= $1::date - interval '5 hours'
+   AND c."createdAt" < $2::date + 1 - interval '5 hours'
+ GROUP BY 1
+`
+
+type AdminAnalyticsPurchaseChecksParams struct {
+	FromDay pgtype.Date
+	Today   pgtype.Date
+}
+
+type AdminAnalyticsPurchaseChecksRow struct {
+	Day    pgtype.Date
+	Checks int32
+	Ready  int32
+	Added  int32
+}
+
+// The buying advisor's checks made on each Tashkent day of [from_day,
+// today] ("PurchaseCheck_createdAt_idx"), those analysed, and those added
+// to the wardrobe since. Checks are kept 7 days, so the caller asks for 7
+// days at most.
+func (q *Queries) AdminAnalyticsPurchaseChecks(ctx context.Context, arg AdminAnalyticsPurchaseChecksParams) ([]AdminAnalyticsPurchaseChecksRow, error) {
+	rows, err := q.db.Query(ctx, adminAnalyticsPurchaseChecks, arg.FromDay, arg.Today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []AdminAnalyticsPurchaseChecksRow
+	for rows.Next() {
+		var i AdminAnalyticsPurchaseChecksRow
+		if err := rows.Scan(
+			&i.Day,
+			&i.Checks,
+			&i.Ready,
+			&i.Added,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const adminAnalyticsRetention = `-- name: AdminAnalyticsRetention :many
 WITH u AS (
   SELECT u.id, (u."createdAt" + interval '5 hours')::date AS d

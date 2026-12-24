@@ -88,8 +88,11 @@ const (
 
 // RejectedUploadsArgs is the uploads' hourly tidying: the removal of the
 // rejected uploads their users did not delete (wardrobe.RejectedUploadsKept)
-// and the end of the analyses whose job is gone (wardrobe.AbandonedAfter).
-// The kind keeps its first name: the system status lists it by that name.
+// and the end of the analyses whose job is gone (wardrobe.AbandonedAfter);
+// and the same for the purchase checks (BA2): the removal of those kept a
+// week (wardrobe.ChecksKept) and the end of their abandoned analyses
+// (wardrobe.ChecksAbandonedAfter). The kind keeps its first name: the
+// system status lists it by that name.
 type RejectedUploadsArgs struct{}
 
 // Kind names the job in River's tables.
@@ -109,7 +112,10 @@ type rejectedUploadsWorker struct {
 	river.WorkerDefaults[RejectedUploadsArgs]
 	remover   RejectedRemover
 	abandoned AbandonedEnder
-	log       *slog.Logger
+	// checks and abandonedChecks are the purchase checks' parts.
+	checks          CheckRemover
+	abandonedChecks AbandonedEnder
+	log             *slog.Logger
 }
 
 // Work runs one removal and one round of ends; more than one run's worth
@@ -124,10 +130,82 @@ func (w *rejectedUploadsWorker) Work(ctx context.Context, job *river.Job[Rejecte
 	if removed > 0 {
 		w.log.Info("rejected uploads removed", "jobId", job.ID, "removed", removed)
 	}
-	return errors.Join(endErr, removeErr)
+	endedChecks, endChecksErr := w.abandonedChecks.EndAbandoned(ctx, rejectedUploadsPerRun)
+	if endedChecks > 0 {
+		w.log.Warn("abandoned purchase check analyses ended", "jobId", job.ID, "ended", endedChecks)
+	}
+	removedChecks, removeChecksErr := w.checks.RemoveExpiredChecks(ctx, rejectedUploadsPerRun)
+	if removedChecks > 0 {
+		w.log.Info("expired purchase checks removed", "jobId", job.ID, "removed", removedChecks)
+	}
+	return errors.Join(endErr, removeErr, endChecksErr, removeChecksErr)
 }
 
 // Timeout bounds one run (River cancels it after this).
 func (w *rejectedUploadsWorker) Timeout(*river.Job[RejectedUploadsArgs]) time.Duration {
 	return 2 * time.Minute
+}
+
+// checkMaxAttempts: a purchase check's analysis is tried three times over
+// about a minute and a half (the user is waiting in a shop), then the check
+// is left failed with its unit back (docs/plan/BA2.md).
+const checkMaxAttempts = 3
+
+// checkRetryWaits are the waits before the second and the third attempt.
+var checkRetryWaits = []time.Duration{15 * time.Second, 45 * time.Second}
+
+// AnalysePurchaseCheckArgs is the analysis of one purchase check.
+type AnalysePurchaseCheckArgs struct {
+	CheckID string `json:"checkId"`
+}
+
+// Kind names the job in River's tables (the abandoned checks' query reads
+// it: internal/store/queries/purchase_checks.sql).
+func (AnalysePurchaseCheckArgs) Kind() string { return "purchase_check_analyse" }
+
+// InsertOpts puts every check's analysis in the analyses' queue, with its
+// attempts.
+func (AnalysePurchaseCheckArgs) InsertOpts() river.InsertOpts {
+	return river.InsertOpts{Queue: AnalysisQueue, MaxAttempts: checkMaxAttempts}
+}
+
+type analysePurchaseCheckWorker struct {
+	river.WorkerDefaults[AnalysePurchaseCheckArgs]
+	analyses Analyser
+	timeout  time.Duration
+}
+
+// Work analyses the check. Repeating it is harmless: a check already
+// analysed, or removed, is left as it is.
+func (w *analysePurchaseCheckWorker) Work(ctx context.Context, job *river.Job[AnalysePurchaseCheckArgs]) error {
+	return w.analyses.Analyse(ctx, job.Args.CheckID, job.Attempt >= job.MaxAttempts)
+}
+
+// Timeout bounds one attempt (River cancels it after this).
+func (w *analysePurchaseCheckWorker) Timeout(*river.Job[AnalysePurchaseCheckArgs]) time.Duration {
+	return w.timeout
+}
+
+// NextRetry is the time of the next attempt after a failed one.
+func (w *analysePurchaseCheckWorker) NextRetry(job *river.Job[AnalysePurchaseCheckArgs]) time.Time {
+	return time.Now().Add(checkRetryWait(job.Attempt))
+}
+
+// checkRetryWait is the wait after the given failed attempt (1-based).
+func checkRetryWait(attempt int) time.Duration {
+	i := min(max(attempt-1, 0), len(checkRetryWaits)-1)
+	return checkRetryWaits[i]
+}
+
+// AnalysePurchaseCheckTx queues, inside tx, the analysis of a purchase
+// check: the job exists if and only if tx commits.
+func (q *Queue) AnalysePurchaseCheckTx(ctx context.Context, tx pgx.Tx, checkID string) error {
+	_, err := q.client.InsertTx(ctx, tx, AnalysePurchaseCheckArgs{CheckID: checkID}, nil)
+	return explain(err)
+}
+
+// CheckRemover removes the purchase checks kept longer than a week
+// (*wardrobe.Service).
+type CheckRemover interface {
+	RemoveExpiredChecks(ctx context.Context, limit int) (int, error)
 }

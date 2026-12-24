@@ -131,6 +131,44 @@ Serializers _$serializers =
           ..add(ProfileResponse.serializer)
           ..add(ProfileRow.serializer)
           ..add(ProfileUser.serializer)
+          ..add(PurchaseCheck.serializer)
+          ..add(PurchaseCheckAdvice.serializer)
+          ..add(PurchaseCheckAdviceMissingEnum.serializer)
+          ..add(PurchaseCheckAdviceSlotEnum.serializer)
+          ..add(PurchaseCheckBalance.serializer)
+          ..add(PurchaseCheckColorFit.serializer)
+          ..add(PurchaseCheckColorFitFitEnum.serializer)
+          ..add(PurchaseCheckGap.serializer)
+          ..add(PurchaseCheckGapKindEnum.serializer)
+          ..add(PurchaseCheckGapKindsEnum.serializer)
+          ..add(PurchaseCheckGarment.serializer)
+          ..add(PurchaseCheckListResponse.serializer)
+          ..add(PurchaseCheckOccasion.serializer)
+          ..add(PurchaseCheckOccasionOccasionEnum.serializer)
+          ..add(PurchaseCheckOutfit.serializer)
+          ..add(PurchaseCheckOutfitPiece.serializer)
+          ..add(PurchaseCheckOutfitPieceSlotEnum.serializer)
+          ..add(PurchaseCheckPatchRequest.serializer)
+          ..add(PurchaseCheckPatchRequestCategoryEnum.serializer)
+          ..add(PurchaseCheckPatchRequestColorsEnum.serializer)
+          ..add(PurchaseCheckPatchRequestPatternEnum.serializer)
+          ..add(PurchaseCheckPatchRequestSubcategoryEnum.serializer)
+          ..add(PurchaseCheckReasonEnum.serializer)
+          ..add(PurchaseCheckResponse.serializer)
+          ..add(PurchaseCheckSimilar.serializer)
+          ..add(PurchaseCheckSimilarLevelEnum.serializer)
+          ..add(PurchaseCheckStateEnum.serializer)
+          ..add(PurchaseCheckStyle.serializer)
+          ..add(PurchaseCheckSummary.serializer)
+          ..add(PurchaseCheckSummaryLevelEnum.serializer)
+          ..add(PurchaseCheckSummaryStateEnum.serializer)
+          ..add(PurchaseCheckText.serializer)
+          ..add(PurchaseCheckTextSource_Enum.serializer)
+          ..add(PurchaseCheckTextStateEnum.serializer)
+          ..add(PurchaseCheckVerdict.serializer)
+          ..add(PurchaseCheckVerdictLevelEnum.serializer)
+          ..add(PurchaseCheckVerdictReason.serializer)
+          ..add(PurchaseCheckVerdictReasonCodeEnum.serializer)
           ..add(RegisterCodeRequest.serializer)
           ..add(RegisterRequest.serializer)
           ..add(RestorePurchase.serializer)
@@ -282,6 +320,46 @@ Serializers _$serializers =
             () => ListBuilder<ProfilePatchRequestPreferencesPreferredStylesEnum>(),
           )
           ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PurchaseCheckGapKindsEnum)]),
+            () => ListBuilder<PurchaseCheckGapKindsEnum>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PurchaseCheckOutfit)]),
+            () => ListBuilder<PurchaseCheckOutfit>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PurchaseCheckOccasion)]),
+            () => ListBuilder<PurchaseCheckOccasion>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PurchaseCheckAdviceMissingEnum)]),
+            () => ListBuilder<PurchaseCheckAdviceMissingEnum>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PurchaseCheckSimilar)]),
+            () => ListBuilder<PurchaseCheckSimilar>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PurchaseCheckGap)]),
+            () => ListBuilder<PurchaseCheckGap>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PurchaseCheckOutfitPiece)]),
+            () => ListBuilder<PurchaseCheckOutfitPiece>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PurchaseCheckPatchRequestColorsEnum)]),
+            () => ListBuilder<PurchaseCheckPatchRequestColorsEnum>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PurchaseCheckSummary)]),
+            () => ListBuilder<PurchaseCheckSummary>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(PurchaseCheckVerdictReason)]),
+            () => ListBuilder<PurchaseCheckVerdictReason>(),
+          )
+          ..addBuilderFactory(
             const FullType(BuiltList, const [const FullType(RestorePurchase)]),
             () => ListBuilder<RestorePurchase>(),
           )
@@ -307,6 +385,16 @@ Serializers _$serializers =
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
+          ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
+          ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
+          ..addBuilderFactory(
+            const FullType(BuiltMap, const [const FullType(String), const FullType(num)]),
+            () => MapBuilder<String, num>(),
+          )
+          ..addBuilderFactory(
+            const FullType(BuiltList, const [const FullType(CorrectionLogEntry)]),
+            () => ListBuilder<CorrectionLogEntry>(),
+          )
           ..addBuilderFactory(const FullType(BuiltList, const [const FullType(String)]), () => ListBuilder<String>())
           ..addBuilderFactory(
             const FullType(BuiltMap, const [const FullType(String), const FullType(num)]),

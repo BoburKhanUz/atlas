@@ -163,7 +163,7 @@ func AdminPaymentsPricesBody(raw []byte) ([]byte, *apierr.Error) {
 	return v.result(out)
 }
 
-var limitMembers = []string{"stylistChat", "outfitExplanation", "clothingAnalysis", "colorAnalysis"}
+var limitMembers = []string{"stylistChat", "outfitExplanation", "clothingAnalysis", "colorAnalysis", "purchaseCheck"}
 
 // AdminPaymentsLimitsBody is the body of PUT /api/admin/v1/payments/limits.
 func AdminPaymentsLimitsBody(raw []byte) ([]byte, *apierr.Error) {
@@ -182,6 +182,11 @@ func AdminPaymentsLimitsBody(raw []byte) ([]byte, *apierr.Error) {
 		}
 		limits := map[string]any{}
 		for _, name := range limitMembers {
+			// purchaseCheck may be left out (an admin tab opened before the
+			// buying advisor's deploy); present, it is checked.
+			if _, present := s.members[name]; name == "purchaseCheck" && !present {
+				continue
+			}
 			s.requiredWhole(limits, name, appsettings.MinTierLimit, appsettings.MaxTierLimit, 1, msgTierLimit)
 		}
 		out[tier] = limits
@@ -191,7 +196,7 @@ func AdminPaymentsLimitsBody(raw []byte) ([]byte, *apierr.Error) {
 }
 
 // AdminPaymentsFeaturesBody is the body of PUT
-// /api/admin/v1/payments/features: the four tier switches.
+// /api/admin/v1/payments/features: the tier switches.
 func AdminPaymentsFeaturesBody(raw []byte) ([]byte, *apierr.Error) {
 	v, err := readObject(raw)
 	if err != nil {
@@ -199,6 +204,11 @@ func AdminPaymentsFeaturesBody(raw []byte) ([]byte, *apierr.Error) {
 	}
 	out := map[string]any{}
 	for _, name := range appsettings.PremiumFeatureNames {
+		// buyingAdvisor may be left out (an admin tab opened before its
+		// deploy); present, it is checked.
+		if _, present := v.members[name]; name == appsettings.PremiumBuyingAdvisor && !present {
+			continue
+		}
 		v.requiredBoolean(out, name, msgFeatureSwitch)
 	}
 	return v.result(out)

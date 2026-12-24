@@ -14,6 +14,7 @@ type Analytics = {
   retention: { from: string; to: string; size: number; day1: Day; day7: Day; day30: Day }[]
   clients: { web: number; mobile: number }
   funnel: { step: string; users: number; share: number | null }[]
+  purchaseChecks: { days: { day: string; checks: number; ready: number; added: number }[]; checks: number; ready: number; added: number; addedShare: number | null }
 }
 type ClientErrors = {
   period: { key: string; from: string; to: string }
@@ -55,6 +56,13 @@ function analyticsAnswer(real: Analytics): Analytics {
     }),
     clients: { web: 900, mobile: 1100 },
     funnel: STEPS.map((step, i) => ({ step, users: funnel[i], share: funnel[i] / 400 })),
+    purchaseChecks: {
+      days: real.purchaseChecks.days.map((d, i) => ({ ...d, checks: 20 + i, ready: 18 + i, added: i })),
+      checks: 1250,
+      ready: 1200,
+      added: 300,
+      addedShare: 0.25,
+    },
   }
 }
 
@@ -82,6 +90,9 @@ test.describe('admin analytics', () => {
     expect(a.days).toHaveLength(30)
     expect(a.retention).toHaveLength(8)
     expect(a.funnel.map((s) => s.step)).toEqual(STEPS)
+    // Xarid maslahati: the 7 days a check is kept.
+    expect(a.purchaseChecks.days).toHaveLength(7)
+    expect(a.purchaseChecks.days.at(-1)?.day).toBe(a.days.at(-1)?.day)
     // No period switch: the page is always the last 30 days.
     await expect(page.getByRole('button', { name: '7 kun' })).toHaveCount(0)
   })
@@ -120,6 +131,21 @@ test.describe('admin analytics', () => {
       'Obraz saqladi120(30%)',
       'Stilistga yozdi80(20%)',
     ])
+
+    const checks = card(page, 'Xarid maslahati · 7 kun')
+    await expect(checks.locator('dt')).toHaveText(['Tekshiruvlar', 'Tahlil qilingan', '«Sotib oldim» bilan qo‘shilgan', 'Qo‘shilganlar ulushiTahlil qilingan tekshiruvlardan'])
+    await expect(checks.locator('dd')).toHaveText(['1 250', '1 200', '300', '25%'])
+    await expect(checks.locator('[data-bucket]')).toHaveCount(7)
+  })
+
+  test('Xarid maslahati: nothing analysed yet is no share, not 0%', async ({ page }) => {
+    await page.route('**/api/admin/v1/analytics', async (route) => {
+      const real = (await (await route.fetch()).json()) as Analytics
+      const days = real.purchaseChecks.days.map((d, i) => ({ ...d, checks: i === 6 ? 2 : 0, ready: 0, added: 0 }))
+      await route.fulfill({ json: { ...real, purchaseChecks: { days, checks: 2, ready: 0, added: 0, addedShare: null } }, headers: NO_STORE })
+    })
+    await openAnalytics(page)
+    await expect(card(page, 'Xarid maslahati · 7 kun').locator('dd')).toHaveText(['2', '0', '0', 'tahlil qilingani yo‘q'])
   })
 
   test('nothing yet: the cards say "Hozircha ma’lumot yo‘q"', async ({ page }) => {
@@ -132,11 +158,12 @@ test.describe('admin analytics', () => {
         retention: real.retention.map((c) => ({ ...c, size: 0 })),
         clients: { web: 0, mobile: 0 },
         funnel: STEPS.map((step) => ({ step, users: 0, share: null })),
+        purchaseChecks: { days: real.purchaseChecks.days.map((d) => ({ ...d, checks: 0, ready: 0, added: 0 })), checks: 0, ready: 0, added: 0, addedShare: null },
       }
       await route.fulfill({ json: empty, headers: NO_STORE })
     })
     await openAnalytics(page)
-    for (const name of ['Bugun faol', 'Qaytish darajasi (DAU/MAU)', 'Faol va yangi foydalanuvchilar · 30 kun', 'Qaytib kelish', 'Qayerdan foydalanadi · 30 kun']) {
+    for (const name of ['Bugun faol', 'Qaytish darajasi (DAU/MAU)', 'Faol va yangi foydalanuvchilar · 30 kun', 'Qaytib kelish', 'Qayerdan foydalanadi · 30 kun', 'Xarid maslahati · 7 kun']) {
       await expect(card(page, name)).toContainText('Hozircha ma’lumot yo‘q')
     }
   })

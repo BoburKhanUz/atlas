@@ -2,9 +2,9 @@ import type { AdminFeatureSettings } from './types'
 
 /**
  * Funksiyalar (P1.4, docs/plan/P1-admin-insights.md; SMS sign-in, docs/plan/B9.md; the e-mail code at registration,
- * docs/plan/B9-email.md): the owner's switches, in the order the panel shows them.
+ * docs/plan/B9-email.md; the buying advisor, docs/plan/BA2.md): the owner's switches, in the order the panel shows them.
  */
-export const FEATURES = ['stylist', 'colorProfile', 'visionAi', 'outfitAi', 'smsSignIn', 'emailVerification'] as const
+export const FEATURES = ['stylist', 'colorProfile', 'visionAi', 'outfitAi', 'buyingAdvisor', 'smsSignIn', 'emailVerification'] as const
 export type FeatureKey = (typeof FEATURES)[number]
 
 /** PUT /settings/features: every switch as it stands, with `key` turned to `on`. */
@@ -23,6 +23,9 @@ export function serverLack(features: AdminFeatureSettings, key: FeatureKey): 'se
       return features.serverMail ? null : 'serverMailOff'
     case 'colorProfile':
       return null
+    case 'buyingAdvisor':
+      // A check is the vision AI's analysis of a photo: none without it.
+      return features.serverAi.visionAi ? null : 'serverAiOff'
     default:
       return features.serverAi[key] ? null : 'serverAiOff'
   }
@@ -38,10 +41,14 @@ export function switchLocked(features: AdminFeatureSettings, key: FeatureKey): b
 
 /**
  * The admin.settings message a turn asks to confirm, or null to save at once: turning any switch off names what users
- * lose; turning SMS sign-in on names the paid SMS, and turning the e-mail code on the older apps that cannot register.
+ * lose; turning SMS sign-in on names the paid SMS, turning the e-mail code on the older apps that cannot register, and
+ * turning the buying advisor on the paid AI analysis every check is.
  */
-export function confirmMessage(key: FeatureKey, on: boolean): `featureOff.${FeatureKey}` | 'featureOn.smsSignIn' | 'featureOn.emailVerification' | null {
+export function confirmMessage(
+  key: FeatureKey,
+  on: boolean,
+): `featureOff.${FeatureKey}` | 'featureOn.smsSignIn' | 'featureOn.emailVerification' | 'featureOn.buyingAdvisor' | null {
   if (!on) return `featureOff.${key}`
-  if (key === 'smsSignIn' || key === 'emailVerification') return `featureOn.${key}`
+  if (key === 'smsSignIn' || key === 'emailVerification' || key === 'buyingAdvisor') return `featureOn.${key}`
   return null
 }

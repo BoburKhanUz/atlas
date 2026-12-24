@@ -23,6 +23,7 @@ import (
 
 	"lookly/internal/ai"
 	"lookly/internal/aicalls"
+	"lookly/internal/app"
 	"lookly/internal/config"
 	"lookly/internal/config/configtest"
 	"lookly/internal/idempotency"
@@ -72,6 +73,18 @@ func newAnalyzer(t *testing.T, pool *pgxpool.Pool, pictures *imaging.Processor, 
 	return vision.NewAnalyzer(vision.AnalyzerConfig{
 		Client: client, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.Vision, Rollout: cfg.Rollout, Log: log,
 	})
+}
+
+// newCheckAnalyzer is the purchase checks' analysis of a test server, made
+// as the served binary makes it for env; allowed is the admin panel's
+// switch.
+func newCheckAnalyzer(t *testing.T, pool *pgxpool.Pool, pictures *imaging.Processor, log *slog.Logger, settings *config.AI, at ai.Addresses, tiers quota.Tiers,
+	env config.Env, allowed func(context.Context) bool) *vision.Analyzer {
+	t.Helper()
+	cfg, client, quotas, monitor := aiParts(t, pool, log, settings, at, tiers)
+	return vision.NewAnalyzer(app.CheckAnalyzer(env, vision.AnalyzerConfig{
+		Client: client, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.Vision, Rollout: cfg.Rollout, Allowed: allowed, Log: log,
+	}))
 }
 
 // newPicker is the stylist's outfit choice of a test server, which both

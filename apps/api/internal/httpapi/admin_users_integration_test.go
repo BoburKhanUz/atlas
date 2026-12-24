@@ -391,7 +391,8 @@ func TestAUserCardShowsCountsAndIsAudited(t *testing.T) {
 	wantUse := `[{"dailyLimit":30,"feature":"clothing_analysis","last30Days":0,"today":0},` +
 		`{"dailyLimit":10,"feature":"outfit_explanation","last30Days":0,"today":0},` +
 		`{"dailyLimit":10,"feature":"stylist_chat","last30Days":9,"today":3},` +
-		`{"dailyLimit":10,"feature":"color_analysis","last30Days":1,"today":1}]`
+		`{"dailyLimit":10,"feature":"color_analysis","last30Days":1,"today":1},` +
+		`{"dailyLimit":5,"feature":"purchase_check","last30Days":0,"today":0}]`
 	if use := compactJSON(t, got.body["aiUse"]); use != wantUse {
 		t.Errorf("AI use %s, want %s", use, wantUse)
 	}

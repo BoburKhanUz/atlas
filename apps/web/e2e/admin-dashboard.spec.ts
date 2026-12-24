@@ -122,22 +122,28 @@ test.describe('admin dashboard', () => {
     }
   })
 
-  test('the AI chart stacks the four parts per bucket, with each part named and counted', async ({ page }) => {
+  test('the AI chart stacks the five parts per bucket, with each part named and counted', async ({ page }) => {
     await page.route('**/api/admin/v1/dashboard*', async (route) => {
       const real = (await (await route.fetch()).json()) as Dashboard
-      // calls put into the real answer: bucket i has i+1 of the first and second parts, none of the third, 2(i+1) of the fourth
-      const buckets = real.series.buckets.map((b, i) => ({ ...b, aiCalls: b.aiCalls.map((c, p) => ({ ...c, calls: [i + 1, i + 1, 0, 2 * (i + 1)][p] })) }))
+      // calls put into the real answer: bucket i has i+1 of every part but the third (none)
+      const buckets = real.series.buckets.map((b, i) => ({ ...b, aiCalls: b.aiCalls.map((c, p) => ({ ...c, calls: [i + 1, i + 1, 0, i + 1, i + 1][p] })) }))
       await route.fulfill({ json: { ...real, series: { ...real.series, buckets } }, headers: { 'cache-control': 'no-store' } })
     })
     const { dashboard: d } = await openDashboard(page)
     const n = d.series.buckets.length
     const chart = page.getByRole('region', { name: 'AI so‘rovlari · 7 kun', exact: true })
     await expect(chart.locator('[data-bucket]')).toHaveCount(n)
-    await expect(chart.locator('[data-bucket]').first().locator('rect, path')).toHaveCount(3) // a part with no call draws nothing
+    await expect(chart.locator('[data-bucket]').first().locator('rect, path')).toHaveCount(4) // a part with no call draws nothing
     // the legend under the bars: each part, its count and its share of all calls (the design's "(40%)")
     const legend = chart.getByRole('listitem')
     const sum = (n * (n + 1)) / 2 // 1 + 2 + … + n
-    await expect(legend).toHaveText([`Kiyim tahlili${spaced(sum)}(25%)`, `Obraz tushuntirishi${spaced(sum)}(25%)`, 'Stilist suhbati0(0%)', `Rang tahlili${spaced(2 * sum)}(50%)`])
+    await expect(legend).toHaveText([
+      `Kiyim tahlili${spaced(sum)}(25%)`,
+      `Obraz tushuntirishi${spaced(sum)}(25%)`,
+      'Stilist suhbati0(0%)',
+      `Rang tahlili${spaced(sum)}(25%)`,
+      `Xarid maslahati${spaced(sum)}(25%)`,
+    ])
     await expect(chart).toContainText(`Jami: ${spaced(4 * sum)}`)
     // on a phone the page does not scroll sideways: the charts' hidden figure tables take no width
     await page.setViewportSize({ width: 390, height: 844 })

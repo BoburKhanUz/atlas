@@ -30,6 +30,7 @@ void main() {
       '/paths/~1api~1v1~1media~1{key}/get/responses/200/content/image~1png/schema',
       '/paths/~1api~1v1~1media~1{key}/get/responses/200/content/image~1webp/schema',
       '/paths/~1api~1v1~1wardrobe~1items/post/requestBody/content/multipart~1form-data/schema/properties/file',
+      '/paths/~1api~1v1~1purchase-checks/post/requestBody/content/multipart~1form-data/schema/properties/file',
     ]);
     final file =
         (((((spec! as Map)['paths'] as Map)['/api/v1/wardrobe/items'] as Map)['post'] as Map)['requestBody'] as Map);

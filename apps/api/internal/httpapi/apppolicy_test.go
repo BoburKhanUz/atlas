@@ -312,11 +312,11 @@ func TestTheVersionCheckAnswersThePlatformsPolicy(t *testing.T) {
 		want   string
 	}{
 		{"Android", mobileOn("android", "1.0.0"),
-			`{"features":{"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true},"latestBuild":15,"latestVersion":"1.2.0","maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":"1.1.0","releaseNotes":"Yangi obraz tavsiyalari.","storeUrl":"` + playStore + `"}`},
+			`{"features":{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true},"latestBuild":15,"latestVersion":"1.2.0","maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":"1.1.0","releaseNotes":"Yangi obraz tavsiyalari.","storeUrl":"` + playStore + `"}`},
 		{"iOS in review: nothing offered, nothing forced", mobileOn("ios", "1.0.0"),
-			`{"features":{"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true},"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":null,"releaseNotes":null,"storeUrl":"` + appStore + `"}`},
+			`{"features":{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true},"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":null,"releaseNotes":null,"storeUrl":"` + appStore + `"}`},
 		{"no platform", mobileOn("", "1.0.0"),
-			`{"features":{"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true},"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":null,"releaseNotes":null,"storeUrl":null}`},
+			`{"features":{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true},"latestBuild":null,"latestVersion":null,"maintenance":{"active":false,"endsAt":null,"message":"Texnik ishlar.","startsAt":"2026-12-10T22:00:00Z"},"minimumVersion":null,"releaseNotes":null,"storeUrl":null}`},
 	} {
 		s := httpapi.NewServer(httpapi.Services{AppPolicy: policy, Now: func() time.Time { return maintenanceNow }})
 		g := &httpapi.Gate{Policy: policy, Now: func() time.Time { return maintenanceNow }}
@@ -379,14 +379,17 @@ func TestTheVersionCheckNamesTheSectionsSwitchedOff(t *testing.T) {
 		policy policyOf
 		want   string
 	}{
-		{"stylist off", snapshotOf(map[string]string{appsettings.KeyFeatureStylist: "false", appsettings.KeyFeatureVisionAI: "false"}), `"features":{"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":false}`},
-		{"colour profile off", snapshotOf(map[string]string{appsettings.KeyFeatureColorProfile: "false"}), `"features":{"colorProfile":false,"emailVerification":false,"smsSignIn":false,"stylist":true}`},
-		{"no policy read", policyOf{snap: apppolicy.Snapshot{State: apppolicy.Unavailable}}, `"features":{"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true}`},
+		{"stylist off", snapshotOf(map[string]string{appsettings.KeyFeatureStylist: "false", appsettings.KeyFeatureVisionAI: "false"}), `"features":{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":false}`},
+		{"colour profile off", snapshotOf(map[string]string{appsettings.KeyFeatureColorProfile: "false"}), `"features":{"buyingAdvisor":false,"colorProfile":false,"emailVerification":false,"smsSignIn":false,"stylist":true}`},
+		{"no policy read", policyOf{snap: apppolicy.Snapshot{State: apppolicy.Unavailable}}, `"features":{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true}`},
 		// SMS sign-in (B9): the switch alone does not offer it on a server
 		// without an SMS provider (the integration tests cover one with).
-		{"sms switched on, no provider", snapshotOf(map[string]string{appsettings.KeyFeatureSMSSignIn: "true"}), `"features":{"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true}`},
+		{"sms switched on, no provider", snapshotOf(map[string]string{appsettings.KeyFeatureSMSSignIn: "true"}), `"features":{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true}`},
 		// The e-mail code (B9) likewise needs the server's mail.
-		{"e-mail code switched on, no mail", snapshotOf(map[string]string{appsettings.KeyFeatureEmailCode: "true"}), `"features":{"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true}`},
+		{"e-mail code switched on, no mail", snapshotOf(map[string]string{appsettings.KeyFeatureEmailCode: "true"}), `"features":{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true}`},
+		// The buying advisor (BA2) is off until the owner turns it on.
+		{"buying advisor switched on", snapshotOf(map[string]string{appsettings.KeyFeatureBuyingAdvisor: "true"}), `"features":{"buyingAdvisor":true,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true}`},
+		{"buying advisor stored invalid", snapshotOf(map[string]string{appsettings.KeyFeatureBuyingAdvisor: "yes"}), `"features":{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true}`},
 	} {
 		s := httpapi.NewServer(httpapi.Services{AppPolicy: c.policy, Now: func() time.Time { return maintenanceNow }})
 		h := httpapi.New(s, slog.New(slog.NewJSONHandler(io.Discard, nil)), &httpapi.Gate{Policy: c.policy, Now: func() time.Time { return maintenanceNow }})

@@ -16,6 +16,8 @@ class _$SubscriptionLimits extends SubscriptionLimits {
   @override
   final int colorAnalysis;
   @override
+  final int purchaseCheck;
+  @override
   final int? wardrobeItems;
 
   factory _$SubscriptionLimits([void Function(SubscriptionLimitsBuilder)? updates]) =>
@@ -26,6 +28,7 @@ class _$SubscriptionLimits extends SubscriptionLimits {
     required this.outfitExplanation,
     required this.clothingAnalysis,
     required this.colorAnalysis,
+    required this.purchaseCheck,
     this.wardrobeItems,
   }) : super._();
   @override
@@ -43,6 +46,7 @@ class _$SubscriptionLimits extends SubscriptionLimits {
         outfitExplanation == other.outfitExplanation &&
         clothingAnalysis == other.clothingAnalysis &&
         colorAnalysis == other.colorAnalysis &&
+        purchaseCheck == other.purchaseCheck &&
         wardrobeItems == other.wardrobeItems;
   }
 
@@ -53,6 +57,7 @@ class _$SubscriptionLimits extends SubscriptionLimits {
     _$hash = $jc(_$hash, outfitExplanation.hashCode);
     _$hash = $jc(_$hash, clothingAnalysis.hashCode);
     _$hash = $jc(_$hash, colorAnalysis.hashCode);
+    _$hash = $jc(_$hash, purchaseCheck.hashCode);
     _$hash = $jc(_$hash, wardrobeItems.hashCode);
     _$hash = $jf(_$hash);
     return _$hash;
@@ -65,6 +70,7 @@ class _$SubscriptionLimits extends SubscriptionLimits {
           ..add('outfitExplanation', outfitExplanation)
           ..add('clothingAnalysis', clothingAnalysis)
           ..add('colorAnalysis', colorAnalysis)
+          ..add('purchaseCheck', purchaseCheck)
           ..add('wardrobeItems', wardrobeItems))
         .toString();
   }
@@ -89,6 +95,10 @@ class SubscriptionLimitsBuilder implements Builder<SubscriptionLimits, Subscript
   int? get colorAnalysis => _$this._colorAnalysis;
   set colorAnalysis(int? colorAnalysis) => _$this._colorAnalysis = colorAnalysis;
 
+  int? _purchaseCheck;
+  int? get purchaseCheck => _$this._purchaseCheck;
+  set purchaseCheck(int? purchaseCheck) => _$this._purchaseCheck = purchaseCheck;
+
   int? _wardrobeItems;
   int? get wardrobeItems => _$this._wardrobeItems;
   set wardrobeItems(int? wardrobeItems) => _$this._wardrobeItems = wardrobeItems;
@@ -104,6 +114,7 @@ class SubscriptionLimitsBuilder implements Builder<SubscriptionLimits, Subscript
       _outfitExplanation = $v.outfitExplanation;
       _clothingAnalysis = $v.clothingAnalysis;
       _colorAnalysis = $v.colorAnalysis;
+      _purchaseCheck = $v.purchaseCheck;
       _wardrobeItems = $v.wardrobeItems;
       _$v = null;
     }
@@ -139,6 +150,7 @@ class SubscriptionLimitsBuilder implements Builder<SubscriptionLimits, Subscript
             'clothingAnalysis',
           ),
           colorAnalysis: BuiltValueNullFieldError.checkNotNull(colorAnalysis, r'SubscriptionLimits', 'colorAnalysis'),
+          purchaseCheck: BuiltValueNullFieldError.checkNotNull(purchaseCheck, r'SubscriptionLimits', 'purchaseCheck'),
           wardrobeItems: wardrobeItems,
         );
     replace(_$result);

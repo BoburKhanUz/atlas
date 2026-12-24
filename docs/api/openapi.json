@@ -230,7 +230,7 @@
             "type": "array"
           },
           "parts": {
-            "description": "Always the four parts, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.",
+            "description": "Always the five parts, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis, purchase_check.",
             "items": {
               "$ref": "#/components/schemas/AdminAiPart"
             },
@@ -263,8 +263,8 @@
               "$ref": "#/components/schemas/AdminAiLatency"
             },
             "description": "Per part, in the order of parts: the latency of the period's successful calls.",
-            "minItems": 4,
-            "maxItems": 4
+            "minItems": 5,
+            "maxItems": 5
           },
           "errorCodes": {
             "type": "array",
@@ -305,7 +305,8 @@
               "clothing_analysis",
               "outfit_explanation",
               "stylist_chat",
-              "color_analysis"
+              "color_analysis",
+              "purchase_check"
             ],
             "type": "string"
           },
@@ -433,7 +434,8 @@
               "clothing_analysis",
               "outfit_explanation",
               "stylist_chat",
-              "color_analysis"
+              "color_analysis",
+              "purchase_check"
             ],
             "type": "string"
           },
@@ -482,7 +484,8 @@
               "clothing_analysis",
               "outfit_explanation",
               "stylist_chat",
-              "color_analysis"
+              "color_analysis",
+              "purchase_check"
             ],
             "type": "string"
           },
@@ -533,7 +536,8 @@
               "clothing_analysis",
               "outfit_explanation",
               "stylist_chat",
-              "color_analysis"
+              "color_analysis",
+              "purchase_check"
             ],
             "type": "string"
           },
@@ -626,7 +630,8 @@
               "stylist_chat",
               "clothing_analysis",
               "color_analysis",
-              "outfit_explanation"
+              "outfit_explanation",
+              "purchase_check"
             ],
             "type": "string"
           },
@@ -1026,7 +1031,7 @@
         "additionalProperties": false,
         "properties": {
           "aiCalls": {
-            "description": "The AI calls of the bucket per part, always the four parts in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.",
+            "description": "The AI calls of the bucket per part, always the five parts in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis, purchase_check.",
             "items": {
               "$ref": "#/components/schemas/AdminDashboardPartCalls"
             },
@@ -1098,7 +1103,8 @@
               "clothing_analysis",
               "outfit_explanation",
               "stylist_chat",
-              "color_analysis"
+              "color_analysis",
+              "purchase_check"
             ],
             "type": "string"
           }
@@ -1761,7 +1767,7 @@
         "description": "What an admin may see of a user (docs/plan/B8.md story 10). Never pictures, clothes, outfits' contents, messages, the colour profile's result, birth date, password or session details.",
         "properties": {
           "aiUse": {
-            "description": "One entry per AI feature with a daily limit, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.",
+            "description": "One entry per AI feature with a daily limit, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis, purchase_check.",
             "items": {
               "$ref": "#/components/schemas/AdminAiUse"
             },
@@ -3233,7 +3239,8 @@
               "SUBSCRIPTION_ACTIVE",
               "PURCHASE_INVALID",
               "PURCHASE_IN_USE",
-              "PAYMENT_UNAVAILABLE"
+              "PAYMENT_UNAVAILABLE",
+              "WARDROBE_TOO_SMALL"
             ],
             "type": "string"
           },
@@ -7503,6 +7510,89 @@
         ],
         "type": "object"
       },
+      "AdminPurchaseCheckDay": {
+        "additionalProperties": false,
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "description": "The Tashkent day."
+          },
+          "checks": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Purchase checks made that day."
+          },
+          "ready": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Of them, analysed: a verdict was shown."
+          },
+          "added": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Of them, added to the wardrobe with \"Sotib oldim\" since."
+          }
+        },
+        "required": [
+          "day",
+          "checks",
+          "ready",
+          "added"
+        ],
+        "type": "object"
+      },
+      "AdminPurchaseChecks": {
+        "additionalProperties": false,
+        "description": "The buying advisor's purchase checks (BA2, \"Xarid maslahati\") of the last 7 Tashkent days, today included: a check is kept 7 days, so no longer window can be counted, and a check its user deleted is not counted. Counts and a share only.",
+        "properties": {
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AdminPurchaseCheckDay"
+            },
+            "description": "The 7 days, oldest first.",
+            "minItems": 7,
+            "maxItems": 7
+          },
+          "checks": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Checks made in the 7 days."
+          },
+          "ready": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Of them, analysed: a verdict was shown."
+          },
+          "added": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Of them, added to the wardrobe with \"Sotib oldim\"."
+          },
+          "addedShare": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "added over ready; null when ready is 0."
+          }
+        },
+        "required": [
+          "days",
+          "checks",
+          "ready",
+          "added",
+          "addedShare"
+        ],
+        "type": "object"
+      },
       "AdminRetentionDay": {
         "additionalProperties": false,
         "properties": {
@@ -7717,6 +7807,9 @@
             "description": "The accounts created in the 30 days and their first steps, each counted by itself, in this order.",
             "minItems": 6,
             "maxItems": 6
+          },
+          "purchaseChecks": {
+            "$ref": "#/components/schemas/AdminPurchaseChecks"
           }
         },
         "required": [
@@ -7726,7 +7819,8 @@
           "days",
           "retention",
           "clients",
-          "funnel"
+          "funnel",
+          "purchaseChecks"
         ],
         "type": "object",
         "description": "The user analytics (Analitika, docs/plan/P1-admin-insights.md): counts and shares only, no user."
@@ -7740,7 +7834,8 @@
               "clothing_analysis",
               "outfit_explanation",
               "stylist_chat",
-              "color_analysis"
+              "color_analysis",
+              "purchase_check"
             ]
           },
           "calls": {
@@ -7790,7 +7885,8 @@
               "clothing_analysis",
               "outfit_explanation",
               "stylist_chat",
-              "color_analysis"
+              "color_analysis",
+              "purchase_check"
             ]
           },
           "outcome": {
@@ -8031,6 +8127,10 @@
           "emailVerification": {
             "type": "boolean",
             "description": "Registration asks for a code e-mailed to the address (the owner switched it on and the server can send mail). Absent (older servers): off."
+          },
+          "buyingAdvisor": {
+            "type": "boolean",
+            "description": "The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off."
           }
         },
         "required": [
@@ -8041,7 +8141,7 @@
       },
       "AdminFeatureSettings": {
         "additionalProperties": false,
-        "description": "Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn and emailVerification, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.",
+        "description": "Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.",
         "properties": {
           "stylist": {
             "type": "boolean",
@@ -8077,6 +8177,10 @@
           "serverMail": {
             "type": "boolean",
             "description": "The server can send mail (MAIL_TRANSPORT is not disabled); without it the e-mail code stays off whatever the switch says. Read only."
+          },
+          "buyingAdvisor": {
+            "type": "boolean",
+            "description": "Xarid maslahati: off by default; off refuses new purchase checks (FEATURE_DISABLED) and the app hides its entry points; existing checks stay readable and deletable."
           }
         },
         "required": [
@@ -8088,13 +8192,14 @@
           "smsSignIn",
           "serverSms",
           "emailVerification",
-          "serverMail"
+          "serverMail",
+          "buyingAdvisor"
         ],
         "type": "object"
       },
       "AdminFeatureSettingsRequest": {
         "additionalProperties": false,
-        "description": "The switches; emailVerification may be left out.",
+        "description": "The switches; emailVerification and buyingAdvisor may be left out.",
         "properties": {
           "stylist": {
             "type": "boolean"
@@ -8112,6 +8217,10 @@
             "type": "boolean"
           },
           "emailVerification": {
+            "type": "boolean",
+            "description": "Absent: unchanged (admin pages released before it)."
+          },
+          "buyingAdvisor": {
             "type": "boolean",
             "description": "Absent: unchanged (admin pages released before it)."
           }
@@ -9137,9 +9246,10 @@
           "colorProfile",
           "wardrobeInsights",
           "unlimitedWardrobe",
-          "calendar"
+          "calendar",
+          "buyingAdvisor"
         ],
-        "description": "A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar."
+        "description": "A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar, the buying advisor (Xarid maslahati, docs/plan/BA2.md)."
       },
       "SubscriptionSource": {
         "type": "string",
@@ -9180,6 +9290,7 @@
           "outfitExplanation",
           "clothingAnalysis",
           "colorAnalysis",
+          "purchaseCheck",
           "wardrobeItems"
         ],
         "properties": {
@@ -9198,6 +9309,11 @@
           "colorAnalysis": {
             "type": "integer",
             "minimum": 1
+          },
+          "purchaseCheck": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Purchase checks (Xarid maslahati) a Tashkent day."
           },
           "wardrobeItems": {
             "anyOf": [
@@ -9944,6 +10060,43 @@
           "stylistChat",
           "outfitExplanation",
           "clothingAnalysis",
+          "colorAnalysis",
+          "purchaseCheck"
+        ],
+        "properties": {
+          "stylistChat": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "outfitExplanation": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "clothingAnalysis": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "colorAnalysis": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          },
+          "purchaseCheck": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
+          }
+        }
+      },
+      "AdminTierLimitsRequest": {
+        "type": "object",
+        "required": [
+          "stylistChat",
+          "outfitExplanation",
+          "clothingAnalysis",
           "colorAnalysis"
         ],
         "properties": {
@@ -9966,8 +10119,14 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 1000
+          },
+          "purchaseCheck": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 1000
           }
-        }
+        },
+        "description": "A tier's daily limits as the admin panel sends them; purchaseCheck may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept."
       },
       "AdminPremiumOnly": {
         "type": "object",
@@ -9976,7 +10135,8 @@
           "colorProfile",
           "wardrobeInsights",
           "unlimitedWardrobe",
-          "calendar"
+          "calendar",
+          "buyingAdvisor"
         ],
         "description": "true: Premium-only; false: for everyone.",
         "properties": {
@@ -9990,6 +10150,9 @@
             "type": "boolean"
           },
           "calendar": {
+            "type": "boolean"
+          },
+          "buyingAdvisor": {
             "type": "boolean"
           }
         }
@@ -10189,10 +10352,10 @@
         ],
         "properties": {
           "free": {
-            "$ref": "#/components/schemas/AdminTierLimits"
+            "$ref": "#/components/schemas/AdminTierLimitsRequest"
           },
           "premium": {
-            "$ref": "#/components/schemas/AdminTierLimits"
+            "$ref": "#/components/schemas/AdminTierLimitsRequest"
           },
           "freeWardrobeItems": {
             "type": "integer",
@@ -10202,7 +10365,31 @@
         }
       },
       "AdminPaymentsFeaturesRequest": {
-        "$ref": "#/components/schemas/AdminPremiumOnly"
+        "type": "object",
+        "required": [
+          "colorProfile",
+          "wardrobeInsights",
+          "unlimitedWardrobe",
+          "calendar"
+        ],
+        "description": "The Premium-only switches as the admin panel sends them; buyingAdvisor may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept.",
+        "properties": {
+          "colorProfile": {
+            "type": "boolean"
+          },
+          "wardrobeInsights": {
+            "type": "boolean"
+          },
+          "unlimitedWardrobe": {
+            "type": "boolean"
+          },
+          "calendar": {
+            "type": "boolean"
+          },
+          "buyingAdvisor": {
+            "type": "boolean"
+          }
+        }
       },
       "AdminSubscriptionState": {
         "type": "string",
@@ -10486,6 +10673,969 @@
           "ru"
         ],
         "description": "A language of the app: uz (Uzbek, Latin script), en (English), ru (Russian)."
+      },
+      "PurchaseCheckGarment": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The checked garment's attributes, as the analysis found them and the user corrected them: catalog ids, as a wardrobe item's.",
+        "required": [
+          "name",
+          "category",
+          "subcategory",
+          "colors",
+          "pattern",
+          "material",
+          "sleeveLength",
+          "fit",
+          "style",
+          "season",
+          "gender",
+          "formality",
+          "confidences",
+          "wasCorrected",
+          "correctionLog"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "What was recognised, in words, in the request's language (e.g. \"Ko\u2018k jins shim\")."
+          },
+          "category": {
+            "type": "string"
+          },
+          "subcategory": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "colors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sleeveLength": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "fit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "style": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "season": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "formality": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "confidences": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "description": "The presented confidences, as an item's (a value below 0.6 is shown with \"Tekshiring\")."
+          },
+          "wasCorrected": {
+            "type": "boolean"
+          },
+          "correctionLog": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CorrectionLogEntry"
+            }
+          }
+        }
+      },
+      "PurchaseCheckVerdict": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The level fixed rules give the check (docs/plan/BA2.md, \"The verdict level\") and its reasons.",
+        "required": [
+          "level",
+          "label",
+          "reasons"
+        ],
+        "properties": {
+          "level": {
+            "type": "string",
+            "enum": [
+              "worth_it",
+              "think",
+              "skip"
+            ],
+            "description": "worth_it: Olsa arziydi; think: O\u2018ylab ko\u2018ring; skip: Shart emas."
+          },
+          "label": {
+            "type": "string",
+            "description": "The level in words, in the request's language."
+          },
+          "reasons": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseCheckVerdictReason"
+            },
+            "description": "Why, in the order the rules name them."
+          }
+        }
+      },
+      "PurchaseCheckVerdictReason": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "code",
+          "label"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "enum": [
+              "near_duplicate",
+              "many_outfits",
+              "fills_gap",
+              "missing_pieces",
+              "no_outfits",
+              "few_outfits",
+              "color_caution",
+              "disliked_color",
+              "disliked_style"
+            ]
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "PurchaseCheckText": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The verdict's words, in the request's language.",
+        "required": [
+          "state",
+          "source",
+          "text"
+        ],
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "none",
+              "pending",
+              "done"
+            ],
+            "description": "none: the fixed text; pending: an AI text is being written (the fixed text meanwhile); done: the AI text."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "rules",
+              "ai"
+            ],
+            "description": "rules: the fixed text; ai: written by the AI (it carries \"Shikoyat qilish\")."
+          },
+          "text": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "PurchaseCheckOutfitPiece": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "slot",
+          "garment",
+          "itemId",
+          "image"
+        ],
+        "properties": {
+          "slot": {
+            "type": "string",
+            "enum": [
+              "top",
+              "bottom",
+              "dress",
+              "outerwear",
+              "footwear",
+              "accessory"
+            ]
+          },
+          "garment": {
+            "type": "boolean",
+            "description": "true: the checked garment (no item id; its picture is the check's)."
+          },
+          "itemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageObject"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The piece's picture: the check's own for the garment; null for an item without one."
+          }
+        }
+      },
+      "PurchaseCheckOutfit": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "score",
+          "pieces"
+        ],
+        "properties": {
+          "score": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "pieces": {
+            "type": "array",
+            "minItems": 2,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseCheckOutfitPiece"
+            }
+          }
+        }
+      },
+      "PurchaseCheckSimilar": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "itemId",
+          "level",
+          "label",
+          "image"
+        ],
+        "properties": {
+          "itemId": {
+            "type": "string"
+          },
+          "level": {
+            "type": "string",
+            "enum": [
+              "near_duplicate",
+              "similar"
+            ],
+            "description": "near_duplicate: Deyarli bir xil; similar: O\u2018xshash."
+          },
+          "label": {
+            "type": "string"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ImageObject"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The item's picture; null when it has none."
+          }
+        }
+      },
+      "PurchaseCheckColorFit": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "The garment's main colour against the colour profile; fit is null when it is not judged (locked, no profile or a weak one, a garment away from the face).",
+        "required": [
+          "fit",
+          "label",
+          "locked",
+          "hasProfile"
+        ],
+        "properties": {
+          "fit": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "recommended",
+                  "neutral",
+                  "caution"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How the garment's colours suit the colour profile; null without a profile or while locked."
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "locked": {
+            "type": "boolean",
+            "description": "The colour profile is Premium-only for the user: nothing is judged."
+          },
+          "hasProfile": {
+            "type": "boolean",
+            "description": "The user has a colour profile (false: the app may offer to make one)."
+          }
+        }
+      },
+      "PurchaseCheckAdvice": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "Worked out from the current wardrobe on every read (docs/plan/BA2.md, \"The result\"): an item deleted since is not in it.",
+        "required": [
+          "verdict",
+          "text",
+          "slot",
+          "outfitCount",
+          "outfitsCapped",
+          "outfitCap",
+          "outfits",
+          "occasions",
+          "missing",
+          "similar",
+          "sameKind",
+          "colorFit",
+          "style",
+          "gaps",
+          "balance"
+        ],
+        "properties": {
+          "verdict": {
+            "$ref": "#/components/schemas/PurchaseCheckVerdict"
+          },
+          "text": {
+            "$ref": "#/components/schemas/PurchaseCheckText"
+          },
+          "slot": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "top",
+              "bottom",
+              "dress",
+              "outerwear",
+              "footwear",
+              "accessory",
+              null
+            ],
+            "description": "Where the garment goes in an outfit; null when it has no place in one."
+          },
+          "outfitCount": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Good outfits with the garment, at most outfitCap (capped: more)."
+          },
+          "outfitsCapped": {
+            "type": "boolean",
+            "description": "More than outfitCap: shown as \"20+\"."
+          },
+          "outfitCap": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "outfits": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseCheckOutfit"
+            },
+            "description": "The best good outfits, the garment in each."
+          },
+          "occasions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseCheckOccasion"
+            },
+            "description": "The occasions the garment fits, with their good outfits."
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "top",
+                "bottom",
+                "shoes"
+              ]
+            },
+            "description": "The pieces the wardrobe lacks for any outfit with the garment."
+          },
+          "similar": {
+            "type": "array",
+            "maxItems": 3,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseCheckSimilar"
+            },
+            "description": "Near-duplicates first."
+          },
+          "sameKind": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Items of the garment's subcategory (of its category when the subcategory is not known)."
+          },
+          "colorFit": {
+            "$ref": "#/components/schemas/PurchaseCheckColorFit"
+          },
+          "style": {
+            "$ref": "#/components/schemas/PurchaseCheckStyle"
+          },
+          "gaps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseCheckGap"
+            }
+          },
+          "balance": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCheckBalance"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The wardrobe's balance before and after the garment; null below the balance's minimum or while locked."
+          }
+        }
+      },
+      "PurchaseCheckOccasion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "occasion",
+          "count"
+        ],
+        "properties": {
+          "occasion": {
+            "type": "string",
+            "enum": [
+              "work",
+              "wedding",
+              "date",
+              "travel",
+              "casual",
+              "other"
+            ]
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "PurchaseCheckGap": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "kind",
+          "kinds"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "missing_kind",
+              "season"
+            ],
+            "description": "missing_kind: a key kind the wardrobe has none of; season: one the current season lacks."
+          },
+          "kinds": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "top",
+                "bottom",
+                "shoes",
+                "outerwear"
+              ]
+            }
+          }
+        }
+      },
+      "PurchaseCheckStyle": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dislikedStyle",
+          "dislikedColor",
+          "matches",
+          "label"
+        ],
+        "properties": {
+          "dislikedStyle": {
+            "type": "boolean"
+          },
+          "dislikedColor": {
+            "type": "boolean"
+          },
+          "matches": {
+            "type": "boolean",
+            "description": "Uslubingizga mos."
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "\"Uslubingizga mos\" in the request's language when matches; null otherwise (a disliked style or colour is a reason of the verdict, with its own label)."
+          }
+        }
+      },
+      "PurchaseCheckBalance": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "before",
+          "after"
+        ],
+        "properties": {
+          "before": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "PurchaseCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until \"Sotib oldim\" (POST .../wardrobe); kept 7 days (expiresAt), added or not.",
+        "required": [
+          "id",
+          "state",
+          "reason",
+          "message",
+          "image",
+          "garment",
+          "result",
+          "addedItemId",
+          "createdAt",
+          "updatedAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "analysing",
+              "ready",
+              "failed",
+              "rejected"
+            ],
+            "description": "analysing: the analysis runs (poll); ready: garment and result are set; failed: the AI failed after the retries (POST .../retry); rejected: the photo is not one garment (delete it once the message is shown)."
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "ai_unavailable",
+                  "multiple_garments",
+                  "no_garment",
+                  "unclear",
+                  "image_rejected"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why a failed or rejected check ended without a result; null otherwise."
+          },
+          "message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image": {
+            "$ref": "#/components/schemas/ImageObject"
+          },
+          "garment": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCheckGarment"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What was recognised; null until the check is ready."
+          },
+          "result": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PurchaseCheckAdvice"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The result against the wardrobe as it is now; null until the check is ready."
+          },
+          "addedItemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it)."
+          }
+        }
+      },
+      "PurchaseCheckResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "check"
+        ],
+        "properties": {
+          "check": {
+            "$ref": "#/components/schemas/PurchaseCheck"
+          }
+        }
+      },
+      "PurchaseCheckSummary": {
+        "type": "object",
+        "additionalProperties": false,
+        "description": "One check in \"Oxirgi tekshiruvlar\"; level, levelLabel and name are null until it is ready.",
+        "required": [
+          "id",
+          "state",
+          "level",
+          "levelLabel",
+          "name",
+          "image",
+          "addedItemId",
+          "createdAt",
+          "expiresAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "analysing",
+              "ready",
+              "failed",
+              "rejected"
+            ],
+            "description": "analysing: the analysis runs (poll); ready: garment and result are set; failed: the AI failed after the retries (POST .../retry); rejected: the photo is not one garment (delete it once the message is shown)."
+          },
+          "level": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "worth_it",
+                  "think",
+                  "skip"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The verdict's level now; null until the check is ready."
+          },
+          "levelLabel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "image": {
+            "$ref": "#/components/schemas/ImageObject"
+          },
+          "addedItemId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it)."
+          }
+        }
+      },
+      "PurchaseCheckListResponse": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "checks"
+        ],
+        "properties": {
+          "checks": {
+            "type": "array",
+            "maxItems": 20,
+            "items": {
+              "$ref": "#/components/schemas/PurchaseCheckSummary"
+            }
+          }
+        }
+      },
+      "PurchaseCheckPatchRequest": {
+        "type": "object",
+        "description": "A correction of the checked garment (the item correction's rules, for these four attributes only); every member optional, subcategory and pattern may be null (cleared). The result is worked out again at once; no AI is called.",
+        "properties": {
+          "category": {
+            "enum": [
+              "outerwear",
+              "shirt",
+              "pants",
+              "dress",
+              "shoes",
+              "bag",
+              "accessory"
+            ],
+            "type": "string",
+            "description": "The checked garment's category."
+          },
+          "subcategory": {
+            "anyOf": [
+              {
+                "enum": [
+                  "jacket",
+                  "blazer",
+                  "coat",
+                  "windbreaker",
+                  "tshirt",
+                  "oxford_shirt",
+                  "polo",
+                  "blouse",
+                  "knit",
+                  "jeans",
+                  "chinos",
+                  "trousers",
+                  "shorts",
+                  "casual_dress",
+                  "evening_dress",
+                  "midi_dress",
+                  "sneakers",
+                  "loafers",
+                  "oxford_shoes",
+                  "boots",
+                  "sandals",
+                  "tote",
+                  "backpack",
+                  "crossbody",
+                  "clutch",
+                  "belt",
+                  "scarf",
+                  "hat",
+                  "watch",
+                  "sunglasses"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The checked garment's subcategory (of its category); null clears it."
+          },
+          "colors": {
+            "items": {
+              "enum": [
+                "white",
+                "black",
+                "beige",
+                "gray",
+                "navy",
+                "blue",
+                "light_blue",
+                "green",
+                "olive",
+                "khaki",
+                "brown",
+                "tan",
+                "red",
+                "burgundy",
+                "pink",
+                "orange",
+                "yellow",
+                "purple",
+                "teal",
+                "cream",
+                "ivory",
+                "rust",
+                "mustard"
+              ],
+              "type": "string",
+              "description": "A colour of the checked garment."
+            },
+            "maxItems": 5,
+            "type": "array",
+            "description": "The checked garment's colours, the main one first."
+          },
+          "pattern": {
+            "anyOf": [
+              {
+                "enum": [
+                  "solid",
+                  "striped",
+                  "checked",
+                  "plaid",
+                  "floral",
+                  "graphic",
+                  "color_block",
+                  "denim"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The checked garment's pattern; null clears it."
+          }
+        }
       }
     },
     "securitySchemes": {
@@ -10512,7 +11662,7 @@
   "info": {
     "description": "ATLAS personal stylist API (web and mobile). Errors always use ErrorResponse; branch on `code`. Web clients authenticate with HttpOnly cookies, mobile clients send `X-Atlas-Client: mobile` to the auth routes and `Authorization: Bearer <accessToken>` everywhere else. See docs/architecture/sessions.md and media.md. Mobile clients also send `X-Lookly-App-Version: <version>` (0.1.0+1) and `X-Lookly-Platform: android | ios` on every request; when a minimum app version is enforced for the request's platform (or, without a platform, the server setting), a mobile request from an older app is answered 426 APP_UPDATE_REQUIRED, except the version check itself, the suggested language, the health check, this document, signed images, client error reports and the session's refresh and sign-out (docs/plan/M7.md, M5.md, P0-app-policy.md). While the maintenance mode is active, a mobile request is answered 503 MAINTENANCE (with Retry-After), except the version check, the support contacts, the landing page's store links, the suggested language, the health check, this document, signed images, client error reports, the session's refresh and sign-out, and every admin route (docs/plan/P0-app-policy.md). The admin panel's API lives under /api/admin/v1 with its own cookie (adminCookie); a request without a live admin session is answered 401, an Admin on a Super Admin route 403 (docs/plan/B8.md). A blocked account (B8) is answered 403 ACCOUNT_BLOCKED at sign-in (after a right password), at refresh and on every request that needs a session; its sessions were ended when it was blocked. Every text the server writes for the user (error messages, the outfit engine's explanations, reason labels and refusals, the weather's conditionLabel, the colour profile's disclaimer, the wardrobe upload's failure message) is in the language the request's Accept-Language asks for: uz, en or ru, by RFC 9110 weights and the primary subtag; Uzbek when it asks for none of them or is absent. Codes, statuses and every machine value stay the same in every language. The admin API answers in Uzbek whatever Accept-Language says. The AI's own texts (the stylist, the AI outfit explanation, the analyses) and the legal documents are Uzbek in every language for now (docs/plan/B10.md).",
     "title": "ATLAS API",
-    "version": "0.5.2"
+    "version": "0.8.1"
   },
   "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
   "openapi": "3.1.0",
@@ -24801,6 +25951,1177 @@
         "summary": "The language the app suggests for the request's country (the app asks on its first screen)",
         "tags": [
           "service"
+        ]
+      }
+    },
+    "/api/v1/purchase-checks": {
+      "get": {
+        "operationId": "listPurchaseChecks",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseCheckListResponse"
+                }
+              }
+            },
+            "description": "The checks of the last 7 days, newest first (at most 20)"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "The user's purchase checks of the last 7 days (Oxirgi tekshiruvlar)",
+        "tags": [
+          "wardrobe"
+        ]
+      },
+      "post": {
+        "operationId": "createPurchaseCheck",
+        "parameters": [
+          {
+            "description": "Makes retries safe for 24 h: the same key and payload returns the original result (Idempotent-Replayed: true); a different payload \u2192 409 IDEMPOTENCY_KEY_MISMATCH; still processing \u2192 409 IDEMPOTENCY_IN_PROGRESS with Retry-After.",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "pattern": "^[A-Za-z0-9_-]{8,128}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "contentMediaType": "application/octet-stream",
+                    "description": "JPEG, PNG or WebP, \u2264 8 MB; shortest side \u2265 256 px, sides \u2264 8000 px. HEIC must be converted by the client.",
+                    "type": "string"
+                  },
+                  "filename": {
+                    "description": "Optional name; a hint for the development mock only, never sent to an AI provider (defaults to the file name)",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "description": "multipart/form-data; Content-Length required; at most 10 MB",
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseCheckResponse"
+                }
+              }
+            },
+            "description": "Accepted: the photo is stored and analysed in the background (or replayed for a repeated Idempotency-Key: the check as it is now)",
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "\"true\" when this is the original response of an earlier request with the same Idempotency-Key",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | PREMIUM_REQUIRED (PREMIUM_REQUIRED here: the buying advisor is Premium-only and the user is not Premium)",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED",
+              "PREMIUM_REQUIRED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND (a replayed request whose check was deleted since)",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: IDEMPOTENCY_IN_PROGRESS | IDEMPOTENCY_KEY_MISMATCH | WARDROBE_TOO_SMALL (WARDROBE_TOO_SMALL: fewer analysed items than a check needs; `details` holds one entry, path `minimum`, whose message is the minimum as a whole number, e.g. \"3\"; nothing was taken)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "IDEMPOTENCY_IN_PROGRESS",
+              "IDEMPOTENCY_KEY_MISMATCH",
+              "WARDROBE_TOO_SMALL"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNSUPPORTED_IMAGE_FORMAT | UNSUPPORTED_MEDIA_TYPE",
+            "x-error-codes": [
+              "UNSUPPORTED_IMAGE_FORMAT",
+              "UNSUPPORTED_MEDIA_TYPE"
+            ]
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: IMAGE_DIMENSIONS | INVALID_IMAGE | NOT_A_GARMENT (NOT_A_GARMENT here: the photo is too blurred to analyse; what the AI finds is told later, on the check)",
+            "x-error-codes": [
+              "IMAGE_DIMENSIONS",
+              "INVALID_IMAGE",
+              "NOT_A_GARMENT"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: AI_QUOTA_EXCEEDED | RATE_LIMITED (AI_QUOTA_EXCEEDED: the day's purchase checks are used up, or 100 photos were processed today without a check coming of them (wardrobe.DailyCheckAttempts), until the Tashkent midnight; RATE_LIMITED: three of the user's checks are analysing)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "AI_QUOTA_EXCEEDED",
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: AI_UNAVAILABLE | FEATURE_DISABLED | MAINTENANCE (AI_UNAVAILABLE: the garment analysis's AI is off or not available to this account (a check is never analysed by the development mock in production), or the server is too busy to take the photo now; FEATURE_DISABLED: the owner switched the buying advisor off)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "AI_UNAVAILABLE",
+              "FEATURE_DISABLED",
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Check a garment before buying it: upload its photo; the analysis runs in the background (one unit of the day's purchase checks)",
+        "tags": [
+          "wardrobe"
+        ]
+      }
+    },
+    "/api/v1/purchase-checks/{id}": {
+      "delete": {
+        "operationId": "deletePurchaseCheck",
+        "parameters": [
+          {
+            "description": "Resource id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "Deleted, with its pictures (an added check's pictures are the item's and stay)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Delete a purchase check and its pictures",
+        "tags": [
+          "wardrobe"
+        ]
+      },
+      "get": {
+        "operationId": "getPurchaseCheck",
+        "parameters": [
+          {
+            "description": "Resource id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseCheckResponse"
+                }
+              }
+            },
+            "description": "The check, its result worked out from the wardrobe as it is now"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "One purchase check",
+        "tags": [
+          "wardrobe"
+        ]
+      },
+      "patch": {
+        "operationId": "correctPurchaseCheck",
+        "parameters": [
+          {
+            "description": "Resource id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PurchaseCheckPatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseCheckResponse"
+                }
+              }
+            },
+            "description": "The check after the correction (a correction that changes nothing writes nothing)"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT (the check is not ready, or it was added to the wardrobe)",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: PAYLOAD_TOO_LARGE",
+            "x-error-codes": [
+              "PAYLOAD_TOO_LARGE"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Correct the checked garment; the result is worked out again",
+        "tags": [
+          "wardrobe"
+        ]
+      }
+    },
+    "/api/v1/purchase-checks/{id}/retry": {
+      "post": {
+        "operationId": "retryPurchaseCheck",
+        "parameters": [
+          {
+            "description": "Resource id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PurchaseCheckResponse"
+                }
+              }
+            },
+            "description": "Accepted: the check is analysing again"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | PREMIUM_REQUIRED (PREMIUM_REQUIRED here: the buying advisor is Premium-only and the user is not Premium)",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED",
+              "PREMIUM_REQUIRED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT | WARDROBE_TOO_SMALL (CONFLICT: the check is not failed (it is analysing, ready or rejected); WARDROBE_TOO_SMALL: fewer analysed items than a check needs (`details` as for a new check); nothing was taken)",
+            "x-error-codes": [
+              "CONFLICT",
+              "WARDROBE_TOO_SMALL"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "429": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: AI_QUOTA_EXCEEDED | RATE_LIMITED (AI_QUOTA_EXCEEDED: the day's purchase checks are used up; RATE_LIMITED: three of the user's checks are analysing)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "AI_QUOTA_EXCEEDED",
+              "RATE_LIMITED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: AI_UNAVAILABLE | FEATURE_DISABLED | MAINTENANCE (AI_UNAVAILABLE: the garment analysis's AI is off or not available to this account (a check is never analysed by the development mock in production); FEATURE_DISABLED: the owner switched the buying advisor off)",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "AI_UNAVAILABLE",
+              "FEATURE_DISABLED",
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "Analyse a failed check again; takes a unit of the day's purchase checks",
+        "tags": [
+          "wardrobe"
+        ]
+      }
+    },
+    "/api/v1/purchase-checks/{id}/wardrobe": {
+      "post": {
+        "operationId": "addPurchaseCheckToWardrobe",
+        "parameters": [
+          {
+            "description": "Resource id",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardrobeItemResponse"
+                }
+              }
+            },
+            "description": "The check was added before: the item it became (a repeat changes nothing)"
+          },
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WardrobeItemResponse"
+                }
+              }
+            },
+            "description": "The new item"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: BAD_REQUEST | VALIDATION_ERROR (VALIDATION_ERROR here also: the wardrobe holds the most items any wardrobe may hold)",
+            "x-error-codes": [
+              "BAD_REQUEST",
+              "VALIDATION_ERROR"
+            ]
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: UNAUTHORIZED",
+            "x-error-codes": [
+              "UNAUTHORIZED"
+            ]
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONSENT_REQUIRED | FORBIDDEN | ACCOUNT_BLOCKED | WARDROBE_LIMIT_REACHED (WARDROBE_LIMIT_REACHED here: the free wardrobe is full; `details` holds one entry, path `limit`, whose message is the free wardrobe limit as a whole number, e.g. \"100\", for a client that writes its own text)",
+            "x-error-codes": [
+              "CONSENT_REQUIRED",
+              "FORBIDDEN",
+              "ACCOUNT_BLOCKED",
+              "WARDROBE_LIMIT_REACHED"
+            ]
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: NOT_FOUND",
+            "x-error-codes": [
+              "NOT_FOUND"
+            ]
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: CONFLICT (the check is not ready, or it was added and the item it became was deleted since)",
+            "x-error-codes": [
+              "CONFLICT"
+            ]
+          },
+          "426": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: APP_UPDATE_REQUIRED (a mobile app older than the server's minimum version)",
+            "x-error-codes": [
+              "APP_UPDATE_REQUIRED"
+            ]
+          },
+          "500": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: INTERNAL",
+            "x-error-codes": [
+              "INTERNAL"
+            ]
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Error. code: MAINTENANCE",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (retryable codes)",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "x-error-codes": [
+              "MAINTENANCE"
+            ]
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "cookieAuth": []
+          }
+        ],
+        "summary": "\"Sotib oldim\": the checked garment becomes a wardrobe item, with the same pictures and attributes (no second analysis, no unit of any limit)",
+        "tags": [
+          "wardrobe"
         ]
       }
     }

@@ -47,13 +47,16 @@ func AllowlistDigest(userID string) string {
 }
 
 // Eligible decides whether a user gets a feature with its real provider
-// (StylistChat, ClothingAnalysis or OutfitExplanation): the feature's
+// (StylistChat, ClothingAnalysis, OutfitExplanation, or PurchaseCheck,
+// which follows the vision's switch and rollout): the feature's
 // switch, then the allowlist, then the user's bucket against the
 // percentage. It selects no provider and relaxes no other check: quotas,
 // validation and monitoring apply to an eligible user as to any. The user
 // id is only hashed; the reason is a fixed code.
 func Eligible(feature Feature, userID string, rollout config.AIRollout) (bool, string) {
-	on := map[Feature]bool{StylistChat: rollout.Stylist, ClothingAnalysis: rollout.Vision, OutfitExplanation: rollout.Outfit}[feature]
+	// A purchase check's analysis is the garment analysis: the vision's
+	// switch and rollout decide it too.
+	on := map[Feature]bool{StylistChat: rollout.Stylist, ClothingAnalysis: rollout.Vision, OutfitExplanation: rollout.Outfit, PurchaseCheck: rollout.Vision}[feature]
 	switch {
 	case !on:
 		return false, FeatureDisabled

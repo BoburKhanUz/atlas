@@ -679,6 +679,7 @@
         "colorProfile": "Rang profili",
         "visionAi": "Kiyim tahlilida AI",
         "outfitAi": "Obraz izohlarida AI",
+        "buyingAdvisor": "Xarid maslahati",
         "smsSignIn": "SMS orqali kirish",
         "emailVerification": "Emailni kod bilan tasdiqlash"
       },
@@ -687,6 +688,7 @@
         "colorProfile": "O‘chirilsa, yangi tahlil qilinmaydi; saqlangan rang profili ko‘rinadi.",
         "visionAi": "O‘chirilsa, kiyim qo‘shish ishlayveradi, faqat AI tahlilisiz.",
         "outfitAi": "O‘chirilsa, obrazlar tuzilaveradi, faqat AI izohisiz.",
+        "buyingAdvisor": "Yoqilsa, foydalanuvchi do‘kondagi kiyimni suratga olib, garderobiga mosligini tekshira oladi. Boshida o‘chiq. Faqat “Kiyim tahlilida AI” yoqilganda ishlaydi; kimga ochiqligi va kunlik chegaralar “Obuna va to‘lovlar” bo‘limida.",
         "smsSignIn": "Yoqilsa, ilovada telefon raqami va SMS kod bilan kirish va raqamni hisobga bog‘lash mumkin bo‘ladi. Boshida o‘chiq.",
         "emailVerification": "Yoqilsa, ro‘yxatdan o‘tishda emailga yuborilgan 6 xonali kod so‘raladi. Boshida o‘chiq. Yoqishdan oldin ilovaning eng past versiyasini ko‘taring: eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi."
       },
@@ -695,12 +697,14 @@
         "colorProfile": "Foydalanuvchilar yangi rang tahlilini o‘tkaza olmaydi.",
         "visionAi": "Yangi kiyimlar AI’siz tahlil qilinadi.",
         "outfitAi": "Obrazlar AI izohisiz tuziladi.",
+        "buyingAdvisor": "Foydalanuvchilar yangi kiyimni tekshira olmaydi; oldingi tekshiruvlari ko‘rinib turadi.",
         "smsSignIn": "Foydalanuvchilar SMS kod bilan kira olmaydi: e-maili yo‘q hisoblar tizimdan chiqqach qayta kira olmaydi.",
         "emailVerification": "Yangi hisoblar emailni kod bilan tasdiqlamasdan ochiladi."
       },
       "featureOn": {
         "smsSignIn": "Har bir kod pullik SMS bilan yuboriladi: bir raqamga kuniga 5 tagacha, bir manzildan kuniga 20 tagacha.",
-        "emailVerification": "Eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi: “Mobil ilova” bo‘limida ilovaning eng past versiyasi ko‘tarilganini tekshiring."
+        "emailVerification": "Eski ilovalar kodsiz ro‘yxatdan o‘ta olmaydi: “Mobil ilova” bo‘limida ilovaning eng past versiyasi ko‘tarilganini tekshiring.",
+        "buyingAdvisor": "Har bir tekshiruv bitta pullik AI tahlili: kunlik chegaralar “Obuna va to‘lovlar” bo‘limida."
       },
       "serverAiOff": "Serverning o‘z AI sozlamasi o‘chiq: AI ikkalasi yoqilganda ishlaydi.",
       "serverSmsOff": "Serverda SMS xizmati sozlanmagan: SMS orqali kirish ikkalasi bo‘lganda ishlaydi.",
@@ -811,7 +815,18 @@
         "outfit": "Obraz oldi",
         "saved": "Obraz saqladi",
         "stylist": "Stilistga yozdi"
-      }
+      },
+      "purchaseChecks": "Xarid maslahati · 7 kun",
+      "purchaseChecksNote": "Tekshiruvlar 7 kun saqlanadi, shuning uchun faqat so‘nggi 7 kun sanaladi; foydalanuvchi o‘chirgan tekshiruv sanalmaydi.",
+      "checks": "Tekshiruvlar",
+      "checksReady": "Tahlil qilingan",
+      "checksAdded": "«Sotib oldim» bilan qo‘shilgan",
+      "checksAddedShare": "Qo‘shilganlar ulushi",
+      "checksAddedShareNote": "Tahlil qilingan tekshiruvlardan",
+      "checksNoShare": "tahlil qilingani yo‘q",
+      "chartChecks": "Tekshiruvlar",
+      "chartReady": "Tahlil qilingan",
+      "chartAdded": "Qo‘shilgan"
     },
     "clientErrors": {
       "title": "Xatoliklar",
@@ -875,7 +890,8 @@
         "stylistChat": "Stilist suhbati",
         "outfitExplanation": "Obraz tushuntirishi",
         "clothingAnalysis": "Kiyim tahlili",
-        "colorAnalysis": "Rang tahlili"
+        "colorAnalysis": "Rang tahlili",
+        "purchaseCheck": "Xarid maslahati"
       },
       "freeWardrobe": "Bepul garderob: kiyimlar soni",
       "freeWardrobeHint": "10 dan 1000 gacha. Chegaradan oshgan garderob saqlanadi, faqat yangi kiyim qo‘shish to‘xtaydi.",
@@ -923,7 +939,8 @@
       "colorProfile": "Rang profili: sizga mos ranglar",
       "wardrobeInsights": "Garderob balansi va maslahatlar",
       "unlimitedWardrobe": "Cheksiz garderob",
-      "calendar": "Obrazlar kalendari"
+      "calendar": "Obrazlar kalendari",
+      "buyingAdvisor": "Xarid maslahati: do‘kondagi kiyim garderobingizga mosmi"
     },
     "limits": "Ko‘proq AI: kuniga {chat} ta stilist xabari, {analysis} ta kiyim tahlili",
     "trialNote": "Ilovada {days} kunlik bepul sinov bor (har bir hisobga bir marta).",

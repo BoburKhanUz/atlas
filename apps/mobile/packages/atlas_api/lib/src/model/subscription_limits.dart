@@ -15,6 +15,7 @@ part 'subscription_limits.g.dart';
 /// * [outfitExplanation]
 /// * [clothingAnalysis]
 /// * [colorAnalysis]
+/// * [purchaseCheck] - Purchase checks (Xarid maslahati) a Tashkent day.
 /// * [wardrobeItems]
 @BuiltValue()
 abstract class SubscriptionLimits implements Built<SubscriptionLimits, SubscriptionLimitsBuilder> {
@@ -29,6 +30,10 @@ abstract class SubscriptionLimits implements Built<SubscriptionLimits, Subscript
 
   @BuiltValueField(wireName: r'colorAnalysis')
   int get colorAnalysis;
+
+  /// Purchase checks (Xarid maslahati) a Tashkent day.
+  @BuiltValueField(wireName: r'purchaseCheck')
+  int get purchaseCheck;
 
   @BuiltValueField(wireName: r'wardrobeItems')
   int? get wardrobeItems;
@@ -64,6 +69,8 @@ class _$SubscriptionLimitsSerializer implements PrimitiveSerializer<Subscription
     yield serializers.serialize(object.clothingAnalysis, specifiedType: const FullType(int));
     yield r'colorAnalysis';
     yield serializers.serialize(object.colorAnalysis, specifiedType: const FullType(int));
+    yield r'purchaseCheck';
+    yield serializers.serialize(object.purchaseCheck, specifiedType: const FullType(int));
     yield r'wardrobeItems';
     yield object.wardrobeItems == null
         ? null
@@ -106,6 +113,10 @@ class _$SubscriptionLimitsSerializer implements PrimitiveSerializer<Subscription
         case r'colorAnalysis':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType(int)) as int;
           result.colorAnalysis = valueDes;
+          break;
+        case r'purchaseCheck':
+          final valueDes = serializers.deserialize(value, specifiedType: const FullType(int)) as int;
+          result.purchaseCheck = valueDes;
           break;
         case r'wardrobeItems':
           final valueDes = serializers.deserialize(value, specifiedType: const FullType.nullable(int)) as int?;

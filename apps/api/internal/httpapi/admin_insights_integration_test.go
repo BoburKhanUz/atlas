@@ -149,6 +149,51 @@ func TestTheAnalyticsCountTheThirtyDays(t *testing.T) {
 	}
 }
 
+// insertPurchaseCheck adds a buying advisor's check made at the given time,
+// in a state, added to the wardrobe or not.
+func (a *api) insertPurchaseCheck(userID string, created time.Time, state string, added bool) {
+	a.t.Helper()
+	id := platform.NewID()
+	a.exec(`INSERT INTO "PurchaseCheck" (id, "userId", state, reason, "storageKey", "displayKey", "thumbnailKey", width, height, "mimeType", bytes, sha256, sample, "hintName",
+			category, "analyzedAt", "boughtAt", "createdAt", "updatedAt")
+		VALUES ($1, $2, $3, CASE $3 WHEN 'failed' THEN 'ai_unavailable' WHEN 'rejected' THEN 'unclear' END, 'k/' || $1, 'k/' || $1 || '_display', 'k/' || $1 || '_thumb', 600, 800, 'image/webp', 1, $1, decode(repeat('00', 3072), 'hex'), 'photo.jpg',
+			CASE WHEN $3 = 'ready' THEN 'shirt' END, CASE WHEN $3 = 'ready' THEN $4::timestamp END, CASE WHEN $5 THEN $4::timestamp END, $4::timestamp, $4::timestamp)`,
+		id, userID, state, created.UTC(), added)
+}
+
+// The buying advisor's checks are counted by the Tashkent day they were
+// made, over the 7 days a check is kept; the share added with "Sotib oldim"
+// is of the analysed ones.
+func TestTheAnalyticsCountThePurchaseChecksOfTheWeek(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	noon := a.databaseAtNoon()
+	token := a.signedInAdmin()
+	today := noon.Add(-12 * time.Hour)
+	day := func(days int) string { return today.AddDate(0, 0, -days).Format("2006-01-02") }
+	u := a.insertUser("pc@misol.uz", today.AddDate(0, 0, -20))
+	a.insertPurchaseCheck(u, today.Add(time.Minute), "ready", true) // today, just after the Tashkent midnight
+	a.insertPurchaseCheck(u, today.Add(2*time.Hour), "ready", false)
+	a.insertPurchaseCheck(u, today.Add(3*time.Hour), "failed", false)
+	a.insertPurchaseCheck(u, today.Add(4*time.Hour), "analysing", false)
+	a.insertPurchaseCheck(u, today.Add(-time.Minute), "ready", true)                      // yesterday, just before midnight
+	a.insertPurchaseCheck(u, today.AddDate(0, 0, -6).Add(time.Minute), "rejected", false) // the first day
+	a.insertPurchaseCheck(u, today.AddDate(0, 0, -6).Add(-time.Minute), "ready", true)    // before the 7 days
+
+	got := a.adminInsight(token, "analytics", nil)
+	a.is(got, http.StatusOK, "")
+	pcDay := func(ago, checks, ready, added int) map[string]any {
+		return map[string]any{"day": day(ago), "checks": checks, "ready": ready, "added": added}
+	}
+	want := map[string]any{
+		"days":   []any{pcDay(6, 1, 0, 0), pcDay(5, 0, 0, 0), pcDay(4, 0, 0, 0), pcDay(3, 0, 0, 0), pcDay(2, 0, 0, 0), pcDay(1, 1, 1, 1), pcDay(0, 4, 2, 1)},
+		"checks": 6, "ready": 3, "added": 2, "addedShare": 2.0 / 3,
+	}
+	if g := section(t, got, "purchaseChecks"); g != jsonOf(t, want) {
+		t.Errorf("purchase checks %s\nwant %s", g, jsonOf(t, want))
+	}
+}
+
 func TestTheAnalyticsOfAnEmptyAppShowNothingToMeasure(t *testing.T) {
 	t.Parallel()
 	a := newAPI(t, apiOptions{})
@@ -163,6 +208,10 @@ func TestTheAnalyticsOfAnEmptyAppShowNothingToMeasure(t *testing.T) {
 		if s.(map[string]any)["users"] != 0.0 || s.(map[string]any)["share"] != nil {
 			t.Errorf("funnel step %v", s)
 		}
+	}
+	pc := got.body["purchaseChecks"].(map[string]any)
+	if len(pc["days"].([]any)) != 7 || pc["checks"] != 0.0 || pc["ready"] != 0.0 || pc["added"] != 0.0 || pc["addedShare"] != nil {
+		t.Errorf("purchase checks %v", pc)
 	}
 }
 

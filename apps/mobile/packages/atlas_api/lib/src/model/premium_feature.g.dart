@@ -10,6 +10,7 @@ const PremiumFeature _$colorProfile = const PremiumFeature._('colorProfile');
 const PremiumFeature _$wardrobeInsights = const PremiumFeature._('wardrobeInsights');
 const PremiumFeature _$unlimitedWardrobe = const PremiumFeature._('unlimitedWardrobe');
 const PremiumFeature _$calendar = const PremiumFeature._('calendar');
+const PremiumFeature _$buyingAdvisor = const PremiumFeature._('buyingAdvisor');
 const PremiumFeature _$unknownDefaultOpenApi = const PremiumFeature._('unknownDefaultOpenApi');
 
 PremiumFeature _$valueOf(String name) {
@@ -22,6 +23,8 @@ PremiumFeature _$valueOf(String name) {
       return _$unlimitedWardrobe;
     case 'calendar':
       return _$calendar;
+    case 'buyingAdvisor':
+      return _$buyingAdvisor;
     case 'unknownDefaultOpenApi':
       return _$unknownDefaultOpenApi;
     default:
@@ -34,6 +37,7 @@ final BuiltSet<PremiumFeature> _$values = BuiltSet<PremiumFeature>(const <Premiu
   _$wardrobeInsights,
   _$unlimitedWardrobe,
   _$calendar,
+  _$buyingAdvisor,
   _$unknownDefaultOpenApi,
 ]);
 
@@ -43,6 +47,7 @@ class _$PremiumFeatureMeta {
   PremiumFeature get wardrobeInsights => _$wardrobeInsights;
   PremiumFeature get unlimitedWardrobe => _$unlimitedWardrobe;
   PremiumFeature get calendar => _$calendar;
+  PremiumFeature get buyingAdvisor => _$buyingAdvisor;
   PremiumFeature get unknownDefaultOpenApi => _$unknownDefaultOpenApi;
   PremiumFeature valueOf(String name) => _$valueOf(name);
   BuiltSet<PremiumFeature> get values => _$values;
@@ -61,6 +66,7 @@ class _$PremiumFeatureSerializer implements PrimitiveSerializer<PremiumFeature> 
     'wardrobeInsights': 'wardrobeInsights',
     'unlimitedWardrobe': 'unlimitedWardrobe',
     'calendar': 'calendar',
+    'buyingAdvisor': 'buyingAdvisor',
     'unknownDefaultOpenApi': 'unknown_default_open_api',
   };
   static const Map<Object, String> _fromWire = const <Object, String>{
@@ -68,6 +74,7 @@ class _$PremiumFeatureSerializer implements PrimitiveSerializer<PremiumFeature> 
     'wardrobeInsights': 'wardrobeInsights',
     'unlimitedWardrobe': 'unlimitedWardrobe',
     'calendar': 'calendar',
+    'buyingAdvisor': 'buyingAdvisor',
     'unknown_default_open_api': 'unknownDefaultOpenApi',
   };
 

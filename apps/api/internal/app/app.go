@@ -213,6 +213,12 @@ func api(cfg config.Config, pool *pgxpool.Pool, log *slog.Logger, images storage
 				Client: models, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: appPolicy.VisionAIAllowed, Log: log,
 			}),
 		}),
+		Checks: wardrobe.NewChecks(wardrobe.ChecksConfig{
+			Pool: pool, Images: images, Processor: pictures, Queue: queue, Limiter: limiter, Keys: keys, Log: log, Tiers: tiers,
+			Analyzer: vision.NewAnalyzer(CheckAnalyzer(cfg.Env, vision.AnalyzerConfig{
+				Client: models, Quotas: quotas, Pictures: pictures, Monitor: monitor, Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: appPolicy.VisionAIAllowed, Log: log,
+			})),
+		}),
 		Stylist: stylist.New(stylist.Config{
 			Pool: pool, Keys: keys, Client: models, Quotas: quotas, Monitor: monitor, Route: cfg.AI.Stylist, Rollout: cfg.AI.Rollout, Log: log,
 			Queue: queue,
@@ -520,6 +526,15 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 	analyses := wardrobe.NewAnalyses(wardrobe.AnalysesConfig{
 		Pool: pool, Images: images, Analyzer: analyzer, Events: monitor, Log: log,
 	})
+	// The purchase checks' analyses (BA2): the same analysis, strict and
+	// under the purchase check's quota.
+	checkAnalyses := wardrobe.NewCheckAnalyses(wardrobe.AnalysesConfig{
+		Pool: pool, Images: images, Events: monitor, Log: log,
+		Analyzer: vision.NewAnalyzer(CheckAnalyzer(cfg.Env, vision.AnalyzerConfig{
+			Client: models, Quotas: workerQuotas, Pictures: imaging.NewProcessor(jobs.AnalysisWorkers), Monitor: monitor,
+			Settings: cfg.AI.Vision, Rollout: cfg.AI.Rollout, Allowed: policy.VisionAIAllowed, Log: log,
+		})),
+	})
 	// The stylist's answers (B12 part 2): the same providers, the admin
 	// panel's switch read before each answer. The unit an answer holds was
 	// taken by the API; the worker only gives it back.
@@ -545,6 +560,9 @@ func worker(ctx context.Context, getenv func(string) (string, bool), stdout, std
 		AnalysisTimeout: jobs.AnalysisTimeout(cfg.AI.Vision.Timeout),
 		Rejected:        wardrobe.New(pool, images, log),
 		Abandoned:       analyses,
+		CheckAnalyses:   checkAnalyses,
+		Checks:          wardrobe.New(pool, images, log),
+		AbandonedChecks: checkAnalyses,
 		Answers:         answers,
 		AnswerTimeout:   jobs.AnswerTimeout(stylist.DeadlineMs * time.Millisecond),
 		Picks:           picks,
@@ -700,4 +718,17 @@ func AdminAISettings(cfg config.AI) admin.AISettings {
 		Stylist: stylist.PromptVersion, ClothingAnalysis: vision.AnalysisVersion,
 		OutfitRanking: engine.RankingVersion, OutfitEngine: engine.Version, ColorAnalysis: color.Version,
 	})
+}
+
+// CheckAnalyzer is the garment analyzer's configuration for the buying
+// advisor's checks (docs/plan/BA2.md): charged under the purchase check's
+// quota, and strict: refused (AI_UNAVAILABLE) where the owner's switch or
+// the rollout leaves the user out, and the development mock analyses only
+// on a development or test server (an allow-list: any other environment is
+// refused), because a made-up analysis would give a made-up verdict.
+func CheckAnalyzer(env config.Env, c vision.AnalyzerConfig) vision.AnalyzerConfig {
+	c.Feature = ai.PurchaseCheck
+	c.Strict = true
+	c.MockAllowed = env == config.Development || env == config.Test
+	return c
 }

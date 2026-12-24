@@ -107,6 +107,8 @@ func TestTheFeatureSwitchesBodyTakesTheEmailCodeSwitchWhenSent(t *testing.T) {
 		`{` + five + `}`: `{"colorProfile":true,"outfitAi":true,"smsSignIn":false,"stylist":true,"visionAi":false}`,
 		`{` + five + `,"emailVerification":true}`:  `{"colorProfile":true,"emailVerification":true,"outfitAi":true,"smsSignIn":false,"stylist":true,"visionAi":false}`,
 		`{` + five + `,"emailVerification":false}`: `{"colorProfile":true,"emailVerification":false,"outfitAi":true,"smsSignIn":false,"stylist":true,"visionAi":false}`,
+		// The buying advisor's (BA2) likewise.
+		`{` + five + `,"buyingAdvisor":true}`: `{"buyingAdvisor":true,"colorProfile":true,"outfitAi":true,"smsSignIn":false,"stylist":true,"visionAi":false}`,
 	} {
 		got, err := httpapi.AdminFeatureSettingsBody([]byte(in))
 		if err != nil || string(got) != want {
@@ -118,5 +120,8 @@ func TestTheFeatureSwitchesBodyTakesTheEmailCodeSwitchWhenSent(t *testing.T) {
 		if err == nil || err.Code != apierr.ValidationError || len(err.Details) != 1 || err.Details[0].Path != "emailVerification" {
 			t.Errorf("%s: %+v", in, err)
 		}
+	}
+	if _, err := httpapi.AdminFeatureSettingsBody([]byte(`{` + five + `,"buyingAdvisor":1}`)); err == nil || len(err.Details) != 1 || err.Details[0].Path != "buyingAdvisor" {
+		t.Errorf("buyingAdvisor 1: %+v", err)
 	}
 }

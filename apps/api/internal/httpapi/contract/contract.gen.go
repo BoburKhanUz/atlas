@@ -65,6 +65,7 @@ const (
 	AdminAiErrorCodeFeatureClothingAnalysis  AdminAiErrorCodeFeature = "clothing_analysis"
 	AdminAiErrorCodeFeatureColorAnalysis     AdminAiErrorCodeFeature = "color_analysis"
 	AdminAiErrorCodeFeatureOutfitExplanation AdminAiErrorCodeFeature = "outfit_explanation"
+	AdminAiErrorCodeFeaturePurchaseCheck     AdminAiErrorCodeFeature = "purchase_check"
 	AdminAiErrorCodeFeatureStylistChat       AdminAiErrorCodeFeature = "stylist_chat"
 )
 
@@ -76,6 +77,8 @@ func (e AdminAiErrorCodeFeature) Valid() bool {
 	case AdminAiErrorCodeFeatureColorAnalysis:
 		return true
 	case AdminAiErrorCodeFeatureOutfitExplanation:
+		return true
+	case AdminAiErrorCodeFeaturePurchaseCheck:
 		return true
 	case AdminAiErrorCodeFeatureStylistChat:
 		return true
@@ -107,6 +110,7 @@ const (
 	AdminAiFailureFeatureClothingAnalysis  AdminAiFailureFeature = "clothing_analysis"
 	AdminAiFailureFeatureColorAnalysis     AdminAiFailureFeature = "color_analysis"
 	AdminAiFailureFeatureOutfitExplanation AdminAiFailureFeature = "outfit_explanation"
+	AdminAiFailureFeaturePurchaseCheck     AdminAiFailureFeature = "purchase_check"
 	AdminAiFailureFeatureStylistChat       AdminAiFailureFeature = "stylist_chat"
 )
 
@@ -118,6 +122,8 @@ func (e AdminAiFailureFeature) Valid() bool {
 	case AdminAiFailureFeatureColorAnalysis:
 		return true
 	case AdminAiFailureFeatureOutfitExplanation:
+		return true
+	case AdminAiFailureFeaturePurchaseCheck:
 		return true
 	case AdminAiFailureFeatureStylistChat:
 		return true
@@ -149,6 +155,7 @@ const (
 	AdminAiLatencyFeatureClothingAnalysis  AdminAiLatencyFeature = "clothing_analysis"
 	AdminAiLatencyFeatureColorAnalysis     AdminAiLatencyFeature = "color_analysis"
 	AdminAiLatencyFeatureOutfitExplanation AdminAiLatencyFeature = "outfit_explanation"
+	AdminAiLatencyFeaturePurchaseCheck     AdminAiLatencyFeature = "purchase_check"
 	AdminAiLatencyFeatureStylistChat       AdminAiLatencyFeature = "stylist_chat"
 )
 
@@ -160,6 +167,8 @@ func (e AdminAiLatencyFeature) Valid() bool {
 	case AdminAiLatencyFeatureColorAnalysis:
 		return true
 	case AdminAiLatencyFeatureOutfitExplanation:
+		return true
+	case AdminAiLatencyFeaturePurchaseCheck:
 		return true
 	case AdminAiLatencyFeatureStylistChat:
 		return true
@@ -173,6 +182,7 @@ const (
 	AdminAiLimitFeatureClothingAnalysis  AdminAiLimitFeature = "clothing_analysis"
 	AdminAiLimitFeatureColorAnalysis     AdminAiLimitFeature = "color_analysis"
 	AdminAiLimitFeatureOutfitExplanation AdminAiLimitFeature = "outfit_explanation"
+	AdminAiLimitFeaturePurchaseCheck     AdminAiLimitFeature = "purchase_check"
 	AdminAiLimitFeatureStylistChat       AdminAiLimitFeature = "stylist_chat"
 )
 
@@ -184,6 +194,8 @@ func (e AdminAiLimitFeature) Valid() bool {
 	case AdminAiLimitFeatureColorAnalysis:
 		return true
 	case AdminAiLimitFeatureOutfitExplanation:
+		return true
+	case AdminAiLimitFeaturePurchaseCheck:
 		return true
 	case AdminAiLimitFeatureStylistChat:
 		return true
@@ -197,6 +209,7 @@ const (
 	AdminAiPartFeatureClothingAnalysis  AdminAiPartFeature = "clothing_analysis"
 	AdminAiPartFeatureColorAnalysis     AdminAiPartFeature = "color_analysis"
 	AdminAiPartFeatureOutfitExplanation AdminAiPartFeature = "outfit_explanation"
+	AdminAiPartFeaturePurchaseCheck     AdminAiPartFeature = "purchase_check"
 	AdminAiPartFeatureStylistChat       AdminAiPartFeature = "stylist_chat"
 )
 
@@ -208,6 +221,8 @@ func (e AdminAiPartFeature) Valid() bool {
 	case AdminAiPartFeatureColorAnalysis:
 		return true
 	case AdminAiPartFeatureOutfitExplanation:
+		return true
+	case AdminAiPartFeaturePurchaseCheck:
 		return true
 	case AdminAiPartFeatureStylistChat:
 		return true
@@ -353,6 +368,7 @@ const (
 	AdminAiRouteFeatureClothingAnalysis  AdminAiRouteFeature = "clothing_analysis"
 	AdminAiRouteFeatureColorAnalysis     AdminAiRouteFeature = "color_analysis"
 	AdminAiRouteFeatureOutfitExplanation AdminAiRouteFeature = "outfit_explanation"
+	AdminAiRouteFeaturePurchaseCheck     AdminAiRouteFeature = "purchase_check"
 	AdminAiRouteFeatureStylistChat       AdminAiRouteFeature = "stylist_chat"
 )
 
@@ -364,6 +380,8 @@ func (e AdminAiRouteFeature) Valid() bool {
 	case AdminAiRouteFeatureColorAnalysis:
 		return true
 	case AdminAiRouteFeatureOutfitExplanation:
+		return true
+	case AdminAiRouteFeaturePurchaseCheck:
 		return true
 	case AdminAiRouteFeatureStylistChat:
 		return true
@@ -377,6 +395,7 @@ const (
 	AdminAiUseFeatureClothingAnalysis  AdminAiUseFeature = "clothing_analysis"
 	AdminAiUseFeatureColorAnalysis     AdminAiUseFeature = "color_analysis"
 	AdminAiUseFeatureOutfitExplanation AdminAiUseFeature = "outfit_explanation"
+	AdminAiUseFeaturePurchaseCheck     AdminAiUseFeature = "purchase_check"
 	AdminAiUseFeatureStylistChat       AdminAiUseFeature = "stylist_chat"
 )
 
@@ -388,6 +407,8 @@ func (e AdminAiUseFeature) Valid() bool {
 	case AdminAiUseFeatureColorAnalysis:
 		return true
 	case AdminAiUseFeatureOutfitExplanation:
+		return true
+	case AdminAiUseFeaturePurchaseCheck:
 		return true
 	case AdminAiUseFeatureStylistChat:
 		return true
@@ -713,6 +734,7 @@ const (
 	AdminDashboardPartCallsFeatureClothingAnalysis  AdminDashboardPartCallsFeature = "clothing_analysis"
 	AdminDashboardPartCallsFeatureColorAnalysis     AdminDashboardPartCallsFeature = "color_analysis"
 	AdminDashboardPartCallsFeatureOutfitExplanation AdminDashboardPartCallsFeature = "outfit_explanation"
+	AdminDashboardPartCallsFeaturePurchaseCheck     AdminDashboardPartCallsFeature = "purchase_check"
 	AdminDashboardPartCallsFeatureStylistChat       AdminDashboardPartCallsFeature = "stylist_chat"
 )
 
@@ -724,6 +746,8 @@ func (e AdminDashboardPartCallsFeature) Valid() bool {
 	case AdminDashboardPartCallsFeatureColorAnalysis:
 		return true
 	case AdminDashboardPartCallsFeatureOutfitExplanation:
+		return true
+	case AdminDashboardPartCallsFeaturePurchaseCheck:
 		return true
 	case AdminDashboardPartCallsFeatureStylistChat:
 		return true
@@ -1592,6 +1616,7 @@ const (
 	UNSUPPORTEDMEDIATYPE     ErrorResponseCode = "UNSUPPORTED_MEDIA_TYPE"
 	VALIDATIONERROR          ErrorResponseCode = "VALIDATION_ERROR"
 	WARDROBELIMITREACHED     ErrorResponseCode = "WARDROBE_LIMIT_REACHED"
+	WARDROBETOOSMALL         ErrorResponseCode = "WARDROBE_TOO_SMALL"
 )
 
 // Valid indicates whether the value is a known member of the ErrorResponseCode enum.
@@ -1692,6 +1717,8 @@ func (e ErrorResponseCode) Valid() bool {
 	case VALIDATIONERROR:
 		return true
 	case WARDROBELIMITREACHED:
+		return true
+	case WARDROBETOOSMALL:
 		return true
 	default:
 		return false
@@ -2021,6 +2048,7 @@ func (e PaymentOrderState) Valid() bool {
 
 // Defines values for PremiumFeature.
 const (
+	PremiumFeatureBuyingAdvisor     PremiumFeature = "buyingAdvisor"
 	PremiumFeatureCalendar          PremiumFeature = "calendar"
 	PremiumFeatureColorProfile      PremiumFeature = "colorProfile"
 	PremiumFeatureUnlimitedWardrobe PremiumFeature = "unlimitedWardrobe"
@@ -2030,6 +2058,8 @@ const (
 // Valid indicates whether the value is a known member of the PremiumFeature enum.
 func (e PremiumFeature) Valid() bool {
 	switch e {
+	case PremiumFeatureBuyingAdvisor:
+		return true
 	case PremiumFeatureCalendar:
 		return true
 	case PremiumFeatureColorProfile:
@@ -2346,6 +2376,648 @@ func (e ProfilePatchRequestProfilePreferredFit) Valid() bool {
 	case ProfilePatchRequestProfilePreferredFitRelaxed:
 		return true
 	case ProfilePatchRequestProfilePreferredFitSlim:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckReason.
+const (
+	PurchaseCheckReasonAiUnavailable    PurchaseCheckReason = "ai_unavailable"
+	PurchaseCheckReasonImageRejected    PurchaseCheckReason = "image_rejected"
+	PurchaseCheckReasonMultipleGarments PurchaseCheckReason = "multiple_garments"
+	PurchaseCheckReasonNoGarment        PurchaseCheckReason = "no_garment"
+	PurchaseCheckReasonUnclear          PurchaseCheckReason = "unclear"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckReason enum.
+func (e PurchaseCheckReason) Valid() bool {
+	switch e {
+	case PurchaseCheckReasonAiUnavailable:
+		return true
+	case PurchaseCheckReasonImageRejected:
+		return true
+	case PurchaseCheckReasonMultipleGarments:
+		return true
+	case PurchaseCheckReasonNoGarment:
+		return true
+	case PurchaseCheckReasonUnclear:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckState.
+const (
+	PurchaseCheckStateAnalysing PurchaseCheckState = "analysing"
+	PurchaseCheckStateFailed    PurchaseCheckState = "failed"
+	PurchaseCheckStateReady     PurchaseCheckState = "ready"
+	PurchaseCheckStateRejected  PurchaseCheckState = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckState enum.
+func (e PurchaseCheckState) Valid() bool {
+	switch e {
+	case PurchaseCheckStateAnalysing:
+		return true
+	case PurchaseCheckStateFailed:
+		return true
+	case PurchaseCheckStateReady:
+		return true
+	case PurchaseCheckStateRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckAdviceMissing.
+const (
+	PurchaseCheckAdviceMissingBottom PurchaseCheckAdviceMissing = "bottom"
+	PurchaseCheckAdviceMissingShoes  PurchaseCheckAdviceMissing = "shoes"
+	PurchaseCheckAdviceMissingTop    PurchaseCheckAdviceMissing = "top"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckAdviceMissing enum.
+func (e PurchaseCheckAdviceMissing) Valid() bool {
+	switch e {
+	case PurchaseCheckAdviceMissingBottom:
+		return true
+	case PurchaseCheckAdviceMissingShoes:
+		return true
+	case PurchaseCheckAdviceMissingTop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckAdviceSlot.
+const (
+	PurchaseCheckAdviceSlotAccessory   PurchaseCheckAdviceSlot = "accessory"
+	PurchaseCheckAdviceSlotBottom      PurchaseCheckAdviceSlot = "bottom"
+	PurchaseCheckAdviceSlotDress       PurchaseCheckAdviceSlot = "dress"
+	PurchaseCheckAdviceSlotFootwear    PurchaseCheckAdviceSlot = "footwear"
+	PurchaseCheckAdviceSlotLessThannil PurchaseCheckAdviceSlot = "<nil>"
+	PurchaseCheckAdviceSlotOuterwear   PurchaseCheckAdviceSlot = "outerwear"
+	PurchaseCheckAdviceSlotTop         PurchaseCheckAdviceSlot = "top"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckAdviceSlot enum.
+func (e PurchaseCheckAdviceSlot) Valid() bool {
+	switch e {
+	case PurchaseCheckAdviceSlotAccessory:
+		return true
+	case PurchaseCheckAdviceSlotBottom:
+		return true
+	case PurchaseCheckAdviceSlotDress:
+		return true
+	case PurchaseCheckAdviceSlotFootwear:
+		return true
+	case PurchaseCheckAdviceSlotLessThannil:
+		return true
+	case PurchaseCheckAdviceSlotOuterwear:
+		return true
+	case PurchaseCheckAdviceSlotTop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckColorFitFit.
+const (
+	Caution     PurchaseCheckColorFitFit = "caution"
+	Neutral     PurchaseCheckColorFitFit = "neutral"
+	Recommended PurchaseCheckColorFitFit = "recommended"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckColorFitFit enum.
+func (e PurchaseCheckColorFitFit) Valid() bool {
+	switch e {
+	case Caution:
+		return true
+	case Neutral:
+		return true
+	case Recommended:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckGapKind.
+const (
+	MissingKind PurchaseCheckGapKind = "missing_kind"
+	Season      PurchaseCheckGapKind = "season"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckGapKind enum.
+func (e PurchaseCheckGapKind) Valid() bool {
+	switch e {
+	case MissingKind:
+		return true
+	case Season:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckGapKinds.
+const (
+	PurchaseCheckGapKindsBottom    PurchaseCheckGapKinds = "bottom"
+	PurchaseCheckGapKindsOuterwear PurchaseCheckGapKinds = "outerwear"
+	PurchaseCheckGapKindsShoes     PurchaseCheckGapKinds = "shoes"
+	PurchaseCheckGapKindsTop       PurchaseCheckGapKinds = "top"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckGapKinds enum.
+func (e PurchaseCheckGapKinds) Valid() bool {
+	switch e {
+	case PurchaseCheckGapKindsBottom:
+		return true
+	case PurchaseCheckGapKindsOuterwear:
+		return true
+	case PurchaseCheckGapKindsShoes:
+		return true
+	case PurchaseCheckGapKindsTop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckOccasionOccasion.
+const (
+	PurchaseCheckOccasionOccasionCasual  PurchaseCheckOccasionOccasion = "casual"
+	PurchaseCheckOccasionOccasionDate    PurchaseCheckOccasionOccasion = "date"
+	PurchaseCheckOccasionOccasionOther   PurchaseCheckOccasionOccasion = "other"
+	PurchaseCheckOccasionOccasionTravel  PurchaseCheckOccasionOccasion = "travel"
+	PurchaseCheckOccasionOccasionWedding PurchaseCheckOccasionOccasion = "wedding"
+	PurchaseCheckOccasionOccasionWork    PurchaseCheckOccasionOccasion = "work"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckOccasionOccasion enum.
+func (e PurchaseCheckOccasionOccasion) Valid() bool {
+	switch e {
+	case PurchaseCheckOccasionOccasionCasual:
+		return true
+	case PurchaseCheckOccasionOccasionDate:
+		return true
+	case PurchaseCheckOccasionOccasionOther:
+		return true
+	case PurchaseCheckOccasionOccasionTravel:
+		return true
+	case PurchaseCheckOccasionOccasionWedding:
+		return true
+	case PurchaseCheckOccasionOccasionWork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckOutfitPieceSlot.
+const (
+	PurchaseCheckOutfitPieceSlotAccessory PurchaseCheckOutfitPieceSlot = "accessory"
+	PurchaseCheckOutfitPieceSlotBottom    PurchaseCheckOutfitPieceSlot = "bottom"
+	PurchaseCheckOutfitPieceSlotDress     PurchaseCheckOutfitPieceSlot = "dress"
+	PurchaseCheckOutfitPieceSlotFootwear  PurchaseCheckOutfitPieceSlot = "footwear"
+	PurchaseCheckOutfitPieceSlotOuterwear PurchaseCheckOutfitPieceSlot = "outerwear"
+	PurchaseCheckOutfitPieceSlotTop       PurchaseCheckOutfitPieceSlot = "top"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckOutfitPieceSlot enum.
+func (e PurchaseCheckOutfitPieceSlot) Valid() bool {
+	switch e {
+	case PurchaseCheckOutfitPieceSlotAccessory:
+		return true
+	case PurchaseCheckOutfitPieceSlotBottom:
+		return true
+	case PurchaseCheckOutfitPieceSlotDress:
+		return true
+	case PurchaseCheckOutfitPieceSlotFootwear:
+		return true
+	case PurchaseCheckOutfitPieceSlotOuterwear:
+		return true
+	case PurchaseCheckOutfitPieceSlotTop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckPatchRequestCategory.
+const (
+	PurchaseCheckPatchRequestCategoryAccessory PurchaseCheckPatchRequestCategory = "accessory"
+	PurchaseCheckPatchRequestCategoryBag       PurchaseCheckPatchRequestCategory = "bag"
+	PurchaseCheckPatchRequestCategoryDress     PurchaseCheckPatchRequestCategory = "dress"
+	PurchaseCheckPatchRequestCategoryOuterwear PurchaseCheckPatchRequestCategory = "outerwear"
+	PurchaseCheckPatchRequestCategoryPants     PurchaseCheckPatchRequestCategory = "pants"
+	PurchaseCheckPatchRequestCategoryShirt     PurchaseCheckPatchRequestCategory = "shirt"
+	PurchaseCheckPatchRequestCategoryShoes     PurchaseCheckPatchRequestCategory = "shoes"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckPatchRequestCategory enum.
+func (e PurchaseCheckPatchRequestCategory) Valid() bool {
+	switch e {
+	case PurchaseCheckPatchRequestCategoryAccessory:
+		return true
+	case PurchaseCheckPatchRequestCategoryBag:
+		return true
+	case PurchaseCheckPatchRequestCategoryDress:
+		return true
+	case PurchaseCheckPatchRequestCategoryOuterwear:
+		return true
+	case PurchaseCheckPatchRequestCategoryPants:
+		return true
+	case PurchaseCheckPatchRequestCategoryShirt:
+		return true
+	case PurchaseCheckPatchRequestCategoryShoes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckPatchRequestColors.
+const (
+	PurchaseCheckPatchRequestColorsBeige     PurchaseCheckPatchRequestColors = "beige"
+	PurchaseCheckPatchRequestColorsBlack     PurchaseCheckPatchRequestColors = "black"
+	PurchaseCheckPatchRequestColorsBlue      PurchaseCheckPatchRequestColors = "blue"
+	PurchaseCheckPatchRequestColorsBrown     PurchaseCheckPatchRequestColors = "brown"
+	PurchaseCheckPatchRequestColorsBurgundy  PurchaseCheckPatchRequestColors = "burgundy"
+	PurchaseCheckPatchRequestColorsCream     PurchaseCheckPatchRequestColors = "cream"
+	PurchaseCheckPatchRequestColorsGray      PurchaseCheckPatchRequestColors = "gray"
+	PurchaseCheckPatchRequestColorsGreen     PurchaseCheckPatchRequestColors = "green"
+	PurchaseCheckPatchRequestColorsIvory     PurchaseCheckPatchRequestColors = "ivory"
+	PurchaseCheckPatchRequestColorsKhaki     PurchaseCheckPatchRequestColors = "khaki"
+	PurchaseCheckPatchRequestColorsLightBlue PurchaseCheckPatchRequestColors = "light_blue"
+	PurchaseCheckPatchRequestColorsMustard   PurchaseCheckPatchRequestColors = "mustard"
+	PurchaseCheckPatchRequestColorsNavy      PurchaseCheckPatchRequestColors = "navy"
+	PurchaseCheckPatchRequestColorsOlive     PurchaseCheckPatchRequestColors = "olive"
+	PurchaseCheckPatchRequestColorsOrange    PurchaseCheckPatchRequestColors = "orange"
+	PurchaseCheckPatchRequestColorsPink      PurchaseCheckPatchRequestColors = "pink"
+	PurchaseCheckPatchRequestColorsPurple    PurchaseCheckPatchRequestColors = "purple"
+	PurchaseCheckPatchRequestColorsRed       PurchaseCheckPatchRequestColors = "red"
+	PurchaseCheckPatchRequestColorsRust      PurchaseCheckPatchRequestColors = "rust"
+	PurchaseCheckPatchRequestColorsTan       PurchaseCheckPatchRequestColors = "tan"
+	PurchaseCheckPatchRequestColorsTeal      PurchaseCheckPatchRequestColors = "teal"
+	PurchaseCheckPatchRequestColorsWhite     PurchaseCheckPatchRequestColors = "white"
+	PurchaseCheckPatchRequestColorsYellow    PurchaseCheckPatchRequestColors = "yellow"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckPatchRequestColors enum.
+func (e PurchaseCheckPatchRequestColors) Valid() bool {
+	switch e {
+	case PurchaseCheckPatchRequestColorsBeige:
+		return true
+	case PurchaseCheckPatchRequestColorsBlack:
+		return true
+	case PurchaseCheckPatchRequestColorsBlue:
+		return true
+	case PurchaseCheckPatchRequestColorsBrown:
+		return true
+	case PurchaseCheckPatchRequestColorsBurgundy:
+		return true
+	case PurchaseCheckPatchRequestColorsCream:
+		return true
+	case PurchaseCheckPatchRequestColorsGray:
+		return true
+	case PurchaseCheckPatchRequestColorsGreen:
+		return true
+	case PurchaseCheckPatchRequestColorsIvory:
+		return true
+	case PurchaseCheckPatchRequestColorsKhaki:
+		return true
+	case PurchaseCheckPatchRequestColorsLightBlue:
+		return true
+	case PurchaseCheckPatchRequestColorsMustard:
+		return true
+	case PurchaseCheckPatchRequestColorsNavy:
+		return true
+	case PurchaseCheckPatchRequestColorsOlive:
+		return true
+	case PurchaseCheckPatchRequestColorsOrange:
+		return true
+	case PurchaseCheckPatchRequestColorsPink:
+		return true
+	case PurchaseCheckPatchRequestColorsPurple:
+		return true
+	case PurchaseCheckPatchRequestColorsRed:
+		return true
+	case PurchaseCheckPatchRequestColorsRust:
+		return true
+	case PurchaseCheckPatchRequestColorsTan:
+		return true
+	case PurchaseCheckPatchRequestColorsTeal:
+		return true
+	case PurchaseCheckPatchRequestColorsWhite:
+		return true
+	case PurchaseCheckPatchRequestColorsYellow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckPatchRequestPattern.
+const (
+	PurchaseCheckPatchRequestPatternChecked    PurchaseCheckPatchRequestPattern = "checked"
+	PurchaseCheckPatchRequestPatternColorBlock PurchaseCheckPatchRequestPattern = "color_block"
+	PurchaseCheckPatchRequestPatternDenim      PurchaseCheckPatchRequestPattern = "denim"
+	PurchaseCheckPatchRequestPatternFloral     PurchaseCheckPatchRequestPattern = "floral"
+	PurchaseCheckPatchRequestPatternGraphic    PurchaseCheckPatchRequestPattern = "graphic"
+	PurchaseCheckPatchRequestPatternPlaid      PurchaseCheckPatchRequestPattern = "plaid"
+	PurchaseCheckPatchRequestPatternSolid      PurchaseCheckPatchRequestPattern = "solid"
+	PurchaseCheckPatchRequestPatternStriped    PurchaseCheckPatchRequestPattern = "striped"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckPatchRequestPattern enum.
+func (e PurchaseCheckPatchRequestPattern) Valid() bool {
+	switch e {
+	case PurchaseCheckPatchRequestPatternChecked:
+		return true
+	case PurchaseCheckPatchRequestPatternColorBlock:
+		return true
+	case PurchaseCheckPatchRequestPatternDenim:
+		return true
+	case PurchaseCheckPatchRequestPatternFloral:
+		return true
+	case PurchaseCheckPatchRequestPatternGraphic:
+		return true
+	case PurchaseCheckPatchRequestPatternPlaid:
+		return true
+	case PurchaseCheckPatchRequestPatternSolid:
+		return true
+	case PurchaseCheckPatchRequestPatternStriped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckPatchRequestSubcategory.
+const (
+	PurchaseCheckPatchRequestSubcategoryBackpack     PurchaseCheckPatchRequestSubcategory = "backpack"
+	PurchaseCheckPatchRequestSubcategoryBelt         PurchaseCheckPatchRequestSubcategory = "belt"
+	PurchaseCheckPatchRequestSubcategoryBlazer       PurchaseCheckPatchRequestSubcategory = "blazer"
+	PurchaseCheckPatchRequestSubcategoryBlouse       PurchaseCheckPatchRequestSubcategory = "blouse"
+	PurchaseCheckPatchRequestSubcategoryBoots        PurchaseCheckPatchRequestSubcategory = "boots"
+	PurchaseCheckPatchRequestSubcategoryCasualDress  PurchaseCheckPatchRequestSubcategory = "casual_dress"
+	PurchaseCheckPatchRequestSubcategoryChinos       PurchaseCheckPatchRequestSubcategory = "chinos"
+	PurchaseCheckPatchRequestSubcategoryClutch       PurchaseCheckPatchRequestSubcategory = "clutch"
+	PurchaseCheckPatchRequestSubcategoryCoat         PurchaseCheckPatchRequestSubcategory = "coat"
+	PurchaseCheckPatchRequestSubcategoryCrossbody    PurchaseCheckPatchRequestSubcategory = "crossbody"
+	PurchaseCheckPatchRequestSubcategoryEveningDress PurchaseCheckPatchRequestSubcategory = "evening_dress"
+	PurchaseCheckPatchRequestSubcategoryHat          PurchaseCheckPatchRequestSubcategory = "hat"
+	PurchaseCheckPatchRequestSubcategoryJacket       PurchaseCheckPatchRequestSubcategory = "jacket"
+	PurchaseCheckPatchRequestSubcategoryJeans        PurchaseCheckPatchRequestSubcategory = "jeans"
+	PurchaseCheckPatchRequestSubcategoryKnit         PurchaseCheckPatchRequestSubcategory = "knit"
+	PurchaseCheckPatchRequestSubcategoryLoafers      PurchaseCheckPatchRequestSubcategory = "loafers"
+	PurchaseCheckPatchRequestSubcategoryMidiDress    PurchaseCheckPatchRequestSubcategory = "midi_dress"
+	PurchaseCheckPatchRequestSubcategoryOxfordShirt  PurchaseCheckPatchRequestSubcategory = "oxford_shirt"
+	PurchaseCheckPatchRequestSubcategoryOxfordShoes  PurchaseCheckPatchRequestSubcategory = "oxford_shoes"
+	PurchaseCheckPatchRequestSubcategoryPolo         PurchaseCheckPatchRequestSubcategory = "polo"
+	PurchaseCheckPatchRequestSubcategorySandals      PurchaseCheckPatchRequestSubcategory = "sandals"
+	PurchaseCheckPatchRequestSubcategoryScarf        PurchaseCheckPatchRequestSubcategory = "scarf"
+	PurchaseCheckPatchRequestSubcategoryShorts       PurchaseCheckPatchRequestSubcategory = "shorts"
+	PurchaseCheckPatchRequestSubcategorySneakers     PurchaseCheckPatchRequestSubcategory = "sneakers"
+	PurchaseCheckPatchRequestSubcategorySunglasses   PurchaseCheckPatchRequestSubcategory = "sunglasses"
+	PurchaseCheckPatchRequestSubcategoryTote         PurchaseCheckPatchRequestSubcategory = "tote"
+	PurchaseCheckPatchRequestSubcategoryTrousers     PurchaseCheckPatchRequestSubcategory = "trousers"
+	PurchaseCheckPatchRequestSubcategoryTshirt       PurchaseCheckPatchRequestSubcategory = "tshirt"
+	PurchaseCheckPatchRequestSubcategoryWatch        PurchaseCheckPatchRequestSubcategory = "watch"
+	PurchaseCheckPatchRequestSubcategoryWindbreaker  PurchaseCheckPatchRequestSubcategory = "windbreaker"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckPatchRequestSubcategory enum.
+func (e PurchaseCheckPatchRequestSubcategory) Valid() bool {
+	switch e {
+	case PurchaseCheckPatchRequestSubcategoryBackpack:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryBelt:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryBlazer:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryBlouse:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryBoots:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryCasualDress:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryChinos:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryClutch:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryCoat:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryCrossbody:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryEveningDress:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryHat:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryJacket:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryJeans:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryKnit:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryLoafers:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryMidiDress:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryOxfordShirt:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryOxfordShoes:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryPolo:
+		return true
+	case PurchaseCheckPatchRequestSubcategorySandals:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryScarf:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryShorts:
+		return true
+	case PurchaseCheckPatchRequestSubcategorySneakers:
+		return true
+	case PurchaseCheckPatchRequestSubcategorySunglasses:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryTote:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryTrousers:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryTshirt:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryWatch:
+		return true
+	case PurchaseCheckPatchRequestSubcategoryWindbreaker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckSimilarLevel.
+const (
+	PurchaseCheckSimilarLevelNearDuplicate PurchaseCheckSimilarLevel = "near_duplicate"
+	PurchaseCheckSimilarLevelSimilar       PurchaseCheckSimilarLevel = "similar"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckSimilarLevel enum.
+func (e PurchaseCheckSimilarLevel) Valid() bool {
+	switch e {
+	case PurchaseCheckSimilarLevelNearDuplicate:
+		return true
+	case PurchaseCheckSimilarLevelSimilar:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckSummaryLevel.
+const (
+	PurchaseCheckSummaryLevelSkip    PurchaseCheckSummaryLevel = "skip"
+	PurchaseCheckSummaryLevelThink   PurchaseCheckSummaryLevel = "think"
+	PurchaseCheckSummaryLevelWorthIt PurchaseCheckSummaryLevel = "worth_it"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckSummaryLevel enum.
+func (e PurchaseCheckSummaryLevel) Valid() bool {
+	switch e {
+	case PurchaseCheckSummaryLevelSkip:
+		return true
+	case PurchaseCheckSummaryLevelThink:
+		return true
+	case PurchaseCheckSummaryLevelWorthIt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckSummaryState.
+const (
+	PurchaseCheckSummaryStateAnalysing PurchaseCheckSummaryState = "analysing"
+	PurchaseCheckSummaryStateFailed    PurchaseCheckSummaryState = "failed"
+	PurchaseCheckSummaryStateReady     PurchaseCheckSummaryState = "ready"
+	PurchaseCheckSummaryStateRejected  PurchaseCheckSummaryState = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckSummaryState enum.
+func (e PurchaseCheckSummaryState) Valid() bool {
+	switch e {
+	case PurchaseCheckSummaryStateAnalysing:
+		return true
+	case PurchaseCheckSummaryStateFailed:
+		return true
+	case PurchaseCheckSummaryStateReady:
+		return true
+	case PurchaseCheckSummaryStateRejected:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckTextSource.
+const (
+	Ai    PurchaseCheckTextSource = "ai"
+	Rules PurchaseCheckTextSource = "rules"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckTextSource enum.
+func (e PurchaseCheckTextSource) Valid() bool {
+	switch e {
+	case Ai:
+		return true
+	case Rules:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckTextState.
+const (
+	PurchaseCheckTextStateDone    PurchaseCheckTextState = "done"
+	PurchaseCheckTextStateNone    PurchaseCheckTextState = "none"
+	PurchaseCheckTextStatePending PurchaseCheckTextState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckTextState enum.
+func (e PurchaseCheckTextState) Valid() bool {
+	switch e {
+	case PurchaseCheckTextStateDone:
+		return true
+	case PurchaseCheckTextStateNone:
+		return true
+	case PurchaseCheckTextStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckVerdictLevel.
+const (
+	PurchaseCheckVerdictLevelSkip    PurchaseCheckVerdictLevel = "skip"
+	PurchaseCheckVerdictLevelThink   PurchaseCheckVerdictLevel = "think"
+	PurchaseCheckVerdictLevelWorthIt PurchaseCheckVerdictLevel = "worth_it"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckVerdictLevel enum.
+func (e PurchaseCheckVerdictLevel) Valid() bool {
+	switch e {
+	case PurchaseCheckVerdictLevelSkip:
+		return true
+	case PurchaseCheckVerdictLevelThink:
+		return true
+	case PurchaseCheckVerdictLevelWorthIt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PurchaseCheckVerdictReasonCode.
+const (
+	PurchaseCheckVerdictReasonCodeColorCaution  PurchaseCheckVerdictReasonCode = "color_caution"
+	PurchaseCheckVerdictReasonCodeDislikedColor PurchaseCheckVerdictReasonCode = "disliked_color"
+	PurchaseCheckVerdictReasonCodeDislikedStyle PurchaseCheckVerdictReasonCode = "disliked_style"
+	PurchaseCheckVerdictReasonCodeFewOutfits    PurchaseCheckVerdictReasonCode = "few_outfits"
+	PurchaseCheckVerdictReasonCodeFillsGap      PurchaseCheckVerdictReasonCode = "fills_gap"
+	PurchaseCheckVerdictReasonCodeManyOutfits   PurchaseCheckVerdictReasonCode = "many_outfits"
+	PurchaseCheckVerdictReasonCodeMissingPieces PurchaseCheckVerdictReasonCode = "missing_pieces"
+	PurchaseCheckVerdictReasonCodeNearDuplicate PurchaseCheckVerdictReasonCode = "near_duplicate"
+	PurchaseCheckVerdictReasonCodeNoOutfits     PurchaseCheckVerdictReasonCode = "no_outfits"
+)
+
+// Valid indicates whether the value is a known member of the PurchaseCheckVerdictReasonCode enum.
+func (e PurchaseCheckVerdictReasonCode) Valid() bool {
+	switch e {
+	case PurchaseCheckVerdictReasonCodeColorCaution:
+		return true
+	case PurchaseCheckVerdictReasonCodeDislikedColor:
+		return true
+	case PurchaseCheckVerdictReasonCodeDislikedStyle:
+		return true
+	case PurchaseCheckVerdictReasonCodeFewOutfits:
+		return true
+	case PurchaseCheckVerdictReasonCodeFillsGap:
+		return true
+	case PurchaseCheckVerdictReasonCodeManyOutfits:
+		return true
+	case PurchaseCheckVerdictReasonCodeMissingPieces:
+		return true
+	case PurchaseCheckVerdictReasonCodeNearDuplicate:
+		return true
+	case PurchaseCheckVerdictReasonCodeNoOutfits:
 		return true
 	default:
 		return false
@@ -3128,25 +3800,25 @@ func (e WardrobeStatsTipCode) Valid() bool {
 
 // Defines values for WardrobeUploadReason.
 const (
-	AiUnavailable    WardrobeUploadReason = "ai_unavailable"
-	ImageRejected    WardrobeUploadReason = "image_rejected"
-	MultipleGarments WardrobeUploadReason = "multiple_garments"
-	NoGarment        WardrobeUploadReason = "no_garment"
-	Unclear          WardrobeUploadReason = "unclear"
+	WardrobeUploadReasonAiUnavailable    WardrobeUploadReason = "ai_unavailable"
+	WardrobeUploadReasonImageRejected    WardrobeUploadReason = "image_rejected"
+	WardrobeUploadReasonMultipleGarments WardrobeUploadReason = "multiple_garments"
+	WardrobeUploadReasonNoGarment        WardrobeUploadReason = "no_garment"
+	WardrobeUploadReasonUnclear          WardrobeUploadReason = "unclear"
 )
 
 // Valid indicates whether the value is a known member of the WardrobeUploadReason enum.
 func (e WardrobeUploadReason) Valid() bool {
 	switch e {
-	case AiUnavailable:
+	case WardrobeUploadReasonAiUnavailable:
 		return true
-	case ImageRejected:
+	case WardrobeUploadReasonImageRejected:
 		return true
-	case MultipleGarments:
+	case WardrobeUploadReasonMultipleGarments:
 		return true
-	case NoGarment:
+	case WardrobeUploadReasonNoGarment:
 		return true
-	case Unclear:
+	case WardrobeUploadReasonUnclear:
 		return true
 	default:
 		return false
@@ -3595,7 +4267,7 @@ type AdminAiCentre struct {
 	// Models Each provider and model with calls in the period, the most calls first.
 	Models []AdminAiModel `json:"models"`
 
-	// Parts Always the four parts, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.
+	// Parts Always the five parts, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis, purchase_check.
 	Parts  []AdminAiPart `json:"parts"`
 	Period AdminAiPeriod `json:"period"`
 
@@ -3989,6 +4661,9 @@ type AdminAnalytics struct {
 	// Funnel The accounts created in the 30 days and their first steps, each counted by itself, in this order.
 	Funnel []AdminFunnelStep `json:"funnel"`
 
+	// PurchaseChecks The buying advisor's purchase checks (BA2, "Xarid maslahati") of the last 7 Tashkent days, today included: a check is kept 7 days, so no longer window can be counted, and a check its user deleted is not counted. Counts and a share only.
+	PurchaseChecks AdminPurchaseChecks `json:"purchaseChecks"`
+
 	// Retention Eight weekly cohorts, newest first; the newest is the 7 days ending yesterday.
 	Retention []AdminRetentionCohort `json:"retention"`
 
@@ -4234,7 +4909,7 @@ type AdminDashboardActivity struct {
 
 // AdminDashboardBucket defines model for AdminDashboardBucket.
 type AdminDashboardBucket struct {
-	// AiCalls The AI calls of the bucket per part, always the four parts in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.
+	// AiCalls The AI calls of the bucket per part, always the five parts in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis, purchase_check.
 	AiCalls []AdminDashboardPartCalls `json:"aiCalls"`
 
 	// NewUsers Accounts created in the bucket.
@@ -4325,8 +5000,11 @@ type AdminEnrolment struct {
 	Uri string `json:"uri"`
 }
 
-// AdminFeatureSettings Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn and emailVerification, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+// AdminFeatureSettings Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
 type AdminFeatureSettings struct {
+	// BuyingAdvisor Xarid maslahati: off by default; off refuses new purchase checks (FEATURE_DISABLED) and the app hides its entry points; existing checks stay readable and deletable.
+	BuyingAdvisor bool `json:"buyingAdvisor"`
+
 	// ColorProfile Rang profili: off refuses a new analysis (FEATURE_DISABLED).
 	ColorProfile bool `json:"colorProfile"`
 
@@ -4355,9 +5033,11 @@ type AdminFeatureSettings struct {
 	VisionAi bool `json:"visionAi"`
 }
 
-// AdminFeatureSettingsRequest The switches; emailVerification may be left out.
+// AdminFeatureSettingsRequest The switches; emailVerification and buyingAdvisor may be left out.
 type AdminFeatureSettingsRequest struct {
-	ColorProfile bool `json:"colorProfile"`
+	// BuyingAdvisor Absent: unchanged (admin pages released before it).
+	BuyingAdvisor *bool `json:"buyingAdvisor,omitempty"`
+	ColorProfile  bool  `json:"colorProfile"`
 
 	// EmailVerification Absent: unchanged (admin pages released before it).
 	EmailVerification *bool `json:"emailVerification,omitempty"`
@@ -4580,14 +5260,23 @@ type AdminPaymentsPolicy string
 // AdminPaymentsTrialDays defines model for AdminPayments.TrialDays.
 type AdminPaymentsTrialDays int
 
-// AdminPaymentsFeaturesRequest true: Premium-only; false: for everyone.
-type AdminPaymentsFeaturesRequest = AdminPremiumOnly
+// AdminPaymentsFeaturesRequest The Premium-only switches as the admin panel sends them; buyingAdvisor may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept.
+type AdminPaymentsFeaturesRequest struct {
+	BuyingAdvisor     *bool `json:"buyingAdvisor,omitempty"`
+	Calendar          bool  `json:"calendar"`
+	ColorProfile      bool  `json:"colorProfile"`
+	UnlimitedWardrobe bool  `json:"unlimitedWardrobe"`
+	WardrobeInsights  bool  `json:"wardrobeInsights"`
+}
 
 // AdminPaymentsLimitsRequest defines model for AdminPaymentsLimitsRequest.
 type AdminPaymentsLimitsRequest struct {
-	Free              AdminTierLimits `json:"free"`
-	FreeWardrobeItems int             `json:"freeWardrobeItems"`
-	Premium           AdminTierLimits `json:"premium"`
+	// Free A tier's daily limits as the admin panel sends them; purchaseCheck may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept.
+	Free              AdminTierLimitsRequest `json:"free"`
+	FreeWardrobeItems int                    `json:"freeWardrobeItems"`
+
+	// Premium A tier's daily limits as the admin panel sends them; purchaseCheck may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept.
+	Premium AdminTierLimitsRequest `json:"premium"`
 }
 
 // AdminPaymentsPricesRequest Whole so‘m from 1 000 to 10 000 000, in tiyin (a multiple of 100).
@@ -4647,6 +5336,7 @@ type AdminPlatformPolicyRequest struct {
 
 // AdminPremiumOnly true: Premium-only; false: for everyone.
 type AdminPremiumOnly struct {
+	BuyingAdvisor     bool `json:"buyingAdvisor"`
 	Calendar          bool `json:"calendar"`
 	ColorProfile      bool `json:"colorProfile"`
 	UnlimitedWardrobe bool `json:"unlimitedWardrobe"`
@@ -4662,6 +5352,39 @@ type AdminProfile struct {
 
 	// TwoFactor The authenticator is set (always true for a signed-in admin)
 	TwoFactor bool `json:"twoFactor"`
+}
+
+// AdminPurchaseCheckDay defines model for AdminPurchaseCheckDay.
+type AdminPurchaseCheckDay struct {
+	// Added Of them, added to the wardrobe with "Sotib oldim" since.
+	Added int `json:"added"`
+
+	// Checks Purchase checks made that day.
+	Checks int `json:"checks"`
+
+	// Day The Tashkent day.
+	Day string `json:"day"`
+
+	// Ready Of them, analysed: a verdict was shown.
+	Ready int `json:"ready"`
+}
+
+// AdminPurchaseChecks The buying advisor's purchase checks (BA2, "Xarid maslahati") of the last 7 Tashkent days, today included: a check is kept 7 days, so no longer window can be counted, and a check its user deleted is not counted. Counts and a share only.
+type AdminPurchaseChecks struct {
+	// Added Of them, added to the wardrobe with "Sotib oldim".
+	Added int `json:"added"`
+
+	// AddedShare added over ready; null when ready is 0.
+	AddedShare nullable.Nullable[float64] `json:"addedShare"`
+
+	// Checks Checks made in the 7 days.
+	Checks int `json:"checks"`
+
+	// Days The 7 days, oldest first.
+	Days []AdminPurchaseCheckDay `json:"days"`
+
+	// Ready Of them, analysed: a verdict was shown.
+	Ready int `json:"ready"`
 }
 
 // AdminRetentionCohort A weekly sign-up cohort and how many came back.
@@ -4711,7 +5434,7 @@ type AdminSettings struct {
 	// Effective Amalda: what the gate is using now, as opposed to what is saved.
 	Effective AdminAppPolicyEffective `json:"effective"`
 
-	// Features Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn and emailVerification, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
+	// Features Funksiyalar (P1.4): the owner's switches, the same for Android, iOS and the website. Each is on unless turned off, except smsSignIn, emailVerification and buyingAdvisor, which are off until turned on. An AI switch only stops the AI: clothing is still analysed without it, outfits are still made by the engine.
 	Features AdminFeatureSettings `json:"features"`
 
 	// Maintenance Texnik tanaffus as saved.
@@ -4910,7 +5633,17 @@ type AdminTierLimits struct {
 	ClothingAnalysis  int `json:"clothingAnalysis"`
 	ColorAnalysis     int `json:"colorAnalysis"`
 	OutfitExplanation int `json:"outfitExplanation"`
+	PurchaseCheck     int `json:"purchaseCheck"`
 	StylistChat       int `json:"stylistChat"`
+}
+
+// AdminTierLimitsRequest A tier's daily limits as the admin panel sends them; purchaseCheck may be left out (an admin tab opened before the buying advisor's deploy): the stored value is kept.
+type AdminTierLimitsRequest struct {
+	ClothingAnalysis  int  `json:"clothingAnalysis"`
+	ColorAnalysis     int  `json:"colorAnalysis"`
+	OutfitExplanation int  `json:"outfitExplanation"`
+	PurchaseCheck     *int `json:"purchaseCheck,omitempty"`
+	StylistChat       int  `json:"stylistChat"`
 }
 
 // AdminUserBlock defines model for AdminUserBlock.
@@ -4928,7 +5661,7 @@ type AdminUserBlockReason string
 
 // AdminUserCard What an admin may see of a user (docs/plan/B8.md story 10). Never pictures, clothes, outfits' contents, messages, the colour profile's result, birth date, password or session details.
 type AdminUserCard struct {
-	// AiUse One entry per AI feature with a daily limit, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis.
+	// AiUse One entry per AI feature with a daily limit, in this order: clothing_analysis, outfit_explanation, stylist_chat, color_analysis, purchase_check.
 	AiUse []AdminAiUse `json:"aiUse"`
 
 	// Block Set while the user is blocked; null otherwise.
@@ -5184,6 +5917,9 @@ type AiReportResponse struct {
 
 // AppFeatures The sections the owner has switched on (P1.4). An app shows a switched-off section in place with the message “Bu bo‘lim vaqtincha ishlamayapti” and its action disabled.
 type AppFeatures struct {
+	// BuyingAdvisor The buying advisor (Xarid maslahati) takes new checks: its switch is on and the vision AI is not switched off. Off hides its entry points (existing checks stay readable and deletable). Absent (older servers): off.
+	BuyingAdvisor *bool `json:"buyingAdvisor,omitempty"`
+
 	// ColorProfile The colour profile takes a new analysis.
 	ColorProfile bool `json:"colorProfile"`
 
@@ -6068,7 +6804,7 @@ type PreferencesRow struct {
 	UserId   string `json:"userId"`
 }
 
-// PremiumFeature A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar.
+// PremiumFeature A feature the admin panel can make Premium-only (B11): the colour profile, the wardrobe balance with its tips (the plain counts stay free), a wardrobe above the free limit, the outfit calendar, the buying advisor (Xarid maslahati, docs/plan/BA2.md).
 type PremiumFeature string
 
 // ProfilePatchRequest defines model for ProfilePatchRequest.
@@ -6187,6 +6923,305 @@ type ProfileUser struct {
 	Preferences nullable.Nullable[PreferencesRow] `json:"preferences"`
 	Profile     nullable.Nullable[ProfileRow]     `json:"profile"`
 }
+
+// PurchaseCheck A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until "Sotib oldim" (POST .../wardrobe); kept 7 days (expiresAt), added or not.
+type PurchaseCheck struct {
+	AddedItemId nullable.Nullable[string] `json:"addedItemId"`
+	CreatedAt   time.Time                 `json:"createdAt"`
+
+	// ExpiresAt When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it).
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Garment What was recognised; null until the check is ready.
+	Garment nullable.Nullable[PurchaseCheckGarment] `json:"garment"`
+	Id      string                                  `json:"id"`
+
+	// Image A stored garment image. The full-resolution master is never exposed.
+	Image   ImageObject               `json:"image"`
+	Message nullable.Nullable[string] `json:"message"`
+
+	// Reason Why a failed or rejected check ended without a result; null otherwise.
+	Reason nullable.Nullable[PurchaseCheckReason] `json:"reason"`
+
+	// Result The result against the wardrobe as it is now; null until the check is ready.
+	Result nullable.Nullable[PurchaseCheckAdvice] `json:"result"`
+
+	// State analysing: the analysis runs (poll); ready: garment and result are set; failed: the AI failed after the retries (POST .../retry); rejected: the photo is not one garment (delete it once the message is shown).
+	State     PurchaseCheckState `json:"state"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+}
+
+// PurchaseCheckReason defines model for PurchaseCheck.Reason.
+type PurchaseCheckReason string
+
+// PurchaseCheckState analysing: the analysis runs (poll); ready: garment and result are set; failed: the AI failed after the retries (POST .../retry); rejected: the photo is not one garment (delete it once the message is shown).
+type PurchaseCheckState string
+
+// PurchaseCheckAdvice Worked out from the current wardrobe on every read (docs/plan/BA2.md, "The result"): an item deleted since is not in it.
+type PurchaseCheckAdvice struct {
+	// Balance The wardrobe's balance before and after the garment; null below the balance's minimum or while locked.
+	Balance nullable.Nullable[PurchaseCheckBalance] `json:"balance"`
+
+	// ColorFit The garment's main colour against the colour profile; fit is null when it is not judged (locked, no profile or a weak one, a garment away from the face).
+	ColorFit PurchaseCheckColorFit `json:"colorFit"`
+	Gaps     []PurchaseCheckGap    `json:"gaps"`
+
+	// Missing The pieces the wardrobe lacks for any outfit with the garment.
+	Missing []PurchaseCheckAdviceMissing `json:"missing"`
+
+	// Occasions The occasions the garment fits, with their good outfits.
+	Occasions []PurchaseCheckOccasion `json:"occasions"`
+	OutfitCap int                     `json:"outfitCap"`
+
+	// OutfitCount Good outfits with the garment, at most outfitCap (capped: more).
+	OutfitCount int `json:"outfitCount"`
+
+	// Outfits The best good outfits, the garment in each.
+	Outfits []PurchaseCheckOutfit `json:"outfits"`
+
+	// OutfitsCapped More than outfitCap: shown as "20+".
+	OutfitsCapped bool `json:"outfitsCapped"`
+
+	// SameKind Items of the garment's subcategory (of its category when the subcategory is not known).
+	SameKind int `json:"sameKind"`
+
+	// Similar Near-duplicates first.
+	Similar []PurchaseCheckSimilar `json:"similar"`
+
+	// Slot Where the garment goes in an outfit; null when it has no place in one.
+	Slot  nullable.Nullable[PurchaseCheckAdviceSlot] `json:"slot"`
+	Style PurchaseCheckStyle                         `json:"style"`
+
+	// Text The verdict's words, in the request's language.
+	Text PurchaseCheckText `json:"text"`
+
+	// Verdict The level fixed rules give the check (docs/plan/BA2.md, "The verdict level") and its reasons.
+	Verdict PurchaseCheckVerdict `json:"verdict"`
+}
+
+// PurchaseCheckAdviceMissing defines model for PurchaseCheckAdvice.Missing.
+type PurchaseCheckAdviceMissing string
+
+// PurchaseCheckAdviceSlot Where the garment goes in an outfit; null when it has no place in one.
+type PurchaseCheckAdviceSlot string
+
+// PurchaseCheckBalance defines model for PurchaseCheckBalance.
+type PurchaseCheckBalance struct {
+	After  int `json:"after"`
+	Before int `json:"before"`
+}
+
+// PurchaseCheckColorFit The garment's main colour against the colour profile; fit is null when it is not judged (locked, no profile or a weak one, a garment away from the face).
+type PurchaseCheckColorFit struct {
+	// Fit How the garment's colours suit the colour profile; null without a profile or while locked.
+	Fit nullable.Nullable[PurchaseCheckColorFitFit] `json:"fit"`
+
+	// HasProfile The user has a colour profile (false: the app may offer to make one).
+	HasProfile bool                      `json:"hasProfile"`
+	Label      nullable.Nullable[string] `json:"label"`
+
+	// Locked The colour profile is Premium-only for the user: nothing is judged.
+	Locked bool `json:"locked"`
+}
+
+// PurchaseCheckColorFitFit defines model for PurchaseCheckColorFit.Fit.
+type PurchaseCheckColorFitFit string
+
+// PurchaseCheckGap defines model for PurchaseCheckGap.
+type PurchaseCheckGap struct {
+	// Kind missing_kind: a key kind the wardrobe has none of; season: one the current season lacks.
+	Kind  PurchaseCheckGapKind    `json:"kind"`
+	Kinds []PurchaseCheckGapKinds `json:"kinds"`
+}
+
+// PurchaseCheckGapKind missing_kind: a key kind the wardrobe has none of; season: one the current season lacks.
+type PurchaseCheckGapKind string
+
+// PurchaseCheckGapKinds defines model for PurchaseCheckGap.Kinds.
+type PurchaseCheckGapKinds string
+
+// PurchaseCheckGarment The checked garment's attributes, as the analysis found them and the user corrected them: catalog ids, as a wardrobe item's.
+type PurchaseCheckGarment struct {
+	Category string   `json:"category"`
+	Colors   []string `json:"colors"`
+
+	// Confidences The presented confidences, as an item's (a value below 0.6 is shown with "Tekshiring").
+	Confidences   map[string]float64        `json:"confidences"`
+	CorrectionLog []CorrectionLogEntry      `json:"correctionLog"`
+	Fit           nullable.Nullable[string] `json:"fit"`
+	Formality     nullable.Nullable[string] `json:"formality"`
+	Gender        nullable.Nullable[string] `json:"gender"`
+	Material      nullable.Nullable[string] `json:"material"`
+
+	// Name What was recognised, in words, in the request's language (e.g. "Ko‘k jins shim").
+	Name         string                    `json:"name"`
+	Pattern      nullable.Nullable[string] `json:"pattern"`
+	Season       []string                  `json:"season"`
+	SleeveLength nullable.Nullable[string] `json:"sleeveLength"`
+	Style        nullable.Nullable[string] `json:"style"`
+	Subcategory  nullable.Nullable[string] `json:"subcategory"`
+	WasCorrected bool                      `json:"wasCorrected"`
+}
+
+// PurchaseCheckListResponse defines model for PurchaseCheckListResponse.
+type PurchaseCheckListResponse struct {
+	Checks []PurchaseCheckSummary `json:"checks"`
+}
+
+// PurchaseCheckOccasion defines model for PurchaseCheckOccasion.
+type PurchaseCheckOccasion struct {
+	Count    int                           `json:"count"`
+	Occasion PurchaseCheckOccasionOccasion `json:"occasion"`
+}
+
+// PurchaseCheckOccasionOccasion defines model for PurchaseCheckOccasion.Occasion.
+type PurchaseCheckOccasionOccasion string
+
+// PurchaseCheckOutfit defines model for PurchaseCheckOutfit.
+type PurchaseCheckOutfit struct {
+	Pieces []PurchaseCheckOutfitPiece `json:"pieces"`
+	Score  int                        `json:"score"`
+}
+
+// PurchaseCheckOutfitPiece defines model for PurchaseCheckOutfitPiece.
+type PurchaseCheckOutfitPiece struct {
+	// Garment true: the checked garment (no item id; its picture is the check's).
+	Garment bool `json:"garment"`
+
+	// Image The piece's picture: the check's own for the garment; null for an item without one.
+	Image  nullable.Nullable[ImageObject] `json:"image"`
+	ItemId nullable.Nullable[string]      `json:"itemId"`
+	Slot   PurchaseCheckOutfitPieceSlot   `json:"slot"`
+}
+
+// PurchaseCheckOutfitPieceSlot defines model for PurchaseCheckOutfitPiece.Slot.
+type PurchaseCheckOutfitPieceSlot string
+
+// PurchaseCheckPatchRequest A correction of the checked garment (the item correction's rules, for these four attributes only); every member optional, subcategory and pattern may be null (cleared). The result is worked out again at once; no AI is called.
+type PurchaseCheckPatchRequest struct {
+	// Category The checked garment's category.
+	Category *PurchaseCheckPatchRequestCategory `json:"category,omitempty"`
+
+	// Colors The checked garment's colours, the main one first.
+	Colors *[]PurchaseCheckPatchRequestColors `json:"colors,omitempty"`
+
+	// Pattern The checked garment's pattern; null clears it.
+	Pattern nullable.Nullable[PurchaseCheckPatchRequestPattern] `json:"pattern,omitempty"`
+
+	// Subcategory The checked garment's subcategory (of its category); null clears it.
+	Subcategory nullable.Nullable[PurchaseCheckPatchRequestSubcategory] `json:"subcategory,omitempty"`
+}
+
+// PurchaseCheckPatchRequestCategory The checked garment's category.
+type PurchaseCheckPatchRequestCategory string
+
+// PurchaseCheckPatchRequestColors A colour of the checked garment.
+type PurchaseCheckPatchRequestColors string
+
+// PurchaseCheckPatchRequestPattern defines model for PurchaseCheckPatchRequest.Pattern.
+type PurchaseCheckPatchRequestPattern string
+
+// PurchaseCheckPatchRequestSubcategory defines model for PurchaseCheckPatchRequest.Subcategory.
+type PurchaseCheckPatchRequestSubcategory string
+
+// PurchaseCheckResponse defines model for PurchaseCheckResponse.
+type PurchaseCheckResponse struct {
+	// Check A purchase check (Xarid tekshiruvi, docs/plan/BA2.md): one photo of a garment the user thinks of buying, its analysis and its result. It is never a wardrobe item until "Sotib oldim" (POST .../wardrobe); kept 7 days (expiresAt), added or not.
+	Check PurchaseCheck `json:"check"`
+}
+
+// PurchaseCheckSimilar defines model for PurchaseCheckSimilar.
+type PurchaseCheckSimilar struct {
+	// Image The item's picture; null when it has none.
+	Image  nullable.Nullable[ImageObject] `json:"image"`
+	ItemId string                         `json:"itemId"`
+	Label  string                         `json:"label"`
+
+	// Level near_duplicate: Deyarli bir xil; similar: O‘xshash.
+	Level PurchaseCheckSimilarLevel `json:"level"`
+}
+
+// PurchaseCheckSimilarLevel near_duplicate: Deyarli bir xil; similar: O‘xshash.
+type PurchaseCheckSimilarLevel string
+
+// PurchaseCheckStyle defines model for PurchaseCheckStyle.
+type PurchaseCheckStyle struct {
+	DislikedColor bool `json:"dislikedColor"`
+	DislikedStyle bool `json:"dislikedStyle"`
+
+	// Label "Uslubingizga mos" in the request's language when matches; null otherwise (a disliked style or colour is a reason of the verdict, with its own label).
+	Label nullable.Nullable[string] `json:"label"`
+
+	// Matches Uslubingizga mos.
+	Matches bool `json:"matches"`
+}
+
+// PurchaseCheckSummary One check in "Oxirgi tekshiruvlar"; level, levelLabel and name are null until it is ready.
+type PurchaseCheckSummary struct {
+	AddedItemId nullable.Nullable[string] `json:"addedItemId"`
+	CreatedAt   time.Time                 `json:"createdAt"`
+
+	// ExpiresAt When the cleanup removes the check: 7 days after it was made, added or not (an added check's photo is the item's and stays with it).
+	ExpiresAt time.Time `json:"expiresAt"`
+	Id        string    `json:"id"`
+
+	// Image A stored garment image. The full-resolution master is never exposed.
+	Image ImageObject `json:"image"`
+
+	// Level The verdict's level now; null until the check is ready.
+	Level      nullable.Nullable[PurchaseCheckSummaryLevel] `json:"level"`
+	LevelLabel nullable.Nullable[string]                    `json:"levelLabel"`
+	Name       nullable.Nullable[string]                    `json:"name"`
+
+	// State analysing: the analysis runs (poll); ready: garment and result are set; failed: the AI failed after the retries (POST .../retry); rejected: the photo is not one garment (delete it once the message is shown).
+	State PurchaseCheckSummaryState `json:"state"`
+}
+
+// PurchaseCheckSummaryLevel defines model for PurchaseCheckSummary.Level.
+type PurchaseCheckSummaryLevel string
+
+// PurchaseCheckSummaryState analysing: the analysis runs (poll); ready: garment and result are set; failed: the AI failed after the retries (POST .../retry); rejected: the photo is not one garment (delete it once the message is shown).
+type PurchaseCheckSummaryState string
+
+// PurchaseCheckText The verdict's words, in the request's language.
+type PurchaseCheckText struct {
+	// Source rules: the fixed text; ai: written by the AI (it carries "Shikoyat qilish").
+	Source PurchaseCheckTextSource `json:"source"`
+
+	// State none: the fixed text; pending: an AI text is being written (the fixed text meanwhile); done: the AI text.
+	State PurchaseCheckTextState `json:"state"`
+	Text  string                 `json:"text"`
+}
+
+// PurchaseCheckTextSource rules: the fixed text; ai: written by the AI (it carries "Shikoyat qilish").
+type PurchaseCheckTextSource string
+
+// PurchaseCheckTextState none: the fixed text; pending: an AI text is being written (the fixed text meanwhile); done: the AI text.
+type PurchaseCheckTextState string
+
+// PurchaseCheckVerdict The level fixed rules give the check (docs/plan/BA2.md, "The verdict level") and its reasons.
+type PurchaseCheckVerdict struct {
+	// Label The level in words, in the request's language.
+	Label string `json:"label"`
+
+	// Level worth_it: Olsa arziydi; think: O‘ylab ko‘ring; skip: Shart emas.
+	Level PurchaseCheckVerdictLevel `json:"level"`
+
+	// Reasons Why, in the order the rules name them.
+	Reasons []PurchaseCheckVerdictReason `json:"reasons"`
+}
+
+// PurchaseCheckVerdictLevel worth_it: Olsa arziydi; think: O‘ylab ko‘ring; skip: Shart emas.
+type PurchaseCheckVerdictLevel string
+
+// PurchaseCheckVerdictReason defines model for PurchaseCheckVerdictReason.
+type PurchaseCheckVerdictReason struct {
+	Code  PurchaseCheckVerdictReasonCode `json:"code"`
+	Label string                         `json:"label"`
+}
+
+// PurchaseCheckVerdictReasonCode defines model for PurchaseCheckVerdictReason.Code.
+type PurchaseCheckVerdictReasonCode string
 
 // RegisterCodeRequest defines model for RegisterCodeRequest.
 type RegisterCodeRequest struct {
@@ -6418,7 +7453,10 @@ type SubscriptionLimits struct {
 	ClothingAnalysis  int `json:"clothingAnalysis"`
 	ColorAnalysis     int `json:"colorAnalysis"`
 	OutfitExplanation int `json:"outfitExplanation"`
-	StylistChat       int `json:"stylistChat"`
+
+	// PurchaseCheck Purchase checks (Xarid maslahati) a Tashkent day.
+	PurchaseCheck int `json:"purchaseCheck"`
+	StylistChat   int `json:"stylistChat"`
 
 	// WardrobeItems The tier's wardrobe limit; null when the tier has none (the wardrobe's own maximum of 1000 items still holds).
 	WardrobeItems nullable.Nullable[int] `json:"wardrobeItems"`
@@ -6854,6 +7892,21 @@ type ListOutfitsParams struct {
 // ListOutfitsParamsSaved defines parameters for ListOutfits.
 type ListOutfitsParamsSaved string
 
+// CreatePurchaseCheckMultipartBody defines parameters for CreatePurchaseCheck.
+type CreatePurchaseCheckMultipartBody struct {
+	// File JPEG, PNG or WebP, ≤ 8 MB; shortest side ≥ 256 px, sides ≤ 8000 px. HEIC must be converted by the client.
+	File openapi_types.File `json:"file"`
+
+	// Filename Optional name; a hint for the development mock only, never sent to an AI provider (defaults to the file name)
+	Filename *string `json:"filename,omitempty"`
+}
+
+// CreatePurchaseCheckParams defines parameters for CreatePurchaseCheck.
+type CreatePurchaseCheckParams struct {
+	// IdempotencyKey Makes retries safe for 24 h: the same key and payload returns the original result (Idempotent-Replayed: true); a different payload → 409 IDEMPOTENCY_KEY_MISMATCH; still processing → 409 IDEMPOTENCY_IN_PROGRESS with Retry-After.
+	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
+}
+
 // StylistChatParams defines parameters for StylistChat.
 type StylistChatParams struct {
 	// IdempotencyKey Makes retries safe for 24 h: the same key and payload returns the message stored by the first request, in its current state (Idempotent-Replayed: true); a different payload → 409 IDEMPOTENCY_KEY_MISMATCH; still processing → 409 IDEMPOTENCY_IN_PROGRESS with Retry-After.
@@ -7028,6 +8081,12 @@ type RequestPhoneLinkCodeJSONRequestBody = PhoneCodeRequest
 
 // VerifyPhoneLinkJSONRequestBody defines body for VerifyPhoneLink for application/json ContentType.
 type VerifyPhoneLinkJSONRequestBody = PhoneLinkVerifyRequest
+
+// CreatePurchaseCheckMultipartRequestBody defines body for CreatePurchaseCheck for multipart/form-data ContentType.
+type CreatePurchaseCheckMultipartRequestBody CreatePurchaseCheckMultipartBody
+
+// CorrectPurchaseCheckJSONRequestBody defines body for CorrectPurchaseCheck for application/json ContentType.
+type CorrectPurchaseCheckJSONRequestBody = PurchaseCheckPatchRequest
 
 // StylistChatJSONRequestBody defines body for StylistChat for application/json ContentType.
 type StylistChatJSONRequestBody = StylistChatRequest
@@ -7560,6 +8619,27 @@ type ServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
+	// ListPurchaseChecks The user's purchase checks of the last 7 days (Oxirgi tekshiruvlar)
+	// (GET /api/v1/purchase-checks)
+	ListPurchaseChecks(w http.ResponseWriter, r *http.Request)
+	// CreatePurchaseCheck Check a garment before buying it: upload its photo; the analysis runs in the background (one unit of the day's purchase checks)
+	// (POST /api/v1/purchase-checks)
+	CreatePurchaseCheck(w http.ResponseWriter, r *http.Request, params CreatePurchaseCheckParams)
+	// DeletePurchaseCheck Delete a purchase check and its pictures
+	// (DELETE /api/v1/purchase-checks/{id})
+	DeletePurchaseCheck(w http.ResponseWriter, r *http.Request, id string)
+	// GetPurchaseCheck One purchase check
+	// (GET /api/v1/purchase-checks/{id})
+	GetPurchaseCheck(w http.ResponseWriter, r *http.Request, id string)
+	// CorrectPurchaseCheck Correct the checked garment; the result is worked out again
+	// (PATCH /api/v1/purchase-checks/{id})
+	CorrectPurchaseCheck(w http.ResponseWriter, r *http.Request, id string)
+	// RetryPurchaseCheck Analyse a failed check again; takes a unit of the day's purchase checks
+	// (POST /api/v1/purchase-checks/{id}/retry)
+	RetryPurchaseCheck(w http.ResponseWriter, r *http.Request, id string)
+	// AddPurchaseCheckToWardrobe "Sotib oldim": the checked garment becomes a wardrobe item, with the same pictures and attributes (no second analysis, no unit of any limit)
+	// (POST /api/v1/purchase-checks/{id}/wardrobe)
+	AddPurchaseCheckToWardrobe(w http.ResponseWriter, r *http.Request, id string)
 	// StylistChat Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(w http.ResponseWriter, r *http.Request, params StylistChatParams)
@@ -9680,6 +10760,191 @@ func (siw *ServerInterfaceWrapper) VerifyPhoneLink(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListPurchaseChecks operation middleware
+func (siw *ServerInterfaceWrapper) ListPurchaseChecks(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPurchaseChecks(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePurchaseCheck operation middleware
+func (siw *ServerInterfaceWrapper) CreatePurchaseCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreatePurchaseCheckParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePurchaseCheck(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePurchaseCheck operation middleware
+func (siw *ServerInterfaceWrapper) DeletePurchaseCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePurchaseCheck(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPurchaseCheck operation middleware
+func (siw *ServerInterfaceWrapper) GetPurchaseCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPurchaseCheck(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CorrectPurchaseCheck operation middleware
+func (siw *ServerInterfaceWrapper) CorrectPurchaseCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CorrectPurchaseCheck(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryPurchaseCheck operation middleware
+func (siw *ServerInterfaceWrapper) RetryPurchaseCheck(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryPurchaseCheck(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AddPurchaseCheckToWardrobe operation middleware
+func (siw *ServerInterfaceWrapper) AddPurchaseCheckToWardrobe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AddPurchaseCheckToWardrobe(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // StylistChat operation middleware
 func (siw *ServerInterfaceWrapper) StylistChat(w http.ResponseWriter, r *http.Request) {
 
@@ -10391,6 +11656,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/admin/v1/users/{id}/subscription", wrapper.GetAdminUserSubscription)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/admin/v1/users/{id}/subscription/end", wrapper.EndAdminUserPremium)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/app/language", wrapper.GetAppLanguage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/purchase-checks", wrapper.ListPurchaseChecks)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/purchase-checks", wrapper.CreatePurchaseCheck)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/api/v1/purchase-checks/{id}", wrapper.DeletePurchaseCheck)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/api/v1/purchase-checks/{id}", wrapper.GetPurchaseCheck)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/api/v1/purchase-checks/{id}", wrapper.CorrectPurchaseCheck)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/purchase-checks/{id}/retry", wrapper.RetryPurchaseCheck)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/api/v1/purchase-checks/{id}/wardrobe", wrapper.AddPurchaseCheckToWardrobe)
 
 	return m
 }
@@ -20363,6 +21635,1083 @@ func (response VerifyPhoneLink503JSONResponse) VisitVerifyPhoneLinkResponse(w ht
 	return err
 }
 
+type ListPurchaseChecksRequestObject struct {
+}
+
+type ListPurchaseChecksResponseObject interface {
+	VisitListPurchaseChecksResponse(w http.ResponseWriter) error
+}
+
+type ListPurchaseChecks200JSONResponse PurchaseCheckListResponse
+
+func (response ListPurchaseChecks200JSONResponse) VisitListPurchaseChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPurchaseChecks401JSONResponse ErrorResponse
+
+func (response ListPurchaseChecks401JSONResponse) VisitListPurchaseChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPurchaseChecks403JSONResponse ErrorResponse
+
+func (response ListPurchaseChecks403JSONResponse) VisitListPurchaseChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPurchaseChecks426JSONResponse ErrorResponse
+
+func (response ListPurchaseChecks426JSONResponse) VisitListPurchaseChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPurchaseChecks500JSONResponse ErrorResponse
+
+func (response ListPurchaseChecks500JSONResponse) VisitListPurchaseChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListPurchaseChecks503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type ListPurchaseChecks503JSONResponse struct {
+	Body    ErrorResponse
+	Headers ListPurchaseChecks503ResponseHeaders
+}
+
+func (response ListPurchaseChecks503JSONResponse) VisitListPurchaseChecksResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheckRequestObject struct {
+	Params CreatePurchaseCheckParams
+	Body   *multipart.Reader
+}
+
+type CreatePurchaseCheckResponseObject interface {
+	VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error
+}
+
+type CreatePurchaseCheck202ResponseHeaders struct {
+	IdempotentReplayed *string
+}
+
+type CreatePurchaseCheck202JSONResponse struct {
+	Body    PurchaseCheckResponse
+	Headers CreatePurchaseCheck202ResponseHeaders
+}
+
+func (response CreatePurchaseCheck202JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.IdempotentReplayed != nil {
+		w.Header().Set("Idempotent-Replayed", fmt.Sprint(*response.Headers.IdempotentReplayed))
+	}
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck400JSONResponse ErrorResponse
+
+func (response CreatePurchaseCheck400JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck401JSONResponse ErrorResponse
+
+func (response CreatePurchaseCheck401JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck403JSONResponse ErrorResponse
+
+func (response CreatePurchaseCheck403JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck404JSONResponse ErrorResponse
+
+func (response CreatePurchaseCheck404JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck409ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type CreatePurchaseCheck409JSONResponse struct {
+	Body    ErrorResponse
+	Headers CreatePurchaseCheck409ResponseHeaders
+}
+
+func (response CreatePurchaseCheck409JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck413JSONResponse ErrorResponse
+
+func (response CreatePurchaseCheck413JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck415JSONResponse ErrorResponse
+
+func (response CreatePurchaseCheck415JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(415)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck422JSONResponse ErrorResponse
+
+func (response CreatePurchaseCheck422JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(422)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck426JSONResponse ErrorResponse
+
+func (response CreatePurchaseCheck426JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type CreatePurchaseCheck429JSONResponse struct {
+	Body    ErrorResponse
+	Headers CreatePurchaseCheck429ResponseHeaders
+}
+
+func (response CreatePurchaseCheck429JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck500JSONResponse ErrorResponse
+
+func (response CreatePurchaseCheck500JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreatePurchaseCheck503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type CreatePurchaseCheck503JSONResponse struct {
+	Body    ErrorResponse
+	Headers CreatePurchaseCheck503ResponseHeaders
+}
+
+func (response CreatePurchaseCheck503JSONResponse) VisitCreatePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePurchaseCheckRequestObject struct {
+	Id string `json:"id"`
+}
+
+type DeletePurchaseCheckResponseObject interface {
+	VisitDeletePurchaseCheckResponse(w http.ResponseWriter) error
+}
+
+type DeletePurchaseCheck200JSONResponse OkResponse
+
+func (response DeletePurchaseCheck200JSONResponse) VisitDeletePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePurchaseCheck400JSONResponse ErrorResponse
+
+func (response DeletePurchaseCheck400JSONResponse) VisitDeletePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePurchaseCheck401JSONResponse ErrorResponse
+
+func (response DeletePurchaseCheck401JSONResponse) VisitDeletePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePurchaseCheck403JSONResponse ErrorResponse
+
+func (response DeletePurchaseCheck403JSONResponse) VisitDeletePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePurchaseCheck404JSONResponse ErrorResponse
+
+func (response DeletePurchaseCheck404JSONResponse) VisitDeletePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePurchaseCheck426JSONResponse ErrorResponse
+
+func (response DeletePurchaseCheck426JSONResponse) VisitDeletePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePurchaseCheck500JSONResponse ErrorResponse
+
+func (response DeletePurchaseCheck500JSONResponse) VisitDeletePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type DeletePurchaseCheck503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type DeletePurchaseCheck503JSONResponse struct {
+	Body    ErrorResponse
+	Headers DeletePurchaseCheck503ResponseHeaders
+}
+
+func (response DeletePurchaseCheck503JSONResponse) VisitDeletePurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseCheckRequestObject struct {
+	Id string `json:"id"`
+}
+
+type GetPurchaseCheckResponseObject interface {
+	VisitGetPurchaseCheckResponse(w http.ResponseWriter) error
+}
+
+type GetPurchaseCheck200JSONResponse PurchaseCheckResponse
+
+func (response GetPurchaseCheck200JSONResponse) VisitGetPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseCheck400JSONResponse ErrorResponse
+
+func (response GetPurchaseCheck400JSONResponse) VisitGetPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseCheck401JSONResponse ErrorResponse
+
+func (response GetPurchaseCheck401JSONResponse) VisitGetPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseCheck403JSONResponse ErrorResponse
+
+func (response GetPurchaseCheck403JSONResponse) VisitGetPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseCheck404JSONResponse ErrorResponse
+
+func (response GetPurchaseCheck404JSONResponse) VisitGetPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseCheck426JSONResponse ErrorResponse
+
+func (response GetPurchaseCheck426JSONResponse) VisitGetPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseCheck500JSONResponse ErrorResponse
+
+func (response GetPurchaseCheck500JSONResponse) VisitGetPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPurchaseCheck503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type GetPurchaseCheck503JSONResponse struct {
+	Body    ErrorResponse
+	Headers GetPurchaseCheck503ResponseHeaders
+}
+
+func (response GetPurchaseCheck503JSONResponse) VisitGetPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheckRequestObject struct {
+	Id   string `json:"id"`
+	Body *CorrectPurchaseCheckJSONRequestBody
+}
+
+type CorrectPurchaseCheckResponseObject interface {
+	VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error
+}
+
+type CorrectPurchaseCheck200JSONResponse PurchaseCheckResponse
+
+func (response CorrectPurchaseCheck200JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck400JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck400JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck401JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck401JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck403JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck403JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck404JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck404JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck409JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck409JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck413JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck413JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(413)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck426JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck426JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck500JSONResponse ErrorResponse
+
+func (response CorrectPurchaseCheck500JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CorrectPurchaseCheck503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type CorrectPurchaseCheck503JSONResponse struct {
+	Body    ErrorResponse
+	Headers CorrectPurchaseCheck503ResponseHeaders
+}
+
+func (response CorrectPurchaseCheck503JSONResponse) VisitCorrectPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheckRequestObject struct {
+	Id string `json:"id"`
+}
+
+type RetryPurchaseCheckResponseObject interface {
+	VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error
+}
+
+type RetryPurchaseCheck202JSONResponse PurchaseCheckResponse
+
+func (response RetryPurchaseCheck202JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck400JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck400JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck401JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck401JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck403JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck403JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck404JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck404JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck409JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck409JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck426JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck426JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck429ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RetryPurchaseCheck429JSONResponse struct {
+	Body    ErrorResponse
+	Headers RetryPurchaseCheck429ResponseHeaders
+}
+
+func (response RetryPurchaseCheck429JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(429)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck500JSONResponse ErrorResponse
+
+func (response RetryPurchaseCheck500JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RetryPurchaseCheck503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type RetryPurchaseCheck503JSONResponse struct {
+	Body    ErrorResponse
+	Headers RetryPurchaseCheck503ResponseHeaders
+}
+
+func (response RetryPurchaseCheck503JSONResponse) VisitRetryPurchaseCheckResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobeRequestObject struct {
+	Id string `json:"id"`
+}
+
+type AddPurchaseCheckToWardrobeResponseObject interface {
+	VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error
+}
+
+type AddPurchaseCheckToWardrobe200JSONResponse WardrobeItemResponse
+
+func (response AddPurchaseCheckToWardrobe200JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe201JSONResponse WardrobeItemResponse
+
+func (response AddPurchaseCheckToWardrobe201JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(201)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe400JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe400JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe401JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe401JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe403JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe403JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe404JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe404JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe409JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe409JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe426JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe426JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(426)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe500JSONResponse ErrorResponse
+
+func (response AddPurchaseCheckToWardrobe500JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(500)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AddPurchaseCheckToWardrobe503ResponseHeaders struct {
+	RetryAfter *string
+}
+
+type AddPurchaseCheckToWardrobe503JSONResponse struct {
+	Body    ErrorResponse
+	Headers AddPurchaseCheckToWardrobe503ResponseHeaders
+}
+
+func (response AddPurchaseCheckToWardrobe503JSONResponse) VisitAddPurchaseCheckToWardrobeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(response.Body); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if response.Headers.RetryAfter != nil {
+		w.Header().Set("Retry-After", fmt.Sprint(*response.Headers.RetryAfter))
+	}
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type StylistChatRequestObject struct {
 	Params StylistChatParams
 	Body   *StylistChatJSONRequestBody
@@ -23408,6 +25757,27 @@ type StrictServerInterface interface {
 	// VerifyPhoneLink Link the phone number to the signed-in account with the SMS code (replaces a number linked before)
 	// (POST /api/v1/profile/phone/verify)
 	VerifyPhoneLink(ctx context.Context, request VerifyPhoneLinkRequestObject) (VerifyPhoneLinkResponseObject, error)
+	// ListPurchaseChecks The user's purchase checks of the last 7 days (Oxirgi tekshiruvlar)
+	// (GET /api/v1/purchase-checks)
+	ListPurchaseChecks(ctx context.Context, request ListPurchaseChecksRequestObject) (ListPurchaseChecksResponseObject, error)
+	// CreatePurchaseCheck Check a garment before buying it: upload its photo; the analysis runs in the background (one unit of the day's purchase checks)
+	// (POST /api/v1/purchase-checks)
+	CreatePurchaseCheck(ctx context.Context, request CreatePurchaseCheckRequestObject) (CreatePurchaseCheckResponseObject, error)
+	// DeletePurchaseCheck Delete a purchase check and its pictures
+	// (DELETE /api/v1/purchase-checks/{id})
+	DeletePurchaseCheck(ctx context.Context, request DeletePurchaseCheckRequestObject) (DeletePurchaseCheckResponseObject, error)
+	// GetPurchaseCheck One purchase check
+	// (GET /api/v1/purchase-checks/{id})
+	GetPurchaseCheck(ctx context.Context, request GetPurchaseCheckRequestObject) (GetPurchaseCheckResponseObject, error)
+	// CorrectPurchaseCheck Correct the checked garment; the result is worked out again
+	// (PATCH /api/v1/purchase-checks/{id})
+	CorrectPurchaseCheck(ctx context.Context, request CorrectPurchaseCheckRequestObject) (CorrectPurchaseCheckResponseObject, error)
+	// RetryPurchaseCheck Analyse a failed check again; takes a unit of the day's purchase checks
+	// (POST /api/v1/purchase-checks/{id}/retry)
+	RetryPurchaseCheck(ctx context.Context, request RetryPurchaseCheckRequestObject) (RetryPurchaseCheckResponseObject, error)
+	// AddPurchaseCheckToWardrobe "Sotib oldim": the checked garment becomes a wardrobe item, with the same pictures and attributes (no second analysis, no unit of any limit)
+	// (POST /api/v1/purchase-checks/{id}/wardrobe)
+	AddPurchaseCheckToWardrobe(ctx context.Context, request AddPurchaseCheckToWardrobeRequestObject) (AddPurchaseCheckToWardrobeResponseObject, error)
 	// StylistChat Send a message to the AI stylist. The message is stored at once and answered by the worker: 202 with the message, its answer answering; poll GET /api/v1/stylist/conversations/{id} until it is answered or failed. Every refusal (400, 404, 409, 429, 503) stores nothing and takes no unit of the day. An unknown or foreign conversationId is 404 (never a new conversation).
 	// (POST /api/v1/stylist/chat)
 	StylistChat(ctx context.Context, request StylistChatRequestObject) (StylistChatResponseObject, error)
@@ -26085,6 +28455,200 @@ func (sh *strictHandler) VerifyPhoneLink(w http.ResponseWriter, r *http.Request)
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(VerifyPhoneLinkResponseObject); ok {
 		if err := validResponse.VisitVerifyPhoneLinkResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListPurchaseChecks operation middleware
+func (sh *strictHandler) ListPurchaseChecks(w http.ResponseWriter, r *http.Request) {
+	var request ListPurchaseChecksRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.ListPurchaseChecks(ctx, request.(ListPurchaseChecksRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListPurchaseChecks")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListPurchaseChecksResponseObject); ok {
+		if err := validResponse.VisitListPurchaseChecksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreatePurchaseCheck operation middleware
+func (sh *strictHandler) CreatePurchaseCheck(w http.ResponseWriter, r *http.Request, params CreatePurchaseCheckParams) {
+	var request CreatePurchaseCheckRequestObject
+
+	request.Params = params
+
+	if reader, err := r.MultipartReader(); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode multipart body: %w", err))
+		return
+	} else {
+		request.Body = reader
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CreatePurchaseCheck(ctx, request.(CreatePurchaseCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreatePurchaseCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreatePurchaseCheckResponseObject); ok {
+		if err := validResponse.VisitCreatePurchaseCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// DeletePurchaseCheck operation middleware
+func (sh *strictHandler) DeletePurchaseCheck(w http.ResponseWriter, r *http.Request, id string) {
+	var request DeletePurchaseCheckRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.DeletePurchaseCheck(ctx, request.(DeletePurchaseCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "DeletePurchaseCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(DeletePurchaseCheckResponseObject); ok {
+		if err := validResponse.VisitDeletePurchaseCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPurchaseCheck operation middleware
+func (sh *strictHandler) GetPurchaseCheck(w http.ResponseWriter, r *http.Request, id string) {
+	var request GetPurchaseCheckRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.GetPurchaseCheck(ctx, request.(GetPurchaseCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPurchaseCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPurchaseCheckResponseObject); ok {
+		if err := validResponse.VisitGetPurchaseCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CorrectPurchaseCheck operation middleware
+func (sh *strictHandler) CorrectPurchaseCheck(w http.ResponseWriter, r *http.Request, id string) {
+	var request CorrectPurchaseCheckRequestObject
+
+	request.Id = id
+
+	var body CorrectPurchaseCheckJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.CorrectPurchaseCheck(ctx, request.(CorrectPurchaseCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CorrectPurchaseCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CorrectPurchaseCheckResponseObject); ok {
+		if err := validResponse.VisitCorrectPurchaseCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RetryPurchaseCheck operation middleware
+func (sh *strictHandler) RetryPurchaseCheck(w http.ResponseWriter, r *http.Request, id string) {
+	var request RetryPurchaseCheckRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.RetryPurchaseCheck(ctx, request.(RetryPurchaseCheckRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RetryPurchaseCheck")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RetryPurchaseCheckResponseObject); ok {
+		if err := validResponse.VisitRetryPurchaseCheckResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AddPurchaseCheckToWardrobe operation middleware
+func (sh *strictHandler) AddPurchaseCheckToWardrobe(w http.ResponseWriter, r *http.Request, id string) {
+	var request AddPurchaseCheckToWardrobeRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request interface{}) (interface{}, error) {
+		return sh.ssi.AddPurchaseCheckToWardrobe(ctx, request.(AddPurchaseCheckToWardrobeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AddPurchaseCheckToWardrobe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AddPurchaseCheckToWardrobeResponseObject); ok {
+		if err := validResponse.VisitAddPurchaseCheckToWardrobeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

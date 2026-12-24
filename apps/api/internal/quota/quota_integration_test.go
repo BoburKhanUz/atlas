@@ -131,13 +131,14 @@ func equal[T comparable](t *testing.T, what string, got, want []T) {
 func TestTheLimitsAreTheApprovedOnes(t *testing.T) {
 	t.Parallel()
 	// The Next.js server limited the same four features; its numbers stay in
-	// the golden vectors as history.
+	// the golden vectors as history. The buying advisor's checks (BA2,
+	// docs/plan/BA2.md) came after it.
 	nextjs := golden.LoadAIMonitoring(t).Limits
 	limited := quota.Limited()
-	if len(limited) != len(nextjs) {
-		t.Fatalf("limited features %v, the Next.js server limited %v", limited, nextjs)
+	if len(limited) != len(nextjs)+1 || limited[len(limited)-1] != ai.PurchaseCheck {
+		t.Fatalf("limited features %v, the Next.js server limited %v and the purchase checks", limited, nextjs)
 	}
-	for _, feature := range limited {
+	for _, feature := range limited[:len(limited)-1] {
 		if _, ok := nextjs[string(feature)]; !ok {
 			t.Errorf("%s: limited here, not by the Next.js server", feature)
 		}
@@ -145,7 +146,9 @@ func TestTheLimitsAreTheApprovedOnes(t *testing.T) {
 	// By hand: a changed limit is the owner's decision. The owner lowered the
 	// stylist, the garment analysis and the outfit choice for the free app on
 	// 2026-12-19 (from 50, 50 and 30).
-	for feature, want := range map[ai.Feature]int{ai.StylistChat: 10, ai.ClothingAnalysis: 30, ai.ColorAnalysis: 10, ai.OutfitExplanation: 10} {
+	// The purchase checks' built-in limit (payments off) is the owner's of
+	// 2026-12-24 (docs/plan/BA2.md).
+	for feature, want := range map[ai.Feature]int{ai.StylistChat: 10, ai.ClothingAnalysis: 30, ai.ColorAnalysis: 10, ai.OutfitExplanation: 10, ai.PurchaseCheck: 5} {
 		if limit, ok := quota.Limit(feature); !ok || limit != want {
 			t.Errorf("%s: %d (%t), want %d", feature, limit, ok, want)
 		}

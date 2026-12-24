@@ -115,6 +115,24 @@ import 'package:atlas_api/src/model/profile_preferences.dart';
 import 'package:atlas_api/src/model/profile_response.dart';
 import 'package:atlas_api/src/model/profile_row.dart';
 import 'package:atlas_api/src/model/profile_user.dart';
+import 'package:atlas_api/src/model/purchase_check.dart';
+import 'package:atlas_api/src/model/purchase_check_advice.dart';
+import 'package:atlas_api/src/model/purchase_check_balance.dart';
+import 'package:atlas_api/src/model/purchase_check_color_fit.dart';
+import 'package:atlas_api/src/model/purchase_check_gap.dart';
+import 'package:atlas_api/src/model/purchase_check_garment.dart';
+import 'package:atlas_api/src/model/purchase_check_list_response.dart';
+import 'package:atlas_api/src/model/purchase_check_occasion.dart';
+import 'package:atlas_api/src/model/purchase_check_outfit.dart';
+import 'package:atlas_api/src/model/purchase_check_outfit_piece.dart';
+import 'package:atlas_api/src/model/purchase_check_patch_request.dart';
+import 'package:atlas_api/src/model/purchase_check_response.dart';
+import 'package:atlas_api/src/model/purchase_check_similar.dart';
+import 'package:atlas_api/src/model/purchase_check_style.dart';
+import 'package:atlas_api/src/model/purchase_check_summary.dart';
+import 'package:atlas_api/src/model/purchase_check_text.dart';
+import 'package:atlas_api/src/model/purchase_check_verdict.dart';
+import 'package:atlas_api/src/model/purchase_check_verdict_reason.dart';
 import 'package:atlas_api/src/model/register_code_request.dart';
 import 'package:atlas_api/src/model/register_request.dart';
 import 'package:atlas_api/src/model/restore_purchase.dart';
@@ -263,6 +281,24 @@ part 'serializers.g.dart';
   ProfileResponse,
   ProfileRow,
   ProfileUser,
+  PurchaseCheck,
+  PurchaseCheckAdvice,
+  PurchaseCheckBalance,
+  PurchaseCheckColorFit,
+  PurchaseCheckGap,
+  PurchaseCheckGarment,
+  PurchaseCheckListResponse,
+  PurchaseCheckOccasion,
+  PurchaseCheckOutfit,
+  PurchaseCheckOutfitPiece,
+  PurchaseCheckPatchRequest,
+  PurchaseCheckResponse,
+  PurchaseCheckSimilar,
+  PurchaseCheckStyle,
+  PurchaseCheckSummary,
+  PurchaseCheckText,
+  PurchaseCheckVerdict,
+  PurchaseCheckVerdictReason,
   RegisterCodeRequest,
   RegisterRequest,
   RestorePurchase,

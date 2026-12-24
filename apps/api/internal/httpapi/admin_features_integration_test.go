@@ -26,10 +26,10 @@ func TestASuperAdminTurnsASectionOffAndTheAppIsToldAtOnce(t *testing.T) {
 	// All on until turned off.
 	got := a.adminSettings(token)
 	a.is(got, http.StatusOK, "")
-	if want := `{"colorProfile":true,"emailVerification":false,"outfitAi":true,"serverAi":{"outfitAi":false,"stylist":false,"visionAi":false},"serverMail":true,"serverSms":false,"smsSignIn":false,"stylist":true,"visionAi":true}`; section(t, got, "features") != want {
+	if want := `{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"outfitAi":true,"serverAi":{"outfitAi":false,"stylist":false,"visionAi":false},"serverMail":true,"serverSms":false,"smsSignIn":false,"stylist":true,"visionAi":true}`; section(t, got, "features") != want {
 		t.Errorf("features before %s, want %s", section(t, got, "features"), want)
 	}
-	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true}` {
+	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":true,"emailVerification":false,"smsSignIn":false,"stylist":true}` {
 		t.Errorf("the app before: %s", v.raw)
 	}
 
@@ -39,7 +39,7 @@ func TestASuperAdminTurnsASectionOffAndTheAppIsToldAtOnce(t *testing.T) {
 		t.Errorf("features after the save: %v", f)
 	}
 	// The cache was refreshed by the save: the app is told at once.
-	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"colorProfile":false,"emailVerification":false,"smsSignIn":false,"stylist":false}` {
+	if v := a.appAsks("android", "1.2.0", "/api/v1/app/version"); section(t, v, "features") != `{"buyingAdvisor":false,"colorProfile":false,"emailVerification":false,"smsSignIn":false,"stylist":false}` {
 		t.Errorf("the app after: %s", v.raw)
 	}
 
@@ -102,5 +102,28 @@ func TestOnlyASuperAdminChangesTheSwitchesAndEachIsRequired(t *testing.T) {
 	a.refused(a.putSettings(token, "features", map[string]any{"stylist": true, "colorProfile": true, "visionAi": true, "outfitAi": true, "smsSignIn": "true"}), "smsSignIn", "Yoqilgan yoki o‘chirilgan bo‘lsin")
 	if n := len(a.settingAudits()); n != 0 {
 		t.Errorf("%d changes audited", n)
+	}
+}
+
+// The app is told the buying advisor is on only while its switch is on and
+// the vision AI is not switched off: without the vision AI every new check
+// is refused (AI_UNAVAILABLE), so the entry points stay hidden.
+func TestTheAppIsToldTheBuyingAdvisorIsOnOnlyWithTheVisionAI(t *testing.T) {
+	t.Parallel()
+	a := newAPI(t, apiOptions{})
+	token := a.signedInAdmin()
+	told := func(visionAI bool) any {
+		t.Helper()
+		switches := featureSwitches(true, true, visionAI, true)
+		switches["buyingAdvisor"] = true
+		a.is(a.putSettings(token, "features", switches), http.StatusOK, "")
+		v := a.appAsks("android", "1.2.0", "/api/v1/app/version")
+		return v.body["features"].(map[string]any)["buyingAdvisor"]
+	}
+	if got := told(false); got != false {
+		t.Errorf("with the vision AI off the app is told %v", got)
+	}
+	if got := told(true); got != true {
+		t.Errorf("with the vision AI on the app is told %v", got)
 	}
 }
