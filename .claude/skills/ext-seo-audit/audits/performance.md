@@ -2,8 +2,8 @@
 
 Sub-audit module for the Pre-Launch Website Audit skill. Covers Core Web Vitals, Lighthouse scoring, network analysis, image optimization, caching, render-blocking resources, modern performance primitives, and bundle analysis.
 
-**Primary tools:** Chrome DevTools (`lighthouse_audit`, `performance_start_trace`/`stop`, `list_network_requests`, `evaluate_script`), DataForSEO `on_page_lighthouse`
-**Fallback:** DataForSEO Lighthouse API returns LCP, CLS, FCP, scores, and byte weight without requiring a browser session. Bash curl for header inspection and cache analysis.
+**Primary tools:** Chrome DevTools (`lighthouse_audit`, `performance_start_trace`/`stop`, `list_network_requests`, `evaluate_script`), DataForSEO `on_page_lighthouse` (Lookly: paid service, not used without the owner's approval and a cost cap.)
+**Fallback:** DataForSEO Lighthouse API returns LCP, CLS, FCP, scores, and byte weight without requiring a browser session. Bash curl for header inspection and cache analysis. (Lookly: paid service, not used without the owner's approval and a cost cap.)
 
 ---
 
@@ -41,7 +41,7 @@ call_mcp_tool(mcp_name='chrome-devtools', tool_name='performance_stop_trace', ar
 ```
 The trace provides element-level attribution: which specific DOM element is the LCP element, which interaction triggered the worst INP, and which elements shifted to cause CLS.
 
-**DataForSEO fallback:**
+**DataForSEO fallback:** (Lookly: paid service, not used without the owner's approval and a cost cap.)
 ```
 call_mcp_tool(mcp_name='dataforseo', tool_name='on_page_lighthouse', arguments={"url": "https://example.com", "for_mobile": true})
 ```
@@ -102,11 +102,11 @@ call_mcp_tool(mcp_name='chrome-devtools', tool_name='lighthouse_audit', argument
 ```
 Note: the Chrome DevTools `lighthouse_audit` tool excludes the Performance category. Use the performance trace (section 1) for CWV numbers.
 
-**DataForSEO Lighthouse:**
+**DataForSEO Lighthouse:** (Lookly: paid service, not used without the owner's approval and a cost cap.)
 ```
 call_mcp_tool(mcp_name='dataforseo', tool_name='on_page_lighthouse', arguments={"url": "https://example.com", "for_mobile": true})
 ```
-DataForSEO's Lighthouse includes performance metrics (LCP, CLS, FCP, byte weight). Run both tools and compare: Chrome DevTools gives richer diagnostics; DataForSEO gives a quick performance snapshot without browser setup.
+DataForSEO's Lighthouse includes performance metrics (LCP, CLS, FCP, byte weight). Run both tools and compare: Chrome DevTools gives richer diagnostics; DataForSEO gives a quick performance snapshot without browser setup. (Lookly: DataForSEO only with the owner's approval and a cost cap.)
 
 Report mobile scores first (mobile-first indexing is complete). Flag any category below 90 as P1. Flag Performance below 50 as P0.
 

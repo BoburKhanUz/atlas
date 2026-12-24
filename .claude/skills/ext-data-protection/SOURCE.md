@@ -30,6 +30,9 @@ Changes made in this project:
   authoring checklist replaced by one line.
 - `SKILL.md`: the overlap paragraph names the installed skills; the schema-discovery line names the
   goose migrations and sqlc queries.
+- `SKILL.md` "Edit-mode remediation": an inline note on the "safe" list that storage changes, retention
+  deletes, indexes on the production database and anything touching production data still need the
+  owner's go-ahead each time (CLAUDE.md rule 8).
 
 Not copied: the other eight skills of the collection and its orchestrator (see ADR 0020),
 `schemas/`, `scripts/validate_skills.py`, `docs/skill-template.md`, CI files.

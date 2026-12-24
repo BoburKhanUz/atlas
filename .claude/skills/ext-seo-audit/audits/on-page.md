@@ -2,8 +2,8 @@
 
 Sub-audit module for the pre-launch website audit skill. Covers title tags, meta descriptions, heading hierarchy, content quality and E-E-A-T signals, internal linking, Open Graph and social previews, URL structure, featured snippet and AI citation patterns, and image SEO.
 
-**Primary tools:** SF MCP (if crawl ran), Chrome DevTools (`evaluate_script`), DataForSEO `on_page_content_parsing`
-**Fallback:** DataForSEO content parsing + bash curl spot-checks
+**Primary tools:** SF MCP (if crawl ran), Chrome DevTools (`evaluate_script`), DataForSEO `on_page_content_parsing` (Lookly: DataForSEO and Screaming Frog are paid, not used without the owner's approval and a cost cap; use the bash `curl` and Playwright paths.)
+**Fallback:** DataForSEO content parsing + bash curl spot-checks (Lookly: DataForSEO and Screaming Frog are paid, not used without the owner's approval and a cost cap; use the bash `curl` and Playwright paths.)
 **Depends on:** SF crawl from Phase 2 (enhanced mode). Can run in degraded mode without SF.
 
 ---
@@ -28,7 +28,7 @@ Sub-audit module for the pre-launch website audit skill. Covers title tags, meta
 - `Page Titles:Multiple` -- pages with more than one `<title>` element
 - `Page Titles:Over 60 Characters` -- titles exceeding the mobile SERP display threshold
 
-If SF is unavailable, use DataForSEO `on_page_content_parsing` for sampled pages, or bash:
+If SF is unavailable, use DataForSEO `on_page_content_parsing` for sampled pages, or bash (Lookly: paid service, not used without the owner's approval and a cost cap.):
 ```bash
 curl -sL https://example.com | grep -oP '<title[^>]*>\K[^<]+'
 ```
@@ -80,7 +80,7 @@ curl -sL https://example.com | grep -oP '<title[^>]*>\K[^<]+'
 - `Meta Description:Missing` -- pages with no meta description
 - `Meta Description:Duplicate` -- pages sharing the same description
 
-If SF is unavailable, use DataForSEO `on_page_content_parsing` or bash:
+If SF is unavailable, use DataForSEO `on_page_content_parsing` or bash (Lookly: paid service, not used without the owner's approval and a cost cap.):
 ```bash
 curl -sL https://example.com/page | grep -oP '<meta name="description" content="\K[^"]+'
 ```
@@ -178,7 +178,7 @@ curl -sL https://example.com/page | grep -oP '<h[1-6][^>]*>.*?</h[1-6]>' | head 
 ### 4a. Word count distribution
 
 - Identify thin content: pages with fewer than 300 words on key landing pages, product pages, or content pages. Thin content is not inherently bad (a contact page does not need 1,000 words), but thin content on pages targeting competitive queries is a signal of low value.
-- Use SF custom extraction (word count on body text) or DataForSEO `on_page_content_parsing` for word count.
+- Use SF custom extraction (word count on body text) or DataForSEO `on_page_content_parsing` for word count. (Lookly: DataForSEO and Screaming Frog are paid, not used without the owner's approval and a cost cap; use the bash `curl` and Playwright paths.)
 - Flag pages where the boilerplate (nav, footer, sidebar) outweighs the unique content.
 
 ### 4b. Duplicate and near-duplicate content
@@ -591,7 +591,7 @@ Report each finding once in the final report, noting which sub-audits surfaced i
 
 If SF MCP is unavailable, this playbook can still run in degraded mode:
 
-1. **DataForSEO `on_page_content_parsing`** for title, description, headings, word count, and content analysis on sampled pages.
+1. **DataForSEO `on_page_content_parsing`** for title, description, headings, word count, and content analysis on sampled pages. (Lookly: paid service, not used without the owner's approval and a cost cap.)
 2. **Chrome DevTools `evaluate_script`** for OG tags, heading hierarchy, image alt text, and snippet pattern analysis on individual pages.
 3. **Bash `curl`** for spot-checking titles, descriptions, OG tags, and image attributes.
 4. **Sitemap parsing** via bash to enumerate URLs for sampling.

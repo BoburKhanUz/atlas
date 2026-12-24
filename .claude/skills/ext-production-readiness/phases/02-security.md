@@ -40,6 +40,7 @@ Patterns to grep for:
 ### 2.3 Dependency Vulnerabilities
 
 Run the appropriate audit command:
+- (Lookly: the website uses bun, `apps/web/bun.lock`: run `bun audit` in `apps/web`, plus `govulncheck` for `apps/api` with the pinned command in `CLAUDE.md`; the npm, yarn, pnpm and pip lines below do not apply.)
 - npm: `npm audit --json` (parse JSON for severity counts)
 - yarn: `yarn audit --json`
 - pnpm: `pnpm audit --json`
@@ -124,7 +125,7 @@ Also check `next.config.js`/`next.config.mjs` headers config, Express helmet, et
 
 ### 2.12 Dependency License Audit
 
-- Run `npx license-checker --summary` or equivalent
+- Run `npx license-checker --summary` or equivalent (Lookly: not run — it downloads packages; read the licences of the packages `bun install` already put in `apps/web/node_modules` and of the Go modules in `apps/api/go.mod`, and say in the report that it was checked by hand.)
 - Flag GPL/AGPL licenses in dependencies for commercial projects — WARNING
 - Check for `license` field in package.json — INFO if missing
 - Note: this is an INFO-level check, not blocking

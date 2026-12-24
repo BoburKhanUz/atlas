@@ -374,7 +374,7 @@ Top 3 data-protection risks:
 
 Lookly: only after the owner approves the fixes (see the note at the top).
 
-Safe to apply:
+Safe to apply (Lookly: even after approval, anything that changes storage, deletes data for retention, builds an index on the production database or otherwise touches production data still needs the owner's go-ahead each time, CLAUDE.md rule 8.):
 - Adding retention cleanup jobs (scheduled delete) — but confirm retention period with user.
 - Enabling `sslmode=require` / `ssl=true` on DB clients (if server supports it).
 - Adding TTLs to caches.

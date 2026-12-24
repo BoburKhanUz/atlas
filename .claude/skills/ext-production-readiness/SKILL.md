@@ -13,6 +13,7 @@ license: MIT
 > - Do not download and run tools that are not in the repository (`npx some-tool`, `pip install`, `curl | sh`); use what the repo pins (`go run ...@version` in `CLAUDE.md`) and ask the owner before adding anything. The Trail of Bits plugins (`static-analysis`, `insecure-defaults`, `supply-chain-risk-auditor`, ...) and `ext-owasp-audit` go deeper on security; `lookly-security` holds the project's gates.
 > - No paid AI call (rule 4), no production server, database, backup or storage action (rule 8). Visual QA runs against a local build or staging, never by signing in to production. AI prompts are reported on, never edited (rule 6).
 > - Write nothing into the repository: no `.production-readiness/` cache, no screenshots; temporary files go to the session scratchpad. Never print secret values in the report (rule 5); name the variable or file instead.
+> - Order with `lookly-release`, which also answers "is it ready to publish": this audit (report-only) runs first, then the `lookly-release` checklist.
 > - When the owner's request sets its own scale (for example P0-P3 and GO/NO-GO), use it: CRITICAL maps to P0, WARNING to P1 or P2, INFO to P3. Report to the owner in Uzbek, in plain words.
 
 # Production Readiness Audit

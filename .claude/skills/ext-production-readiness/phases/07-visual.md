@@ -8,7 +8,7 @@ If prerequisites are NOT met, skip this phase with a note explaining why.
 
 Check for a QA screenshot script first:
 - Look for `e2e/qa/take-screenshots.qa.ts` or `qa:screenshots` npm script
-- If found, run it: `npm run qa:screenshots` or `npx playwright test e2e/qa/take-screenshots.qa.ts`
+- If found, run it: `npm run qa:screenshots` or `npx playwright test e2e/qa/take-screenshots.qa.ts` (Lookly: no such script exists; never `npx` — use the Playwright installed in `apps/web` through its `bun run` scripts, as `lookly-testing` describes.)
 - If not found, take screenshots manually using Playwright:
 
 For each page found in the page/route list (or by scanning the app router):

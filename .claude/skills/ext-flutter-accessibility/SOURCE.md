@@ -13,6 +13,7 @@ Changes made in this project:
 - Renamed the `reference/` folder to `references/` and its links, so the project's skills check (`.github/scripts/check_skills.py`) verifies them.
 - Links to skills of the source collection that are not installed here now point to the installed `ext-*` skill or to `lookly-flutter`.
 - Added the note at the top (this project's rules win, and the points that differ here).
+- 2026-12-24: the note at the top updated to the app as it is now (text-scale cap 2.0, golden tests, labels from the ARB files in three languages).
 
 To update: copy the files again from that repository at a newer commit, make the same
 changes, and record the commit here. Never copy the source's hooks, scripts, evals or

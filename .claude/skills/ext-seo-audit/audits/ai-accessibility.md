@@ -1,7 +1,7 @@
 # AI Accessibility Audit Playbook
 
 **Sub-audit 2 of 5** | Pre-Launch Website Audit Meta-Skill
-**Primary tools:** Chrome DevTools (`take_snapshot`, `evaluate_script`, `lighthouse_audit`), bash (`curl`), DataForSEO `ai_optimization_keyword_data_search_volume`
+**Primary tools:** Chrome DevTools (`take_snapshot`, `evaluate_script`, `lighthouse_audit`), bash (`curl`), DataForSEO `ai_optimization_keyword_data_search_volume` (Lookly: paid service, not used without the owner's approval and a cost cap.)
 **Fallback:** bash curl + Playwright `browser_snapshot`
 **Estimated runtime:** 5-8 minutes
 
@@ -254,7 +254,7 @@ Before investing heavily in AI accessibility, determine whether the site's targe
 
 From the site's content strategy, SEO targets, or homepage/title tags, extract 5-15 core keywords.
 
-**Step 2: Query DataForSEO via DCL-wrapper**
+**Step 2: Query DataForSEO via DCL-wrapper** (Lookly: paid service, not used without the owner's approval and a cost cap.) Without that approval, skip this check and say so in the report.
 
 ```
 call_mcp_tool(
@@ -276,7 +276,7 @@ Location code 2840 = United States. Adjust for the site's target market.
 - **Moderate AI search volume**: AI accessibility is P1/P2. The trend matters more than the current number -- AI search volume is growing across most categories.
 - **Near-zero AI search volume**: AI accessibility is P2/P3. Still worth implementing fundamentals (they overlap with traditional SEO), but do not prioritize over technical SEO or performance issues.
 
-**Note on LLM mentions tools:** DataForSEO's `ai_opt_llm_ment_*` tools (which show how often a domain is mentioned in LLM responses) require a premium plan. If available, they provide a direct measure of current AI visibility. If access-denied, note the limitation and recommend the client check manually by querying ChatGPT, Claude, and Perplexity with their target keywords.
+**Note on LLM mentions tools:** DataForSEO's `ai_opt_llm_ment_*` tools (which show how often a domain is mentioned in LLM responses) require a premium plan (Lookly: paid service, not used without the owner's approval and a cost cap.). If available, they provide a direct measure of current AI visibility. If access-denied, note the limitation and recommend the client check manually by querying ChatGPT, Claude, and Perplexity with their target keywords.
 
 ### Report Format
 
@@ -697,7 +697,7 @@ If tools are unavailable, degrade as follows:
 
 | Missing Tool | Affected Check | Fallback |
 |---|---|---|
-| Chrome DevTools | Agent Usability (a11y tree, Lighthouse) | Playwright `browser_snapshot` for a11y tree. DataForSEO `on_page_lighthouse` for Lighthouse scores. Manual keyboard navigation test. |
+| Chrome DevTools | Agent Usability (a11y tree, Lighthouse) | Playwright `browser_snapshot` for a11y tree. DataForSEO `on_page_lighthouse` for Lighthouse scores (Lookly: paid service, not used without the owner's approval and a cost cap.). Manual keyboard navigation test. |
 | DataForSEO | AI Search Demand | Skip check. Note that AI search volume data is unavailable. Recommend manual queries to ChatGPT/Claude/Perplexity. |
 | Playwright | Secondary fallback | Bash curl covers Checks 1, 2, 4, 6, and 7. Only Check 5 (Agent Usability) requires a browser tool. |
 | All MCP tools | Everything | Bash-only mode: curl for robots.txt, headers, CDN detection, llms.txt. Manual review for citation readiness and agent usability. Report limitations clearly. |

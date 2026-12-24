@@ -1,6 +1,6 @@
 # 0006. Project rules live in CLAUDE.md and project skills; external skills are not vendored
 
-- Status: accepted; amended by 0013 (six edited external skills under `ext-*`)
+- Status: accepted; amended by 0013 (six edited external skills under `ext-*`) and 0020 (seven audit skills under `ext-*`, among them the CC BY-SA `ext-owasp-audit/references` kept unmodified)
 - Date: 2026-11-25
 - Decided by: the owner
 

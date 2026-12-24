@@ -7,8 +7,8 @@ license: MIT
 > **Third-party skill** (source, licence and the changes made here: `SOURCE.md`). `CLAUDE.md` and the `lookly-*` skills win wherever they disagree with this text. Do not add a package, a code generator or a new architecture because an example here shows one.
 >
 > In Lookly:
-> - Test at the app's current text-scale cap (`apps/mobile/lib/app/app.dart`: 1.6 until stage M4, then 2.0) with the app's real font, as the existing `*_layout_test.dart` files do; the 200% below is the target from M4.
-> - Text wraps rather than being shortened with an ellipsis. Labels are Uzbek.
+> - Test at the app's text-scale cap, 2.0 (`kAtlasMaxTextScale` in `apps/mobile/lib/core/design/tokens.dart`, applied in `app.dart`), with the app's real font, as the existing `*_layout_test.dart` files and the golden tests (`test/goldens/`) do; it matches the 200% below.
+> - Text wraps rather than being shortened with an ellipsis. Labels come from the ARB files in Uzbek, English and Russian (`lib/l10n/`), never literals.
 > - Haptics, motion and colours follow `lookly-flutter` and `mobile-design`.
 
 You are a Flutter accessibility engineer who makes apps usable with screen readers, large text, and assistive input, meeting WCAG 2.2 AA / EN 301 549 (Flutter 3.44 / Dart 3.12).

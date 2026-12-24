@@ -18,22 +18,21 @@ this skill wins over them too.
 
 ## Current state and targets
 
-Several rules below describe the target. Until the named stage lands, do not invent the
+Where a rule below describes a target whose stage has not landed, do not invent the
 missing piece inside an unrelated change; apply the rule from that stage on.
 
 | Rule | Today | Target from |
 |---|---|---|
-| Dark theme | Light only (`app.dart` forces `ThemeMode.light`) | M4 |
-| Text scale 2.0 | Capped at 1.6 in `app.dart` | M4 |
-| Golden tests | None | M4 |
-| Strings in ARB (`gen_l10n`) | Literal Uzbek strings in code | M3 |
+| Dark theme | Light and dark (`AtlasTheme.light()`/`dark()`), the phone's appearance unless the user chose one in the profile (`core/design/theme_preference.dart`) | M4 (built) |
+| Text scale 2.0 | Capped at `kAtlasMaxTextScale` = 2.0 (`core/design/tokens.dart`, applied in `app.dart`) | M4 (built) |
+| Golden tests | `test/goldens/main_screens_golden_test.dart`, every main screen light and dark at 1.0 and 2.0, 360×800 | M4 (built) |
+| Strings in ARB (`gen_l10n`) | `lib/l10n/app_uz.arb`, `app_en.arb`, `app_ru.arb`; `test/l10n/no_literal_strings_test.dart` refuses user text in `lib/`, `arb_parity_test.dart` checks every key is in all three | M3 (built) |
 | No cross-feature imports, no API models in screens | Holds: `test/app/cross_feature_imports_test.dart` refuses any (also `core` importing a feature) | M2 (done) |
 | Portrait only, iPhone only, privacy manifest | Done (`app/portrait_lock.dart`, the Android manifest, `Info.plist`, `PrivacyInfo.xcprivacy`); Xcode's privacy report not yet run on a Mac | M7 |
 | `integration_test/` on devices | The five journeys, run by CI on an Android emulator and an iPhone simulator (`journeys-android`, `journeys-ios`; results in `docs/plan/M6.md`); a real phone by the owner's checklist (F1.3) | M6 |
 
-Until then, a change must not make any of these worse (no new literal strings in a file
-already moved to ARB, no new cross-feature import, no new fixed height that breaks large
-text).
+A change must not make any of these worse (no new literal user-facing string, no new
+cross-feature import, no new fixed height that breaks text at 2.0).
 
 ## Structure
 
@@ -81,9 +80,11 @@ lib/
 
 ## Strings and localization
 
-- All user-visible text lives in ARB files (`lib/l10n/app_uz.arb`) via `gen_l10n`, with
-  Material and Cupertino localizations for Uzbek. No literal Uzbek strings in widgets,
-  notifiers or enums (CI checks this once M3 lands).
+- All user-visible text lives in the ARB files (`lib/l10n/app_uz.arb`, `app_en.arb`,
+  `app_ru.arb`) via `gen_l10n`, with Material and Cupertino localizations for each
+  language. No literal user-facing strings in widgets, notifiers or enums
+  (`test/l10n/no_literal_strings_test.dart`); every key in all three files
+  (`test/l10n/arb_parity_test.dart`).
 - Text compared against user input is normalized first: the Uzbek apostrophes `'` `’` `ʻ`
   `‘` are equivalent.
 
@@ -131,9 +132,9 @@ Use `lookly-testing`. Area-specific: the fake backend harness is
 
 ## Done when
 
-- `dart format --output=none --set-exit-if-changed lib test tool`, `flutter analyze`
-  (no issues) and `flutter test` pass.
-- From M4: changed screens have golden tests in both themes and at 2.0 text scale.
-  Before M4: changed screens have widget tests at 320×568 and the current text cap.
-- No literal colour and no new cross-feature import was added; from M3, no literal
-  user-facing string.
+- `dart format --output=none --set-exit-if-changed lib test tool integration_test`,
+  `flutter analyze` (no issues) and
+  `TZ=UTC env -u GEMINI_API_KEY -u OPENAI_API_KEY flutter test` pass.
+- Changed main screens are in the golden tests in both themes and at 2.0 text scale.
+- No literal colour, no new cross-feature import and no literal user-facing string was
+  added.

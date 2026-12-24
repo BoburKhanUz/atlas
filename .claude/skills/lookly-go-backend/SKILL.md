@@ -15,15 +15,16 @@ The `ext-go-concurrency` and `ext-postgresql` skills are third-party references
 The Go module and binary are named `lookly`; existing wire names (`atlas_at`,
 `X-Atlas-Client`, `ATLAS_*` variables the deployment already uses) stay as they are.
 
-Built so far (B0–B3) and planned:
+The packages (`ls apps/api/internal` for the current set):
 
 ```
 apps/api/
   cmd/lookly/            thin main (signals); the commands live in internal/app
   internal/
-    app/                 commands: `serve`, `worker`, `health`, `migrate`, `migrate river`, `eval`
+    app/                 commands: `serve`, `worker`, `health`, `migrate`, `migrate river`, `eval`,
+                         `ai-digest`, `ai-monitor`, `demo-seed`, `admin`
     config/              typed config from env; validated at startup, fails closed
-    apierr/              the contract's error codes: status and Uzbek message (one table)
+    apierr/              the contract's error codes: status and message in the three languages (one table)
     httpapi/             router, middleware (request id, access log, recovery, body
                          limit), error envelope, Server = the generated interface
     httpapi/contract/    generated from docs/api/openapi.json (never edited by hand)
@@ -48,6 +49,17 @@ apps/api/
     weather/ color/      Open-Meteo client and cache, colour profile analysis
     admin/               admin API (role-checked, audited)
     platform/            clock, ids, crypto helpers (when a second package needs them)
+    quota/ idempotency/  daily AI limits per feature; one resource per Idempotency-Key
+    imaging/ visionlimit/ vision/  upload variants (ADR 0009); limits of a picture sent to a vision model; garment analysis
+    aicalls/ aimonitor/ aireports/  record of every AI call; AI dashboard and alert rules over the log; users' reports of AI content
+    evaluation/ golden/  what `lookly eval` runs; golden vectors from the TypeScript backend (tests)
+    i18n/ geoip/         the three languages and Accept-Language; country of an address from the server's GeoIP file
+    appsettings/ apppolicy/ appversion/  owner-edited settings; app version policy and maintenance mode; the oldest app version served
+    clienterrors/ demo/  the apps' error reports; the store reviewers' demo account (`lookly demo-seed`)
+    wardrobestats/       the user's wardrobe statistics and balance
+    subscriptions/       Premium: grants (trial, website payment, store), state, what a tier may use
+    payments/            website checkout: orders, Click and Payme callbacks (ADR 0018)
+    stores/              Google Play and App Store verification and server notifications (ADR 0019)
   migrations/            goose SQL migrations, embedded; 00001_baseline = Prisma (Up only)
   testdata/              golden vectors, fixture images
 ```
@@ -149,7 +161,7 @@ were removed in B7.6 and are in git history at e57764f (`git show e57764f:apps/w
 
 ## Done when
 
-- `scripts/generate.sh --check`, `go vet ./...`, staticcheck, `go test -race -tags integration,nodynamic ./...` and govulncheck pass (exact commands: `apps/api/README.md`).
+- `scripts/generate.sh --check`, `go vet -tags nodynamic ./...`, staticcheck, `go test -race -tags integration,nodynamic ./...` and govulncheck pass (exact commands: `apps/api/README.md`).
 - The touched endpoints pass their contract tests and the relevant Playwright e2e specs
   against the Go server.
 - `lookly-security` ran if auth, sessions, uploads, AI, quotas, admin or config changed.
