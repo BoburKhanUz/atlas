@@ -13,10 +13,11 @@ import '../domain/purchase_flow.dart';
 import '../providers.dart';
 import 'premium_labels.dart';
 
-/// Premium on the Profile tab (B11): the user's plan ("Bepul", or the day
-/// Premium runs to) opening the paywall, and "Xaridlarni tiklash" where the
-/// phone has a store. Nothing while the owner's payments switch is off. It
-/// brings its own gap below it.
+/// Premium on the Profile tab (B11): the user's Premium ("Bepul", or the day
+/// it runs to) opening the paywall, and "Xaridlarni tiklash" where the phone
+/// has a store. While the owner's payments switch is off, only a Premium
+/// that still runs shows (with its end date; nothing to buy or restore);
+/// otherwise nothing. It brings its own gap below it.
 class PremiumProfileEntry extends ConsumerStatefulWidget {
   const PremiumProfileEntry({super.key});
 
@@ -41,7 +42,7 @@ class _PremiumProfileEntryState extends ConsumerState<PremiumProfileEntry> {
   @override
   Widget build(BuildContext context) {
     final e = ref.watch(subscriptionProvider.select((s) => s.entitlement));
-    if (e == null || !e.paymentsEnabled) return const SizedBox.shrink();
+    if (e == null || !(e.paymentsEnabled || e.isPremium)) return const SizedBox.shrink();
     final now = ref.watch(premiumClockProvider)();
     final store = ref.watch(storeBillingProvider).platform;
     final restoring = ref.watch(premiumPurchaseProvider.select((f) => f.step == PurchaseStep.restoring));
@@ -60,7 +61,8 @@ class _PremiumProfileEntryState extends ConsumerState<PremiumProfileEntry> {
               value: PremiumLabels.profileValue(e, now),
               onTap: () => context.push(AtlasRoutes.premium),
             ),
-            if (store != null)
+            // The server takes no purchase while payments are off.
+            if (store != null && e.paymentsEnabled)
               LooklySettingsRow(
                 key: const Key('profile.premium.restore'),
                 glyph: LucideGlyph.refresh,

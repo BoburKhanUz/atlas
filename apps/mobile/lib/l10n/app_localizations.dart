@@ -5892,13 +5892,13 @@ abstract class AppLocalizations {
   /// The free wardrobe limit under the unlimited wardrobe.
   ///
   /// In uz, this message translates to:
-  /// **'{limit, plural, other{Bepul tarifda {limit} tagacha kiyim}}'**
+  /// **'{limit, plural, other{Premium’siz {limit} tagacha kiyim}}'**
   String premiumFeatureUnlimitedHint(int limit);
 
   /// A Premium-only feature: the outfit calendar.
   ///
   /// In uz, this message translates to:
-  /// **'Obrazlar kalendari'**
+  /// **'Kalendar'**
   String get premiumFeatureCalendar;
 
   /// The line under the calendar on the paywall.
@@ -5940,13 +5940,13 @@ abstract class AppLocalizations {
   /// Premium's daily limit of an AI kind against the user's free one.
   ///
   /// In uz, this message translates to:
-  /// **'Kuniga {premium} ta, bepul tarifda {free} ta'**
+  /// **'Kuniga {premium} ta, Premium’siz {free} ta'**
   String premiumLimitCompared(int premium, int free);
 
-  /// The heading over the monthly and yearly plans.
+  /// The heading over the monthly and yearly subscription periods (GLOSSARY: not plan or tarif).
   ///
   /// In uz, this message translates to:
-  /// **'Tarifni tanlang'**
+  /// **'Obuna muddatini tanlang'**
   String get paywallPlansTitle;
 
   /// The monthly plan.
@@ -6099,7 +6099,7 @@ abstract class AppLocalizations {
   /// **'Qayta yuborish'**
   String get purchaseResend;
 
-  /// The profile's Premium row while the user is on the free plan.
+  /// The profile's Premium row while the user has the free tier.
   ///
   /// In uz, this message translates to:
   /// **'Bepul'**
@@ -6116,6 +6116,18 @@ abstract class AppLocalizations {
   /// In uz, this message translates to:
   /// **'Kiyimlar soniga cheklov yo‘q'**
   String get premiumFeatureUnlimitedPlain;
+
+  /// Starts the server's free trial when the app does not know its length in days.
+  ///
+  /// In uz, this message translates to:
+  /// **'Bepul sinab ko‘ring'**
+  String get paywallTrialPlain;
+
+  /// The store charged, but the server refused the purchase because payments were switched off meanwhile (FEATURE_DISABLED); the store's notification applies it.
+  ///
+  /// In uz, this message translates to:
+  /// **'Do‘kon xaridni qabul qildi. Do‘kon bizga xabar bergach, Premium o‘zi yoqiladi: hech narsa qilishingiz shart emas.'**
+  String get purchasePaymentsPaused;
 }
 
 class _AppLocalizationsDelegate extends LocalizationsDelegate<AppLocalizations> {

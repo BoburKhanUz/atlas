@@ -966,7 +966,7 @@
   "premiumFeatureInsights": "Wardrobe balance and tips",
   "premiumFeatureInsightsHint": "What your wardrobe is missing",
   "premiumFeatureUnlimited": "Unlimited wardrobe",
-  "premiumFeatureUnlimitedHint": "{limit, plural, one{Up to {limit} item on the free plan} other{Up to {limit} items on the free plan}}",
+  "premiumFeatureUnlimitedHint": "{limit, plural, one{Up to {limit} item without Premium} other{Up to {limit} items without Premium}}",
   "premiumFeatureCalendar": "Outfit calendar",
   "premiumFeatureCalendarHint": "Plan your outfits day by day",
   "premiumAiStylistChat": "Stylist chat",
@@ -974,8 +974,8 @@
   "premiumAiClothingAnalysis": "Clothing analysis",
   "premiumAiColorAnalysis": "Colour analysis",
   "premiumLimitDaily": "{count, plural, one{{count} a day} other{{count} a day}}",
-  "premiumLimitCompared": "{premium} a day, {free} on the free plan",
-  "paywallPlansTitle": "Choose a plan",
+  "premiumLimitCompared": "{premium} a day, {free} without Premium",
+  "paywallPlansTitle": "Choose a subscription period",
   "paywallPlanMonthly": "Monthly",
   "paywallPlanYearly": "Yearly",
   "paywallPerMonth": "{price} / month",
@@ -1003,5 +1003,7 @@
   "purchaseResend": "Send again",
   "premiumValueFree": "Free",
   "premiumValueUntil": "Until {date}",
-  "premiumFeatureUnlimitedPlain": "No limit on the number of items"
+  "premiumFeatureUnlimitedPlain": "No limit on the number of items",
+  "paywallTrialPlain": "Try it free",
+  "purchasePaymentsPaused": "The store took your purchase. Premium turns on by itself once the store tells us; you don’t need to do anything."
 }

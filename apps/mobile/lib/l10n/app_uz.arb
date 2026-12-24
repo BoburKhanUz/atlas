@@ -1816,7 +1816,7 @@
   "@premiumFeatureUnlimited": {
     "description": "A Premium-only feature: no free wardrobe limit."
   },
-  "premiumFeatureUnlimitedHint": "{limit, plural, other{Bepul tarifda {limit} tagacha kiyim}}",
+  "premiumFeatureUnlimitedHint": "{limit, plural, other{Premium’siz {limit} tagacha kiyim}}",
   "@premiumFeatureUnlimitedHint": {
     "description": "The free wardrobe limit under the unlimited wardrobe.",
     "placeholders": {
@@ -1825,7 +1825,7 @@
       }
     }
   },
-  "premiumFeatureCalendar": "Obrazlar kalendari",
+  "premiumFeatureCalendar": "Kalendar",
   "@premiumFeatureCalendar": {
     "description": "A Premium-only feature: the outfit calendar."
   },
@@ -1858,7 +1858,7 @@
       }
     }
   },
-  "premiumLimitCompared": "Kuniga {premium} ta, bepul tarifda {free} ta",
+  "premiumLimitCompared": "Kuniga {premium} ta, Premium’siz {free} ta",
   "@premiumLimitCompared": {
     "description": "Premium's daily limit of an AI kind against the user's free one.",
     "placeholders": {
@@ -1870,9 +1870,9 @@
       }
     }
   },
-  "paywallPlansTitle": "Tarifni tanlang",
+  "paywallPlansTitle": "Obuna muddatini tanlang",
   "@paywallPlansTitle": {
-    "description": "The heading over the monthly and yearly plans."
+    "description": "The heading over the monthly and yearly subscription periods (GLOSSARY: not plan or tarif)."
   },
   "paywallPlanMonthly": "Oylik",
   "@paywallPlanMonthly": {
@@ -1996,7 +1996,7 @@
   },
   "premiumValueFree": "Bepul",
   "@premiumValueFree": {
-    "description": "The profile's Premium row while the user is on the free plan."
+    "description": "The profile's Premium row while the user has the free tier."
   },
   "premiumValueUntil": "{date}gacha",
   "@premiumValueUntil": {
@@ -2010,5 +2010,13 @@
   "premiumFeatureUnlimitedPlain": "Kiyimlar soniga cheklov yo‘q",
   "@premiumFeatureUnlimitedPlain": {
     "description": "The line under the unlimited wardrobe when the free limit is not known (the user is Premium)."
+  },
+  "paywallTrialPlain": "Bepul sinab ko‘ring",
+  "@paywallTrialPlain": {
+    "description": "Starts the server's free trial when the app does not know its length in days."
+  },
+  "purchasePaymentsPaused": "Do‘kon xaridni qabul qildi. Do‘kon bizga xabar bergach, Premium o‘zi yoqiladi: hech narsa qilishingiz shart emas.",
+  "@purchasePaymentsPaused": {
+    "description": "The store charged, but the server refused the purchase because payments were switched off meanwhile (FEATURE_DISABLED); the store's notification applies it."
   }
 }

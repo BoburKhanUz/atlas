@@ -116,7 +116,10 @@ final class Entitlement {
   /// A store subscription that will renew by itself.
   final bool autoRenew;
   final bool trialAvailable;
-  final int trialDays;
+
+  /// The trial's length in days, as the server says; null for a length this
+  /// app does not know (the trial is then offered without a number).
+  final int? trialDays;
 
   /// The caller's own limits now.
   final TierLimits limits;

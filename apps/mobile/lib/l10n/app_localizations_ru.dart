@@ -3299,7 +3299,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String paywallStateTrial(String date) {
-    return 'Бесплатный период до $date';
+    return 'Пробный период до $date';
   }
 
   @override
@@ -3328,10 +3328,10 @@ class AppLocalizationsRu extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       limit,
       locale: localeName,
-      other: 'В бесплатном тарифе до $limit вещи',
-      many: 'В бесплатном тарифе до $limit вещей',
-      few: 'В бесплатном тарифе до $limit вещей',
-      one: 'В бесплатном тарифе до $limit вещи',
+      other: 'Без Premium до $limit вещи',
+      many: 'Без Premium до $limit вещей',
+      few: 'Без Premium до $limit вещей',
+      one: 'Без Premium до $limit вещи',
     );
     return '$_temp0';
   }
@@ -3369,11 +3369,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String premiumLimitCompared(int premium, int free) {
-    return '$premium в день, в бесплатном тарифе $free';
+    return '$premium в день, без Premium $free';
   }
 
   @override
-  String get paywallPlansTitle => 'Выберите тариф';
+  String get paywallPlansTitle => 'Выберите срок подписки';
 
   @override
   String get paywallPlanMonthly => 'На месяц';
@@ -3479,4 +3479,11 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get premiumFeatureUnlimitedPlain => 'Без ограничения числа вещей';
+
+  @override
+  String get paywallTrialPlain => 'Попробовать бесплатно';
+
+  @override
+  String get purchasePaymentsPaused =>
+      'Магазин принял покупку. Premium включится сам, когда магазин сообщит нам о ней; ничего делать не нужно.';
 }

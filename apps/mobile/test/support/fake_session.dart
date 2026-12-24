@@ -447,6 +447,7 @@ class SessionHarness {
       consentRefusals: consentRefusals,
       updateRefusals: updateRefusals,
       maintenanceRefusals: maintenanceRefusals,
+      premiumRefusals: premiumRefusals,
     );
   }
 
@@ -466,6 +467,7 @@ class SessionHarness {
   final consentRefusals = RefusalSignal();
   final updateRefusals = RefusalSignal();
   final maintenanceRefusals = RefusalSignal();
+  final premiumRefusals = RefusalSignal();
   final FakeNetwork network;
   final Duration startupWait;
   late final TokenStore store;
@@ -586,6 +588,7 @@ List<Override> appOverrides(
     consentRefusalsProvider.overrideWithValue(h.consentRefusals),
     updateRefusalsProvider.overrideWithValue(h.updateRefusals),
     maintenanceRefusalsProvider.overrideWithValue(h.maintenanceRefusals),
+    premiumRefusalsProvider.overrideWithValue(h.premiumRefusals),
     atlasApiClientProvider.overrideWithValue(h.client),
     deviceLocatorProvider.overrideWithValue(h.locator),
     // The waits for a running duplicate upload (IDEMPOTENCY_IN_PROGRESS) end at once.

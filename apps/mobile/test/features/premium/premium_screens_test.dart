@@ -4,10 +4,13 @@
 import 'dart:async';
 
 import 'package:atlas_mobile/core/navigation/routes.dart';
+import 'package:atlas_mobile/core/subscription/providers.dart';
+import 'package:atlas_mobile/core/subscription/subscription_controller.dart';
 import 'package:atlas_mobile/core/widgets/lookly_pill_button.dart';
 import 'package:atlas_mobile/core/widgets/state_views.dart';
 import 'package:atlas_mobile/features/premium/data/store_billing.dart';
 import 'package:atlas_mobile/features/premium/presentation/paywall_screen.dart';
+import 'package:atlas_mobile/features/premium/presentation/premium_purchase_controller.dart';
 import 'package:atlas_mobile/features/premium/providers.dart';
 import 'package:atlas_mobile/features/profile/presentation/color_profile_screen.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -104,8 +107,9 @@ void main() {
         expect(_key('paywall.feature.$k'), findsOneWidget, reason: k);
       }
       expect(_key('paywall.feature.calendar'), findsNothing, reason: 'not Premium-only on this server');
-      expect(find.text('Bepul tarifda 10 tagacha kiyim'), findsOneWidget);
-      expect(find.text('Kuniga 50 ta, bepul tarifda 10 ta'), findsWidgets);
+      expect(find.text('Premium’siz 10 tagacha kiyim'), findsOneWidget);
+      expect(find.text('Kuniga 50 ta, Premium’siz 10 ta'), findsWidgets);
+      expect(find.textContaining('tarif'), findsNothing, reason: 'GLOSSARY: Bepul, Obuna; never tarif');
       expect(_key('paywall.limit.colorAnalysis'), findsNothing, reason: 'the same on both plans');
       expect(_key('paywall.state'), findsNothing);
 
@@ -273,6 +277,158 @@ void main() {
       await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       handle.dispose();
+    });
+  });
+
+  group('the paywall reads Premium again as it opens', () {
+    testWidgets('Premium bought on the website meanwhile: the state, nothing to buy', (tester) async {
+      final app = await _open(tester, subscription: subscriptionJson(payments: true));
+      final before = app.h.backend.calls(P.subscription);
+      app.h.backend.script(P.subscription, [JsonReply(200, premiumJson(source: 'website', autoRenew: false))]);
+      unawaited(app.router.push(AtlasRoutes.premium));
+      await tester.pump(const Duration(seconds: 1));
+      await app.settle();
+      expect(app.h.backend.calls(P.subscription), before + 1);
+      expect(find.text('Premium 5-noyabrgacha faol'), findsOneWidget);
+      expect(_key('paywall.plans'), findsNothing);
+      expect(_key('paywall.buy'), findsNothing, reason: 'no second, store subscription');
+    });
+
+    testWidgets('nothing can be bought or started until that answer is in', (tester) async {
+      final app = await _open(tester, subscription: subscriptionJson(payments: true));
+      final reading = app.h.backend.gates[P.subscription] = Gate();
+      unawaited(app.router.push(AtlasRoutes.premium));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(milliseconds: 500));
+      LooklyPillButton pill(String key) =>
+          tester.widget<LooklyPillButton>(find.ancestor(of: _key(key), matching: find.byType(LooklyPillButton)).first);
+      await _scrollTo(tester, _key('paywall.trial'));
+      expect(pill('paywall.buy').onPressed, isNull);
+      expect(pill('paywall.trial').onPressed, isNull);
+      reading.open();
+      await app.settle();
+      expect(pill('paywall.buy').onPressed, isNotNull);
+      expect(pill('paywall.trial').onPressed, isNotNull);
+    });
+
+    testWidgets('expired and refunded: free again, the plans and no state', (tester) async {
+      for (final state in ['expired', 'refunded']) {
+        await _paywall(
+          tester,
+          subscription: subscriptionJson(
+            payments: true,
+            state: state,
+            source: 'google_play',
+            plan: 'monthly',
+            endsAt: '2026-09-05T10:00:00.000Z',
+          ),
+        );
+        expect(_key('paywall.state'), findsNothing, reason: state);
+        await _scrollTo(tester, _key('paywall.plan.monthly'));
+        expect(_key('paywall.plan.yearly'), findsOneWidget, reason: state);
+        await _scrollTo(tester, _key('paywall.buy'));
+        expect(_key('paywall.buy'), findsOneWidget, reason: state);
+        await tester.pumpWidget(const SizedBox());
+      }
+    });
+  });
+
+  group('the paywall says what happened to a purchase', () {
+    testWidgets('payments switched off after the store charged: said honestly', (tester) async {
+      final app = await _paywall(tester);
+      app.h.backend.script(P.googlePurchase, [JsonReply(503, errorBody('FEATURE_DISABLED'))]);
+      await _tap(app, _key('paywall.buy'));
+      app.h.billing.send([storePurchase(StorePurchaseStatus.purchased)]);
+      await app.settle();
+      await _scrollTo(tester, _key('paywall.outcome'));
+      expect(
+        _outcome(tester),
+        'Do‘kon xaridni qabul qildi. Do‘kon bizga xabar bergach, Premium o‘zi yoqiladi: hech narsa qilishingiz shart emas.',
+      );
+      expect(_key('paywall.resend'), findsNothing);
+      // Premium is read again a little later (the store's notification).
+      await tester.pump(PremiumPurchaseController.pausedRecheck);
+      await app.settle();
+    });
+
+    testWidgets('"Qayta yuborish" is still there when the paywall opens again', (tester) async {
+      final app = await _paywall(tester);
+      app.h.backend.script(P.googlePurchase, [JsonReply(503, errorBody('PAYMENT_UNAVAILABLE'))]);
+      await _tap(app, _key('paywall.buy'));
+      app.h.billing.send([storePurchase(StorePurchaseStatus.purchased)]);
+      await app.settle();
+      await _tap(app, _key('paywall.back'));
+      await tester.pump(const Duration(seconds: 1));
+      await app.settle();
+      expect(find.byType(PaywallScreen), findsNothing);
+      unawaited(app.router.push(AtlasRoutes.premium));
+      await tester.pump(const Duration(seconds: 1));
+      await app.settle();
+      await _scrollTo(tester, _key('paywall.resend'));
+      expect(_outcome(tester), startsWith('Xarid qilindi, lekin uni hali tasdiqlab bo‘lmadi'));
+    });
+
+    testWidgets('a trial length the app does not know: offered without a number', (tester) async {
+      final json = subscriptionJson(payments: true);
+      (json['subscription']! as Map<String, Object?>)['trialDays'] = 14;
+      await _paywall(tester, subscription: json);
+      await _scrollTo(tester, _key('paywall.trial'));
+      expect(find.text('Bepul sinab ko‘ring'), findsOneWidget);
+    });
+  });
+
+  group('payments switched off while the user holds Premium', () {
+    testWidgets('the profile shows it with its end date; no restore', (tester) async {
+      await _open(tester, subscription: _paidWhileOff());
+      expect(_key('profile.premium'), findsOneWidget);
+      expect(find.descendant(of: _key('profile.premium.open'), matching: find.text('5-noyabrgacha')), findsOneWidget);
+      expect(_key('profile.premium.restore'), findsNothing, reason: 'the server takes no purchase now');
+    });
+
+    testWidgets('the paywall shows it with its end date; nothing is sold', (tester) async {
+      final app = await _paywall(tester, subscription: _paidWhileOff());
+      expect(_key('paywall.notOnSale'), findsNothing);
+      expect(find.text('Premium 5-noyabrgacha faol'), findsOneWidget);
+      for (final k in ['paywall.plans', 'paywall.buy', 'paywall.trial', 'paywall.restore', 'paywall.benefits']) {
+        expect(_key(k), findsNothing, reason: k);
+      }
+      expect(app.h.billing.calls, isEmpty, reason: 'the store is not touched');
+    });
+  });
+
+  group('the app coming back to the screen', () {
+    testWidgets('reads Premium again, unless it was read moments ago', (tester) async {
+      var now = DateTime.utc(2026, 10, 5, 10);
+      final app = ProfileApp(tester);
+      app.h.backend.script(P.subscription, [JsonReply(200, subscriptionJson(payments: true))]);
+      await app.start(overrides: [subscriptionClockProvider.overrideWithValue(() => now)]);
+      await tester.pump(const Duration(seconds: 1));
+      await app.settle();
+      final first = app.h.backend.calls(P.subscription);
+      Future<void> backAndForth() async {
+        for (final state in const [
+          AppLifecycleState.inactive,
+          AppLifecycleState.hidden,
+          AppLifecycleState.paused,
+          AppLifecycleState.hidden,
+          AppLifecycleState.inactive,
+          AppLifecycleState.resumed,
+        ]) {
+          tester.binding.handleAppLifecycleStateChanged(state);
+          await tester.pump();
+        }
+        await tester.pump(const Duration(seconds: 1));
+        await app.settle();
+      }
+
+      await backAndForth();
+      expect(app.h.backend.calls(P.subscription), first, reason: 'read moments ago');
+      now = now.add(SubscriptionController.staleAfter);
+      // The trial ran out while the phone was away.
+      app.h.backend.script(P.subscription, [JsonReply(200, premiumJson())]);
+      await backAndForth();
+      expect(app.h.backend.calls(P.subscription), first + 1);
+      expect(find.descendant(of: _key('profile.premium.open'), matching: find.text('5-noyabrgacha')), findsOneWidget);
     });
   });
 
@@ -466,3 +622,15 @@ void main() {
     });
   });
 }
+
+/// A paid Premium that runs on after the owner switched payments off.
+Map<String, Object?> _paidWhileOff() => {
+  'subscription': entitlementJson(
+    tier: 'premium',
+    state: 'active',
+    source: 'google_play',
+    plan: 'monthly',
+    endsAt: '2026-11-05T10:00:00.000Z',
+    trialAvailable: false,
+  ),
+};

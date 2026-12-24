@@ -3134,12 +3134,12 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String premiumFeatureUnlimitedHint(int limit) {
-    String _temp0 = intl.Intl.pluralLogic(limit, locale: localeName, other: 'Bepul tarifda $limit tagacha kiyim');
+    String _temp0 = intl.Intl.pluralLogic(limit, locale: localeName, other: 'Premium’siz $limit tagacha kiyim');
     return '$_temp0';
   }
 
   @override
-  String get premiumFeatureCalendar => 'Obrazlar kalendari';
+  String get premiumFeatureCalendar => 'Kalendar';
 
   @override
   String get premiumFeatureCalendarHint => 'Kunlar bo‘yicha obrazlarni rejalashtirish';
@@ -3163,11 +3163,11 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String premiumLimitCompared(int premium, int free) {
-    return 'Kuniga $premium ta, bepul tarifda $free ta';
+    return 'Kuniga $premium ta, Premium’siz $free ta';
   }
 
   @override
-  String get paywallPlansTitle => 'Tarifni tanlang';
+  String get paywallPlansTitle => 'Obuna muddatini tanlang';
 
   @override
   String get paywallPlanMonthly => 'Oylik';
@@ -3265,4 +3265,11 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get premiumFeatureUnlimitedPlain => 'Kiyimlar soniga cheklov yo‘q';
+
+  @override
+  String get paywallTrialPlain => 'Bepul sinab ko‘ring';
+
+  @override
+  String get purchasePaymentsPaused =>
+      'Do‘kon xaridni qabul qildi. Do‘kon bizga xabar bergach, Premium o‘zi yoqiladi: hech narsa qilishingiz shart emas.';
 }

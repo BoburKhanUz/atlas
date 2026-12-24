@@ -9,6 +9,10 @@ final subscriptionRepositoryProvider = Provider<SubscriptionRepository>(
   (ref) => SubscriptionRepository(ref.watch(atlasApiClientProvider)),
 );
 
+/// The clock that dates each read of the user's Premium (for
+/// [SubscriptionController.refreshIfStale]); tests move it.
+final subscriptionClockProvider = Provider<DateTime Function()>((ref) => DateTime.now);
+
 /// The signed-in user's Premium (B11); see [SubscriptionController].
 final subscriptionProvider = NotifierProvider<SubscriptionController, SubscriptionViewState>(
   SubscriptionController.new,

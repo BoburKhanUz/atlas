@@ -132,8 +132,21 @@ StorePurchase storePurchase(
 /// The phone's store in tests: what the app asked of it, and what it
 /// answers; purchase updates are sent by the test ([send]).
 class FakeStoreBilling implements StoreBilling {
+  StorePlatform? _platform = StorePlatform.googlePlay;
+
+  /// The next reads of [platform] that throw (a store that breaks).
+  int platformFailures = 0;
+
   @override
-  StorePlatform? platform = StorePlatform.googlePlay;
+  StorePlatform? get platform {
+    if (platformFailures > 0) {
+      platformFailures--;
+      throw StateError('the store broke');
+    }
+    return _platform;
+  }
+
+  set platform(StorePlatform? value) => _platform = value;
 
   bool available = true;
   List<StoreOffer> offerList = const [monthlyOffer, yearlyOffer];
@@ -197,8 +210,12 @@ class FakeStoreBilling implements StoreBilling {
     return restoreResult;
   }
 
+  /// Holds [finish] until completed by the test (recorded once it ends).
+  Completer<void>? finishGate;
+
   @override
   Future<void> finish(StorePurchase purchase) async {
+    await finishGate?.future;
     calls.add('finish:${purchase.verification}');
   }
 }

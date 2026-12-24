@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,11 +29,16 @@ import '../providers.dart';
 import 'premium_labels.dart';
 import 'store_offers_controller.dart';
 
-/// The Premium offer (B11, docs/plan/B11.md "What the app will show"): what
+/// The Premium offer (B11, docs/plan/B11.md "What the app shows"): what
 /// Premium gives (the server's Premium-only features and limits), the
-/// store's own prices for the server's products, the server's 7-day trial,
+/// store's own prices for the server's products, the server's trial,
 /// "Xaridlarni tiklash", and the user's Premium while it runs. Never a
 /// website price, link or another way to pay (store rules).
+///
+/// The user's Premium is read again as it opens (it may have changed since:
+/// a trial ended, Premium bought on the website); nothing can be bought or
+/// started until that answer is in. While payments are off, a user whose
+/// Premium still runs sees it with its end date; nothing is sold.
 class PaywallScreen extends ConsumerStatefulWidget {
   const PaywallScreen({super.key});
 
@@ -46,9 +53,11 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
   @override
   void initState() {
     super.initState();
-    // A result of an earlier visit is not this one's.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.read(premiumPurchaseProvider.notifier).clearOutcome();
+      if (!mounted) return;
+      // A result of an earlier visit is not this one's.
+      ref.read(premiumPurchaseProvider.notifier).clearOutcome();
+      unawaited(ref.read(subscriptionProvider.notifier).refresh());
     });
   }
 
@@ -73,7 +82,7 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
             );
     } else if (e == null) {
       body = const LoadingView(items: 2);
-    } else if (!e.paymentsEnabled) {
+    } else if (!e.paymentsEnabled && !e.isPremium) {
       // The owner switched payments off meanwhile: nothing is sold.
       body = EmptyStateView(
         key: const Key('paywall.notOnSale'),
@@ -85,7 +94,13 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
         onAction: _leave,
       );
     } else {
-      body = _Offer(entitlement: e, plan: _plan, onPlan: (p) => setState(() => _plan = p));
+      body = _Offer(
+        entitlement: e,
+        // The answer read as the paywall opened is not in yet.
+        reading: s.status == SubscriptionStatus.loading,
+        plan: _plan,
+        onPlan: (p) => setState(() => _plan = p),
+      );
     }
     return Scaffold(
       backgroundColor: context.palette.background,
@@ -106,8 +121,9 @@ class _PaywallScreenState extends ConsumerState<PaywallScreen> {
 }
 
 class _Offer extends ConsumerWidget {
-  const _Offer({required this.entitlement, required this.plan, required this.onPlan});
+  const _Offer({required this.entitlement, required this.reading, required this.plan, required this.onPlan});
   final Entitlement entitlement;
+  final bool reading;
   final PremiumPlan plan;
   final ValueChanged<PremiumPlan> onPlan;
 
@@ -125,6 +141,10 @@ class _Offer extends ConsumerWidget {
     final offers = e.canBuy ? ref.watch(storeOffersProvider) : null;
     final chosen = offers?.of(plan) ?? offers?.offers.firstOrNull;
     final buying = flow.step == PurchaseStep.buying || flow.step == PurchaseStep.verifying;
+    final benefits = premiumBenefits(e);
+    final trialLabel = PremiumLabels.trial(e);
+    // Restoring needs payments on (the server takes no purchase otherwise).
+    final restorable = store != null && e.paymentsEnabled;
 
     return FadedEdges(
       child: ListView(
@@ -137,8 +157,7 @@ class _Offer extends ConsumerWidget {
         ),
         children: [
           _Hero(state: PremiumLabels.state(e, now), renews: e.isPremium && e.autoRenew),
-          gap,
-          _Benefits(premiumBenefits(e)),
+          if (benefits.isNotEmpty) ...[gap, _Benefits(benefits)],
           if (offers != null) ...[
             const SizedBox(height: AtlasSpacing.lg),
             _Plans(offers: offers, chosen: chosen?.plan, onPlan: flow.busy ? null : onPlan),
@@ -147,7 +166,9 @@ class _Offer extends ConsumerWidget {
             gap,
             _Outcome(
               outcome: outcome,
-              onResend: flow.canResend && outcome.kind == PurchaseOutcomeKind.notSent ? purchase.resend : null,
+              onResend: flow.canResend && !flow.busy && outcome.kind == PurchaseOutcomeKind.notSent
+                  ? purchase.resend
+                  : null,
             ),
           ],
           const SizedBox(height: AtlasSpacing.lg),
@@ -159,22 +180,22 @@ class _Offer extends ConsumerWidget {
               large: true,
               expand: true,
               loading: buying,
-              onPressed: chosen != null && offers.status == StoreOffersStatus.ready && !flow.busy
+              onPressed: chosen != null && offers.status == StoreOffersStatus.ready && !flow.busy && !reading
                   ? () => purchase.buy(chosen)
                   : null,
             ),
-          if (e.trialAvailable) ...[
+          if (e.trialAvailable && e.paymentsEnabled) ...[
             const SizedBox(height: AtlasSpacing.sm),
             PillWholeWords(
-              label: context.l10n.paywallTrial(e.trialDays),
+              label: trialLabel,
               child: LooklyPillButton(
                 tapKey: const Key('paywall.trial'),
-                label: context.l10n.paywallTrial(e.trialDays),
+                label: trialLabel,
                 glyph: LucideGlyph.sparkles,
                 filled: false,
                 expand: true,
                 loading: flow.step == PurchaseStep.startingTrial,
-                onPressed: flow.busy ? null : purchase.startTrial,
+                onPressed: flow.busy || reading ? null : purchase.startTrial,
               ),
             ),
             const SizedBox(height: AtlasSpacing.xs),
@@ -184,7 +205,7 @@ class _Offer extends ConsumerWidget {
               style: text.bodySmall?.copyWith(color: context.palette.textSecondary),
             ),
           ],
-          if (store != null) ...[
+          if (restorable) ...[
             const SizedBox(height: AtlasSpacing.sm),
             _TextLink(
               key: const Key('paywall.restore'),
@@ -578,7 +599,7 @@ class _Outcome extends StatelessWidget {
         message: message,
         liveRegion: true,
         glyph: switch (outcome.kind) {
-          PurchaseOutcomeKind.pending => LucideGlyph.clock,
+          PurchaseOutcomeKind.pending || PurchaseOutcomeKind.paymentsPaused => LucideGlyph.clock,
           PurchaseOutcomeKind.cancelled || PurchaseOutcomeKind.nothingToRestore => LucideGlyph.info,
           _ => LucideGlyph.circleAlert,
         },

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../logging/app_log.dart';
 import '../network/api_failure.dart';
+import '../network/providers.dart';
 import '../session/providers.dart';
 import 'entitlement.dart';
 import 'providers.dart';
@@ -26,47 +27,90 @@ class SubscriptionViewState {
   bool get onSale => entitlement?.paymentsEnabled ?? false;
 }
 
-/// The signed-in user's Premium (B11): read when first watched for a user
-/// (the tab shell watches it, so at every start), after every purchase, trial
-/// and restore (their answers carry it, [replace]), and on [refresh]. Nothing
-/// is read while signed out. A failed read keeps what was known; with
-/// nothing known, payments count as off.
+/// The signed-in user's Premium (B11). Read:
+/// - when first watched for a user (the tab shell watches it, so at every
+///   start), and again after the maintenance mode (what was known is kept
+///   meanwhile, so nothing of Premium flickers);
+/// - after every purchase, trial and restore (their answers carry it,
+///   [replace]);
+/// - on [refresh] (the paywall opens, the profile is pulled down);
+/// - on [refreshIfStale] (the app comes back to the screen; any request was
+///   refused PREMIUM_REQUIRED or WARDROBE_LIMIT_REACHED, which says the
+///   app's may be stale: a trial ended, payments switched on, Premium bought
+///   on the website).
+///
+/// Nothing is read while signed out, and an answer for an earlier user is
+/// dropped. A failed read keeps what was known; with nothing known, payments
+/// count as off.
 class SubscriptionController extends Notifier<SubscriptionViewState> {
+  /// A read newer than this is not repeated by [refreshIfStale].
+  static const staleAfter = Duration(seconds: 30);
+
+  /// Bumped at every build: a read started under an earlier one (another
+  /// user, signed out) is dropped. Riverpod keeps this object across builds.
+  int _epoch = 0;
+  String? _user;
+  Entitlement? _known;
+  DateTime? _readAt;
+  Future<void>? _loading;
+
   @override
   SubscriptionViewState build() {
     final user = ref.watch(authStateProvider.select((s) => s.user?.id));
     ref.watch(userDataReloadsProvider); // read again after the maintenance mode
+    _epoch++;
+    _loading = null;
+    _readAt = null;
+    if (user != _user) _known = null;
+    _user = user;
     if (user == null) return const SubscriptionViewState(status: SubscriptionStatus.signedOut);
+    final refusals = ref.watch(premiumRefusalsProvider).stream.listen((_) => unawaited(refreshIfStale()));
+    ref.onDispose(refusals.cancel);
     unawaited(Future.microtask(_load));
-    return const SubscriptionViewState();
+    return SubscriptionViewState(entitlement: _known);
   }
 
   /// Reads it again; one read at a time.
   Future<void> refresh() async {
     if (state.status == SubscriptionStatus.signedOut || _loading != null) return _loading;
-    state = SubscriptionViewState(status: SubscriptionStatus.loading, entitlement: state.entitlement);
+    _emit(SubscriptionViewState(status: SubscriptionStatus.loading, entitlement: state.entitlement));
     await _load();
   }
 
-  /// The entitlement a purchase, trial or restore answered.
-  void replace(Entitlement entitlement) =>
-      state = SubscriptionViewState(status: SubscriptionStatus.ready, entitlement: entitlement);
+  /// Reads it again unless it was read within [staleAfter].
+  Future<void> refreshIfStale() async {
+    final readAt = _readAt;
+    if (readAt != null && ref.read(subscriptionClockProvider)().difference(readAt) < staleAfter) return;
+    await refresh();
+  }
 
-  Future<void>? _loading;
+  /// The entitlement a purchase, trial or restore answered.
+  void replace(Entitlement entitlement) {
+    _readAt = ref.read(subscriptionClockProvider)();
+    _emit(SubscriptionViewState(status: SubscriptionStatus.ready, entitlement: entitlement));
+  }
+
+  void _emit(SubscriptionViewState next) {
+    _known = next.entitlement;
+    state = next;
+  }
 
   Future<void> _load() {
+    final epoch = _epoch;
+    bool current() => ref.mounted && epoch == _epoch;
     return _loading ??= () async {
       try {
         final e = await ref.read(subscriptionRepositoryProvider).get();
-        if (!ref.mounted) return;
-        state = SubscriptionViewState(status: SubscriptionStatus.ready, entitlement: e);
+        if (!current()) return;
+        _readAt = ref.read(subscriptionClockProvider)();
+        _emit(SubscriptionViewState(status: SubscriptionStatus.ready, entitlement: e));
       } catch (error, stack) {
         final f = failureOf(error, stack);
-        if (!ref.mounted) return;
+        if (!current()) return;
         AppLog.info('subscription not read: ${f.describe()}');
-        state = SubscriptionViewState(status: SubscriptionStatus.failed, entitlement: state.entitlement, failure: f);
+        _emit(SubscriptionViewState(status: SubscriptionStatus.failed, entitlement: state.entitlement, failure: f));
       } finally {
-        _loading = null;
+        if (epoch == _epoch) _loading = null;
       }
     }();
   }

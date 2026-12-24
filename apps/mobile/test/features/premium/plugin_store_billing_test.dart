@@ -62,9 +62,17 @@ class _FakePlatform extends InAppPurchasePlatform with MockPlatformInterfaceMixi
   @override
   Future<void> completePurchase(PurchaseDetails purchase) async => completed.add(purchase);
 
+  /// Thrown by a restore before its list arrives (StoreKit 2 reports the
+  /// transactions it could not verify on another channel than the list).
+  Object? restoreError;
+
   @override
   Future<void> restorePurchases({String? applicationUserName}) async {
     restores++;
+    if (restoreError case final e?) {
+      if (restoreList case final list?) Timer.run(() => updates.add(list));
+      throw e;
+    }
     if (restoreList case final list?) updates.add(list);
   }
 }
@@ -281,6 +289,43 @@ void main() {
       );
     });
 
+    test('the iPhone reports unverified transactions before the list: those it sent count', () async {
+      platform
+        ..restoreError = PlatformException(code: 'storekit2_restore_failed')
+        ..restoreList = [_details(PurchaseStatus.restored, productId: appleYearly, token: 'jws-9')];
+      final found = await billing(TargetPlatform.iOS).restore();
+      expect([for (final p in found) p.verification], ['jws-9']);
+    });
+
+    test('an error with no list after it: a failure, not a wait for ever', () {
+      return runZoned(
+        () async {
+          platform
+            ..restoreError = PlatformException(code: 'storekit2_restore_failed')
+            ..restoreList = null;
+          await expectLater(
+            billing(TargetPlatform.iOS).restore(),
+            throwsA(isA<StoreFailure>().having((f) => f.kind, 'kind', StoreFailureKind.failed)),
+          );
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (self, parent, zone, duration, callback) => parent.createTimer(zone, Duration.zero, callback),
+        ),
+      );
+    });
+
+    test('Google Play lists a purchase still waiting for its payment as restored: told as pending', () async {
+      platform.restoreList = [
+        ...GooglePlayPurchaseDetails.fromPurchase(_googlePurchase(PurchaseStateWrapper.pending, 'gp-waiting')),
+        ...GooglePlayPurchaseDetails.fromPurchase(_googlePurchase(PurchaseStateWrapper.purchased, 'gp-paid')),
+      ].map((d) => d..status = PurchaseStatus.restored).toList();
+      final found = await billing(TargetPlatform.android).restore();
+      expect(
+        [for (final p in found) (p.status, p.verification)],
+        [(StorePurchaseStatus.pending, 'gp-waiting'), (StorePurchaseStatus.restored, 'gp-paid')],
+      );
+    });
+
     test('no list from the store: a timeout, not a wait for ever', () {
       return runZoned(
         () async {
@@ -298,3 +343,18 @@ void main() {
     });
   });
 }
+
+/// A Google Play purchase of the subscription in [state], as the Billing
+/// Library reports it.
+PurchaseWrapper _googlePurchase(PurchaseStateWrapper state, String token) => PurchaseWrapper(
+  orderId: 'GPA.1',
+  packageName: 'uz.lookly.app',
+  purchaseTime: 0,
+  purchaseToken: token,
+  signature: '',
+  products: const [googleSubscription],
+  isAutoRenewing: true,
+  originalJson: '{}',
+  isAcknowledged: false,
+  purchaseState: state,
+);

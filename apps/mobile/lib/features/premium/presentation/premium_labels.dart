@@ -45,6 +45,13 @@ abstract final class PremiumLabels {
     AiKind.colorAnalysis => LucideGlyph.contrast,
   };
 
+  /// The trial button: with the server's number of days when the app knows
+  /// it.
+  static String trial(Entitlement e) => switch (e.trialDays) {
+    final days? => _l.paywallTrial(days),
+    null => _l.paywallTrialPlain,
+  };
+
   static String limit(LimitBenefit b) =>
       b.free == null ? _l.premiumLimitDaily(b.premium) : _l.premiumLimitCompared(b.premium, b.free!);
 
@@ -80,6 +87,7 @@ abstract final class PremiumLabels {
     PurchaseOutcomeKind.storeUnavailable => _l.paywallStoreUnavailable,
     PurchaseOutcomeKind.noAnswer => _l.purchaseNoAnswer,
     PurchaseOutcomeKind.refused => o.failure?.userMessage ?? _l.errorGeneric,
+    PurchaseOutcomeKind.paymentsPaused => _l.purchasePaymentsPaused,
     PurchaseOutcomeKind.notSent => _l.purchaseNotSent(o.failure?.userMessage ?? _l.errorGeneric),
   };
 }

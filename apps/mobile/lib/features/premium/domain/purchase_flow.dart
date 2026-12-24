@@ -45,6 +45,12 @@ enum PurchaseOutcomeKind {
   /// The server refused ([PurchaseOutcome.failure] says why).
   refused,
 
+  /// The store took the money, but the owner switched payments off
+  /// meanwhile, so the server did not take the purchase from the app
+  /// (FEATURE_DISABLED): the store's own notification to the server applies
+  /// it (docs/plan/B11.md, decision 8). Premium is read again later.
+  paymentsPaused,
+
   /// The store took the purchase, but the server did not get it: send it
   /// again ([PurchaseOutcome.failure] says why).
   notSent,

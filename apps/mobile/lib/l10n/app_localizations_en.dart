@@ -3230,8 +3230,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       limit,
       locale: localeName,
-      other: 'Up to $limit items on the free plan',
-      one: 'Up to $limit item on the free plan',
+      other: 'Up to $limit items without Premium',
+      one: 'Up to $limit item without Premium',
     );
     return '$_temp0';
   }
@@ -3262,11 +3262,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String premiumLimitCompared(int premium, int free) {
-    return '$premium a day, $free on the free plan';
+    return '$premium a day, $free without Premium';
   }
 
   @override
-  String get paywallPlansTitle => 'Choose a plan';
+  String get paywallPlansTitle => 'Choose a subscription period';
 
   @override
   String get paywallPlanMonthly => 'Monthly';
@@ -3370,4 +3370,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get premiumFeatureUnlimitedPlain => 'No limit on the number of items';
+
+  @override
+  String get paywallTrialPlain => 'Try it free';
+
+  @override
+  String get purchasePaymentsPaused =>
+      'The store took your purchase. Premium turns on by itself once the store tells us; you don’t need to do anything.';
 }

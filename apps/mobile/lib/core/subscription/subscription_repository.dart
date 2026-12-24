@@ -61,8 +61,10 @@ Entitlement entitlementFromApi(api.SubscriptionEntitlement e) {
     endsAt: e.endsAt?.toUtc(),
     autoRenew: e.autoRenew,
     trialAvailable: e.trialAvailable,
-    // The contract's only value (`trialDays: enum [7]`).
-    trialDays: 7,
+    trialDays: switch (e.trialDays) {
+      api.SubscriptionEntitlementTrialDaysEnum.number7 => 7,
+      _ => null,
+    },
     limits: limits(e.limits),
     premiumLimits: switch (e.premiumLimits) {
       final l? => limits(l),

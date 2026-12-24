@@ -32,6 +32,12 @@ void main() {
     expect(e.trialDays, 7);
   });
 
+  test('the trial\'s length is the server\'s; one this app does not know reads as none', () {
+    final json = entitlementJson(payments: true)..['trialDays'] = 14;
+    expect(_read(json).trialDays, isNull);
+    expect(_read(entitlementJson(payments: true)).trialDays, 7);
+  });
+
   test('payments off: nothing to buy, nothing listed', () {
     final e = _read(entitlementJson());
     expect(e.paymentsEnabled, isFalse);

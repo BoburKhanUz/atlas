@@ -958,7 +958,7 @@
   "paywallTitle": "Lookly Premium",
   "paywallLead": "Больше помощи ИИ и возможности, которые есть только в Premium.",
   "paywallStateActive": "Premium активен до {date}",
-  "paywallStateTrial": "Бесплатный период до {date}",
+  "paywallStateTrial": "Пробный период до {date}",
   "paywallStateRenews": "Подписка продлевается автоматически в конце каждого периода.",
   "paywallBenefitsTitle": "Что даёт Premium",
   "premiumFeatureColorProfile": "Цветотип",
@@ -966,7 +966,7 @@
   "premiumFeatureInsights": "Баланс гардероба и советы",
   "premiumFeatureInsightsHint": "Чего не хватает в вашем гардеробе",
   "premiumFeatureUnlimited": "Гардероб без ограничений",
-  "premiumFeatureUnlimitedHint": "{limit, plural, one{В бесплатном тарифе до {limit} вещи} few{В бесплатном тарифе до {limit} вещей} many{В бесплатном тарифе до {limit} вещей} other{В бесплатном тарифе до {limit} вещи}}",
+  "premiumFeatureUnlimitedHint": "{limit, plural, one{Без Premium до {limit} вещи} few{Без Premium до {limit} вещей} many{Без Premium до {limit} вещей} other{Без Premium до {limit} вещи}}",
   "premiumFeatureCalendar": "Календарь образов",
   "premiumFeatureCalendarHint": "Планируйте образы по дням",
   "premiumAiStylistChat": "Чат со стилистом",
@@ -974,8 +974,8 @@
   "premiumAiClothingAnalysis": "Анализ одежды",
   "premiumAiColorAnalysis": "Анализ цветотипа",
   "premiumLimitDaily": "{count, plural, one{{count} раз в день} few{{count} раза в день} many{{count} раз в день} other{{count} раза в день}}",
-  "premiumLimitCompared": "{premium} в день, в бесплатном тарифе {free}",
-  "paywallPlansTitle": "Выберите тариф",
+  "premiumLimitCompared": "{premium} в день, без Premium {free}",
+  "paywallPlansTitle": "Выберите срок подписки",
   "paywallPlanMonthly": "На месяц",
   "paywallPlanYearly": "На год",
   "paywallPerMonth": "{price} / месяц",
@@ -1003,5 +1003,7 @@
   "purchaseResend": "Отправить ещё раз",
   "premiumValueFree": "Бесплатно",
   "premiumValueUntil": "До {date}",
-  "premiumFeatureUnlimitedPlain": "Без ограничения числа вещей"
+  "premiumFeatureUnlimitedPlain": "Без ограничения числа вещей",
+  "paywallTrialPlain": "Попробовать бесплатно",
+  "purchasePaymentsPaused": "Магазин принял покупку. Premium включится сам, когда магазин сообщит нам о ней; ничего делать не нужно."
 }

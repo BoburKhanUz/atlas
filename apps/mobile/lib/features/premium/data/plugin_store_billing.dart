@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show PlatformException;
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/billing_client_wrappers.dart' show PurchaseStateWrapper;
 import 'package:in_app_purchase_android/in_app_purchase_android.dart';
 
 import '../../../core/logging/app_log.dart';
@@ -164,11 +165,16 @@ class PluginStoreBilling implements StoreBilling {
       } on TimeoutException {
         throw const StoreFailure(StoreFailureKind.timeout);
       } on Object catch (e) {
-        // StoreKit sends the purchases it could verify, then reports the
-        // others as an error: those it sent count.
-        if (!list.isCompleted) {
-          throw StoreFailure(StoreFailureKind.failed, e is PlatformException ? e.code : '${e.runtimeType}');
-        }
+        // StoreKit 2 sends the purchases it could verify, then reports the
+        // others as an error (`storekit2_restore_failed`); the two come on
+        // separate channels, so the error can arrive first. Those it sent
+        // count: the list is waited for as after a success.
+        final code = e is PlatformException ? e.code : '${e.runtimeType}';
+        AppLog.info('store restore reported an error ($code)');
+        return await list.future.timeout(
+          restoreListWait,
+          onTimeout: () => throw StoreFailure(StoreFailureKind.failed, code),
+        );
       }
       return await list.future.timeout(
         restoreListWait,
@@ -193,6 +199,12 @@ class PluginStoreBilling implements StoreBilling {
     final token = p.verificationData.serverVerificationData;
     return StorePurchase(
       status: switch (p.status) {
+        // Google Play lists a purchase still waiting for its payment among
+        // the restored ones: it is told as pending, never sent.
+        _
+            when p is GooglePlayPurchaseDetails &&
+                p.billingClientPurchase.purchaseState == PurchaseStateWrapper.pending =>
+          StorePurchaseStatus.pending,
         PurchaseStatus.pending => StorePurchaseStatus.pending,
         PurchaseStatus.purchased => StorePurchaseStatus.purchased,
         PurchaseStatus.restored => StorePurchaseStatus.restored,
